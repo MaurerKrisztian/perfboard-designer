@@ -1,8 +1,8 @@
-import {getComponentDefinition, getIconFile, isLed} from "../../parts/component-definitions";
+import {ComponentDefinition, getComponentDefinition, getIconFile, isLed} from "../../parts/component-definitions";
 import {gridToPx} from "../../project-file/grid";
 import {SavedStandardComponent} from "../../project-file/project-file";
 import {Painter} from "../painter/painter";
-import {GHOST_DASH, GHOST_OPACITY, SELECTION_COLOR} from "../palette";
+import {GHOST_DASH, GHOST_OPACITY, PAD_RADIUS, SELECTION_COLOR} from "../palette";
 import {boundingRect} from "./advanced-geometry";
 import {labelText, PartArtist} from "./part-artist";
 import {decorationsFor} from "./standard-decorations";
@@ -21,6 +21,11 @@ const LEAD_WIDTH_RATIO = 4 / 64;
 // body is drawn over them afterwards, so the overlap never shows.
 const LEAD_BODY_OVERLAP_RATIO = 0.12;
 const LABEL_GAP = 3;
+// A selected part's marks: a frame this far clear of its artwork, and a ring round each lead's
+// pad. Outlines only, so on a crowded board what's round the part stays readable.
+const FRAME_GAP = 4;
+const SELECTION_WIDTH = 2.5;
+const LEAD_RING_RADIUS = PAD_RADIUS + 3;
 
 const ends = (part: SavedStandardComponent) => ({
   from: {x: gridToPx(part.from[0]), y: gridToPx(part.from[1])},
@@ -36,6 +41,17 @@ function drawStandIn(painter: Painter, bodyStart: number, bodySize: number, labe
   painter.text(label, bodyStart + bodySize / 2, 1, {
     font: {family: "sans", size: 11, weight: 700}, color: "#ffffff", align: "center", baseline: "middle",
   });
+}
+
+// A selected part's frame round its artwork, rounded to hug it, in the part's turned frame and
+// behind it. The leads turning blue alone was too thin to see; drawOverlay rings the leads' holes.
+function drawSelectionFrame(painter: Painter, def: ComponentDefinition, bodySize: number, bodyStart: number, bodyEnd: number) {
+  // artworkHalfThickness is in the icon's 100-unit box.
+  const across = bodySize * (def.artworkHalfThickness ?? 50) / 100 + FRAME_GAP;
+  const start = bodyStart - FRAME_GAP;
+  painter.rect(start, -across, bodyEnd + FRAME_GAP - start, 2 * across, {
+    stroke: {paint: SELECTION_COLOR, width: SELECTION_WIDTH},
+  }, across);
 }
 
 export const standardArtist: PartArtist<SavedStandardComponent> = {
@@ -63,6 +79,7 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
     if (length === 0) return;
 
     painter.group({translate: [from.x, from.y], rotate: angle, ...(look.ghost ? {opacity: GHOST_OPACITY} : {})}, () => {
+      if (look.selected) drawSelectionFrame(painter, def, bodySize, bodyStart, bodyEnd);
       const lead = {
         paint: look.selected ? SELECTION_COLOR : LEAD_COLOR, width: bodySize * LEAD_WIDTH_RATIO, cap: "round" as const,
         ...(look.ghost ? {dash: GHOST_DASH} : {}),
@@ -77,6 +94,14 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
         drawStandIn(painter, bodyStart, bodySize, def.fallbackLabel, look.selected, look.ghost);
       }
     });
+  },
+
+  // A selected part's leads' holes ringed, over everything, so where it goes in shows even
+  // under wires and labels.
+  drawOverlay(painter, part, look) {
+    if (!look.selected) return;
+    const {from, to} = ends(part);
+    for (const hole of [from, to]) painter.circle(hole.x, hole.y, LEAD_RING_RADIUS, {stroke: {paint: SELECTION_COLOR, width: SELECTION_WIDTH}});
   },
 
   // Beside the body: to its right when the part runs mostly up and down (or its left, if that's
