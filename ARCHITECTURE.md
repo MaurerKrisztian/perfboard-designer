@@ -923,13 +923,18 @@ src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's previ
 3. holes, except those under a chip's body; rings, notes
 4. solder paths (`drawSolderPaths` in `layers/wires.ts`: a trail of solder with a bead on each
    hole it covers, its corners square), then jumper wires, with dark edges where they go over
-   something
+   something, then the junction dots a part's body stands over (its artist's `covers`): solder
+   under a part goes under it with the wires
 5. `over-wires` parts: every other part, then every wire again, faded, so a wire under a part's
-   body shows through it, then each fixed-pin part's pins marked (`drawPinMarks`), so a pin under
-   a body shows too; the labels go over them
-6. junction dots
+   body shows through it (a selected or hovered one whole, glow and all, faded as one piece with
+   the painter's `isolate`, so its highlight carries on under the part), and those junction dots
+   over them, faded too; then each fixed-pin part's pins marked (`drawPinMarks`,
+   `artists/pin-mark.ts`), and a two-lead part's leads where its body covers their holes (a
+   capacitor on neighbouring holes), so a pin under a body shows too; the labels go over them
+6. the other junction dots, over component leads too
 7. part labels (when `view.partLabels`)
-8. part overlays: a chip's pin rings and pin labels
+8. part overlays: a chip's pin rings and pin labels, a selected two-lead part's rings round its
+   leads' holes
 9. the lit-up net (`view.highlight`)
 
 The editor then draws the active tool's preview on top (`ToolBehavior.drawPreview`).
@@ -1044,7 +1049,10 @@ corner stays at (0, 0), so an SVG's `viewBox` starts at minus the overhang.
 > - `layer` (`"under-board"` or `"over-wires"`);
 > - `draw`;
 > - `extent`, the box round everything `draw` draws, so pictures make room for what passes the board's edge;
-> - optional `drawOverlay` (over everything) and `label` (beside the part, or on its body).
+> - for an `over-wires` part, `covers`: whether a point is under its body, so a junction there is
+>   drawn under the part with the wires;
+> - optional `drawPinMarks` (pins its body hides), `drawOverlay` (over everything) and `label`
+>   (beside the part, or on its body).
 >
 > Then add its `BoardPart` variant in `part-artist.ts`, a line in `ARTISTS` and in `boardParts()`
 > (`artists/index.ts`), and its icons in `iconsUsedBy()`.

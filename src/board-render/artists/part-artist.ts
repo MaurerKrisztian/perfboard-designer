@@ -36,6 +36,10 @@ export interface PartArtist<Entry> {
   // Drawn after every part, but under the labels: marks on its pins, so pins its body (or another
   // part) covers still show.
   drawPinMarks?(painter: Painter, entry: Entry): void;
+  // What its body stands over: whether a point (drawing px) is under it. A junction there goes
+  // under the part with the wires, and shows through it faded as they do, rather than over the
+  // body. Absent for parts lying under the wires (chips).
+  covers?(entry: Entry): (point: Point) => boolean;
   // Drawn after every part and label, on top of everything (a chip's pin numbers).
   drawOverlay?(painter: Painter, entry: Entry, look: PartLook): void;
   // Absent for parts that print their own name (chips).

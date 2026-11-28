@@ -151,9 +151,10 @@ function piecesBetweenGaps(line: Point[], gaps: number[], half: number): Point[]
 }
 
 // Every solder path, with the selected or hovered one marked as a jumper is.
-export function drawSolderPaths(painter: Painter, wires: SavedWire[], view: BoardView) {
+export function drawSolderPaths(painter: Painter, wires: SavedWire[], view: BoardView, only?: (index: number) => boolean) {
   wires.forEach((wire, index) => {
     if (!isSolderPath(wire)) return;
+    if (only && !only(index)) return;
     const line = wireLine(wire);
     const item = {kind: "wire", index} as const;
     const selected = isSelected(view, item);
@@ -246,17 +247,28 @@ function sliceLine(line: Point[], from: number, to: number): Point[] {
 
 // Every wire's line again, faded: drawn over the parts that stand above the wires, so a wire
 // running under a part's body still shows through it. Elsewhere it lands on the wire itself and
-// changes nothing. Solder paths first, as they're drawn under the jumpers.
-export function drawWiresThroughParts(painter: Painter, wires: SavedWire[]) {
+// changes nothing. Solder paths first, as they're drawn under the jumpers. A selected or hovered
+// wire is drawn whole, its glow and handles too, and faded as one piece, so its highlight carries
+// on under the part instead of stopping at its edge. Then the junctions under parts (`junctions`),
+// over the wires as everywhere.
+export function drawWiresThroughParts(painter: Painter, wires: SavedWire[], hops: WireHop[], view: BoardView, junctions: GridPos[]) {
+  const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
   painter.group({opacity: THROUGH_PART_OPACITY}, () => {
-    for (const wire of wires) {
-      if (isSolderPath(wire)) painter.line(wireLine(wire), {paint: SOLDER_COLOR, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
-    }
-    for (const wire of wires) {
-      if (isSolderPath(wire) || isBottomWire(wire)) continue;
+    wires.forEach((wire, index) => {
+      if (isSolderPath(wire) && !isPicked(index)) painter.line(wireLine(wire), {paint: SOLDER_COLOR, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
+    });
+    wires.forEach((wire, index) => {
+      if (isSolderPath(wire) || isBottomWire(wire) || isPicked(index)) return;
       painter.line(wireLine(wire), {paint: wire.color || DEFAULT_WIRE_COLOR, width: widthOf(wire), cap: "round", join: "round"});
-    }
+    });
   });
+  if (wires.some((_, index) => isPicked(index))) {
+    painter.group({opacity: THROUGH_PART_OPACITY, isolate: true}, () => {
+      drawSolderPaths(painter, wires, view, isPicked);
+      drawWires(painter, wires, hops, view, "all", isPicked);
+    });
+  }
+  if (junctions.length) painter.group({opacity: THROUGH_PART_OPACITY}, () => drawJunctions(painter, junctions));
 }
 
 export function drawJunctions(painter: Painter, junctions: GridPos[]) {

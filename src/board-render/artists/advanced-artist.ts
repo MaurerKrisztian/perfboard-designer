@@ -7,19 +7,14 @@ import {Painter, Point, ShapeStyle} from "../painter/painter";
 import {GHOST_DASH, GHOST_OPACITY, LABEL_HALO, SELECTION_COLOR} from "../palette";
 import {AdvancedGeometry, advancedPartGeometry, boundingRect, Rect} from "./advanced-geometry";
 import {labelText, PartArtist, PartLook} from "./part-artist";
+import {drawPinMark, PIN1_COLOR, PIN1_MARKER_RADIUS, PIN_COLOR, PIN_MARKER_RADIUS} from "./pin-mark";
 
 // Fixed-pin parts (pots, transistors, switches, header pins…): pin markers, the body (its outline
 // or a box around the pins), the part's icon on it, and the pin numbers.
 
-const PIN_MARKER_RADIUS = 3;
-// The ring marking each pin, inside the pad around it.
-const PIN_RING_RADIUS = 7;
-const PIN1_MARKER_RADIUS = 4;
 const BODY_COLOR = "rgba(17,24,39,0.85)";
 const BODY_COLOR_SELECTED = "rgba(30,58,138,0.9)";
 const BORDER_COLOR = "#475569";
-const PIN_COLOR = "#cbd5e1";
-const PIN1_COLOR = "#38bdf8";
 const SHADED_PIN_COLOR = "rgba(148,163,184,0.35)";
 const PIN_LABEL_FONT = {family: "mono", size: 11, weight: 700} as const;
 const PIN_LABEL_COLOR = "#f8fafc";
@@ -57,6 +52,16 @@ function shownPinLabels(g: AdvancedGeometry, rotation: number): {text: string; a
 
 function drawPinLabel(painter: Painter, {text, at}: {text: string; at: Point}) {
   painter.text(text, at.x, at.y, {font: PIN_LABEL_FONT, color: PIN_LABEL_COLOR, align: "center", baseline: "middle", halo: LABEL_HALO});
+}
+
+// Whether `p` is inside `polygon` (even-odd).
+function insidePolygon(p: Point, polygon: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i], b = polygon[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y)) inside = !inside;
+  }
+  return inside;
 }
 
 // The body's shape: its outline, or the box around its pins.
@@ -174,10 +179,20 @@ export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
   drawPinMarks(painter, part) {
     const g = advancedPartGeometry(part);
     if (!g || g.def.perPinIcon) return;
-    g.pins.forEach((pin, i) => {
-      painter.circle(pin.x, pin.y, PIN_RING_RADIUS, {stroke: {paint: SELECTION_COLOR, width: 2}});
-      painter.circle(pin.x, pin.y, PIN_MARKER_RADIUS, {fill: i === 0 ? PIN1_COLOR : PIN_COLOR});
-    });
+    g.pins.forEach((pin, i) => drawPinMark(painter, pin.x, pin.y, i === 0));
+  },
+
+  // The body as drawn: a pin block's tiles, the outline, or the box round the pins.
+  covers(part) {
+    const g = advancedPartGeometry(part);
+    if (!g || g.pins.length === 0) return () => false;
+    if (g.def.perPinIcon) {
+      const half = PIN_TILE_HALF * GRID_PITCH_PX;
+      return p => g.pins.some(pin => Math.abs(p.x - pin.x) < half && Math.abs(p.y - pin.y) < half);
+    }
+    if (g.outline.length >= 3) return p => insidePolygon(p, g.outline);
+    const {x, y, w, h} = g.bodyRect;
+    return p => p.x > x && p.x < x + w && p.y > y && p.y < y + h;
   },
 
   // The body, and the labels round its pins as far as the font reaches.

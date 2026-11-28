@@ -71,6 +71,9 @@ export interface GroupOptions {
   rotate?: number;
   scale?: number;
   opacity?: number;
+  // Fade the group's drawing as one piece, so where its shapes overlap they don't show through
+  // each other (as SVG fades a group anyway): a glow under a line stays under it.
+  isolate?: boolean;
   clip?: PathData;
 }
 

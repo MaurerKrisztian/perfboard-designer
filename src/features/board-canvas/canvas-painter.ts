@@ -13,8 +13,11 @@ const MAX_CACHED_SPRITES = 8;
 
 export class CanvasPainter implements Painter {
   private readonly sprites = new Map<string, HTMLCanvasElement>();
+  // What an isolated group is drawn on before it's faded onto the canvas, kept between redraws.
+  private layer?: HTMLCanvasElement;
 
-  constructor(readonly ctx: CanvasRenderingContext2D) {}
+  // Swapped for the layer's while an isolated group draws.
+  constructor(public ctx: CanvasRenderingContext2D) {}
 
   circle(cx: number, cy: number, r: number, style: ShapeStyle) {
     this.ctx.beginPath();
@@ -114,6 +117,10 @@ export class CanvasPainter implements Painter {
   }
 
   group(options: GroupOptions, draw: () => void) {
+    if (options.isolate && options.opacity !== undefined && options.opacity < 1) {
+      this.isolated(options.opacity, () => this.group({...options, opacity: undefined, isolate: false}, draw));
+      return;
+    }
     const ctx = this.ctx;
     ctx.save();
     if (options.flipX !== undefined) {
@@ -143,6 +150,35 @@ export class CanvasPainter implements Painter {
       const top = Math.round(p.y * scale + offsetY - sprite.height / 2);
       ctx.drawImage(sprite, (left - offsetX) / scaleX, (top - offsetY) / scale, w, h);
     }
+  }
+
+  // Draws onto a layer of the canvas's size, then puts that on the canvas at `opacity`: the
+  // shapes faded together, instead of each one on its own (globalAlpha).
+  private isolated(opacity: number, draw: () => void) {
+    const ctx = this.ctx;
+    const {width, height} = ctx.canvas;
+    // One layer at a time: an isolated group inside another gets its own.
+    const layer = this.layer && ctx.canvas !== this.layer ? this.layer : document.createElement("canvas");
+    if (ctx.canvas !== this.layer) this.layer = layer;
+    if (layer.width !== width || layer.height !== height) {
+      layer.width = width;
+      layer.height = height;
+    }
+    const layerCtx = layer.getContext("2d") as CanvasRenderingContext2D;
+    layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+    layerCtx.clearRect(0, 0, width, height);
+    layerCtx.setTransform(ctx.getTransform());
+    this.ctx = layerCtx;
+    try {
+      draw();
+    } finally {
+      this.ctx = ctx;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha *= opacity;
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
   }
 
   private sprite(stamp: Stamp, scale: number): HTMLCanvasElement {

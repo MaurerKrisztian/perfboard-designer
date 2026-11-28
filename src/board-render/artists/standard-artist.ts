@@ -5,6 +5,7 @@ import {Painter} from "../painter/painter";
 import {GHOST_DASH, GHOST_OPACITY, PAD_RADIUS, SELECTION_COLOR} from "../palette";
 import {boundingRect} from "./advanced-geometry";
 import {labelText, PartArtist} from "./part-artist";
+import {drawPinMark} from "./pin-mark";
 import {decorationsFor} from "./standard-decorations";
 import {standardPartSpan} from "./standard-geometry";
 
@@ -96,8 +97,36 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
     });
   },
 
+  // Leads whose holes the body covers (a capacitor or an LED on neighbouring holes) marked as a
+  // fixed-pin part's pins are, so where it goes in, and the wires that end there, still show.
+  drawPinMarks(painter, part) {
+    const def = getComponentDefinition(part.definitionId);
+    if (!def) return;
+    const {from, to} = ends(part);
+    const {length, bodyStart} = standardPartSpan(from, to, def);
+    if (length === 0 || bodyStart >= PAD_RADIUS) return;
+    for (const hole of [from, to]) drawPinMark(painter, hole.x, hole.y);
+  },
+
   // A selected part's leads' holes ringed, over everything, so where it goes in shows even
   // under wires and labels.
+  // Its artwork's box, reaching a lead's hole the way drawPinMarks counts it: a lead it marks is a
+  // lead it covers.
+  covers(part) {
+    const def = getComponentDefinition(part.definitionId);
+    if (!def) return () => false;
+    const {from, to} = ends(part);
+    const {length, angle, bodySize, bodyStart, bodyEnd} = standardPartSpan(from, to, def);
+    if (length === 0) return () => false;
+    const across = bodySize * (def.artworkHalfThickness ?? 50) / 100;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    return ({x, y}) => {
+      const along = (x - from.x) * cos + (y - from.y) * sin;
+      const side = (y - from.y) * cos - (x - from.x) * sin;
+      return along > bodyStart - PAD_RADIUS && along < bodyEnd + PAD_RADIUS && Math.abs(side) < across;
+    };
+  },
+
   drawOverlay(painter, part, look) {
     if (!look.selected) return;
     const {from, to} = ends(part);

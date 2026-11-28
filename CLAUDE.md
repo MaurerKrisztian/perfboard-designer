@@ -287,9 +287,11 @@ shown read-only by `src/features/solder-view.ts`); `PLAIN_VIEW` is none of it; t
 editor builds its own in `src/features/board-canvas/editor-view.ts`. `draw-board.ts` alone fixes
 the layer order: board look → under-board parts (chips) → holes (not those under a chip's body;
 solder in each joint hole, from `solderJoints()`) →
-wires → over-wires parts (the wires again, faded, showing through them) → pin marks (fixed-pin parts'
-pins, `drawPinMarks`) → junction dots → part labels → part overlays (chip pin labels) → net
-highlight. Parts are drawn by one `PartArtist` per kind (`artists/`, registered in `artists/index.ts`)
+wires (and the junction dots under a part's body, `PartArtist.covers`) → over-wires parts (the
+wires and those dots again, faded, showing through them; a selected or hovered wire with its glow,
+faded as one piece, `GroupOptions.isolate`) → pin marks (fixed-pin parts' pins, and two-lead
+parts' leads their body covers, `drawPinMarks`) → the other junction dots → part labels →
+part overlays (chip pin labels, a selected two-lead part's lead rings) → net highlight. Parts are drawn by one `PartArtist` per kind (`artists/`, registered in `artists/index.ts`)
 from their project-file entries; a standard part's special art (resistor bands, ceramic code, LED
 colour) is a `Decoration` in `artists/standard-decorations.ts`. Placed parts don't draw themselves
 but hit-test with the same geometry as the drawing (`standardPartSpan`, `advancedPartGeometry`,

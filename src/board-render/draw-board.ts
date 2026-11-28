@@ -1,4 +1,4 @@
-import {GRID_PITCH_PX} from "../project-file/grid";
+import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import {partPins} from "../project-file/pin-positions";
 import {ProjectFile, SavedBoard} from "../project-file/project-file";
 import {layoutProjectWires} from "../project-file/wire-crossings";
@@ -58,13 +58,16 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   painter.group({opacity: GHOST_BOTTOM_WIRES}, () => drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => !isPicked(index)));
   drawWires(painter, project.wires, wireLayout.hops, view, "bottom", isPicked);
   drawWires(painter, project.wires, wireLayout.hops, view, "top");
-  // 5. Every other part, standing above the wires; the wires show through them, faded.
+  // 4b. Solder dots where three or more things are joined, under a part's body: with the wires.
+  const junctions = junctionsUnderParts(parts, wireLayout.junctions);
+  drawJunctions(painter, junctions.under);
+  // 5. Every other part, standing above the wires; the wires and those dots show through, faded.
   drawLayer("over-wires");
-  drawWiresThroughParts(painter, project.wires);
+  drawWiresThroughParts(painter, project.wires, wireLayout.hops, view, junctions.under);
   // 5b. Each part's pins, so a pin under a body still shows (under the labels, which stay readable).
   for (const part of parts) artistFor(part).drawPinMarks?.(painter, part.entry);
-  // 6. Solder dots where three or more things are joined, over component leads too.
-  drawJunctions(painter, wireLayout.junctions);
+  // 6. The other solder dots, over component leads too.
+  drawJunctions(painter, junctions.over);
   // 7. Refs and values.
   if (view.partLabels) drawPartLabels(painter, parts, width, height);
   // 8. What goes over everything: a chip's pin numbers.
@@ -120,6 +123,21 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
   drawSolderJoints(painter, project, width);
   drawSolderRefs(painter, project, width);
   if (highlight) painter.group({flipX: width}, () => drawNetHighlight(painter, highlight));
+}
+
+// The junctions a part's body stands over (`under`), and the rest.
+function junctionsUnderParts(parts: BoardPart[], junctions: GridPos[]): {under: GridPos[]; over: GridPos[]} {
+  if (!junctions.length) return {under: [], over: []};
+  const covers = parts.flatMap(part => {
+    const artist = artistFor(part);
+    return artist.layer === "over-wires" && artist.covers ? [artist.covers(part.entry)] : [];
+  });
+  const under: GridPos[] = [], over: GridPos[] = [];
+  for (const at of junctions) {
+    const point = {x: gridToPx(at[0]), y: gridToPx(at[1])};
+    (covers.some(covered => covered(point)) ? under : over).push(at);
+  }
+  return {under, over};
 }
 
 // Holes under a chip's body that aren't its pins, by "col,row".
