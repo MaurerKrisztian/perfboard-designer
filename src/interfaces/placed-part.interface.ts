@@ -31,8 +31,6 @@ export interface PlacedPart {
 
 // Every placed part, as a union so `kind` narrows to the concrete class.
 export type Part = Ic | PlacedStandardComponent | PlacedAdvancedComponent;
+// Parts that turn by an angle (an undoable `rotate`). Every part rotates, but a two-lead part has
+// no angle: it turns by moving its leads (src/features/rotate-part.ts).
 export type RotatablePart = Ic | PlacedAdvancedComponent;
-
-export function isRotatable(part: Part): part is RotatablePart {
-  return part.kind !== "standard-component";
-}

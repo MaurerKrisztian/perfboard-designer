@@ -337,7 +337,9 @@ means a new look there plus a `BoardType` in the project file.
 `src/parts/`; the placed-part classes live with their editor behaviour in `src/features/`:
 - Standard components (`src/features/standard-components/`) — flexible-lead parts (resistor,
   capacitor, LED, diode…) defined by `ComponentDefinition` in `src/parts/component-definitions.ts`.
-  Placed by picking a start and end dot; body is drawn between them. Values (e.g. resistance) use
+  Placed by picking a start and end dot; body is drawn between them. They have no angle: R turns
+  one a quarter turn by moving its leads round its middle hole (`src/features/rotate-part.ts`,
+  one undoable `move`). Values (e.g. resistance) use
   SI-prefix parsing/formatting in `src/parts/component-value.ts` / `component-value-codes.ts`.
 - Advanced components (`src/features/advanced-components/`) — fixed-pin-geometry parts
   (ICs-adjacent, pots, etc.) defined by `AdvancedComponentDefinition` in

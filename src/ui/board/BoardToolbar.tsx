@@ -1,6 +1,6 @@
 import {ToolState, isPlacementTool} from "../../state/ToolState";
 import {ViewState} from "../../state/ViewState";
-import {rotateSelectedIc} from "../../features/ic";
+import {rotateSelectedPart} from "../../features/rotate-part";
 import {cancelPlacement} from "../../features/select";
 import {canRedo, canUndo, redo, undo} from "../../features/project/undo-redo";
 import {fitToScreen, zoomIn, zoomOut} from "../../features/zoom";
@@ -37,7 +37,7 @@ export function BoardToolbar() {
       <div className={cx("status-lead", tool === "select" && !solderSide && "is-quiet")} id="statusLead">
         <StatusBadge withHints={phone}/>
         <BarButton id="rotateToolBtn" icon="rotate" title="Rotate the part before placing it (R)" ariaLabel="Rotate"
-          hidden={tool !== "ic" && tool !== "advanced-component"} onClick={rotateSelectedIc}/>
+          hidden={tool !== "ic" && tool !== "advanced-component"} onClick={rotateSelectedPart}/>
         <BarButton id="cancelToolBtn" icon="x" title="Cancel (Esc)" ariaLabel="Cancel" className="bar-btn-cancel"
           hidden={!placing} onClick={cancelPlacement}/>
       </div>

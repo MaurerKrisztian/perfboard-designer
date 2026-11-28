@@ -439,6 +439,11 @@ and `Ic` (`src/features/ic.ts`), which is both a catalog entry and a placed chip
 `localStorage` (`custom_ics`), and loading a project **merges** its custom ICs into the catalog,
 never replacing `Ic.IC_CONTAINER`.
 
+Every placed part rotates (R, or the selection's Rotate: `src/features/rotate-part.ts`). A chip or
+fixed-pin part turns by its angle, an undoable `rotate`. A two-lead part has no angle, so its leads
+turn a quarter turn round its middle hole (slid back onto the board if that takes one off), an
+undoable `move`, as Turn round is.
+
 **Custom modules** are the user's own fixed-pin parts, with pins anywhere on a body of any size
 (a sensor breakout, a relay board, a connector with an odd layout):
 

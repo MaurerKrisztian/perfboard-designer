@@ -2,7 +2,7 @@ import {fitToScreen, zoomIn, zoomOut} from "./zoom";
 import {BoardState} from "../state/BoardState";
 import {ShortcutRegistry} from "./shortcut-keys";
 import {changeSelectedColor, toggleRouteTool} from "./wire";
-import {rotateSelectedIc} from "./ic";
+import {rotateSelectedPart} from "./rotate-part";
 import {deleteSelection} from "./delete-selection";
 import {addDescriptionToDot, moveNoteToHoveredHole, removeNoteFromSelectedHole} from "./dot-notes";
 import {toggleSolderSide} from "./solder-view";
@@ -42,7 +42,7 @@ export function registerEditorShortcuts() {
   add("+", "Zoom in.", zoomIn);
   add("-", "Zoom out.", zoomOut);
   add("0", "Fit the whole board on screen.", () => fitToScreen(true));
-  add("r", "Rotate the selected part, or the one being placed.", rotateSelectedIc);
+  add("r", "Rotate the selected part, or the one being placed.", rotateSelectedPart);
   add("Delete", "Delete the selected part, wire or note.", deleteSelection);
   // One description for the four: the legend lists them on one line.
   const nudge = "Move the selected parts and wires one hole.";

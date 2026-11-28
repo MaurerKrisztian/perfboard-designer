@@ -1,13 +1,9 @@
-import {DotState} from "../state/DotState";
 import {IDot} from "../interfaces/dot.interface";
-import {redrawCanvas} from "./draw-canvas";
 import {Rotation, ToolState} from "../state/ToolState";
-import {SelectionState} from "../state/SelectionState";
 import {setActiveTool} from "./active-tool";
 import {findNearestDot} from "./dot-lookup";
-import {findPartAt} from "./placed-parts";
 import {GridConfig} from "../state/GridConfig";
-import {isRotatable, PlacedPart} from "../interfaces/placed-part.interface";
+import {PlacedPart} from "../interfaces/placed-part.interface";
 import {Point} from "../interfaces/point.interface";
 import {SavedCustomIc, SavedIc} from "../project-file/project-file";
 import {gridToPx, toGridPos} from "../project-file/grid";
@@ -18,8 +14,6 @@ import {icPins} from "../parts/part-geometry";
 import {IC_DEFINITIONS} from "../parts/ic-definitions";
 import {CategoryId, isCategoryId} from "../parts/catalog-categories";
 import {notifyCatalogChanged} from "./catalog/catalog-events";
-import {HistoryState} from "../state/HistoryState";
-import {captureRotation} from "./part-rotation";
 
 
 // Both a catalog entry (IC_CONTAINER, the clone armed for placement) and a chip placed on the
@@ -271,42 +265,4 @@ export function selectIc(id: number | string){
   const template = ic.clone();
   template.armedFrom = ic;
   setActiveTool({kind: "ic", template});
-}
-
-export function rotateSelectedIc() {
-  // Several things selected: there's no one part to turn (and turning the one under the pointer
-  // would drop the others from the selection).
-  if (SelectionState.isMany) return;
-  const selected = SelectionState.part;
-  if (selected && isRotatable(selected)) {
-    const from = captureRotation(selected);
-    selected.rotate();
-    HistoryState.record({type: "rotate", kind: "part", part: selected, from, to: captureRotation(selected)});
-    redrawCanvas();
-    return;
-  }
-  const active = ToolState.active;
-  if (active.kind === "ic") {
-    // The armed copy isn't on the board yet: its rotation is saved with the placement.
-    active.template.rotate();
-    redrawCanvas();
-    return;
-  }
-  if (active.kind === "advanced-component") {
-    // Same: the tool only carries the rotation a placement will use.
-    active.rotation = ((active.rotation + 90) % 360) as Rotation;
-    redrawCanvas();
-    return;
-  }
-  if (DotState.hoverDot) {
-    // Topmost rotatable part under the cursor; standard components have no rotation.
-    const hovered = findPartAt(DotState.hoverDot.x, DotState.hoverDot.y, isRotatable);
-    if (hovered && isRotatable(hovered)) {
-      const from = captureRotation(hovered);
-      hovered.rotate();
-      HistoryState.record({type: "rotate", kind: "part", part: hovered, from, to: captureRotation(hovered)});
-      SelectionState.current = {kind: "part", part: hovered};
-      redrawCanvas();
-    }
-  }
 }

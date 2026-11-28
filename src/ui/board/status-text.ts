@@ -40,13 +40,13 @@ export function statusMessage(): StatusMessage {
   // A selected part outranks a placement tool, which outranks a selected wire or pad.
   if (selection?.kind === "part") {
     const part = selection.part;
-    if (part.kind === "ic") return {text: `${part.ref} ${part.name}${hints("Drag to move", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+    if (part.kind === "ic") return {text: `${part.ref} ${part.name}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     if (part.kind === "advanced-component") {
       const def = part.getDefinition();
       const size = def?.gridSizable ? ` ${part.rows}×${part.cols}` : "";
       return {text: `${part.ref} ${def?.name ?? "Part"}${size}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     }
-    return {text: `${part.ref} ${part.getDefinition()?.name ?? "Part"}${hints("Drag to move", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+    return {text: `${part.ref} ${part.getDefinition()?.name ?? "Part"}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
   }
   if (isPlacementTool(tool)) return {text: behaviorOf(tool).statusText(tool), armed: true};
   if (selection?.kind === "line") {

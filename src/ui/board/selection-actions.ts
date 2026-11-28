@@ -1,10 +1,9 @@
 import {SelectionState} from "../../state/SelectionState";
-import {isRotatable} from "../../interfaces/placed-part.interface";
 import {isLed} from "../../parts/component-definitions";
 import {holeName, toGridPos} from "../../project-file/grid";
 import {IDot} from "../../interfaces/dot.interface";
 import {redrawCanvas} from "../../features/draw-canvas";
-import {rotateSelectedIc} from "../../features/ic";
+import {rotateSelectedPart} from "../../features/rotate-part";
 import {setActiveTool} from "../../features/active-tool";
 import {changeSelectedColor, moveSelectedWireToSide} from "../../features/wire";
 import {addDescriptionToDot} from "../../features/dot-notes";
@@ -61,8 +60,7 @@ export function availableActions(): SelectionAction[] {
   const connect: SelectionAction[] = holeToConnect() ? ["connect"] : [];
   if (selection.kind === "dot") return [...connect, "wire", "solder", "note", ...(selection.dot.description ? ["delete" as const] : [])];
   const {part} = selection;
-  const actions: SelectionAction[] = [...connect];
-  if (isRotatable(part)) actions.push("rotate");
+  const actions: SelectionAction[] = [...connect, "rotate"];
   if (canTurnRound(part)) actions.push("turn-round");
   if (part.kind === "standard-component" && isLed(part.definitionId)) actions.push("color");
   if (part.kind !== "ic") actions.push("value");
@@ -125,7 +123,7 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
       return;
     }
     case "rotate":
-      return rotateSelectedIc();
+      return rotateSelectedPart();
     case "turn-round":
       return turnSelectedPartRound();
     case "color":
