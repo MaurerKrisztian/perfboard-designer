@@ -49,6 +49,7 @@
             "Resistors, capacitors, LEDs, diodes, transistors, MOSFETs, potentiometers and header pins",
             "ICs and custom parts: your own chips, dev boards, modules and transistors with labeled pins",
             "3D preview of the finished board, including the copper side",
+            "Circuit view: every net in its own colour and the parts as schematic symbols, to check the wiring",
             "Save, load and PNG export",
             "MCP server for designing boards with AI agents"
           ],
@@ -64,7 +65,7 @@
       ]
     }
     </script>
-  <link rel="stylesheet" href="./assets/landing.2cdcf7fc.css">
+  <link rel="stylesheet" href="./assets/landing.34d65818.css">
 </head>
 
 <body class="landing">
@@ -83,6 +84,7 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <a href="#features">Features</a>
+      <a class="nav-extra" href="#circuit-view">Circuit view</a>
       <a class="nav-extra" href="#stripboard">Stripboard</a>
       <a class="nav-extra" href="#3d-view">3D view</a>
       <a href="#how-it-works">How it works</a>
@@ -241,6 +243,37 @@
           </div>
           <a class="button button-ghost" href="mcp-server/">Set it up →</a>
         </article>
+      </div>
+    </section>
+
+    <section id="circuit-view" class="section showcase">
+      <div class="showcase-text">
+        <p class="eyebrow">New · Circuit view</p>
+        <h2>Check your wiring at a glance</h2>
+        <p>
+          On a busy board it's hard to follow every wire by eye. Click <strong>Circuit view</strong>
+          and your layout is redrawn like a circuit diagram, each part where it sits: every net in a
+          colour of its own, and each part as its schematic symbol, with chips and modules as boxes
+          labelled with their pin names.
+        </p>
+        <ul class="showcase-list">
+          <li>Pins in different colours are never connected, even where wires cross.</li>
+          <li>Supply rails keep the colours you'd wire them in: the positive supply red, ground blue.</li>
+          <li>Diodes, LEDs and electrolytic capacitors show which way round they sit.</li>
+          <li>A hollow ring marks a pin that isn't wired to anything yet.</li>
+        </ul>
+      </div>
+      <div class="showcase-media">
+        <figure class="hero-shot">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Circuit view</span></div>
+          <img src="images/circuit-view.webp" width="1440" height="1074" loading="lazy" decoding="async"
+               alt="An NE555 LED blinker on a perfboard in Perfboard Designer's circuit view: the +9 V rail in red and ground in blue, every other net in a colour of its own, the resistors, capacitors, diode and LED drawn as schematic symbols and the NE555 as a box with its pin names" />
+        </figure>
+        <figure class="hero-shot showcase-inset">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">As it looks</span></div>
+          <img src="images/circuit-view-realistic.webp" width="1000" height="746" loading="lazy" decoding="async"
+               alt="The same blinker as it normally looks in the editor: the green perfboard with its real parts and silver wires" />
+        </figure>
       </div>
     </section>
 

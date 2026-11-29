@@ -71,7 +71,7 @@
       ]
     }
     </script>
-  <link rel="stylesheet" href="../assets/landing.2cdcf7fc.css">
+  <link rel="stylesheet" href="../assets/landing.34d65818.css">
   <link rel="stylesheet" href="../assets/guide.b8903659.css">
 </head>
 
@@ -189,7 +189,7 @@
           <ul>
             <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download), the <strong>View</strong> menu (fullscreen, 3D view, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D View</strong> buttons.</li>
             <li><strong>Left sidebar:</strong> <strong>Tools</strong> (Select, Eraser, Note, and Cut on a stripboard), <strong>Board</strong> type and size, the <strong>Wire</strong> and <strong>Solder Path</strong> tools with the wire colors and thicknesses, and the <strong>Components</strong> library.</li>
-            <li><strong>Board:</strong> the hole grid you design on. The toolbar above it starts with a badge that tells you what the next click will do; while you are placing a part it also has a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, <strong>Labels</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
+            <li><strong>Board:</strong> the hole grid you design on. The toolbar above it starts with a badge that tells you what the next click will do; while you are placing a part it also has a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, <strong>Circuit view</strong>, <strong>Solder side</strong>, <strong>Labels</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
             <li><strong>Right sidebar:</strong> the live <strong>Nets</strong> panel and the list of keyboard shortcuts.</li>
           </ul>
           <div class="tip">
@@ -565,7 +565,7 @@
 
         <section id="phone">
           <h2>On a phone or tablet</h2>
-          <p>On a small or touch screen the board fills the screen. A toolbar along the bottom holds <strong>Select</strong>, <strong>Wire</strong>, <strong>Solder</strong>, the round <strong>+</strong> button to add a part, <strong>Nets</strong> and <strong>More</strong>. <strong>Undo</strong> and <strong>Redo</strong> float over the board's top left corner, <strong>Fit</strong> and <strong>Labels</strong> over its top right.</p>
+          <p>On a small or touch screen the board fills the screen. A toolbar along the bottom holds <strong>Select</strong>, <strong>Wire</strong>, <strong>Solder</strong>, the round <strong>+</strong> button to add a part, <strong>Nets</strong> and <strong>More</strong>. <strong>Undo</strong> and <strong>Redo</strong> float over the board's top left corner, <strong>Fit</strong>, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>Labels</strong> over its top right.</p>
           <ul>
             <li><strong>+</strong> slides up the Components library. Pick a part and it slides away again, ready for you to tap the board.</li>
             <li>While you place a part or a wire, a hint over the board says what to tap next, such as "Tap start pad", with a button to cancel and, for chips, one to rotate the part first.</li>
@@ -648,6 +648,41 @@
           <div class="tip">
             <p><strong>Before you solder:</strong> go through your schematic net by net and check each one in the panel. A net named like "GND/VCC" means two supply rails are shorted, often by an uncut strip. (One named like "5V/VCC" is just one rail with two names.)</p>
           </div>
+          <h3 id="circuit-view">The circuit view: every net in its own colour</h3>
+          <p>
+            On a busy board it's hard to follow each wire by eye. Click <strong>Circuit view</strong>
+            above the board (or press <kbd>V</kbd>) and the board is drawn like a circuit diagram
+            instead, each part where it sits: resistors, capacitors, diodes, LEDs, batteries,
+            potentiometers and switches as their schematic symbols, and chips, modules and
+            connectors as boxes with their pin names. Every net gets a colour of its own, on its
+            wires, its solder paths, its stripboard strips, the leads of the parts on it and every
+            hole it reaches. Pins in different colours are never connected, even where their wires
+            cross.
+          </p>
+          <figure class="hero-shot tour-clip">
+            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The circuit view</span></div>
+            <video src="../tour/circuit-view.mp4" poster="../tour/circuit-view.webp" width="960" height="600"
+                   controls muted loop playsinline preload="none" aria-label="The circuit view"></video>
+            <figcaption>Circuit view redraws the board like a circuit diagram; a net lit from the Nets panel shows where its colour runs.</figcaption>
+          </figure>
+          <ul>
+            <li>Supply rails keep the colours you'd wire them in: the positive supply red, ground
+              blue, a negative supply violet. A second positive rail, such as 3V3 beside 5V, gets a
+              paler red, so the two don't look joined.</li>
+            <li>Other nets share a few bright colours, picked so that nets near each other differ.
+              Colours repeat on a big board, but far apart; click a net in the Nets panel when you
+              want to be sure.</li>
+            <li>A hollow ring is a pin wired to nothing, and a grey wire reaches no part.</li>
+            <li>A diode or LED points from its anode to its cathode, the + of an electrolytic
+              capacitor or battery is marked, and a chip's notch shows where pin 1 is, so you can
+              check each one is the right way round.</li>
+            <li>Your wire colours aren't shown in this view. Everything else works as usual: you can
+              select, move, wire and edit, and <strong>Download Image</strong> saves it as shown.
+              Click <strong>Circuit view</strong> again to go back; the editor remembers which view
+              you were using.</li>
+            <li>The <a href="#export-pdf">project PDF</a> can include it, and the page a share link
+              opens to read has it beside the top and the solder side.</li>
+          </ul>
           <p>
             Perfboard Designer checks how the board is wired, not how the circuit behaves: it doesn't
             simulate your circuit.
@@ -810,7 +845,7 @@
             its parts with their icons and its nets, with buttons that open a copy in the editor,
             download the project PDF and show it in 3D. <strong>Preview</strong>, beside the link,
             opens that page in a new tab, as the people you send it to will see it. The picture
-            switches between the top and the
+            switches between the top, the <a href="#circuit-view">Circuit view</a> and the
             <strong>Solder side</strong>, and <strong>Full screen</strong> (or a click on it) shows it
             up close, to zoom with the wheel or a pinch and drag around. Pointing at a part's name in
             your text, a part in the list, a net or a pin lights it up on the picture, and clicking
@@ -824,7 +859,8 @@
             <strong>File › Download Image</strong> (or <kbd>P</kbd>) saves the board as a PNG, and
             <strong>Download SVG</strong> as a sharp vector image you can scale or print at any size.
             Turn on <strong>Labels</strong> first to include part names and values, or switch to the
-            <a href="#solder-side">solder side</a> to save that instead.
+            <a href="#circuit-view">circuit view</a> or the <a href="#solder-side">solder side</a> to save
+            that instead.
           </p>
           <h3 id="export-pdf">Project PDF</h3>
           <p>
@@ -835,6 +871,7 @@
             <li><strong>Overview:</strong> the name, the board's size, its figures (parts, nets, wires, joints), the board itself, and whether its checks found anything.</li>
             <li><strong>Description:</strong> what you wrote about the board, when it has a <a href="#description">description</a>.</li>
             <li><strong>Board pictures:</strong> the top with each part's ref, and the solder side as you'll hold it to solder.</li>
+            <li><strong>Circuit view:</strong> the board as the <a href="#circuit-view">circuit view</a> draws it, a page of its own, to check the wiring against. The Nets section then shows each net's colour.</li>
             <li><strong>Components</strong> and the <strong>Shopping list</strong>, each part with its icon, the shopping list with a box to tick for each.</li>
             <li><strong>Nets:</strong> which pins each net joins, to check the finished board with a meter.</li>
             <li><strong>Checks:</strong> short circuits, parts in backwards, required connections not yet wired, and pins left unconnected.</li>
@@ -914,6 +951,7 @@
                 <tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Redo</td></tr>
                 <tr><td><kbd>P</kbd></td><td>Download the board as a PNG image</td></tr>
                 <tr><td><kbd>B</kbd></td><td>Show or hide the solder side</td></tr>
+                <tr><td><kbd>V</kbd></td><td>Turn the circuit view on or off</td></tr>
                 <tr><td><kbd>Space</kbd> + drag</td><td>Pan the board with any tool</td></tr>
               </tbody>
             </table>
