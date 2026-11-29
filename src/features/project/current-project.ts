@@ -182,20 +182,44 @@ export function renameProject(id: string, name: string) {
   if (ProjectState.current?.id === id) setCurrent({id, name});
 }
 
-// Deletes a stored project for good. Deleting the open one opens the most recently edited of the
-// rest instead, or a new empty project when none are left.
-export function deleteProject(id: string) {
-  const wasOpen = ProjectState.current?.id === id;
+// Deletes stored projects for good. Deleting the open one opens the most recently edited of the
+// rest instead, or a new empty project when none are left. `forAccount`: an account it's kept in
+// deletes it too; false when it's only leaving this browser (signing out), or the account has
+// deleted it already.
+export function deleteProjects(ids: string[], forAccount = true) {
+  const wasOpen = !!ProjectState.current && ids.includes(ProjectState.current.id);
   if (wasOpen) {
     // So a pending save can't bring it back.
     window.clearTimeout(pendingSave);
     pendingSave = undefined;
     setCurrent(undefined);
   }
-  deleteStoredProject(id);
+  ids.forEach(id => deleteStoredProject(id, forAccount));
   if (!wasOpen) return;
   const next = listStoredProjects()[0];
   if (!next || !openProject(next.id)) newProject(unusedProjectName(DEFAULT_PROJECT_NAME));
+}
+
+export function deleteProject(id: string) {
+  deleteProjects([id]);
+}
+
+// Shows the open project again as it's stored, once a newer version of it came from the account:
+// without saving the board over it first. Its undo history starts again.
+export function reloadOpenProject() {
+  const project = ProjectState.current;
+  if (!project) return;
+  window.clearTimeout(pendingSave);
+  pendingSave = undefined;
+  const name = getStoredProject(project.id)?.name ?? project.name;
+  try {
+    loadProject(JSON.parse(readStoredProjectFile(project.id) ?? "null"));
+  } catch (err) {
+    console.error(err);
+    return;
+  }
+  lastSaved = JSON.stringify(getSaveJson());
+  setCurrent({id: project.id, name});
 }
 
 // Reopens the project open last time, or else the most recently edited one, or starts the first.

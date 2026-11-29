@@ -1,6 +1,10 @@
 import type { ConfigEnv, UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// Perfboard Designer's own OAuth client for Sign in with Google (docs/accounts.md), which only
+// perfboarddesigner.com (and localhost) may use. Public: every page that signs in carries it.
+const PUBLIC_GOOGLE_CLIENT_ID = "948437971111-tjjclq5gsaachbilim3gvvf0sp8jhdnp.apps.googleusercontent.com";
+
 const config = ({command}: ConfigEnv): UserConfig => ({
   base: "",
   // The editor's UI is React (src/ui/); the other pages are static HTML.
@@ -20,6 +24,11 @@ const config = ({command}: ConfigEnv): UserConfig => ({
     // `PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start` with a local Worker
     // (`cd mcp && npm run worker:dev`), or `off` for an editor without short links.
     __PERFBOARD_PROJECTS_URL__: JSON.stringify(process.env.PERFBOARD_PROJECTS_URL ?? ""),
+    // The OAuth client id for Sign in with Google (src/features/account/, docs/accounts.md), the same
+    // as the Worker's GOOGLE_CLIENT_ID: the public one in a build, none on the dev server (whose
+    // local Worker has no accounts) unless PERFBOARD_GOOGLE_CLIENT_ID says otherwise, and `off` for an
+    // editor without accounts. They're offered only while the project storage is on too.
+    __PERFBOARD_GOOGLE_CLIENT_ID__: JSON.stringify(process.env.PERFBOARD_GOOGLE_CLIENT_ID ?? (command === "build" ? PUBLIC_GOOGLE_CLIENT_ID : "")),
     // Dev-only code (window.__perfboard, src/features/test-handle.ts) runs on the dev server only.
     __DEV_SERVER__: JSON.stringify(command === "serve"),
   },
@@ -27,7 +36,7 @@ const config = ({command}: ConfigEnv): UserConfig => ({
     rollupOptions: {
       // Multi-page build: the landing page at the root, the designer at /app/ and the
       // standalone user guide (/guide/), learn articles (/learn/), contributors
-      // (/contributors/), MCP server (/mcp-server/) and shared board (/view/) pages.
+      // (/contributors/), MCP server (/mcp-server/), shared board (/view/) and privacy (/privacy/) pages.
       input: {
         main: "index.html",
         app: "app/index.html",
@@ -46,6 +55,7 @@ const config = ({command}: ConfigEnv): UserConfig => ({
         contributors: "contributors/index.html",
         mcpServer: "mcp-server/index.html",
         view: "view/index.html",
+        privacy: "privacy/index.html",
       },
     },
   },

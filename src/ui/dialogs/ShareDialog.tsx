@@ -1,7 +1,7 @@
 import {RefObject, useEffect, useRef, useState} from "react";
 import {DescriptionState} from "../../state/DescriptionState";
 import {ProjectState} from "../../state/ProjectState";
-import {makeShareFragment, makeStoredShareFragment, readingPageUrl} from "../../project-file/share-link";
+import {makeLiveShareFragment, makeShareFragment, makeStoredShareFragment, readingPageUrl} from "../../project-file/share-link";
 import {getSaveJson} from "../../features/project/save-project";
 import {SHORT_LINKS, storedPictures, storeProject} from "../../features/project/project-storage";
 import {readShortLinks, SavedShortLink} from "../../features/project/project-store";
@@ -14,13 +14,17 @@ import {SegmentedControl} from "../components/SegmentedControl";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {openDialog} from "./dialog-store";
+import {ACCOUNTS} from "../../features/account/account-api";
+import {liveLinkOf, shareProject} from "../../features/account/account";
+import {AccountState} from "../../state/AccountState";
 
 // The Share dialog: a link that carries the board as it is now, in the link itself, and on request
 // a short link to a copy stored on Perfboard Designer's project storage, with links to pictures of
 // it (SVG and PNG). The full link always works, without the storage. A link opens the editor, or
 // the page that shows the board for reading (view/, src/view-page/), with the same fragment. The
 // short links made for a project are kept in this browser and listed here (short-links.ts), so
-// closing the dialog doesn't lose them.
+// closing the dialog doesn't lose them. Signed in, a project kept in the account can also be shared
+// by a live link (src/features/account/), which shows it as it's saved, until it's made private.
 // Opening links in the editor is in src/features/project/open-shared-link.ts.
 
 // Some chat apps and mail clients cut links off past a few thousand characters.
@@ -133,6 +137,7 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
             {hasDescription ? "Change the description" : "Add a description"}
           </button>
         </p>
+        {ACCOUNTS && <LiveLink target={target}/>}
         {SHORT_LINKS && <ShortLink target={target}/>}
       </div>
       <div className="modal-footer">
@@ -145,6 +150,60 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
 
 function NoteText({note}: {note: Note}) {
   return <p className={cx("share-note", note.warning && "is-warning")} aria-live="polite">{note.text}</p>;
+}
+
+// The project shared from the signed-in account by a live link: anyone with it sees the board as
+// it's saved there, every change included, until it's made private. Signed out, how to get one.
+function LiveLink({target}: {target: LinkTarget}) {
+  const project = ProjectState.current;
+  const signedIn = useEditor(() => AccountState.status === "signed-in");
+  const live = useEditor(() => (project ? liveLinkOf(project.id) : undefined));
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<Note>({text: ""});
+  const mounted = useMounted();
+  if (!project) return null;
+
+  if (!signedIn) {
+    return (
+      <div className="share-short">
+        <p className="share-note">
+          <strong>Live link:</strong> signed in, you can share a link that always shows the board as you change it, and make it private again.{" "}
+          <button type="button" className="share-text-btn" onClick={() => openDialog({kind: "account"})}>Sign in</button>
+        </p>
+      </div>
+    );
+  }
+
+  const change = async (shared: boolean) => {
+    setBusy(true);
+    setInfo({text: shared ? "Sharing..." : "Making it private..."});
+    try {
+      await shareProject(project.id, shared);
+      if (mounted.current) setInfo({text: shared ? "Shared. Changes you make are in it once they're saved to your account." : "Private again: the live link doesn't open it any more."});
+    } catch (err) {
+      console.error(err);
+      if (mounted.current) setInfo({text: `Couldn't change it: ${err instanceof Error ? err.message : String(err)}`, warning: true});
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  };
+
+  return (
+    <div className="share-short">
+      <p className="share-note">
+        <strong>Live link:</strong> {live
+          ? "anyone with this link sees the board as it's saved in your account, with every change you make, until you make it private."
+          : "shares the board from your account. Anyone with the link sees it as you change it, until you make it private."}
+      </p>
+      {live && <CopyRow label="Link" value={shareUrl(target, makeLiveShareFragment(live, project.name))}/>}
+      <div className="share-row">
+        {live
+          ? <button className="btn" disabled={busy} onClick={() => void change(false)}>Make private</button>
+          : <button className="btn" disabled={busy} onClick={() => void change(true)}>Share a live link</button>}
+      </div>
+      <NoteText note={info}/>
+    </div>
+  );
 }
 
 // Stores a copy of the board for a short link, under the name typed (or the project's), and lists
@@ -261,7 +320,7 @@ function CopyRow({label, value, selected = false}: {label: string; value: string
   return (
     <div className="share-row">
       <span className="share-row-label">{label}</span>
-      <input ref={input} type="text" className="share-link-input" readOnly aria-label={`Short link: ${label}`} value={value}/>
+      <input ref={input} type="text" className="share-link-input" readOnly aria-label={label} value={value}/>
       <button className="btn" title={blocked ? "Copying was blocked. Select the link and copy it yourself." : undefined}
         onClick={() => void copy()}>{copied ? "Copied ✓" : blocked ? "Select it" : "Copy"}</button>
     </div>

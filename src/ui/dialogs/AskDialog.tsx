@@ -11,7 +11,7 @@ export function AskDialog() {
 }
 
 function QuestionCard({question}: {question: Question}) {
-  const {title, message, kind, placeholder, suggestions, check, okLabel, danger} = question;
+  const {title, message, kind, placeholder, suggestions, check, okLabel, cancelLabel, danger} = question;
   const textInput = kind === "text";
   const [text, setText] = useState(question.value ?? "");
   const [error, setError] = useState("");
@@ -59,7 +59,7 @@ function QuestionCard({question}: {question: Question}) {
         <p className="ask-error" aria-live="polite">{error}</p>
       </div>
       <div className="modal-footer">
-        {kind !== "notice" && <button type="button" className="btn" onClick={cancel}>Cancel</button>}
+        {kind !== "notice" && <button type="button" className="btn" onClick={cancel}>{cancelLabel ?? "Cancel"}</button>}
         <button type="submit" ref={ok} className={danger ? "btn-danger" : "btn-primary"}>{okLabel ?? "OK"}</button>
       </div>
     </Modal>

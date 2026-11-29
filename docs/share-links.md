@@ -54,9 +54,10 @@ fragment holds `key=value` parameters joined with `&`, like a query string:
 | `json` | The project file as plain JSON, percent-encoded. Must be the **last** parameter. |
 | `src` | The `https://` address of a project file hosted somewhere else, percent-encoded. |
 | `p` | The id of a project stored on Perfboard Designer's server: a short link. |
+| `live` | The key of a project shared from someone's account: a live link. |
 
-Use exactly one of `z`, `json`, `src` and `p`. If several are present, `json` wins, then `z`, then
-`src`, then `p`.
+Use exactly one of `z`, `json`, `src`, `p` and `live`. If several are present, `json` wins, then
+`z`, then `src`, then `p`, then `live`.
 
 ### `z`: compressed (shortest)
 
@@ -136,6 +137,20 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&p=led-blinker
 - A stored project never changes, and it's deleted after a year unopened. Anyone with the link
   can open it. Unlike the other forms, it needs the server: the Share dialog offers the full link
   beside it, which works without one.
+
+### `live`: a project shared from an account (live link)
+
+```
+https://perfboarddesigner.com/app/#name=LED%20blinker&live=k7qd3mrw9x2hfpzt
+```
+
+- Someone signed in to Perfboard Designer shared one of their projects
+  ([accounts](accounts.md)). The key is random, and the project is fetched without asking from
+  Perfboard Designer's own server: `https://projects.perfboarddesigner.com/live/<key>.json`
+  (and `.svg` and `.png` for pictures of it).
+- Unlike a short link it follows the project: whoever opens it gets the board as it's saved now.
+  It stops working (`404`) once the owner makes the project private, deletes it or their account.
+- Only Perfboard Designer makes these. Without a `name`, the project is called "Shared project".
 
 ### Stored projects
 

@@ -11,6 +11,7 @@ import {ProjectCard} from "./ProjectCard";
 import {emptyProjectOn, lastNewBoard, NewBoard} from "../../features/project/new-board";
 import {drawProjectThumbnail} from "../../features/project/project-thumbnail";
 import {BoardSetupFields, describeBoard} from "../components/BoardSetupFields";
+import {AccountState} from "../../state/AccountState";
 
 // The Projects dialog: a card per project kept in this browser, with a picture of its board, to
 // open, rename, copy, download or delete; and a first card that starts a new one, on the board
@@ -40,8 +41,10 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
   const refresh = () => setProjects(listStoredProjects());
   const openId = useEditor(() => ProjectState.current?.id);
   const openName = useEditor(() => ProjectState.current?.name);
-  // Another project opened, or the open one renamed.
-  useEffect(() => setProjects(listStoredProjects()), [openId, openName]);
+  const signedIn = useEditor(() => AccountState.status !== "signed-out");
+  const syncedAt = useEditor(() => AccountState.syncedAt);
+  // Another project opened, the open one renamed, or projects came from the account.
+  useEffect(() => setProjects(listStoredProjects()), [openId, openName, syncedAt]);
 
   const searchable = projects.length >= SEARCH_FROM;
   const needle = searchable ? query.trim().toLowerCase() : "";
@@ -88,7 +91,7 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
         </ul>
       </div>
       <div className="modal-footer projects-footer">
-        <span className="projects-footer-hint">Saved in this browser as you edit</span>
+        <span className="projects-footer-hint">{signedIn ? "Saved in this browser, and those in your account there too, as you edit" : "Saved in this browser as you edit"}</span>
         <button className="btn" onClick={() => {
           onClose();
           void importProjectFromFile();

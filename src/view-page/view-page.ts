@@ -3,7 +3,7 @@ import {embeddedIcons} from "../features/project/embedded-icons";
 import {downloadHostedProject, hostedProjectAddress} from "../features/project/hosted-project";
 import {exportProjectPdf, PdfSection} from "../features/project/project-document";
 import {regionalPaper} from "../features/project/print-style";
-import {fetchStoredProject} from "../features/project/project-storage";
+import {fetchLiveProject, fetchStoredProject} from "../features/project/project-storage";
 import {descriptionHtml} from "../project-file/description";
 import {computeNets, Net, Netlist, pinName} from "../project-file/nets";
 import {groupPartList, partList, PartListGroup, PartListRow} from "../project-file/part-list";
@@ -355,7 +355,7 @@ function showLinkedBoard() {
   }
   try {
     if (link.kind === "hosted") askBeforeDownloading(link, isCurrent);
-    else void show(link, () => link.kind === "stored" ? fetchStoredProject(link.id) : decodeEmbeddedProject(link), isCurrent);
+    else void show(link, () => link.kind === "stored" ? fetchStoredProject(link.id) : link.kind === "live" ? fetchLiveProject(link.key) : decodeEmbeddedProject(link), isCurrent);
   } catch (err) {
     console.error(err);
     showCouldNotOpen(err);

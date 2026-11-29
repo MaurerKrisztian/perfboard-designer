@@ -3353,6 +3353,347 @@ button.size-preset.is-on .size-preset-holes {
   font-size: 0.78rem;
 }
 
+/* A project kept in the account too, on its card. */
+.project-cloud {
+  color: var(--copper);
+}
+
+/* The account (src/ui/header/AccountButton.tsx, AccountDialog.tsx): the header's button is the
+   signed-in account's initial on a copper pad, ringed while sending and in the warning colour when
+   it can't. */
+button.account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border-radius: 999px;
+  background: none;
+  border: 2px solid transparent;
+}
+
+button.account-btn:hover {
+  background-color: var(--ink-2);
+  border-color: transparent;
+}
+
+button.account-btn.is-syncing {
+  border-color: var(--copper-line);
+}
+
+button.account-btn.has-problem {
+  border-color: var(--warn);
+}
+
+.account-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background-color: var(--copper);
+  color: var(--copper-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.account-initial.is-large {
+  width: 2.6rem;
+  height: 2.6rem;
+  font-size: 1.2rem;
+}
+
+.account-card {
+  max-width: 460px;
+}
+
+.account-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.share-note.account-small {
+  color: var(--silk-faint);
+  font-size: 0.78rem;
+}
+
+.account-who {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.account-who > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-email {
+  overflow: hidden;
+  color: var(--silk-dim);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.account-more summary {
+  color: var(--silk-dim);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.account-more .account-actions {
+  margin-top: 0.6rem;
+}
+
+/* The users list, for the site's maintainers (UsersDialog.tsx). */
+.users-card {
+  max-width: 900px;
+}
+
+.users-table-wrap {
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.users-table th,
+.users-table td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.users-table th {
+  position: sticky;
+  top: 0;
+  background-color: var(--ink-1);
+  color: var(--silk-dim);
+  font-weight: 600;
+}
+
+.users-table td:first-child {
+  color: var(--silk);
+}
+
+.users-table tr.is-banned td {
+  color: var(--danger);
+}
+
+.users-table button {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+/* The maintainers' Overview (SiteStats.tsx): stat tiles, then one-series charts, separated by
+   hairlines. Marks are copper; every text is in the text colours. */
+.site-stats {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Six tiles: rows of three, or of two when narrow, so the grid is always full. */
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background-color: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+@media (max-width: 560px) {
+  .stats-tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.65rem 0.8rem;
+  background-color: var(--ink-1);
+}
+
+.stat-label {
+  color: var(--silk-dim);
+  font-size: 0.78rem;
+}
+
+.stat-value {
+  color: var(--silk);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-sub {
+  color: var(--silk-faint);
+  font-size: 0.72rem;
+}
+
+.stats-chart {
+  padding: 1rem 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.stats-chart:last-child {
+  border-bottom: 0;
+}
+
+.stats-chart h3 {
+  margin: 0;
+  color: var(--silk);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.stats-note {
+  margin: 0.15rem 0 0;
+  color: var(--silk-faint);
+  font-size: 0.75rem;
+}
+
+.stats-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  column-gap: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.stats-pair .stats-chart {
+  border-bottom: 0;
+}
+
+.stats-plot {
+  position: relative;
+  margin-top: 0.5rem;
+  min-height: 2rem;
+}
+
+.stats-plot svg {
+  display: block;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.stats-plot svg:focus-visible {
+  outline: 2px solid var(--copper-line);
+  outline-offset: 2px;
+}
+
+.chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--silk-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-bar {
+  fill: var(--copper);
+}
+
+.chart-bar.is-active {
+  fill: var(--copper-hi);
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--copper);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-area {
+  fill: var(--copper-wash);
+}
+
+/* A ring in the dialog's own colour keeps a dot clear of the line it sits on. */
+.chart-dot {
+  fill: var(--copper);
+  stroke: var(--ink-1);
+  stroke-width: 2;
+}
+
+.chart-crosshair {
+  stroke: var(--silk-faint);
+  stroke-width: 1;
+}
+
+.chart-readout {
+  position: absolute;
+  top: -0.25rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0.6rem;
+  background-color: var(--ink-0);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.chart-readout strong {
+  color: var(--silk);
+  font-size: 0.85rem;
+}
+
+.chart-readout span {
+  color: var(--silk-dim);
+  font-size: 0.72rem;
+}
+
+.stats-numbers summary {
+  margin-top: 0.4rem;
+  color: var(--silk-faint);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.stats-numbers table {
+  margin-top: 0.4rem;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-numbers td {
+  padding: 0.15rem 1.25rem 0.15rem 0;
+  color: var(--silk-dim);
+}
+
+.users-card .board-switch {
+  align-self: flex-start;
+}
+
 .form-group {
   display: flex;
   flex-direction: column;

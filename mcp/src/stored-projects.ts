@@ -36,6 +36,9 @@ export interface ProjectStorage {
   // and resolves to the id it got.
   save(project: ProjectFile, wanted: {id?: string; name?: string}): Promise<string>;
   load(id: string): Promise<ProjectFile | undefined>;
+  // A project shared from an account by a live link (`live=`, docs/accounts.md), as it's saved now;
+  // undefined once it's private or gone.
+  loadLive(key: string): Promise<ProjectFile | undefined>;
 }
 
 // What a stored project's holder answers when asked to keep a board: it did, it already holds this
@@ -111,6 +114,13 @@ export function httpProjectStorage(base: string): ProjectStorage {
     async load(id) {
       if (!STORED_ID.test(id)) return undefined;
       const response = await fetch(`${base}/${id}.json`);
+      if (response.status === 404) return undefined;
+      if (!response.ok) throw new Error(`${base} answered with error ${response.status}.`);
+      return readProjectFile(await response.json()).project;
+    },
+    async loadLive(key) {
+      if (!/^[a-z0-9]{8,40}$/.test(key)) return undefined;
+      const response = await fetch(`${base}/live/${key}.json`);
       if (response.status === 404) return undefined;
       if (!response.ok) throw new Error(`${base} answered with error ${response.status}.`);
       return readProjectFile(await response.json()).project;

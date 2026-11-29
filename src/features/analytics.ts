@@ -29,12 +29,14 @@ export type UsageEvent =
   | {name: "export"; export_format: ExportFormat}
   // The Share dialog: the full link copied (opening the editor, or the page to read), or a short
   // link made.
-  | {name: "share"; method: "full_link" | "page_link" | "short_link"}
+  | {name: "share"; method: "full_link" | "page_link" | "short_link" | "live_link"}
+  // Signed in with Google (src/features/account/).
+  | {name: "sign_in"}
   // The project's description changed. Says only that it did, never what it says.
   | {name: "edit_description"}
   // A share link opened in the editor, by the kind of link: z= / json= (the board in the link),
   // src= (a file elsewhere) or p= (a short link).
-  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "p"}
+  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "p" | "live"}
   // A project file opened: picked (File › Import Project from File, or the Projects dialog) or
   // dropped on the page.
   | {name: "import_project"; import_from: "picker" | "drop"}

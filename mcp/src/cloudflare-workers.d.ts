@@ -32,6 +32,7 @@ declare module "cloudflare:workers" {
   }
 
   export interface DurableObjectState {
+    id: DurableObjectId;
     storage: DurableObjectStorage;
   }
 
@@ -48,6 +49,8 @@ declare module "cloudflare:workers" {
   // A stub calls the object's methods over RPC; theirs all return promises already.
   export interface DurableObjectNamespace<T> {
     idFromName(name: string): DurableObjectId;
+    // Throws for a string that isn't one of this namespace's ids.
+    idFromString(id: string): DurableObjectId;
     get(id: DurableObjectId): T;
   }
 }

@@ -12,6 +12,8 @@ import {CustomShapeDialog} from "./CustomShapeDialog";
 import {CustomPartDialog} from "./CustomPartDialog";
 import {PinNamesDialog} from "./PinNamesDialog";
 import {TourDialog} from "./TourDialog";
+import {AccountDialog} from "./AccountDialog";
+import {UsersDialog} from "./UsersDialog";
 
 // The open dialog (dialog-store.ts), and over it any question the editor asks.
 export function Dialogs() {
@@ -25,6 +27,8 @@ export function Dialogs() {
       {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share"}) : closeDialog}/>}
       {open?.kind === "part-list" && <PartListDialog onClose={closeDialog}/>}
       {open?.kind === "export-pdf" && <ExportPdfDialog onClose={closeDialog}/>}
+      {open?.kind === "account" && <AccountDialog onClose={closeDialog}/>}
+      {open?.kind === "users" && <UsersDialog onClose={() => openDialog({kind: "account"})}/>}
       {open?.kind === "tour" && <TourDialog chapter={open.chapter} firstVisit={open.firstVisit} onClose={closeDialog}/>}
       {open?.kind === "custom-part" && <CustomPartDialog onClose={closeDialog}/>}
       {open?.kind === "pin-names" && <PinNamesDialog part={open.part} onClose={closeDialog}/>}

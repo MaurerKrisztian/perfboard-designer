@@ -10,8 +10,12 @@ import {
   ProjectStorage, projectsBaseUrl, PutResult, StoredProject, storeUnderFreeId,
 } from "./stored-projects";
 import {PUBLIC_EDITOR_URL} from "./tools/share-link-tools";
-import {handleListProjectsRequest, StoredProjectIndex} from "./project-index";
+import {handleListProjectsRequest, StoredProjectIndex, storedProjectIndex} from "./project-index";
+import {AccountEnv, handleAccountRequest, handleLiveRequest, isAccountPath, isLivePath, loadLiveProject} from "./accounts/account-requests";
 export {StoredProjectIndex} from "./project-index";
+export {AccountHolder} from "./accounts/account-holder";
+export {UserIndex} from "./accounts/user-index";
+export {LiveLinkHolder} from "./accounts/live-links";
 // Uploaded with the Worker: build.mjs copies it next to worker.js.
 import resvgWasm from "./resvg.wasm";
 
@@ -20,9 +24,11 @@ import resvgWasm from "./resvg.wasm";
 // memory. Each is kept in its own Durable Object (ProjectHolder), named by its projectId, which
 // reads back exactly what was last written, and forgets it after KEEP_FOR_MS unused. Stored
 // projects (stored-projects.ts) are Durable Objects too (StoredProjectHolder), named by their id,
-// and served over HTTP beside /mcp.
+// and served over HTTP beside /mcp. So are accounts (accounts/, docs/accounts.md), when turned on:
+// one AccountHolder per signed-in user, the UserIndex listing them, and a LiveLinkHolder per live
+// link saying whose it is.
 
-interface Env {
+interface Env extends AccountEnv {
   PROJECTS: DurableObjectNamespace<ProjectHolder>;
   STORED_PROJECTS: DurableObjectNamespace<StoredProjectHolder>;
   PROJECT_INDEX: DurableObjectNamespace<StoredProjectIndex>;
@@ -115,7 +121,7 @@ export class StoredProjectHolder extends DurableObject<Env> {
   }
 }
 
-const projectIndex = (env: Env) => env.PROJECT_INDEX.get(env.PROJECT_INDEX.idFromName("stored-projects"));
+const projectIndex = (env: Env) => storedProjectIndex(env.PROJECT_INDEX);
 
 function durableProjectStorage(env: Env): ProjectStorage {
   const holder = (id: string) => env.STORED_PROJECTS.get(env.STORED_PROJECTS.idFromName(id));
@@ -124,6 +130,11 @@ function durableProjectStorage(env: Env): ProjectStorage {
     save: (project, wanted) => storeUnderFreeId(project, wanted, entry => holder(entry.id).put(entry)),
     // Anything that isn't an id is no project, without waking an object.
     load: async id => (STORED_ID.test(id) ? holder(id).load() : undefined),
+    // Straight from the account: the Worker can't fetch its own addresses.
+    loadLive: async key => {
+      const shared = await loadLiveProject(env, key);
+      return shared && JSON.parse(shared.file);
+    },
   };
 }
 
@@ -151,6 +162,8 @@ A picture of a board: <this address>/render.svg?<a share link's part after the #
 
 Store a project: POST <this address>/projects with {"project": {…}, "id": "my-board"}
 A stored project: <this address>/<id>.json, its pictures <id>.png and <id>.svg
+
+Accounts (Sign in with Google, from Perfboard Designer's own pages): <this address>/account
 `;
 
 const editorBase = (env: Env) => env.PERFBOARD_EDITOR_URL?.trim() || PUBLIC_EDITOR_URL;
@@ -173,7 +186,10 @@ async function edgeCached(request: Request, ctx: ExecutionContext, respond: () =
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const {pathname, origin} = new URL(request.url);
+    // Accounts answer with their own CORS: for their own pages only, with the session cookie.
+    if (isAccountPath(pathname)) return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL));
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: CORS_HEADERS});
+    if (isLivePath(pathname)) return withCors(await handleLiveRequest(request, env));
     if (pathname === "/") return withCors(new Response(ABOUT.replaceAll("<this address>", origin), {headers: {"Content-Type": "text/plain; charset=utf-8"}}));
     if (pathname === "/render.svg") return withCors(await edgeCached(request, ctx, () => handleImageRequest(request, "svg")));
     if (pathname === "/render.png") return withCors(await edgeCached(request, ctx, () => handleImageRequest(request, "png")));

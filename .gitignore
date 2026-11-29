@@ -4,3 +4,5 @@ node_modules/
 dist/
 .wrangler/
 .idea/
+# Wrangler dev secrets (SESSION_SECRET): never commit them.
+.dev.vars

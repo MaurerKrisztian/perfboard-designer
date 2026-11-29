@@ -1,0 +1,182 @@
+import {AccountState, AccountUser} from "../../state/AccountState";
+import {notifyEditorChanged} from "../editor-events";
+import {askConfirm, tell} from "../ask-dialog";
+import {reportUsage} from "../analytics";
+import {deleteProjects} from "../project/current-project";
+import {linkNewProjectsTo, listStoredProjects, readSyncRecord, writeSyncRecord} from "../project/project-store";
+import {
+  ACCOUNTS, deleteAccountOnServer, fetchAccount, shareRemoteProject, signInWithCredential, signOutOnServer, SignedOutError,
+} from "./account-api";
+import {allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
+
+// Signing in with Google, an optional extra (docs/accounts.md): signed in, the projects in this
+// browser that are linked to the account are kept there too (account-sync.ts) and can be shared by
+// a live link. Without an account nothing changes, and the editor never contacts the account
+// server for someone who hasn't signed in on this browser. Google's own sign-in button is the UI's
+// (src/ui/account/), which hands its credential to signInWithGoogle().
+
+// Who was signed in on this browser last, so the next visit starts signed in without waiting.
+const USER_KEY = "account_user";
+
+function rememberedUser(): AccountUser | undefined {
+  try {
+    const user = JSON.parse(localStorage.getItem(USER_KEY) ?? "null") as AccountUser | null;
+    return typeof user?.email === "string" ? user : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function remember(user: AccountUser | undefined) {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    else localStorage.removeItem(USER_KEY);
+  } catch (e) {
+    console.error("Can't remember the account in local storage.", e);
+  }
+}
+
+function setSignedIn(user: AccountUser) {
+  AccountState.user = user;
+  AccountState.status = "signed-in";
+  AccountState.problem = undefined;
+  remember(user);
+  linkNewProjectsTo(user.email);
+  notifyEditorChanged();
+}
+
+function setSignedOut() {
+  AccountState.user = undefined;
+  AccountState.status = "signed-out";
+  AccountState.syncedAt = undefined;
+  AccountState.problem = undefined;
+  remember(undefined);
+  linkNewProjectsTo(undefined);
+  notifyEditorChanged();
+}
+
+// The account turned this session away. Its projects stay in this browser, still linked, so their
+// changes are sent once they sign in again.
+function refused(err: SignedOutError) {
+  setSignedOut();
+  void tell(err.reason === "banned" ? "This account has been banned" : "You've been signed out",
+    err.reason === "banned"
+      ? "It can't sign in any more. Its projects are still in this browser."
+      : "Sign in again to keep your projects in step with your account. They're still in this browser, and changes made meanwhile are sent when you do.");
+}
+
+// At startup, before the projects (so one made then is linked): if someone was signed in here last
+// time, carries on as them and checks with the account (offline, it carries on regardless, and
+// syncs once it can).
+export function startAccount() {
+  if (!ACCOUNTS) return;
+  startSync(refused);
+  const user = rememberedUser();
+  if (!user) return;
+  AccountState.user = user;
+  AccountState.status = "checking";
+  linkNewProjectsTo(user.email);
+  notifyEditorChanged();
+  fetchAccount().then(fresh => {
+    setSignedIn(fresh);
+    void syncNow();
+  }, err => {
+    if (err instanceof SignedOutError) {
+      refused(err);
+      return;
+    }
+    // Can't tell (offline, the server down): carry on as them, saved in this browser meanwhile.
+    AccountState.status = "signed-in";
+    AccountState.problem = err instanceof Error ? err.message : String(err);
+    notifyEditorChanged();
+  });
+}
+
+// With the credential Google's button handed over. Offers to keep the projects already in this
+// browser (and in no account) in the account too, then syncs. Throws with what went wrong.
+export async function signInWithGoogle(credential: string) {
+  const user = await signInWithCredential(credential);
+  setSignedIn(user);
+  reportUsage({name: "sign_in"});
+  const unlinked = listStoredProjects().filter(project => !readSyncRecord(project.id));
+  if (unlinked.length > 0) {
+    const plural = unlinked.length === 1 ? "the project" : `the ${unlinked.length} projects`;
+    const keep = await askConfirm(`Keep ${plural} in this browser in your account?`,
+      "They're saved in this browser only. In your account too, they open on any device you sign in on, and you can share them. You can also add them one by one later, from the Projects dialog.",
+      "Keep them in my account", false, "Not now");
+    if (keep) unlinked.forEach(project => writeSyncRecord(project.id, {account: user.email, revision: 0, changed: true}));
+  }
+  await syncNow();
+}
+
+// Signs out, after sending what's changed. On a computer that isn't theirs they can take their
+// projects off this browser too; they stay in the account.
+export async function signOut(everywhere = false) {
+  const email = AccountState.user?.email;
+  if (!email) return;
+  await sendChangesNow();
+  const mine = linkedProjectIds(email);
+  let remove = false;
+  if (mine.length > 0) {
+    remove = await askConfirm("Remove your projects from this browser?",
+      `${mine.length === 1 ? "Your project stays" : `Your ${mine.length} projects stay`} in your account either way. On a computer that isn't yours, remove them. On your own, keep them: they open without signing in, and changes are sent when you next sign in.`,
+      "Remove them", true, "Keep them");
+  }
+  if (remove && !allSent(email)) {
+    remove = false;
+    void tell("Your projects were kept here", "Some changes haven't reached your account yet (it couldn't be reached), so nothing was removed from this browser. Sign in again later to send them.");
+  }
+  try {
+    await signOutOnServer(everywhere);
+  } catch (e) {
+    // The cookie may outlive this; the account's own sign-out everywhere ends it.
+    console.error("Couldn't sign out on the account server.", e);
+  }
+  setSignedOut();
+  if (remove) deleteProjects(mine, false);
+}
+
+// Deletes the account and everything in it, once they've agreed. This browser's copies stay, as
+// projects of this browser only.
+export async function deleteAccount() {
+  const email = AccountState.user?.email;
+  if (!email) return;
+  if (!await askConfirm("Delete your account?",
+    "Your account and every project in it are deleted from Perfboard Designer's server for good, and its live links stop working. The projects in this browser stay here, saved in this browser only. This can't be undone.",
+    "Delete my account", true)) return;
+  try {
+    await deleteAccountOnServer();
+  } catch (err) {
+    void tell("Couldn't delete the account", err instanceof Error ? err.message : String(err));
+    return;
+  }
+  linkedProjectIds(email).forEach(id => writeSyncRecord(id, undefined));
+  setSignedOut();
+  void tell("Your account is deleted", "Its projects are still in this browser, saved here only.");
+}
+
+// Shares a project of the account by a live link (anyone with it sees the board as it's saved, as
+// it changes) or makes it private again. Resolves with the live link's key (the link is
+// `#live=<key>`), or undefined.
+export async function shareProject(id: string, shared: boolean): Promise<string | undefined> {
+  const email = AccountState.user?.email;
+  if (!email || AccountState.status !== "signed-in") throw new Error("Sign in to share by a live link.");
+  if (readSyncRecord(id)?.account !== email) writeSyncRecord(id, {account: email, revision: 0, changed: true});
+  await sendChangesNow();
+  if (AccountState.problem) throw new Error(AccountState.problem);
+  const {shareKey} = await shareRemoteProject(id, shared);
+  const record = readSyncRecord(id);
+  if (record) writeSyncRecord(id, {...record, shareKey});
+  if (shared) reportUsage({name: "share", method: "live_link"});
+  notifyEditorChanged();
+  return shareKey;
+}
+
+// Whether a project of this browser is kept in the signed-in account too.
+export function inAccount(id: string): boolean {
+  const email = AccountState.user?.email;
+  return !!email && readSyncRecord(id)?.account === email;
+}
+
+// A shared project's live link key, as last heard from the account.
+export const liveLinkOf = (id: string): string | undefined => (inAccount(id) ? readSyncRecord(id)?.shareKey : undefined);

@@ -1,6 +1,7 @@
 import {Icon} from "../components/Icon";
 import {Menu, MenuBar, MenuCheckbox, MenuControl, MenuDivider, MenuItem, MenuLink} from "./Menu";
 import {ProjectNameButton} from "./ProjectNameButton";
+import {AccountButton} from "./AccountButton";
 import {openDialog} from "../dialogs/dialog-store";
 import {openProjectsDialog} from "../dialogs/ProjectsDialog";
 import {layoutStore, toggleFocusMode, toggleSidebar} from "../layout/layout-store";
@@ -74,6 +75,7 @@ export function AppHeader() {
               <MenuLink href="../mcp-server/">Design with AI (MCP)</MenuLink>
               <MenuDivider/>
               <MenuLink href="https://github.com/MaurerKrisztian/perfboard-designer/issues">Report a Bug</MenuLink>
+              <MenuLink href="../privacy/">Privacy Policy</MenuLink>
               {hasConsentSettings() && <MenuItem onClick={openConsentSettings}>Cookie Settings...</MenuItem>}
             </Menu>
             <ProjectNameButton/>
@@ -89,6 +91,7 @@ export function AppHeader() {
         <button id="open3dViewBtn" className="btn-accent" title="See the board in 3D" onClick={() => void open3dView()}>
           <Icon name="cube"/><span className="btn-label">3D view</span>
         </button>
+        <AccountButton/>
       </div>
     </header>
   );

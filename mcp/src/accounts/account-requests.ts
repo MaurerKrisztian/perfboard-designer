@@ -1,0 +1,267 @@
+import type {DurableObjectNamespace} from "cloudflare:workers";
+import {ProjectFileError, readProjectFile} from "../editor";
+import {MAX_STORED_BYTES} from "../stored-projects";
+import {pngResponse, svgResponse} from "../image-requests";
+import {AccountHolder, AccountProjectMeta, refusalOf, userIndex} from "./account-holder";
+import {verifyGoogleIdToken} from "./google-id-token";
+import {makeSessionToken, readSessionToken, Session, sessionCookie, sessionCookieFrom} from "./session";
+import type {UserIndex} from "./user-index";
+import {liveLink, LiveLinkEnv} from "./live-links";
+import {StoredProjectIndex, storedProjectIndex} from "../project-index";
+
+// Accounts over HTTP (docs/accounts.md), an optional extra beside stored projects: someone signs in
+// with Google, and the editor keeps their projects in their account as well as in the browser.
+//   POST   /account/sign-in              {credential}: Google's ID token → a session cookie
+//   POST   /account/sign-out             {everywhere?}: clears the cookie (and every device's session)
+//   GET    /account                      who's signed in
+//   DELETE /account                      deletes the account and its projects
+//   GET    /account/projects             the account's projects (no files)
+//   GET    /account/projects/<id>        one, with its file
+//   PUT    /account/projects/<id>        {name, project, baseRevision}: saves one
+//   DELETE /account/projects/<id>
+//   POST   /account/projects/<id>/share  {shared}: shares it (a live link) or makes it private
+//   GET    /live/<key>.json|.svg|.png    a shared project, for anyone with its live link
+//   GET    /admin/users?q=&offset=        the users list, for ADMIN_EMAILS
+//   GET    /admin/stats                   counts and their timeline: users, projects, short links
+//   POST   /admin/users/<sub>            {banned}: bans or lets back in
+// Only pages at ACCOUNT_ORIGINS may call /account and /admin (with the cookie); anyone may read a
+// live link. Turned off unless GOOGLE_CLIENT_ID and SESSION_SECRET are set.
+
+export interface AccountEnv extends LiveLinkEnv {
+  ACCOUNTS: DurableObjectNamespace<AccountHolder>;
+  USER_INDEX: DurableObjectNamespace<UserIndex>;
+  PROJECT_INDEX: DurableObjectNamespace<StoredProjectIndex>;
+  // The OAuth client id Sign in with Google uses (the same one the editor is built with).
+  GOOGLE_CLIENT_ID?: string;
+  // Signs session cookies: a long random string, set with `wrangler secret put SESSION_SECRET`.
+  SESSION_SECRET?: string;
+  // Comma-separated: the Google accounts' emails that may see the users list and ban.
+  ADMIN_EMAILS?: string;
+  // Comma-separated: the pages that may use accounts; https://perfboarddesigner.com when unset.
+  ACCOUNT_ORIGINS?: string;
+}
+
+const DEFAULT_ORIGINS = "https://perfboarddesigner.com";
+const PROJECT_ID = /^[a-z0-9]{4,40}$/;
+// A live link's key (live-links.ts).
+export const LIVE_KEY = /^[a-z0-9]{8,40}$/;
+const MAX_NAME = 200;
+const LIVE_PATH = /^\/live\/([a-z0-9]+)\.(json|svg|png)$/;
+
+export const isAccountPath = (pathname: string) =>
+  pathname === "/account" || pathname.startsWith("/account/") || pathname.startsWith("/admin/");
+export const isLivePath = (pathname: string) => pathname.startsWith("/live/");
+
+const accountsOn = (env: AccountEnv) => !!env.GOOGLE_CLIENT_ID?.trim() && (env.SESSION_SECRET?.length ?? 0) >= 32;
+const listOf = (value: string | undefined) => (value ?? "").split(",").map(item => item.trim().toLowerCase()).filter(Boolean);
+const allowedOrigins = (env: AccountEnv) => listOf(env.ACCOUNT_ORIGINS || DEFAULT_ORIGINS).map(origin => origin.replace(/\/+$/, ""));
+const isAdmin = (env: AccountEnv, session: Session) => listOf(env.ADMIN_EMAILS).includes(session.email);
+const account = (env: AccountEnv, sub: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(sub));
+
+function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return Response.json(body, {status, headers: {"Cache-Control": "no-store", ...headers}});
+}
+
+const failure = (status: number, error: string, extra: Record<string, unknown> = {}) => json(status, {error, ...extra});
+
+// Credentialed CORS for one allowed page, never "*".
+function withAccountCors(response: Response, origin: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Access-Control-Allow-Credentials", "true");
+  headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "Content-Type");
+  headers.append("Vary", "Origin");
+  return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+}
+
+async function readBody(request: Request, limit: number): Promise<Record<string, unknown> | Response> {
+  if (Number(request.headers.get("Content-Length")) > limit) return failure(413, "That's too big.");
+  const text = await request.text();
+  if (text.length > limit) return failure(413, "That's too big.");
+  try {
+    const body: unknown = JSON.parse(text || "{}");
+    return typeof body === "object" && body !== null && !Array.isArray(body) ? body as Record<string, unknown> : failure(400, "Send a JSON object.");
+  } catch {
+    return failure(400, "That isn't JSON.");
+  }
+}
+
+// A shared project's live link key and the addresses of its file and pictures.
+function liveAddresses(base: string, key: string | undefined) {
+  if (!key) return {};
+  const at = `${base}/live/${key}`;
+  return {shareKey: key, live: {file: `${at}.json`, svg: `${at}.svg`, png: `${at}.png`}};
+}
+
+const withLive = (base: string) => (meta: AccountProjectMeta) => ({...meta, ...liveAddresses(base, meta.shareKey)});
+
+// /account/… and /admin/…, from an allowed page.
+export async function handleAccountRequest(request: Request, env: AccountEnv, base: string): Promise<Response> {
+  const origin = request.headers.get("Origin")?.replace(/\/+$/, "");
+  if (!origin || !allowedOrigins(env).includes(origin.toLowerCase())) {
+    return failure(403, "Accounts can only be used from Perfboard Designer's own pages.");
+  }
+  if (request.method === "OPTIONS") return withAccountCors(new Response(null, {status: 204}), origin);
+  if (!accountsOn(env)) return withAccountCors(failure(404, "Accounts are turned off on this server."), origin);
+  try {
+    return withAccountCors(await route(request, env, base), origin);
+  } catch (err) {
+    const reason = refusalOf(err);
+    if (reason) {
+      const error = reason === "banned" ? "This account has been banned." : "Signed out. Sign in again.";
+      return withAccountCors(json(401, {error, reason}, {"Set-Cookie": sessionCookie(request, undefined)}), origin);
+    }
+    console.error(err);
+    return withAccountCors(failure(500, "Something went wrong on the server. Try again later."), origin);
+  }
+}
+
+async function route(request: Request, env: AccountEnv, base: string): Promise<Response> {
+  const {pathname, searchParams} = new URL(request.url);
+  const {method} = request;
+  const secret = env.SESSION_SECRET!;
+
+  if (pathname === "/account/sign-in" && method === "POST") {
+    const body = await readBody(request, 20_000);
+    if (body instanceof Response) return body;
+    const identity = typeof body.credential === "string" ? await verifyGoogleIdToken(body.credential, env.GOOGLE_CLIENT_ID!.trim()) : undefined;
+    if (!identity) return failure(401, "Google's sign-in couldn't be checked. Try again.");
+    const profile = await account(env, identity.sub).signIn(identity);
+    const token = await makeSessionToken(secret, identity);
+    return json(200, {user: publicUser(env, profile.email, profile)}, {"Set-Cookie": sessionCookie(request, token)});
+  }
+
+  const cookie = sessionCookieFrom(request);
+  const session = cookie ? await readSessionToken(secret, cookie) : undefined;
+  if (pathname === "/account/sign-out" && method === "POST") {
+    const body = await readBody(request, 1000);
+    if (session && !(body instanceof Response) && body.everywhere === true) await account(env, session.sub).endSessions();
+    return json(200, {signedOut: true}, {"Set-Cookie": sessionCookie(request, undefined)});
+  }
+  if (!session) return json(401, {error: "Not signed in.", reason: "signed-out"}, {"Set-Cookie": sessionCookie(request, undefined)});
+  const holder = account(env, session.sub);
+
+  if (pathname === "/account") {
+    if (method === "GET") {
+      const profile = await holder.profile(session.iat);
+      return profile ? json(200, {user: publicUser(env, session.email, profile)}) : failure(401, "Not signed in.", {reason: "signed-out"});
+    }
+    if (method === "DELETE") {
+      await holder.deleteAccount(session.iat);
+      return json(200, {deleted: true}, {"Set-Cookie": sessionCookie(request, undefined)});
+    }
+  }
+
+  if (pathname === "/account/projects" && method === "GET") {
+    return json(200, {projects: (await holder.list(session.iat)).map(withLive(base))});
+  }
+
+  const projectPath = /^\/account\/projects\/([^/]+)(\/share)?$/.exec(pathname);
+  if (projectPath) {
+    const [, id, share] = projectPath;
+    if (!PROJECT_ID.test(id)) return failure(400, "That isn't a project id.");
+    if (share) {
+      if (method !== "POST") return failure(405, "POST {\"shared\": true or false}.");
+      const body = await readBody(request, 1000);
+      if (body instanceof Response) return body;
+      const key = await holder.share(session.iat, id, body.shared === true);
+      if (key === null) return failure(404, "There's no such project in this account.");
+      return json(200, {shared: !!key, ...liveAddresses(base, key)});
+    }
+    if (method === "GET") {
+      const held = await holder.get(session.iat, id);
+      if (!held) return failure(404, "There's no such project in this account.");
+      return json(200, {...withLive(base)(held.meta), project: JSON.parse(held.file)});
+    }
+    if (method === "DELETE") {
+      await holder.remove(session.iat, id);
+      return json(200, {deleted: true});
+    }
+    if (method === "PUT") return putProject(request, holder, session, id, base);
+  }
+
+  if (pathname === "/admin/users" && method === "GET") {
+    if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can see this.");
+    await holder.profile(session.iat);
+    const offset = Math.max(0, Math.floor(Number(searchParams.get("offset")) || 0));
+    const query = (searchParams.get("q") ?? "").trim().slice(0, 200);
+    return json(200, await userIndex(env).list({query, offset, limit: 100}));
+  }
+  if (pathname === "/admin/stats" && method === "GET") {
+    if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can see this.");
+    await holder.profile(session.iat);
+    const [accounts, shortLinks] = await Promise.all([userIndex(env).stats(Date.now()), storedProjectIndex(env.PROJECT_INDEX).summary()]);
+    return json(200, {...accounts, shortLinks});
+  }
+  const userPath = /^\/admin\/users\/([^/]{1,100})$/.exec(pathname);
+  if (userPath && method === "POST") {
+    if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can do this.");
+    await holder.profile(session.iat);
+    const sub = decodeURIComponent(userPath[1]);
+    if (sub === session.sub) return failure(400, "You can't ban yourself.");
+    const body = await readBody(request, 1000);
+    if (body instanceof Response) return body;
+    const banned = body.banned === true;
+    if (!await userIndex(env).setBanned(sub, banned)) return failure(404, "There's no such user.");
+    await account(env, sub).setBanned(banned);
+    return json(200, {sub, banned});
+  }
+
+  return failure(404, "There's nothing here.");
+}
+
+function publicUser(env: AccountEnv, email: string, profile: {name?: string; picture?: string}) {
+  return {
+    email, ...(profile.name ? {name: profile.name} : {}), ...(profile.picture ? {picture: profile.picture} : {}),
+    ...(listOf(env.ADMIN_EMAILS).includes(email) ? {admin: true} : {}),
+  };
+}
+
+async function putProject(request: Request, holder: AccountHolder, session: Session, id: string, base: string): Promise<Response> {
+  const body = await readBody(request, MAX_STORED_BYTES + 10_000);
+  if (body instanceof Response) return body;
+  const name = typeof body.name === "string" ? body.name.trim().slice(0, MAX_NAME) : "";
+  const baseRevision = typeof body.baseRevision === "number" && Number.isInteger(body.baseRevision) ? body.baseRevision : 0;
+  if (!name) return failure(400, "Give the project a name.");
+  let file: string;
+  try {
+    // Kept as the reader reads it, as stored projects are: never anything that isn't a project.
+    file = JSON.stringify(readProjectFile(body.project).project);
+  } catch (err) {
+    return failure(400, err instanceof ProjectFileError ? err.message : "That isn't a project.");
+  }
+  if (file.length > MAX_STORED_BYTES) return failure(413, "That project is too big to keep.");
+  const outcome = await holder.put(session.iat, id, name, file, baseRevision);
+  if (outcome.kind === "conflict") return json(409, {error: "It was saved meanwhile from somewhere else.", current: withLive(base)(outcome.current)});
+  if (outcome.kind === "full") return failure(413, outcome.message);
+  return json(200, {revision: outcome.revision});
+}
+
+// The project shared under a live link's key, as it's saved now: undefined once it's private or
+// deleted, or its account is banned or gone. Also what the MCP server reads a live link with.
+export async function loadLiveProject(env: AccountEnv, key: string): Promise<{name: string; file: string} | undefined> {
+  if (!accountsOn(env) || !LIVE_KEY.test(key)) return undefined;
+  const sub = await liveLink(env, key).owner();
+  return sub ? account(env, sub).shared(key) : undefined;
+}
+
+// GET /live/<key>.json, .svg or .png: a shared project as it is now. Never cached for long, since it
+// changes with every save and goes when it's made private.
+export async function handleLiveRequest(request: Request, env: AccountEnv): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return failure(405, "GET a shared project's .json, .svg or .png.");
+  const [, key, type] = LIVE_PATH.exec(new URL(request.url).pathname) ?? [];
+  const shared = key ? await loadLiveProject(env, key) : undefined;
+  if (!shared) return failure(404, "This board isn't shared any more, or the link is wrong.");
+  const project = JSON.parse(shared.file);
+  const cache = "public, max-age=30";
+  if (type === "svg") return svgResponse(project, cache);
+  if (type === "png") return pngResponse(project, cache);
+  return new Response(shared.file, {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-cache",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

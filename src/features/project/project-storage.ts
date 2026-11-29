@@ -1,9 +1,10 @@
 import {ProjectFile} from "../../project-file/project-file";
 import {ProjectFileError} from "../../project-file/read-project-file";
-import {MAX_SHARED_PROJECT_BYTES, STORED_ID, STORED_PROJECTS_URL} from "../../project-file/share-link";
+import {LIVE_KEY, MAX_SHARED_PROJECT_BYTES, STORED_ID, STORED_PROJECTS_URL} from "../../project-file/share-link";
 
 // Perfboard Designer's project storage, behind short links (docs/share-links.md, "Stored
-// projects"): the Share dialog stores a copy of the board there, and a p= link opens one. An extra:
+// projects"): the Share dialog stores a copy of the board there, and a p= link opens one; and
+// behind live links, a live= link opening a project shared from an account (docs/accounts.md). An extra:
 // everything else works without it, and it's contacted only when a user makes a short link or opens
 // one.
 
@@ -15,6 +16,9 @@ const HOST = PROJECTS_URL && new URL(PROJECTS_URL).host;
 
 // Whether this editor offers short links at all.
 export const SHORT_LINKS = PROJECTS_URL !== undefined;
+
+// Where the storage is, for accounts (account/account-api.ts), which it also serves; undefined when off.
+export const STORAGE_URL = PROJECTS_URL;
 
 const TURNED_OFF = "Short links are turned off in this copy of Perfboard Designer.";
 
@@ -41,6 +45,28 @@ export async function storeProject(project: ProjectFile, wanted: {id?: string; n
 export function storedPictures(id: string): {svg: string; png: string} {
   if (!PROJECTS_URL) throw new Error(TURNED_OFF);
   return {svg: `${PROJECTS_URL}/${id}.svg`, png: `${PROJECTS_URL}/${id}.png`};
+}
+
+// The project a live link shares from an account (docs/accounts.md), as it's saved now, parsed but
+// not yet checked: pass it to readProjectFile. Throws ProjectFileError when it can't be had.
+export async function fetchLiveProject(key: string): Promise<unknown> {
+  if (!PROJECTS_URL) throw new ProjectFileError(`${TURNED_OFF} Ask for the full link instead.`);
+  if (!LIVE_KEY.test(key)) throw new ProjectFileError("This live link is damaged. It may have been cut off when the link was copied.");
+  let response: Response;
+  try {
+    response = await fetch(`${PROJECTS_URL}/live/${key}.json`);
+  } catch {
+    throw new ProjectFileError(`${HOST} couldn't be reached, so the board couldn't be downloaded. Try again later, or ask for the full link.`);
+  }
+  if (response.status === 404) throw new ProjectFileError("This board isn't shared any more: whoever shared it has made it private or deleted it.");
+  if (!response.ok) throw new ProjectFileError(`${HOST} didn't send it (error ${response.status}).`);
+  const text = await response.text();
+  if (text.length > MAX_SHARED_PROJECT_BYTES) throw new ProjectFileError("It's too big to open.");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ProjectFileError(`${HOST} didn't send a Perfboard Designer project.`);
+  }
 }
 
 // The project a short link names, parsed but not yet checked: pass it to readProjectFile. Throws

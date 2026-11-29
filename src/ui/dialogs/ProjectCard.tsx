@@ -8,9 +8,14 @@ import {drawProjectThumbnail} from "../../features/project/project-thumbnail";
 import {ProjectState} from "../../state/ProjectState";
 import {cx} from "../lib/class-names";
 import type {ProjectsMode} from "./ProjectsDialog";
+import {inAccount, liveLinkOf} from "../../features/account/account";
+import {keepInAccount} from "../../features/account/account-sync";
+import {AccountState} from "../../state/AccountState";
+import {useEditor} from "../hooks/use-editor";
 
 // One project in the Projects dialog: a picture of its board, its name, size and contents, and when
-// it was last edited. The card opens it; its ⋯ menu renames, copies, downloads or deletes it.
+// it was last edited, and, signed in, whether it's in the account too and shared. The card opens it;
+// its ⋯ menu renames, copies, downloads, keeps it in the account or deletes it.
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -67,6 +72,9 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
   const file = storedFile(project);
   const renaming = mode.kind === "rename" && mode.id === project.id;
   const confirmingDelete = mode.kind === "confirm-delete" && mode.id === project.id;
+  const signedIn = useEditor(() => AccountState.status === "signed-in");
+  const kept = useEditor(() => AccountState.status !== "signed-out" && inAccount(project.id));
+  const shared = useEditor(() => !!liveLinkOf(project.id));
 
   const open = () => {
     if (isOpen || openProject(project.id)) onOpened();
@@ -98,7 +106,10 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
         }} onCancel={() => setMode({kind: "list"})}/>
         : <span className="project-name" title={project.name}>{project.name}</span>}
       <span className="project-meta">{describe(file)}</span>
-      <span className="project-edited">Edited {editedAgo(project.updatedAt)}</span>
+      <span className="project-edited">
+        Edited {editedAgo(project.updatedAt)}
+        {kept && <span className="project-cloud" title="Kept in your account too"> · in account{shared ? ", shared" : ""}</span>}
+      </span>
     </div>
   );
 
@@ -119,11 +130,15 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
           onChanged();
         })}/>
         <CardMenuItem icon="⤓" label="Download file" onClick={fromMenu(download)}/>
+        {signedIn && !kept && <CardMenuItem icon="☁" label="Keep in account" onClick={fromMenu(() => {
+          keepInAccount(project.id);
+          onChanged();
+        })}/>}
         <div className="menu-divider"/>
         <CardMenuItem icon="🗑" label="Delete" className="is-danger" onClick={fromMenu(() => setMode({kind: "confirm-delete", id: project.id}))}/>
       </div>
       {confirmingDelete && (
-        <DeleteConfirmation name={project.name} hasShortLinks={readShortLinks(project.id).length > 0} onCancel={() => setMode({kind: "list"})} onDelete={() => {
+        <DeleteConfirmation name={project.name} hasShortLinks={readShortLinks(project.id).length > 0} inAccount={kept} onCancel={() => setMode({kind: "list"})} onDelete={() => {
           deleteProject(project.id);
           setMode({kind: "list"});
           onChanged();
@@ -176,14 +191,14 @@ function RenameField({name, onDone, onCancel}: {name: string; onDone: (name: str
 }
 
 // Asks before deleting, over the card itself.
-function DeleteConfirmation({name, hasShortLinks, onCancel, onDelete}: {name: string; hasShortLinks: boolean; onCancel: () => void; onDelete: () => void}) {
+function DeleteConfirmation({name, hasShortLinks, inAccount, onCancel, onDelete}: {name: string; hasShortLinks: boolean; inAccount: boolean; onCancel: () => void; onDelete: () => void}) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
   return (
     <div className="project-confirm">
       <strong>Delete "{name}"?</strong>
       <span className="project-confirm-note">
-        It will be removed from this browser for good.
+        {inAccount ? "It will be removed from this browser and your account for good, and its live link stops working." : "It will be removed from this browser for good."}
         {hasShortLinks && " Its short links keep working, but this browser's list of them goes too: copy any you still need first."}
       </span>
       <div className="project-confirm-actions">

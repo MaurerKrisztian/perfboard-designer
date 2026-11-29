@@ -37,6 +37,21 @@ class_name = "StoredProjectHolder"
 name = "PROJECT_INDEX"
 class_name = "StoredProjectIndex"
 
+# Accounts (src/accounts/, docs/accounts.md): one Durable Object per signed-in user, named by their
+# Google id, and one list of them all for the maintainers.
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "AccountHolder"
+
+[[durable_objects.bindings]]
+name = "USER_INDEX"
+class_name = "UserIndex"
+
+# Which account each live link's key belongs to, one Durable Object per key.
+[[durable_objects.bindings]]
+name = "LIVE_LINKS"
+class_name = "LiveLinkHolder"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ProjectHolder"]
@@ -49,9 +64,21 @@ new_sqlite_classes = ["StoredProjectHolder"]
 tag = "v3"
 new_sqlite_classes = ["StoredProjectIndex"]
 
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["AccountHolder", "UserIndex", "LiveLinkHolder"]
+
 [vars]
 # Where share links open. Leave unset for the public editor, https://perfboarddesigner.com/app/.
 # PERFBOARD_EDITOR_URL = "http://localhost:3000/app/"
 # Where stored projects are served, which their links name. Leave unset for
 # https://projects.perfboarddesigner.com; `npm run worker:dev` sets it to http://localhost:8787.
 # PERFBOARD_PROJECTS_URL = "http://localhost:8787"
+# Accounts (docs/accounts.md): Sign in with Google's OAuth client id, the same one the editor is
+# built with (vite.config.ts). It's public, as every page that signs in carries it. Accounts stay off
+# until SESSION_SECRET is set too, with `wrangler secret put SESSION_SECRET` (a long random string;
+# for wrangler dev, in .dev.vars), and the maintainers who may see the users list and ban are a
+# secret as well, kept out of this public file: `wrangler secret put ADMIN_EMAILS` (comma-separated).
+GOOGLE_CLIENT_ID = "948437971111-tjjclq5gsaachbilim3gvvf0sp8jhdnp.apps.googleusercontent.com"
+# The pages that may use accounts, comma-separated; https://perfboarddesigner.com when unset.
+# ACCOUNT_ORIGINS = "https://perfboarddesigner.com"

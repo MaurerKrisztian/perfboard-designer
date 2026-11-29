@@ -16,6 +16,10 @@ export type OpenDialog =
   | {kind: "description"; fromShare?: boolean}
   | {kind: "part-list"}
   | {kind: "export-pdf"}
+  // Signing in with Google, or the signed-in account (AccountDialog.tsx).
+  | {kind: "account"}
+  // The users list, for the site's maintainers (UsersDialog.tsx).
+  | {kind: "users"}
   // The tour (TourDialog.tsx), open at a chapter; `firstVisit`: opened by itself, not from Help.
   | {kind: "tour"; chapter: TourChapterId; firstVisit?: boolean}
   // One placed fixed-pin part's own pin names (a JST's +5V and GND).

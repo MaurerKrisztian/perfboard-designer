@@ -3,6 +3,9 @@
 //   project:<id>        its project file, as Save Project to File would write it
 //   project-meta:<id>   {name, updatedAt}
 //   project-links:<id>  the short links made for it, newest first (only once there are some)
+//   project-sync:<id>   for a project kept in an account too (account/account-sync.ts): which
+//                       account, the revision it last had from there, and whether it's changed since
+//   project-deleted:<id> a project of an account deleted here, until the account hears of it
 // "current-project" holds the id of the project open last, to reopen on the next visit.
 // Storage only, no editor state. Writes throw when storage is turned off or full.
 
@@ -18,6 +21,8 @@ export interface StoredProject {
 const DATA_PREFIX = "project:";
 const META_PREFIX = "project-meta:";
 const LINKS_PREFIX = "project-links:";
+const SYNC_PREFIX = "project-sync:";
+const DELETED_PREFIX = "project-deleted:";
 const LAST_OPEN_KEY = "current-project";
 // Where the one board was kept before there were projects.
 const LEGACY_SAVE_KEY = "save";
@@ -79,6 +84,7 @@ export function readStoredProjectFile(id: string): string | null {
 export function writeStoredProjectFile(id: string, json: string, name: string) {
   localStorage.setItem(DATA_PREFIX + id, json);
   writeMeta({id, name: readMeta(id)?.name ?? name, updatedAt: Date.now()});
+  markChanged(id);
 }
 
 export function createStoredProject(name: string, json: string): StoredProject {
@@ -90,18 +96,112 @@ export function createStoredProject(name: string, json: string): StoredProject {
     localStorage.removeItem(DATA_PREFIX + project.id);
     throw e;
   }
+  // Made while signed in: kept in the account too.
+  if (linkNewTo) writeSyncRecord(project.id, {account: linkNewTo, revision: 0, changed: true});
+  changed();
   return project;
 }
 
 export function renameStoredProject(id: string, name: string) {
   const meta = readMeta(id);
-  if (meta) writeMeta({...meta, name});
+  if (!meta) return;
+  writeMeta({...meta, name});
+  markChanged(id);
 }
 
-export function deleteStoredProject(id: string) {
+// `forAccount`: a project of an account deleted here, so the account deletes it too; false when
+// it's being removed from this browser only (signing out), or the account has deleted it already.
+export function deleteStoredProject(id: string, forAccount = true) {
+  const sync = readSyncRecord(id);
   localStorage.removeItem(META_PREFIX + id);
   localStorage.removeItem(DATA_PREFIX + id);
   localStorage.removeItem(LINKS_PREFIX + id);
+  localStorage.removeItem(SYNC_PREFIX + id);
+  if (sync && forAccount && sync.revision > 0) {
+    try {
+      localStorage.setItem(DELETED_PREFIX + id, JSON.stringify({account: sync.account}));
+    } catch (e) {
+      console.error("Can't note the deletion for the account in local storage.", e);
+    }
+  }
+  changed();
+}
+
+// A project as it comes from an account: written without counting as changed here.
+export function writeProjectFromAccount(id: string, name: string, json: string, record: SyncRecord) {
+  localStorage.setItem(DATA_PREFIX + id, json);
+  writeMeta({id, name, updatedAt: Date.now()});
+  writeSyncRecord(id, record);
+}
+
+// Which account a project is kept in too, and how it stands with it.
+export interface SyncRecord {
+  // The account's email.
+  account: string;
+  // The revision it last had from the account (or sent there); 0 until it's first been sent.
+  revision: number;
+  // Changed here since then.
+  changed: boolean;
+  // Its live link's key while it's shared (account-sync.ts): the link is `#live=<key>`.
+  shareKey?: string;
+}
+
+export function readSyncRecord(id: string): SyncRecord | undefined {
+  try {
+    const record = JSON.parse(localStorage.getItem(SYNC_PREFIX + id) ?? "null") as Partial<SyncRecord> | null;
+    if (typeof record?.account !== "string" || typeof record.revision !== "number") return undefined;
+    return {account: record.account, revision: record.revision, changed: record.changed === true, ...(typeof record.shareKey === "string" ? {shareKey: record.shareKey} : {})};
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeSyncRecord(id: string, record: SyncRecord | undefined) {
+  if (record) localStorage.setItem(SYNC_PREFIX + id, JSON.stringify(record));
+  else localStorage.removeItem(SYNC_PREFIX + id);
+}
+
+// The projects deleted here that `account` still has.
+export function deletedForAccount(account: string): string[] {
+  const ids: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(DELETED_PREFIX)) continue;
+    try {
+      if ((JSON.parse(localStorage.getItem(key) ?? "null") as {account?: string} | null)?.account === account) ids.push(key.slice(DELETED_PREFIX.length));
+    } catch {
+      // Not one of ours.
+    }
+  }
+  return ids;
+}
+
+export function forgetDeletion(id: string) {
+  localStorage.removeItem(DELETED_PREFIX + id);
+}
+
+// The account new projects are kept in too, while someone's signed in (account-sync.ts).
+let linkNewTo: string | undefined;
+
+export function linkNewProjectsTo(account: string | undefined) {
+  linkNewTo = account;
+}
+
+function markChanged(id: string) {
+  const record = readSyncRecord(id);
+  if (record && !record.changed) writeSyncRecord(id, {...record, changed: true});
+  changed();
+}
+
+const listeners: (() => void)[] = [];
+
+// Called after any project is written, created, renamed or deleted, for sending changes on.
+export function onStoredProjectsChanged(listener: () => void) {
+  listeners.push(listener);
+}
+
+function changed() {
+  listeners.forEach(listener => listener());
 }
 
 // A project's short links, newest first. Whatever can't be read as one is left out, and storage

@@ -1,0 +1,129 @@
+# Accounts
+
+Signing in is optional. Without an account the editor works as it always has: projects are saved in
+the browser, and share links carry the board in the link. Signed in with Google, the projects a user
+keeps in their account are also saved on Perfboard Designer's project storage (the Worker in `mcp/`).
+They open on any device the user signs in on, and each can be shared by a **live link** that shows
+the board as it's saved, until it's made private again. The site's maintainers can see who has
+signed in and ban accounts.
+
+The editor never contacts the account server for someone who hasn't signed in on that browser. If
+the server is off, unreachable or not configured, sign-in isn't offered, or the editor carries on
+from the browser's storage and syncs once it can.
+
+## Setting it up
+
+Sign in with Google is free: there's no charge per user or per sign-in.
+
+Perfboard Designer's own setup is already in place:
+- **Google Cloud**: the project *Perfboard Designer* (`perfboard-designer`) has the Google Auth
+  Platform configured: an External app called Perfboard Designer, with only the basic scopes
+  (`openid`, `email`, `profile`), which Google doesn't need to verify. Its branding links the home
+  page and the privacy policy (`privacy/`, https://perfboarddesigner.com/privacy/). The web client
+  *Perfboard Designer web* allows the JavaScript origins `https://perfboarddesigner.com`,
+  `http://localhost:3000` and `http://localhost`, with no redirect URIs, since the button uses a
+  popup. Its client id is public (every page that signs in carries it) and is written in
+  `mcp/wrangler.toml` (`GOOGLE_CLIENT_ID`) and `vite.config.ts` (`PUBLIC_GOOGLE_CLIENT_ID`).
+- **Publishing**: the app is *In production* (*Audience*), so anyone with a Google account can
+  sign in. With only the basic scopes and no logo it needs no verification, and the 100-user cap
+  Google shows there applies only to sensitive or restricted scopes. Adding a logo would need
+  Google's brand verification. *Back to testing* would let only the listed test users sign in.
+
+To turn it on, the Worker needs two secrets, which stay out of the repository:
+```bash
+cd mcp
+openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
+npx wrangler secret put ADMIN_EMAILS    # the maintainers' Google emails, comma-separated
+npm run worker:deploy
+```
+`SESSION_SECRET` signs session cookies: a long random string, at least 32 characters. Changing it
+signs everyone out. The deploy also runs the `v4` migration, which creates the `AccountHolder` and
+`UserIndex` Durable Objects. Then deploy the site (`npm run deploy`). A build uses the public client
+id unless `PERFBOARD_GOOGLE_CLIENT_ID` says otherwise (`off` for no accounts). The dev server uses
+none by default, because a local Worker has no accounts.
+
+For local work, put `SESSION_SECRET=…` (and `ADMIN_EMAILS=…` if wanted) in `mcp/.dev.vars`
+(ignored by git), run the Worker with `cd mcp && npm run worker:dev`, and run the editor against it:
+```bash
+PERFBOARD_PROJECTS_URL=http://localhost:8787 PERFBOARD_GOOGLE_CLIENT_ID=948437971111-tjjclq5gsaachbilim3gvvf0sp8jhdnp.apps.googleusercontent.com npm run start
+```
+
+A copy of Perfboard Designer on another domain needs its own Google client id and its own Worker,
+with that domain in `ACCOUNT_ORIGINS`.
+
+Accounts only work on `perfboarddesigner.com` itself (and `localhost` for development). The session
+cookie belongs to `projects.perfboarddesigner.com`, which is the same site as the editor, so it's a
+first-party cookie. A copy on another domain, such as the `github.io` address, would be a different
+site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
+
+## How it works
+
+- **Signing in.** Google's button (Google Identity Services, loaded only when the Account dialog
+  shows it) gives the page an ID token. The page posts it to `/account/sign-in`. The Worker checks
+  the token's signature against Google's published keys, and checks that it was made for this
+  client id, is current, and has a verified email. Then it sets an `HttpOnly`, `SameSite=Lax`
+  session cookie signed with `SESSION_SECRET`, good for 30 days. The page can't read it.
+- **Storage.** Each account is one Durable Object (`AccountHolder`, named by Google's `sub` id). It
+  holds the profile and a SQLite table of projects (name, file, revision, share key). Limits: 300
+  projects, 50 MB per account, 1 MB per project. Projects are kept as the reader reads them, as
+  stored projects are.
+- **Sync** (`src/features/account/account-sync.ts`). The browser's storage stays the working copy.
+  Each project kept in an account has a sync record in `localStorage` (`project-sync:<id>`): which
+  account it belongs to, the revision it last had from there, and whether it has changed since. A
+  change is sent a few seconds after it's saved. Projects saved from elsewhere are fetched at
+  startup, after signing in, and when the tab comes back into view. Every save raises the
+  project's revision. If a project changed both here and elsewhere, both versions are kept: the
+  other one becomes a new project called "… (saved elsewhere)". A project deleted here is recorded
+  (`project-deleted:<id>`) until the account has deleted it too. One tab syncs at a time (Web
+  Locks).
+- **Live links.** Sharing gives a project a random key of 16 characters, and the link is
+  `#live=<key>` ([share links](share-links.md)). The project's file is served at
+  `/live/<key>.json` (and `.svg` and `.png`). Each key has a small Durable Object of its own
+  (`LiveLinkHolder`) that says which account it belongs to, so the link names neither the account
+  nor anything about it. The account remains the judge of what a key shows. Making the project
+  private removes the key, and so do deleting it and deleting the account. Sharing it again makes
+  a new key, so the old link stays dead.
+- **Signing out** sends any unsent changes first, then asks whether to remove the account's
+  projects from this browser. *Sign out everywhere* ends every session made before now.
+  *Delete account* deletes the account and its projects from the server; the copies in the
+  browser stay, saved there only.
+- **The users list** (`UserIndex`, one Durable Object for the site) has everyone who has signed in:
+  email, name, when they joined, when they were last seen, and how many projects they have, how
+  big, and how many are shared. Google doesn't give a site this list, so this is the only copy.
+  Accounts update it when they sign in, gain or lose a project, or share one or stop, and at most
+  hourly otherwise. It also keeps a row of totals for each day something changed (users, projects,
+  their size, how many are shared): counts only. For accounts whose email is in `ADMIN_EMAILS`,
+  the Account dialog shows **Users and stats…**:
+  - **Overview** (`SiteStats.tsx`): totals (users, new and active in the last 7 and 30 days,
+    projects in accounts and their size, shared ones, short links stored, banned), sign-ups per
+    week, users and projects in accounts day by day, and short links stored per week (that one
+    goes back to the start, from the stored projects' own dates).
+  - **Users**: search, *Ban* and *Let back in*, and *Download CSV*. A ban ends the account's
+    sessions, stops it signing in, and turns off its live links. Its projects are kept.
+
+## HTTP API
+
+On the project storage (`https://projects.perfboarddesigner.com`). `/account` and `/admin` answer
+only pages at `ACCOUNT_ORIGINS` (`https://perfboarddesigner.com` unless set). They use credentialed
+CORS for that origin only, and refuse requests without an allowed `Origin`, which also guards
+against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `401` also carries
+`reason`: `signed-out` or `banned`.
+
+| Request | Body | Answer |
+|---|---|---|
+| `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session cookie |
+| `POST /account/sign-out` | `{everywhere?: true}` | clears the cookie (`everywhere` ends every session) |
+| `GET /account` | | `{user: {email, name?, picture?, admin?}}` |
+| `DELETE /account` | | deletes the account and its projects |
+| `GET /account/projects` | | `{projects: [{id, name, revision, updatedAt, shareKey?, live?}]}` |
+| `GET /account/projects/<id>` | | the same for one, plus `project`: its file |
+| `PUT /account/projects/<id>` | `{name, project, baseRevision}` | `{revision}`, or `409` with `current` when it was saved meanwhile from elsewhere |
+| `DELETE /account/projects/<id>` | | |
+| `POST /account/projects/<id>/share` | `{shared: true \| false}` | `{shared, shareKey?, live?: {file, svg, png}}` |
+| `GET /live/<key>.json` (`.svg`, `.png`) | | a shared project's file (or pictures), for anyone (CORS `*`), `404` once private |
+| `GET /admin/users?q=&offset=` | | `{users, total, matching, banned}`, 100 at a time, newest first |
+| `POST /admin/users/<sub>` | `{banned: true \| false}` | `{sub, banned}` |
+| `GET /admin/stats` | | `{users, projects, signupsByWeek, daily, shortLinks}`: counts only, for `ADMIN_EMAILS` |
+
+Project ids are the editor's own (4–40 lowercase letters and digits), the same in the browser and in
+the account.

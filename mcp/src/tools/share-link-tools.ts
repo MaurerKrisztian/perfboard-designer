@@ -80,7 +80,7 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
 
   server.registerTool("read_share_link", {
     title: "Read share link",
-    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, or a stored short link). Returns a project file through version 8, preserving component identities and optional requirements, kept under the returned projectId: change it with edit_project.",
+    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, a stored short link p=, or a live link live=). Returns a project file through version 8, preserving component identities and optional requirements, kept under the returned projectId: change it with edit_project.",
     inputSchema: {
       link: z.string().describe("The whole link, or just the part after #."),
     },
@@ -88,11 +88,11 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
   }, async ({link}) => {
     const fragment = link.includes("#") ? link.slice(link.indexOf("#")) : link;
     const share = readShareFragment(fragment.trim());
-    if (!share) return failure("That isn't a share link: it has no z=, json=, src= or p= after the #.");
+    if (!share) return failure("That isn't a share link: it has no z=, json=, src=, p= or live= after the #.");
     try {
       let raw: unknown;
-      if (share.kind === "stored" && !storage) {
-        return failure("This server doesn't use stored projects (PERFBOARD_PROJECTS_URL=off), so it can't open a short (p=) link. Ask the user for the full link.");
+      if ((share.kind === "stored" || share.kind === "live") && !storage) {
+        return failure(`This server doesn't use the project storage (PERFBOARD_PROJECTS_URL=off), so it can't open a ${share.kind === "live" ? "live (live=)" : "short (p=)"} link. Ask the user for the full link.`);
       }
       // A stored project, by its short link or its file's address.
       const storedId = share.kind === "stored" ? share.id : share.kind === "hosted" && storage ? storedIdAt(storage.base, share.url) : undefined;
@@ -102,6 +102,10 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
         // Straight from the store: the Worker can't fetch its own addresses.
         raw = await storage.load(storedId);
         if (!raw) return failure(`There's no stored project "${storedId}" (stored projects are deleted after a year unopened).`);
+      } else if (share.kind === "live" && storage) {
+        // As it's saved now; a live link follows its project's changes.
+        raw = await storage.loadLive(share.key);
+        if (!raw) return failure("That live link's board isn't shared any more: whoever shared it made it private or deleted it.");
       } else if (share.kind === "hosted") {
         const response = await fetch(share.url);
         if (!response.ok) return failure(`${share.url} answered with error ${response.status}.`);

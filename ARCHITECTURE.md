@@ -79,6 +79,7 @@ at https://perfboarddesigner.com.
 | `/contributors/` | `contributors/index.html`, `src/contributors/` | Contributors, live from the GitHub API. Imports nothing from the editor. |
 | `/mcp-server/` | `mcp-server/index.html`, `src/mcp-page/` | How to connect AI agents to the hosted MCP server. Keep its steps in step with `mcp/README.md`. |
 | `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board with its description, parts and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
+| `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
 
 Every page loads `assets/consent.js` with a plain script tag at the top of its head (`/consent.js`
@@ -733,11 +734,44 @@ names a copy stored on Perfboard Designer's project storage instead.
   a local Worker: `PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start`. `off` builds an
   editor without short links: the dialog hides them, and a `p=` link says to ask for the full one.
 
-> **Rule: the project works without short links and without the Worker.** They're extras: the
-> editor contacts the storage only when a user makes or opens a short link, and the full link is
-> always offered beside a short one. The MCP server's stdio copy likewise only points at the
-> Worker for `image` and `store`, each of which can be turned off (section 12). Don't build a
-> feature that needs them.
+> **Rule: the project works without short links, accounts and the Worker.** They're extras: the
+> editor contacts the storage only when a user makes or opens a short link, or has signed in on
+> that browser, and the full link is always offered beside a short or live one. The MCP server's
+> stdio copy likewise only points at the Worker for `image` and `store`, each of which can be
+> turned off (section 12). Don't build a feature that needs them.
+
+**Accounts** (optional; `docs/accounts.md` has the setup steps and the HTTP API). Signed in with
+Google, the projects a user keeps in their account are saved on the project storage too, and can
+be shared by a live link:
+- `src/features/account/account-api.ts` is the account HTTP API, called with the session cookie
+  (`credentials: "include"`). Accounts are offered when the editor has a Google client id
+  (`__PERFBOARD_GOOGLE_CLIENT_ID__`: the public one in a build, none on the dev server, or
+  `PERFBOARD_GOOGLE_CLIENT_ID`; `off` for none) and short links aren't `off`.
+- `account.ts`: `startAccount()` (from `startEditor`, before the projects, so a first one made then is linked) carries on as whoever
+  signed in on this browser last (localStorage `account_user`) and checks with the server. Nobody
+  else's visit contacts it. Also here: `signInWithGoogle(credential)`, `signOut()`,
+  `deleteAccount()` and `shareProject()`. `AccountState` (`src/state/`) holds who's signed in and
+  how the sync stands.
+- `account-sync.ts` keeps them in step. The browser's storage stays the working copy, so nothing
+  waits on the network. `project-store.ts` keeps a sync record per linked project
+  (`project-sync:<id>`: the account, the revision it last had from there, whether it has changed
+  since) and a note for each deletion the account hasn't heard of yet (`project-deleted:<id>`).
+  Every write marks the record changed and tells the sync (`onStoredProjectsChanged`), which sends
+  it a few seconds later. A full sync (at startup, after signing in, when the tab is back in view)
+  also fetches what other devices saved, using `reloadOpenProject()` when that's the open project.
+  A project changed on both sides keeps both versions. One tab syncs at a time (Web Locks).
+- The UI: the header's `AccountButton.tsx` and `AccountDialog.tsx`, where Google's own button is
+  drawn by `src/ui/lib/google-sign-in.ts` (its script loads only then). Also the Share dialog's
+  live link (`LiveLink`), the project cards' "in account" mark and Keep in account, and, for the
+  maintainers (`ADMIN_EMAILS`), `UsersDialog.tsx`: an Overview (`SiteStats.tsx`: totals, sign-ups
+  per week, users and projects day by day, short links per week, from `/admin/stats`, which
+  `UserIndex` keeps a row of totals per day for) and the users list, bans and CSV.
+- A live link is a `live=<key>` share link (`share-link.ts`, documented in
+  `docs/share-links.md`). The editor and the `view/` page fetch it from the storage's
+  `/live/<key>.json` without asking, as they do `p=` links (`fetchLiveProject()`), and the MCP
+  server's `read_share_link` reads it too (`ProjectStorage.loadLive`). On the Worker a
+  `LiveLinkHolder` per key says which account it belongs to, so the link names no account.
+- The server side is in `mcp/src/accounts/` (section 12).
 
 > **Extend: change the format.** Bump `PROJECT_FILE_VERSION`, document the new fields in
 > `project-file.ts`, and add an upgrade path in the reader. **Old files must keep opening.**
@@ -1184,6 +1218,7 @@ dependency is listed in one place.
 | `project-handles.ts` | projects kept under a `projectId` (memory on stdio, a Durable Object each on the Worker) |
 | `stored-projects.ts` | stored projects: a frozen copy under a short id from a name, a hash added when it's taken; `ProjectStorage` is a Durable Object each on the Worker (`StoredProjectHolder`, deleted after a year unopened), the hosted server's HTTP API on stdio |
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
+| `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `account-requests.ts` the `/account`, `/admin` and `/live/` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
 | `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op |
 | `validate.ts`, `expected-nets.ts` | checks, one function per check; `expectNets` |
 | `render-board.ts`, `nets-report.ts` | text drawing of a board; nets as agents name pins |

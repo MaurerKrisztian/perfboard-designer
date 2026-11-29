@@ -16,6 +16,7 @@ import {trackBoardNets} from "./board-nets";
 import {createDotGrid} from "./project/resize-grid";
 import {startProjects} from "./project/current-project";
 import {startOpeningSharedLinks} from "./project/open-shared-link";
+import {startAccount} from "./account/account";
 
 // The editor core's two entry points for the UI (src/ui/). Everything else the UI does goes through
 // the functions of the feature modules, and it hears about changes through editor-events.ts.
@@ -34,7 +35,8 @@ export function attachBoard(canvas: HTMLCanvasElement, viewport: HTMLElement): (
 let started = false;
 
 // Starts the editor, once per page: its keyboard shortcuts, the board's first grid, then the
-// project open last time (and a shared one the page was opened with), kept saved from then on.
+// project open last time (and a shared one the page was opened with), kept saved from then on,
+// and in the account of whoever signed in here last.
 // Then the page says so (data-editor-ready on <html>), for anything driving it in a browser to
 // wait for; on the dev server, window.__perfboard shows what the editor holds (test-handle.ts).
 export function startEditor() {
@@ -50,6 +52,8 @@ export function startEditor() {
   createDotGrid(10, 10);
   trackSolderSide();
   trackBoardNets();
+  // Before the projects, so a first project made then is kept in the signed-in account too.
+  startAccount();
   startProjects();
   startOpeningSharedLinks();
   redrawCanvas();

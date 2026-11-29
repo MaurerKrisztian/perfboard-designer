@@ -3,7 +3,7 @@ import {ProjectFileError} from "../../project-file/read-project-file";
 import {decodeEmbeddedProject, linkedProjectName, readShareFragment, ShareLink} from "../../project-file/share-link";
 import {importSharedProject} from "./current-project";
 import {downloadHostedProject, hostedProjectAddress} from "./hosted-project";
-import {fetchStoredProject} from "./project-storage";
+import {fetchLiveProject, fetchStoredProject} from "./project-storage";
 import {fitToScreen} from "../zoom";
 import {reportUsage} from "../analytics";
 
@@ -20,16 +20,18 @@ async function fetchHostedProject(link: Extract<ShareLink, {kind: "hosted"}>): P
 }
 
 // The project a link carries or points at, parsed but not yet checked; undefined when the user
-// declines downloading a hosted one. A stored project comes from Perfboard Designer's own storage,
-// so it's fetched without asking.
+// declines downloading a hosted one. A stored project, or one shared by a live link, comes from
+// Perfboard Designer's own storage, so it's fetched without asking.
 function linkedProject(link: ShareLink): Promise<unknown> {
   if (link.kind === 'hosted') return fetchHostedProject(link);
   if (link.kind === 'stored') return fetchStoredProject(link.id);
+  if (link.kind === 'live') return fetchLiveProject(link.key);
   return decodeEmbeddedProject(link);
 }
 
 // The link's kind as its fragment says it, for counting (analytics.ts).
-const linkType = (link: ShareLink) => link.kind === 'embedded' ? link.format : link.kind === 'hosted' ? 'src' : 'p';
+const linkType = (link: ShareLink) =>
+  link.kind === 'embedded' ? link.format : link.kind === 'hosted' ? 'src' : link.kind === 'live' ? 'live' : 'p';
 
 // Opens the project in the address bar's fragment, if it holds a share link.
 async function openLinkedProject() {

@@ -9,6 +9,8 @@ import {ProjectFileError} from "./read-project-file";
 //   json=<project file as percent-encoded JSON>                   easy to write without tools
 //   src=<http(s) address of a project file>                       a file hosted elsewhere
 //   p=<id>                                                        a short link: a stored project
+//   live=<key>                                                    a live link: a project shared
+//                                                                 from an account, as it's saved now
 // Any version of the project file is accepted: the decoded value still goes through
 // readProjectFile. Pure, like the rest of this folder: browsers and Node 18+ both have the
 // compression streams, TextEncoder and atob/btoa it uses.
@@ -17,7 +19,9 @@ export type ShareLink =
   | {kind: "embedded"; name?: string; format: "z" | "json"; payload: string}
   | {kind: "hosted"; name?: string; url: string}
   // `id` isn't checked here: an id that doesn't match STORED_ID is a damaged link.
-  | {kind: "stored"; name?: string; id: string};
+  | {kind: "stored"; name?: string; id: string}
+  // `key` isn't checked here either: one that doesn't match LIVE_KEY is a damaged link.
+  | {kind: "live"; name?: string; key: string};
 
 // Perfboard Designer's project storage, where p= links' projects are kept (docs/share-links.md,
 // "Stored projects"): POST /projects stores one, <id>.json serves it. The editor and the MCP server
@@ -26,6 +30,10 @@ export const STORED_PROJECTS_URL = "https://projects.perfboarddesigner.com";
 
 // A stored project's id: lowercase letters and digits, with single dashes inside.
 export const STORED_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// A live link's key (docs/accounts.md): the project storage serves its project at
+// <storage>/live/<key>.json while the project is shared.
+export const LIVE_KEY = /^[a-z0-9]{8,40}$/;
 
 // Far beyond any real project (a big, busy board is well under 100 kB), so a hostile link can't
 // make the tab unpack gigabytes.
@@ -53,6 +61,8 @@ export function readShareFragment(hash: string): ShareLink | undefined {
   if (src) return {kind: "hosted", name, url: src};
   const id = params.get("p")?.trim().toLowerCase();
   if (id) return {kind: "stored", name, id};
+  const key = params.get("live")?.trim().toLowerCase();
+  if (key) return {kind: "live", name, key};
   return undefined;
 }
 
@@ -72,6 +82,12 @@ export function makeHostedShareFragment(url: string, name?: string): string {
 // called `name`.
 export function makeStoredShareFragment(id: string, name?: string): string {
   return `${name?.trim() ? `name=${encodeURIComponent(name.trim())}&` : ""}p=${id}`;
+}
+
+// The fragment (without the "#") of a live link that opens the project shared under `key` as a
+// project called `name`.
+export function makeLiveShareFragment(key: string, name?: string): string {
+  return `${name?.trim() ? `name=${encodeURIComponent(name.trim())}&` : ""}live=${key}`;
 }
 
 // The address of the page that shows a shared board for reading (view/, beside the editor), for an

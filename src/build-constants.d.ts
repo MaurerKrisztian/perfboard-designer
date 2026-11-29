@@ -3,6 +3,11 @@
 // PERFBOARD_PROJECTS_URL from the environment, or "" for the public project storage.
 declare const __PERFBOARD_PROJECTS_URL__: string;
 
+// The OAuth client id for Sign in with Google: PERFBOARD_GOOGLE_CLIENT_ID from the environment, else
+// the public one in a build and "" on the dev server; "" or "off" for an editor without accounts
+// (docs/accounts.md).
+declare const __PERFBOARD_GOOGLE_CLIENT_ID__: string;
+
 // True on the dev server (`npm run start`), false in a build: dev-only code sits behind it, so a
 // build leaves it out.
 declare const __DEV_SERVER__: boolean;

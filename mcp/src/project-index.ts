@@ -1,4 +1,4 @@
-import {DurableObject, DurableObjectState} from "cloudflare:workers";
+import {DurableObject, DurableObjectNamespace, DurableObjectState} from "cloudflare:workers";
 import {StoredProject, storedAddresses} from "./stored-projects";
 
 type ProjectEntry = Pick<StoredProject, "id" | "name" | "storedAt">;
@@ -26,6 +26,17 @@ export class StoredProjectIndex extends DurableObject {
     );
   }
 
+  // How many there are, and how many were stored each week (UTC, from Monday), oldest first: for
+  // the maintainers' stats.
+  async summary(): Promise<{total: number; byWeek: {week: string; count: number}[]}> {
+    const total = this.ctx.storage.sql.exec<{n: number}>("SELECT count(*) AS n FROM projects").toArray()[0]?.n ?? 0;
+    const byWeek = this.ctx.storage.sql.exec<{week: string; count: number}>(
+      `SELECT date(storedAt / 1000, 'unixepoch', 'weekday 0', '-6 days') AS week, count(*) AS count
+       FROM projects GROUP BY week ORDER BY week`,
+    ).toArray();
+    return {total, byWeek};
+  }
+
   async remove(id: string, storedAt: number): Promise<void> {
     this.ctx.storage.sql.exec("DELETE FROM projects WHERE id = ? AND storedAt = ?", id, storedAt);
   }
@@ -50,6 +61,9 @@ export class StoredProjectIndex extends DurableObject {
     return {projects, nextCursor: rows.length > limit && last ? `${last.storedAt}:${last.id}` : null};
   }
 }
+
+// The one index of stored projects.
+export const storedProjectIndex = (namespace: DurableObjectNamespace<StoredProjectIndex>) => namespace.get(namespace.idFromName("stored-projects"));
 
 export async function handleListProjectsRequest(
   request: Request, index: Pick<StoredProjectIndex, "list">, base: string, editorBase: string,

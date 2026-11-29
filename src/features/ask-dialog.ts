@@ -13,6 +13,8 @@ export interface AskTextOptions {
   value?: string;
   placeholder?: string;
   okLabel?: string;
+  // The other button, when it's an answer rather than backing out ("Keep them").
+  cancelLabel?: string;
   // One-tap answers shown under the box.
   suggestions?: string[];
   // Says what's wrong with an answer, which keeps the dialog open; undefined accepts it.
@@ -66,9 +68,9 @@ export function askText(options: AskTextOptions): Promise<string | null> {
 }
 
 // Resolves with whether the user agreed. `danger` paints the button red, for something that can't
-// be undone.
-export async function askConfirm(title: string, message: string, okLabel = "Continue", danger = false): Promise<boolean> {
-  return (await ask({title, message, okLabel, danger, kind: "confirm"})) !== null;
+// be undone. `cancelLabel` names the other button when it's an answer of its own.
+export async function askConfirm(title: string, message: string, okLabel = "Continue", danger = false, cancelLabel?: string): Promise<boolean> {
+  return (await ask({title, message, okLabel, danger, kind: "confirm", ...(cancelLabel ? {cancelLabel} : {})})) !== null;
 }
 
 let notices: Promise<unknown> = Promise.resolve();

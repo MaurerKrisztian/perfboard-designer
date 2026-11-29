@@ -123,6 +123,11 @@ Keep all in-site URLs relative — never `/...` — so it also works under the g
   description, the parts list's refs and the nets and their pins light up on that picture
   (`board-picture.ts`: the board drawn again with `view.selected` and `view.highlight`, which the
   solder side draws too, the `<img>`s changed once it's decoded).
+- `privacy/index.html` — the privacy policy, JS-free but for the consent banner (on the landing's
+  and the guide's styles), linked from every page's footer, the editor's Help menu and the Sign in
+  dialog, and named in the Google sign-in's consent screen. When a change alters what the site
+  keeps about people, where, or for how long (accounts, stored projects, analytics, a new service),
+  update it and its date.
 - `assets/consent.js` — Google Analytics behind a consent banner, for every page: each loads it
   with a plain script tag at the top of its head (copied as is, not bundled). GA loads, and sets
   cookies, only after the visitor accepts; the choice is localStorage `analytics_consent`;
@@ -475,9 +480,9 @@ link it always makes, and a `p=` link is fetched without asking, both through
 (documented in `docs/share-links.md`), never the MCP server behind it. `PERFBOARD_PROJECTS_URL` when
 building or running the editor (`vite.config.ts`'s `define`, `__PERFBOARD_PROJECTS_URL__`) points it
 at another copy, e.g. a local Worker, or `off` builds it without short links. **The project must
-work without short links and without the Worker**: they're optional extras, contacted only when a
-user makes or opens a short link, and the full link is always offered beside them. No feature may
-need them. A format change means a new version number plus an upgrade path in the reader —
+work without short links, accounts and the Worker**: they're optional extras, contacted only when a
+user makes or opens a short link or has signed in on that browser, and the full link is always
+offered beside them. No feature may need them. A format change means a new version number plus an upgrade path in the reader —
 old files must keep opening. `examples/*.json` are mostly v1 files and double as compatibility
 fixtures; the two `*-555-blinker.json` (v9 and v3) are the MCP server's examples, the editor's
 "Open an example" and the learn/ articles' worked examples, laid out, wired, soldered and tested
@@ -543,7 +548,25 @@ extras are settings, each the public one unless set, `off` for none (`PERFBOARD_
 storing, `PERFBOARD_IMAGE_URL` for `make_share_link`'s `image`), and agents are offered only the
 ones it has. The self-contained `z=` link is always made too; the short
 link is a `p=` share link (a `src=` link to the file when stored anywhere but the public storage).
-This is the same project storage the editor's short links use. The server's
+This is the same project storage the editor's short links use. **Accounts** (optional, `docs/accounts.md`): the Worker
+also serves Sign in with Google (`mcp/src/accounts/`: Google's ID token checked with WebCrypto, an
+HttpOnly session cookie signed with `SESSION_SECRET`, an `AccountHolder` Durable Object per user
+holding their projects with revisions and share keys, a `UserIndex` listing users for
+`ADMIN_EMAILS` (a Worker secret, as is `SESSION_SECRET`), who can ban; `/account`, `/admin` for `ACCOUNT_ORIGINS` only, with credentialed
+CORS, and `/live/<key>.json` for anyone, a `LiveLinkHolder` per key saying whose it is), off until `GOOGLE_CLIENT_ID` and
+`SESSION_SECRET` are set. The editor offers it in a build (the public client id in `vite.config.ts`, or
+`PERFBOARD_GOOGLE_CLIENT_ID`; `off` for none), not on the dev server unless that's set
+(`src/features/account/`: `account-api.ts` the HTTP API, `account.ts` signing in and out and
+sharing, `account-sync.ts` keeping the browser's linked projects (`project-store.ts`'s
+`project-sync:<id>` records and `project-deleted:<id>` notes) in step with revisions, keeping both
+versions of one changed on both sides; `AccountState`; the UI's `AccountButton.tsx`,
+`AccountDialog.tsx`, `UsersDialog.tsx` (Overview: counts and their timeline, `SiteStats.tsx`
+from `/admin/stats`; Users: the list and bans), the Share dialog's live link, and
+`src/ui/lib/google-sign-in.ts`, which loads Google's script only when its button is shown). The
+browser's storage stays the working copy, and the editor contacts the account server only for
+someone who has signed in on that browser. A live link is a `live=<key>` share link
+(`share-link.ts`, `docs/share-links.md`), fetched from the storage without asking, as `p=` links
+are, by the editor, `view/` and the MCP server's `read_share_link` (`ProjectStorage.loadLive`). The server's
 `INSTRUCTIONS` must stay under about 2 KB, since clients cut off the rest: keep them to the
 workflow and the rules, and put detail in the guide (both in `mcp/src/guide.ts`; the guide is
 served as `perfboard://docs/guide`), keeping the two in step. Example projects
