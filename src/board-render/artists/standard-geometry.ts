@@ -1,4 +1,4 @@
-import {ComponentDefinition, getComponentBodySize} from "../../parts/component-definitions";
+import {ComponentDefinition, getComponentBodyAcross, getComponentBodySize} from "../../parts/component-definitions";
 import {Point} from "../painter/painter";
 
 // Where a flexible-lead part's artwork is, in its own frame: rotated so the span runs along +x
@@ -6,13 +6,16 @@ import {Point} from "../painter/painter";
 // (PlacedStandardComponent.containsPoint), so they always agree on where the part is.
 //
 // Icons are authored as square artwork (viewBox="0 0 100 100"), so the body is a fixed square
-// whatever the hole-to-hole distance; only the leads stretch to fill the rest. Bodies are
-// deliberately larger than one grid step, so on short spans they cover the holes they sit between
-// and no lead is drawn at all.
+// (or a box squashed across the leads, bodyAcrossSize) whatever the hole-to-hole distance; only the
+// leads stretch to fill the rest. Bodies are deliberately larger than one grid step, so on short
+// spans they cover the holes they sit between and no lead is drawn at all.
 export interface StandardPartSpan {
   length: number;
   angle: number;
+  // The icon's box along the leads, and across them: the same, but for an icon squashed to the
+  // part's thickness (bodyAcrossSize).
   bodySize: number;
+  bodyAcross: number;
   bodyStart: number;
   bodyEnd: number;
 }
@@ -24,5 +27,5 @@ export function standardPartSpan(from: Point, to: Point, def: ComponentDefinitio
   const angle = Math.atan2(dy, dx);
   const bodySize = getComponentBodySize(def);
   const bodyStart = (length - bodySize) / 2;
-  return {length, angle, bodySize, bodyStart, bodyEnd: bodyStart + bodySize};
+  return {length, angle, bodySize, bodyAcross: getComponentBodyAcross(def), bodyStart, bodyEnd: bodyStart + bodySize};
 }

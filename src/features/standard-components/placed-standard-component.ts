@@ -72,7 +72,7 @@ export class PlacedStandardComponent implements PlacedPart {
       return this.containsPointFallback(x, y);
     }
 
-    const {length, angle, bodyStart, bodyEnd, bodySize} = standardPartSpan(this.startDot, this.endDot, def);
+    const {length, angle, bodyStart, bodyEnd, bodyAcross} = standardPartSpan(this.startDot, this.endDot, def);
     if (length === 0) return false;
 
     const cos = Math.cos(angle);
@@ -84,7 +84,7 @@ export class PlacedStandardComponent implements PlacedPart {
     const localY = -dx * sin + dy * cos;
 
     if (localX >= bodyStart && localX <= bodyEnd) {
-      return Math.abs(localY) <= bodySize / 2 + BODY_HIT_PAD;
+      return Math.abs(localY) <= bodyAcross / 2 + BODY_HIT_PAD;
     }
     if (localX >= -END_HIT_PAD && localX <= length + END_HIT_PAD) {
       return Math.abs(localY) <= LEAD_HIT_HALF_WIDTH;

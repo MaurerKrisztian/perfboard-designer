@@ -9,7 +9,9 @@ import {Painter} from "../painter/painter";
 // in the part's own frame (see standard-geometry.ts), over the icon's square box from `bodyStart`.
 // One part's special look is one entry in DECORATIONS.
 
-export type Decoration = (painter: Painter, part: SavedStandardComponent, bodyStart: number, bodySize: number) => void;
+// bodySize is the icon's box along the leads and bodyAcross across them (less for an icon squashed to
+// the part's thickness, which decorations clipped to the artwork in its units mustn't be drawn on).
+export type Decoration = (painter: Painter, part: SavedStandardComponent, bodyStart: number, bodySize: number, bodyAcross: number) => void;
 
 // Same x-slots as the 4 static decorative bands already baked into resistor.svg's raster,
 // widened/heightened by a small margin (still centered on the same slot) so they fully
@@ -22,7 +24,7 @@ const RESISTOR_BAND_WIDTH = RESISTOR_BAND_BASE_WIDTH + RESISTOR_BAND_MARGIN * 2;
 const RESISTOR_BODY_PATH = "M7 62c-5.5-6-5.5-18 0-24 8-7 77-7 85 0 5.5 6 5.5 18 0 24-8 7-77 7-85 0z";
 
 const CERAMIC_CODE_COLOR = "#3a2410";
-// Scales with the body so the code keeps the same proportions on any body size.
+// Scales with the body's thickness so the code keeps the same proportions on the disc's face.
 const CERAMIC_CODE_FONT_RATIO = 0.4;
 
 // Mirrors the flat-cathode-edge body path baked into led.svg - keep these in sync so the
@@ -46,11 +48,11 @@ const resistorBands: Decoration = (painter, part, bodyStart, bodySize) => {
   });
 };
 
-const ceramicCode: Decoration = (painter, part, bodyStart, bodySize) => {
+const ceramicCode: Decoration = (painter, part, bodyStart, bodySize, bodyAcross) => {
   const farads = part.value ? parseComponentValue(part.value, "F") : undefined;
   if (!part.value || farads === undefined || farads <= 0) return;
-  painter.text(getCeramicCapacitorCode(farads) ?? part.value, bodyStart + bodySize / 2, bodySize * 0.03, {
-    font: {family: "sans", size: Math.round(bodySize * CERAMIC_CODE_FONT_RATIO), weight: 700},
+  painter.text(getCeramicCapacitorCode(farads) ?? part.value, bodyStart + bodySize / 2, bodyAcross * 0.03, {
+    font: {family: "sans", size: Math.round(bodyAcross * CERAMIC_CODE_FONT_RATIO), weight: 700},
     color: CERAMIC_CODE_COLOR, align: "center", baseline: "middle",
   });
 };

@@ -3,6 +3,7 @@ import {
   ComponentDefinition, getCategoryPath, IC_DEFINITIONS, IcDefinition, isModuleCategory, PartKind, PinOffset, Rotation,
   SavedIc,
 } from "./editor";
+import {plural} from "./text";
 
 // The editor's parts catalog as data for programs: every part a project can place, with what a
 // project file entry for it needs and where its pins are. Read straight from the editor's own
@@ -28,6 +29,9 @@ export interface StandardCatalogPart extends CatalogPartBase {
   // Which lead is which on a polarized part: [the `from` lead, the `to` lead].
   leadLabels?: readonly [string, string];
   led: boolean;
+  // A part standing up as a can (an electrolytic capacitor), in mm: how wide and tall the can is
+  // and how far apart its leads come out of it.
+  canMm?: ComponentDefinition["can"];
 }
 
 export interface CatalogPin {
@@ -69,8 +73,21 @@ function standardPart(def: ComponentDefinition): StandardCatalogPart {
     kind: "standard-component", id: def.id, name: def.name, category: categoryName(def.category),
     ...(def.keywords ? {keywords: def.keywords} : {}), refPrefix: def.refPrefix,
     ...(def.unit ? {valueUnit: def.unit} : {}), ...(def.leadLabels ? {leadLabels: def.leadLabels} : {}),
-    led: def.led === true,
+    led: def.led === true, ...(def.can ? {canMm: def.can} : {}),
   };
+}
+
+// What a can's size means on the board, for get_part: how many holes it covers across, and how
+// far apart its leads go most easily.
+type CanMm = NonNullable<StandardCatalogPart["canMm"]>;
+const canLeadHoles = ({leadPitch}: CanMm) => Math.max(1, Math.round(leadPitch / 2.54));
+
+function canNotes(can: CanMm): string {
+  const holes = (mm: number) => plural(Math.round(mm / 2.54 * 10) / 10, "hole");
+  return `It stands up as a ${can.diameter} x ${can.height} mm can, about ${holes(can.diameter)} across: `
+    + `its body reaches ${holes(can.diameter / 2)} from the middle between its leads, so keep other parts out of that. `
+    + `Its leads come out ${can.leadPitch} mm apart: put them ${plural(canLeadHoles(can), "hole")} apart. `
+    + "Pick the can size the capacitance and voltage need (a bigger value or voltage takes a bigger can).";
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -178,8 +195,8 @@ export function exampleEntry(part: CatalogPart, at: [number, number] = [1, 1], r
       return {
         list: "placedStandardComponents",
         entry: {
-          ref, definitionId: part.id, from: at, to: [at[0] + 3, at[1]],
-          ...(part.valueUnit ? {value: part.valueUnit === "Ω" ? "10k" : part.valueUnit === "F" ? "100n" : "10u"} : {}),
+          ref, definitionId: part.id, from: at, to: [at[0] + (part.canMm ? canLeadHoles(part.canMm) : 3), at[1]],
+          ...(part.valueUnit ? {value: part.valueUnit === "Ω" ? "10k" : part.canMm ? "100u" : part.valueUnit === "F" ? "100n" : "10u"} : {}),
           ...(part.led ? {color: "#ef4444"} : {}),
         },
       };
@@ -213,6 +230,7 @@ export function placementNotes(part: CatalogPart): string {
         part.leadLabels ? `Polarized: the \`from\` lead is ${part.leadLabels[0]} and the \`to\` lead is ${part.leadLabels[1]}.` : "The leads are interchangeable.",
         part.valueUnit ? `\`value\` is in ${part.valueUnit} with SI prefixes, e.g. "4.7k", "100n", "10u".` : "",
         part.led ? "`color` (\"#rrggbb\") is the LED's color." : "",
+        part.canMm ? canNotes(part.canMm) : "",
       ].filter(Boolean).join(" ");
     case "advanced-component":
       return part.sizable

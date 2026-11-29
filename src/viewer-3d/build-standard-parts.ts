@@ -6,7 +6,7 @@ import {LEAD_TIP_Y, paintedTexture, SceneKit, textPlane} from "./scene-kit";
 import {ViewerStandardPart} from "./project-data";
 import {formatComponentValue, parseComponentValue} from "../parts/component-value";
 import {getCeramicCapacitorCode, getResistorBandColors} from "../parts/component-value-codes";
-import {ledPaint} from "../parts/component-definitions";
+import {CanSize, CERAMIC_DISC, getComponentDefinition, ledFlangeDiameter, ledPaint} from "../parts/component-definitions";
 
 // Every two-lead part is modelled in a local frame where the start hole is the origin and the
 // end hole lies on +x, then the frame is swung onto the real hole positions. So "-x side"
@@ -150,7 +150,8 @@ function radialLeads(kit: SceneKit, span: number, halfGap: number, contactY: num
 
 function buildCeramicCapacitor(kit: SceneKit, span: number, value?: string): Group {
   const group = new Group();
-  const radius = 2.5, thickness = 0.9;
+  // `thickness` is half the disc's, as the sphere it's scaled from is 2 across.
+  const radius = CERAMIC_DISC.diameter / 2, thickness = CERAMIC_DISC.thickness / 2;
   const centerY = 2.2 + radius;
   const disc = new Mesh(new SphereGeometry(1, 32, 20), kit.standard("ceramic-body", {color: "#d99a4e", roughness: 0.62}));
   disc.scale.set(radius, radius * 0.94, thickness);
@@ -172,9 +173,9 @@ function buildCeramicCapacitor(kit: SceneKit, span: number, value?: string): Gro
   return group;
 }
 
-function buildElectrolyticCapacitor(kit: SceneKit, span: number, value?: string): Group {
+function buildElectrolyticCapacitor(kit: SceneKit, span: number, size: CanSize, value?: string): Group {
   const group = new Group();
-  const radius = 3.15, height = 11, bottom = 0.5;
+  const radius = size.diameter / 2, height = size.height, bottom = 0.5;
   const cx = span / 2;
 
   // Sleeve profile: rounded bottom, crimp groove near the top, rolled top edge.
@@ -232,7 +233,9 @@ function buildElectrolyticCapacitor(kit: SceneKit, span: number, value?: string)
   const text = farads !== undefined ? formatComponentValue(farads, "F") : value;
   if (text) {
     // Printed running up the sleeve, on the side facing +z.
-    const labelArc = 1.8 / radius; // 1.8mm of sleeve, in radians
+    // A fifth of the stripe's height round the sleeve (in radians), so the 128x640 texture's
+    // pixels stay square whatever the can's size: 1.8 mm on a 5 x 11 can.
+    const labelArc = stripeHeight / 5 / radius;
     const labelTexture = paintedTexture(128, 640, (ctx, w, h) => {
       ctx.translate(w / 2, h / 2);
       ctx.rotate(-Math.PI / 2);
@@ -250,7 +253,7 @@ function buildElectrolyticCapacitor(kit: SceneKit, span: number, value?: string)
     group.add(label);
   }
 
-  group.add(radialLeads(kit, span, 1.25, bottom + 0.2));
+  group.add(radialLeads(kit, span, size.leadPitch / 2, bottom + 0.2));
   return group;
 }
 
@@ -260,7 +263,7 @@ function buildLed(kit: SceneKit, span: number, color?: string, diameter = 5): Gr
   const group = new Group();
   const cx = span / 2;
   const scale = diameter / 5;
-  const radius = 2.5 * scale, flangeRadius = 2.9 * scale, base = 2.2, flangeHeight = 1.0 * scale, straight = 5.1 * scale;
+  const radius = 2.5 * scale, flangeRadius = ledFlangeDiameter(diameter) / 2, base = 2.2, flangeHeight = 1.0 * scale, straight = 5.1 * scale;
 
   // Flange with the flat cathode edge on the start side (-x), like led.svg's flat edge.
   const flatX = -2.5 * scale;
@@ -333,12 +336,13 @@ export function buildStandardPart(kit: SceneKit, part: ViewerStandardPart): Obje
   kit.solder(part.endX, part.endY);
 
   let group: Group;
-  switch (part.definitionId) {
+  const can = getComponentDefinition(part.definitionId)?.can;
+  if (can) group = buildElectrolyticCapacitor(kit, span, can, part.value);
+  else switch (part.definitionId) {
     case "resistor": group = buildResistor(kit, span, part.value); break;
     case "diode": group = buildDiode(kit, span); break;
     case "inductor": group = buildInductor(kit, span); break;
     case "ceramic-capacitor": group = buildCeramicCapacitor(kit, span, part.value); break;
-    case "electrolytic-capacitor": group = buildElectrolyticCapacitor(kit, span, part.value); break;
     case "led": group = buildLed(kit, span, part.color); break;
     case "led-3mm": group = buildLed(kit, span, part.color, 3); break;
     default: group = buildUnknown(kit, span);

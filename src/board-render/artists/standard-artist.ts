@@ -14,8 +14,10 @@ import {standardPartSpan} from "./standard-geometry";
 
 const LEAD_COLOR = "#cbd5e1";
 // Lead weight tracks the body so bigger parts don't end up with hairline leads: 4px at the
-// 64px default body, matching the 4-viewBox-unit outline the icons are drawn with.
+// 64px default body, matching the 4-viewBox-unit outline the icons are drawn with, up to 6px (a
+// 96px body's), so a big can's leads stay leads.
 const LEAD_WIDTH_RATIO = 4 / 64;
+const LEAD_WIDTH_MAX = 6;
 // The icons leave a transparent margin inside their 100x100 viewBox (the resistor body starts
 // at x=7, the LED's flat cathode edge at x=8), so a lead stopping at the body box would leave
 // a green sliver before the artwork begins. Leads run this far past the box edge instead; the
@@ -28,14 +30,18 @@ const FRAME_GAP = 4;
 const SELECTION_WIDTH = 2.5;
 const LEAD_RING_RADIUS = PAD_RADIUS + 3;
 
+// Half the visible artwork's thickness across the leads, in px: artworkHalfThickness is in the
+// icon's 100-unit box, drawn bodyAcross px across.
+const halfThickness = (def: ComponentDefinition, bodyAcross: number) => bodyAcross * (def.artworkHalfThickness ?? 50) / 100;
+
 const ends = (part: SavedStandardComponent) => ({
   from: {x: gridToPx(part.from[0]), y: gridToPx(part.from[1])},
   to: {x: gridToPx(part.to[0]), y: gridToPx(part.to[1])},
 });
 
 // Until the icon is available (and if it never is): a box with the part's short name.
-function drawStandIn(painter: Painter, bodyStart: number, bodySize: number, label: string, selected?: boolean, ghost?: boolean) {
-  painter.rect(bodyStart, -bodySize / 2, bodySize, bodySize, {
+function drawStandIn(painter: Painter, bodyStart: number, bodySize: number, bodyAcross: number, label: string, selected?: boolean, ghost?: boolean) {
+  painter.rect(bodyStart, -bodyAcross / 2, bodySize, bodyAcross, {
     fill: selected ? "rgba(30,58,138,0.9)" : "rgba(17,24,39,0.85)",
     stroke: {paint: selected ? SELECTION_COLOR : "#475569", width: selected ? 3 : 2, ...(ghost ? {dash: GHOST_DASH} : {})},
   });
@@ -46,9 +52,8 @@ function drawStandIn(painter: Painter, bodyStart: number, bodySize: number, labe
 
 // A selected part's frame round its artwork, rounded to hug it, in the part's turned frame and
 // behind it. The leads turning blue alone was too thin to see; drawOverlay rings the leads' holes.
-function drawSelectionFrame(painter: Painter, def: ComponentDefinition, bodySize: number, bodyStart: number, bodyEnd: number) {
-  // artworkHalfThickness is in the icon's 100-unit box.
-  const across = bodySize * (def.artworkHalfThickness ?? 50) / 100 + FRAME_GAP;
+function drawSelectionFrame(painter: Painter, def: ComponentDefinition, bodyAcross: number, bodyStart: number, bodyEnd: number) {
+  const across = halfThickness(def, bodyAcross) + FRAME_GAP;
   const start = bodyStart - FRAME_GAP;
   painter.rect(start, -across, bodyEnd + FRAME_GAP - start, 2 * across, {
     stroke: {paint: SELECTION_COLOR, width: SELECTION_WIDTH},
@@ -64,8 +69,8 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
     const def = getComponentDefinition(part.definitionId);
     if (!def) return undefined;
     const {from, to} = ends(part);
-    const {angle, bodySize} = standardPartSpan(from, to, def);
-    const along = bodySize / 2, across = def.artworkHalfThickness ?? along;
+    const {angle, bodySize, bodyAcross} = standardPartSpan(from, to, def);
+    const along = bodySize / 2, across = halfThickness(def, bodyAcross);
     const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
     const reachX = along * cos + across * sin, reachY = along * sin + across * cos;
     const center = {x: (from.x + to.x) / 2, y: (from.y + to.y) / 2};
@@ -76,23 +81,23 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
     const def = getComponentDefinition(part.definitionId);
     if (!def) return;
     const {from, to} = ends(part);
-    const {length, angle, bodySize, bodyStart, bodyEnd} = standardPartSpan(from, to, def);
+    const {length, angle, bodySize, bodyAcross, bodyStart, bodyEnd} = standardPartSpan(from, to, def);
     if (length === 0) return;
 
     painter.group({translate: [from.x, from.y], rotate: angle, ...(look.ghost ? {opacity: GHOST_OPACITY} : {})}, () => {
-      if (look.selected) drawSelectionFrame(painter, def, bodySize, bodyStart, bodyEnd);
+      if (look.selected) drawSelectionFrame(painter, def, bodyAcross, bodyStart, bodyEnd);
       const lead = {
-        paint: look.selected ? SELECTION_COLOR : LEAD_COLOR, width: bodySize * LEAD_WIDTH_RATIO, cap: "round" as const,
+        paint: look.selected ? SELECTION_COLOR : LEAD_COLOR, width: Math.min(bodySize * LEAD_WIDTH_RATIO, LEAD_WIDTH_MAX), cap: "round" as const,
         ...(look.ghost ? {dash: GHOST_DASH} : {}),
       };
       const overlap = bodySize * LEAD_BODY_OVERLAP_RATIO;
       if (bodyStart > 0) painter.line([{x: 0, y: 0}, {x: bodyStart + overlap, y: 0}], lead);
       if (bodyEnd < length) painter.line([{x: bodyEnd - overlap, y: 0}, {x: length, y: 0}], lead);
 
-      if (painter.image(getIconFile(def), bodyStart, -bodySize / 2, bodySize, bodySize)) {
-        for (const decorate of decorationsFor(def)) decorate(painter, part, bodyStart, bodySize);
+      if (painter.image(getIconFile(def), bodyStart, -bodyAcross / 2, bodySize, bodyAcross)) {
+        for (const decorate of decorationsFor(def)) decorate(painter, part, bodyStart, bodySize, bodyAcross);
       } else {
-        drawStandIn(painter, bodyStart, bodySize, def.fallbackLabel, look.selected, look.ghost);
+        drawStandIn(painter, bodyStart, bodySize, bodyAcross, def.fallbackLabel, look.selected, look.ghost);
       }
     });
   },
@@ -116,9 +121,9 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
     const def = getComponentDefinition(part.definitionId);
     if (!def) return () => false;
     const {from, to} = ends(part);
-    const {length, angle, bodySize, bodyStart, bodyEnd} = standardPartSpan(from, to, def);
+    const {length, angle, bodyAcross, bodyStart, bodyEnd} = standardPartSpan(from, to, def);
     if (length === 0) return () => false;
-    const across = bodySize * (def.artworkHalfThickness ?? 50) / 100;
+    const across = halfThickness(def, bodyAcross);
     const cos = Math.cos(angle), sin = Math.sin(angle);
     return ({x, y}) => {
       const along = (x - from.x) * cos + (y - from.y) * sin;
@@ -148,19 +153,19 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
     // The visible artwork is a rectangle (full body length, artworkHalfThickness across) turned
     // to the part's angle. Clear its axis-aligned extent in the label's direction, so the text
     // hugs straight parts while diagonal ones don't get a corner poking into it.
-    const {bodySize} = standardPartSpan(from, to, def);
+    const {bodySize, bodyAcross} = standardPartSpan(from, to, def);
     const halfLength = bodySize / 2;
-    const halfThickness = bodySize * (def.artworkHalfThickness ?? 50) / 100;
+    const halfThick = halfThickness(def, bodyAcross);
     const cos = Math.abs(dx) / length, sin = Math.abs(dy) / length;
     const midX = (from.x + to.x) / 2, midY = (from.y + to.y) / 2;
     if (sin > cos) {
-      const extentX = cos * halfLength + sin * halfThickness;
+      const extentX = cos * halfLength + sin * halfThick;
       return {text, spots: [
         (_w, h) => ({x: midX + extentX + LABEL_GAP, y: midY - h / 2}),
         (w, h) => ({x: midX - extentX - LABEL_GAP - w, y: midY - h / 2}),
       ]};
     }
-    const extentY = sin * halfLength + cos * halfThickness;
+    const extentY = sin * halfLength + cos * halfThick;
     return {text, spots: [
       (w, h) => ({x: midX - w / 2, y: midY - extentY - LABEL_GAP - h}),
       (w) => ({x: midX - w / 2, y: midY + extentY + LABEL_GAP}),

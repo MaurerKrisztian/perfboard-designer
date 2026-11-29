@@ -7,8 +7,8 @@
     {"at": [18, 1], "note": "M3"},
     {"at": [1, 13], "note": "M3"},
     {"at": [18, 13], "note": "M3"},
-    {"at": [2, 3], "note": "+9V"},
-    {"at": [2, 4], "note": "0V"}
+    {"at": [0, 3], "note": "+9V"},
+    {"at": [0, 4], "note": "0V"}
   ],
   "wires": [
     {"from": [15, 6], "to": [15, 3], "color": "#ef4444", "width": 4},
@@ -23,17 +23,17 @@
   ],
   "placedStandardComponents": [
     {"ref": "D2", "definitionId": "diode", "from": [4, 3], "to": [8, 3], "value": "1N4001"},
-    {"ref": "C3", "definitionId": "electrolytic-capacitor", "from": [9, 4], "to": [9, 3], "value": "100u"},
-    {"ref": "C4", "definitionId": "ceramic-capacitor", "from": [13, 4], "to": [13, 3], "value": "100n"},
+    {"ref": "C3", "definitionId": "electrolytic-capacitor", "from": [13, 4], "to": [13, 3], "value": "100u"},
+    {"ref": "C4", "definitionId": "ceramic-capacitor", "from": [9, 4], "to": [9, 3], "value": "100n"},
     {"ref": "R1", "definitionId": "resistor", "from": [16, 3], "to": [16, 7], "value": "1k"},
     {"ref": "R2", "definitionId": "resistor", "from": [17, 7], "to": [17, 10], "value": "68k"},
     {"ref": "C1", "definitionId": "electrolytic-capacitor", "from": [13, 11], "to": [13, 10], "value": "10u"},
     {"ref": "C2", "definitionId": "ceramic-capacitor", "from": [16, 9], "to": [16, 11], "value": "10n"},
     {"ref": "R3", "definitionId": "resistor", "from": [6, 8], "to": [6, 5], "value": "470"},
-    {"ref": "D1", "definitionId": "led", "from": [5, 4], "to": [5, 5], "color": "red"}
+    {"ref": "D1", "definitionId": "led", "from": [3, 4], "to": [3, 5], "color": "red"}
   ],
   "placedAdvancedComponents": [
-    {"ref": "J1", "definitionId": "header-pins", "at": [3, 3], "rotation": 0, "rows": 2, "cols": 1}
+    {"ref": "J1", "definitionId": "header-pins", "at": [1, 3], "rotation": 0, "rows": 2, "cols": 1}
   ],
   "customIcs": []
 }

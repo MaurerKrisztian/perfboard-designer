@@ -547,7 +547,12 @@ category tree. It only decides where parts are *listed*.
 > - a 3D model: a builder in `src/viewer-3d/parts/`, wired in `build-catalog-parts.ts`; a breakout
 >   module needs only a line in `LOOKS` (`parts/breakout-module.ts`), what stands on its board;
 > - special 2D art for a standard part: a decoration (section 10);
-> - `leadLabels` / `pinLabels`, so the MCP server can name pins.
+> - `leadLabels` / `pinLabels`, so the MCP server can name pins;
+> - for another electrolytic can size, a line in `ELECTROLYTIC_CANS` (`component-definitions.ts`):
+>   its diameter, height and lead pitch in mm size the 2D body (drawn its real width), the 3D can
+>   and what `get_part` tells agents about the room it takes. LEDs and ceramic discs are drawn their
+>   real width the same way (`realWidthBody()`, from the sizes the 3D view builds them at); the
+>   axial parts (resistor, diode, inductor) keep the default body.
 >
 > **Extend: add a category.** One line in `catalog-categories.ts`. Empty categories are hidden.
 >
