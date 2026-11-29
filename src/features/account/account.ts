@@ -36,23 +36,42 @@ function remember(user: AccountUser | undefined) {
   }
 }
 
-function setSignedIn(user: AccountUser) {
+// `fromOtherTab`: another tab signed in or out and already wrote it down; this one only follows.
+function setSignedIn(user: AccountUser, fromOtherTab = false) {
   AccountState.user = user;
   AccountState.status = "signed-in";
   AccountState.problem = undefined;
-  remember(user);
+  if (!fromOtherTab) remember(user);
   linkNewProjectsTo(user.email);
   notifyEditorChanged();
 }
 
-function setSignedOut() {
+function setSignedOut(fromOtherTab = false) {
   AccountState.user = undefined;
   AccountState.status = "signed-out";
   AccountState.syncedAt = undefined;
   AccountState.problem = undefined;
-  remember(undefined);
+  if (!fromOtherTab) remember(undefined);
   linkNewProjectsTo(undefined);
   notifyEditorChanged();
+}
+
+// Another tab of the editor signed in, out, or as someone else: this one follows, so a project made
+// here goes where that tab's do. That tab asked any questions and sent what had changed; the session
+// cookie is shared, so there's nothing to check with the server.
+function followOtherTabs() {
+  window.addEventListener("storage", e => {
+    // A null key: that tab cleared all of this site's storage.
+    if (e.key !== USER_KEY && e.key !== null) return;
+    const user = rememberedUser();
+    if (!user) {
+      if (AccountState.status !== "signed-out") setSignedOut(true);
+      return;
+    }
+    if (user.email === AccountState.user?.email && AccountState.status === "signed-in") return;
+    setSignedIn(user, true);
+    void syncNow();
+  });
 }
 
 // The account turned this session away. Its projects stay in this browser, still linked, so their
@@ -71,6 +90,7 @@ function refused(err: SignedOutError) {
 export function startAccount() {
   if (!ACCOUNTS) return;
   startSync(refused);
+  followOtherTabs();
   const user = rememberedUser();
   if (!user) return;
   AccountState.user = user;

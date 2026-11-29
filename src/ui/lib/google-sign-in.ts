@@ -7,7 +7,7 @@ import {GOOGLE_CLIENT_ID} from "../../features/account/account-api";
 const SCRIPT_URL = "https://accounts.google.com/gsi/client";
 
 interface GoogleIdentityServices {
-  initialize(options: {client_id: string; callback: (response: {credential?: string}) => void; ux_mode?: "popup"; use_fedcm_for_button?: boolean; auto_select?: boolean}): void;
+  initialize(options: {client_id: string; callback: (response: {credential?: string}) => void; ux_mode?: "popup"; auto_select?: boolean}): void;
   renderButton(element: HTMLElement, options: Record<string, string | number>): void;
   disableAutoSelect(): void;
 }
@@ -33,7 +33,9 @@ function loadGoogle(): Promise<GoogleIdentityServices> {
         reject(new Error("Google's sign-in didn't load."));
         return;
       }
-      id.initialize({client_id: GOOGLE_CLIENT_ID, ux_mode: "popup", use_fedcm_for_button: true, callback: response => {
+      // Google's own popup, not FedCM (use_fedcm_for_button): where a browser's FedCM can't get a
+      // token, the button does nothing at all and says why only in the console.
+      id.initialize({client_id: GOOGLE_CLIENT_ID, ux_mode: "popup", callback: response => {
         if (response.credential) receive(response.credential);
       }});
       resolve(id);

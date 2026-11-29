@@ -4,7 +4,7 @@ Signing in is optional. Without an account the editor works as it always has: pr
 the browser, and share links carry the board in the link. Signed in with Google, the projects a user
 keeps in their account are also saved on Perfboard Designer's project storage (the Worker in `mcp/`).
 They open on any device the user signs in on, and each can be shared by a **live link** that shows
-the board as it's saved, until it's made private again. The site's maintainers can see who has
+the board as it's saved, until its owner stops sharing it. The site's maintainers can see who has
 signed in and ban accounts.
 
 The editor never contacts the account server for someone who hasn't signed in on that browser. If

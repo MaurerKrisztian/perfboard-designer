@@ -2,7 +2,7 @@ import {RefObject, useEffect, useRef, useState} from "react";
 import {DescriptionState} from "../../state/DescriptionState";
 import {ProjectState} from "../../state/ProjectState";
 import {makeLiveShareFragment, makeShareFragment, makeStoredShareFragment, readingPageUrl} from "../../project-file/share-link";
-import {getSaveJson} from "../../features/project/save-project";
+import {downloadProjectFile, getSaveJson} from "../../features/project/save-project";
 import {SHORT_LINKS, storedPictures, storeProject} from "../../features/project/project-storage";
 import {readShortLinks, SavedShortLink} from "../../features/project/project-store";
 import {boardFingerprint, forgetShortLink, rememberShortLink} from "../../features/project/short-links";
@@ -15,17 +15,19 @@ import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {openDialog} from "./dialog-store";
 import {ACCOUNTS} from "../../features/account/account-api";
-import {liveLinkOf, shareProject} from "../../features/account/account";
+import {inAccount, liveLinkOf, shareProject} from "../../features/account/account";
 import {AccountState} from "../../state/AccountState";
 
-// The Share dialog: a link that carries the board as it is now, in the link itself, and on request
-// a short link to a copy stored on Perfboard Designer's project storage, with links to pictures of
-// it (SVG and PNG). The full link always works, without the storage. A link opens the editor, or
-// the page that shows the board for reading (view/, src/view-page/), with the same fragment. The
-// short links made for a project are kept in this browser and listed here (short-links.ts), so
-// closing the dialog doesn't lose them. Signed in, a project kept in the account can also be shared
-// by a live link (src/features/account/), which shows it as it's saved, until it's made private.
-// Opening links in the editor is in src/features/project/open-shared-link.ts.
+// The Share dialog. Up to three kinds of link, one tab each, each a link with a Copy button:
+// - Self-contained link: the board as it is now, carried in the link itself. Always there, needs no server.
+// - Short link: a copy stored on Perfboard Designer's project storage, with pictures of it (SVG and
+//   PNG). The short links made for a project are kept in this browser and listed (short-links.ts),
+//   so closing the dialog doesn't lose them.
+// - Live link: signed in, the project as it's saved in the account (src/features/account/), until
+//   sharing stops. Opened in the editor it's copied there once; only the page keeps up.
+// Any of them opens the editor, or the page that shows the board for reading (view/,
+// src/view-page/), with the same fragment: the "Opens" switch under the tabs. Opening links in the
+// editor is in src/features/project/open-shared-link.ts.
 
 // Some chat apps and mail clients cut links off past a few thousand characters.
 const LONG_LINK = 8000;
@@ -39,14 +41,55 @@ interface Note {
 type LinkTarget = "editor" | "page";
 
 const TARGETS: {value: LinkTarget; label: string}[] = [
-  {value: "editor", label: "Opens the editor"},
-  {value: "page", label: "Opens a page to read"},
+  {value: "page", label: "View page"},
+  {value: "editor", label: "Editor"},
 ];
 
 const TARGET_NOTES: Record<LinkTarget, string> = {
-  editor: "Anyone who opens this link gets their own copy of the board as it is now. Changes you make later aren't in it: share a new link for those.",
-  page: "Anyone who opens this link sees the board, its description, parts and nets on a page, and can open their own copy from there. Changes you make later aren't in it: share a new link for those.",
+  page: "A read-only page with the board, its description, parts and nets.",
+  editor: "Their own editable copy, in the editor.",
 };
+
+// A live link opened in the editor is copied there once (open-shared-link.ts), so only the page
+// keeps showing the latest version.
+const LIVE_TARGET_NOTES: Record<LinkTarget, string> = {
+  page: "A read-only page that always shows your latest version.",
+  editor: "Their own copy of your latest version, which won't follow later edits.",
+};
+
+type LinkKind = "full" | "short" | "live";
+
+const KINDS: {value: LinkKind; label: string}[] = [
+  {value: "full", label: "Self-contained"},
+  ...(SHORT_LINKS ? [{value: "short" as const, label: "Short link"}] : []),
+  ...(ACCOUNTS ? [{value: "live" as const, label: "Live link"}] : []),
+];
+
+// What each kind of link shares, where that's kept and whether later edits reach it, said the same
+// way for all three so they can be told apart at a glance.
+interface KindFacts {
+  shares: string;
+  kept: string;
+  edits: string;
+  // Whether later edits reach whoever has the link.
+  live: boolean;
+}
+
+const KIND_FACTS: Record<LinkKind, KindFacts> = {
+  full: {shares: "A copy of the board as it is now", kept: "Inside the link itself; nothing is uploaded", edits: "Not included: share a new link after editing", live: false},
+  short: {shares: "A copy of the board as it is now", kept: "On Perfboard Designer's server, under a short name", edits: "Not included: make a new link after editing", live: false},
+  live: {shares: "This project itself, as you keep working on it", kept: "In your account", edits: "Included, until you stop sharing", live: true},
+};
+
+function KindFactsList({facts}: {facts: KindFacts}) {
+  return (
+    <dl className="share-facts">
+      <dt>Shares</dt><dd>{facts.shares}</dd>
+      <dt>Kept</dt><dd>{facts.kept}</dd>
+      <dt>Later edits</dt><dd className={facts.live ? "is-live" : undefined}>{facts.edits}</dd>
+    </dl>
+  );
+}
 
 // The link's address with a share link's fragment; never the fragment the editor was opened with.
 function shareUrl(target: LinkTarget, fragment: string): string {
@@ -62,16 +105,24 @@ function selectLink(input: HTMLInputElement | null) {
   input.scrollLeft = 0;
 }
 
-// Copies the link in `input`. Resolves with whether it worked: the clipboard API needs a secure
-// context, so copying the selected text is the fallback.
-async function copyLink(input: HTMLInputElement | null): Promise<boolean> {
-  if (!input) return false;
-  input.select();
+// Copies `text`. Resolves with whether it worked: the clipboard API needs a secure context, so
+// copying it from a hidden box is the fallback.
+async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(input.value);
+    await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    return document.execCommand("copy");
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.appendChild(box);
+    box.select();
+    try {
+      return document.execCommand("copy");
+    } finally {
+      box.remove();
+    }
   }
 }
 
@@ -79,11 +130,60 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
   const hasDescription = useEditor(() => !!DescriptionState.current);
   // A board with a description is one to read about.
   const [target, setTarget] = useState<LinkTarget>(hasDescription ? "page" : "editor");
+  // A project already shared live opens on its live link: that's the link its owner hands out.
+  const [kind, setKind] = useState<LinkKind>(() => {
+    const project = ProjectState.current;
+    return ACCOUNTS && project && liveLinkOf(project.id) ? "live" : "full";
+  });
+
+  return (
+    <Modal title="Share" className="share-card" onClose={onClose}>
+      <div className="modal-body">
+        {KINDS.length > 1 && (
+          <div className="share-tabs">
+            <SegmentedControl id="shareKind" options={KINDS} value={kind} onChange={setKind}/>
+          </div>
+        )}
+        <KindFactsList facts={KIND_FACTS[kind]}/>
+        <div className="share-opens">
+          <span className="share-label">Opens</span>
+          <SegmentedControl id="shareTarget" options={TARGETS} value={target} onChange={setTarget}/>
+          <span className="share-note">{(kind === "live" ? LIVE_TARGET_NOTES : TARGET_NOTES)[target]}</span>
+        </div>
+        {kind === "full" && <FullLink target={target}/>}
+        {kind === "short" && <ShortLinks target={target}/>}
+        {kind === "live" && <LiveLink target={target}/>}
+        <div className="share-extras">
+        <p className="share-note share-description">
+          <Icon name="note"/>
+          {hasDescription ? "The description goes with it." : "No description yet."}{" "}
+          <button type="button" className="share-text-btn" onClick={() => openDialog({kind: "description", fromShare: true})}>
+            {hasDescription ? "Edit" : "Add one"}
+          </button>
+        </p>
+        {/* For chat apps that cut long links off, or someone who'd rather open a file. */}
+        <p className="share-note share-description">
+          <Icon name="to-bottom"/>
+          Or send the project file.{" "}
+          <button type="button" className="share-text-btn" onClick={() => downloadProjectFile(JSON.stringify(getSaveJson()), ProjectState.current?.name)}>
+            Download it
+          </button>
+        </p>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function NoteText({note}: {note?: Note}) {
+  if (!note?.text) return null;
+  return <p className={cx("share-note", note.warning && "is-warning")} aria-live="polite">{note.text}</p>;
+}
+
+// The board as it is now, in the link itself.
+function FullLink({target}: {target: LinkTarget}) {
   const [fragment, setFragment] = useState("");
   const [problem, setProblem] = useState<Note>();
-  const [copied, setCopied] = useState(false);
-  const linkInput = useRef<HTMLInputElement>(null);
-  const link = fragment && shareUrl(target, fragment);
 
   useEffect(() => {
     let current = true;
@@ -91,95 +191,57 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
       if (current) setFragment(made);
     }, (err: unknown) => {
       console.error(err);
-      if (current) setProblem({text: "This browser can't make share links. Use File → Save Project to File instead."});
+      if (current) setProblem({text: "This browser can't make share links. Send the project file instead (below).", warning: true});
     });
     return () => {
       current = false;
     };
   }, []);
 
-  useEffect(() => {
-    setCopied(false);
-    if (link) selectLink(linkInput.current);
-  }, [link]);
-
-  const copy = async () => {
-    if (await copyLink(linkInput.current)) {
-      setCopied(true);
-      reportUsage({name: "share", method: target === "page" ? "page_link" : "full_link"});
-    } else setProblem({text: "Copying was blocked. Select the link and copy it yourself."});
-  };
-
-  const size = `${link.length.toLocaleString()} characters.`;
-  const info: Note = problem ?? (!link ? {text: "Making the link..."} : link.length > LONG_LINK
-    ? {text: `${size} That's long enough that some chat apps and mail clients may cut it off. If it doesn't open for them, send the project file instead (File → Save Project to File).`, warning: true}
-    : {text: `${size} The board is in the link itself; it isn't uploaded anywhere.`});
+  const link = fragment && shareUrl(target, fragment);
+  const note: Note | undefined = problem ?? (link.length > LONG_LINK
+    ? {text: `This link is ${link.length.toLocaleString()} characters long, so some chat apps and mail clients may cut it off. A short link, or the project file (below), gets round that.`, warning: true}
+    : undefined);
 
   return (
-    <Modal title="Share Link" className="share-card" onClose={onClose}>
-      <div className="modal-body">
-        <SegmentedControl id="shareTarget" options={TARGETS} value={target} onChange={setTarget}/>
-        <p className="share-note">{TARGET_NOTES[target]}</p>
-        <div className="share-row">
-          <input ref={linkInput} type="text" className="share-link-input" readOnly aria-label="Share link" value={link}/>
-          {/* The page as whoever's sent the link sees it. Only for the page: the editor's link would
-              open the board here again, as a copy. */}
-          {target === "page" && link && (
-            <a className="btn share-preview" href={link} target="_blank" rel="noopener" title="Open the page in a new tab, as whoever you send the link to will see it">
-              <Icon name="external"/>Preview
-            </a>
-          )}
-        </div>
-        <NoteText note={info}/>
-        <p className="share-note">
-          {hasDescription ? "Its description goes with it. " : "Tell people what this board is and how it works. "}
-          <button type="button" className="share-text-btn" onClick={() => openDialog({kind: "description", fromShare: true})}>
-            {hasDescription ? "Change the description" : "Add a description"}
-          </button>
-        </p>
-        {ACCOUNTS && <LiveLink target={target}/>}
-        {SHORT_LINKS && <ShortLink target={target}/>}
-      </div>
-      <div className="modal-footer">
-        <button className="btn" onClick={onClose}>Close</button>
-        <button className="btn-primary" disabled={!link} onClick={() => void copy()}>{copied ? "Copied ✓" : "Copy Link"}</button>
-      </div>
-    </Modal>
+    <>
+      <CopyRow label="Share link" value={link} placeholder="Making the link..." selected preview={target === "page"}
+        onCopied={() => reportUsage({name: "share", method: target === "page" ? "page_link" : "full_link"})}/>
+      <NoteText note={note}/>
+    </>
   );
 }
 
-function NoteText({note}: {note: Note}) {
-  return <p className={cx("share-note", note.warning && "is-warning")} aria-live="polite">{note.text}</p>;
-}
-
 // The project shared from the signed-in account by a live link: anyone with it sees the board as
-// it's saved there, every change included, until it's made private. Signed out, how to get one.
+// it's saved there, every change included, until sharing stops. Signed out, how to get one.
 function LiveLink({target}: {target: LinkTarget}) {
   const project = ProjectState.current;
   const signedIn = useEditor(() => AccountState.status === "signed-in");
+  const kept = useEditor(() => (project ? inAccount(project.id) : false));
   const live = useEditor(() => (project ? liveLinkOf(project.id) : undefined));
+  const sync = useEditor(syncStatus);
   const [busy, setBusy] = useState(false);
-  const [info, setInfo] = useState<Note>({text: ""});
+  const [info, setInfo] = useState<Note>();
   const mounted = useMounted();
-  if (!project) return null;
+
+  if (!project) return <NoteText note={{text: "Open a saved project to share it by a live link."}}/>;
 
   if (!signedIn) {
     return (
-      <div className="share-short">
-        <p className="share-note">
-          <strong>Live link:</strong> signed in, you can share a link that always shows the board as you change it, and make it private again.{" "}
-          <button type="button" className="share-text-btn" onClick={() => openDialog({kind: "account"})}>Sign in</button>
-        </p>
+      <div className="share-actions">
+        <button className="btn-primary" onClick={() => openDialog({kind: "account"})}><Icon name="user"/>Sign in to share live</button>
+        <span className="share-note">Free, with Google.</span>
       </div>
     );
   }
 
   const change = async (shared: boolean) => {
+    if (!shared && !await askConfirm("Stop sharing this project?", "The live link stops working for everyone who has it. Sharing again later makes a new link.", "Stop sharing", true)) return;
     setBusy(true);
-    setInfo({text: shared ? "Sharing..." : "Making it private..."});
+    setInfo({text: shared ? "Creating the live link..." : "Stopping..."});
     try {
       await shareProject(project.id, shared);
-      if (mounted.current) setInfo({text: shared ? "Shared. Changes you make are in it once they're saved to your account." : "Private again: the live link doesn't open it any more."});
+      if (mounted.current) setInfo(shared ? undefined : {text: "Not shared any more: the old live link doesn't open it."});
     } catch (err) {
       console.error(err);
       if (mounted.current) setInfo({text: `Couldn't change it: ${err instanceof Error ? err.message : String(err)}`, warning: true});
@@ -188,35 +250,50 @@ function LiveLink({target}: {target: LinkTarget}) {
     }
   };
 
+  if (!live) {
+    return (
+      <>
+        <div className="share-actions">
+          <button className="btn-primary" disabled={busy} onClick={() => void change(true)}><Icon name="link"/>Create live link</button>
+          {!kept && <span className="share-note">This also keeps the project in your account.</span>}
+        </div>
+        <NoteText note={info}/>
+      </>
+    );
+  }
+
   return (
-    <div className="share-short">
-      <p className="share-note">
-        <strong>Live link:</strong> {live
-          ? "anyone with this link sees the board as it's saved in your account, with every change you make, until you make it private."
-          : "shares the board from your account. Anyone with the link sees it as you change it, until you make it private."}
-      </p>
-      {live && <CopyRow label="Link" value={shareUrl(target, makeLiveShareFragment(live, project.name))}/>}
-      <div className="share-row">
-        {live
-          ? <button className="btn" disabled={busy} onClick={() => void change(false)}>Make private</button>
-          : <button className="btn" disabled={busy} onClick={() => void change(true)}>Share a live link</button>}
+    <>
+      <div className="share-live-status">
+        <span className="share-live-dot" aria-hidden="true"/>
+        <strong>Shared</strong>
+        <span className="share-note">{sync}</span>
+        <button type="button" className="share-text-btn share-another" disabled={busy} onClick={() => void change(false)}>Stop sharing</button>
       </div>
+      <CopyRow label="Live link" value={shareUrl(target, makeLiveShareFragment(live, project.name))} selected preview={target === "page"}/>
       <NoteText note={info}/>
-    </div>
+    </>
   );
+}
+
+// When whoever has the live link sees the latest edits: once they're saved to the account.
+function syncStatus(): string {
+  if (AccountState.syncing) return "Saving your latest edits...";
+  if (AccountState.problem) return "Latest edits not saved to your account yet.";
+  return "Your edits reach it a few seconds after you make them.";
 }
 
 // Stores a copy of the board for a short link, under the name typed (or the project's), and lists
 // the short links made for this project, each opening `target`.
-function ShortLink({target}: {target: LinkTarget}) {
+function ShortLinks({target}: {target: LinkTarget}) {
   const project = ProjectState.current;
   const [name, setName] = useState(project?.name ?? "");
   const [links, setLinks] = useState<SavedShortLink[]>(() => project ? readShortLinks(project.id) : []);
-  // The one just made, opened out and ready to copy.
+  // The one just made, at the top and ready to copy.
   const [madeNow, setMadeNow] = useState<string>();
   // The board can't change while the dialog is open.
   const [boardNow] = useState(() => boardFingerprint(getSaveJson()));
-  const [info, setInfo] = useState<Note>({text: ""});
+  const [info, setInfo] = useState<Note>();
   const [busy, setBusy] = useState(false);
   // A dialog closed meanwhile mustn't get the result, but the link is still worth keeping.
   const mounted = useMounted();
@@ -235,11 +312,11 @@ function ShortLink({target}: {target: LinkTarget}) {
       if (!mounted.current) return;
       setLinks(kept);
       setMadeNow(id);
-      setInfo({text: `Stored as "${id}". The stored copy doesn't change: after changing the board, make a new link.`});
+      setInfo(undefined);
     } catch (err) {
       console.error(err);
       if (!mounted.current) return;
-      setInfo({text: `Couldn't make a short link: ${err instanceof Error ? err.message : String(err)} The full link above works without it.`, warning: true});
+      setInfo({text: `Couldn't make a short link: ${err instanceof Error ? err.message : String(err)} The self-contained link works without it.`, warning: true});
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -250,79 +327,130 @@ function ShortLink({target}: {target: LinkTarget}) {
     if (!await askConfirm(`Forget the short link "${id}"?`, "It comes off this list. The link keeps working for anyone who has it, but you can't get it back from here.", "Forget", true)) return;
     if (!mounted.current) return;
     setLinks(project ? forgetShortLink(project.id, id) : links.filter(link => link.id !== id));
+    if (id === madeNow) setMadeNow(undefined);
   };
 
+  const fresh = links.find(link => link.id === madeNow);
+  const others = links.filter(link => link !== fresh);
+
   return (
-    <div className="share-short">
-      <p className="share-note"><strong>Short link:</strong> stores a copy of the board on Perfboard Designer's server and gives you a short link to it, with links to a picture of the board as SVG and PNG.</p>
-      <div className="share-row">
-        <input type="text" maxLength={40} placeholder="Name for the link, e.g. led-blinker" aria-label="Name for the short link"
-          value={name} onChange={e => setName(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === "Enter" && !busy) void make();
-          }}/>
-        <button className="btn" disabled={busy} onClick={() => void make()}>Make Short Link</button>
-      </div>
+    <>
+      {fresh
+        ? <CopyRow label="Short link" value={shareUrl(target, makeStoredShareFragment(fresh.id, fresh.name))} selected preview={target === "page"}/>
+        : (
+          <form className="share-row" aria-label="Make a short link" onSubmit={e => {
+            e.preventDefault();
+            if (!busy) void make();
+          }}>
+            <label className="share-label share-inline-label" htmlFor="shortLinkName">Link name</label>
+            <input id="shortLinkName" type="text" maxLength={40} placeholder="e.g. led-blinker"
+              value={name} onChange={e => setName(e.target.value)}/>
+            <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Creating..." : "Create"}</button>
+          </form>
+        )}
       <NoteText note={info}/>
-      {links.length > 0 && (
+      {fresh && <SavedLinkActions link={fresh} onAnother={() => setMadeNow(undefined)}/>}
+      {others.length > 0 && (
         <section className="share-saved" aria-label="Short links made for this project">
-          <p className="share-note">Short links made for this project, kept in this browser:</p>
+          <h3 className="share-label">{fresh ? "Earlier links" : "Your short links"}</h3>
           <ul>
-            {links.map(link => (
-              <SavedLink key={link.id} link={link} target={target} changedSince={link.board !== boardNow} madeNow={link.id === madeNow} onForget={() => void forget(link.id)}/>
+            {others.map(link => (
+              <SavedLink key={link.id} link={link} target={target} changedSince={link.board !== boardNow} onForget={() => void forget(link.id)}/>
             ))}
           </ul>
         </section>
       )}
-    </div>
+    </>
   );
 }
 
-// One short link made for the project: to copy, with its pictures folded away until it's just made.
+// One short link made for the project, on a line: its name and date, and buttons to copy it or its pictures.
 // A stored copy never changes, so it's marked once the board has moved on from it.
-function SavedLink({link, target, changedSince, madeNow, onForget}: {link: SavedShortLink; target: LinkTarget; changedSince: boolean; madeNow: boolean; onForget: () => void}) {
+function SavedLink({link, target, changedSince, onForget}: {link: SavedShortLink; target: LinkTarget; changedSince: boolean; onForget: () => void}) {
   const pictures = storedPictures(link.id);
   return (
     <li className="share-saved-link">
-      <div className="share-saved-head">
+      <span className="share-saved-name">
         <strong>{link.id}</strong>
         <span>{new Date(link.madeAt).toLocaleDateString()}</span>
-        {changedSince && <span className="share-saved-changed" title="This link still shows the board as it was when the link was made. Make a new link for the board as it is now.">Board has changed since</span>}
-        <button type="button" className="share-text-btn share-forget" onClick={onForget}>Forget</button>
-      </div>
-      <CopyRow label="Link" value={shareUrl(target, makeStoredShareFragment(link.id, link.name))} selected={madeNow}/>
-      <details className="share-pictures" open={madeNow}>
-        <summary>Pictures of it</summary>
-        <CopyRow label="SVG" value={pictures.svg}/>
-        <CopyRow label="PNG" value={pictures.png}/>
-      </details>
+        {changedSince && <span className="share-saved-changed" title="This link shows the board as it was when the link was made. Make a new link for the board as it is now.">outdated</span>}
+      </span>
+      <span className="share-saved-buttons">
+        <CopyButton text={shareUrl(target, makeStoredShareFragment(link.id, link.name))} label="Copy" title="Copy the short link"/>
+        <CopyButton text={pictures.svg} label="SVG" title="Copy the address of a picture of the board (SVG)"/>
+        <CopyButton text={pictures.png} label="PNG" title="Copy the address of a picture of the board (PNG)"/>
+        <button type="button" className="btn share-icon-btn" title="Forget this link" aria-label={`Forget ${link.id}`} onClick={onForget}><Icon name="x"/></button>
+      </span>
     </li>
   );
 }
 
-// One link with a Copy button; `selected` selects it as it appears, ready to copy.
-function CopyRow({label, value, selected = false}: {label: string; value: string; selected?: boolean}) {
+// Under a link just made: its pictures, and making another.
+function SavedLinkActions({link, onAnother}: {link: SavedShortLink; onAnother: () => void}) {
+  const pictures = storedPictures(link.id);
+  return (
+    <div className="share-actions">
+      <span className="share-note">Stored as <strong>{link.id}</strong>. Picture:</span>
+      <CopyButton text={pictures.svg} label="SVG" title="Copy the address of a picture of the board (SVG)"/>
+      <CopyButton text={pictures.png} label="PNG" title="Copy the address of a picture of the board (PNG)"/>
+      <button type="button" className="share-text-btn share-another" onClick={onAnother}>New link</button>
+    </div>
+  );
+}
+
+// A small button that copies `text`, saying so for a moment.
+function CopyButton({text, label, title}: {text: string; label: string; title: string}) {
+  const [state, setState] = useState<"idle" | "copied" | "blocked">("idle");
+  useEffect(() => {
+    if (state === "idle") return;
+    const timer = setTimeout(() => setState("idle"), 1600);
+    return () => clearTimeout(timer);
+  }, [state]);
+  return (
+    <button type="button" className="btn share-small-btn" title={state === "blocked" ? "Copying was blocked by the browser." : title}
+      onClick={() => void copyText(text).then(worked => setState(worked ? "copied" : "blocked"))}>
+      {state === "copied" ? <><Icon name="check"/>{label}</> : state === "blocked" ? "Blocked" : label}
+    </button>
+  );
+}
+
+// One link with a Copy button (and for a page, Preview); `selected` selects it as it appears, ready to copy.
+function CopyRow({label, value, placeholder, selected = false, preview = false, onCopied}: {
+  label: string; value: string; placeholder?: string; selected?: boolean; preview?: boolean; onCopied?: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setCopied(false);
-    if (selected) selectLink(input.current);
+    if (selected && value) selectLink(input.current);
   }, [value, selected]);
 
   const copy = async () => {
-    const worked = await copyLink(input.current);
+    const worked = await copyText(value);
     setCopied(worked);
     setBlocked(!worked);
+    if (worked) onCopied?.();
+    else selectLink(input.current);
   };
 
   return (
     <div className="share-row">
-      <span className="share-row-label">{label}</span>
-      <input ref={input} type="text" className="share-link-input" readOnly aria-label={label} value={value}/>
-      <button className="btn" title={blocked ? "Copying was blocked. Select the link and copy it yourself." : undefined}
-        onClick={() => void copy()}>{copied ? "Copied ✓" : blocked ? "Select it" : "Copy"}</button>
+      <input ref={input} type="text" className="share-link-input" readOnly aria-label={label} value={value} placeholder={placeholder}
+        onFocus={e => e.currentTarget.select()}/>
+      {/* The page as whoever's sent the link sees it. Only for the page: the editor's link would
+          open the board here again, as a copy. */}
+      {preview && value && (
+        <a className="btn share-icon-btn" href={value} target="_blank" rel="noopener" title="Preview: open the page in a new tab, as whoever you send it to will see it" aria-label="Preview">
+          <Icon name="external"/>
+        </a>
+      )}
+      <button className="btn-primary share-copy" disabled={!value}
+        title={blocked ? "Copying was blocked. The link is selected: copy it yourself." : undefined}
+        onClick={() => void copy()}>
+        {copied ? <><Icon name="check"/>Copied</> : <><Icon name="duplicate"/>Copy</>}
+      </button>
     </div>
   );
 }
