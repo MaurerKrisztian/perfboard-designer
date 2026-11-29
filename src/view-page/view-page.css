@@ -189,7 +189,7 @@
   margin-bottom: 0.65rem;
 }
 
-/* Two buttons, one pressed: which side of the board shows. */
+/* Three buttons, one pressed: how the board is shown (view-switch.ts). */
 .view-switch {
   display: inline-flex;
   padding: 3px;

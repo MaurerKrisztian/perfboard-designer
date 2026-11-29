@@ -255,7 +255,7 @@ store, and no instances are made.
 | `BoardState` | perfboard or stripboard, and the strip direction |
 | `SelectionState` | the selected hole, wire *or* part, or several parts and wires (a discriminated union), and whether Select more is on |
 | `ToolState` | the active tool: a toolbar mode or a placement tool (a discriminated union) |
-| `ViewState` | zoom and Fit, labels on/off, the solder side, what's under the pointer |
+| `ViewState` | zoom and Fit, labels on/off, the board style (the circuit view), the solder side, what's under the pointer |
 | `NetHighlightState`, `HistoryState`, `ProjectState`, `DragState` | the lit-up net, undo stack, open project, drag in progress |
 
 The two unions keep things apart by construction: one tool, and one selection, which is a single
@@ -281,7 +281,7 @@ text from `status-text.ts`, "what [hint • hint]": the toolbar shows what's sel
 tool does, in copper while something waits to be placed, and `StatusHints` the hints along the
 board's foot; with a cancel button, and a rotate one for chips and fixed-pin parts, while a
 placement tool is armed), undo/redo (greyed out when `canUndo()`/
-`canRedo()` say there's nothing to do), zoom, Fit, Labels and Focus. Icons are
+`canRedo()` say there's nothing to do), zoom, Fit, Circuit view, Solder side, Labels and Focus. Icons are
 `<Icon name="…"/>` (`src/ui/components/Icon.tsx`: one SVG sprite, rendered by `App`). What can be
 done to the selection lives in `src/ui/board/selection-actions.ts`: the context menu
 (`BoardMenus.tsx`, opened by the board's input through the core's `board-menus.ts`) and the
@@ -296,7 +296,7 @@ Add shows only the parts, More the tool modes, wire and board), Nets is the righ
 `layoutStore` says which is open. Nothing may resize the board's area while a finger is on it: the
 readout along the board's foot keeps its line when empty, or the board would jump under the
 finger. Picking a tool or part in a sheet closes it. The board toolbar
-moves over the board (undo/redo top left, Fit and Labels top right, the hint under them only while
+moves over the board (undo/redo top left, Fit and the view switches top right, the hint under them only while
 a tool other than Select is active). The board is shown whole whenever one of a different size
 opens.
 Phones are slow to redraw a big canvas and refuse one over about 16.7M pixels (iOS Safari), so on
@@ -548,6 +548,8 @@ category tree. It only decides where parts are *listed*.
 >   module needs only a line in `LOOKS` (`parts/breakout-module.ts`), what stands on its board;
 > - special 2D art for a standard part: a decoration (section 10);
 > - `leadLabels` / `pinLabels`, so the MCP server can name pins;
+> - `symbol`, its schematic symbol in the circuit view (`src/parts/part-symbols.ts`; without one it's
+>   a box with its name and pin names);
 > - for another electrolytic can size, a line in `ELECTROLYTIC_CANS` (`component-definitions.ts`):
 >   its diameter, height and lead pitch in mm size the 2D body (drawn its real width), the 3D can
 >   and what `get_part` tells agents about the room it takes. LEDs and ceramic discs are drawn their
@@ -710,7 +712,8 @@ names a copy stored on Perfboard Designer's project storage instead.
   `hosted-project.ts`, `project-storage.ts`, `project-document.ts` and `print-style.ts`), and the 3D
   viewer loads when it's asked for. What a link says goes in as text; the picture is an `<img>`, in
   which an SVG can't run anything, and the description comes from `descriptionHtml()`.
-  `board-picture.ts`'s `BoardPicture` shows the board from either side (`side-switch.ts`) and lights
+  `board-picture.ts`'s `BoardPicture` shows the board as it looks, in the circuit view or from the
+  solder side (`view-switch.ts`, a `PictureView` each) and lights
   up whatever the page names (a part or pin in the text or the parts list, a net or a pin in the
   nets) by drawing the board again with `view.selected` and a `view.highlight` (drawn from below too,
   mirrored, on the solder side) and changing every `<img>` it feeds once the new picture is decoded,
@@ -847,8 +850,10 @@ project, its sections ticked in the dialog (remembered, localStorage `pdf_sectio
 Letter (`pdf_paper`; first the paper used where the computer is, by its time zone,
 `regionalPaper()`), which the page sets with `@page size` and sizes its pictures to, and laid out
 by `src/features/project/project-document.ts` from the project file alone: an overview (figures,
-the board, and a verdict from the checks), the board from both sides, the component and shopping
-tables (`print-part-list.ts`), the nets (`computeNets()`), the checks (`shortedRails()`,
+the board, and a verdict from the checks), the board from both sides, the circuit view on a page of
+its own (`CIRCUIT_VIEW`, with the nets table then dotting each net with its colour from
+`netColoring()`), the component and shopping tables (`print-part-list.ts`), the nets
+(`computeNets()`), the checks (`shortedRails()`,
 `polarityWarnings()`, `requiredNetReports()`, unconnected pins, wires connecting no pins) and
 true-size pages with a 50 mm check bar (`print-board.ts`). All printed pages share one look,
 `print-style.ts`, and print through `print-frame.ts`.
@@ -901,6 +906,8 @@ src/board-render/                  PURE: no DOM, no editor state
   layers/part-labels.ts            refs and values, kept on the board
   layers/net-highlight.ts          a lit-up net
   layers/solder-side.ts            the solder side's joints, pin-1 boxes, refs and cut marks
+  layers/circuit-view.ts            the circuit view's flat board, strips by net, and a dot on each hole a net reaches
+  net-colors.ts                    netColoring(): the circuit view's colour for each net and wire
   artists/part-artist.ts           the PartArtist interface, BoardPart, PartLabel
   artists/index.ts                 ARTISTS registry, boardParts(), drawPart(), iconsUsedBy()
   artists/ic-artist.ts             chips and dev boards: package, pin rings, pin labels
@@ -910,6 +917,8 @@ src/board-render/                  PURE: no DOM, no editor state
   artists/standard-decorations.ts  resistor bands, ceramic code, LED colour, by definition
   artists/advanced-artist.ts       pin markers, body, icon, pin numbers, tiled header pins
   artists/advanced-geometry.ts     advancedPartGeometry(): src/parts geometry in px, shared with the hit test
+  artists/symbols/                 the circuit view's parts: symbol-style.ts (colours, leads), two-terminal.ts,
+                                   inline-three.ts (pots, changeover switches), part-box.ts (boxes, names)
 
 src/features/board-canvas/         EDITOR ONLY (browser)
   canvas-painter.ts                CanvasPainter: Path2D, hole sprites, pixel-snapped text
@@ -944,10 +953,44 @@ src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's previ
 
 The editor then draws the active tool's preview on top (`ToolBehavior.drawPreview`).
 
+The circuit view (`view.style: "circuit"`) is drawn by `drawCircuitBoard()`, stacked the same way so a
+click finds what's on top: a flat board with a stripboard's strips tinted by the net each piece
+carries (`layers/circuit-view.ts`), chips' boxes, the solder paths and jumpers in their nets'
+colours, every other part's symbol, the wires again faded through them, then a dot on every hole a
+net reaches (a hollow ring for a pin joined to nothing), the hole rings and notes, labels, overlays
+(a chip's pin names, without the rings: `PartLook.pinsMarked`) and the lit net. Parts are drawn
+there by each artist's `drawSymbol` (`artists/symbols/`), in the look of the learn/ articles'
+schematic:
+
+- a definition's `symbol` (`src/parts/part-symbols.ts`) names it. A two-terminal symbol (resistor,
+  capacitors, inductor, diode, LED in its own colour, crystal, fuse, battery, LDR, thermistor,
+  buzzer, speaker) goes between a two-lead part's leads or a fixed-pin part's two pins
+  (`two-terminal.ts`), turned round when the leads' or pins' labels say its anode or + is the
+  second (`symbolReversed()`), with a dashed outline of a fixed-pin part's body round it; a
+  potentiometer's or changeover switch's goes across its three pins in a row (`inline-three.ts`),
+  on the side its body is;
+- everything else is a box (`part-box.ts`): its body's outline with its name, moved clear of its
+  pins (or left out), and its pins' names; a chip's box runs from pin row to pin row, its notch at
+  pin 1's end, its name down the middle;
+- each lead is in its pin's net's colour (`PartLook.pinColor`, from `netColoring().pinColor`), and
+  a selected part is drawn in the selection colour;
+- everything stays inside the realistic body, so hit tests don't change. A custom part is a box
+  with its own name (`shapedDefinition()` drops its package's symbol). `drawPart()` draws a symbol
+  when `PartLook.symbol`, which the placement tools' previews set in the circuit view
+  (`previewLook()` in `tools/tool.ts`).
+
 ### BoardView: showing more than the file
 
 `BoardView` (`board-view.ts`) holds what to mark beyond the file:
 
+- `style`: `"realistic"` (the default) or `"circuit"`, the circuit view for checking what's
+  connected: every net in a colour of its own (`net-colors.ts`: the supply rails, from `rails.ts`,
+  red, blue and violet, a second rail of a kind paler; other nets from a few colours, each trying
+  the one its first pin's name picks and taking another when a net within two holes has it; grey
+  for what joins nothing), the parts drawn as schematic symbols or boxes (above). The same parts
+  and wires in the same places, so hit tests don't change.
+  The editor's board bar's Circuit view button or <kbd>V</kbd> (`src/features/board-style.ts`,
+  remembered as localStorage `board_style`), and downloads show it as shown
 - `partLabels`
 - `holeLabels`: column numbers (from 1) and row letters (from A) round the board's edge, in the
   strip between the edge and the first holes, as printed on a real board. The editor and its
@@ -1003,10 +1046,10 @@ definition's `iconFile`, else `<id>.svg`). Painters ask for icons by file name:
 | Output | Where | Painter | View |
 | --- | --- | --- | --- |
 | Editor board | `src/features/draw-canvas.ts` | `CanvasPainter` on the page canvas | `editorView()` |
-| PNG export | `src/features/project/save-image.ts` (`downloadAsImage`) | `CanvasPainter` on an offscreen canvas at 2× | labels as shown |
-| SVG export | `save-image.ts` (`downloadAsSvg`) | `renderBoardSvg` with fetched icons | labels as shown |
-| Project PDF | `src/features/project/project-document.ts` (`exportProjectPdf`), its board pictures from `print-board.ts` | `renderBoardSvg`, scaled to the page, or sized in mm (2.54 mm a hole) for the true-size pages, which show the board's own area only (`boardOnly`) | top with labels, and the solder side |
-| Shared board's page | `src/view-page/board-picture.ts` | `renderBoardSvg` with fetched icons, shown as an `<img>` (and full screen, `board-zoom.ts`) | labels and hole labels on, or the solder side; what the page lights up as `selected` and `highlight` |
+| PNG export | `src/features/project/save-image.ts` (`downloadAsImage`) | `CanvasPainter` on an offscreen canvas at 2× | labels and the circuit view as shown |
+| SVG export | `save-image.ts` (`downloadAsSvg`) | `renderBoardSvg` with fetched icons | labels and the circuit view as shown |
+| Project PDF | `src/features/project/project-document.ts` (`exportProjectPdf`), its board pictures from `print-board.ts` | `renderBoardSvg`, scaled to the page, or sized in mm (2.54 mm a hole) for the true-size pages, which show the board's own area only (`boardOnly`) | top with labels, the solder side, and the circuit view |
+| Shared board's page | `src/view-page/board-picture.ts` | `renderBoardSvg` with fetched icons, shown as an `<img>` (and full screen, `board-zoom.ts`) | labels and hole labels on, the circuit view or the solder side; what the page lights up as `selected` and `highlight` |
 | Thumbnails | `src/features/project/project-thumbnail.ts` | `CanvasPainter`, scaled to fit | `PLAIN_VIEW` |
 | Catalog chip icons | `dipIconSvg()` / `moduleIconSvg()` in `artists/ic-package/` | `SvgPainter` | n/a |
 | MCP pictures | `mcp/src/board-image.ts`, Worker `GET /render.svg` | `renderBoardSvg`, icons baked in | labels on |
@@ -1053,6 +1096,7 @@ corner stays at (0, 0), so an SVG's `viewBox` starts at minus the overhang.
 > **A new kind of part.** Write a `PartArtist<YourSavedEntry>`:
 > - `layer` (`"under-board"` or `"over-wires"`);
 > - `draw`;
+> - `drawSymbol`, how the circuit view shows it (a symbol or a box, inside what `draw` covers);
 > - `extent`, the box round everything `draw` draws, so pictures make room for what passes the board's edge;
 > - for an `over-wires` part, `covers`: whether a point is under its body, so a junction there is
 >   drawn under the part with the wires;

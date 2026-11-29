@@ -926,6 +926,15 @@ button.preset-btn:hover {
   padding: 0.35rem 0.6rem 0.35rem 1rem;
   background-color: var(--ink-1);
   border-bottom: 1px solid var(--line);
+  container-type: inline-size;
+}
+
+/* Too narrow for the view switches' words (both side panels open on a small window): their icons
+   alone, as on a phone, each named by its tooltip. */
+@container (max-width: 27rem) {
+  .view-switches .btn-text {
+    display: none;
+  }
 }
 
 .status-lead {
@@ -1001,6 +1010,8 @@ button.bar-btn {
   border-radius: var(--radius-s);
   color: var(--silk-dim);
   font-size: 0.85rem;
+  /* A label on one line: when the bar's short of room, whole groups move down instead. */
+  white-space: nowrap;
 }
 
 button.bar-btn:hover {

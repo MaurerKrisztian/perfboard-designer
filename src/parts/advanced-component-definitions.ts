@@ -1,5 +1,6 @@
 import {COMPONENT_ICON_DIR, ComponentUnit, getIconFile} from "./component-definitions";
 import {CategoryId} from "./catalog-categories";
+import {PartSymbol} from "./part-symbols";
 
 export interface PinOffset {
   dx: number;
@@ -72,6 +73,9 @@ export interface AdvancedComponentDefinition {
   // name on it. For user-made parts (custom-parts.ts), which have no icon file.
   noIcon?: boolean;
   bodyColor?: string;
+  // Its schematic symbol in the circuit view (part-symbols.ts): a two-terminal one between pins 1
+  // and 2, or one across three pins in a row. Without one it's a box with its name.
+  symbol?: PartSymbol;
 }
 
 // Half-extent (grid units) of one perPinIcon tile. At 0.5 a tile is exactly one grid pitch
@@ -263,7 +267,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
   },
   {
-    id: "potentiometer", refPrefix: "RV", category: "passives.resistors", name: "Potentiometer", fallbackLabel: "POT",
+    id: "potentiometer", refPrefix: "RV", category: "passives.resistors", name: "Potentiometer", fallbackLabel: "POT", symbol: "potentiometer",
     keywords: ["pot", "variable resistor", "trimmer", "knob"],
     pinOffsets: WIDE_INLINE_3_PINS, shadedOffsets: WIDE_INLINE_3_SHADED, bodyOutline: POT_BODY_OUTLINE,
     iconOffset: POT_ICON_CENTER, iconFillsBody: true, unit: "Ω", freeFormValue: true
@@ -297,7 +301,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -0.8}
   },
   {
-    id: "slide-switch", refPrefix: "SW", category: "switches", name: "Slide Switch (SPDT, formed 2.54 mm)", fallbackLabel: "SPDT",
+    id: "slide-switch", refPrefix: "SW", category: "switches", name: "Slide Switch (SPDT, formed 2.54 mm)", fallbackLabel: "SPDT", symbol: "switch-spdt",
     keywords: ["on on", "selector", "js102011cqn", "switch"],
     pinOffsets: INLINE_3_PINS, pinLabels: ["1", "COM", "3"],
     bodyOutline: rectangularOutline(-0.67, -0.69, 2.67, 0.69), iconFillsBody: true,
@@ -320,7 +324,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
   },
   {
-    id: "trimmer", refPrefix: "RV", category: "passives.resistors", name: "Trimmer Potentiometer (3296W)", fallbackLabel: "TRIM",
+    id: "trimmer", refPrefix: "RV", category: "passives.resistors", name: "Trimmer Potentiometer (3296W)", fallbackLabel: "TRIM", symbol: "potentiometer",
     keywords: ["trimpot", "preset", "multiturn", "variable resistor", "adjustment"],
     pinOffsets: INLINE_3_PINS, pinLabels: ["CCW", "W", "CW"],
     bodyOutline: rectangularOutline(-0.88, -0.95, 2.88, 0.95), iconFillsBody: true,
@@ -339,7 +343,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -0.8}
   },
   {
-    id: "buzzer", refPrefix: "BZ", category: "outputs", name: "Buzzer (12 mm, formed 5.08 mm)", fallbackLabel: "BZ",
+    id: "buzzer", refPrefix: "BZ", category: "outputs", name: "Buzzer (12 mm, formed 5.08 mm)", fallbackLabel: "BZ", symbol: "buzzer",
     keywords: ["audio", "sound", "alarm", "magnetic", "transducer", "cem-1206s"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}], pinLabels: ["+", "−"],
     bodyOutline: rectangularOutline(-1.36, -2.36, 3.36, 2.36), iconFillsBody: true,
@@ -372,7 +376,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     bodyOutline: RGB_LED_OUTLINE, iconFillsBody: true, pinLabelOffset: {dx: 0, dy: -1.45}
   },
   {
-    id: "crystal-hc49", refPrefix: "Y", category: "passives.timing", name: "Quartz Crystal (HC-49/US, formed 5.08 mm)", fallbackLabel: "XTAL",
+    id: "crystal-hc49", refPrefix: "Y", category: "passives.timing", name: "Quartz Crystal (HC-49/US, formed 5.08 mm)", fallbackLabel: "XTAL", symbol: "crystal",
     keywords: ["crystal", "quartz", "oscillator", "clock", "frequency", "mhz"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
     bodyOutline: rectangularOutline(-1.234, -0.915, 3.234, 0.915), iconFillsBody: true,
@@ -386,21 +390,21 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -0.9}, freeFormValue: true
   },
   {
-    id: "ldr", refPrefix: "R", category: "passives.resistors", name: "Photoresistor (PDV-P8103, formed 5.08 mm)", fallbackLabel: "LDR",
+    id: "ldr", refPrefix: "R", category: "passives.resistors", name: "Photoresistor (PDV-P8103, formed 5.08 mm)", fallbackLabel: "LDR", symbol: "photoresistor",
     keywords: ["ldr", "light dependent resistor", "photocell", "sensor", "cds"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
     bodyOutline: rectangularOutline(-0.004, -1.004, 2.004, 1.004), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -1.3}, unit: "Ω", freeFormValue: true
   },
   {
-    id: "thermistor", refPrefix: "RT", category: "passives.resistors", name: "NTC Thermistor (NTCLE100E3, 2.54 mm)", fallbackLabel: "NTC",
+    id: "thermistor", refPrefix: "RT", category: "passives.resistors", name: "NTC Thermistor (NTCLE100E3, 2.54 mm)", fallbackLabel: "NTC", symbol: "thermistor",
     keywords: ["temperature", "sensor", "negative temperature coefficient", "thermal", "vishay"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}],
     bodyOutline: rectangularOutline(-0.248, -0.591, 1.248, 0.591), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -0.9}, unit: "Ω", freeFormValue: true
   },
   {
-    id: "film-capacitor", refPrefix: "C", category: "passives.capacitors", name: "Film Capacitor (MKS 2, formed 5.08 mm)", fallbackLabel: "FILM",
+    id: "film-capacitor", refPrefix: "C", category: "passives.capacitors", name: "Film Capacitor (MKS 2, formed 5.08 mm)", fallbackLabel: "FILM", symbol: "capacitor",
     keywords: ["polyester", "pet", "box", "nonpolar", "wima", "capacitor"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
     bodyOutline: rectangularOutline(-0.417, -0.492, 2.417, 0.492), iconFillsBody: true,
@@ -434,7 +438,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // Schurter OGN 0031.8201: 22.5 mm pin distance, which lands within 0.2 mm of a hole at
     // each end of a 9-hole (22.86 mm) span.
-    id: "fuse-holder", refPrefix: "F", category: "passives.protection", name: "Fuse Holder (5×20 mm, OGN, 9-hole span)", fallbackLabel: "FUSE",
+    id: "fuse-holder", refPrefix: "F", category: "passives.protection", name: "Fuse Holder (5×20 mm, OGN, 9-hole span)", fallbackLabel: "FUSE", symbol: "fuse",
     keywords: ["fuse", "fuseholder", "5x20", "glass fuse", "schurter", "protection", "overcurrent"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 9, dy: 0}],
     bodyOutline: rectangularOutline(-0.6, -0.95, 9.6, 0.95), iconFillsBody: true,
@@ -480,7 +484,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // MTS-102 style miniature toggle: 4.7 mm pin pitch formed to 2 holes. Middle pin is common.
-    id: "toggle-spdt", refPrefix: "SW", category: "switches", name: "Toggle Switch (MTS-102 SPDT, formed)", fallbackLabel: "TOG",
+    id: "toggle-spdt", refPrefix: "SW", category: "switches", name: "Toggle Switch (MTS-102 SPDT, formed)", fallbackLabel: "TOG", symbol: "switch-spdt",
     keywords: ["toggle", "lever", "on on", "mts-102", "panel", "power switch"],
     pinOffsets: WIDE_INLINE_3_PINS, pinLabels: ["1", "COM", "3"],
     bodyOutline: rectangularOutline(-0.6, -1.6, 4.6, 1.6), iconFillsBody: true,
@@ -586,7 +590,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   })),
   {
     // Generic open CR2032 holder with PC pins about 20 mm apart, across the cell.
-    id: "coin-cell-holder", refPrefix: "BT", powerSource: true, category: "batteries", name: "Coin Cell Holder (CR2032, 8-hole span)", fallbackLabel: "2032",
+    id: "coin-cell-holder", refPrefix: "BT", powerSource: true, category: "batteries", name: "Coin Cell Holder (CR2032, 8-hole span)", fallbackLabel: "2032", symbol: "battery",
     keywords: ["cr2032", "coin cell", "button cell", "rtc backup", "3v", "bs-7"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 8, dy: 0}], pinLabels: ["+", "−"],
     bodyOutline: rectangularOutline(-0.6, -4.53, 8.6, 4.53), iconFillsBody: true,
@@ -594,7 +598,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // Keystone 2462: both terminals at one end, 12.7 mm (5 holes) apart.
-    id: "battery-2xaa", refPrefix: "BT", powerSource: true, category: "batteries", name: "Battery Holder (2 × AA, Keystone 2462)", fallbackLabel: "2×AA",
+    id: "battery-2xaa", refPrefix: "BT", powerSource: true, category: "batteries", name: "Battery Holder (2 × AA, Keystone 2462)", fallbackLabel: "2×AA", symbol: "battery",
     keywords: ["aa", "battery", "3v", "two cell", "keystone"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -5}], pinLabels: ["+", "−"],
     bodyOutline: rectangularOutline(-22.13, -8.98, 1.3, 3.98),
@@ -603,7 +607,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // Keystone 1043: contacts 71.6 mm apart at either end, 0.24 mm off a 28-hole span each.
-    id: "battery-18650", refPrefix: "BT", powerSource: true, category: "batteries", name: "Battery Holder (18650, Keystone 1043, 28-hole span)", fallbackLabel: "18650",
+    id: "battery-18650", refPrefix: "BT", powerSource: true, category: "batteries", name: "Battery Holder (18650, Keystone 1043, 28-hole span)", fallbackLabel: "18650", symbol: "battery",
     keywords: ["18650", "li-ion", "lithium", "battery", "3.7v", "keystone"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 28, dy: 0}], pinLabels: ["+", "−"],
     bodyOutline: rectangularOutline(-1.18, -4.075, 29.18, 4.075), iconFillsBody: true,
@@ -906,7 +910,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   // Small speakers have solder tabs on their frame, not PC pins, and those tabs' spacing varies, so
   // these are reached with stiff wire legs. The frame fills the holes it's drawn over.
   ...[{mm: 28, span: 3, radius: 5.51}, {mm: 40, span: 5, radius: 7.87}].map(({mm, span, radius}): AdvancedComponentDefinition => ({
-    id: `speaker-${mm}`, refPrefix: "LS", category: "outputs", name: `Speaker (${mm} mm, on wire legs)`, fallbackLabel: "SPK",
+    id: `speaker-${mm}`, refPrefix: "LS", category: "outputs", name: `Speaker (${mm} mm, on wire legs)`, fallbackLabel: "SPK", symbol: "speaker",
     keywords: ["loudspeaker", "audio", "sound", "8 ohm", "4 ohm", "driver", "amplifier"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: span, dy: 0}], pinLabels: ["+", "−"],
     ...moduleBoard(span / 2 - radius, -0.5, span / 2 + radius, 2 * radius - 0.5),

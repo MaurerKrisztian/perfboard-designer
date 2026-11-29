@@ -85,7 +85,7 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 | `addingToSelection()` | Whether Select more is on, so clicks and taps add to the selection. |
 | `hover()` | The hole under the pointer (`at`) and the readout along the board's foot (`text`). |
 | `tool()` | `"select"`, `"wire"`, `"solder"`, `"eraser"`, `"note"`, `"cut"`, `"required-net"` (picking a required net's pins), or the kind of part being placed. |
-| `view()` | `zoom`, `fit`, `solderSide`, `labels`. |
+| `view()` | `zoom`, `fit`, `solderSide`, `labels`, `style` (`"realistic"`, or `"circuit"` for the circuit view). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
 | `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole. |
 | `describe()` | The whole board as text: size, parts and their pins, wires, nets, notes. Read this instead of a screenshot. |

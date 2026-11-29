@@ -18,6 +18,13 @@ export interface PartLook {
   ghost?: boolean;
   // Print the ref on the part, for parts that carry their own name (chips).
   showRef?: boolean;
+  // The board marks every pin itself (the circuit view's net colours), so the part needn't ring
+  // its pins.
+  pinsMarked?: boolean;
+  // Drawn as its schematic symbol (drawSymbol), as the circuit view shows parts: drawPart() goes by it.
+  symbol?: boolean;
+  // The colour of pin `pin`'s net, which a symbol's lead to that pin is drawn in (the circuit view's).
+  pinColor?: (pin: number) => string | undefined;
 }
 
 // Where a part's label (ref and value, "R1 10kΩ") goes. Beside it: the top-left corner of the
@@ -33,6 +40,9 @@ export interface PartArtist<Entry> {
   // Chips lie flat under the board's holes and wires; everything else stands above the wires.
   layer: "under-board" | "over-wires";
   draw(painter: Painter, entry: Entry, look: PartLook): void;
+  // The part as the circuit view shows it: its schematic symbol (symbols/), or a box with its name,
+  // inside the footprint `draw` covers, so clicks find it the same.
+  drawSymbol(painter: Painter, entry: Entry, look: PartLook): void;
   // Drawn after every part, but under the labels: marks on its pins, so pins its body (or another
   // part) covers still show.
   drawPinMarks?(painter: Painter, entry: Entry): void;

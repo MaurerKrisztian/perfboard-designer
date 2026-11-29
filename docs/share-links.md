@@ -31,8 +31,8 @@ to someone who wants to see it before (or instead of) opening it:
 https://perfboarddesigner.com/view/#<fragment>
 ```
 
-It shows the project's name, a picture of the board (from either side, and full screen to zoom
-into), its description, its parts and its nets, with buttons that open a copy in the editor, print
+It shows the project's name, a picture of the board (from the top, in the circuit view or from the
+solder side, and full screen to zoom into), its description, its parts and its nets, with buttons that open a copy in the editor, print
 the project PDF and show it in 3D. Part names in the description, and the parts and nets listed,
 light up on the picture. It takes every form of the fragment below. It keeps
 nothing and changes nothing: the receiver's projects stay as they are, and the link stays in the

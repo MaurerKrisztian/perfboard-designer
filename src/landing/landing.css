@@ -437,6 +437,13 @@ h1, h2, h3 {
   padding: 0.4rem 0.6rem;
 }
 
+/* With the picture on the right, the small one overlaps its bottom-left corner instead, towards the
+   text, so it never reaches past the page's edge. */
+.showcase:not(.showcase-reverse) .showcase-inset {
+  right: auto;
+  left: -1.75rem;
+}
+
 .steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -621,7 +628,9 @@ h1, h2, h3 {
     order: 0;
   }
 
-  .showcase-inset {
+  .showcase-inset,
+  .showcase:not(.showcase-reverse) .showcase-inset {
+    left: auto;
     right: 0.75rem;
   }
 

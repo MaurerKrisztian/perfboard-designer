@@ -30,9 +30,11 @@ export function boardParts(project: ProjectFile): BoardPart[] {
   ];
 }
 
-// One part on its own, as a tool previews where it would go.
+// One part on its own, as a tool previews where it would go: as its symbol when `look.symbol`.
 export function drawPart(painter: Painter, part: BoardPart, look: PartLook) {
-  artistFor(part).draw(painter, part.entry, look);
+  const artist = artistFor(part);
+  if (look.symbol) artist.drawSymbol(painter, part.entry, look);
+  else artist.draw(painter, part.entry, look);
 }
 
 // The icon files a board's parts are drawn with, for painters that have to fetch them first.

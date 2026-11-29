@@ -6,6 +6,7 @@ import {canRedo, canUndo, redo, undo} from "../../features/project/undo-redo";
 import {fitToScreen, zoomIn, zoomOut} from "../../features/zoom";
 import {primaryModifierLabel} from "../../features/shortcut-keys";
 import {toggleSolderSide} from "../../features/solder-view";
+import {circuitViewShowing, toggleCircuitView} from "../../features/board-style";
 import {togglePartLabels} from "../../features/part-labels";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
@@ -22,6 +23,7 @@ export function BoardToolbar() {
   const tool = useEditor(() => ToolState.active.kind);
   const placing = useEditor(() => isPlacementTool(ToolState.active));
   const solderSide = useEditor(() => ViewState.solderSide);
+  const circuitView = useEditor(circuitViewShowing);
   const zoom = useEditor(() => Math.round(ViewState.zoom * 100));
   const fitMode = useEditor(() => ViewState.fitMode);
   const labels = useEditor(() => ViewState.showPartLabels);
@@ -53,7 +55,9 @@ export function BoardToolbar() {
           <BarButton id="zoomFitBtn" icon="fit" title="Fit the whole board on screen (0)" label={fitMode ? "100%" : "Fit"} on={fitMode}
             onClick={() => fitToScreen()}/>
         </div>
-        <div className="bar-group">
+        <div className="bar-group view-switches">
+          <BarButton id="circuitViewBtn" icon="nets" title="Circuit view: every net in its own colour, to check what's connected (V)"
+            label="Circuit view" on={circuitView} onClick={toggleCircuitView}/>
           <BarButton id="solderViewBtn" icon="solder" title="Solder side: the board from below, with every joint to solder (B)"
             label="Solder side" on={solderSide} onClick={toggleSolderSide}/>
           <BarButton id="toggleValuesBtn" icon="tag" title="Show part names and values" label="Labels" on={labels} onClick={togglePartLabels}/>

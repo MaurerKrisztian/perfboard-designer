@@ -10,6 +10,7 @@ import {listenForShortcuts} from "./shortcut-keys";
 import {registerEditorShortcuts} from "./keyboard-shortcuts";
 import {listenForWireDragKeys} from "./wire-drag";
 import {restorePartLabels} from "./part-labels";
+import {restoreBoardStyle} from "./board-style";
 import {trackSolderSide} from "./solder-view";
 import {trackBoardNets} from "./board-nets";
 import {createDotGrid} from "./project/resize-grid";
@@ -43,6 +44,7 @@ export function startEditor() {
   listenForShortcuts();
   listenForWireDragKeys();
   restorePartLabels();
+  restoreBoardStyle();
   watchDevicePixelRatio();
   keepFitAsMarginChanges();
   createDotGrid(10, 10);

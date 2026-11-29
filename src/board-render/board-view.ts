@@ -12,7 +12,16 @@ export type BoardItem =
   | {kind: "wire"; index: number}
   | {kind: "hole"; at: GridPos};
 
+// How the board is drawn: as it will look ("realistic"), or "circuit", for checking what's
+// connected: a flat board with every net in a colour of its own (net-colors.ts,
+// layers/circuit-view.ts) and the parts as schematic symbols (artists/symbols/). The same parts and
+// wires in the same places, so clicking works the same on both.
+export type BoardStyle = "realistic" | "circuit";
+
 export interface BoardView {
+  // "realistic" unless it says "circuit". Everything below applies to both, but the solder side has
+  // a look of its own.
+  style?: BoardStyle;
   // Each part's ref and value next to it ("R1 10kΩ"); a chip's ref goes on its body.
   partLabels?: boolean;
   // Column numbers and row letters printed round the board's edge, as on a real board.

@@ -41,9 +41,13 @@ export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLoo
   painter.stamp(SOLDER_FILL, solderJoints(project)
     .filter(at => !hidden.has(key(at)))
     .map(([col, row]) => ({x: gridToPx(col), y: gridToPx(row)})));
+  drawHoleMarks(painter, project, view);
+}
 
-  drawHoleRings(painter, view, cols, rows);
-
+// What's marked on the holes, whatever the board looks like: the rings round the selected, hovered
+// and placement-start hole, and the notes written under holes.
+export function drawHoleMarks(painter: Painter, project: ProjectFile, view: BoardView) {
+  drawHoleRings(painter, view, project.board.cols, project.board.rows);
   for (const pad of project.pads) {
     const hovered = isHovered(view, {kind: "hole", at: pad.at});
     const text = hovered ? pad.note : pad.note.substring(0, NOTE_PREVIEW_LENGTH);

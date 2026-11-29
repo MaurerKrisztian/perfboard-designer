@@ -7,7 +7,7 @@ import {findDotAt} from "../dot-lookup";
 import {placePart} from "../placed-parts";
 import {advancedKey, customPartKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
-import {ToolBehavior} from "./tool";
+import {previewLook, ToolBehavior} from "./tool";
 
 type AdvancedComponentTool = Extract<ActiveTool, {kind: "advanced-component"}>;
 
@@ -68,7 +68,7 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
     // Second half of a two-click span: preview the whole block the commit would place.
     const ghost = (def.gridSizable && tool.start && spannedBlock(def.id, tool.start, hoverDot))
       || partAt(tool, hoverDot, def.gridSizable ? 0 : tool.rotation);
-    drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, {ghost: true});
+    drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, previewLook());
   },
 
   statusText(tool) {

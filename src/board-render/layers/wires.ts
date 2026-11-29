@@ -150,8 +150,9 @@ function piecesBetweenGaps(line: Point[], gaps: number[], half: number): Point[]
   return pieces.filter(piece => piece.length > 1);
 }
 
-// Every solder path, with the selected or hovered one marked as a jumper is.
-export function drawSolderPaths(painter: Painter, wires: SavedWire[], view: BoardView, only?: (index: number) => boolean) {
+// Every solder path, with the selected or hovered one marked as a jumper is. Given `netColors` (each
+// wire's net's colour, the circuit view's), each is a trail in its net's colour instead of solder.
+export function drawSolderPaths(painter: Painter, wires: SavedWire[], view: BoardView, only?: (index: number) => boolean, netColors?: string[]) {
   wires.forEach((wire, index) => {
     if (!isSolderPath(wire)) return;
     if (only && !only(index)) return;
@@ -163,7 +164,8 @@ export function drawSolderPaths(painter: Painter, wires: SavedWire[], view: Boar
     } else if (isHovered(view, item)) {
       painter.line(line, {paint: HOVER_COLOR, width: SOLDER_PATH_WIDTH + 6, cap: "round", join: "round"});
     }
-    drawSolderPath(painter, wire);
+    if (netColors) drawNetTrail(painter, line, netColors[index]);
+    else drawSolderPath(painter, wire);
     if (isSameItem(soleSelected(view), item)) {
       // Handles the size of a default jumper's, like its bend handles (drawBendHandles): a solder
       // path has no width of its own, and handles as wide as the trail would hide its beads.
@@ -184,6 +186,15 @@ export function drawSolderPath(painter: Painter, wire: SavedWire) {
   for (const bead of beads) painter.circle(bead.x, bead.y, SOLDER_BEAD_RADIUS, {fill: SOLDER_COLOR, stroke: {paint: SOLDER_EDGE, width: 1.5}});
   painter.line(line, {paint: SOLDER_COLOR, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
   for (const bead of beads) painter.circle(bead.x - 2.5, bead.y - 2.5, 2.2, {fill: SOLDER_SHINE});
+}
+
+// A solder path in the circuit view: a broad trail in its net's colour, see-through as the strips
+// are there, so it reads as solder on the copper side rather than as a wire.
+const NET_TRAIL_OPACITY = 0.55;
+
+function drawNetTrail(painter: Painter, line: Point[], color: string) {
+  painter.line(line, {paint: OVER_EDGE_COLOR, width: SOLDER_PATH_WIDTH + 3, cap: "round", join: "round"});
+  painter.group({opacity: NET_TRAIL_OPACITY}, () => painter.line(line, {paint: color, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"}));
 }
 
 // On the selected wire, over it: a handle on each bend, to drag it, and a dot in the middle of
@@ -250,12 +261,14 @@ function sliceLine(line: Point[], from: number, to: number): Point[] {
 // changes nothing. Solder paths first, as they're drawn under the jumpers. A selected or hovered
 // wire is drawn whole, its glow and handles too, and faded as one piece, so its highlight carries
 // on under the part instead of stopping at its edge. Then the junctions under parts (`junctions`),
-// over the wires as everywhere.
-export function drawWiresThroughParts(painter: Painter, wires: SavedWire[], hops: WireHop[], view: BoardView, junctions: GridPos[]) {
+// over the wires as everywhere. Given `netColors` (the circuit view's), solder paths are in those.
+export function drawWiresThroughParts(painter: Painter, wires: SavedWire[], hops: WireHop[], view: BoardView, junctions: GridPos[], netColors?: string[]) {
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
   painter.group({opacity: THROUGH_PART_OPACITY}, () => {
     wires.forEach((wire, index) => {
-      if (isSolderPath(wire) && !isPicked(index)) painter.line(wireLine(wire), {paint: SOLDER_COLOR, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
+      if (!isSolderPath(wire) || isPicked(index)) return;
+      const paint = netColors?.[index] ?? SOLDER_COLOR;
+      painter.line(wireLine(wire), {paint, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
     });
     wires.forEach((wire, index) => {
       if (isSolderPath(wire) || isBottomWire(wire) || isPicked(index)) return;
@@ -264,7 +277,7 @@ export function drawWiresThroughParts(painter: Painter, wires: SavedWire[], hops
   });
   if (wires.some((_, index) => isPicked(index))) {
     painter.group({opacity: THROUGH_PART_OPACITY, isolate: true}, () => {
-      drawSolderPaths(painter, wires, view, isPicked);
+      drawSolderPaths(painter, wires, view, isPicked, netColors);
       drawWires(painter, wires, hops, view, "all", isPicked);
     });
   }

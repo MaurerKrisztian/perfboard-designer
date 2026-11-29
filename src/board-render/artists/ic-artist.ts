@@ -7,6 +7,9 @@ import {SELECTION_COLOR} from "../palette";
 import {DIP_INSET, DIP_OVERHANG, drawDip} from "./ic-package/dip-shape";
 import {drawModule, MODULE_EDGE, MODULE_END, USB_OVERHANG} from "./ic-package/module-shape";
 import {PartArtist} from "./part-artist";
+import {boundingRect, Rect} from "./advanced-geometry";
+import {drawBox} from "./symbols/part-box";
+import {BOX_TEXT, symbolPaint, withGhost} from "./symbols/symbol-style";
 
 // Dual-row parts: DIP chips, and dev boards (Modules › Dev Boards), which get a board's look. The
 // package lies flat under the holes; a ring on every pin and the pin numbers with their names
@@ -49,8 +52,53 @@ function drawPinLabels(painter: Painter, chip: SavedIc) {
   }
 }
 
+// The circuit view's chip: a box from pin row to pin row with its name down the middle, as a
+// schematic draws a chip (its pins' names go on it with drawOverlay), and a DIP's notch at pin 1's end.
+// As big as the area clicks find it in (Ic.containsPoint).
+const NOTCH_RADIUS = 9;
+
+function chipBox(chip: SavedIc): Rect {
+  const pins = boundingRect(icPins(chip).map(({at}) => ({x: gridToPx(at[0]), y: gridToPx(at[1])})));
+  const along = isModule(chip) ? MODULE_END : DIP_OVERHANG;
+  const across = isModule(chip) ? MODULE_EDGE : 0;
+  const [padX, padY] = chip.rotation === 90 || chip.rotation === 270 ? [along, across] : [across, along];
+  return {x: pins.x - padX, y: pins.y - padY, w: pins.w + 2 * padX, h: pins.h + 2 * padY};
+}
+
+// A half circle into the box, on the edge pin 1's end turns to.
+function drawNotch(painter: Painter, box: Rect, rotation: SavedIc["rotation"], line: string) {
+  const stroke = {stroke: {paint: line, width: 2}};
+  const midX = box.x + box.w / 2, midY = box.y + box.h / 2;
+  if (rotation === 90) painter.arc(box.x + box.w, midY, NOTCH_RADIUS, Math.PI / 2, 3 * Math.PI / 2, stroke);
+  else if (rotation === 180) painter.arc(midX, box.y + box.h, NOTCH_RADIUS, Math.PI, 2 * Math.PI, stroke);
+  else if (rotation === 270) painter.arc(box.x, midY, NOTCH_RADIUS, -Math.PI / 2, Math.PI / 2, stroke);
+  else painter.arc(midX, box.y, NOTCH_RADIUS, 0, Math.PI, stroke);
+}
+
+// Down the middle, along the box's longer side, clear of the pins' names either side of it.
+function drawChipName(painter: Painter, box: Rect, title: string, selected: boolean) {
+  if (!title) return;
+  const tall = box.h > box.w;
+  const long = tall ? box.h : box.w, short = tall ? box.w : box.h;
+  const maxSize = Math.max(11, Math.min(18, short * 0.17));
+  const size = Math.min(maxSize, maxSize * long * 0.62 / Math.max(1, painter.measureText(title, {family: "mono", size: maxSize, weight: 600})));
+  painter.group({translate: [box.x + box.w / 2, box.y + box.h / 2], ...(tall ? {rotate: -Math.PI / 2} : {})}, () => {
+    painter.text(title, 0, 0, {font: {family: "mono", size, weight: 600}, color: selected ? "#e0f2fe" : BOX_TEXT, align: "center", baseline: "middle"});
+  });
+}
+
 export const icArtist: PartArtist<SavedIc> = {
   layer: "under-board",
+
+  drawSymbol(painter, chip, look) {
+    const box = chipBox(chip);
+    const paint = symbolPaint(look);
+    withGhost(painter, look, () => {
+      drawBox(painter, [], box, paint, 6);
+      if (!isModule(chip)) drawNotch(painter, box, chip.rotation, paint.edge);
+      drawChipName(painter, box, look.showRef && chip.ref ? `${chip.ref} ${chip.name}` : chip.name, !!look.selected);
+    });
+  },
 
   // The package round its pins: past both ends of its rows, and a board's USB socket further still.
   extent(chip) {
@@ -79,9 +127,11 @@ export const icArtist: PartArtist<SavedIc> = {
     });
   },
 
-  drawOverlay(painter, chip) {
-    for (const {at} of icPins(chip)) {
-      painter.circle(gridToPx(at[0]), gridToPx(at[1]), PIN_RING_RADIUS, {stroke: {paint: SELECTION_COLOR, width: 1.5}});
+  drawOverlay(painter, chip, look) {
+    if (!look.pinsMarked) {
+      for (const {at} of icPins(chip)) {
+        painter.circle(gridToPx(at[0]), gridToPx(at[1]), PIN_RING_RADIUS, {stroke: {paint: SELECTION_COLOR, width: 1.5}});
+      }
     }
     drawPinLabels(painter, chip);
   },

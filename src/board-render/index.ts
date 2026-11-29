@@ -6,8 +6,10 @@
 export {drawBoard, boardSizePx} from "./draw-board";
 export {boardOverhang, NO_OVERHANG, type Overhang} from "./board-overhang";
 export {solderJoints} from "./layers/solder-side";
+// The circuit view's colour for each net, which the project PDF's nets table shows too.
+export {netColoring, type NetColoring} from "./net-colors";
 export {renderBoardSvg, type SvgRenderOptions} from "./render-svg";
-export {type BoardItem, type BoardView, PLAIN_VIEW} from "./board-view";
+export {type BoardItem, type BoardStyle, type BoardView, PLAIN_VIEW} from "./board-view";
 
 // Painting surfaces.
 export type {

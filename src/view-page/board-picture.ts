@@ -4,17 +4,20 @@ import {Net} from "../project-file/nets";
 import {partPins} from "../project-file/pin-positions";
 import {ProjectFile, SavedWire} from "../project-file/project-file";
 
-// The board's picture on the shared board's page, from either side, and lighting up on it whatever
-// the page names: a part, one of its pins or a net (the part-ref and net-ref elements). The picture is
-// an <img>, in which an SVG can't run anything, whatever a link put in it. So a part lights up by
-// drawing the board again with that part marked, as the editor marks a selected part and a picked
-// net, and changing the picture. One BoardPicture can feed several <img>s (the page's and the close
-// up's), which all show the same side with the same thing lit.
+// The board's picture on the shared board's page, as it looks, in the circuit view or from the solder
+// side, and lighting up on it whatever the page names: a part, one of its pins or a net (the part-ref
+// and net-ref elements). The picture is an <img>, in which an SVG can't run anything, whatever a link
+// put in it. So a part lights up by drawing the board again with that part marked, as the editor
+// marks a selected part and a picked net, and changing the picture. One BoardPicture can feed several
+// <img>s (the page's and the close up's), which all show the same view with the same thing lit.
 
-export type Side = "top" | "bottom";
+// How the picture shows the board (view-switch.ts).
+export type PictureView = "top" | "circuit" | "bottom";
 
-const SIDE_VIEWS: Record<Side, BoardView> = {
+const VIEWS: Record<PictureView, BoardView> = {
   top: {partLabels: true, holeLabels: true},
+  // Every net in a colour of its own and the parts as schematic symbols, to check what's connected.
+  circuit: {style: "circuit", partLabels: true, holeLabels: true},
   // From below, as it's held to solder, with each joint marked.
   bottom: {solderSide: true, holeLabels: true},
 };
@@ -23,7 +26,7 @@ const SIDE_VIEWS: Record<Side, BoardView> = {
 export interface Lit {
   // Tells it from anything else that can be lit.
   key: string;
-  // A part ringed as the editor rings a selected one (on the top).
+  // A part ringed as the editor rings a selected one (but on the solder side).
   ref?: string;
   // Holes ringed and wires glowing, from either side.
   holes: GridPos[];
@@ -37,12 +40,12 @@ interface Drawing {
   ready: Promise<void>;
 }
 
-// Drawings kept besides the two plain ones, the least recently shown going first: a long page of
-// parts and nets can light up a great many things.
+// Drawings kept besides the plain ones, the least recently shown going first: a long page of parts
+// and nets can light up a great many things.
 const KEPT_DRAWINGS = 24;
 
 export class BoardPicture {
-  side: Side = "top";
+  view: PictureView = "top";
   private lit?: Lit;
   private readonly images = new Set<HTMLImageElement>();
   private readonly drawings = new Map<string, Drawing>();
@@ -50,14 +53,14 @@ export class BoardPicture {
   private shownKey = "";
 
   constructor(private readonly project: ProjectFile, private readonly icons: SvgIcons) {
-    this.shownKey = this.keyFor(this.side, undefined);
+    this.shownKey = this.keyFor(this.view, undefined);
   }
 
   // An <img> showing this picture, as it changes, until it's released.
   image(alt: string): HTMLImageElement {
     const image = document.createElement("img");
     image.alt = alt;
-    image.src = this.drawing(this.side, this.lit).url;
+    image.src = this.drawing(this.view, this.lit).url;
     this.images.add(image);
     return image;
   }
@@ -66,15 +69,15 @@ export class BoardPicture {
     this.images.delete(image);
   }
 
-  // Calls `listener` whenever the side changes. Returns what stops it.
-  onSideChange(listener: () => void): () => void {
+  // Calls `listener` whenever the view changes. Returns what stops it.
+  onViewChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  setSide(side: Side) {
-    if (side === this.side) return;
-    this.side = side;
+  setView(view: PictureView) {
+    if (view === this.view) return;
+    this.view = view;
     for (const listener of this.listeners) listener();
     void this.update();
   }
@@ -93,23 +96,23 @@ export class BoardPicture {
     this.listeners.clear();
   }
 
-  // Shows the side and what's lit as they are now, once that drawing is ready. Asked again before
+  // Shows the view and what's lit as they are now, once that drawing is ready. Asked again before
   // then, the latest wins.
   private async update() {
-    const key = this.keyFor(this.side, this.lit);
-    const drawing = this.drawing(this.side, this.lit);
+    const key = this.keyFor(this.view, this.lit);
+    const drawing = this.drawing(this.view, this.lit);
     this.shownKey = key;
     await drawing.ready;
     if (this.shownKey !== key) return;
     for (const image of this.images) if (image.getAttribute("src") !== drawing.url) image.src = drawing.url;
   }
 
-  private keyFor(side: Side, lit: Lit | undefined) {
-    return `${side} ${lit?.key ?? ""}`;
+  private keyFor(view: PictureView, lit: Lit | undefined) {
+    return `${view} ${lit?.key ?? ""}`;
   }
 
-  private drawing(side: Side, lit: Lit | undefined): Drawing {
-    const key = this.keyFor(side, lit);
+  private drawing(pictureView: PictureView, lit: Lit | undefined): Drawing {
+    const key = this.keyFor(pictureView, lit);
     const known = this.drawings.get(key);
     if (known) {
       // Most recently shown last.
@@ -118,8 +121,8 @@ export class BoardPicture {
       return known;
     }
     const view: BoardView = lit
-      ? {...SIDE_VIEWS[side], ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
-      : SIDE_VIEWS[side];
+      ? {...VIEWS[pictureView], ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
+      : VIEWS[pictureView];
     const svg = renderBoardSvg(this.project, {icons: this.icons, view});
     const url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
     const image = new Image();

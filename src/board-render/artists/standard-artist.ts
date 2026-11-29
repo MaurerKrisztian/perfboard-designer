@@ -1,4 +1,5 @@
-import {ComponentDefinition, getComponentDefinition, getIconFile, isLed} from "../../parts/component-definitions";
+import {ComponentDefinition, getComponentDefinition, getIconFile, isLed, ledPaint} from "../../parts/component-definitions";
+import {symbolReversed} from "../../parts/part-symbols";
 import {gridToPx} from "../../project-file/grid";
 import {SavedStandardComponent} from "../../project-file/project-file";
 import {Painter} from "../painter/painter";
@@ -8,6 +9,8 @@ import {labelText, PartArtist} from "./part-artist";
 import {drawPinMark} from "./pin-mark";
 import {decorationsFor} from "./standard-decorations";
 import {standardPartSpan} from "./standard-geometry";
+import {symbolPaint, withGhost} from "./symbols/symbol-style";
+import {drawTwoTerminal} from "./symbols/two-terminal";
 
 // Flexible-lead parts (resistors, capacitors, LEDs…): two leads from hole to hole and the part's
 // icon as a square body between them, turned along the span.
@@ -100,6 +103,19 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
         drawStandIn(painter, bodyStart, bodySize, bodyAcross, def.fallbackLabel, look.selected, look.ghost);
       }
     });
+  },
+
+  // Its symbol between its leads' holes, the LED's in its colour.
+  drawSymbol(painter, part, look) {
+    const def = getComponentDefinition(part.definitionId);
+    if (!def) return;
+    const {from, to} = ends(part);
+    const tint = def.led && part.color && part.color !== "rgb" ? ledPaint(part.color) ?? part.color : undefined;
+    withGhost(painter, look, () => drawTwoTerminal(painter, def.symbol, from, to, symbolPaint(look), {
+      reversed: !!def.symbol && symbolReversed(def.symbol, def.leadLabels?.[0]),
+      label: def.fallbackLabel,
+      ...(tint ? {tint} : {}),
+    }));
   },
 
   // Leads whose holes the body covers (a capacitor or an LED on neighbouring holes) marked as a

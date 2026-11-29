@@ -1,3 +1,4 @@
+import type {BoardStyle} from "../board-render";
 import {hoverReadout} from "./hover";
 import {Canvas} from "../state/Canvas";
 import {DotState} from "../state/DotState";
@@ -39,7 +40,8 @@ export interface TestHandle {
   // The active tool: "select", "wire", "solder", "eraser", "note", "cut", "required-net", or a part
   // being placed.
   tool(): string;
-  view(): {zoom: number; fit: boolean; solderSide: boolean; labels: boolean};
+  // style: "realistic", or "circuit" for the circuit view's net colours (shown unless the solder side is).
+  view(): {zoom: number; fit: boolean; solderSide: boolean; labels: boolean; style: BoardStyle};
   // The editor's question or notice on screen (src/features/ask-dialog.ts), if any.
   dialog(): {kind: QuestionKind; title: string; message?: string} | null;
   // Where to click or tap to hit hole [col, row], in page (client) pixels. Component side: the
@@ -153,7 +155,8 @@ export function installTestHandle() {
       };
     },
     tool: () => ToolState.active.kind,
-    view: () => ({zoom: ViewState.zoom, fit: ViewState.fitMode, solderSide: ViewState.solderSide, labels: ViewState.showPartLabels}),
+    view: () => ({zoom: ViewState.zoom, fit: ViewState.fitMode, solderSide: ViewState.solderSide, labels: ViewState.showPartLabels,
+      style: ViewState.boardStyle}),
     dialog: () => {
       const question = openQuestion();
       return question ? {kind: question.kind, title: question.title, ...(question.message ? {message: question.message} : {})} : null;

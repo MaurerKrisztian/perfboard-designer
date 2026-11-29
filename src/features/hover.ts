@@ -137,8 +137,49 @@ function onPointerMove(e: PointerEvent) {
   hoverAt(e);
 }
 
+// A mouse or pen gone off the board (onto the page round it, a panel or a menu over it) points at
+// nothing on it, so its hole's ring, a wire's highlight and the readout go with it. Not while a
+// button's held: a drag goes on off the board, finishing wherever it's let go (select.ts listens on
+// the window), and uses what was hovered last. That waits for the release instead. Fingers hover
+// only where they land (board-touch.ts), so they're left alone.
+let pointerOffBoard = false;
+
+function clearHover() {
+  if (!DotState.hoverDot && !LineState.hoverLine && ViewState.hoverValue === undefined) return;
+  DotState.hoverDot = undefined;
+  LineState.hoverLine = undefined;
+  ViewState.hoverValue = undefined;
+  redrawCanvas();
+}
+
+function onPointerLeave(e: PointerEvent) {
+  if (e.pointerType === 'touch') return;
+  pointerOffBoard = true;
+  if (e.buttons === 0) clearHover();
+}
+
+function onPointerEnter(e: PointerEvent) {
+  if (e.pointerType !== 'touch') pointerOffBoard = false;
+}
+
+// Let go off the board: once every other handler of this release has finished with the hover.
+function onPointerUp(e: PointerEvent) {
+  if (e.pointerType === 'touch' || !pointerOffBoard) return;
+  setTimeout(() => {
+    if (pointerOffBoard) clearHover();
+  });
+}
+
 // Hover on the board's canvas. Returns a function that detaches it again.
 export function attachHover(canvas: HTMLCanvasElement): () => void {
   canvas.addEventListener('pointermove', onPointerMove);
-  return () => canvas.removeEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('pointerenter', onPointerEnter);
+  window.addEventListener('pointerup', onPointerUp);
+  return () => {
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerleave', onPointerLeave);
+    canvas.removeEventListener('pointerenter', onPointerEnter);
+    window.removeEventListener('pointerup', onPointerUp);
+  };
 }

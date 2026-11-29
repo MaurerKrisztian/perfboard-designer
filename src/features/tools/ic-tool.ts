@@ -4,7 +4,7 @@ import {ActiveTool, Rotation, ToolState} from "../../state/ToolState";
 import {placePart} from "../placed-parts";
 import {icKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
-import {ToolBehavior} from "./tool";
+import {previewLook, ToolBehavior} from "./tool";
 
 type IcTool = Extract<ActiveTool, {kind: "ic"}>;
 
@@ -34,7 +34,7 @@ export const icTool: ToolBehavior<IcTool> = {
       pinDescription: template.pinDescription,
       at: toGridPos(hoverDot),
       category: template.category,
-    }}, {ghost: true});
+    }}, previewLook());
   },
 
   statusText(tool) {

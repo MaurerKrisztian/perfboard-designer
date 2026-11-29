@@ -15,7 +15,7 @@ import {decodeEmbeddedProject, linkedProjectName, readShareFragment, ShareLink} 
 import {isSolderPath} from "../project-file/wire-path";
 import {BoardPicture, connectLights, lightsFor} from "./board-picture";
 import {openBoardZoom} from "./board-zoom";
-import {sideSwitch} from "./side-switch";
+import {viewSwitch} from "./view-switch";
 import {icon, IconName} from "./view-icons";
 
 // The shared board's page (view/index.html): a share link's board for reading, with its description,
@@ -24,8 +24,8 @@ import {icon, IconName} from "./view-icons";
 // link in the address bar. It's the editor's pure code and a few of its leaf modules, never its state
 // (.eslintrc.cjs), and the 3D viewer loaded when it's asked for.
 //
-// The board can be seen from either side and up close (board-zoom.ts), and every part, pin and net
-// the page names lights up on it (board-picture.ts). The PDF is the editor's project PDF.
+// The board can be seen as it looks, in the circuit view or from the solder side, and up close
+// (board-zoom.ts), and every part, pin and net the page names lights up on it (board-picture.ts). The PDF is the editor's project PDF.
 //
 // A link can hold anything, so everything from it goes in as text. There are two exceptions, both
 // made safe: the description comes from descriptionHtml, which escapes all of it, and the picture is
@@ -34,7 +34,7 @@ import {icon, IconName} from "./view-icons";
 const page = document.getElementById("viewPage") as HTMLElement;
 
 // The PDF's sections, as the editor's Export PDF picks them unless told otherwise.
-const PDF_SECTIONS: PdfSection[] = ["overview", "description", "board", "components", "shopping", "nets", "checks"];
+const PDF_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "nets", "checks"];
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
@@ -218,7 +218,7 @@ function threeDButton(project: ProjectFile): HTMLElement {
 
 // The editor's project PDF, printed through the browser's own dialog, where "Save as PDF" makes it.
 function pdfButton(project: ProjectFile, name: string, icons: Map<string, string>): HTMLElement {
-  return actionButton("Download PDF", "pdf", "A PDF about this board: the board from both sides, its parts, shopping list, nets and checks. Your browser's print dialog opens: choose Save as PDF.", async button => {
+  return actionButton("Download PDF", "pdf", "A PDF about this board: the board from both sides and in the circuit view, its parts, shopping list, nets and checks. Your browser's print dialog opens: choose Save as PDF.", async button => {
     button.disabled = true;
     try {
       await exportProjectPdf({project, name, sections: PDF_SECTIONS, paper: regionalPaper(), iconFor: ref => icons.get(ref)});
@@ -230,7 +230,7 @@ function pdfButton(project: ProjectFile, name: string, icons: Map<string, string
   });
 }
 
-// The board's picture, with its side switch and a way to see it up close.
+// The board's picture, with its view switch and a way to see it up close.
 function boardFigure(picture: BoardPicture, name: string): {figure: HTMLElement; caption: HTMLElement} {
   const figure = element("figure", "view-board");
   const bar = element("div", "view-board-bar");
@@ -239,7 +239,7 @@ function boardFigure(picture: BoardPicture, name: string): {figure: HTMLElement;
   closeUp.title = "See the board up close, full screen";
   closeUp.append(icon("expand"), element("span", "", "Full screen"));
   closeUp.addEventListener("click", () => openBoardZoom(picture, name));
-  bar.append(sideSwitch(picture).element, closeUp);
+  bar.append(viewSwitch(picture).element, closeUp);
 
   const frame = element("button", "view-board-frame");
   frame.type = "button";

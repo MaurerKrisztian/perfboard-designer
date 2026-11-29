@@ -1,8 +1,8 @@
 import {BoardPicture} from "./board-picture";
-import {sideSwitch} from "./side-switch";
+import {viewSwitch} from "./view-switch";
 import {icon, IconName} from "./view-icons";
 
-// The board up close: the picture filling the screen, to zoom into and move about, from either side,
+// The board up close: the picture filling the screen, to zoom into and move about, in any of its views,
 // with whatever the page has lit still lit. Drag (or a finger) moves it, the wheel or a pinch zooms
 // where it's pointed at, a double-click zooms in there; + and − and 0 (fit) on the keyboard too.
 // Esc closes it, as any modal <dialog>.
@@ -52,7 +52,7 @@ export function openBoardZoom(picture: BoardPicture, name: string) {
   const fit = iconButton("fit", "Fit the board (0)", () => fitBoard());
   const close = iconButton("x", "Close (Esc)", () => dialog.close());
   close.classList.add("view-zoom-close");
-  const sides = sideSwitch(picture);
+  const views = viewSwitch(picture);
 
   const title = document.createElement("h2");
   title.className = "view-zoom-title";
@@ -62,7 +62,7 @@ export function openBoardZoom(picture: BoardPicture, name: string) {
   zoom.append(zoomOut, level, zoomIn, fit);
   const bar = document.createElement("div");
   bar.className = "view-zoom-bar";
-  bar.append(title, sides.element, zoom, close);
+  bar.append(title, views.element, zoom, close);
   const hint = document.createElement("p");
   hint.className = "view-zoom-hint";
   hint.textContent = "Drag to move · scroll or pinch to zoom · double-click to zoom in";
@@ -170,7 +170,7 @@ export function openBoardZoom(picture: BoardPicture, name: string) {
   window.addEventListener("resize", onResize);
   dialog.addEventListener("close", () => {
     window.removeEventListener("resize", onResize);
-    sides.stop();
+    views.stop();
     picture.release(image);
     dialog.remove();
   });

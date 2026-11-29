@@ -5,7 +5,9 @@ import {layoutProjectWires} from "../project-file/wire-crossings";
 import {BoardView, isHovered, isSelected, PLAIN_VIEW} from "./board-view";
 import {boardLookFor} from "./board-looks";
 import {drawHoleLabels} from "./layers/hole-labels";
-import {drawHoles} from "./layers/holes";
+import {drawHoleMarks, drawHoles} from "./layers/holes";
+import {drawNetDots, paintCircuitBoard} from "./layers/circuit-view";
+import {netColoring} from "./net-colors";
 import {drawNetHighlight} from "./layers/net-highlight";
 import {drawPartLabels} from "./layers/part-labels";
 import {drawJunctions, drawSolderPath, drawSolderPaths, drawWires, drawWiresFromBelow, drawWiresThroughParts} from "./layers/wires";
@@ -26,6 +28,10 @@ export function boardSizePx(board: SavedBoard): {width: number; height: number} 
 export function drawBoard(painter: Painter, project: ProjectFile, view: BoardView = PLAIN_VIEW) {
   if (view.solderSide) {
     drawSolderSide(painter, project, !!view.holeLabels, view.highlight);
+    return;
+  }
+  if (view.style === "circuit") {
+    drawCircuitBoard(painter, project, view);
     return;
   }
   const {width, height} = boardSizePx(project.board);
@@ -123,6 +129,59 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
   drawSolderJoints(painter, project, width);
   drawSolderRefs(painter, project, width);
   if (highlight) painter.group({flipX: width}, () => drawNetHighlight(painter, highlight));
+}
+
+// The circuit view's jumpers on the solder side: fainter than the rest, as in the realistic view.
+const CIRCUIT_BOTTOM_WIRES = 0.55;
+
+// The circuit view (view.style "circuit"), for checking what's connected: a flat board with every net
+// in a colour of its own (net-colors.ts) on the strips, solder paths and jumpers that carry it and on
+// each hole it reaches, and the parts as schematic symbols or boxes (each artist's drawSymbol), their
+// leads in their pins' nets' colours. Stacked as the realistic board is, so what a click finds is on
+// top: chips under the wires, every other part over them, the wires showing through it. Labels,
+// notes, selection, hover and a lit net show as they do there.
+function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardView) {
+  const {width, height} = boardSizePx(project.board);
+  const parts = boardParts(project);
+  const coloring = netColoring(project);
+  const {hops} = layoutProjectWires(project);
+  // Jumpers in their nets' colours, not their own.
+  const wires = project.wires.map((wire, index) => ({...wire, color: coloring.wireColors[index]}));
+  const lookOf = (part: BoardPart): PartLook => ({
+    selected: isSelected(view, {kind: "part", ref: part.entry.ref}),
+    showRef: view.partLabels,
+    pinsMarked: true,
+    pinColor: pin => coloring.pinColor(part.entry.ref, pin),
+  });
+  const drawLayer = (layer: "under-board" | "over-wires") => {
+    for (const part of parts) {
+      const artist = artistFor(part);
+      if (artist.layer === layer) artist.drawSymbol(painter, part.entry, lookOf(part));
+    }
+  };
+  const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
+
+  // 1. The board, its strips tinted with the nets they carry, its holes, what's printed round it.
+  paintCircuitBoard(painter, project, coloring, width, height);
+  if (view.holeLabels) drawHoleLabels(painter, project.board, width, height);
+  // 2. Chips' boxes, flat under the wires.
+  drawLayer("under-board");
+  // 3. Solder paths, then jumpers, those on the solder side fainter unless selected or hovered.
+  drawSolderPaths(painter, project.wires, view, undefined, coloring.wireColors);
+  painter.group({opacity: CIRCUIT_BOTTOM_WIRES}, () => drawWires(painter, wires, hops, PLAIN_VIEW, "bottom", index => !isPicked(index)));
+  drawWires(painter, wires, hops, view, "bottom", isPicked);
+  drawWires(painter, wires, hops, view, "top");
+  // 4. Every other part, over the wires, which show through it faded.
+  drawLayer("over-wires");
+  drawWiresThroughParts(painter, wires, hops, view, [], coloring.wireColors);
+  // 5. Every hole a net reaches, in its colour; a pin joined to nothing hollow.
+  drawNetDots(painter, coloring);
+  // 6. The selected and hovered holes' rings, and notes.
+  drawHoleMarks(painter, project, view);
+  // 7. Refs and values, then a chip's pin names, then a lit net, as on the realistic board.
+  if (view.partLabels) drawPartLabels(painter, parts, width, height);
+  for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
+  if (view.highlight) drawNetHighlight(painter, view.highlight);
 }
 
 // The junctions a part's body stands over (`under`), and the rest.

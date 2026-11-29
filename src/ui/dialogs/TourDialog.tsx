@@ -164,6 +164,14 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
           + "A note naming a supply, like +9V or GND, also tells the checks where your power comes in.",
       },
       {
+        title: "Check the wiring in the circuit view",
+        clip: "circuit-view",
+        text: "Circuit view (or V) redraws the board like a circuit diagram: every net in its own colour and each "
+          + "part as its symbol. Pins in different colours aren't connected; click a net in the Nets panel to light it up.",
+        touch: "Circuit view redraws the board like a circuit diagram: every net in its own colour and each part as "
+          + "its symbol. Pins in different colours aren't connected; tap a net under Nets to light it up.",
+      },
+      {
         title: "Spot parts in backwards",
         clip: "polarity",
         text: "When an LED, a diode or an electrolytic capacitor sits the wrong way round between the supply rails, "

@@ -15,8 +15,11 @@ import {reportUsage} from "../analytics";
 // the same crisp resolution regardless of what the user is viewing.
 const EXPORT_SCALE = 2;
 
-// What's on screen: the board's printed edge, part labels if they're on, or the solder side if that's showing.
-const exportView = (): BoardView => ({partLabels: ViewState.showPartLabels, holeLabels: true, solderSide: ViewState.solderSide});
+// What's on screen: the board's printed edge, part labels if they're on, the circuit view if it's on, or the
+// solder side if that's showing.
+const exportView = (): BoardView => ({
+  style: ViewState.boardStyle, partLabels: ViewState.showPartLabels, holeLabels: true, solderSide: ViewState.solderSide,
+});
 
 function download(href: string, extension: string) {
   const link = document.createElement('a');

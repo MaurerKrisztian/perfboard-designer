@@ -1,5 +1,7 @@
 import {getIconFile} from "../../parts/component-definitions";
 import {PIN_TILE_HALF} from "../../parts/advanced-component-definitions";
+import {catalogDefinitionFor} from "../../parts/custom-parts";
+import {isInlineThree, symbolReversed} from "../../parts/part-symbols";
 import {rotateOffset} from "../../parts/rotate-offset";
 import {GRID_PITCH_PX, gridToPx} from "../../project-file/grid";
 import {SavedAdvancedComponent} from "../../project-file/project-file";
@@ -8,6 +10,10 @@ import {GHOST_DASH, GHOST_OPACITY, LABEL_HALO, SELECTION_COLOR} from "../palette
 import {AdvancedGeometry, advancedPartGeometry, boundingRect, Rect} from "./advanced-geometry";
 import {labelText, PartArtist, PartLook} from "./part-artist";
 import {drawPinMark, PIN1_COLOR, PIN1_MARKER_RADIUS, PIN_COLOR, PIN_MARKER_RADIUS} from "./pin-mark";
+import {drawInlineThree} from "./symbols/inline-three";
+import {drawBox, drawBoxName, drawFootprint} from "./symbols/part-box";
+import {symbolPaint, withGhost} from "./symbols/symbol-style";
+import {drawTwoTerminal} from "./symbols/two-terminal";
 
 // Fixed-pin parts (pots, transistors, switches, header pins…): pin markers, the body (its outline
 // or a box around the pins), the part's icon on it, and the pin numbers.
@@ -162,8 +168,49 @@ function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look:
   for (const label of shownPinLabels(g, rotation)) drawPinLabel(painter, label);
 }
 
+// The circuit view's drawing: its symbol across its pins inside its dashed footprint, or, for a part
+// without one (or whose pins the symbol can't take), its body as a box with its name. A box names
+// all its pins as the realistic drawing does; a symbol shows only the names this board gives them.
+function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLook) {
+  const g = advancedPartGeometry(part);
+  if (!g || g.pins.length === 0) return;
+  const paint = symbolPaint(look);
+  const symbol = g.def.symbol;
+  const selected = !!look.selected;
+  const catalog = catalogDefinitionFor(part);
+  let drawn = false;
+  if (symbol && isInlineThree(symbol)) {
+    drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
+    drawn = drawInlineThree(painter, symbol, g.pins, part.rotation, paint);
+  } else if (symbol && g.pins.length === 2) {
+    drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
+    // Up to twice its size in a body over two holes across: a battery holder, a buzzer.
+    const grow = Math.min(2, Math.max(1, Math.min(g.bodyRect.w, g.bodyRect.h) / (2 * GRID_PITCH_PX)));
+    drawTwoTerminal(painter, symbol, g.pins[0], g.pins[1], paint, {reversed: symbolReversed(symbol, catalog?.pinLabels?.[0]), grow});
+    drawn = true;
+  }
+  if (!drawn) {
+    // A pin block's tiles are its body: a box round them, no name in the way of its pins.
+    if (g.def.perPinIcon) drawBox(painter, [], boundingRect(g.pins, PIN_TILE_HALF * GRID_PITCH_PX), paint);
+    else drawBox(painter, g.outline, g.bodyRect, paint);
+    // A part of the user's own by its own name: one in a catalog package keeps the package's label.
+    if (!g.def.perPinIcon) drawBoxName(painter, part.custom ? g.def.name : g.def.fallbackLabel, g.bodyRect, g.iconAnchor, selected, g.pins);
+    for (const label of shownPinLabels(g, part.rotation)) drawPinLabel(painter, label);
+    return;
+  }
+  // Names this board gave its pins (a battery's "+9V").
+  g.pins.forEach((_, i) => {
+    const name = g.def.pinLabels?.[i]?.trim();
+    if (name && name !== catalog?.pinLabels?.[i]?.trim()) drawPinLabel(painter, {text: name, at: pinLabelSpot(g, i, part.rotation)});
+  });
+}
+
 export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
   layer: "over-wires",
+
+  drawSymbol(painter, part, look) {
+    withGhost(painter, look, () => drawSymbol(painter, part, look));
+  },
 
   draw(painter, part, look) {
     const g = advancedPartGeometry(part);

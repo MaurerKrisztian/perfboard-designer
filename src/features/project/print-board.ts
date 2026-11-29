@@ -12,6 +12,8 @@ const MM_PER_PX = 2.54 / GRID_PITCH_PX;
 
 export const TOP_VIEW: BoardView = {partLabels: true, holeLabels: true};
 export const SOLDER_VIEW: BoardView = {solderSide: true, holeLabels: true};
+// The circuit view: every net in a colour of its own and the parts as schematic symbols.
+export const CIRCUIT_VIEW: BoardView = {style: "circuit", partLabels: true, holeLabels: true};
 
 export function boardSizeMm(board: SavedBoard): {width: number; height: number} {
   const px = boardSizePx(board);

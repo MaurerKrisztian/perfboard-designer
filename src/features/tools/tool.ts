@@ -1,6 +1,12 @@
 import {IDot} from "../../interfaces/dot.interface";
 import {ActiveTool} from "../../state/ToolState";
-import type {Painter} from "../../board-render";
+import {ViewState} from "../../state/ViewState";
+import type {PartLook, Painter} from "../../board-render";
+
+// How a placement tool previews its part: see-through, and as its symbol in the circuit view.
+export function previewLook(): PartLook {
+  return {ghost: true, symbol: ViewState.boardStyle === "circuit"};
+}
 
 export interface BoardClick {
   // Drawing-space coordinates of the click.

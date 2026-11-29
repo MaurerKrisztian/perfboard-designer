@@ -119,6 +119,9 @@ function shapedDefinition(spec: CustomPartSpec, shape: AdvancedComponentDefiniti
     // The package's artwork, which the shape names by its own id.
     iconFile: getIconFile(shape),
     pinLabels: shape.pinOffsets.map((_, i) => spec.pins[i]?.label?.trim() ?? ""),
+    // The circuit view shows it as a box with its own name and pins: a part of the user's own may
+    // only borrow the package, so it's not drawn as the package's symbol.
+    symbol: undefined,
   };
 }
 

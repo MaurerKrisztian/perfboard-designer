@@ -9,7 +9,7 @@ import {ViewState} from "../../state/ViewState";
 
 // What the editor marks on the board, for the board renderer: the selection (one item, or several
 // parts and wires), what's under the pointer, a placement's first click, the net picked in the
-// Nets panel (or the pins picked for a required net), and whether part labels are on. Items are named as the project file knows them (a
+// Nets panel (or the pins picked for a required net), and whether part labels and the circuit view are on. Items are named as the project file knows them (a
 // part by ref, a wire by its index, a hole by its position), since that's what the renderer draws
 // from.
 
@@ -39,6 +39,7 @@ export function editorView(): BoardView {
     ? {holes: tool.picked.flatMap(pin => pin.at ? [pin.at] : []), wires: []}
     : NetHighlightState.current;
   return {
+    style: ViewState.boardStyle,
     partLabels: ViewState.showPartLabels,
     holeLabels: true,
     selected: selectedItems(),

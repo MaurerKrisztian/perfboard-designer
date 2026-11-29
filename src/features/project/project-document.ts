@@ -1,5 +1,5 @@
-import {solderJoints} from "../../board-render";
-import type {SvgIcons} from "../../board-render";
+import {netColoring, solderJoints} from "../../board-render";
+import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
 import {groupPartList, partList} from "../../project-file/part-list";
@@ -8,7 +8,7 @@ import type {ProjectFile} from "../../project-file/project-file";
 import {shortedRails} from "../../project-file/rails";
 import {requiredNetReports} from "../../project-file/requirements";
 import {isSolderPath} from "../../project-file/wire-path";
-import {BOARD_PRINT_STYLE, boardPicture, boardSizeMm, checkBar, mm, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
+import {BOARD_PRINT_STYLE, boardPicture, boardSizeMm, checkBar, mm, CIRCUIT_VIEW, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
 import {escapeHtml, printInFrame} from "./print-frame";
 import {componentTable, IconFor, shoppingTable} from "./print-part-list";
 import {facts, iconTile, Paper, PAPERS, plural, PRINT_STYLE, tag, today} from "./print-style";
@@ -17,17 +17,18 @@ import {reportUsage} from "../analytics";
 
 // File › Export PDF: one document about the project, its sections picked in the Export PDF dialog.
 // An overview (the board, its figures and how its checks came out), its description, the board from
-// both sides, the components and the shopping list, the nets, the checks, and the board at true size
-// to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
+// both sides and in the circuit view, the components and the shopping list, the nets, the checks, and
+// the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
 // through the browser's own dialog (print-frame.ts), where "Save as PDF" makes the PDF.
 
-export type PdfSection = "overview" | "description" | "board" | "components" | "shopping" | "nets" | "checks" | "true-size";
+export type PdfSection = "overview" | "description" | "board" | "circuit" | "components" | "shopping" | "nets" | "checks" | "true-size";
 
 // In the order they're printed, with what the dialog says about each.
 export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[] = [
   {id: "overview", label: "Overview", description: "Name, size and figures, the board, and how its checks came out"},
   {id: "description", label: "Description", description: "What you wrote about this board"},
   {id: "board", label: "Board pictures", description: "The top and the solder side, scaled to the page"},
+  {id: "circuit", label: "Circuit view", description: "Every net in its own colour and the parts as symbols, to check the wiring"},
   {id: "components", label: "Components", description: "Every part with its icon, value and hole"},
   {id: "shopping", label: "Shopping list", description: "Parts grouped by value, with a box to tick for each"},
   {id: "nets", label: "Nets", description: "Which pins each net joins, to check the build with a meter"},
@@ -60,6 +61,7 @@ const TRUE_SIZE_EXTRAS = 45;
 // so the pictures are sized to fill the page they're on without spilling off it.
 const COVER_EXTRAS = 117;
 const BOARD_SECTION_EXTRAS = 83;
+const CIRCUIT_SECTION_EXTRAS = 60;
 
 // What the board's checks found: problems to fix, and things only worth a look.
 interface Checks {
@@ -107,9 +109,19 @@ function railBadge(net: Net): string {
   return `<span class="badge ${ground ? "ground" : "supply"}">${ground ? "Ground" : "Supply"}</span>`;
 }
 
-function netsTable(nets: Net[], iconFor: IconFor): string {
+// A net's colour in the circuit view, as a dot: an SVG, since printing leaves CSS backgrounds out,
+// ringed so a pale colour still shows on paper.
+function netSwatch(net: Net, coloring: NetColoring): string {
+  const color = coloring.pinColor(net.pins[0].ref, net.pins[0].pin);
+  return color
+    ? `<svg class="swatch" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.3" fill="${escapeHtml(color)}" stroke="#5d6b64" stroke-width="1.2"/></svg>`
+    : "";
+}
+
+// With each net's colour in the circuit view before its name, given `coloring`.
+function netsTable(nets: Net[], iconFor: IconFor, coloring?: NetColoring): string {
   const body = nets.map(net => `<tr>
-      <td class="net-name"><strong>${escapeHtml(net.name ?? `Net (${pinName(net.pins[0])})`)}</strong>${railBadge(net)}</td>
+      <td class="net-name"><strong>${coloring ? netSwatch(net, coloring) : ""}${escapeHtml(net.name ?? `Net (${pinName(net.pins[0])})`)}</strong>${railBadge(net)}</td>
       <td class="net-pins">${net.pins.map(pin => pinChip(pin, iconFor)).join("")}</td>
     </tr>`).join("");
   return `<table class="nets"><thead><tr><th>Net</th><th>Pins it joins</th></tr></thead><tbody>${body}</tbody></table>`;
@@ -181,6 +193,8 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
   const rows = partList(project);
   const groups = groupPartList(rows);
   const nets = netlist.nets.filter(net => net.pins.length > 1);
+  // The circuit view's colours, for its picture's nets to be found in the nets table.
+  const coloring = wanted.has("circuit") ? netColoring(project) : undefined;
   const jumpers = project.wires.filter(wire => !isSolderPath(wire)).length;
   const solderPaths = project.wires.length - jumpers;
   const board = project.board;
@@ -225,6 +239,12 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
       <figure class="frame side"><figcaption>Solder side · seen from below</figcaption>${boardPicture(project, SOLDER_VIEW, icons, "b2-")}</figure>
     </section>`);
   }
+  if (wanted.has("circuit")) {
+    parts.push(`<section class="section">
+      ${sectionHead(numberOf("circuit"), "Circuit view", `The board drawn to check its wiring: every net in a colour of its own, on its wires, strips and holes and on the leads of the parts it reaches, and the parts as their schematic symbols. Pins in different colours are never connected.${wanted.has("nets") ? " The nets table gives each net's colour." : ""}`)}
+      <figure class="frame circuit">${boardPicture(project, CIRCUIT_VIEW, icons, "s-")}</figure>
+    </section>`);
+  }
   if (wanted.has("components")) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("components"), "Components", `${plural(rows.length, "part")} on the board, by ref. Hole: where pin 1 goes.`)}
@@ -239,8 +259,8 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
   }
   if (wanted.has("nets")) {
     parts.push(`<section class="section">
-      ${sectionHead(numberOf("nets"), "Nets", "Each group of pins the board joins. On the finished board, a meter should beep between any two pins of one net, and between no two nets.")}
-      ${nets.length ? netsTable(nets, iconFor) : `<p class="muted">Nothing is connected yet.</p>`}
+      ${sectionHead(numberOf("nets"), "Nets", `Each group of pins the board joins. On the finished board, a meter should beep between any two pins of one net, and between no two nets.${coloring ? " The dot by each net is its colour in the circuit view." : ""}`)}
+      ${nets.length ? netsTable(nets, iconFor, coloring) : `<p class="muted">Nothing is connected yet.</p>`}
     </section>`);
   }
   if (wanted.has("checks")) {
@@ -287,6 +307,8 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
   .hero svg { max-height: ${mm(area.height - COVER_EXTRAS)}mm; }
   /* Both sides fit on one page, under the section's heading. */
   .side svg { max-height: ${mm((area.height - BOARD_SECTION_EXTRAS) / 2)}mm; }
+  /* The circuit view fills a page of its own. */
+  .circuit svg { max-height: ${mm(area.height - CIRCUIT_SECTION_EXTRAS)}mm; }
   .frame figcaption { margin-bottom: 3mm; color: #5d6b64; font-size: 10.5pt; font-weight: 600; text-align: left; }
 
   .contents { display: flex; flex-wrap: wrap; gap: 2.5mm 7mm; margin: 8mm 0 0; font-size: 12pt; padding: 0; list-style: none; color: #5d6b64; }
@@ -311,6 +333,7 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
 
   .nets .net-name { width: 36mm; vertical-align: top; font-size: 11pt; }
   .nets .net-name strong { display: block; }
+  .swatch { display: inline-block; width: 3mm; height: 3mm; margin-right: 1.6mm; vertical-align: -0.2mm; }
   .badge { display: inline-block; margin-top: 1mm; padding: 0.2mm 1.6mm; border-radius: 1.2mm; font-size: 8.5pt; font-weight: 700; }
   .badge.supply { background: #f6e9dc; color: #7a4518; }
   .badge.ground { background: #e3e7e5; color: #16201c; }

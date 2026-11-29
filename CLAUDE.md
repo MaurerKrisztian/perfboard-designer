@@ -117,8 +117,9 @@ Keep all in-site URLs relative — never `/...` — so it also works under the g
   lets it import only pure code and five leaf modules (`embedded-icons.ts`, `hosted-project.ts`,
   `project-storage.ts`, and for the PDF `project-document.ts` and `print-style.ts`); the 3D viewer
   loads when asked for. What a link says goes in as text, its picture is an `<img>`, in which an SVG
-  can't run anything. The picture shows either side (`side-switch.ts`) and opens full screen to zoom
-  and pan (`board-zoom.ts`: the `<img>` sized, not scaled, so it stays sharp). Part names in the
+  can't run anything. The picture shows the top, the circuit view or the solder side
+  (`view-switch.ts`) and opens full screen to zoom and pan (`board-zoom.ts`: the `<img>` sized, not
+  scaled, so it stays sharp). Part names in the
   description, the parts list's refs and the nets and their pins light up on that picture
   (`board-picture.ts`: the board drawn again with `view.selected` and `view.highlight`, which the
   solder side draws too, the `<img>`s changed once it's decoded).
@@ -147,7 +148,7 @@ separated by hairlines, not cards in cards.
 (`src/ui/sidebar/ToolRail.tsx`: Select, Erase, Note, Cut on a stripboard, Wire, Solder) picks what
 a click does. The toolbar above the board (`src/ui/board/BoardToolbar.tsx`) has the status
 (`StatusBadge.tsx`, its text from `status-text.ts`: what's selected or what the tool does, with
-cancel/rotate while placing), undo/redo, zoom, Fit, Labels, Focus; the status's hints run along the
+cancel/rotate while placing), undo/redo, zoom, Fit, Circuit view, Solder side, Labels, Focus; the status's hints run along the
 board's foot (`StatusHints`) beside the hover readout (`HoverReadout.tsx`). The header's Description
 button is always there: Add description on a board without one, Description in copper on a board with
 one, so whoever opens it sees there's something to read. An empty board shows how
@@ -209,7 +210,7 @@ in `src/features/` plus a component in `src/ui/` that calls them.
 **State** (`src/state/`): plain classes used as static/global singletons (no instances are ever
 created — `ClassName.staticField` is the "store"). E.g. `Canvas` (the board's canvas and scrolling viewport, handed over by
 `attachBoard`, + 2D context + coordinate mapping), `GridConfig` (grid constants like dot spacing/radius), `DotState` /
-`LineState` (the grid and wires, plus hover), `ViewState` (zoom, labels, solder side, the hover
+`LineState` (the grid and wires, plus hover), `ViewState` (zoom, labels, the board style (the circuit view), solder side, the hover
 text), `PartState` (every placed part, see below),
 `BoardState` (perfboard or stripboard, see below), `HistoryState` (undo/redo stack). Two
 discriminated unions keep things apart by construction: `SelectionState.current` (one selected
@@ -283,7 +284,20 @@ edge, `layers/hole-labels.ts`; on in the editor and its downloads, off in MCP pi
 hole by position; a wire's handles only when it's the one thing selected), a placement's `startHole`, a net `highlight`, or `solderSide` (the board from
 below for soldering, mirrored with a `flipX` group, every joint marked: `layers/solder-side.ts`,
 a jumper broken by a gap round each joint it only passes over: `drawWiresFromBelow()`,
-shown read-only by `src/features/solder-view.ts`); `PLAIN_VIEW` is none of it; the
+shown read-only by `src/features/solder-view.ts`), or `style: "circuit"` (the circuit view, for
+checking what's connected: a flat board, every net in a colour of its own on its strips, solder
+paths, wires and holes, and the parts as schematic symbols, each lead in its pin's net's colour,
+drawn by `drawCircuitBoard()` stacked as the realistic board is; the colours from `net-colors.ts`:
+rails red, blue, violet, other nets from a few colours kept apart where nets come within two holes,
+grey for what joins nothing; each artist's `drawSymbol` (`artists/symbols/`): the symbol a
+definition names (`symbol`, `src/parts/part-symbols.ts`: two-terminal ones between a part's two
+leads or pins, a pot's or changeover switch's across three pins in a row), else a box with its name
+and pin names, chips' with their notch; inside the realistic body, so hit tests don't change; a
+custom part is a box with its own name; placement previews draw symbols too (`previewLook()`); the
+board bar's Circuit view or V, `src/features/board-style.ts`, remembered, and downloaded as shown;
+also the `view/` page's switch and the project PDF's Circuit view section, whose Nets table then
+dots each net with its colour, `netColoring()`);
+`PLAIN_VIEW` is none of it; the
 editor builds its own in `src/features/board-canvas/editor-view.ts`. `draw-board.ts` alone fixes
 the layer order: board look → under-board parts (chips) → holes (not those under a chip's body;
 solder in each joint hole, from `solderJoints()`) →
@@ -291,7 +305,7 @@ wires (and the junction dots under a part's body, `PartArtist.covers`) → over-
 wires and those dots again, faded, showing through them; a selected or hovered wire with its glow,
 faded as one piece, `GroupOptions.isolate`) → pin marks (fixed-pin parts' pins, and two-lead
 parts' leads their body covers, `drawPinMarks`) → the other junction dots → part labels →
-part overlays (chip pin labels, a selected two-lead part's lead rings) → net highlight. Parts are drawn by one `PartArtist` per kind (`artists/`, registered in `artists/index.ts`)
+part overlays (chip pin labels, a selected two-lead part's lead rings) → net highlight. Parts are drawn by one `PartArtist` per kind (`artists/`, registered in `artists/index.ts`; `draw` as they look, `drawSymbol` for the circuit view)
 from their project-file entries; a standard part's special art (resistor bands, ceramic code, LED
 colour) is a `Decoration` in `artists/standard-decorations.ts`. Placed parts don't draw themselves
 but hit-test with the same geometry as the drawing (`standardPartSpan`, `advancedPartGeometry`,
@@ -319,7 +333,8 @@ subcategory > category) only as a tiebreak; `ComponentsSection.tsx` renders it (
 (`src/features/catalog/catalog-events.ts`: custom parts added, edited, deleted or merged in, a part
 placed for "Recently used…"); `catalogItems()` builds the items again only then. The armed
 part's highlight follows `ToolState.active`. To add a part:
-add a definition to the relevant system's definitions file with a `category` — nothing else. To
+add a definition to the relevant system's definitions file with a `category` — nothing else (a
+`symbol`, if it has one, draws it as that in the circuit view; without one it's a box). To
 add a category: one line in `catalog-categories.ts` (empty categories are hidden).
 
 **Board types**: a board is a perfboard (a separate pad per hole) or a stripboard (copper strips
