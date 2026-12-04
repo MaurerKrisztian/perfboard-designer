@@ -3,6 +3,8 @@ import type {BoardStyle} from "../board-render";
 export class ViewState {
   // Silkscreen-style labels on parts: each part's ref and value ("R1 10kΩ").
   static showPartLabels = false;
+  // The ratsnest: lines for the required connections the board doesn't make yet (ratsnest-view.ts).
+  static showRatsnest = true;
   // How the board is drawn: as it will look, or the circuit view's net colours (board-style.ts).
   static boardStyle: BoardStyle = "realistic";
   // Space is held down: any left-drag on the board pans it (see select.ts).

@@ -35,6 +35,9 @@ export interface BoardView {
   startHole?: GridPos;
   // A net lit up: its holes and wires.
   highlight?: {holes: GridPos[]; wires: SavedWire[]};
+  // The ratsnest: straight lines from pin to pin for the connections the requirements still want
+  // (src/project-file/ratsnest.ts). While any are `strong`, those are bold and the rest faint.
+  ratsnest?: {from: GridPos; to: GridPos; strong?: boolean}[];
   // The board from below, for soldering: mirrored, the component side faded, every joint marked.
   // Nothing else in the view applies to it but holeLabels and highlight (lit from below, mirrored).
   solderSide?: boolean;

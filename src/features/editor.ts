@@ -10,6 +10,7 @@ import {listenForShortcuts} from "./shortcut-keys";
 import {registerEditorShortcuts} from "./keyboard-shortcuts";
 import {listenForWireDragKeys} from "./wire-drag";
 import {restorePartLabels} from "./part-labels";
+import {restoreRatsnest} from "./ratsnest-view";
 import {restoreBoardStyle} from "./board-style";
 import {trackSolderSide} from "./solder-view";
 import {trackBoardNets} from "./board-nets";
@@ -46,6 +47,7 @@ export function startEditor() {
   listenForShortcuts();
   listenForWireDragKeys();
   restorePartLabels();
+  restoreRatsnest();
   restoreBoardStyle();
   watchDevicePixelRatio();
   keepFitAsMarginChanges();

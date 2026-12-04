@@ -6,10 +6,12 @@ import {NetHighlightState} from "../../state/NetHighlightState";
 import {SelectionState} from "../../state/SelectionState";
 import {ToolState} from "../../state/ToolState";
 import {ViewState} from "../../state/ViewState";
+import type {ProjectFile} from "../../project-file/project-file";
+import {ratsnestView} from "../ratsnest-view";
 
 // What the editor marks on the board, for the board renderer: the selection (one item, or several
 // parts and wires), what's under the pointer, a placement's first click, the net picked in the
-// Nets panel (or the pins picked for a required net), and whether part labels and the circuit view are on. Items are named as the project file knows them (a
+// Nets panel (or the pins picked for a required net), the ratsnest (ratsnest-view.ts), and whether part labels and the circuit view are on. Items are named as the project file knows them (a
 // part by ref, a wire by its index, a hole by its position), since that's what the renderer draws
 // from.
 
@@ -30,7 +32,7 @@ function hoveredItems(): BoardItem[] {
   return items;
 }
 
-export function editorView(): BoardView {
+export function editorView(project: ProjectFile): BoardView {
   if (ViewState.solderSide) return {solderSide: true, holeLabels: true};
   const start = ToolState.pendingStart;
   const tool = ToolState.active;
@@ -38,6 +40,7 @@ export function editorView(): BoardView {
   const net = tool.kind === "required-net"
     ? {holes: tool.picked.flatMap(pin => pin.at ? [pin.at] : []), wires: []}
     : NetHighlightState.current;
+  const ratsnest = ratsnestView(project);
   return {
     style: ViewState.boardStyle,
     partLabels: ViewState.showPartLabels,
@@ -46,5 +49,6 @@ export function editorView(): BoardView {
     hovered: hoveredItems(),
     ...(start ? {startHole: toGridPos(start)} : {}),
     ...(net ? {highlight: {holes: net.holes, wires: net.wires}} : {}),
+    ...(ratsnest ? {ratsnest} : {}),
   };
 }

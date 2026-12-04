@@ -8,6 +8,7 @@ import {primaryModifierLabel} from "../../features/shortcut-keys";
 import {toggleSolderSide} from "../../features/solder-view";
 import {circuitViewShowing, toggleCircuitView} from "../../features/board-style";
 import {togglePartLabels} from "../../features/part-labels";
+import {toggleRatsnest} from "../../features/ratsnest-view";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
@@ -27,6 +28,7 @@ export function BoardToolbar() {
   const zoom = useEditor(() => Math.round(ViewState.zoom * 100));
   const fitMode = useEditor(() => ViewState.fitMode);
   const labels = useEditor(() => ViewState.showPartLabels);
+  const ratsnest = useEditor(() => ViewState.showRatsnest);
   const undoable = useEditor(canUndo);
   const redoable = useEditor(canRedo);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
@@ -61,6 +63,8 @@ export function BoardToolbar() {
           <BarButton id="solderViewBtn" icon="solder" title="Solder side: the board from below, with every joint to solder (B)"
             label="Solder side" on={solderSide} onClick={toggleSolderSide}/>
           <BarButton id="toggleValuesBtn" icon="tag" title="Show part names and values" label="Labels" on={labels} onClick={togglePartLabels}/>
+          <BarButton id="ratsnestBtn" icon="ratsnest" title="Ratsnest: lines for the required connections not wired yet (L)"
+            label="Ratsnest" on={ratsnest} onClick={toggleRatsnest}/>
           <BarButton id="canvasFullscreenTrigger" icon="focus" title="Focus on the board (F)" label={focusMode ? "Exit Focus" : "Focus"}
             on={focusMode} onClick={toggleFocusMode}/>
         </div>
