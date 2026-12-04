@@ -2,7 +2,8 @@
 
 <p align="center">
   A browser-based layout editor for perfboard and stripboard (Veroboard) circuits.<br />
-  Place components and wires on the hole grid, mark strip cuts, and view the board in 3D.
+  Place parts and wires on the hole grid, cut strips, check the wiring in the circuit view and see
+  the board in 3D.
 </p>
 
 <p align="center">
@@ -29,11 +30,12 @@
 tool** and **stripboard (Veroboard) planner** that runs in your web browser. Lay out resistors,
 capacitors, LEDs, transistors, MOSFETs, potentiometers, header pins and ICs (NE555, ATmega328P,
 Arduino Nano or your own custom chip) on a protoboard hole grid. Draw jumper wires the way you'll
-solder them, cut stripboard tracks where you need a break, and see the finished board in 3D. You
-catch mistakes on screen instead of at the soldering iron.
+solder them, cut stripboard tracks where you need a break, check the wiring in a circuit view that
+gives every net its own color, and see the finished board in 3D. You catch mistakes on screen
+instead of at the soldering iron.
 
-There's nothing to install, no account, and nothing is uploaded: your designs stay on your own
-device.
+There's nothing to install and no account to make: your designs stay on your own device unless you
+share them or choose to sign in.
 
 **▶ Try it now: [perfboarddesigner.com/app](https://perfboarddesigner.com/app/)** ·
 📖 [User guide](https://perfboarddesigner.com/guide/) ·
@@ -45,6 +47,7 @@ device.
 ## Contents
 
 - [Features](#features)
+- [Circuit view](#circuit-view)
 - [Stripboard (Veroboard) layout](#stripboard-veroboard-layout)
 - [3D board preview](#3d-board-preview)
 - [How to plan a perfboard layout](#how-to-plan-a-perfboard-layout)
@@ -59,58 +62,127 @@ device.
 
 ## Features
 
-- 🔌 **Real component library**: resistors with color bands worked out from their value
-  (type `4.7k`, get yellow-violet-red), ceramic and electrolytic capacitors, inductors, diodes,
-  colored LEDs, transistors, MOSFETs, potentiometers and header pins.
-- 📦 **ICs and custom parts**: drop in an NE555 timer, DIP-14 and DIP-16 logic chips, an
-  ATmega328P or an Arduino Nano. Missing a part? **Custom part…** makes your own: a chip or dev
-  board with labeled pins, a module with pins anywhere, or a part in a package the library has (a
-  BC337 is a TO-92 transistor with its own pinout), and you can edit it again later. Chips and
-  fixed-pin parts rotate in 90° steps.
-- 🔘 **Connectors, controls and power**: 2-pin and 3-pin screw terminals, female headers,
-  jumper caps, push buttons, slide switches, 3296W trimmers, and 7805 / LM317 regulators.
-- 🔔 **More outputs and named chips**: buzzers, DPDT relays, four-lead RGB LEDs in common-anode
-  and common-cathode variants, plus LM358, LM386, PC817, ULN2803A and 74HC595 DIP presets with
-  labeled pins. All appear in both the 2D editor and 3D preview.
-- 🧩 **Displays, sensors and more controls**: 2-, 4- and 8-position DIP switches, common-anode
-  and common-cathode seven-segment displays, quartz crystals, ceramic resonators, LDRs,
-  thermistors, film capacitors, 5×20 mm fuse holders, rotary encoders and DC barrel jacks.
-  Each has 2D artwork and a dedicated 3D model; check the footprint notes for parts whose
-  leads must be formed to fit the grid.
-- 🔋 **Everyday hobby parts**: ATtiny85, L293D, CD4017, NE556, LM393, TL072, 74HC14, 4N35 and
-  6N137 DIP presets; 6×6 mm tactile, latching and toggle switches; 3 mm LEDs; 10-segment bar
-  graphs and 4-digit seven-segment displays; DS18B20, DHT11/DHT22, IR receiver and electret
-  microphone; 3.5 mm audio jacks, JST XH connectors, and CR2032, 2×AA and 18650 battery holders.
-- 📟 **Dev boards and breakout modules**: Arduino Micro, Pro Micro, Pro Mini and Nano 33 IoT, STM32
-  Blue and Black Pill, Teensy 4.0, Seeed XIAO, NodeMCU, ESP32-S3 and ESP32-C3 DevKits, ESP-01;
-  SSD1306 OLEDs and 16×2 LCDs; HC-SR04, MPU6050, BME280, BMP280, ADS1115, DS3231, microSD,
-  nRF24L01, HC-05 and NEO-6M modules; LM2596, MP1584, MT3608 and TP4056 power modules; A4988 and
-  DRV8825 stepper drivers, a relay module and the DFPlayer Mini. More chips too: 74HC gates and
-  decoders, CD40xx logic, LM324, TL074, NE5532, ULN2003A, MAX7219, MCP23017, MCP3008 and more.
-- 🔊 **Amplifier parts**: TDA2030A, TDA2050, LM1875, TDA2003 and TDA7297 power amps, a PAM8403
-  module, TO-126 driver transistors, 78xx and 79xx regulators, speakers, RCA and 6.35 mm jacks, a
-  dual potentiometer for stereo volume and a PCB transformer.
-- ✏️ **Wires the way you solder them**: jumper wires in any color and three thicknesses (thin,
-  normal, thick). Straight runs of the same color merge into one wire automatically.
-- 📐 **Perfboard or stripboard, any size**: start from a common board size (2×8 cm up to
-  8×12 cm) or enter your own hole count, then zoom, pan and go fullscreen while you work.
-- 🏷️ **Part names and values on the board**: every part gets a reference designator (R1, C2,
-  U1…). Toggle **Labels** to show them with their values as on a silkscreen (`R1 10k`).
-- 📝 **Notes on any hole**: label pads like `+9V`, `GND` or `TP1` so the layout still makes sense
-  months later.
-- 🔗 **Check the connections**: the **Nets** panel lists which pins your wires and strips
-  connect, live as you edit, plus pins left unconnected, wires that connect nothing, and LEDs,
-  diodes and electrolytic capacitors that look backwards on the supply rails. Click a net to
-  light it up on the board.
-- 💾 **Save, share and export**: keep as many projects as you like in the browser, saved
-  automatically as you go. Share a board with a link that opens a copy of it (no account or
-  upload: the board is in the link), or ask for a short link instead. Download it as a JSON
-  project file, or export it as a high-resolution PNG or an SVG image.
+### Lay out the board
+
+- 📐 **Perfboard or stripboard, any size**: start from a common size (2×8 cm up to 8×12 cm) or
+  enter your own hole count, and switch the board type at any time. Columns and rows are numbered
+  round the edge like a real board, so every hole has a name such as `C4`.
+- 🔌 **A big parts library**: resistors with color bands worked out from their value (type `4.7k`,
+  get yellow-violet-red), capacitors and LEDs drawn at their real size, diodes, transistors, chips
+  from the NE555 to the ATmega328P, dev boards from the Arduino Nano to the ESP32 and Raspberry Pi
+  Pico, sensor and power modules, connectors, switches and displays. The full list is below.
+- 🧩 **Custom parts**: make a chip or dev board with labeled pins, a module with pins anywhere, or a
+  part in a package the library has (a BC337 is a TO-92 transistor with its own pinout). Edit them
+  later, and export or import them as a parts library file.
+- 🏷️ **Names on the board**: every part gets a reference designator (R1, C2, U1…), shown with its
+  value like a silkscreen (`R1 10k`). Rename a connector's pins (`+5V`, `GND`) and put a note on
+  any hole.
+- ✏️ **Wires the way you solder them**: drag from hole to hole for an L-shaped jumper, or click a
+  route with the wire tool, in any color and three thicknesses. Bend, straighten or recolor a wire
+  later, or move it to the solder side. A wire joins only its two ends, so crossing wires stay
+  apart.
+- 🔩 **Solder paths**: draw solder bridges from pad to pad on the copper side. Unlike a wire, a
+  solder path joins every hole it covers.
+- ✂️ **Strip cuts**: on a stripboard, cut a strip at any hole, and click the cut again to mend it.
+- ↩️ **Quick to edit**: select several parts and wires with Shift-click or a box, drag them or
+  nudge them with the arrow keys, copy, paste and duplicate, and rotate any part with `R`. Undo and
+  redo, a right-click menu and keyboard shortcuts cover the rest.
+- 📱 **Phones and tablets too**: on a touch screen the board fills the screen, with the tools on a
+  toolbar along the bottom. Pinch to zoom and drag to pan.
+
+### Check it before you solder
+
+- 🎨 **Circuit view**: every net in its own color and every part as its schematic symbol, to check
+  the wiring at a glance ([see below](#circuit-view)).
+- 🔗 **Nets panel**: which pins your wires, solder paths and strips connect, live as you edit.
+  It lists pins left unconnected, wires that connect nothing, and LEDs, diodes and electrolytic
+  capacitors in backwards on the supply rails. Click a net to light it up on the board, or point at
+  a pin to see its net.
+- ✅ **Required connections**: list the nets your schematic calls for, by clicking their pins or
+  copying the board's wiring, and each one is ticked off once the board joins it. Joins that
+  shouldn't be there and parts gone from the board are flagged.
+- 🔍 **Solder side view**: turn the board over to see it as you'll hold it to solder, mirrored,
+  with every joint to make marked, pin 1 of each chip flagged and every strip cut shown.
+- 🧊 **3D view**: see the finished board in 3D, turn it over to check the copper side, and export
+  it as a `.glb` model ([see below](#3d-board-preview)).
+
+### Save, share and build
+
+- 💾 **Projects in your browser**: keep as many as you like, saved automatically as you go. Save a
+  project to a file, or drop a project file on the editor to open it.
+- 🔗 **Share links**: send a board as a link that opens a copy of it (the board is inside the
+  link, so nothing is uploaded), or make a short link for a forum post.
+- 📝 **Description and a page to read**: describe the board in a little Markdown, where part names
+  such as `U1.8` link to the part on the board. A share link can open a read-only page with the
+  board (top, circuit view or solder side), your description, its parts and its nets.
+- 🖨️ **Export for the bench**: PNG and SVG images, a component list and shopping list (CSV or
+  print), and a project PDF with both sides of the board, the circuit view, the nets and checks,
+  and true-size pages to lay your parts on.
+- ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
+  share one by a live link that always shows its latest version. You never need one.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the
   [MCP server](#design-boards-with-ai-mcp-server), describe a circuit, and get back a link that
   opens the finished board in the editor.
-- ↩️ **Fast to work with**: undo and redo, drag parts to move them, a right-click context menu,
-  and keyboard shortcuts for the common actions.
+- 🎬 **Easy to learn**: a short tour on your first visit, an example board to start from, the
+  [user guide](https://perfboarddesigner.com/guide/) and
+  [beginner articles](https://perfboarddesigner.com/learn/) on layout and soldering.
+
+<details>
+<summary><b>Every part in the library</b></summary>
+
+- **Passives**: resistors, potentiometers, 3296W trimmers and a dual potentiometer for stereo
+  volume; ceramic and film capacitors, and electrolytic capacitors in can sizes from 5 to 16 mm;
+  inductors, quartz crystals, ceramic resonators and 5×20 mm fuse holders.
+- **Semiconductors**: diodes and a bridge rectifier; 5 mm and 3 mm LEDs, four-lead RGB LEDs
+  (common anode and common cathode) and WS2812 addressable LEDs; TO-92 and TO-126 transistors,
+  TO-220 power transistors and MOSFETs.
+- **Chips**: NE555 and NE556 timers; 74HC00, 74HC02, 74HC04, 74HC08, 74HC14, 74HC32, 74HC74,
+  74HC86, 74HC138, 74HC165 and 74HC595 logic, CD4013, CD4017, CD4051, CD4060, CD4093 and CD4511,
+  and plain DIP-14 and DIP-16 chips; ATmega328P, ATtiny85, ATtiny84 and ATtiny2313; LM358, LM324,
+  LM741, TL072, TL074, NE5532 and MCP6002 op amps, LM393 and LM339 comparators; LM386, TDA2030A,
+  TDA2050, LM1875, TDA2003 and TDA7297 audio amplifiers; 7805, 7809, 7812, 7815, 7905, 7912, 7915,
+  78L05, LM317 and LM1117 regulators; L293D, ULN2003A and ULN2803A drivers; PC817, 4N35 and 6N137
+  optocouplers; MAX7219, MCP23017, PCF8574, MCP3008, 24LC256, DS1307 and MAX232.
+- **Dev boards**: Arduino Nano, Nano 33 IoT, Micro, Pro Micro and Pro Mini; ESP32 DevKit (30 and 38
+  pins), ESP32-S3 and ESP32-C3 DevKits, NodeMCU, Wemos D1 Mini and ESP-01; Raspberry Pi Pico; STM32
+  Blue Pill and Black Pill; Teensy 4.0 and Seeed XIAO.
+- **Modules**: HC-SR04, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05 and NEO-6M
+  radios; DS3231 clock and microSD card modules; LM2596, MP1584, MT3608 and TP4056 power modules;
+  A4988 and DRV8825 stepper drivers and a relay module; a DFPlayer Mini and a PAM8403 amplifier.
+- **Connectors**: header pins, female headers and jumper caps; 5.08 mm and 2.54 mm screw terminals,
+  JST XH connectors, DC barrel jacks and a micro USB breakout; 3.5 mm audio jacks, RCA jacks and
+  6.35 mm guitar jacks.
+- **Switches**: push buttons, 6×6 mm tactile switches, slide, toggle and latching switches, 2-, 4-
+  and 8-position DIP switches and rotary encoders.
+- **Displays**: seven-segment displays (one and four digits, common anode and common cathode),
+  10-segment bar graphs, SSD1306 OLEDs and 16×2 character LCDs.
+- **Sensors and audio**: LDRs, NTC thermistors, DS18B20 and LM35 temperature sensors, DHT11 and
+  DHT22, an IR receiver and an electret microphone.
+- **Power and outputs**: CR2032, 2×AA and 18650 battery holders and a PCB transformer; buzzers, a
+  DPDT relay and speakers.
+
+</details>
+
+## Circuit view
+
+On a busy board it's hard to follow every wire by eye. Click **Circuit view** above the board (or
+press `V`) and the layout is redrawn like a circuit diagram, each part where it sits: every net in
+a color of its own, and each part as its schematic symbol, with chips and modules as boxes labeled
+with their pin names. Here's the 555 blinker example in the circuit view (left) and as it normally
+looks (right):
+
+<p align="center">
+  <img src="assets/images/circuit-view.webp" width="49%"
+       alt="An NE555 LED blinker on a perfboard in Perfboard Designer's circuit view: the +9 V rail in red and ground in blue, every other net in a color of its own, the resistors, capacitors, diode and LED drawn as schematic symbols and the NE555 as a box with its pin names" />
+  <img src="assets/images/circuit-view-realistic.webp" width="49%"
+       alt="The same blinker as it normally looks in the editor: the green perfboard with its real parts and silver wires" />
+</p>
+
+- Pins in different colors are never connected, even where their wires cross.
+- Supply rails keep the colors you'd wire them in: the positive supply red, ground blue.
+- Diodes, LEDs and electrolytic capacitors show which way round they sit.
+- A hollow ring marks a pin that isn't wired to anything yet.
+- You can keep editing in it, download it as an image, and print it in the project PDF.
 
 ## Stripboard (Veroboard) layout
 
@@ -127,7 +199,8 @@ two rows of pins don't short. Click a cut again to mend it.
 </p>
 
 - Horizontal or vertical strips, on a board of any size.
-- Turn the 3D view over to check the copper strips and cuts on the solder side.
+- Turn the 3D view over, or press `B` for the solder side view, to check the strips and cuts from
+  below. The solder side view marks every cut with a red ✕.
 - Switch back to perfboard at any time and your parts and wires stay put.
 
 ## 3D board preview
@@ -168,54 +241,65 @@ galleries: [connectors](examples/new-components-connectors.json),
 1. **Pick your board**: open the [designer](https://perfboarddesigner.com/app/), choose
    **Perfboard** or **Stripboard**, then a preset or the number of holes across and down to match
    the board on your bench.
-2. **Place parts and wires**: pick a component, then click the holes for its leads. Rotate chips
-   with `R` and draw wires between pins with the **Wire Tool** (`W`).
-3. **Check it in 3D**: open **3D View** to see how everything fits, and flip the board to check
-   the solder side.
-4. **Save it and build it**: use **File → Save Project to File** to keep the design, and
-   **File → Export PDF** for a project sheet: the board from both sides, the components and a
-   shopping list, the nets and checks, and true-size pages to lay your parts on at the workbench.
+2. **Place parts and wires**: pick a component, then click the holes for its leads. Rotate parts
+   with `R`, and drag from pin to pin to draw a wire, or route one hole by hole with the
+   **Wire Tool** (`W`).
+3. **Check it**: go through the **Nets** panel against your schematic, press `V` for the circuit
+   view to see every net in its own color, and open **3D View** to see how everything fits.
+4. **Save it and build it**: use **File → Save Project to File** to keep the design, press `B` for
+   the solder side as you'll hold it at the iron, and use **File → Export PDF** for a project sheet:
+   the board from both sides, the components and a shopping list, the nets and checks, and
+   true-size pages to lay your parts on at the workbench.
 
 ## Keyboard shortcuts and mouse controls
 
 | Action | Shortcut / gesture |
 | :--- | :--- |
-| Toggle the wire tool | `W` |
-| Rotate the selected chip or part | `R` |
-| Add a note to the selected hole | `D` |
-| Remove a hole's note | `Shift` + `D` |
-| Change the selected wire's color | `C` |
-| Delete the selected parts and wires | `Delete` |
+| Search the parts | `/` |
+| Wire tool / solder path tool | `W` / `S` |
+| Eraser / note / cut (stripboard) tool | `E` / `N` / `K` |
+| Draw a wire | Drag from hole to hole (`/` flips the L, `Shift` draws it straight) |
+| End a wire on an empty hole | `Enter` |
+| Rotate the selected part, or the one being placed | `R` |
+| Move the selected parts and wires one hole | Arrow keys |
 | Select several parts and wires | `Shift` + click, `Shift` + drag a box, or `Ctrl` + `A` |
 | Copy, cut, paste (at the pointer), duplicate | `Ctrl` + `C` / `X` / `V` / `D` |
-| Undo / redo | `Ctrl` + `Z` / `Ctrl` + `Y` |
+| Delete the selected parts and wires | `Delete` |
+| Undo / redo | `Ctrl` + `Z` / `Ctrl` + `Y` or `Ctrl` + `Shift` + `Z` |
 | Deselect, or step back out of a tool | `Esc` |
-| Fullscreen | `F` |
+| Change the selected wire's color | `C` |
+| Add / remove / move the selected hole's note | `D` / `Shift` + `D` / `M` |
+| Circuit view / solder side | `V` / `B` |
+| Focus on the board | `F` |
 | Download the board as an image | `P` |
-| Zoom (20% to 300%, around the cursor) | Mouse wheel, or the 🔍 buttons |
-| Pan | Left-drag empty space, `Space` + drag, or middle-mouse drag |
-| Rotate, recolor, add a note, set a value or delete | Right-click |
+| Zoom in / out / fit the board | `+` / `-` / `0`, or the mouse wheel (20% to 300%, around the cursor) |
+| Pan | Drag between the holes, `Space` + drag, or middle-mouse drag |
+| Rotate, turn round, recolor, add a note, set a value or delete | Right-click |
+
+On macOS, use `Cmd` in place of `Ctrl`. The editor's right sidebar lists them all too.
 
 ## FAQ
 
 ### Is Perfboard Designer free?
 
-Yes. It's completely free and open source, with no account, ads or limits.
+Yes. It's completely free and open source, with no ads or limits, and you don't need an account.
 
 ### Do I need to install anything?
 
-No. It runs in any modern web browser, and works best on a desktop or laptop with a mouse.
+No. It runs in any modern web browser, on a computer, a tablet or a phone.
 
 ### Where are my designs saved?
 
 On your own device. Your projects are saved in this browser automatically as you edit: open,
 rename, duplicate or delete them from **File → Open Project**. **Save Project to File** downloads a
 project file you can import again (or just drag onto the editor) or share, and **Share** makes a
-link with the board inside the link itself. Nothing is uploaded to a server, unless you ask **Share** for a short link: then
-a copy of that board is stored at `projects.perfboarddesigner.com` so the short link can open
-it, and deleted after a year unopened. If you accept analytics cookies, Google Analytics counts
-which pages are visited, never what's on your boards; **Cookie settings** (in the site's footer, or
-the editor's Help menu) changes that.
+link with the board inside the link itself. Nothing is uploaded to a server unless you ask for it.
+A short link stores a copy of that board at `projects.perfboarddesigner.com` so the link can open
+it, deleted after a year unopened. If you sign in with Google (optional), the projects you keep in
+your account are stored there too, until you delete them or the account. If you accept analytics
+cookies, Google Analytics counts which pages are visited and which features are used, never what's
+on your boards; **Cookie settings** (in the site's footer, or the editor's Help menu) changes that.
+The [privacy policy](https://perfboarddesigner.com/privacy/) has the details.
 
 ### Does it work for stripboard (Veroboard)?
 
@@ -233,8 +317,9 @@ again later, and it travels with every board and share link that uses it.
 ### Does it simulate or check my circuit?
 
 It checks the wiring, not the circuit. The **Nets** panel shows which pins are connected to which,
-and points out pins left unconnected and wires that connect nothing, so you can compare the board
-with your schematic. It doesn't simulate how the circuit behaves.
+and points out pins left unconnected, wires that connect nothing and polarized parts in backwards.
+The circuit view gives every net its own color, and **Required connections** ticks off the nets
+of your schematic as you wire them. It doesn't simulate how the circuit behaves.
 
 ### Is there a guide?
 
@@ -267,23 +352,16 @@ Canvas API. Vite bundles it, and three.js powers the 3D view (it's lazy-loaded, 
 
 ## Project file format
 
-Projects are saved as plain, readable JSON (format version 8 with optional requirements, else the oldest version that holds the board): the board
-type and size, strip cuts, wires (with any corners they bend at), and every part with its reference
-designator, all as `[column, row]` grid positions rather than pixels. Files from older versions
-still open. The format is documented field by field
+Projects are saved as plain, readable JSON: the board type and size, strip cuts, wires and solder
+paths (with any corners they bend at), every part with its reference designator and any pin names
+you gave it, the description and the optional required connections, all as `[column, row]` grid
+positions rather than pixels. The format is at version 11, but each file says the oldest version
+that holds it, so a simple board still opens in older editors, and files from older versions still
+open. The format is documented field by field
 in [`src/project-file/project-file.ts`](src/project-file/project-file.ts), and the
 [`examples/`](examples) folder has sample projects to open with **File → Import Project from File**.
 Share links carry the same file, and can be made by other programs (an AI agent designing a board,
 say): see [docs/share-links.md](docs/share-links.md).
-
-## Requirements
-
-A project file can carry optional **requirements**: the connections the board is meant to have,
-written by an AI agent (through the MCP server) or another program. When a board has them and
-checking is on, the **Nets** panel compares them with the actual wiring and reports missing
-connections, unexpected joins and missing components or pins; click a report to highlight its
-board nets. Unspecified pins stay unchecked, so partial requirements never report a full match.
-Board edits never change requirements, and parts you add join their component list unconnected.
 
 ## Design boards with AI (MCP server)
 
@@ -299,7 +377,8 @@ What the assistant can do with it:
   sensor module, a custom chip. They open in the editor like the ones you make yourself.
 - Check the wiring: pins left unconnected, parts sharing a hole, shorted supply rails, LEDs and
   electrolytic capacitors in backwards, strips shorting a chip. Given the netlist it meant, it reports every missing or extra connection.
-- Hand you a share link (and a short link if you ask) that opens the board in the editor.
+- Hand you a share link (and a short link if you ask) that opens the board in the editor, and once
+  it has written the board's description, a page about the board to read.
 - Show you a picture of the board right in the chat, in Claude and ChatGPT.
 - Read a board link you share with it, change the board and give you a new link.
 
