@@ -1044,7 +1044,7 @@ schematic:
 - `ratsnest`: straight dashed lines from pin to pin (`layers/ratsnest.ts`), each maybe `strong`;
   while any is, those are bold and the rest faint. The editor fills it from the requirements
   (below), and only while its board bar's Ratsnest button or <kbd>L</kbd> has it on
-  (`src/features/ratsnest-view.ts`, remembered as localStorage `show_ratsnest`, on by default);
+  (`src/features/ratsnest-view.ts`, remembered as localStorage `show_ratsnest`, off by default);
   downloads leave it out
 - `solderSide`: the board from below instead, for soldering. `drawBoard` then draws something else
   entirely: the board look and holes mirrored left to right (a `flipX` group, which both painters
