@@ -32,7 +32,12 @@ clicking a pin picks it or takes it back out, the picked pins light up on the bo
 (`editor-view.ts`), Enter or the bar over the board (`RequiredNetBar.tsx`) saves them through
 `setRequiredNet()` (a pin picked from another net moves out of it), and Escape drops them.
 `src/features/required-nets.ts` makes every change, a deleted net or the whole list removed
-too, one undoable `set`. `requirementPinName()` names pins as nets do ("D1.K"), so the
+too, one undoable `set`. The ratsnest shows what's still to wire: `ratsnest()`
+(`src/project-file/ratsnest.ts`, pure) joins each required net's pins on the board by a minimum
+spanning tree, counting pins the board already connects (`computeNets()`) as one, and returns
+the lines still missing. `src/features/ratsnest-view.ts` works it out at every redraw from the
+same snapshot the board is drawn from, so it follows parts while they're dragged, nudged or
+turned, and marks the selected parts' lines and the lit net's `strong`. `requirementPinName()` names pins as nets do ("D1.K"), so the
 comparator's messages match the chips.
 `RequirementsCard.tsx` renders the shared comparator in the Nets sidebar, and
 `requirement-highlight.ts` gives multi-net diagnostics stable-identity highlights. Physical board
@@ -282,7 +287,7 @@ text from `status-text.ts`, "what [hint • hint]": the toolbar shows what's sel
 tool does, in copper while something waits to be placed, and `StatusHints` the hints along the
 board's foot; with a cancel button, and a rotate one for chips and fixed-pin parts, while a
 placement tool is armed), undo/redo (greyed out when `canUndo()`/
-`canRedo()` say there's nothing to do), zoom, Fit, Circuit view, Solder side, Labels and Focus. Icons are
+`canRedo()` say there's nothing to do), zoom, Fit, Circuit view, Solder side, Labels, Ratsnest and Focus. Icons are
 `<Icon name="…"/>` (`src/ui/components/Icon.tsx`: one SVG sprite, rendered by `App`). What can be
 done to the selection lives in `src/ui/board/selection-actions.ts`: the context menu
 (`BoardMenus.tsx`, opened by the board's input through the core's `board-menus.ts`) and the
@@ -983,7 +988,7 @@ src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's previ
 7. part labels (when `view.partLabels`)
 8. part overlays: a chip's pin rings and pin labels, a selected two-lead part's rings round its
    leads' holes
-9. the lit-up net (`view.highlight`)
+9. the ratsnest (`view.ratsnest`, `layers/ratsnest.ts`), then the lit-up net (`view.highlight`)
 
 The editor then draws the active tool's preview on top (`ToolBehavior.drawPreview`).
 
@@ -992,7 +997,7 @@ click finds what's on top: a flat board with a stripboard's strips tinted by the
 carries (`layers/circuit-view.ts`), chips' boxes, the solder paths and jumpers in their nets'
 colours, every other part's symbol, the wires again faded through them, then a dot on every hole a
 net reaches (a hollow ring for a pin joined to nothing), the hole rings and notes, labels, overlays
-(a chip's pin names, without the rings: `PartLook.pinsMarked`) and the lit net. Parts are drawn
+(a chip's pin names, without the rings: `PartLook.pinsMarked`), the ratsnest and the lit net. Parts are drawn
 there by each artist's `drawSymbol` (`artists/symbols/`), in the look of the learn/ articles'
 schematic:
 
@@ -1036,6 +1041,11 @@ schematic:
   (`soleSelected()`)
 - `startHole`: a placement's first click
 - `highlight`: a net
+- `ratsnest`: straight dashed lines from pin to pin (`layers/ratsnest.ts`), each maybe `strong`;
+  while any is, those are bold and the rest faint. The editor fills it from the requirements
+  (below), and only while its board bar's Ratsnest button or <kbd>L</kbd> has it on
+  (`src/features/ratsnest-view.ts`, remembered as localStorage `show_ratsnest`, off by default);
+  downloads leave it out
 - `solderSide`: the board from below instead, for soldering. `drawBoard` then draws something else
   entirely: the board look and holes mirrored left to right (a `flipX` group, which both painters
   support), the component side faded inside that group, and outside it, at mirrored positions so

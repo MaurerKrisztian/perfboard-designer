@@ -77,7 +77,7 @@ setRedraw(redrawCanvas);
 export function redrawCanvas() {
   if (!Canvas.isAttached) return;
   const project = getSaveJson();
-  const view = editorView();
+  const view = editorView(project);
   const marginChanged = fitMarginToParts(project, view);
   const {left, top} = Canvas.margin;
   Canvas.ctx.clearRect(-left, -top, Canvas.drawingWidth, Canvas.drawingHeight);

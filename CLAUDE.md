@@ -48,7 +48,11 @@ deleted there; `src/features/required-nets.ts` makes each change one undoable `s
 editing (`setRequiredNet()`: a picked pin moves out of any other net) and the per-net report
 (`requiredNetReports()`: ticked once the board joins its pins) live in `requirements.ts`; problems
 other than a missing connection (unexpected joins, parts gone, with Forget) are listed above the
-nets. Preserve multi-net
+nets. The ratsnest draws each connection still missing as a dashed line from pin to pin
+(`src/project-file/ratsnest.ts`: per required net a minimum spanning tree, pins the board already
+joins counting as one; `src/features/ratsnest-view.ts` at every redraw, so it follows a part as it
+moves, the selected parts' and lit net's lines bold; the board bar's Ratsnest or L, remembered as
+`show_ratsnest`; `view.ratsnest`, `layers/ratsnest.ts`, left out of downloads). Preserve multi-net
 requirement highlights instead of following only one actual net. `placePart()` records a new
 part's required inventory entry and the physical part in one history batch. Deleted parts remain
 required until explicitly forgotten. New projects clear requirements; resizing/copying and MCP
@@ -153,7 +157,7 @@ separated by hairlines, not cards in cards.
 (`src/ui/sidebar/ToolRail.tsx`: Select, Erase, Note, Cut on a stripboard, Wire, Solder) picks what
 a click does. The toolbar above the board (`src/ui/board/BoardToolbar.tsx`) has the status
 (`StatusBadge.tsx`, its text from `status-text.ts`: what's selected or what the tool does, with
-cancel/rotate while placing), undo/redo, zoom, Fit, Circuit view, Solder side, Labels, Focus; the status's hints run along the
+cancel/rotate while placing), undo/redo, zoom, Fit, Circuit view, Solder side, Labels, Ratsnest, Focus; the status's hints run along the
 board's foot (`StatusHints`) beside the hover readout (`HoverReadout.tsx`). The header's Description
 button is always there: Add description on a board without one, Description in copper on a board with
 one, so whoever opens it sees there's something to read. An empty board shows how
@@ -310,7 +314,7 @@ wires (and the junction dots under a part's body, `PartArtist.covers`) → over-
 wires and those dots again, faded, showing through them; a selected or hovered wire with its glow,
 faded as one piece, `GroupOptions.isolate`) → pin marks (fixed-pin parts' pins, and two-lead
 parts' leads their body covers, `drawPinMarks`) → the other junction dots → part labels →
-part overlays (chip pin labels, a selected two-lead part's lead rings) → net highlight. Parts are drawn by one `PartArtist` per kind (`artists/`, registered in `artists/index.ts`; `draw` as they look, `drawSymbol` for the circuit view)
+part overlays (chip pin labels, a selected two-lead part's lead rings) → ratsnest → net highlight. Parts are drawn by one `PartArtist` per kind (`artists/`, registered in `artists/index.ts`; `draw` as they look, `drawSymbol` for the circuit view)
 from their project-file entries; a standard part's special art (resistor bands, ceramic code, LED
 colour) is a `Decoration` in `artists/standard-decorations.ts`. Placed parts don't draw themselves
 but hit-test with the same geometry as the drawing (`standardPartSpan`, `advancedPartGeometry`,

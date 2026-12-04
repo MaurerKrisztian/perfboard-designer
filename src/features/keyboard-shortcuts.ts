@@ -7,6 +7,7 @@ import {deleteSelection} from "./delete-selection";
 import {addDescriptionToDot, moveNoteToHoveredHole, removeNoteFromSelectedHole} from "./dot-notes";
 import {toggleSolderSide} from "./solder-view";
 import {toggleCircuitView} from "./board-style";
+import {toggleRatsnest} from "./ratsnest-view";
 import {finishActiveTool, stepBack} from "./select";
 import {redo, undo} from "./project/undo-redo";
 import {downloadAsImage} from "./project/save-image";
@@ -57,6 +58,7 @@ export function registerEditorShortcuts() {
   add("m", "Move the selected hole's note to the hole under the pointer.", moveNoteToHoveredHole);
   add("b", "Show the solder side (the board from below).", toggleSolderSide);
   add("v", "Show the circuit view: every net in its own colour.", toggleCircuitView);
+  add("l", "Show or hide the ratsnest: lines for the required connections not wired yet.", toggleRatsnest);
   add("Enter", "End the wire being drawn at its last bend, or save the required net being picked.", finishActiveTool);
   add("Escape", "Step back: unselect, or cancel what's being placed.", stepBack);
   add("z", "Undo the last change.", undo, {ctrl: true});

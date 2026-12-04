@@ -10,6 +10,7 @@ import {drawNetDots, paintCircuitBoard} from "./layers/circuit-view";
 import {netColoring} from "./net-colors";
 import {drawNetHighlight} from "./layers/net-highlight";
 import {drawPartLabels} from "./layers/part-labels";
+import {drawRatsnest} from "./layers/ratsnest";
 import {drawJunctions, drawSolderPath, drawSolderPaths, drawWires, drawWiresFromBelow, drawWiresThroughParts} from "./layers/wires";
 import {isSolderPath} from "../project-file/wire-path";
 import {drawCutMarks, drawSolderJoints, drawSolderRefs, solderJoints} from "./layers/solder-side";
@@ -78,7 +79,8 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   if (view.partLabels) drawPartLabels(painter, parts, width, height);
   // 8. What goes over everything: a chip's pin numbers.
   for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
-  // 9. A net lit up.
+  // 9. The ratsnest, then a net lit up.
+  if (view.ratsnest?.length) drawRatsnest(painter, view.ratsnest);
   if (view.highlight) drawNetHighlight(painter, view.highlight);
 }
 
@@ -178,9 +180,11 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   drawNetDots(painter, coloring);
   // 6. The selected and hovered holes' rings, and notes.
   drawHoleMarks(painter, project, view);
-  // 7. Refs and values, then a chip's pin names, then a lit net, as on the realistic board.
+  // 7. Refs and values, then a chip's pin names, then the ratsnest and a lit net, as on the
+  // realistic board.
   if (view.partLabels) drawPartLabels(painter, parts, width, height);
   for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
+  if (view.ratsnest?.length) drawRatsnest(painter, view.ratsnest);
   if (view.highlight) drawNetHighlight(painter, view.highlight);
 }
 
