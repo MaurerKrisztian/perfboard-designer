@@ -11,7 +11,9 @@ import {
 } from "./stored-projects";
 import {PUBLIC_EDITOR_URL} from "./tools/share-link-tools";
 import {handleListProjectsRequest, StoredProjectIndex, storedProjectIndex} from "./project-index";
-import {AccountEnv, handleAccountRequest, handleLiveRequest, isAccountPath, isLivePath, loadLiveProject} from "./accounts/account-requests";
+import {
+  AccountEnv, handleAccountRequest, handleLiveRequest, handleUnsubscribeRequest, isAccountPath, isLivePath, isUnsubscribePath, loadLiveProject,
+} from "./accounts/account-requests";
 export {StoredProjectIndex} from "./project-index";
 export {AccountHolder} from "./accounts/account-holder";
 export {UserIndex} from "./accounts/user-index";
@@ -190,6 +192,8 @@ export default {
     if (isAccountPath(pathname)) return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL));
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: CORS_HEADERS});
     if (isLivePath(pathname)) return withCors(await handleLiveRequest(request, env));
+    // A page of its own, opened from an email: no CORS, since no other page calls it.
+    if (isUnsubscribePath(pathname)) return handleUnsubscribeRequest(request, env);
     if (pathname === "/") return withCors(new Response(ABOUT.replaceAll("<this address>", origin), {headers: {"Content-Type": "text/plain; charset=utf-8"}}));
     if (pathname === "/render.svg") return withCors(await edgeCached(request, ctx, () => handleImageRequest(request, "svg")));
     if (pathname === "/render.png") return withCors(await edgeCached(request, ctx, () => handleImageRequest(request, "png")));

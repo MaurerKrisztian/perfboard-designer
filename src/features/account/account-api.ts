@@ -40,6 +40,7 @@ export interface UserEntry {
   projects: number;
   bytes: number;
   banned: boolean;
+  emails?: {news: boolean; deals: boolean; at: number};
 }
 
 export interface UserList {
@@ -47,6 +48,20 @@ export interface UserList {
   total: number;
   matching: number;
   banned: number;
+  // Who gets emails, banned accounts left out.
+  subscribed: number;
+}
+
+// Someone who agreed to be emailed, with the link that unsubscribes them, for each email sent.
+export interface Subscriber {
+  sub: string;
+  email: string;
+  name?: string;
+  news: boolean;
+  deals: boolean;
+  at: number;
+  wording: string;
+  unsubscribe: string;
 }
 
 // The account said no: not signed in (or signed out everywhere), or banned.
@@ -94,6 +109,8 @@ export const signInWithCredential = (credential: string) => call<{user: AccountU
 export const fetchAccount = () => call<{user: AccountUser}>("GET", "/account").then(a => a.user);
 export const signOutOnServer = (everywhere: boolean) => call<unknown>("POST", "/account/sign-out", {everywhere});
 export const deleteAccountOnServer = () => call<unknown>("DELETE", "/account");
+export const setEmailsOnServer = (choice: {news: boolean; deals: boolean; wording: string; source: "account" | "prompt"}) =>
+  call<{emails: NonNullable<AccountUser["emails"]>}>("PUT", "/account/emails", choice).then(a => a.emails);
 
 export const listRemoteProjects = () => call<{projects: RemoteProject[]}>("GET", "/account/projects").then(a => a.projects);
 export const fetchRemoteProject = (id: string) => call<RemoteProject & {project: ProjectFile}>("GET", `/account/projects/${id}`);
@@ -132,5 +149,6 @@ export const fetchStats = () => call<SiteStats>("GET", "/admin/stats");
 
 export const listUsers = (query: string, offset: number) =>
   call<UserList>("GET", `/admin/users?q=${encodeURIComponent(query)}&offset=${offset}`);
+export const listSubscribers = () => call<{subscribers: Subscriber[]}>("GET", "/admin/subscribers").then(a => a.subscribers);
 export const setUserBanned = (sub: string, banned: boolean) =>
   call<{sub: string; banned: boolean}>("POST", `/admin/users/${encodeURIComponent(sub)}`, {banned});

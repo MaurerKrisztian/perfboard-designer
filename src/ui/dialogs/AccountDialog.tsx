@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import {AccountState} from "../../state/AccountState";
-import {deleteAccount, signInWithGoogle, signOut} from "../../features/account/account";
+import {deleteAccount, setEmailConsent, signInWithGoogle, signOut} from "../../features/account/account";
+import {EMAIL_CONSENT} from "../../features/account/email-consent";
 import {linkedProjectIds, syncNow} from "../../features/account/account-sync";
 import {useEditor} from "../hooks/use-editor";
 import {Modal} from "../components/Modal";
@@ -8,7 +9,7 @@ import {forgetGoogleChoice, renderGoogleButton} from "../lib/google-sign-in";
 import {openDialog} from "./dialog-store";
 
 // The account: signed out, why one might sign in and Google's button; signed in, who as, how the
-// projects stand with the account, and signing out or deleting it. For the site's maintainers, the
+// projects stand with the account, whether they'd like emails, and signing out or deleting it. For the site's maintainers, the
 // users list too.
 
 export function AccountDialog({onClose}: {onClose: () => void}) {
@@ -100,6 +101,7 @@ function SignedIn({onClose}: {onClose: () => void}) {
           New projects are kept there as you make them; others can be added from the Projects dialog.
         </p>
         <p className={problem ? "share-note is-warning" : "share-note"} aria-live="polite">{syncText(syncing, problem, syncedAt)}</p>
+        <EmailChoice/>
         <div className="account-actions">
           <button className="btn" disabled={busy || syncing} onClick={() => void syncNow()}>Sync now</button>
           {user.admin && <button className="btn" onClick={() => openDialog({kind: "users"})}>Users and stats...</button>}
@@ -118,5 +120,45 @@ function SignedIn({onClose}: {onClose: () => void}) {
         <button className="btn-primary" disabled={busy} onClick={() => void out(false)()}>Sign out</button>
       </div>
     </>
+  );
+}
+
+// The one box asking whether they'd like emails: never ticked for them, saved as it's changed. It
+// looks like the Export PDF dialog's section boxes, whose classes it borrows.
+function EmailChoice() {
+  const emails = useEditor(() => AccountState.user?.emails);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const on = !!emails && (emails.news || emails.deals);
+
+  const change = async (wanted: boolean) => {
+    setBusy(true);
+    try {
+      await setEmailConsent(wanted);
+      setProblem(undefined);
+    } catch (err) {
+      setProblem(`Couldn't save it: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="account-emails">
+      <label className={on ? "pdf-section is-on" : "pdf-section"}>
+        <input type="checkbox" checked={on} disabled={busy} onChange={e => void change(e.target.checked)}/>
+        <span className="pdf-section-text">
+          <strong>{EMAIL_CONSENT.label}</strong>
+          <span>{EMAIL_CONSENT.details}</span>
+        </span>
+      </label>
+      {emails?.news && !emails.deals && (
+        <div className="account-emails-deals">
+          <p className="share-note account-small">You stopped deals on parts from an email, so you get the news only.</p>
+          <button className="btn" disabled={busy} onClick={() => void change(true)}>Get deals too</button>
+        </div>
+      )}
+      {problem && <p className="share-note is-warning" aria-live="polite">{problem}</p>}
+    </div>
   );
 }

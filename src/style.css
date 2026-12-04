@@ -3568,6 +3568,28 @@ button.account-btn.has-problem {
   gap: 0.5rem;
 }
 
+.account-emails {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.account-emails-deals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.account-emails-deals .share-note {
+  margin: 0;
+}
+
+.account-emails-deals .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .account-more summary {
   color: var(--silk-dim);
   font-size: 0.85rem;

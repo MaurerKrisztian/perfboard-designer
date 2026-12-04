@@ -99,7 +99,44 @@ site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
     week, users and projects in accounts day by day, and short links stored per week (that one
     goes back to the start, from the stored projects' own dates).
   - **Users**: search, *Ban* and *Let back in*, and *Download CSV*. A ban ends the account's
-    sessions, stops it signing in, and turns off its live links. Its projects are kept.
+    sessions, stops it signing in, and turns off its live links. Its projects are kept. The
+    *Emails* column says what each user gets.
+  - **Subscribers**: everyone who agreed to be emailed (see Emails below), banned accounts left
+    out, with *Download CSV*.
+
+## Emails
+
+Perfboard Designer may email someone news only if they asked for it. Signing in with Google isn't
+consent, and under GDPR a box ticked for them isn't either.
+
+- **The question.** One box covers new features, tips and articles, and deals on parts (discounts
+  from electronics shops, some of which pay a commission). Its wording is `EMAIL_CONSENT` in
+  `src/features/account/email-consent.ts`. It's never ticked for anyone and signing in never
+  depends on it. It's asked once after signing in (`askAboutEmails()` in `account.ts`), and
+  at startup for an account that signed in before this was asked, unless another question is open.
+  Either answer is kept, and closing the question counts as a no. The Account dialog has the box
+  to change it any time.
+- **The record.** Each account keeps its choice (`news`, `deals`, when, `source`: `prompt`,
+  `account` or `unsubscribe`, and `wording`: the version of the text the person saw), plus a log
+  of its last 100 changes. That's the proof of consent. When the wording changes, give it a new
+  `version`: people who agreed to an older one agreed to that one. The `UserIndex` keeps a copy,
+  to list subscribers. Deleting the account deletes all of it.
+- **Unsubscribing.** Every email must carry the person's unsubscribe link,
+  `/unsubscribe?u=<sub>&t=<token>`. The token is the account id signed with `SESSION_SECRET`, so
+  the link needs no sign-in and can't be made for anyone else. (Changing `SESSION_SECRET` breaks
+  links in emails already sent.) Opening it shows a page and changes nothing, since mail scanners
+  open links. Its buttons stop the deals only or everything. Send the same link as the email's
+  `List-Unsubscribe` header, with `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. Mail apps'
+  own Unsubscribe then POSTs to it (RFC 8058) and stops everything. Gmail and Yahoo require this
+  for bulk mail.
+- **Sending.** Download the subscribers CSV (*Users and stats › Subscribers*: email, name,
+  `news`, `deals`, `consented_at`, `wording`, `unsubscribe_url`) just before each send, and send
+  through an email delivery service with SPF, DKIM and DMARC set up on the sending domain. Send news
+  to those with `news`, and deals only to those with `deals`. Name the service in the privacy
+  policy's *Other services* before the first send.
+- **Service emails** about the account or the site itself (a change to the privacy policy, the
+  service closing, a security problem) need no consent and may go to everyone, as long as they
+  promote nothing.
 
 ## HTTP API
 
@@ -113,15 +150,18 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 |---|---|---|
 | `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session cookie |
 | `POST /account/sign-out` | `{everywhere?: true}` | clears the cookie (`everywhere` ends every session) |
-| `GET /account` | | `{user: {email, name?, picture?, admin?}}` |
+| `GET /account` | | `{user: {email, name?, picture?, admin?, emails?: {news, deals, at}}}`: `emails` is absent until they've answered |
+| `PUT /account/emails` | `{news, deals, wording, source: "account" \| "prompt"}` | `{emails}`: the full record |
 | `DELETE /account` | | deletes the account and its projects |
 | `GET /account/projects` | | `{projects: [{id, name, revision, updatedAt, shareKey?, live?}]}` |
 | `GET /account/projects/<id>` | | the same for one, plus `project`: its file |
 | `PUT /account/projects/<id>` | `{name, project, baseRevision}` | `{revision}`, or `409` with `current` when it was saved meanwhile from elsewhere |
 | `DELETE /account/projects/<id>` | | |
 | `POST /account/projects/<id>/share` | `{shared: true \| false}` | `{shared, shareKey?, live?: {file, svg, png}}` |
+| `GET /unsubscribe?u=&t=` | | the unsubscribe page, for anyone with the link; a `POST` with `action=deals` or `action=all` (its buttons) or `List-Unsubscribe=One-Click` changes it |
 | `GET /live/<key>.json` (`.svg`, `.png`) | | a shared project's file (or pictures), for anyone (CORS `*`), `404` once private |
-| `GET /admin/users?q=&offset=` | | `{users, total, matching, banned}`, 100 at a time, newest first |
+| `GET /admin/users?q=&offset=&subscribed=1` | | `{users, total, matching, banned, subscribed}`, 100 at a time, newest first; `subscribed=1` lists only those who get emails |
+| `GET /admin/subscribers` | | `{subscribers: [{sub, email, name?, news, deals, at, wording, unsubscribe}]}`: everyone who gets emails, banned accounts left out |
 | `POST /admin/users/<sub>` | `{banned: true \| false}` | `{sub, banned}` |
 | `GET /admin/stats` | | `{users, projects, signupsByWeek, daily, shortLinks}`: counts only, for `ADMIN_EMAILS` |
 

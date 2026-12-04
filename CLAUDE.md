@@ -565,10 +565,15 @@ sharing, `account-sync.ts` keeping the browser's linked projects (`project-store
 `project-sync:<id>` records and `project-deleted:<id>` notes) in step with revisions, keeping both
 versions of one changed on both sides; `AccountState`; the UI's `AccountButton.tsx`,
 `AccountDialog.tsx`, `UsersDialog.tsx` (Overview: counts and their timeline, `SiteStats.tsx`
-from `/admin/stats`; Users: the list and bans), the Share dialog's live link, and
+from `/admin/stats`; Users: the list and bans; Subscribers: who agreed to emails, as a CSV with
+unsubscribe links), the Share dialog's live link, and
 `src/ui/lib/google-sign-in.ts`, which loads Google's script only when its button is shown). The
 browser's storage stays the working copy, and the editor contacts the account server only for
-someone who has signed in on that browser. A live link is a `live=<key>` share link
+someone who has signed in on that browser. **Emails** need consent: one box, never ticked for
+them and never needed to sign in (`src/features/account/email-consent.ts`: its wording and the
+`version` the account keeps as proof, changed together and with the privacy policy), asked once
+after signing in; the Worker keeps the record and serves each email's `/unsubscribe` page
+(`mcp/src/accounts/email-consent.ts`). A live link is a `live=<key>` share link
 (`share-link.ts`, `docs/share-links.md`), fetched from the storage without asking, as `p=` links
 are, by the editor, `view/` and the MCP server's `read_share_link` (`ProjectStorage.loadLive`). The server's
 `INSTRUCTIONS` must stay under about 2 KB, since clients cut off the rest: keep them to the

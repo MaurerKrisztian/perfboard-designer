@@ -1,5 +1,6 @@
 import {DurableObject, DurableObjectState} from "cloudflare:workers";
 import type {AccountProfile} from "./account-holder";
+import type {EmailConsent} from "./email-consent";
 
 // The list of everyone who has signed in, for the site's maintainers (ADMIN_EMAILS): one Durable
 // Object for the whole site. Google doesn't tell a site who signed in to it, so this is the only
@@ -7,7 +8,8 @@ import type {AccountProfile} from "./account-holder";
 // (account-holder.ts), so saving a project never waits on it. A ban is kept here, for the list, and
 // in the account itself, which is what refuses it. It also keeps a row of totals for each day
 // something changed (users, projects, their size, how many are shared), for the maintainers' timeline:
-// counts only, nothing about anyone.
+// counts only, nothing about anyone. And who agreed to be emailed (email-consent.ts), a copy of
+// each account's own record, so the maintainers can list them without opening every account.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // How far back the daily totals go in the stats.
@@ -31,6 +33,20 @@ export interface UserEntry {
   projects: number;
   bytes: number;
   banned: boolean;
+  // Their email choice, once they've made one.
+  emails?: {news: boolean; deals: boolean; at: number};
+}
+
+// Someone who agreed to be emailed, for sending: banned accounts are left out.
+export interface Subscriber {
+  sub: string;
+  email: string;
+  name?: string;
+  news: boolean;
+  deals: boolean;
+  // When they made this choice, and the wording they saw.
+  at: number;
+  wording: string;
 }
 
 interface UserRow {
@@ -42,10 +58,15 @@ interface UserRow {
   projects: number;
   bytes: number;
   banned: number;
+  emailNews: number;
+  emailDeals: number;
+  emailAt: number | null;
 }
 
 export interface UserQuery {
   query: string;
+  // Only those who get emails.
+  subscribed?: boolean;
   limit: number;
   // Past this many, ordered newest first.
   offset: number;
@@ -54,7 +75,10 @@ export interface UserQuery {
 const toEntry = (row: UserRow): UserEntry => ({
   sub: row.sub, email: row.email, ...(row.name ? {name: row.name} : {}), createdAt: row.createdAt,
   lastSeenAt: row.lastSeenAt, projects: row.projects, bytes: row.bytes, banned: row.banned === 1,
+  ...(row.emailAt !== null ? {emails: {news: row.emailNews === 1, deals: row.emailDeals === 1, at: row.emailAt}} : {}),
 });
+
+const SUBSCRIBED = "(emailNews = 1 OR emailDeals = 1)";
 
 export class UserIndex extends DurableObject {
   constructor(ctx: DurableObjectState, env: unknown) {
@@ -73,6 +97,15 @@ export class UserIndex extends DurableObject {
     // Added after the table was first made: how many of a user's projects are shared by a live link.
     const columns = ctx.storage.sql.exec<{name: string}>("PRAGMA table_info(users)").toArray();
     if (!columns.some(column => column.name === "shared")) ctx.storage.sql.exec("ALTER TABLE users ADD COLUMN shared INTEGER NOT NULL DEFAULT 0");
+    // Added later still: the user's email choice (null `emailAt`: never made one).
+    if (!columns.some(column => column.name === "emailAt")) {
+      ctx.storage.sql.exec(`
+        ALTER TABLE users ADD COLUMN emailNews INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN emailDeals INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN emailAt INTEGER;
+        ALTER TABLE users ADD COLUMN emailWording TEXT;
+      `);
+    }
   }
 
   // Today's row of totals, as they are now. (An upsert from a SELECT needs its WHERE, or SQLite takes
@@ -105,6 +138,23 @@ export class UserIndex extends DurableObject {
     const found = this.ctx.storage.sql.exec<{sub: string}>("SELECT sub FROM users WHERE sub = ?", sub).toArray().length > 0;
     if (found) this.ctx.storage.sql.exec("UPDATE users SET banned = ? WHERE sub = ?", banned ? 1 : 0, sub);
     return found;
+  }
+
+  async setEmails(sub: string, consent: EmailConsent): Promise<void> {
+    this.ctx.storage.sql.exec(
+      "UPDATE users SET emailNews = ?, emailDeals = ?, emailAt = ?, emailWording = ? WHERE sub = ?",
+      consent.news ? 1 : 0, consent.deals ? 1 : 0, consent.at, consent.wording, sub,
+    );
+  }
+
+  // Everyone who gets emails and isn't banned, the longest-standing first.
+  async subscribers(): Promise<Subscriber[]> {
+    return this.ctx.storage.sql.exec<{sub: string; email: string; name: string | null; emailNews: number; emailDeals: number; emailAt: number; emailWording: string | null}>(
+      `SELECT sub, email, name, emailNews, emailDeals, emailAt, emailWording FROM users WHERE ${SUBSCRIBED} AND banned = 0 ORDER BY emailAt`,
+    ).toArray().map(row => ({
+      sub: row.sub, email: row.email, ...(row.name ? {name: row.name} : {}),
+      news: row.emailNews === 1, deals: row.emailDeals === 1, at: row.emailAt, wording: row.emailWording ?? "",
+    }));
   }
 
   async remove(sub: string): Promise<void> {
@@ -144,12 +194,16 @@ export class UserIndex extends DurableObject {
   }
 
   // A page of the list, newest first, searched by email or name, with how many there are in all.
-  async list({query, limit, offset}: UserQuery): Promise<{users: UserEntry[]; total: number; matching: number; banned: number}> {
+  async list({query, subscribed, limit, offset}: UserQuery): Promise<{users: UserEntry[]; total: number; matching: number; banned: number; subscribed: number}> {
     const needle = query.toLowerCase();
-    const where = needle ? "WHERE instr(lower(email), ?) > 0 OR instr(lower(coalesce(name, '')), ?) > 0" : "";
+    const conditions = [
+      ...(needle ? ["(instr(lower(email), ?) > 0 OR instr(lower(coalesce(name, '')), ?) > 0)"] : []),
+      ...(subscribed ? [SUBSCRIBED] : []),
+    ];
+    const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const bindings = needle ? [needle, needle] : [];
     const users = this.ctx.storage.sql.exec<UserRow>(
-      `SELECT sub, email, name, createdAt, lastSeenAt, projects, bytes, banned FROM users ${where} ORDER BY createdAt DESC LIMIT ? OFFSET ?`,
+      `SELECT sub, email, name, createdAt, lastSeenAt, projects, bytes, banned, emailNews, emailDeals, emailAt FROM users ${where} ORDER BY createdAt DESC LIMIT ? OFFSET ?`,
       ...bindings, limit, offset,
     ).toArray().map(toEntry);
     const count = (sql: string, ...values: string[]) => this.ctx.storage.sql.exec<{n: number}>(sql, ...values).toArray()[0]?.n ?? 0;
@@ -158,6 +212,7 @@ export class UserIndex extends DurableObject {
       total: count("SELECT count(*) AS n FROM users"),
       matching: count(`SELECT count(*) AS n FROM users ${where}`, ...bindings),
       banned: count("SELECT count(*) AS n FROM users WHERE banned = 1"),
+      subscribed: count(`SELECT count(*) AS n FROM users WHERE ${SUBSCRIBED} AND banned = 0`),
     };
   }
 }

@@ -2,11 +2,12 @@ import {DurableObject, DurableObjectNamespace, DurableObjectState} from "cloudfl
 import type {GoogleIdentity} from "./google-id-token";
 import type {UserIndex} from "./user-index";
 import {liveLink, LiveLinkEnv, newLiveKey} from "./live-links";
+import type {ConsentSource, EmailConsent, UnsubscribeAction} from "./email-consent";
 
 // One signed-in user's account, a Durable Object named by their Google id (`sub`): who they are,
 // their projects (each a project file with a name and a revision that goes up with every save, so
 // two devices saving over each other is noticed), which of them are shared, and whether the account
-// is banned. Every call but a shared project's reading takes the session's `iat`, so a session made
+// is banned, and whether it agreed to be emailed (email-consent.ts). Every call but a shared project's reading takes the session's `iat`, so a session made
 // before the account ended its sessions (or was banned) gets nowhere.
 
 // Far beyond anyone's real use: a busy board is under 100 kB.
@@ -19,6 +20,12 @@ const REPORT_EVERY_MS = 60 * 60 * 1000;
 export interface AccountProfile extends GoogleIdentity {
   createdAt: number;
 }
+
+// The profile as the account's owner sees it: with their email choice, absent until they've made one.
+export type AccountView = AccountProfile & {emails?: EmailConsent};
+
+// How many changes to the email choice the account keeps, newest last: the record of who agreed when.
+const CONSENT_LOG_SIZE = 100;
 
 export interface AccountProjectMeta {
   id: string;
@@ -88,20 +95,51 @@ export class AccountHolder extends DurableObject<Env> {
   }
 
   // At sign-in, with who Google says they are. Refuses a banned account.
-  async signIn(identity: GoogleIdentity): Promise<AccountProfile> {
+  async signIn(identity: GoogleIdentity): Promise<AccountView> {
     if (await this.ctx.storage.get<boolean>("banned")) throw new AccountRefusal("banned");
     const held = await this.ctx.storage.get<AccountProfile>("profile");
     const profile: AccountProfile = {...identity, createdAt: held?.createdAt ?? Date.now()};
     await this.ctx.storage.put("profile", profile);
     await userIndex(this.env).signedIn(profile, Date.now());
     await this.report(true);
-    return profile;
+    return this.withEmails(profile);
   }
 
-  async profile(iat: number): Promise<AccountProfile | undefined> {
+  async profile(iat: number): Promise<AccountView | undefined> {
     await this.allow(iat);
     await this.report();
-    return this.ctx.storage.get<AccountProfile>("profile");
+    const profile = await this.ctx.storage.get<AccountProfile>("profile");
+    return profile && this.withEmails(profile);
+  }
+
+  private async withEmails(profile: AccountProfile): Promise<AccountView> {
+    const emails = await this.ctx.storage.get<EmailConsent>("emailConsent");
+    return emails ? {...profile, emails} : profile;
+  }
+
+  // The owner's choice, from the editor: news and deals together, as one box asks for them.
+  async setEmails(iat: number, choice: {news: boolean; deals: boolean; wording: string; source: ConsentSource}): Promise<EmailConsent> {
+    await this.allow(iat);
+    return this.recordEmails({...choice, at: Date.now()});
+  }
+
+  // From an email's unsubscribe link, which needs no session and works on a banned account too.
+  // Nothing for an account that's gone (deleting it must not bring it back).
+  async unsubscribe(action: UnsubscribeAction | undefined): Promise<EmailConsent | "gone"> {
+    if (!await this.ctx.storage.get<AccountProfile>("profile")) return "gone";
+    const held = await this.ctx.storage.get<EmailConsent>("emailConsent");
+    if (!action) return held ?? {news: false, deals: false, at: 0, wording: "", source: "unsubscribe"};
+    const news = action === "deals" && (held?.news ?? false);
+    return this.recordEmails({news, deals: false, at: Date.now(), wording: held?.wording ?? "", source: "unsubscribe"});
+  }
+
+  private async recordEmails(consent: EmailConsent): Promise<EmailConsent> {
+    const log = await this.ctx.storage.get<EmailConsent[]>("emailConsentLog") ?? [];
+    await this.ctx.storage.put("emailConsent", consent);
+    await this.ctx.storage.put("emailConsentLog", [...log, consent].slice(-CONSENT_LOG_SIZE));
+    const sub = (await this.ctx.storage.get<AccountProfile>("profile"))?.sub;
+    if (sub) await userIndex(this.env).setEmails(sub, consent);
+    return consent;
   }
 
   async list(iat: number): Promise<AccountProjectMeta[]> {

@@ -1,12 +1,14 @@
 import {AccountState, AccountUser} from "../../state/AccountState";
 import {notifyEditorChanged} from "../editor-events";
-import {askConfirm, tell} from "../ask-dialog";
+import {askConfirm, openQuestion, tell} from "../ask-dialog";
 import {reportUsage} from "../analytics";
 import {deleteProjects} from "../project/current-project";
 import {linkNewProjectsTo, listStoredProjects, readSyncRecord, writeSyncRecord} from "../project/project-store";
 import {
-  ACCOUNTS, deleteAccountOnServer, fetchAccount, shareRemoteProject, signInWithCredential, signOutOnServer, SignedOutError,
+  ACCOUNTS, deleteAccountOnServer, fetchAccount, setEmailsOnServer, shareRemoteProject, signInWithCredential, signOutOnServer,
+  SignedOutError,
 } from "./account-api";
+import {EMAIL_CONSENT} from "./email-consent";
 import {allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
 
 // Signing in with Google, an optional extra (docs/accounts.md): signed in, the projects in this
@@ -14,6 +16,10 @@ import {allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./a
 // a live link. Without an account nothing changes, and the editor never contacts the account
 // server for someone who hasn't signed in on this browser. Google's own sign-in button is the UI's
 // (src/ui/account/), which hands its credential to signInWithGoogle().
+
+// How long after startup an account that was never asked about emails is asked: after whatever the
+// page opened with (a shared link's questions) has settled.
+const ASK_EMAILS_AFTER_MS = 4000;
 
 // Who was signed in on this browser last, so the next visit starts signed in without waiting.
 const USER_KEY = "account_user";
@@ -100,6 +106,12 @@ export function startAccount() {
   fetchAccount().then(fresh => {
     setSignedIn(fresh);
     void syncNow();
+    // Signed in before emails were asked about: asked once, unless something else is being asked.
+    if (!fresh.emails) {
+      window.setTimeout(() => {
+        if (!openQuestion() && AccountState.user?.email === fresh.email && !AccountState.user.emails) void askAboutEmails();
+      }, ASK_EMAILS_AFTER_MS);
+    }
   }, err => {
     if (err instanceof SignedOutError) {
       refused(err);
@@ -126,7 +138,36 @@ export async function signInWithGoogle(credential: string) {
       "Keep them in my account", false, "Not now");
     if (keep) unlinked.forEach(project => writeSyncRecord(project.id, {account: user.email, revision: 0, changed: true}));
   }
-  await syncNow();
+  const synced = syncNow();
+  if (!user.emails) await askAboutEmails();
+  await synced;
+}
+
+// Asks once whether they'd like emails. Either answer is kept, so it isn't asked again; closing
+// the question is a no. Changed any time in the Account dialog.
+async function askAboutEmails() {
+  const yes = await askConfirm(`${EMAIL_CONSENT.label}?`, `${EMAIL_CONSENT.details} You can change this in your account at any time.`,
+    "Yes, email me", false, "No thanks");
+  try {
+    await saveEmailChoice(yes, "prompt");
+  } catch (e) {
+    // Asked again next time instead.
+    console.error("Couldn't save the email choice.", e);
+  }
+}
+
+// Saves whether they'd like emails (news and deals together, as the one box asks). Throws with what
+// went wrong.
+export async function setEmailConsent(on: boolean) {
+  await saveEmailChoice(on, "account");
+}
+
+async function saveEmailChoice(on: boolean, source: "account" | "prompt") {
+  const {news, deals, at} = await setEmailsOnServer({news: on, deals: on, wording: EMAIL_CONSENT.version, source});
+  const user = AccountState.user;
+  if (!user) return;
+  setSignedIn({...user, emails: {news, deals, at}});
+  reportUsage({name: "email_consent", email_choice: on ? "yes" : "no", asked_in: source});
 }
 
 // Signs out, after sending what's changed. On a computer that isn't theirs they can take their

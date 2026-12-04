@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {listUsers, setUserBanned, UserEntry, UserList} from "../../features/account/account-api";
+import {listSubscribers, listUsers, setUserBanned, Subscriber, UserEntry, UserList} from "../../features/account/account-api";
 import {askConfirm, tell} from "../../features/ask-dialog";
 import {AccountState} from "../../state/AccountState";
 import {Modal} from "../components/Modal";
@@ -10,27 +10,42 @@ import {SiteStats} from "./SiteStats";
 // Users and stats, for the site's maintainers (the Worker's ADMIN_EMAILS; the server refuses anyone
 // else): an Overview of counts and how they've gone (SiteStats.tsx), and the users list: everyone
 // who has signed in, newest first, 100 at a time, searchable, with a ban for each and the list as CSV.
-// The server keeps it (accounts/user-index.ts): Google doesn't give a site one.
+// The server keeps it (accounts/user-index.ts): Google doesn't give a site one. Subscribers: everyone
+// who agreed to be emailed (and isn't banned), as a CSV with each one's unsubscribe link, for an
+// email service to send to.
 
-type View = "overview" | "users";
+type View = "overview" | "users" | "subscribers";
 
 const VIEWS: {value: View; label: string}[] = [
   {value: "overview", label: "Overview"},
   {value: "users", label: "Users"},
+  {value: "subscribers", label: "Subscribers"},
 ];
 
 const day = (time: number) => new Date(time).toLocaleDateString();
 const size = (bytes: number) => bytes < 1000 ? `${bytes} B` : bytes < 1_000_000 ? `${Math.round(bytes / 1000)} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
 
-function csvOf(users: UserEntry[]): string {
+function csv(rows: (string | number | boolean)[][]): string {
   const cell = (value: string | number | boolean) => {
     const text = String(value);
     // A leading =, +, - or @ would be a formula in a spreadsheet.
     const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const rows = users.map(u => [u.email, u.name ?? "", new Date(u.createdAt).toISOString(), new Date(u.lastSeenAt).toISOString(), u.projects, u.bytes, u.banned]);
-  return [["email", "name", "joined", "last_seen", "projects", "bytes", "banned"], ...rows].map(row => row.map(cell).join(",")).join("\n");
+  return rows.map(row => row.map(cell).join(",")).join("\n");
+}
+
+const emailsOf = (emails: UserEntry["emails"]) =>
+  !emails || (!emails.news && !emails.deals) ? "" : emails.deals ? (emails.news ? "News, deals" : "Deals") : "News";
+
+function csvOf(users: UserEntry[]): string {
+  const rows = users.map(u => [u.email, u.name ?? "", new Date(u.createdAt).toISOString(), new Date(u.lastSeenAt).toISOString(), u.projects, u.bytes, u.banned, !!u.emails?.news, !!u.emails?.deals]);
+  return csv([["email", "name", "joined", "last_seen", "projects", "bytes", "banned", "news_emails", "deal_emails"], ...rows]);
+}
+
+function subscribersCsv(subscribers: Subscriber[]): string {
+  const rows = subscribers.map(s => [s.email, s.name ?? "", s.news, s.deals, new Date(s.at).toISOString(), s.wording, s.unsubscribe]);
+  return csv([["email", "name", "news", "deals", "consented_at", "wording", "unsubscribe_url"], ...rows]);
 }
 
 function download(text: string, fileName: string) {
@@ -47,7 +62,7 @@ export function UsersDialog({onClose}: {onClose: () => void}) {
     <Modal title="Users and stats" className="users-card" onClose={onClose}>
       <div className="modal-body">
         <SegmentedControl id="usersView" options={VIEWS} value={view} onChange={setView}/>
-        {view === "overview" ? <SiteStats/> : <UsersView/>}
+        {view === "overview" ? <SiteStats/> : view === "users" ? <UsersView/> : <SubscribersView/>}
       </div>
       <div className="modal-footer">
         <button className="btn-primary" onClick={onClose}>Close</button>
@@ -101,7 +116,7 @@ function UsersView() {
   return (
     <>
         <p className="share-note">
-          {list ? `${list.total} ${list.total === 1 ? "user" : "users"} in all, ${list.banned} banned.` : "Loading..."}
+          {list ? `${list.total} ${list.total === 1 ? "user" : "users"} in all, ${list.banned} banned, ${list.subscribed} get emails.` : "Loading..."}
           {list && query.trim() && ` ${list.matching} match.`}
         </p>
         <input type="search" className="projects-search" placeholder="Search by email or name..." aria-label="Search users"
@@ -110,7 +125,7 @@ function UsersView() {
         <div className="users-table-wrap">
           <table className="users-table">
             <thead>
-              <tr><th>Email</th><th>Name</th><th>Joined</th><th>Last seen</th><th>Projects</th><th/></tr>
+              <tr><th>Email</th><th>Name</th><th>Joined</th><th>Last seen</th><th>Projects</th><th>Emails</th><th/></tr>
             </thead>
             <tbody>
               {list?.users.map(user => (
@@ -120,6 +135,7 @@ function UsersView() {
                   <td>{day(user.createdAt)}</td>
                   <td>{day(user.lastSeenAt)}</td>
                   <td title={size(user.bytes)}>{user.projects}</td>
+                  <td title={user.emails ? `Chosen ${day(user.emails.at)}` : "Not asked yet"}>{emailsOf(user.emails)}</td>
                   <td>
                     {user.email !== me && (user.banned
                       ? <button className="btn" onClick={() => void ban(user, false)}>Let back in</button>
@@ -134,6 +150,55 @@ function UsersView() {
         {more && <button className="btn" disabled={busy} onClick={() => void load(query.trim(), list.users.length)}>Show more</button>}
         <button className="btn" disabled={!list?.users.length} title="The users shown, as a spreadsheet"
           onClick={() => list && download(csvOf(list.users), "perfboard-users.csv")}>Download CSV</button>
+      </div>
+    </>
+  );
+}
+
+// Everyone who agreed to be emailed, all at once (it's a short list), with what they get and since
+// when. The CSV has each one's unsubscribe link: put it in their email, with List-Unsubscribe headers.
+function SubscribersView() {
+  const [subscribers, setSubscribers] = useState<Subscriber[]>();
+  const [problem, setProblem] = useState<string>();
+
+  useEffect(() => {
+    listSubscribers().then(setSubscribers, (err: unknown) => setProblem(err instanceof Error ? err.message : String(err)));
+  }, []);
+
+  const deals = subscribers?.filter(s => s.deals).length ?? 0;
+  return (
+    <>
+      <p className="share-note">
+        {subscribers
+          ? `${subscribers.length} ${subscribers.length === 1 ? "person gets" : "people get"} emails, ${deals} with deals on parts. Banned accounts are left out.`
+          : problem ? "" : "Loading..."}
+      </p>
+      <p className="share-note account-small">
+        Send through an email service, never to anyone not on this list, and only what they agreed to (news, or deals too).
+        Put each one's unsubscribe link in their email, and download the list again before each send: people unsubscribe.
+      </p>
+      {problem && <p className="share-note is-warning">{problem}</p>}
+      <div className="users-table-wrap">
+        <table className="users-table">
+          <thead>
+            <tr><th>Email</th><th>Name</th><th>Gets</th><th>Since</th><th>Wording</th></tr>
+          </thead>
+          <tbody>
+            {subscribers?.map(subscriber => (
+              <tr key={subscriber.sub}>
+                <td>{subscriber.email}</td>
+                <td>{subscriber.name ?? ""}</td>
+                <td>{emailsOf(subscriber)}</td>
+                <td>{day(subscriber.at)}</td>
+                <td>{subscriber.wording}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="account-actions">
+        <button className="btn" disabled={!subscribers?.length} title="Every subscriber, with their unsubscribe links, as a spreadsheet"
+          onClick={() => subscribers && download(subscribersCsv(subscribers), "perfboard-subscribers.csv")}>Download CSV</button>
       </div>
     </>
   );

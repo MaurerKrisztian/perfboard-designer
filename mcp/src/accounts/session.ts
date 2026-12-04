@@ -17,13 +17,13 @@ export interface Session {
   exp: number;
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
+export function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-const hmacKey = (secret: string) => crypto.subtle.importKey(
+export const hmacKey = (secret: string) => crypto.subtle.importKey(
   "raw", new TextEncoder().encode(secret), {name: "HMAC", hash: "SHA-256"}, false, ["sign", "verify"],
 );
 

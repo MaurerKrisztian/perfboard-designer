@@ -32,6 +32,9 @@ export type UsageEvent =
   | {name: "share"; method: "full_link" | "page_link" | "short_link" | "live_link"}
   // Signed in with Google (src/features/account/).
   | {name: "sign_in"}
+  // Answered whether to get emails (news and deals): from the question after signing in, or the
+  // Account dialog's box.
+  | {name: "email_consent"; email_choice: "yes" | "no"; asked_in: "prompt" | "account"}
   // The project's description changed. Says only that it did, never what it says.
   | {name: "edit_description"}
   // A share link opened in the editor, by the kind of link: z= / json= (the board in the link),

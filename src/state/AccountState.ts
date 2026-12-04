@@ -8,6 +8,9 @@ export interface AccountUser {
   picture?: string;
   // May see the users list and ban (the Worker's ADMIN_EMAILS).
   admin?: boolean;
+  // Whether they agreed to be emailed news (features, tips, articles) and deals on parts, and when:
+  // absent until they've answered (src/features/account/email-consent.ts).
+  emails?: {news: boolean; deals: boolean; at: number};
 }
 
 // "checking": signed in last time, and the account is being asked whether that still holds.

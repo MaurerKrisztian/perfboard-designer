@@ -6,6 +6,7 @@ import {AccountHolder, AccountProjectMeta, refusalOf, userIndex} from "./account
 import {verifyGoogleIdToken} from "./google-id-token";
 import {makeSessionToken, readSessionToken, Session, sessionCookie, sessionCookieFrom} from "./session";
 import type {UserIndex} from "./user-index";
+import {EmailConsent, unsubscribePage, unsubscribeSub, unsubscribeToken, unsubscribeUrl, WORDING} from "./email-consent";
 import {liveLink, LiveLinkEnv} from "./live-links";
 import {StoredProjectIndex, storedProjectIndex} from "../project-index";
 
@@ -13,7 +14,8 @@ import {StoredProjectIndex, storedProjectIndex} from "../project-index";
 // with Google, and the editor keeps their projects in their account as well as in the browser.
 //   POST   /account/sign-in              {credential}: Google's ID token → a session cookie
 //   POST   /account/sign-out             {everywhere?}: clears the cookie (and every device's session)
-//   GET    /account                      who's signed in
+//   GET    /account                      who's signed in, with their email choice
+//   PUT    /account/emails               {news, deals, wording, source}: their email choice
 //   DELETE /account                      deletes the account and its projects
 //   GET    /account/projects             the account's projects (no files)
 //   GET    /account/projects/<id>        one, with its file
@@ -21,11 +23,13 @@ import {StoredProjectIndex, storedProjectIndex} from "../project-index";
 //   DELETE /account/projects/<id>
 //   POST   /account/projects/<id>/share  {shared}: shares it (a live link) or makes it private
 //   GET    /live/<key>.json|.svg|.png    a shared project, for anyone with its live link
-//   GET    /admin/users?q=&offset=        the users list, for ADMIN_EMAILS
+//   GET    /admin/users?q=&offset=&subscribed=1  the users list, for ADMIN_EMAILS
+//   GET    /admin/subscribers             everyone who gets emails, with their unsubscribe links
 //   GET    /admin/stats                   counts and their timeline: users, projects, short links
 //   POST   /admin/users/<sub>            {banned}: bans or lets back in
+//   GET    /unsubscribe?u=&t=            an email's unsubscribe page (POST changes it; one-click too)
 // Only pages at ACCOUNT_ORIGINS may call /account and /admin (with the cookie); anyone may read a
-// live link. Turned off unless GOOGLE_CLIENT_ID and SESSION_SECRET are set.
+// live link or open an unsubscribe link. Turned off unless GOOGLE_CLIENT_ID and SESSION_SECRET are set.
 
 export interface AccountEnv extends LiveLinkEnv {
   ACCOUNTS: DurableObjectNamespace<AccountHolder>;
@@ -51,6 +55,7 @@ const LIVE_PATH = /^\/live\/([a-z0-9]+)\.(json|svg|png)$/;
 export const isAccountPath = (pathname: string) =>
   pathname === "/account" || pathname.startsWith("/account/") || pathname.startsWith("/admin/");
 export const isLivePath = (pathname: string) => pathname.startsWith("/live/");
+export const isUnsubscribePath = (pathname: string) => pathname === "/unsubscribe";
 
 const accountsOn = (env: AccountEnv) => !!env.GOOGLE_CLIENT_ID?.trim() && (env.SESSION_SECRET?.length ?? 0) >= 32;
 const listOf = (value: string | undefined) => (value ?? "").split(",").map(item => item.trim().toLowerCase()).filter(Boolean);
@@ -153,6 +158,17 @@ async function route(request: Request, env: AccountEnv, base: string): Promise<R
     }
   }
 
+  if (pathname === "/account/emails" && method === "PUT") {
+    const body = await readBody(request, 1000);
+    if (body instanceof Response) return body;
+    const {news, deals, wording, source} = body;
+    if (typeof news !== "boolean" || typeof deals !== "boolean" || typeof wording !== "string" || !WORDING.test(wording)
+      || (source !== "account" && source !== "prompt")) {
+      return failure(400, "Send {news, deals, wording, source}.");
+    }
+    return json(200, {emails: await holder.setEmails(session.iat, {news, deals, wording, source})});
+  }
+
   if (pathname === "/account/projects" && method === "GET") {
     return json(200, {projects: (await holder.list(session.iat)).map(withLive(base))});
   }
@@ -186,7 +202,15 @@ async function route(request: Request, env: AccountEnv, base: string): Promise<R
     await holder.profile(session.iat);
     const offset = Math.max(0, Math.floor(Number(searchParams.get("offset")) || 0));
     const query = (searchParams.get("q") ?? "").trim().slice(0, 200);
-    return json(200, await userIndex(env).list({query, offset, limit: 100}));
+    return json(200, await userIndex(env).list({query, subscribed: searchParams.get("subscribed") === "1", offset, limit: 100}));
+  }
+  if (pathname === "/admin/subscribers" && method === "GET") {
+    if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can see this.");
+    await holder.profile(session.iat);
+    const subscribers = await userIndex(env).subscribers();
+    const withLinks = await Promise.all(subscribers.map(async subscriber =>
+      ({...subscriber, unsubscribe: unsubscribeUrl(base, subscriber.sub, await unsubscribeToken(secret, subscriber.sub))})));
+    return json(200, {subscribers: withLinks});
   }
   if (pathname === "/admin/stats" && method === "GET") {
     if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can see this.");
@@ -211,11 +235,36 @@ async function route(request: Request, env: AccountEnv, base: string): Promise<R
   return failure(404, "There's nothing here.");
 }
 
-function publicUser(env: AccountEnv, email: string, profile: {name?: string; picture?: string}) {
+function publicUser(env: AccountEnv, email: string, profile: {name?: string; picture?: string; emails?: EmailConsent}) {
+  const emails = profile.emails && {news: profile.emails.news, deals: profile.emails.deals, at: profile.emails.at};
   return {
     email, ...(profile.name ? {name: profile.name} : {}), ...(profile.picture ? {picture: profile.picture} : {}),
     ...(listOf(env.ADMIN_EMAILS).includes(email) ? {admin: true} : {}),
+    ...(emails ? {emails} : {}),
   };
+}
+
+// /unsubscribe?u=<sub>&t=<token>, the link in every email (docs/accounts.md). A GET shows the page
+// and changes nothing; a POST from its buttons stops the deals or everything, and a POST of
+// `List-Unsubscribe=One-Click` (RFC 8058, what mail apps' own Unsubscribe sends) stops everything.
+export async function handleUnsubscribeRequest(request: Request, env: AccountEnv): Promise<Response> {
+  const editorUrl = `${allowedOrigins(env)[0] ?? DEFAULT_ORIGINS}/app/`;
+  if (!accountsOn(env)) return unsubscribePage("gone", "", editorUrl);
+  const url = new URL(request.url);
+  const sub = await unsubscribeSub(env.SESSION_SECRET!, url);
+  if (!sub) return unsubscribePage("bad-link", "", editorUrl);
+  const action = `?${url.searchParams.toString()}`;
+  if (request.method === "GET" || request.method === "HEAD") {
+    const held = await account(env, sub).unsubscribe(undefined);
+    return unsubscribePage(held === "gone" ? "gone" : held, action, editorUrl);
+  }
+  if (request.method !== "POST") return failure(405, "GET or POST an unsubscribe link.");
+  const form = new URLSearchParams((await request.text()).slice(0, 1000));
+  const oneClick = form.get("List-Unsubscribe") === "One-Click";
+  const what = !oneClick && form.get("action") === "deals" ? "deals" : "all";
+  const held = await account(env, sub).unsubscribe(what);
+  if (oneClick) return new Response("Unsubscribed.\n", {headers: {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}});
+  return unsubscribePage(held === "gone" ? "gone" : held, action, editorUrl, what);
 }
 
 async function putProject(request: Request, holder: AccountHolder, session: Session, id: string, base: string): Promise<Response> {

@@ -770,7 +770,16 @@ be shared by a live link:
   live link (`LiveLink`), the project cards' "in account" mark and Keep in account, and, for the
   maintainers (`ADMIN_EMAILS`), `UsersDialog.tsx`: an Overview (`SiteStats.tsx`: totals, sign-ups
   per week, users and projects day by day, short links per week, from `/admin/stats`, which
-  `UserIndex` keeps a row of totals per day for) and the users list, bans and CSV.
+  `UserIndex` keeps a row of totals per day for), the users list, bans and CSV, and Subscribers.
+- **Emails**: whether someone agreed to be emailed news (features, tips, articles) and deals on
+  parts. One box, never ticked for them, its wording in `email-consent.ts` (`EMAIL_CONSENT`, with a
+  `version` the account keeps as proof of what they saw: change the two together, and the privacy
+  policy). The Account dialog shows it (`EmailChoice`), and `account.ts` asks once after signing
+  in, or at startup for an account never asked. Either answer is kept. On the Worker,
+  `email-consent.ts` keeps the record (in the `AccountHolder`, with a log of changes, copied to
+  the `UserIndex`), signs each account's unsubscribe link and serves `/unsubscribe`, which can stop
+  the deals alone. The maintainers' Subscribers view (`/admin/subscribers`) lists who agreed, as a
+  CSV with each one's unsubscribe link, for an email service to send to.
 - A live link is a `live=<key>` share link (`share-link.ts`, documented in
   `docs/share-links.md`). The editor and the `view/` page fetch it from the storage's
   `/live/<key>.json` without asking, as they do `p=` links (`fetchLiveProject()`), and the MCP
@@ -1228,7 +1237,7 @@ dependency is listed in one place.
 | `project-handles.ts` | projects kept under a `projectId` (memory on stdio, a Durable Object each on the Worker) |
 | `stored-projects.ts` | stored projects: a frozen copy under a short id from a name, a hash added when it's taken; `ProjectStorage` is a Durable Object each on the Worker (`StoredProjectHolder`, deleted after a year unopened), the hosted server's HTTP API on stdio |
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
-| `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `account-requests.ts` the `/account`, `/admin` and `/live/` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
+| `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban, email choice), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `email-consent.ts` the email choice, unsubscribe links and page, `account-requests.ts` the `/account`, `/admin`, `/live/` and `/unsubscribe` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
 | `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op |
 | `validate.ts`, `expected-nets.ts` | checks, one function per check; `expectNets` |
 | `render-board.ts`, `nets-report.ts` | text drawing of a board; nets as agents name pins |
