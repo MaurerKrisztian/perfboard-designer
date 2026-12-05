@@ -1,0 +1,977 @@
+/* Build mode (src/ui/build/): the Build panel in the right sidebar and its bar over the board. The
+   panel is the Nets panel's sibling, a list rather than cards: a row per step, the one showing open,
+   a line per thing to put on the board with a tick of its own. Done is copper, as everything picked
+   or primary is; what's still to do on the board is marked in the board's selection blue
+   (--build-mark), and its lines here carry a dot of it. Colours are style.css's tokens. */
+
+.build-panel,
+.build-bar {
+  --build-mark: #38bdf8;
+  --build-mark-wash: rgba(56, 189, 248, 0.12);
+}
+
+.build-panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding-bottom: 0.75rem;
+}
+
+.build-title {
+  padding-bottom: 0.45rem;
+}
+
+.build-title-icon {
+  color: var(--copper-hi);
+}
+
+.build-title-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The ring round the share done. */
+.build-ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.build-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.build-ring-track,
+.build-ring-fill {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.build-ring-track {
+  stroke: var(--line-strong);
+}
+
+.build-ring-fill {
+  stroke: var(--copper);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s ease;
+}
+
+.build-ring.is-full .build-ring-fill {
+  stroke: var(--copper-hi);
+}
+
+.build-ring-text {
+  color: var(--silk-dim);
+  font-size: 0.62rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-tools {
+  display: flex;
+  gap: 4px;
+  padding: 0 0.75rem 0.6rem;
+}
+
+.build-tools button {
+  flex: 1;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.35rem 0.4rem;
+  background: none;
+  border-color: var(--line);
+  color: var(--silk-dim);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.build-tools button:hover:not(:disabled) {
+  background: var(--ink-2);
+  color: var(--silk);
+}
+
+.build-tools button.is-on {
+  border-color: var(--copper-line);
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+}
+
+.build-tools .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* A segment per step, filled as it's done; the one showing outlined. */
+.build-strip {
+  display: flex;
+  gap: 3px;
+  padding: 0 1rem 0.7rem;
+}
+
+.build-strip-step {
+  position: relative;
+  flex: 1;
+  min-width: 4px;
+  height: 7px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--ink-3);
+  border: none;
+  border-radius: 999px;
+}
+
+.build-strip-step:hover {
+  background: var(--line-strong);
+  border: none;
+}
+
+.build-strip-step > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--copper);
+  border-radius: inherit;
+  transition: width 0.35s ease;
+}
+
+.build-strip-step.is-done > span {
+  background: var(--copper-hi);
+}
+
+.build-strip-step.is-current {
+  box-shadow: 0 0 0 1.5px var(--silk-dim);
+}
+
+/* In the bar over the board: a hairline along its top edge. */
+.build-strip.is-compact {
+  position: absolute;
+  inset: -1px 14px auto;
+  gap: 2px;
+  padding: 0;
+  pointer-events: none;
+}
+
+.build-strip.is-compact .build-strip-step {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.build-strip.is-compact .build-strip-step.is-current {
+  box-shadow: none;
+  background: rgba(56, 189, 248, 0.45);
+}
+
+.build-empty {
+  margin: 0;
+  padding: 0.25rem 1rem 0.75rem;
+  color: var(--silk-faint);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* The board built: a word of it at the top. */
+.build-done {
+  display: flex;
+  gap: 0.7rem;
+  margin: 0 0.75rem 0.7rem;
+  padding: 0.7rem 0.75rem;
+  background: var(--copper-wash);
+  border: 1px solid var(--copper-line);
+  border-radius: var(--radius-m);
+  animation: build-pop 0.35s ease-out;
+}
+
+.build-done-badge {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--copper);
+  color: var(--copper-ink);
+}
+
+.build-done strong {
+  color: var(--copper-hi);
+  font-size: 0.92rem;
+}
+
+.build-done p {
+  margin: 0.2rem 0 0.35rem;
+  color: var(--silk-dim);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.build-done a,
+.build-item-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--copper-hi);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.build-done a:hover,
+.build-item-link:hover {
+  text-decoration: underline;
+}
+
+.build-done a .icon,
+.build-item-link .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* The steps */
+.build-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0 0.5rem;
+  list-style: none;
+}
+
+.build-step {
+  border-radius: var(--radius-m);
+}
+
+.build-step.is-current {
+  background: var(--ink-2);
+  box-shadow: inset 2px 0 0 var(--copper);
+}
+
+.build-step-head {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  background: none;
+  border: none;
+  border-radius: var(--radius-m);
+  color: var(--silk-dim);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.build-step-head:hover {
+  background: var(--ink-2);
+  border: none;
+  color: var(--silk);
+}
+
+.build-step.is-current .build-step-head {
+  color: var(--silk);
+  font-weight: 600;
+}
+
+.build-step.is-current .build-step-head:hover {
+  background: none;
+}
+
+.build-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--ink-1);
+  color: var(--silk-dim);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-step-num .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.build-step.is-current .build-step-num {
+  border-color: var(--copper);
+  background: var(--copper);
+  color: var(--copper-ink);
+}
+
+.build-step.is-done .build-step-num {
+  border-color: var(--copper-line);
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+}
+
+.build-step.is-done:not(.is-current) .build-step-title {
+  color: var(--silk-faint);
+}
+
+.build-step-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.build-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--silk-faint);
+  font-size: 0.66rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.build-step-count {
+  color: var(--silk-faint);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-step-body {
+  padding: 0 0.55rem 0.6rem 0.65rem;
+  animation: build-open 0.18s ease-out;
+}
+
+.build-step-note {
+  margin: 0 0 0.5rem;
+  padding-left: 1.85rem;
+  color: var(--silk-dim);
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+
+/* A line per thing to do, ticked with its box. */
+.build-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 0.55rem;
+  padding: 0;
+  list-style: none;
+}
+
+.build-item > button {
+  display: grid;
+  grid-template-columns: 18px 26px minmax(0, 1fr);
+  justify-content: stretch;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.35rem 0.4rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--silk);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.build-item > button:hover {
+  background: var(--ink-3);
+  border-color: transparent;
+}
+
+/* What a click on the board would tick: its line too. */
+.build-item.is-hovered > button,
+.build-edit-item.is-hovered {
+  background: var(--build-mark-wash);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.build-check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--silk-faint);
+  border-radius: 5px;
+  color: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+/* Still to do: the board's mark. */
+.build-item:not(.is-done) .build-check::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--build-mark);
+  box-shadow: 0 0 0 2px var(--ink-2);
+}
+
+.build-check .icon {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+
+.build-item.is-done .build-check {
+  border-color: var(--copper);
+  background: var(--copper);
+  color: var(--copper-ink);
+  animation: build-tick 0.25s ease-out;
+}
+
+.build-item-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 20px;
+  color: var(--silk-faint);
+}
+
+.build-item-icon img {
+  max-width: 26px;
+  max-height: 20px;
+  object-fit: contain;
+}
+
+.build-item-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.build-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.build-item-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.build-item-line strong {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-item-what {
+  overflow: hidden;
+  color: var(--silk-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.build-item-where {
+  color: var(--silk-faint);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+/* How to manage a hole it shares with something else: worth reading before soldering. */
+.build-item-tip {
+  margin-top: 0.15rem;
+  padding-left: 0.45rem;
+  border-left: 2px solid var(--copper-line);
+  color: var(--copper-hi);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.build-item.is-done .build-item-tip {
+  color: var(--silk-faint);
+  border-left-color: var(--line-strong);
+}
+
+.build-item.is-done .build-item-line strong,
+.build-item.is-done .build-item-what {
+  color: var(--silk-faint);
+}
+
+.build-item-link {
+  margin: 0 0 0.2rem 3.6rem;
+}
+
+.build-step-done {
+  width: calc(100% - 1.85rem);
+  margin-left: 1.85rem;
+  background: var(--copper);
+  border-color: var(--copper);
+  color: var(--copper-ink);
+  font-weight: 600;
+}
+
+.build-step-done:hover {
+  background: var(--copper-hi);
+  border-color: var(--copper-hi);
+}
+
+.build-foot {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 0.75rem;
+}
+
+.build-foot button {
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  background: none;
+  border-color: transparent;
+  color: var(--silk-faint);
+  font-size: 0.78rem;
+}
+
+.build-foot button:hover {
+  background: var(--ink-2);
+  border-color: transparent;
+  color: var(--silk);
+}
+
+.build-foot .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Edit order */
+.build-edit-done {
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  background: var(--copper);
+  border-color: var(--copper);
+  color: var(--copper-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.build-edit-done:hover {
+  background: var(--copper-hi);
+  border-color: var(--copper-hi);
+}
+
+.build-help {
+  margin: 0 0 0.6rem;
+  padding: 0 1rem;
+  color: var(--silk-faint);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.build-edit-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0.5rem;
+  list-style: none;
+}
+
+.build-edit-step {
+  padding: 0.4rem 0.4rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.build-edit-step.is-current {
+  border-color: var(--copper-line);
+  background: var(--ink-2);
+}
+
+.build-edit-steps.is-dragging .build-edit-step {
+  border-style: dashed;
+}
+
+.build-edit-step.is-over {
+  border-color: var(--build-mark);
+  background: var(--build-mark-wash);
+}
+
+.build-edit-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.build-edit-head .build-step-num {
+  cursor: pointer;
+}
+
+.build-edit-head .build-step-num:hover {
+  border-color: var(--copper-line);
+  color: var(--silk);
+}
+
+.build-edit-step.is-current .build-step-num {
+  border-color: var(--build-mark);
+  background: var(--build-mark);
+  color: #06121b;
+}
+
+.build-edit-title,
+.build-edit-note {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--silk);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.build-edit-title:hover,
+.build-edit-note:hover {
+  border-color: var(--line-strong);
+}
+
+.build-edit-title:focus,
+.build-edit-note:focus {
+  border-color: var(--copper-line);
+  background: var(--ink-1);
+  outline: none;
+}
+
+.build-edit-title::placeholder {
+  color: var(--silk-dim);
+}
+
+.build-edit-note {
+  display: block;
+  width: calc(100% - 26px);
+  margin: 0.3rem 0 0.2rem 26px;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.build-edit-note::placeholder {
+  color: var(--silk-faint);
+}
+
+.build-icon-btn {
+  padding: 0.25rem;
+  background: none;
+  border-color: transparent;
+  color: var(--silk-faint);
+}
+
+.build-icon-btn:hover:not(:disabled) {
+  background: var(--ink-3);
+  border-color: transparent;
+  color: var(--silk);
+}
+
+.build-icon-btn.is-danger:hover:not(:disabled) {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+.build-icon-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.build-edit-items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-edit-item {
+  display: grid;
+  grid-template-columns: 14px 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.3rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  font-size: 0.78rem;
+  cursor: grab;
+}
+
+.build-edit-item:hover {
+  background: var(--ink-3);
+}
+
+.build-edit-item:active {
+  cursor: grabbing;
+}
+
+.build-grip {
+  color: var(--silk-faint);
+}
+
+.build-grip .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* The step an item is in, a tag with the step menu laid invisibly over it. */
+.build-move {
+  position: relative;
+  display: inline-flex;
+}
+
+.build-move > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0.1rem 0.25rem 0.1rem 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--silk-dim);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-move .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.build-move select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.build-move:hover > span,
+.build-move:focus-within > span {
+  border-color: var(--copper-line);
+  color: var(--copper-hi);
+}
+
+.build-edit-empty {
+  margin: 0.25rem 0 0.1rem 26px;
+  color: var(--silk-faint);
+  font-size: 0.76rem;
+  font-style: italic;
+}
+
+.build-edit-step.is-current .build-edit-empty {
+  color: var(--build-mark);
+  font-style: normal;
+}
+
+.build-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0.6rem 0.5rem 0;
+}
+
+.build-edit-actions button {
+  flex: 1;
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.build-edit-actions .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* The bar over the board (the selection bar's look). Placed from the board's middle, it'd only get
+   the half of the stage right of that: as wide as it needs, up to the stage's width. */
+.build-bar {
+  width: max-content;
+  gap: 2px;
+  padding-top: 6px;
+}
+
+.build-bar button {
+  white-space: nowrap;
+}
+
+.build-bar-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+  max-width: 22rem;
+  padding: 0 0.6rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.build-bar-step {
+  color: var(--silk-faint);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+}
+
+.build-bar-title {
+  overflow: hidden;
+  color: var(--silk);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.build-bar-count,
+.build-bar-hint {
+  color: var(--silk-dim);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-bar.is-built .build-bar-title {
+  color: var(--copper-hi);
+}
+
+/* A step just done, for a moment. */
+.build-flash {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--copper-hi);
+  font-weight: 700;
+  animation: build-pop 0.35s ease-out;
+}
+
+.build-flash .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@keyframes build-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  70% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes build-tick {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+
+@keyframes build-open {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-done,
+  .build-flash,
+  .build-item.is-done .build-check,
+  .build-step-body {
+    animation: none;
+  }
+}
+
+/* The bar's progress strip: hairlines, not the bar's buttons (which a phone makes tall and wide). */
+.build-bar .build-strip-step {
+  min-width: 0;
+  padding: 0;
+  flex-direction: row;
+  gap: 0;
+}
+
+/* Build mode's switch in the phone's More sheet (BuildModeSheetButton). */
+.build-sheet-btn {
+  display: none;
+}
+
+/* A phone: the bar sits over the bottom toolbar, its label short; the board toolbar has no room for
+   Build, which is in the More sheet instead. */
+@media (max-width: 768px), (pointer: coarse) and (max-width: 1024px), (pointer: coarse) and (max-height: 500px) {
+  #buildModeBtn {
+    display: none;
+  }
+
+  .build-sheet-btn {
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    width: calc(100% - 1rem);
+    margin: 0 0.5rem 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border-color: var(--copper-line);
+    background: var(--copper-wash);
+    text-align: left;
+  }
+
+  .build-sheet-btn .tool-icon {
+    width: 22px;
+    height: 22px;
+    color: var(--copper-hi);
+  }
+
+  .build-sheet-btn strong {
+    display: block;
+    color: var(--silk);
+    font-size: 0.92rem;
+  }
+
+  .build-sheet-btn small {
+    display: block;
+    color: var(--silk-dim);
+    font-size: 0.78rem;
+    font-weight: 400;
+  }
+
+  #controls[data-view="add"] .build-sheet-btn {
+    display: none;
+  }
+
+  .build-bar .build-bar-label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    max-width: 11rem;
+    padding: 0 0.4rem;
+    border-right: none;
+  }
+
+  .build-bar .build-bar-hint {
+    display: none;
+  }
+
+  .build-bar button {
+    min-width: 44px;
+  }
+
+  .build-item > button {
+    padding: 0.5rem 0.4rem;
+  }
+}

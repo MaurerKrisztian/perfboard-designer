@@ -20,6 +20,8 @@ import {ViewState} from "../../state/ViewState";
 import {toggleBoard3d} from "../../features/board-3d/board-3d";
 import {showBoardView} from "../../features/board-style";
 import {useEditor} from "../hooks/use-editor";
+import {toggleBuildMode} from "../../features/build-mode";
+import {BuildState} from "../../state/BuildState";
 
 // Picks a project file and opens it as a new project, named after the file.
 export async function importProjectFromFile() {
@@ -130,6 +132,11 @@ function Board3dMenuItem() {
   return <MenuCheckbox id="toggleBoard3dBtn" checked={board3d} onClick={toggleBoard3d}>3D Board</MenuCheckbox>;
 }
 
+function BuildModeMenuItem() {
+  const building = useEditor(() => BuildState.on);
+  return <MenuCheckbox id="toggleBuildModeBtn" checked={building} onClick={toggleBuildMode}>Build Mode</MenuCheckbox>;
+}
+
 function ViewMenu({control}: {control: MenuControl}) {
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
   return (
@@ -137,6 +144,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <MenuItem id="toggleFullscreenBtn" onClick={toggleFocusMode}>{focusMode ? "Exit Fullscreen" : "Fullscreen"}</MenuItem>
       <Board3dMenuItem/>
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
+      <BuildModeMenuItem/>
       <MenuDivider/>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Tools Sidebar</MenuCheckbox>
       <MenuCheckbox id="toggleShortcutsBtn" checked={sidebars.nets} onClick={() => toggleSidebar("nets")}>Nets &amp; Shortcuts</MenuCheckbox>

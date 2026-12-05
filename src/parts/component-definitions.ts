@@ -4,6 +4,7 @@ export type ComponentUnit = "Ω" | "F" | "H";
 
 import {CategoryId} from "./catalog-categories";
 import {TwoTerminalSymbol} from "./part-symbols";
+import type {BuildStage} from "./build-stages";
 
 export interface ComponentDefinition {
   id: string;
@@ -39,6 +40,9 @@ export interface ComponentDefinition {
   can?: CanSize;
   // Its schematic symbol, drawn between its leads in the circuit view (part-symbols.ts).
   symbol?: TwoTerminalSymbol;
+  // When it goes in as the board is built, where that isn't its category's (build-stages.ts): an
+  // LED stands taller than the diodes it's listed with.
+  buildStage?: BuildStage;
 }
 
 export interface CanSize {
@@ -93,6 +97,7 @@ const electrolyticCapacitor = ({id, can}: typeof ELECTROLYTIC_CANS[number]): Com
   keywords: ["cap", "polarized", "elco", "radial", "can", `${can.diameter}mm`, `${can.diameter}x${can.height}`],
   iconFile: "electrolytic-capacitor.svg", fallbackLabel: "C+", unit: "F",
   bodySize: canBodySize(can.diameter), artworkHalfThickness: 44, leadLabels: ["-", "+"], can, symbol: "polarized-capacitor",
+  buildStage: "medium",
 });
 
 // Relative to the editor page (app/index.html), which sits one level below the site root
@@ -115,8 +120,8 @@ export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [
   {id: "ceramic-capacitor", refPrefix: "C", category: "passives.capacitors", name: "Ceramic Capacitor", keywords: ["cap", "mlcc", "disc"], fallbackLabel: "C", unit: "F", bodySize: realWidthBody(CERAMIC_DISC.diameter, 0.92), bodyAcrossSize: realWidthBody(CERAMIC_DISC.thickness, 0.75), artworkHalfThickness: 38, symbol: "capacitor"},
   ...ELECTROLYTIC_CANS.map(electrolyticCapacitor),
   {id: "inductor", refPrefix: "L", category: "passives", name: "Inductor", keywords: ["coil", "choke"], fallbackLabel: "L", unit: "H", artworkHalfThickness: 17, symbol: "inductor"},
-  {id: "led", refPrefix: "D", category: "semiconductors.diodes", name: "LED", keywords: ["light", "light emitting diode", "5mm"], fallbackLabel: "LED", bodySize: ledBodySize(5), led: true, leadLabels: ["K", "A"], symbol: "led"},
-  {id: "led-3mm", refPrefix: "D", category: "semiconductors.diodes", name: "LED (3 mm)", keywords: ["light", "light emitting diode", "3mm", "t-1", "indicator"], fallbackLabel: "LED", iconFile: "led.svg", bodySize: ledBodySize(3), led: true, leadLabels: ["K", "A"], symbol: "led"},
+  {id: "led", refPrefix: "D", category: "semiconductors.diodes", name: "LED", keywords: ["light", "light emitting diode", "5mm"], fallbackLabel: "LED", bodySize: ledBodySize(5), led: true, leadLabels: ["K", "A"], symbol: "led", buildStage: "medium"},
+  {id: "led-3mm", refPrefix: "D", category: "semiconductors.diodes", name: "LED (3 mm)", keywords: ["light", "light emitting diode", "3mm", "t-1", "indicator"], fallbackLabel: "LED", iconFile: "led.svg", bodySize: ledBodySize(3), led: true, leadLabels: ["K", "A"], symbol: "led", buildStage: "medium"},
   {id: "diode", refPrefix: "D", category: "semiconductors.diodes", name: "Diode", keywords: ["rectifier", "1n4148", "1n4007"], fallbackLabel: "D", artworkHalfThickness: 18, leadLabels: ["A", "K"], symbol: "diode"},
 ];
 

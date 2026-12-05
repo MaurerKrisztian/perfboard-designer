@@ -6,6 +6,8 @@
 //   project-sync:<id>   for a project kept in an account too (account/account-sync.ts): which
 //                       account, the revision it last had from there, and whether it's changed since
 //   project-deleted:<id> a project of an account deleted here, until the account hears of it
+//   project-build:<id>  build mode's progress on it (build-mode.ts): whether it's on, the step
+//                       showing and what's been ticked off (only once it's been built a bit)
 // "current-project" holds the id of the project open last, to reopen on the next visit.
 // Storage only, no editor state. Writes throw when storage is turned off or full.
 
@@ -23,6 +25,7 @@ const META_PREFIX = "project-meta:";
 const LINKS_PREFIX = "project-links:";
 const SYNC_PREFIX = "project-sync:";
 const DELETED_PREFIX = "project-deleted:";
+const BUILD_PREFIX = "project-build:";
 const LAST_OPEN_KEY = "current-project";
 // Where the one board was kept before there were projects.
 const LEGACY_SAVE_KEY = "save";
@@ -117,6 +120,7 @@ export function deleteStoredProject(id: string, forAccount = true) {
   localStorage.removeItem(DATA_PREFIX + id);
   localStorage.removeItem(LINKS_PREFIX + id);
   localStorage.removeItem(SYNC_PREFIX + id);
+  localStorage.removeItem(BUILD_PREFIX + id);
   if (sync && forAccount && sync.revision > 0) {
     try {
       localStorage.setItem(DELETED_PREFIX + id, JSON.stringify({account: sync.account}));
@@ -255,4 +259,36 @@ export function migrateLegacySave(name: string) {
   const project = createStoredProject(unusedProjectName(name), legacy);
   setLastOpenProjectId(project.id);
   localStorage.removeItem(LEGACY_SAVE_KEY);
+}
+
+// How far building a project has got (build-mode.ts). Kept beside the project rather than in its
+// file, as it's this browser's own: a share link or a saved file shouldn't pass on someone's ticks.
+export interface BuildProgress {
+  on: boolean;
+  step: number;
+  // What's ticked off, by buildTickKey().
+  done: string[];
+  showNext?: boolean;
+}
+
+export function readBuildProgress(id: string): BuildProgress | undefined {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(BUILD_PREFIX + id) ?? "null");
+    if (!raw || typeof raw !== "object") return undefined;
+    const {on, step, done, showNext} = raw as Partial<BuildProgress>;
+    return {
+      on: on === true,
+      step: typeof step === "number" && Number.isInteger(step) && step >= 0 ? step : 0,
+      done: Array.isArray(done) ? done.filter((key): key is string => typeof key === "string") : [],
+      showNext: showNext === true,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+// Nothing ticked and build mode off: nothing worth keeping.
+export function writeBuildProgress(id: string, progress: BuildProgress) {
+  if (!progress.on && !progress.done.length && !progress.showNext) localStorage.removeItem(BUILD_PREFIX + id);
+  else localStorage.setItem(BUILD_PREFIX + id, JSON.stringify(progress));
 }

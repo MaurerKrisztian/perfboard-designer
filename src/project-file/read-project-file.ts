@@ -13,6 +13,7 @@ import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
 import {readRequirements} from "./requirements";
 import {readDescription} from "./description";
+import {readBuildPlan} from "./build-order";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
 // editor state, so the editor (file and localStorage loads) and the 3D viewer share it.
@@ -269,10 +270,10 @@ function optional<K extends string, V>(key: K, value: V | undefined): {[P in K]?
   return (value === undefined ? {} : {[key]: value}) as {[P in K]?: V};
 }
 
-// Versions 2 to 11: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names. A version 2 board
+// Versions 2 to 12: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11): ReadProjectResult {
+function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12): ReadProjectResult {
   const boardEntry = asEntry(data.board);
   const cols = boardEntry && wholeCount(boardEntry.cols);
   const rows = boardEntry && wholeCount(boardEntry.rows);
@@ -348,9 +349,11 @@ function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
     throw new ProjectFileError(error instanceof Error ? error.message : "Invalid requirements.");
   }
   const description = readDescription(data.description);
+  // Any version may have one: older editors leave it be, and a file without the field is the same.
+  const build = readBuildPlan(data.build, value => r.gridPos(value));
   return r.result(board, {
     pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
-    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}),
+    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
   });
 }
 
@@ -429,7 +432,7 @@ export function readProjectFile(raw: unknown): ReadProjectResult {
   // Version 1 never had a `board`, so a file without a version that has one was written by hand
   // (or by a program) to the current format, and only left the version out.
   if (data.version === undefined) return asEntry(data.board) ? readGridFile(data, PROJECT_FILE_VERSION) : readV1(data);
-  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11) return readGridFile(data, data.version);
+  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12) return readGridFile(data, data.version);
   if (typeof data.version === "number" && data.version > PROJECT_FILE_VERSION) {
     throw new ProjectFileError(
       "This project was saved by a newer version of Perfboard Designer. Reload the page to get the latest version, then open it again."

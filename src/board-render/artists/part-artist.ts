@@ -25,6 +25,8 @@ export interface PartLook {
   symbol?: boolean;
   // The colour of pin `pin`'s net, which a symbol's lead to that pin is drawn in (the circuit view's).
   pinColor?: (pin: number) => string | undefined;
+  // A chip not plugged in yet, as a build guide's step shows it: its empty socket.
+  socket?: boolean;
 }
 
 // Where a part's label (ref and value, "R1 10kΩ") goes. Beside it: the top-left corner of the

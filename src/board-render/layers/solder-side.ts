@@ -4,6 +4,8 @@ import {ProjectFile} from "../../project-file/project-file";
 import {isSolderPath, solderPathHoles} from "../../project-file/wire-path";
 import {Painter} from "../painter/painter";
 import {LABEL_COLOR, LABEL_HALO, PAD_RADIUS, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS} from "../palette";
+import {BoardView} from "../board-view";
+import {buildJoints, buildMarkHoles, drawBuildRest, drawBuildRing, sameBoardItem, waitsForSolder} from "./build-marks";
 
 // What the solder side view marks over the mirrored board (drawBoard does the board itself): a
 // blob of solder on every hole that needs one, a square round pin 1 of every part with more than
@@ -43,16 +45,31 @@ export function firstPins(project: ProjectFile): GridPos[] {
   return firsts;
 }
 
-export function drawSolderJoints(painter: Painter, project: ProjectFile, width: number) {
+// During a build guide's step (`build`), the joints it still has to solder are left bare and ringed.
+export function drawSolderJoints(painter: Painter, project: ProjectFile, width: number, build?: BoardView["build"]) {
   const half = PAD_RADIUS + 5;
   for (const [col, row] of firstPins(project)) {
     painter.rect(mirroredX(col, width) - half, gridToPx(row) - half, half * 2, half * 2, {stroke: {paint: PIN1_COLOR, width: 2.5}}, 2);
   }
-  for (const [col, row] of solderJoints(project)) {
-    const x = mirroredX(col, width), y = gridToPx(row);
+  const joints = build && buildJoints(project, build);
+  for (const at of solderJoints(project)) {
+    if (waitsForSolder(build, joints, at)) continue;
+    const x = mirroredX(at[0], width), y = gridToPx(at[1]);
     painter.circle(x, y, SOLDER_JOINT_RADIUS, {fill: SOLDER_COLOR, stroke: {paint: SOLDER_EDGE, width: 2}});
     painter.circle(x - 2.5, y - 2.5, 3.2, {fill: SOLDER_SHINE});
   }
+  // The joints still to solder and the cuts still to make, ringed; those of the thing pointed at
+  // haloed, the rest faded back.
+  const focus = build?.focus;
+  const focusHoles = focus ? buildMarkHoles(project, focus) : [];
+  const isFocus = (at: GridPos) => focusHoles.some(hole => hole[0] === at[0] && hole[1] === at[1]);
+  drawBuildRest(painter, !!focus, () => {
+    for (const at of joints?.pending ?? []) if (!isFocus(at)) drawBuildRing(painter, mirroredX(at[0], width), gridToPx(at[1]));
+    for (const item of build?.todo ?? []) {
+      if (item.kind === "hole" && !sameBoardItem(item, focus) && !isFocus(item.at)) drawBuildRing(painter, mirroredX(item.at[0], width), gridToPx(item.at[1]));
+    }
+  });
+  for (const [col, row] of focusHoles) drawBuildRing(painter, mirroredX(col, width), gridToPx(row), true);
 }
 
 // Each part's ref at the middle of its pins, so a joint can be told from its neighbours.

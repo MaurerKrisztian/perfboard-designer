@@ -822,3 +822,298 @@
     margin-left: auto;
   }
 }
+
+/* --- Building it step by step (build-guide.ts) --- */
+
+/* Its steps in place of the page's other sections: the one showing open, a line per thing to tick
+   off, done in copper as the editor's build mode does it. */
+.view-build-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.view-build-head .view-section-title {
+  margin-bottom: 0.5rem;
+}
+
+.view-build-head .view-section-title .view-icon {
+  background: var(--copper-soft);
+  color: var(--copper);
+}
+
+.view-build-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-build-bar {
+  width: 120px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.view-build-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--copper);
+  transition: width 0.35s ease;
+}
+
+.view-build-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-build-step {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.view-build-step.is-current {
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-soft);
+}
+
+.view-build-step-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-build-step.is-current .view-build-step-head {
+  color: var(--text);
+}
+
+.view-build-step-head:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+.view-build-num {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-build-num .view-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.view-build-step.is-current .view-build-num {
+  border-color: var(--copper);
+  background: var(--copper);
+  color: #1f1206;
+}
+
+.view-build-step.is-done .view-build-num {
+  border-color: var(--copper);
+  background: var(--copper-soft);
+  color: var(--copper);
+}
+
+.view-build-step-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.view-build-count {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-build-step-body {
+  padding: 0 0.85rem 0.85rem 3.05rem;
+}
+
+.view-build-note {
+  margin: 0 0 0.6rem;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.view-build-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-build-item label {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.view-build-item label:hover {
+  background: var(--surface-hover);
+}
+
+.view-build-item input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--copper);
+  cursor: pointer;
+}
+
+.view-build-item .view-tile .view-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.view-build-item-line strong {
+  margin-right: 0.45rem;
+  color: var(--text);
+}
+
+.view-build-item-line {
+  color: var(--text-muted);
+}
+
+.view-build-item-text small {
+  display: block;
+  color: var(--text-faint);
+  font-size: 0.82rem;
+}
+
+.view-build-item-text small.view-build-tip {
+  margin-top: 0.15rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--copper);
+  color: var(--copper);
+}
+
+.view-build-item.is-done .view-build-item-line,
+.view-build-item.is-done .view-build-item-line strong {
+  color: var(--text-faint);
+}
+
+.view-build-link {
+  display: inline-block;
+  margin: 0.1rem 0 0.3rem 4.3rem;
+  color: var(--copper);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.view-build-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.view-build-nav .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.view-build-nav .button:not(.button-ghost) {
+  background: var(--copper);
+  color: #1f1206;
+}
+
+.view-build-done {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.75rem;
+  margin: 0.4rem 0 0.2rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--copper);
+  border-radius: 12px;
+  background: var(--copper-soft);
+}
+
+.view-build-done > .view-icon {
+  grid-row: span 3;
+  width: 1.8rem;
+  height: 1.8rem;
+  color: var(--copper);
+}
+
+.view-build-done strong {
+  color: var(--copper);
+}
+
+.view-build-done p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.view-build-done .view-build-link {
+  margin: 0.3rem 0 0;
+}
+
+.view-build-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.view-build-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+@media (max-width: 640px) {
+  .view-build-step-body {
+    padding-left: 0.85rem;
+  }
+
+  .view-build-link {
+    margin-left: 0.5rem;
+  }
+}
+
+.view-build-item .view-tile {
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0.22rem;
+  border-radius: 8px;
+}

@@ -86,6 +86,7 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 | `hover()` | The hole under the pointer (`at`) and the readout along the board's foot (`text`). |
 | `tool()` | `"select"`, `"wire"`, `"solder"`, `"eraser"`, `"note"`, `"cut"`, `"required-net"` (picking a required net's pins), `"lead-length"` (Change Length moving a two-lead part's end), or the kind of part being placed. |
 | `view()` | `zoom`, `fit`, `solderSide`, `labels`, `style` (`"realistic"`, or `"circuit"` for the circuit view), `board3d` (the 3D board shows) and, on it, `camera` (`"angled"`, `"top"`, `"front"` or `"bottom"` while it's at a preset view). |
+| `build()` | Build mode: `on`, `editing` (the order being changed), `step` (the one showing, from 0) and `steps`, each with its `title`, `copperSide` and `items` (`key`, `name` such as `"R1"` or `"E8 to F8"`, `done`). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
 | `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole (on the 3D board, the hole on its face toward the camera). |
 | `partToScreen(ref)` | `{x, y}` in page pixels: where to click or tap to hit that part's body (on the 3D board, its model's middle), or `null`. |

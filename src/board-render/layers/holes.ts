@@ -5,6 +5,7 @@ import {BoardLook} from "../board-looks/board-look";
 import {Painter, Point, Stamp} from "../painter/painter";
 import {HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE} from "../palette";
 import {solderJoints} from "./solder-side";
+import {buildJoints, waitsForSolder} from "./build-marks";
 
 // Every hole of the board: holes stamped, solder in each hole that gets some (a pin, a lead or a wire end, so the board shows where to solder), then the rings
 // that mark the selected, hovered or placement-start hole, then the notes written under holes. Holes
@@ -38,8 +39,10 @@ export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLoo
     }
   }
   painter.stamp(look.hole, holes);
+  // During a build guide's step, the holes it's still to solder have none yet.
+  const joints = view.build && buildJoints(project, view.build);
   painter.stamp(SOLDER_FILL, solderJoints(project)
-    .filter(at => !hidden.has(key(at)))
+    .filter(at => !hidden.has(key(at)) && !waitsForSolder(view.build, joints, at))
     .map(([col, row]) => ({x: gridToPx(col), y: gridToPx(row)})));
   drawHoleMarks(painter, project, view);
 }

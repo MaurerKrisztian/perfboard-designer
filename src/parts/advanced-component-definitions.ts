@@ -1,6 +1,7 @@
 import {COMPONENT_ICON_DIR, ComponentUnit, getIconFile} from "./component-definitions";
 import {CategoryId} from "./catalog-categories";
 import {PartSymbol} from "./part-symbols";
+import type {BuildStage} from "./build-stages";
 
 export interface PinOffset {
   dx: number;
@@ -76,6 +77,9 @@ export interface AdvancedComponentDefinition {
   // Its schematic symbol in the circuit view (part-symbols.ts): a two-terminal one between pins 1
   // and 2, or one across three pins in a row. Without one it's a box with its name.
   symbol?: PartSymbol;
+  // When it goes in as the board is built, where that isn't its category's (build-stages.ts): a
+  // header goes in with the sockets, a TO-220 transistor with the regulators.
+  buildStage?: BuildStage;
 }
 
 // Half-extent (grid units) of one perPinIcon tile. At 0.5 a tile is exactly one grid pitch
@@ -260,20 +264,20 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: TRANSISTOR_PIN_LABEL_OFFSET
   },
   {
-    id: "mosfet", refPrefix: "Q", category: "semiconductors.transistors", name: "MOSFET (TO-220)", fallbackLabel: "MOS",
+    id: "mosfet", refPrefix: "Q", category: "semiconductors.transistors", buildStage: "medium", name: "MOSFET (TO-220)", fallbackLabel: "MOS",
     keywords: ["fet", "to-220", "irf"],
     pinOffsets: INLINE_3_PINS,
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
     pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
   },
   {
-    id: "potentiometer", refPrefix: "RV", category: "passives.resistors", name: "Potentiometer", fallbackLabel: "POT", symbol: "potentiometer",
+    id: "potentiometer", refPrefix: "RV", category: "passives.resistors", buildStage: "tall", name: "Potentiometer", fallbackLabel: "POT", symbol: "potentiometer",
     keywords: ["pot", "variable resistor", "trimmer", "knob"],
     pinOffsets: WIDE_INLINE_3_PINS, shadedOffsets: WIDE_INLINE_3_SHADED, bodyOutline: POT_BODY_OUTLINE,
     iconOffset: POT_ICON_CENTER, iconFillsBody: true, unit: "Ω", freeFormValue: true
   },
   {
-    id: "header-pins", refPrefix: "J", category: "connectors", name: "Header Pins", fallbackLabel: "HDR",
+    id: "header-pins", refPrefix: "J", category: "connectors", buildStage: "sockets", name: "Header Pins", fallbackLabel: "HDR",
     keywords: ["header", "pin header", "jumper", "dupont"],
     // Only the 1x1 default lives here - the real lattice is the placed instance's rows/cols.
     pinOffsets: [{dx: 0, dy: 0}],
@@ -324,19 +328,19 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
   },
   {
-    id: "trimmer", refPrefix: "RV", category: "passives.resistors", name: "Trimmer Potentiometer (3296W)", fallbackLabel: "TRIM", symbol: "potentiometer",
+    id: "trimmer", refPrefix: "RV", category: "passives.resistors", buildStage: "medium", name: "Trimmer Potentiometer (3296W)", fallbackLabel: "TRIM", symbol: "potentiometer",
     keywords: ["trimpot", "preset", "multiturn", "variable resistor", "adjustment"],
     pinOffsets: INLINE_3_PINS, pinLabels: ["CCW", "W", "CW"],
     bodyOutline: rectangularOutline(-0.88, -0.95, 2.88, 0.95), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -1.25}, unit: "Ω", freeFormValue: true
   },
   {
-    id: "female-header", refPrefix: "J", category: "connectors", name: "Female Header (2.54 mm)", fallbackLabel: "SOCK",
+    id: "female-header", refPrefix: "J", category: "connectors", buildStage: "sockets", name: "Female Header (2.54 mm)", fallbackLabel: "SOCK",
     keywords: ["socket", "female pins", "receptacle", "dupont", "module"],
     pinOffsets: [{dx: 0, dy: 0}], gridSizable: true, perPinIcon: true
   },
   {
-    id: "jumper-cap", refPrefix: "JP", category: "connectors", name: "Jumper Cap (2.54 mm)", fallbackLabel: "JP",
+    id: "jumper-cap", refPrefix: "JP", category: "connectors", buildStage: "finish", name: "Jumper Cap (2.54 mm)", fallbackLabel: "JP",
     keywords: ["shunt", "bridge", "jumper", "header"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}],
     bodyOutline: rectangularOutline(-0.5, -0.5, 1.5, 0.5), iconFillsBody: true,
@@ -362,14 +366,14 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -0.8}
   },
   {
-    id: "rgb-led-cathode", refPrefix: "D", category: "semiconductors.diodes", name: "RGB LED (Common Cathode, formed 2.54 mm)", fallbackLabel: "RGB−",
+    id: "rgb-led-cathode", refPrefix: "D", category: "semiconductors.diodes", buildStage: "medium", name: "RGB LED (Common Cathode, formed 2.54 mm)", fallbackLabel: "RGB−",
     keywords: ["light", "red green blue", "5mm", "indicator", "cc"],
     iconFile: "rgb-led.svg",
     pinOffsets: RGB_LED_PINS, pinLabels: ["R", "K", "G", "B"],
     bodyOutline: RGB_LED_OUTLINE, iconFillsBody: true, pinLabelOffset: {dx: 0, dy: -1.45}
   },
   {
-    id: "rgb-led-anode", refPrefix: "D", category: "semiconductors.diodes", name: "RGB LED (Common Anode, formed 2.54 mm)", fallbackLabel: "RGB+",
+    id: "rgb-led-anode", refPrefix: "D", category: "semiconductors.diodes", buildStage: "medium", name: "RGB LED (Common Anode, formed 2.54 mm)", fallbackLabel: "RGB+",
     keywords: ["light", "red green blue", "5mm", "indicator", "ca"],
     iconFile: "rgb-led.svg",
     pinOffsets: RGB_LED_PINS, pinLabels: ["R", "A", "G", "B"],
@@ -390,7 +394,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -0.9}, freeFormValue: true
   },
   {
-    id: "ldr", refPrefix: "R", category: "passives.resistors", name: "Photoresistor (PDV-P8103, formed 5.08 mm)", fallbackLabel: "LDR", symbol: "photoresistor",
+    id: "ldr", refPrefix: "R", category: "passives.resistors", buildStage: "small", name: "Photoresistor (PDV-P8103, formed 5.08 mm)", fallbackLabel: "LDR", symbol: "photoresistor",
     keywords: ["ldr", "light dependent resistor", "photocell", "sensor", "cds"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
     bodyOutline: rectangularOutline(-0.004, -1.004, 2.004, 1.004), iconFillsBody: true,
@@ -547,7 +551,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // Aosong DHT22 / AM2302 bare sensor, 15.1 × 7.7 mm footprint, standing 25 mm tall.
-    id: "dht22", refPrefix: "U", category: "sensors", name: "DHT22 Humidity Sensor (AM2302)", fallbackLabel: "DHT22",
+    id: "dht22", refPrefix: "U", category: "sensors", buildStage: "tall", name: "DHT22 Humidity Sensor (AM2302)", fallbackLabel: "DHT22",
     keywords: ["humidity", "temperature", "am2302", "dht", "hygrometer"],
     pinOffsets: inlinePins(4), pinLabels: ["VDD", "DATA", "NC", "GND"],
     bodyOutline: rectangularOutline(-1.47, -1.52, 4.47, 1.52), iconFillsBody: true,
@@ -555,7 +559,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // Aosong DHT11 bare sensor, 12 × 5.5 mm footprint, standing 15.5 mm tall. Same pinout as the DHT22.
-    id: "dht11", refPrefix: "U", category: "sensors", name: "DHT11 Humidity Sensor", fallbackLabel: "DHT11",
+    id: "dht11", refPrefix: "U", category: "sensors", buildStage: "tall", name: "DHT11 Humidity Sensor", fallbackLabel: "DHT11",
     keywords: ["humidity", "temperature", "dht", "hygrometer"],
     pinOffsets: inlinePins(4), pinLabels: ["VDD", "DATA", "NC", "GND"],
     bodyOutline: rectangularOutline(-0.86, -1.08, 3.86, 1.08), iconFillsBody: true,
@@ -563,7 +567,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // Same Sky CMA-4544PF-W: 9.7 mm capsule with two PC pins 2.54 mm apart under it.
-    id: "electret-mic", refPrefix: "MK", category: "sensors", name: "Electret Microphone (9.7 mm, PC pins)", fallbackLabel: "MIC",
+    id: "electret-mic", refPrefix: "MK", category: "sensors", buildStage: "medium", name: "Electret Microphone (9.7 mm, PC pins)", fallbackLabel: "MIC",
     keywords: ["microphone", "mic", "audio", "condenser", "sound", "cma-4544"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}], pinLabels: ["OUT", "GND"],
     bodyOutline: rectangularOutline(-1.41, -1.91, 2.41, 1.91), iconFillsBody: true,
@@ -624,7 +628,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // 100 mA regulator in TO-92, flat face toward the viewer.
-    id: "regulator-78l05", refPrefix: "U", category: "ics.power", name: "78L05 Voltage Regulator (TO-92)", fallbackLabel: "78L05",
+    id: "regulator-78l05", refPrefix: "U", category: "ics.power", buildStage: "small", name: "78L05 Voltage Regulator (TO-92)", fallbackLabel: "78L05",
     keywords: ["lm78l05", "mc78l05", "5v", "linear", "small", "power supply"],
     iconFile: "transistor.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["OUT", "GND", "IN"],
@@ -633,7 +637,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // BJTs and Darlingtons in the usual TO-220 order, seen from the marked front.
-    id: "power-transistor", refPrefix: "Q", category: "semiconductors.transistors", name: "Power Transistor (TO-220, BCE)", fallbackLabel: "BJT",
+    id: "power-transistor", refPrefix: "Q", category: "semiconductors.transistors", buildStage: "medium", name: "Power Transistor (TO-220, BCE)", fallbackLabel: "BJT",
     keywords: ["tip120", "tip122", "tip31", "tip41", "darlington", "npn", "pnp", "bjt", "to-220"],
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["B", "C", "E"],
@@ -652,7 +656,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // Worldsemi WS2812D-F5: 5 mm LED with leads 1.27 mm apart, spread to 2.54 mm. DOUT is beside the
     // flat, and VDD is the longest lead.
-    id: "ws2812d-f5", refPrefix: "D", category: "semiconductors.diodes", name: "Addressable RGB LED (WS2812D-F5, formed 2.54 mm)", fallbackLabel: "WS2812",
+    id: "ws2812d-f5", refPrefix: "D", category: "semiconductors.diodes", buildStage: "medium", name: "Addressable RGB LED (WS2812D-F5, formed 2.54 mm)", fallbackLabel: "WS2812",
     keywords: ["neopixel", "ws2812", "ws2812b", "pl9823", "smart led", "digital led", "5mm"],
     iconFile: "rgb-led.svg",
     pinOffsets: RGB_LED_PINS, pinLabels: ["DOUT", "VDD", "GND", "DIN"],
@@ -883,7 +887,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // BD135-BD140 and the like, driver transistors for an amp's output stage: 2.28 mm pitch formed to
     // 2.54 mm. Not the TO-220's pin order. Metal side to the back.
-    id: "transistor-to126", refPrefix: "Q", category: "semiconductors.transistors", name: "Transistor (TO-126, ECB, formed)", fallbackLabel: "BD",
+    id: "transistor-to126", refPrefix: "Q", category: "semiconductors.transistors", buildStage: "medium", name: "Transistor (TO-126, ECB, formed)", fallbackLabel: "BD",
     keywords: ["bd139", "bd140", "bd135", "bd136", "mje340", "to-126", "npn", "pnp", "driver", "audio"],
     pinOffsets: INLINE_3_PINS, pinLabels: ["E", "C", "B"],
     bodyOutline: rectangularOutline(-0.575, -0.63, 2.575, 0.63), iconFillsBody: true,
@@ -946,7 +950,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // Alps RK097 dual, shaft to the right: two rows of three at 2.5 mm, formed to 2.54 mm. A column is
     // one gang, its middle pin the wiper, for a stereo volume control.
-    id: "potentiometer-dual", refPrefix: "RV", category: "passives.resistors", name: "Dual Potentiometer (Alps RK097, stereo, formed)", fallbackLabel: "POT2",
+    id: "potentiometer-dual", refPrefix: "RV", category: "passives.resistors", buildStage: "tall", name: "Dual Potentiometer (Alps RK097, stereo, formed)", fallbackLabel: "POT2",
     keywords: ["dual gang", "stereo pot", "volume", "balance", "rk097", "knob", "variable resistor", "a10k", "b10k"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -1}, {dx: 0, dy: -2}, {dx: -1, dy: 0}, {dx: -1, dy: -1}, {dx: -1, dy: -2}],
     pinLabels: ["A1", "AW", "A3", "B1", "BW", "B3"],
@@ -957,7 +961,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // Era EI 30/23 PCB transformer: 27.6 × 32.6 mm, rows 20 mm apart, the secondary's pins 10 mm apart,
     // each within 0.32 mm of a hole. Labels keep the maker's pin numbers.
-    id: "transformer-ei30", refPrefix: "T", category: "passives", name: "PCB Transformer (EI30, single secondary)", fallbackLabel: "EI30",
+    id: "transformer-ei30", refPrefix: "T", category: "passives", buildStage: "tall", name: "PCB Transformer (EI30, single secondary)", fallbackLabel: "EI30",
     keywords: ["transformer", "mains", "230v", "power supply", "linear", "ei30", "ac", "isolation"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -8}, {dx: 8, dy: -6}, {dx: 8, dy: -2}], pinLabels: ["1 PRI", "5 PRI", "7 SEC", "9 SEC"],
     ...moduleBoard(-1.433, -10.417, 9.433, 2.417),

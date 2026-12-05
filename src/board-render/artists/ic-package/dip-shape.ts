@@ -82,12 +82,38 @@ export interface DipPaint {
   rotation: Rotation;
   selected: boolean;
   title: string;
+  // The chip's empty socket, before the chip goes in (a build guide's step).
+  socket?: boolean;
+}
+
+// How far a socket's frame stands outside its pin rows.
+const SOCKET_EDGE = 14;
+
+// An empty DIP socket: a frame round the pin rows, open down the middle, with the notch at pin 1's
+// end. Its contacts are the holes it's soldered into, which the board draws over it.
+function drawSocket(painter: Painter, shape: DipShape, selected: boolean) {
+  const frame = {x: -SOCKET_EDGE, y: -DIP_OVERHANG, w: shape.width + 2 * SOCKET_EDGE, h: shape.height + 2 * DIP_OVERHANG};
+  painter.rect(frame.x, frame.y, frame.w, frame.h, {
+    fill: "#33373e", stroke: {paint: selected ? SELECTION_COLOR : "#0d0f11", width: selected ? 3 : 2},
+  }, 4);
+  const inset = DIP_INSET + 6;
+  painter.rect(inset, frame.y + 10, shape.width - 2 * inset, frame.h - 20, {
+    fill: "rgba(4,8,6,0.72)", stroke: {paint: "rgba(255,255,255,0.1)", width: 1.5},
+  }, 3);
+  painter.arc(frame.x + frame.w / 2, frame.y, NOTCH_RADIUS, 0, Math.PI, {fill: "#0d0f11"});
 }
 
 export function drawDip(painter: Painter, p: DipPaint) {
   const sideways = isSideways(p.rotation);
   const shape = dipShape(sideways ? p.widthPin : p.heightPin, PITCH * ((sideways ? p.heightPin : p.widthPin) - 1));
   const {tx, ty, angle} = placement(p.rotation, shape);
+
+  if (p.socket) {
+    painter.group({translate: [p.x + tx, p.y + ty], rotate: angle}, () => drawSocket(painter, shape, p.selected));
+    // Which chip goes in, faintly down the middle.
+    drawName(painter, p, shape, sideways, "#7f8a94");
+    return;
+  }
 
   painter.group({translate: [p.x + tx, p.y + ty], rotate: angle}, () => {
     for (const lead of shape.leads) {
@@ -110,7 +136,7 @@ export function drawDip(painter: Painter, p: DipPaint) {
 
 // Printed along the long axis, always upright for the reader: left to right when the chip lies
 // across the board, bottom to top when it stands.
-function drawName(painter: Painter, p: DipPaint, shape: DipShape, sideways: boolean) {
+function drawName(painter: Painter, p: DipPaint, shape: DipShape, sideways: boolean, color = p.selected ? "#e0f2fe" : "#b7c0c9") {
   if (!p.title) return;
   const footprintW = sideways ? shape.height : shape.width;
   const footprintH = sideways ? shape.width : shape.height;
@@ -122,7 +148,7 @@ function drawName(painter: Painter, p: DipPaint, shape: DipShape, sideways: bool
   const size = Math.min(maxSize, (maxSize * room) / Math.max(1, painter.measureText(p.title, {family: "mono", size: maxSize, weight: 600})));
   painter.group({translate: [p.x + footprintW / 2, p.y + footprintH / 2], rotate: sideways ? 0 : -Math.PI / 2}, () => {
     painter.text(p.title, 0, 0, {
-      font: {family: "mono", size, weight: 600}, color: p.selected ? "#e0f2fe" : "#b7c0c9", align: "center", baseline: "middle",
+      font: {family: "mono", size, weight: 600}, color, align: "center", baseline: "middle",
     });
   });
 }

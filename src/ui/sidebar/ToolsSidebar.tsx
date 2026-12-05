@@ -7,11 +7,12 @@ import {ToolModes} from "./ToolModes";
 import {BoardSection} from "./BoardSection";
 import {WireSection} from "./wire/WireSection";
 import {ComponentsSection} from "../catalog/ComponentsSection";
+import {BuildModeSheetButton} from "../build/BuildModeSheetButton";
 
 // The left panel: the parts to add, then how new wires look, then the board itself. On a phone
-// it's a sheet over the board, opened by Add (the parts alone) or More (the tool modes, wires and
-// board, as the bottom toolbar has no room for them); the stylesheet shows the right part by its
-// data-view.
+// it's a sheet over the board, opened by Add (the parts alone) or More (the tool modes, build mode,
+// wires and board, as the bottom toolbar has no room for them); the stylesheet shows the right part
+// by its data-view.
 
 const SHEET_TITLES = {add: "Add a part", more: "Tools and board"};
 
@@ -36,6 +37,7 @@ export function ToolsSidebar() {
         <button className="sheet-close" aria-label="Close" onClick={() => setSheet(undefined)}>✕</button>
       </div>
       {phone && <ToolModes/>}
+      {phone && <BuildModeSheetButton/>}
       <ComponentsSection/>
       <WireSection/>
       <BoardSection/>

@@ -16,6 +16,9 @@ import {isReshaping, reshapeTo, wireGripAt} from "./wire-reshape";
 import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
 import {notifyEditorChanged} from "./editor-events";
+import {buildHoverAt, buildModeHasBoard, setBuildHovered} from "./build-mode";
+import {currentBuildGuide} from "./build-guide";
+import {BuildState} from "../state/BuildState";
 
 // Whether a placed part is under (x, y): one seen there, on the 3D board (findPartAt).
 export function isOverPlacedPart(x: number, y: number): boolean {
@@ -63,6 +66,11 @@ function netText(net: Net): string {
 
 // Derive the readout from the current net snapshot, so it updates after edits without a pointer move.
 export function hoverReadout(): string {
+  // Build mode: what a click would tick off.
+  if (buildModeHasBoard()) {
+    const text = BuildState.hovered ? currentBuildGuide().texts.get(BuildState.hovered) : undefined;
+    return text ? [text.name, text.what, text.where].filter(Boolean).join(" · ") : "";
+  }
   if (ViewState.solderSide) return "";
   const dot = DotState.hoverDot;
   const detail = dot?.description || ViewState.hoverValue;
@@ -80,6 +88,13 @@ export function hoverReadout(): string {
 // Works out the pad and wire under the pointer at e (and moves a dragged part along). Runs on
 // every pointer move; a finger has no hover, so board-touch.ts also calls it when one lands.
 export function hoverAt(e: MouseEvent) {
+  if (buildModeHasBoard()) {
+    // Nothing is pointed at as when editing: what a click would tick off shows instead.
+    DotState.hoverDot = undefined;
+    LineState.hoverLine = undefined;
+    buildHoverAt(e);
+    return;
+  }
   if (ViewState.solderSide) {
     // Nothing on the solder side is pointed at, and a drag pans it.
     DotState.hoverDot = undefined;
@@ -145,6 +160,8 @@ function onPointerMove(e: PointerEvent) {
 let pointerOffBoard = false;
 
 function clearHover() {
+  // Build mode's: what a click would tick, standing out on the board and lit up in the panel.
+  setBuildHovered(undefined);
   if (!DotState.hoverDot && !LineState.hoverLine && ViewState.hoverValue === undefined) return;
   DotState.hoverDot = undefined;
   LineState.hoverLine = undefined;

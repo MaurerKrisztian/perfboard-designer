@@ -18,13 +18,15 @@ import {setActiveTool} from "./active-tool";
 import {canNudge, nudgeSelection} from "./nudge-selection";
 import {ToolState} from "../state/ToolState";
 import {ViewState} from "../state/ViewState";
+import {BuildState} from "../state/BuildState";
+import {nextBuildStep, previousBuildStep, toggleBuildMode} from "./build-mode";
 
 // Text selected on the page (in a panel) is what Ctrl+C copies, not the board's selection.
 const pageTextSelected = () => !(window.getSelection()?.isCollapsed ?? true);
 
 // Ctrl+A: every part and wire, in Select mode.
 function selectAll() {
-  if (ViewState.solderSide) return;
+  if (ViewState.solderSide || BuildState.on) return;
   selectEverything();
   // setActiveTool redraws.
   setActiveTool(ToolState.active.kind === "select" ? ToolState.active : {kind: "select"});
@@ -35,7 +37,8 @@ function selectAll() {
 export function registerEditorShortcuts() {
   const add = (key: string, description: string, event: () => void, modifiers: {ctrl?: boolean; shift?: boolean; when?: () => boolean} = {}) =>
     ShortcutRegistry.add({key, description, event, ...modifiers});
-  const onBoard = () => !ViewState.solderSide;
+  const onBoard = () => !ViewState.solderSide && !BuildState.on;
+  const building = () => BuildState.on && !BuildState.editing;
 
   add("w", "Toggle the wire tool.", () => toggleRouteTool("wire"));
   add("s", "Toggle the solder path tool.", () => toggleRouteTool("solder"));
@@ -61,6 +64,9 @@ export function registerEditorShortcuts() {
   add("v", "Show the circuit view: every net in its own colour.", toggleCircuitView);
   add("3", "Show the board in 3D, to edit it there.", toggleBoard3d);
   add("l", "Show or hide the ratsnest: lines for the required connections not wired yet.", toggleRatsnest);
+  add("g", "Build mode: the board a step at a time as you build it, ticking off each part.", toggleBuildMode);
+  add("ArrowLeft", "In build mode, the step before or after.", previousBuildStep, {when: building});
+  add("ArrowRight", "In build mode, the step before or after.", nextBuildStep, {when: building});
   add("Enter", "End the wire being drawn at its last bend, or save the required net being picked.", finishActiveTool);
   add("Escape", "Step back: unselect, or cancel what's being placed.", stepBack);
   add("z", "Undo the last change.", undo, {ctrl: true});

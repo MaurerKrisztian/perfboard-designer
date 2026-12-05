@@ -6,12 +6,15 @@ import type {PlacedAdvancedComponent} from "../features/advanced-components/plac
 import type {PinNames} from "../parts/pin-names";
 import type {BoardSetup} from "../state/BoardState";
 import type {CircuitRequirements} from "../project-file/requirements";
+import type {SavedBuildPlan} from "../project-file/project-file";
 
 // A drag records the part's anchor dots before and after (see PlacedPart.getAnchorDots), so one
 // from/to shape covers every kind of part.
 export type IChange =
   | {type: "set"; kind: "requirements"; from?: CircuitRequirements; to?: CircuitRequirements}
   | {type: "set"; kind: "description"; from?: string; to?: string}
+  // The board's own build order (build-plan.ts); absent: the automatic order.
+  | {type: "set"; kind: "build"; from?: SavedBuildPlan; to?: SavedBuildPlan}
   | {type: "batch"; kind: "batch"; changes: IChange[]}
   | { type: "add" | "remove"; kind: "line"; line: ILine }
   // Placing a wire changed others too: it split the wires it ends on (so it joins them), or folded

@@ -120,6 +120,7 @@ export const icArtist: PartArtist<SavedIc> = {
       selected: !!look.selected,
       // Chips and boards print their name on the package itself, with the ref when labels are on.
       title: look.showRef && chip.ref ? `${chip.ref} ${chip.name}` : chip.name,
+      socket: !!look.socket,
     };
     painter.group(look.ghost ? {opacity: GHOST_OPACITY} : {}, () => {
       if (isModule(chip)) drawModule(painter, paint);

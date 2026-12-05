@@ -64,6 +64,12 @@ export type UsageEvent =
   // The Nets panel's Required connections: the board's wiring copied in, a net being added or one
   // being changed.
   | {name: "edit_required_nets"; required_action: "copy_wiring" | "add_net" | "edit_net"}
+  // Build mode turned on (the board bar's Build, G), and a build guide followed to its last tick.
+  | {name: "build_mode"}
+  | {name: "build_finished"}
+  // The build order changed in the Build panel's Edit order: a part or wire moved to another step,
+  // a step added, moved, removed or renamed, or the order put back to the automatic one.
+  | {name: "edit_build_order"; build_action: "move_item" | "add_step" | "move_step" | "remove_step" | "rename_step" | "reset"}
   // The tour, opened at a chapter by itself on the first visit or from Help, and each chapter
   // watched to its last slide.
   | {name: "tour_open"; tour_chapter: string; opened_by: "first_visit" | "help"}

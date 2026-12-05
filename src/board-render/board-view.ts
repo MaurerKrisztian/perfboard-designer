@@ -39,8 +39,16 @@ export interface BoardView {
   // (src/project-file/ratsnest.ts). While any are `strong`, those are bold and the rest faint.
   ratsnest?: {from: GridPos; to: GridPos; strong?: boolean}[];
   // The board from below, for soldering: mirrored, the component side faded, every joint marked.
-  // Nothing else in the view applies to it but holeLabels and highlight (lit from below, mirrored).
+  // Nothing else in the view applies to it but holeLabels, highlight (lit from below, mirrored) and
+  // build.
   solderSide?: boolean;
+  // A step of the board's build guide (src/project-file/build-order.ts), drawn on the board as it
+  // stands then (buildStepView()): what the step still has to do is marked where it goes, an outline
+  // round each part, a glow along each wire and a ring on each hole it's soldered into; from the
+  // solder side those holes are rings to solder rather than solder. `sockets`: chips not plugged in
+  // yet, drawn as their empty sockets. `focus`: the one thing pointed at (its line in the guide, or
+  // on the board), done or not: it stands out, and the rest of the step fades back.
+  build?: {todo: BoardItem[]; sockets?: string[]; focus?: BoardItem};
 }
 
 export const PLAIN_VIEW: BoardView = {};

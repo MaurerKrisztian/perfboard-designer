@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-10-18",
+          "dateModified": "2026-12-05",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -136,6 +136,7 @@
           <li><a href="#stripboard">Stripboard and strip cuts</a></li>
           <li><a href="#nets">Check connections</a></li>
           <li><a href="#solder-side">Solder side view</a></li>
+          <li><a href="#build-mode">Build it step by step</a></li>
           <li><a href="#requirements">Required connections</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
           <li><a href="#saving">Save, share and export</a></li>
@@ -721,6 +722,68 @@
           </ul>
         </section>
 
+        <section id="build-mode">
+          <h2>Build it step by step</h2>
+          <p>
+            When the layout is done and the parts are on your bench, click <strong>Build</strong> above
+            the board (or press <kbd>G</kbd>). Build mode shows the board a step at a time, in the order
+            to solder it: the lowest parts first, so that when you turn the board over to solder, it
+            rests on the parts you're soldering and holds them flat. The right panel becomes the
+            <strong>Build guide</strong>, a list of the steps, and a bar over the board shows the step
+            you're on.
+          </p>
+          <figure class="hero-shot tour-clip">
+            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Build mode</span></div>
+            <video src="../tour/build-mode.mp4" poster="../tour/build-mode.webp" width="960" height="600"
+                   controls muted loop playsinline preload="none" aria-label="Build mode"></video>
+            <figcaption>Build shows the board a step at a time: each step's parts appear marked, to click as you solder them.</figcaption>
+          </figure>
+          <ol>
+            <li>Each step's parts appear on the board, outlined in blue with a ring on every hole they go in, over what the steps before put on. The steps that come later aren't there yet.</li>
+            <li>Point at a line in the panel and its part stands out on the board, the rest of the step faded back, so you can tell which is which; point at a part on the board and its line lights up.</li>
+            <li>Put them in, turn the board over and solder them, then click each one on the board, or its line in the panel, to tick it off. When the last one's ticked, the guide moves on to the next step.</li>
+            <li><strong>Step done</strong> in the bar ticks off what's left of the step at once, and the arrows (or <kbd>←</kbd> <kbd>→</kbd>) move between steps.</li>
+          </ol>
+          <p>
+            The order is worked out from the parts: strip cuts, then the parts, lowest first: resistors
+            and diodes, sockets and headers, small capacitors and transistors, then LEDs, electrolytics
+            and regulators, connectors, switches and tall parts, and modules. Parts with the same value
+            come together, so you work from one bag at a time. The wires come once every part is in: the
+            wire links, then the copper side's solder bridges and wiring, soldered onto the parts' joints,
+            and last, a test with the chips out before they go into their sockets. A link goes in earlier
+            only when it has to, and its line says so: one that shares a hole with a part's pin goes in
+            with that part, as the two go through the hole together and are soldered as one joint (a hole
+            already full of solder takes no second lead), and one that a part sits over, under a chip say,
+            is laid just before that part. Each
+            line says what the part is and which way round it goes: a diode's band, an LED's flat side, an
+            electrolytic capacitor's stripe or a chip's pin 1, by the hole.
+          </p>
+          <ul>
+            <li>The views follow the step: steps done on the copper side (cuts, solder paths, links under the board) show the <a href="#solder-side">solder side</a>, where the joints still to solder are blue rings and the ones done are solder. You can switch views yourself any time, and the <a href="#3d-view">3D board</a> shows the parts going in too.</li>
+            <li>A chip's socket goes in with the sockets and headers, drawn empty, and the chip itself goes in after the test.</li>
+            <li><strong>What's next</strong> shows the parts of the steps to come, faintly. <strong>Start again</strong> takes every tick off.</li>
+            <li>Your ticks are kept in this browser with the project, so you can close it and carry on later. If you change a part after ticking it, it comes back to do again.</li>
+            <li><strong>Print the steps</strong> makes a PDF of the build steps, each with a picture and a box to tick, to take to the bench. The <a href="#export-pdf">project PDF</a> can include them too.</li>
+            <li>The board can't be changed while it's on: pick any tool, press <kbd>Esc</kbd> or click <strong>Leave build mode</strong> to go back to editing.</li>
+          </ul>
+          <h3 id="build-order">Change the order</h3>
+          <p>
+            <strong>Edit order</strong> in the Build guide shows every step to change. Click a step's
+            number, then click parts and wires on the board to move them into it; each part shows its step
+            number on the board while you do. You can also drag them from step to step in the panel, or pick
+            a step from the number on their line. Name a step, add a note for whoever builds it ("bend R3's
+            leads first"), move steps up and down, add one or take one out. <strong>Automatic order</strong>
+            goes back to the order worked out from the parts. The order is saved with the board, so it's in
+            the links you share and the files you save; anything added to the board later joins the step
+            it belongs in. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes any change.
+          </p>
+          <p>
+            The page a <a href="#saving">view link</a> opens has the same guide: <strong>Build it step by
+            step</strong> there walks through the steps beside the board's picture, and keeps its ticks in
+            that browser too, so someone you send a board to can build it from their phone.
+          </p>
+        </section>
+
         <section id="requirements">
           <h2>Required connections: check the board against your schematic</h2>
           <p>Optionally, list the nets your circuit should have, and the editor ticks each one off
@@ -909,7 +972,8 @@
             In the Share dialog, <strong>Opens: View page</strong> makes any of its links open a page
             about the board instead of the editor: its name and size, a picture of it, your description,
             its parts with their icons and its nets, with buttons that open a copy in the editor,
-            download the project PDF and show it in 3D. The preview button beside the link
+            walk through <a href="#build-mode">building it step by step</a>, download the project PDF and
+            show it in 3D. The preview button beside the link
             opens that page in a new tab, as the people you send it to will see it. The picture
             switches between the top, the <a href="#circuit-view">Circuit view</a> and the
             <strong>Solder side</strong>, and <strong>Full screen</strong> (or a click on it) shows it
@@ -939,6 +1003,7 @@
             <li><strong>Board pictures:</strong> the top with each part's ref, and the solder side as you'll hold it to solder.</li>
             <li><strong>Circuit view:</strong> the board as the <a href="#circuit-view">circuit view</a> draws it, a page of its own, to check the wiring against. The Nets section then shows each net's colour.</li>
             <li><strong>Components</strong> and the <strong>Shopping list</strong>, each part with its icon, the shopping list with a box to tick for each.</li>
+            <li><strong>Build steps:</strong> the <a href="#build-mode">order to solder it in</a>, each step with a picture of the board as it stands then, what goes in marked, and a box to tick for each part.</li>
             <li><strong>Nets:</strong> which pins each net joins, to check the finished board with a meter.</li>
             <li><strong>Checks:</strong> short circuits, parts in backwards, required connections not yet wired, and pins left unconnected.</li>
             <li><strong>True size, 1:1:</strong> the top and the solder side at 2.54 mm from hole to hole, to lay your parts on or tape to the board while you solder. Print at 100% (Actual size), not "Fit to page": a 50 mm bar on each page lets you check the scale with a ruler. These pages show the board itself, so a part reaching past its edge is cut off there; every other picture shows it whole.</li>
@@ -1019,6 +1084,8 @@
                 <tr><td><kbd>B</kbd></td><td>Show or hide the solder side</td></tr>
                 <tr><td><kbd>3</kbd></td><td>Show the board in 3D, or flat again</td></tr>
                 <tr><td><kbd>V</kbd></td><td>Turn the circuit view on or off</td></tr>
+                <tr><td><kbd>G</kbd></td><td>Turn build mode on or off: the board a step at a time as you build it</td></tr>
+                <tr><td><kbd>←</kbd> <kbd>→</kbd> in build mode</td><td>The step before or after</td></tr>
                 <tr><td><kbd>Space</kbd> + drag</td><td>Pan the board with any tool</td></tr>
               </tbody>
             </table>

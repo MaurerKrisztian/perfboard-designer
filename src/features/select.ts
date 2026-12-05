@@ -19,6 +19,8 @@ import {hideBoardMenus, showBoardMenu} from "./board-menus";
 import {isTextEntry} from "./shortcut-keys";
 import {navigationOverride, ViewDrag} from "./board-navigation";
 import {scrollNavigation} from "./board-scroll";
+import {buildClickAt, buildModeHasBoard, setBuildEditing, setBuildMode} from "./build-mode";
+import {BuildState} from "../state/BuildState";
 
 // Board input: routes left clicks to the active tool (src/features/tools/), and owns panning,
 // the right-click context menu, Escape and Enter. Mouse and pen come through here
@@ -82,8 +84,12 @@ export function stopPan() {
 }
 
 // What a plain click on bare board does: drop any part selection, then select the hole or wire
-// under the pointer.
+// under the pointer. In build mode it ticks off what's there instead.
 function clickBareBoard(e: MouseEvent) {
+  if (buildModeHasBoard()) {
+    buildClickAt(e);
+    return;
+  }
   const {x, y} = Canvas.toDrawingCoordinates(e);
   SelectionState.clear("part");
   setSelection(x, y);
@@ -129,12 +135,19 @@ export function boardMouseDown(e: PointerEvent) {
   if (e.pointerType === 'touch') return;
   // Middle button, or left button while Space is held, always pans; so does any left drag while
   // the solder side shows, which is only for looking at.
-  if (e.button === 1 || (e.button === 0 && (ViewState.spacePanHeld || ViewState.solderSide))) {
+  if (e.button === 1 || (e.button === 0 && (ViewState.spacePanHeld || (ViewState.solderSide && !buildModeHasBoard())))) {
     e.preventDefault();
     startPan(e.clientX, e.clientY);
     return;
   }
   if (e.button !== 0) return;
+
+  // Build mode: a click ticks off what's there, a drag pans (turns the 3D board).
+  if (buildModeHasBoard()) {
+    hideBoardMenus();
+    pendingPan = {clientX: e.clientX, clientY: e.clientY, event: e};
+    return;
+  }
 
   const {x, y} = Canvas.toDrawingCoordinates(e);
 
@@ -313,7 +326,7 @@ function onKeyUp(e: KeyboardEvent) {
 // browser's own long-press contextmenu is ignored.
 function onContextMenu(e: MouseEvent) {
   e.preventDefault();
-  if ((e as PointerEvent).pointerType === 'touch' || ViewState.solderSide) return;
+  if ((e as PointerEvent).pointerType === 'touch' || ViewState.solderSide || buildModeHasBoard()) return;
   openContextMenuAt(e);
 }
 
@@ -368,8 +381,13 @@ export function finishActiveTool() {
 
 // Escape backs out one step: a selection box, a wire being bent or dragged, then the active
 // tool's own step (the wire tool ends its run but stays armed), then the placement tool and the
-// selection.
+// selection. In build mode it leaves changing the order, then build mode itself.
 export function stepBack() {
+  if (BuildState.on) {
+    if (BuildState.editing) setBuildEditing(false);
+    else setBuildMode(false);
+    return;
+  }
   if (isBoxSelecting()) {
     cancelBox();
     redrawCanvas();

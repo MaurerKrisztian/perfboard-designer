@@ -7,6 +7,8 @@ import {fitBoard, zoomIn, zoomOut} from "../../features/zoom";
 import {primaryModifierLabel} from "../../features/shortcut-keys";
 import {BoardViewName, showBoardView, shownBoardView} from "../../features/board-style";
 import {togglePartLabels} from "../../features/part-labels";
+import {toggleBuildMode} from "../../features/build-mode";
+import {BuildState} from "../../state/BuildState";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
@@ -25,7 +27,7 @@ const VIEWS: {view: BoardViewName; id: string; icon: IconName; label: string; ti
 
 // The board's toolbar: the status (with cancel, and rotate for parts that turn, while a part or
 // wire is being placed), then undo and redo, zoom, the view picker (the layout, the circuit view,
-// the solder side or 3D) and the labels and focus switches. A phone shows the status's hints here
+// the solder side or 3D), and build mode, the labels and focus switches. A phone shows the status's hints here
 // too; wider screens show them along the stage's foot.
 export function BoardToolbar() {
   const tool = useEditor(() => ToolState.active.kind);
@@ -36,6 +38,7 @@ export function BoardToolbar() {
   const zoom = useEditor(() => Math.round(ViewState.zoom * 100));
   const fitMode = useEditor(() => ViewState.fitMode);
   const labels = useEditor(() => ViewState.showPartLabels);
+  const building = useEditor(() => BuildState.on);
   const undoable = useEditor(canUndo);
   const redoable = useEditor(canRedo);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
@@ -72,6 +75,8 @@ export function BoardToolbar() {
           ))}
         </div>
         <div className="bar-group view-switches">
+          <BarButton id="buildModeBtn" icon="iron" title="Build mode: the board a step at a time as you build it, ticking off each part (G)"
+            label={building ? "Building" : "Build"} on={building} onClick={toggleBuildMode}/>
           <BarButton id="toggleValuesBtn" icon="tag" title="Show part names and values" label="Labels" on={labels} onClick={togglePartLabels}/>
           <BarButton id="canvasFullscreenTrigger" icon="focus" title="Focus on the board (F)" label={focusMode ? "Exit Focus" : "Focus"}
             on={focusMode} onClick={toggleFocusMode}/>

@@ -56,6 +56,16 @@ const ICONS = {
   "external": <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>,
   "user": <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
   "cloud": <path d="M7 19h10.5a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.6 1.5A3.8 3.8 0 0 0 7 19z"/>,
+  // A soldering iron, its tip dripping: build mode.
+  "iron": <><path d="M4 20l5-5" strokeWidth="4"/><path d="M9 15l6.5-6.5L20 4"/><path d="m13.8 6.8 3.4 3.4"/><path d="M20.5 8.5v2.5"/></>,
+  "list-check": <><path d="M11 6h10M11 12h10M11 18h10"/><path d="m3 6 1.5 1.5L7.5 4.5M3 12l1.5 1.5 3-3M3 18l1.5 1.5 3-3"/></>,
+  "chevron-left": <path d="m15 18-6-6 6-6"/>,
+  "chevron-right": <path d="m9 18 6-6-6-6"/>,
+  "chevron-up": <path d="m18 15-6-6-6 6"/>,
+  "chevron-down": <path d="m6 9 6 6 6-6"/>,
+  "grip": <><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></>,
+  "eye": <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></>,
+  "flip": <><path d="M4 9h12a4 4 0 0 1 0 8H9"/><path d="m7 6-3 3 3 3"/></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

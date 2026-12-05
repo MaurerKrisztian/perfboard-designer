@@ -8,6 +8,7 @@ import type {ProjectFile} from "../../project-file/project-file";
 import {shortedRails} from "../../project-file/rails";
 import {requiredNetReports} from "../../project-file/requirements";
 import {isSolderPath} from "../../project-file/wire-path";
+import {BuildItem, buildSteps, buildStepView, describeBuildSteps} from "../../project-file/build-order";
 import {BOARD_PRINT_STYLE, boardPicture, boardSizeMm, checkBar, mm, CIRCUIT_VIEW, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
 import {escapeHtml, printInFrame} from "./print-frame";
 import {componentTable, IconFor, shoppingTable} from "./print-part-list";
@@ -17,11 +18,11 @@ import {reportUsage} from "../analytics";
 
 // File › Export PDF: one document about the project, its sections picked in the Export PDF dialog.
 // An overview (the board, its figures and how its checks came out), its description, the board from
-// both sides and in the circuit view, the components and the shopping list, the nets, the checks, and
-// the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
+// both sides and in the circuit view, the components and the shopping list, its build steps, the nets,
+// the checks, and the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
 // through the browser's own dialog (print-frame.ts), where "Save as PDF" makes the PDF.
 
-export type PdfSection = "overview" | "description" | "board" | "circuit" | "components" | "shopping" | "nets" | "checks" | "true-size";
+export type PdfSection = "overview" | "description" | "board" | "circuit" | "components" | "shopping" | "build" | "nets" | "checks" | "true-size";
 
 // In the order they're printed, with what the dialog says about each.
 export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[] = [
@@ -31,6 +32,7 @@ export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[
   {id: "circuit", label: "Circuit view", description: "Every net in its own colour and the parts as symbols, to check the wiring"},
   {id: "components", label: "Components", description: "Every part with its icon, value and hole"},
   {id: "shopping", label: "Shopping list", description: "Parts grouped by value, with a box to tick for each"},
+  {id: "build", label: "Build steps", description: "The order to solder it in, lowest parts first: a picture and a box to tick for each step"},
   {id: "nets", label: "Nets", description: "Which pins each net joins, to check the build with a meter"},
   {id: "checks", label: "Checks", description: "Short circuits, parts in backwards, missing connections"},
   {id: "true-size", label: "True size, 1:1", description: "Top and solder side at 2.54 mm a hole, to lay parts on"},
@@ -125,6 +127,31 @@ function netsTable(nets: Net[], iconFor: IconFor, coloring?: NetColoring): strin
       <td class="net-pins">${net.pins.map(pin => pinChip(pin, iconFor)).join("")}</td>
     </tr>`).join("");
   return `<table class="nets"><thead><tr><th>Net</th><th>Pins it joins</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+
+// The build guide on paper (src/project-file/build-order.ts): each step with the board as it stands
+// then, what it puts on marked (from below for the copper side's steps), beside a line to tick for
+// each thing, as the editor's build mode lists them.
+function buildSection(project: ProjectFile, icons: SvgIcons, iconFor: IconFor): string {
+  const steps = buildSteps(project);
+  if (!steps.length) return `<p class="muted">Nothing to build yet.</p>`;
+  const texts = describeBuildSteps(steps, project);
+  const line = (item: BuildItem) => {
+    const text = texts.get(item.key);
+    const icon = item.kind === "part" || item.kind === "chip" ? iconTile(iconFor(item.ref), true) : `<span class="icon small"></span>`;
+    return `<li><span class="tick"></span>${icon}<span><strong>${escapeHtml(text?.name ?? "")}</strong> ${escapeHtml(text?.what ?? "")}${
+      text?.where ? `<span class="where">${escapeHtml(text.where)}</span>` : ""}${
+      text?.tip ? `<span class="tip">${escapeHtml(text.tip)}</span>` : ""}</span></li>`;
+  };
+  return steps.map((step, index) => {
+    const view = buildStepView(project, steps, index);
+    const picture = boardPicture(view.project, {...(step.copperSide ? SOLDER_VIEW : TOP_VIEW), build: {todo: view.todo, sockets: view.sockets}}, icons, `bs${index}-`);
+    return `<div class="build-step">
+      <h3><span class="num">${index + 1}</span>${escapeHtml(step.title)}${step.copperSide ? `<span class="side">from the solder side</span>` : ""}</h3>
+      ${step.note ? `<p class="muted note">${escapeHtml(step.note)}</p>` : ""}
+      <div class="build-row"><figure class="build-pic">${picture}</figure><ul class="build-list">${step.items.map(line).join("")}</ul></div>
+    </div>`;
+  }).join("");
 }
 
 function checkCard(kind: "bad" | "note" | "good", title: string, body = ""): string {
@@ -257,6 +284,12 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
       ${groups.length ? shoppingTable(groups, iconFor) : `<p class="muted">No parts yet.</p>`}
     </section>`);
   }
+  if (wanted.has("build")) {
+    parts.push(`<section class="section">
+      ${sectionHead(numberOf("build"), "Build steps", "The order to solder it in, lowest parts first, so the board rests on what you're soldering when you turn it over. Each picture shows the board as it stands at that step, what goes in marked. Tick each line as it's soldered.")}
+      ${buildSection(project, icons, iconFor)}
+    </section>`);
+  }
   if (wanted.has("nets")) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("nets"), "Nets", `Each group of pins the board joins. On the finished board, a meter should beep between any two pins of one net, and between no two nets.${coloring ? " The dot by each net is its colour in the circuit view." : ""}`)}
@@ -347,6 +380,22 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
   .check.note { border-color: #e0a526; }
   .check.good { border-color: #2f9e57; }
   .check .icon.small { margin-right: 1mm; }
+
+  .build-step { margin-bottom: 7mm; break-inside: avoid; }
+  .build-step h3 { display: flex; align-items: baseline; gap: 2.5mm; margin: 0 0 1.5mm; font-size: 13.5pt; }
+  .build-step h3 .num { display: inline-block; min-width: 6.5mm; height: 6.5mm; border-radius: 50%; background: #d08c4c; color: #fff;
+    font-size: 10.5pt; line-height: 6.5mm; text-align: center; }
+  .build-step h3 .side { color: #5d6b64; font-size: 10pt; font-weight: 600; }
+  .build-step .note { margin: 0 0 2.5mm 9mm; font-size: 10.5pt; }
+  .build-row { display: flex; gap: 5mm; align-items: flex-start; margin-left: 9mm; }
+  .build-pic { flex: 0 0 46%; margin: 0; padding: 2.5mm; border-radius: 2mm; background: #f4f1ec; }
+  .build-pic svg { display: block; width: 100%; height: auto; max-height: 70mm; }
+  .build-list { flex: 1; margin: 0; padding: 0; list-style: none; font-size: 10.5pt; }
+  .build-list li { display: flex; align-items: flex-start; gap: 2mm; padding: 1.2mm 0; border-bottom: 1px solid #eceeec; }
+  .build-list .tick { flex: none; width: 3.6mm; height: 3.6mm; margin-top: 0.4mm; border: 1.4px solid #5d6b64; border-radius: 0.8mm; }
+  .build-list .icon.small { flex: none; }
+  .build-list .where { display: block; color: #5d6b64; font-size: 9pt; }
+  .build-list .tip { display: block; margin-top: 0.6mm; padding-left: 1.6mm; border-left: 0.6mm solid #d08c4c; color: #7a4518; font-size: 9pt; }
 
   .true-page.landscape { page: wide; }
   .true-title { margin: 0 0 6mm; font-size: 16pt; }

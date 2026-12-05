@@ -17,6 +17,7 @@ import {editorView} from "./board-canvas/editor-view";
 import {getSaveJson} from "./project/save-project";
 import {notifyEditorChanged} from "./editor-events";
 import {selectionBox} from "./box-select";
+import {buildModeDrawing, drawBuildExtras, noteDrawnBoard} from "./build-guide";
 
 // The board on the page. The board renderer (src/board-render/) draws it from a snapshot of the
 // editor's state as a project file, with what the editor marks on it (editorView); the active
@@ -79,21 +80,28 @@ setRedraw(redrawCanvas);
 export function redrawCanvas() {
   if (!Canvas.isAttached) return;
   const project = getSaveJson();
+  noteDrawnBoard(project);
   if (ViewState.board3d) {
     for (const listener of redrawListeners) listener(project);
     notifyEditorChanged();
     return;
   }
-  const view = editorView(project);
+  // Build mode draws the board as it stands at the step being built (build-guide.ts).
+  const building = buildModeDrawing(project);
+  const shown = building?.project ?? project;
+  const view = editorView(shown, building);
+  // The whole board's, so the canvas doesn't change size as parts appear step by step.
   const marginChanged = fitMarginToParts(project, view);
   const {left, top} = Canvas.margin;
   Canvas.ctx.clearRect(-left, -top, Canvas.drawingWidth, Canvas.drawingHeight);
   const boardPainter = painterFor(Canvas.ctx);
-  drawBoard(boardPainter, project, view);
+  drawBoard(boardPainter, shown, view);
   // The wire being dragged out, or else the active tool's placement preview, over everything.
   const tool = ToolState.active;
   const dragFrom = wireDragFrom();
-  if (dragFrom) {
+  if (building) {
+    if (!ViewState.solderSide) drawBuildExtras(boardPainter, building);
+  } else if (dragFrom) {
     if (DotState.hoverDot && DotState.hoverDot !== dragFrom) drawWirePreview(boardPainter, wireDragRoute(DotState.hoverDot), false, wireDragKind());
   } else if (DotState.hoverDot) {
     behaviorOf(tool).drawPreview?.(tool, DotState.hoverDot, boardPainter);

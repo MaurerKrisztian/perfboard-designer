@@ -5,6 +5,7 @@ import {behaviorOf} from "../../features/tools";
 import {holeName, toGridPos} from "../../project-file/grid";
 import {SOLDER_COLOR} from "../../board-render";
 import {selectionLabel} from "./selection-actions";
+import {BuildState} from "../../state/BuildState";
 
 // What the status line over the board says: what's selected, or what the active tool does next,
 // with the keys and gestures that apply as hints in brackets: "Wire [Click a start pad, or drag
@@ -24,6 +25,13 @@ const SELECTED_PART_COLOR = "#eaa96a";
 const hints = (...list: string[]) => list.length ? ` [${list.join(" • ")}]` : "";
 
 export function statusMessage(): StatusMessage {
+  if (BuildState.editing) {
+    return {text: `Editing the build order${hints("Click a part or wire to move it into the step picked", "Esc when done")}`};
+  }
+  if (BuildState.on) {
+    const side = ViewState.solderSide ? ", from the solder side" : "";
+    return {text: `Build mode${side}${hints("Click a part when it's soldered in", "← → for the steps", "Esc to leave")}`};
+  }
   if (ViewState.solderSide) {
     const count = ViewState.solderJointCount;
     return {text: `Solder side, seen from below: ${count} joint${count === 1 ? "" : "s"} to solder [A square pad is pin 1]`};
@@ -72,7 +80,7 @@ export function forTouch(text: string): string {
     .replace("Drag from a pad to draw a wire", "Hold a pad, then drag, to draw a wire")
     .replace(", or drag pad to pad", "")
     .replace("Drag pad to pad for an L", "Hold a pad and drag for an L")
-    .replace(/\[([^\]]*)\]/g, (_, list: string) => `[${list.split(" • ").filter(hint => !/^(R|Del|D) to |^Shift|^Esc |^Enter |^Ctrl|^Drag a box/i.test(hint)).join(" • ")}]`)
+    .replace(/\[([^\]]*)\]/g, (_, list: string) => `[${list.split(" • ").filter(hint => !/^(R|Del|D) to |^Shift|^Esc |^Enter |^Ctrl|^Drag a box|^← /i.test(hint)).join(" • ")}]`)
     .replace(/ or press (Esc|Enter)\b/g, "")
     .replace(/\bClick\b/g, "Tap")
     .replace(/\bclick\b/g, "tap");

@@ -41,8 +41,9 @@ export class ShortcutRegistry {
 
   // Adds a shortcut and returns a function that takes it out again.
   static add(shortcut: IShortcut): () => void {
+    // Two with a `when` each take turns (the arrows nudge the selection, or step through a build).
     const clash = this.shortcuts.find((s) => s.key.toLowerCase() === shortcut.key.toLowerCase()
-      && !!s.ctrl === !!shortcut.ctrl && !!s.shift === !!shortcut.shift);
+      && !!s.ctrl === !!shortcut.ctrl && !!s.shift === !!shortcut.shift && !(s.when && shortcut.when));
     if (clash !== undefined) {
       console.warn(`Shortcut key: ${shortcut.key} already exists`);
     }

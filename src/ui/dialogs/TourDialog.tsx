@@ -200,6 +200,14 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
         text: "File › Component List lists every part with its value, to order or tick off. File › Export PDF "
           + "makes one document of the project: the board from both sides, the parts and the checks.",
       },
+      {
+        title: "Build it step by step",
+        clip: "build-mode",
+        text: "Build (or G) shows the board a step at a time in the order to solder it, lowest parts first. "
+          + "Click each part on the board as you solder it; the last one ticked moves on to the next step.",
+        touch: "Build shows the board a step at a time in the order to solder it, lowest parts first. "
+          + "Tap each part on the board as you solder it; the last one ticked moves on to the next step.",
+      },
     ],
   },
 ];

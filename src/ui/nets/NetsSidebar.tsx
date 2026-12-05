@@ -3,10 +3,14 @@ import {useStore} from "../lib/store";
 import {cx} from "../lib/class-names";
 import {NetsPanel} from "./NetsPanel";
 import {ShortcutsLegend} from "./ShortcutsLegend";
+import {BuildPanel} from "../build/BuildPanel";
+import {useEditor} from "../hooks/use-editor";
+import {BuildState} from "../../state/BuildState";
 
-// The right panel: the board's nets, then the keyboard shortcuts, folded away until opened. On a
-// phone it's the Nets sheet.
+// The right panel: the board's nets (in build mode, its build guide), then the keyboard shortcuts,
+// folded away until opened. On a phone it's the Nets sheet.
 export function NetsSidebar() {
+  const building = useEditor(() => BuildState.on);
   const shown = useStore(layoutStore, layout => layout.sidebars.nets);
   const sheetOpen = useStore(layoutStore, layout => layout.sheet === "nets");
   return (
@@ -15,7 +19,7 @@ export function NetsSidebar() {
         <span/>
         <button className="sheet-close" aria-label="Close" onClick={() => setSheet(undefined)}>✕</button>
       </div>
-      <NetsPanel/>
+      {building ? <BuildPanel/> : <NetsPanel/>}
       <details className="shortcuts-section">
         <summary className="section-title">Keyboard shortcuts</summary>
         <ShortcutsLegend/>

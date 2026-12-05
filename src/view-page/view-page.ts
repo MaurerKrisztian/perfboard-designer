@@ -17,6 +17,7 @@ import {BoardPicture, connectLights, lightsFor} from "./board-picture";
 import {openBoardZoom} from "./board-zoom";
 import {viewSwitch} from "./view-switch";
 import {icon, IconName} from "./view-icons";
+import {buildGuide} from "./build-guide";
 
 // The shared board's page (view/index.html): a share link's board for reading, with its description,
 // parts and nets, and a way into the editor for a copy. It takes the same fragment as the editor, so
@@ -26,6 +27,8 @@ import {icon, IconName} from "./view-icons";
 //
 // The board can be seen as it looks, in the circuit view or from the solder side, and up close
 // (board-zoom.ts), and every part, pin and net the page names lights up on it (board-picture.ts). The PDF is the editor's project PDF.
+// "Build it step by step" turns the page into the board's build guide (build-guide.ts), whose ticks
+// are the one thing the page keeps, in the browser.
 //
 // A link can hold anything, so everything from it goes in as text. There are two exceptions, both
 // made safe: the description comes from descriptionHtml, which escapes all of it, and the picture is
@@ -34,7 +37,7 @@ import {icon, IconName} from "./view-icons";
 const page = document.getElementById("viewPage") as HTMLElement;
 
 // The PDF's sections, as the editor's Export PDF picks them unless told otherwise.
-const PDF_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "nets", "checks"];
+const PDF_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
@@ -218,7 +221,7 @@ function threeDButton(project: ProjectFile): HTMLElement {
 
 // The editor's project PDF, printed through the browser's own dialog, where "Save as PDF" makes it.
 function pdfButton(project: ProjectFile, name: string, icons: Map<string, string>): HTMLElement {
-  return actionButton("Download PDF", "pdf", "A PDF about this board: the board from both sides and in the circuit view, its parts, shopping list, nets and checks. Your browser's print dialog opens: choose Save as PDF.", async button => {
+  return actionButton("Download PDF", "pdf", "A PDF about this board: the board from both sides and in the circuit view, its parts, shopping list, build steps, nets and checks. Your browser's print dialog opens: choose Save as PDF.", async button => {
     button.disabled = true;
     try {
       await exportProjectPdf({project, name, sections: PDF_SECTIONS, paper: regionalPaper(), iconFor: ref => icons.get(ref)});
@@ -269,12 +272,25 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   const picture = shownPicture = new BoardPicture(project, svgIcons);
   const {figure, caption} = boardFigure(picture, name);
 
+  const main = element("div", "view-main");
+  // Building it: the guide in place of the page's other sections, and back.
+  const guide = buildGuide({
+    project, picture, icons, tile: src => iconTile(src, true),
+    onToggle: open => {
+      for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = open;
+    },
+  });
+  main.append(guide.element);
+
   const head = element("header", "view-head");
   const actions = element("div", "view-actions");
-  actions.append(linkButton("Open a copy in the editor", editorLink(), "button", "pencil"), pdfButton(project, name, icons), threeDButton(project));
+  actions.append(
+    linkButton("Open a copy in the editor", editorLink(), "button", "pencil"),
+    actionButton("Build it step by step", "iron", "Its build guide: the parts a step at a time, lowest first, marked on the board, to tick off as you solder them", () => guide.open()),
+    pdfButton(project, name, icons), threeDButton(project),
+  );
   head.append(element("p", "eyebrow", "Shared board"), element("h1", "", name), statsList(project, rows, nets), actions);
 
-  const main = element("div", "view-main");
   const lit: HTMLElement[] = [];
   if (project.description) {
     const description = element("div", "view-description");
@@ -310,6 +326,8 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   content.push(layout);
   page.replaceChildren(...content);
   document.title = `${name} | Perfboard Designer`;
+  // Being built here last time: carry on.
+  if (guide.resume) guide.open(false);
 }
 
 // A hosted project is downloaded only once the visitor agrees, as that shows the other site the visit.

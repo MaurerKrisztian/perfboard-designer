@@ -1,0 +1,693 @@
+import {GridPos, holeName} from "./grid";
+import {ProjectFile, SavedBuildItem, SavedBuildPlan, SavedBuildStep, SavedWire} from "./project-file";
+import {partPins, PartPins, PlacedPin} from "./pin-positions";
+import {boardPins, computeNets, Netlist, NetPin, pinName} from "./nets";
+import {supplyRails} from "./rails";
+import {holesAlong, isBottomWire, isSolderPath, legsMeet, solderPathHoles, WireLeg, wireLegs} from "./wire-path";
+import {partList, PartListRow} from "./part-list";
+import {getComponentDefinition} from "../parts/component-definitions";
+import {advancedDefinitionFor} from "../parts/custom-parts";
+import {CATALOG_CATEGORIES} from "../parts/catalog-categories";
+import {BUILD_STAGES, BuildStage, buildStageFor, buildStageInfo, buildStageRank} from "../parts/build-stages";
+
+// A board's build guide: the steps to build it in, each a few things to put on the board, worked out
+// from a project file alone (like the nets), so the editor's build mode, the view page, the project
+// PDF and the MCP server all give the same steps. Without an order of its own (the file's `build`)
+// the board is built in the automatic order: stage by stage (src/parts/build-stages.ts), the parts
+// first, lowest first, the same parts with the same value together; then the wires, the links on the
+// component side and then the copper side's wiring, soldered onto the parts' joints; and last a test
+// before the chips go into their sockets. Two kinds of link go in with a part instead: one that shares
+// a hole with a part's pin goes in with that part, as the two go through the hole together and are
+// soldered as one joint (a hole already full of solder takes no second lead), and one that a part
+// sits over goes in just before that part. With an order of its own, its steps come first, and
+// anything they don't name goes where the automatic order would put it.
+
+// One thing to do. `key` tells it from everything else on the board, the same from one change of the
+// board to the next as long as it's the same thing: a part's identity, a wire's ends.
+export type BuildItem =
+  // A placed part put in: for a chip, its socket.
+  | {kind: "part"; key: string; ref: string; id: string; stage: BuildStage}
+  // A chip plugged into its socket.
+  | {kind: "chip"; key: string; ref: string; id: string; stage: "finish"}
+  // A wire or solder path, by its index in the project's wires. `with`: a link on the component side
+  // that goes in with this part, as it shares a hole with one of its pins, or, `under`, as the part
+  // sits over it, so it goes in just before the part.
+  | {kind: "wire"; key: string; index: number; stage: BuildStage; with?: string; under?: boolean}
+  // A stripboard's strip cut at a hole.
+  | {kind: "cut"; key: string; at: GridPos; stage: "cuts"}
+  // The board looked over and tested before the chips go in.
+  | {kind: "test"; key: string; stage: "finish"};
+
+export interface BuildStep {
+  title: string;
+  // What to mind while doing it: the maker's note, else its stage's.
+  note?: string;
+  // The maker's own title and note, as the file has them (an automatic step has neither).
+  ownTitle?: string;
+  ownNote?: string;
+  // The stage every item in it belongs to, when they all do (an automatic step's).
+  stage?: BuildStage;
+  items: BuildItem[];
+  // Done with the board copper side up: everything in it is (cuts, solder paths, links there).
+  copperSide: boolean;
+}
+
+// What's marked on the board for a step, as the board renderer names things (a BoardItem).
+export type BuildMark =
+  | {kind: "part"; ref: string}
+  | {kind: "wire"; index: number}
+  | {kind: "hole"; at: GridPos};
+
+const sameHole = (a: readonly number[], b: readonly number[]) => a[0] === b[0] && a[1] === b[1];
+const byPosition = (a: GridPos, b: GridPos) => a[1] - b[1] || a[0] - b[0];
+const byRef = (a: string, b: string) => a.localeCompare(b, undefined, {numeric: true, sensitivity: "base"});
+const holeKey = ([col, row]: GridPos) => `${col},${row}`;
+
+type PartEntry = ProjectFile["placedIcs"][number] | ProjectFile["placedStandardComponents"][number] | ProjectFile["placedAdvancedComponents"][number];
+
+function partEntries(project: ProjectFile): PartEntry[] {
+  return [...project.placedIcs, ...project.placedStandardComponents, ...project.placedAdvancedComponents];
+}
+
+function partEntry(project: ProjectFile, ref: string): PartEntry | undefined {
+  return partEntries(project).find(entry => entry.ref === ref);
+}
+
+// A wire's ends, either way round: how a build order names it.
+function wireEnds(wire: SavedWire): string {
+  const [a, b] = [holeKey(wire.from), holeKey(wire.to)].sort();
+  return `${a}-${b}`;
+}
+
+function wireStage(wire: SavedWire): BuildStage {
+  if (isSolderPath(wire)) return solderPathHoles(wire).length <= 2 ? "bridges" : "wiring";
+  return isBottomWire(wire) ? "wiring" : "links";
+}
+
+// Whether it's done copper side up.
+function isCopperSide(item: BuildItem, project: ProjectFile): boolean {
+  if (item.kind === "cut") return true;
+  if (item.kind !== "wire") return false;
+  const wire = project.wires[item.index];
+  return isSolderPath(wire) || isBottomWire(wire);
+}
+
+// A dev board is placed as a chip, but it's soldered in, not plugged into a socket.
+const isModuleRow = (row: PartListRow | undefined) => !!row?.category?.startsWith("modules");
+
+// Everything to do to build the board, each in its automatic stage, in the automatic order.
+export function boardBuildItems(project: ProjectFile): BuildItem[] {
+  const rows = new Map(partList(project).map(row => [row.ref, row]));
+  const items: BuildItem[] = [];
+
+  if (project.board.type === "stripboard") {
+    for (const at of [...project.board.cuts].sort(byPosition)) items.push({kind: "cut", key: `cut:${holeKey(at)}`, at, stage: "cuts"});
+  }
+
+  const seenEnds = new Map<string, number>();
+  project.wires.forEach((wire, index) => {
+    const ends = wireEnds(wire);
+    const repeat = seenEnds.get(ends) ?? 0;
+    seenEnds.set(ends, repeat + 1);
+    items.push({kind: "wire", key: `wire:${ends}${repeat ? `#${repeat}` : ""}`, index, stage: wireStage(wire)});
+  });
+
+  const id = (entry: PartEntry) => entry.instanceId ?? entry.ref;
+  const chips: BuildItem[] = [];
+  for (const entry of project.placedIcs) {
+    const module = isModuleRow(rows.get(entry.ref));
+    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: module ? "modules" : "sockets"});
+    if (!module) chips.push({kind: "chip", key: `chip:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "finish"});
+  }
+  for (const entry of project.placedStandardComponents) {
+    const def = getComponentDefinition(entry.definitionId);
+    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: def ? buildStageFor(def) : "tall"});
+  }
+  for (const entry of project.placedAdvancedComponents) {
+    const def = advancedDefinitionFor(entry);
+    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: def ? buildStageFor(def) : "tall"});
+  }
+  // The test comes before the chips go in, once there's anything on the board to test.
+  if (project.placedIcs.length || project.placedStandardComponents.length || project.placedAdvancedComponents.length) {
+    items.push({kind: "test", key: "test", stage: "finish"});
+  }
+  items.push(...chips);
+  tieLinksToParts(items, project);
+  const tied = items.filter((item): item is WireItem => item.kind === "wire" && !!item.with);
+  const sorted = sortItems(items.filter(item => !tied.includes(item as WireItem)), project, rows);
+  for (const link of sortItems(tied, project, rows)) placeWithPart(sorted, link as WireItem);
+  return sorted;
+}
+
+type WireItem = Extract<BuildItem, {kind: "wire"}>;
+
+// Puts a link that goes in with a part beside it in a list of things to do: just before it when the
+// part sits over it, else right after it (and after the links already there).
+function placeWithPart(list: BuildItem[], link: WireItem) {
+  const part = list.findIndex(item => item.kind === "part" && item.ref === link.with);
+  if (part < 0) {
+    list.push(link);
+    return;
+  }
+  let at = link.under ? part : part + 1;
+  const tiedAfter = (item: BuildItem) => item.kind === "wire" && item.with === link.with && !item.under;
+  if (!link.under) while (at < list.length && tiedAfter(list[at])) at++;
+  list.splice(at, 0, link);
+}
+
+// "R1", "R1 and R2", "R1, R2 and C3".
+function andList(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
+}
+
+// The parts that sit over a link on the component side, which has to be on the board before they go
+// in: a chip or fixed-pin part over the holes its body covers (a chip's middle), a two-lead part over
+// the line between its leads. A link passing over one of a part's pins, or bending there, goes over
+// that part instead; one ending at a pin goes in with it (tieLinksToParts()).
+function partsOver(wire: SavedWire, parts: PartPins[]): string[] {
+  const route = new Set(solderPathHoles(wire).map(holeKey));
+  const passed = new Set([...route].filter(key => key !== holeKey(wire.from) && key !== holeKey(wire.to)));
+  const legs = wireLegs(wire);
+  const crossesLeads = (lead: WireLeg) => holesAlong(lead).some(hole => route.has(holeKey(hole.at)))
+    || legs.some(leg => {
+      const meet = legsMeet(leg, lead);
+      return !!meet && meet.u > 0 && meet.u < 1;
+    });
+  return parts.filter(part => {
+    if (part.pins.some(pin => passed.has(holeKey(pin.at)))) return false;
+    if (part.coveredHoles.some(at => route.has(holeKey(at)))) return true;
+    return part.kind === "standard-component" && part.pins.length === 2 && crossesLeads({from: part.pins[0].at, to: part.pins[1].at});
+  }).map(part => part.ref);
+}
+
+// Links on the component side go in once the parts are in, but some have to go in with a part. A link
+// goes through a hole at each end, as a part's leads do: where one shares a hole with a part's pin,
+// the two go through together and are soldered as one joint, so the link goes in with that part. A
+// link a part sits over (partsOver()) has to be on the board first, so it goes in just before that
+// part. Links that meet in a hole go in together, so they go with the same part: whichever of all
+// those goes in first.
+function tieLinksToParts(items: BuildItem[], project: ProjectFile) {
+  const parts = partPins(project);
+  const pinOf = new Map<string, string>();
+  for (const part of parts) for (const pin of part.pins) pinOf.set(holeKey(pin.at), part.ref);
+  const stageOf = new Map(items.flatMap(item => item.kind === "part" ? [[item.ref, item.stage] as const] : []));
+  const links = items.filter((item): item is WireItem => item.kind === "wire" && item.stage === "links");
+  const ends = (link: WireItem) => [project.wires[link.index].from, project.wires[link.index].to];
+  // Links meeting in a hole, grouped (union-find by shared ends).
+  const group = links.map((_, i) => i);
+  const find = (i: number): number => group[i] === i ? i : (group[i] = find(group[i]));
+  const firstAt = new Map<string, number>();
+  links.forEach((link, i) => {
+    for (const end of ends(link)) {
+      const other = firstAt.get(holeKey(end));
+      if (other === undefined) firstAt.set(holeKey(end), i);
+      else group[find(i)] = find(other);
+    }
+  });
+  // Each group goes with the part that goes in first of those it shares a hole with or lies under
+  // (of two in one stage, the one over it: it has to be first), just before it when it lies under it.
+  const rank = (ref: string) => buildStageRank(stageOf.get(ref) ?? "tall");
+  const partsOf = new Map<number, {ref: string; under: boolean}[]>();
+  const tie = (i: number, ref: string | undefined, under: boolean) => {
+    if (ref && stageOf.has(ref)) partsOf.set(find(i), [...(partsOf.get(find(i)) ?? []), {ref, under}]);
+  };
+  links.forEach((link, i) => {
+    for (const end of ends(link)) tie(i, pinOf.get(holeKey(end)), false);
+    for (const ref of partsOver(project.wires[link.index], parts)) tie(i, ref, true);
+  });
+  links.forEach((link, i) => {
+    const tied = partsOf.get(find(i));
+    if (!tied) return;
+    const first = [...tied].sort((a, b) => rank(a.ref) - rank(b.ref) || Number(b.under) - Number(a.under))[0];
+    link.stage = stageOf.get(first.ref) as BuildStage;
+    link.with = first.ref;
+    if (tied.some(other => other.ref === first.ref && other.under)) link.under = true;
+  });
+}
+
+// Within a stage: parts by kind as the catalog lists them, the same part with the same value
+// together (one bag at a time), in ref order; wires from the top-left; on the copper side the
+// supply rails first, then the other runs, then the insulated links; the test before the chips.
+function sortItems(items: BuildItem[], project: ProjectFile, rows: Map<string, PartListRow>): BuildItem[] {
+  const catalogIndex = (row: PartListRow | undefined) => {
+    const index = CATALOG_CATEGORIES.findIndex(category => category.id === row?.category);
+    return index < 0 ? CATALOG_CATEGORIES.length : index;
+  };
+  // The first ref among the parts that are the same thing with the same value.
+  const bagOf = (row: PartListRow) => `${row.part}\n${row.amount ?? (row.value ?? "").toLowerCase()}`;
+  const firstInBag = new Map<string, string>();
+  for (const row of [...rows.values()].sort((a, b) => byRef(a.ref, b.ref))) {
+    if (!firstInBag.has(bagOf(row))) firstInBag.set(bagOf(row), row.ref);
+  }
+  let netlist: Netlist | undefined;
+  let railWires: Set<number> | undefined;
+  const onRail = (index: number) => {
+    if (!railWires) {
+      netlist ??= computeNets(project);
+      railWires = new Set([...supplyRails(project, netlist).keys()].flatMap(net => net.wires));
+    }
+    return railWires.has(index);
+  };
+  const wireRank = (index: number) => {
+    const wire = project.wires[index];
+    if (isBottomWire(wire)) return 2;
+    return isSolderPath(wire) && onRail(index) ? 0 : 1;
+  };
+  const kindRank: Record<BuildItem["kind"], number> = {cut: 0, wire: 1, test: 2, chip: 3, part: 4};
+
+  const compare = (a: BuildItem, b: BuildItem): number => {
+    const stages = buildStageRank(a.stage) - buildStageRank(b.stage);
+    if (stages) return stages;
+    if (a.kind !== b.kind) return kindRank[a.kind] - kindRank[b.kind];
+    if (a.kind === "cut" && b.kind === "cut") return byPosition(a.at, b.at);
+    if (a.kind === "wire" && b.kind === "wire") {
+      const [wa, wb] = [project.wires[a.index], project.wires[b.index]];
+      return (a.stage === "wiring" ? wireRank(a.index) - wireRank(b.index) : 0) || byPosition(wa.from, wb.from) || byPosition(wa.to, wb.to);
+    }
+    if ((a.kind === "part" || a.kind === "chip") && (b.kind === "part" || b.kind === "chip")) {
+      const [ra, rb] = [rows.get(a.ref), rows.get(b.ref)];
+      if (!ra || !rb) return byRef(a.ref, b.ref);
+      return catalogIndex(ra) - catalogIndex(rb) || byRef(ra.part, rb.part)
+        || byRef(firstInBag.get(bagOf(ra)) ?? ra.ref, firstInBag.get(bagOf(rb)) ?? rb.ref) || byRef(a.ref, b.ref);
+    }
+    return 0;
+  };
+  return [...items].sort(compare);
+}
+
+// What a step's note says for the last stage, which depends on whether there are chips to plug in.
+function stageNote(stage: BuildStage, items: BuildItem[]): string {
+  if (stage === "finish" && items.some(item => item.kind === "chip")) {
+    return "Look over every joint and test the board with the chips out. Then switch off and plug each chip in, its notch to the socket's.";
+  }
+  return buildStageInfo(stage).note;
+}
+
+// A step's name, note, stage and side, from what's in it and what its maker wrote.
+function stepOf(items: BuildItem[], project: ProjectFile, own: {title?: string; note?: string} = {}): BuildStep {
+  const stages = new Set(items.map(item => item.stage));
+  const stage = stages.size === 1 ? items[0].stage : undefined;
+  // A step of several stages is named after the stage most of it is from.
+  const counts = new Map<BuildStage, number>();
+  for (const item of items) counts.set(item.stage, (counts.get(item.stage) ?? 0) + 1);
+  const main = [...counts.entries()].sort((a, b) => b[1] - a[1] || buildStageRank(a[0]) - buildStageRank(b[0]))[0]?.[0];
+  const note = own.note ?? (stage ? stageNote(stage, items) : undefined);
+  return {
+    title: own.title ?? (main ? buildStageInfo(main).title : "New step"),
+    ...(note ? {note} : {}),
+    ...(own.title ? {ownTitle: own.title} : {}),
+    ...(own.note ? {ownNote: own.note} : {}),
+    ...(stage ? {stage} : {}),
+    items,
+    copperSide: items.length > 0 && items.every(item => isCopperSide(item, project)),
+  };
+}
+
+// The automatic order: a step for each stage with anything in it.
+function automaticSteps(items: BuildItem[], project: ProjectFile): BuildStep[] {
+  return BUILD_STAGES.flatMap(info => {
+    const inStage = items.filter(item => item.stage === info.id);
+    return inStage.length ? [stepOf(inStage, project)] : [];
+  });
+}
+
+// The item a build order's entry names, if it's on the board and not named before.
+function findItem(saved: SavedBuildItem, items: BuildItem[], taken: Set<BuildItem>, project: ProjectFile): BuildItem | undefined {
+  const free = (item: BuildItem) => !taken.has(item);
+  const sameRef = (ref: string | undefined, name: string | undefined) => !!ref && !!name && ref.toLowerCase() === name.toLowerCase();
+  if ("part" in saved || "chip" in saved) {
+    const kind = "part" in saved ? "part" : "chip";
+    const name = "part" in saved ? saved.part : saved.chip;
+    const ofKind = items.filter((item): item is Extract<BuildItem, {kind: "part" | "chip"}> => item.kind === kind && free(item));
+    return ofKind.find(item => item.id === name) ?? ofKind.find(item => sameRef(item.ref, name) || sameRef(item.ref, saved.ref));
+  }
+  if ("wire" in saved) {
+    const [a, b] = saved.wire;
+    return items.find(item => item.kind === "wire" && free(item) && (() => {
+      const wire = project.wires[item.index];
+      return (sameHole(wire.from, a) && sameHole(wire.to, b)) || (sameHole(wire.from, b) && sameHole(wire.to, a));
+    })());
+  }
+  if ("cut" in saved) return items.find(item => item.kind === "cut" && free(item) && sameHole(item.at, saved.cut));
+  return items.find(item => item.kind === "test" && free(item));
+}
+
+// The board's build guide: its own order when it has one, else the automatic one. Steps its own
+// order leaves empty (everything in them gone from the board) are left out, unless `keepEmpty`
+// (editing the order, where a new step starts empty).
+export function buildSteps(project: ProjectFile, {keepEmpty = false}: {keepEmpty?: boolean} = {}): BuildStep[] {
+  const items = boardBuildItems(project);
+  const plan = project.build;
+  if (!plan?.steps.length) return automaticSteps(items, project);
+
+  const taken = new Set<BuildItem>();
+  const planned = plan.steps.map(saved => {
+    const named = saved.items.flatMap(entry => {
+      const item = findItem(entry, items, taken, project);
+      if (item) taken.add(item);
+      return item ? [item] : [];
+    });
+    return {items: named, own: {title: saved.title, note: saved.note}};
+  });
+
+  // What the order doesn't name (a part added since, say): a link that goes in with a part joins
+  // that part's step, beside it; anything else the biggest step that's all of its stage, else a step
+  // of its own after the last step with anything of its stage or an earlier one.
+  for (const item of items) {
+    if (taken.has(item) || item.kind !== "wire" || !item.with) continue;
+    const step = planned.find(candidate => candidate.items.some(other => other.kind === "part" && other.ref === item.with));
+    if (!step) continue;
+    placeWithPart(step.items, item);
+    taken.add(item);
+  }
+  for (const info of BUILD_STAGES) {
+    const left = items.filter(item => item.stage === info.id && !taken.has(item));
+    if (!left.length) continue;
+    let best = -1;
+    let bestCount = 0;
+    planned.forEach((step, i) => {
+      const count = step.items.length;
+      if (count > bestCount && step.items.every(item => item.stage === info.id)) [best, bestCount] = [i, count];
+    });
+    if (best >= 0) {
+      planned[best].items.push(...left);
+      continue;
+    }
+    const rank = buildStageRank(info.id);
+    let at = 0;
+    planned.forEach((step, i) => {
+      if (step.items.some(item => buildStageRank(item.stage) <= rank)) at = i + 1;
+    });
+    planned.splice(at, 0, {items: left, own: {title: undefined, note: undefined}});
+  }
+
+  return planned
+    .filter(step => keepEmpty || step.items.length)
+    .map(step => stepOf(step.items, project, {
+      ...(step.own.title?.trim() ? {title: step.own.title.trim()} : {}),
+      ...(step.own.note?.trim() ? {note: step.own.note.trim()} : {}),
+    }));
+}
+
+// How a build order names an item in the file.
+export function savedBuildItem(item: BuildItem, project: ProjectFile): SavedBuildItem {
+  switch (item.kind) {
+    case "part": return {part: item.id, ref: item.ref};
+    case "chip": return {chip: item.id, ref: item.ref};
+    case "wire": {
+      const wire = project.wires[item.index];
+      return {wire: [wire.from, wire.to]};
+    }
+    case "cut": return {cut: item.at};
+    case "test": return {test: true};
+  }
+}
+
+// The steps as the file's build order: what the editor saves after the order is changed.
+export function buildPlanFrom(steps: {items: BuildItem[]; ownTitle?: string; ownNote?: string}[], project: ProjectFile): SavedBuildPlan {
+  return {
+    steps: steps.map((step): SavedBuildStep => ({
+      ...(step.ownTitle ? {title: step.ownTitle} : {}),
+      ...(step.ownNote ? {note: step.ownNote} : {}),
+      items: step.items.map(item => savedBuildItem(item, project)),
+    })),
+  };
+}
+
+// --- The board at each step ---
+
+// A short, steady fingerprint of some text (FNV-1a).
+export function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+// What a tick is kept by: the item, as it's placed. A part moved, turned or given another value
+// after it was ticked off is a part to put in again, so its tick no longer counts.
+export function buildTickKey(item: BuildItem, project: ProjectFile): string {
+  if (item.kind === "part" || item.kind === "chip") {
+    const entry = partEntry(project, item.ref);
+    return `${item.key}:${fingerprint(JSON.stringify({...entry, ref: undefined, instanceId: undefined}))}`;
+  }
+  if (item.kind === "wire") return `${item.key}:${fingerprint(JSON.stringify(project.wires[item.index]))}`;
+  return item.key;
+}
+
+// The holes an item is soldered into: a part's pins, a jumper's ends, every hole of a solder path,
+// a cut's hole. A chip plugged in and the test solder nothing.
+export function buildItemHoles(item: BuildItem, project: ProjectFile): GridPos[] {
+  switch (item.kind) {
+    case "part": return partPins(project).find(part => part.ref === item.ref)?.pins.map(pin => pin.at) ?? [];
+    case "wire": {
+      const wire = project.wires[item.index];
+      return isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to];
+    }
+    case "cut": return [item.at];
+    default: return [];
+  }
+}
+
+export interface BuildStepView {
+  // The board as it stands during the step: what the steps before put on it, and this step's things.
+  project: ProjectFile;
+  // This step's things still to do, as the board renderer names them in `project`.
+  todo: BuildMark[];
+  // Chips not plugged in yet: drawn as their empty sockets.
+  sockets: string[];
+}
+
+// The board during step `index`: everything the steps before it put on the board and everything
+// this step puts on, those not `done` yet marked. Notes stay, and so does the board itself, but a
+// stripboard's strips are cut only once their step comes.
+export function buildStepView(project: ProjectFile, steps: BuildStep[], index: number, done: (item: BuildItem) => boolean = () => false): BuildStepView {
+  const shown = new Set(steps.slice(0, index + 1).flatMap(step => step.items));
+  const current = steps[index]?.items ?? [];
+  const partRefs = new Set<string>();
+  const plugged = new Set<string>();
+  const wireIndexes: number[] = [];
+  const cuts: GridPos[] = [];
+  for (const item of shown) {
+    if (item.kind === "part") partRefs.add(item.ref);
+    else if (item.kind === "chip") plugged.add(item.ref);
+    else if (item.kind === "wire") wireIndexes.push(item.index);
+    else if (item.kind === "cut") cuts.push(item.at);
+  }
+  wireIndexes.sort((a, b) => a - b);
+  const newIndex = new Map(wireIndexes.map((index, i) => [index, i]));
+  const keep = <T extends {ref: string}>(entries: T[]) => entries.filter(entry => partRefs.has(entry.ref));
+  const board = project.board.type === "stripboard" ? {...project.board, cuts} : project.board;
+  const built: ProjectFile = {
+    version: project.version,
+    board,
+    pads: project.pads,
+    wires: wireIndexes.map(index => project.wires[index]),
+    placedIcs: keep(project.placedIcs),
+    placedStandardComponents: keep(project.placedStandardComponents),
+    placedAdvancedComponents: keep(project.placedAdvancedComponents),
+    customIcs: project.customIcs,
+  };
+
+  const todo: BuildMark[] = [];
+  for (const item of current) {
+    if (done(item)) continue;
+    if (item.kind === "part" || item.kind === "chip") todo.push({kind: "part", ref: item.ref});
+    else if (item.kind === "wire") todo.push({kind: "wire", index: newIndex.get(item.index) as number});
+    else if (item.kind === "cut") todo.push({kind: "hole", at: item.at});
+  }
+  // A chip goes into its socket at its own step; till then its socket stands empty.
+  const sockets = project.placedIcs.filter(ic => partRefs.has(ic.ref) && !plugged.has(ic.ref)
+    && steps.some(step => step.items.some(item => item.kind === "chip" && item.ref === ic.ref))).map(ic => ic.ref);
+  return {project: built, todo, sockets};
+}
+
+// --- In words ---
+
+export interface BuildItemText {
+  // "R1", "E10 to C10", "Cut at H7", "Test the board".
+  name: string;
+  // "Resistor 10 kΩ", "Wire link", "Solder bridge".
+  what: string;
+  // Where it goes or which way round: "band (K) at E8", "pin 1 at F11", "joins U1.4 and R1.1".
+  where?: string;
+  // How to manage a hole it shares with something put in at another step, or the same one: "fit
+  // both through J11, then solder them as one joint".
+  tip?: string;
+}
+
+// The lead or pin a part is oriented by, as a part's art shows it.
+function orientation(row: PartListRow | undefined, pins: PlacedPin[], definitionId: string | undefined): string | undefined {
+  if (!pins.length) return undefined;
+  const def = definitionId ? getComponentDefinition(definitionId) : undefined;
+  if (def?.leadLabels) {
+    const cathode = pins.find(pin => pin.label === "K");
+    if (cathode) return `${def.led ? "flat side" : "band"} (K) at ${holeName(cathode.at)}`;
+    const negative = pins.find(pin => pin.label === "-" || pin.label === "−");
+    if (negative) return `stripe (−) at ${holeName(negative.at)}`;
+  }
+  if (pins.length === 2) return `${holeName(pins[0].at)} to ${holeName(pins[1].at)}`;
+  const first = pins.find(pin => pin.pin === 1) ?? pins[0];
+  return row?.kind === "ic" ? `pin 1 at ${holeName(first.at)}, by the notch` : `pin 1 at ${holeName(first.at)}`;
+}
+
+// An item in words, for the step lists of the editor, the view page and the PDF. `netlist` names the
+// pins a wire joins; worked out once by the caller for a whole list.
+export function describeBuildItem(item: BuildItem, project: ProjectFile, rows: Map<string, PartListRow>, netlist?: Netlist): BuildItemText {
+  if (item.kind === "test") {
+    return {name: "Test the board", what: "Look over every joint, then power it up for the first time with the chips out"};
+  }
+  if (item.kind === "cut") return {name: `Cut at ${holeName(item.at)}`, what: "Strip cut"};
+  if (item.kind === "wire") {
+    const wire = project.wires[item.index];
+    const what = isBottomWire(wire) ? "Wire link on the copper side"
+      : !isSolderPath(wire) ? "Wire link" : solderPathHoles(wire).length <= 2 ? "Solder bridge" : "Bare wire";
+    // The pins in the holes it's soldered to: a jumper's ends, every hole of a solder path.
+    const pins = netlist ? (isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to]).flatMap(at => {
+      const pin = netlist.netAt(at)?.pins.find(p => sameHole(p.at, at));
+      return pin ? [pinName(pin)] : [];
+    }) : [];
+    const shown = pins.length > 4 ? [...pins.slice(0, 3), `${pins.length - 3} more`] : pins;
+    const joins = andList(shown);
+    return {name: `${holeName(wire.from)} to ${holeName(wire.to)}`, what, ...(joins ? {where: `${shown.length > 1 ? "joins" : "to"} ${joins}`} : {})};
+  }
+  const row = rows.get(item.ref);
+  const what = [row?.part ?? "Part", row?.value].filter(Boolean).join(" ");
+  const pins = partPins(project).find(part => part.ref === item.ref)?.pins ?? [];
+  if (item.kind === "chip") return {name: item.ref, what: `${row?.part ?? "Chip"}, into its socket`, where: "its notch to the socket's notch"};
+  const entry = partEntry(project, item.ref);
+  const definitionId = entry && "definitionId" in entry ? entry.definitionId : undefined;
+  const socket = item.stage === "sockets" && row?.kind === "ic";
+  const where = orientation(row, pins, definitionId);
+  return {name: item.ref, what: socket ? `Socket for ${row?.part ?? "the chip"} (${pins.length} pins)` : what, ...(where ? {where} : {})};
+}
+
+// Every item's words at once, keyed by item key, with a tip on each wire that goes in with a part.
+export function describeBuildSteps(steps: BuildStep[], project: ProjectFile): Map<string, BuildItemText> {
+  const rows = new Map(partList(project).map(row => [row.ref, row]));
+  const netlist = steps.some(step => step.items.some(item => item.kind === "wire")) ? computeNets(project) : undefined;
+  const texts = new Map(steps.flatMap(step => step.items).map(item => [item.key, describeBuildItem(item, project, rows, netlist)]));
+  for (const [key, tip] of wireTips(steps, project)) {
+    const text = texts.get(key);
+    if (text) text.tip = tip;
+  }
+  return texts;
+}
+
+// What to mind with a wire that meets a part, said on the wire, and on the part when the wire's end
+// is in its hole first. A link on the component side sharing a hole with a pin goes through the hole
+// with it, both soldered at once: in the same step, fitted together; in an earlier one, its end waits
+// there unsoldered for the pin; in a later one, it's too late, as the hole is full of solder. A link a
+// part sits over is laid before the part goes in, and too late after. A wire on the copper side (a
+// solder path, a link there) is soldered onto the pin's joint, so after it.
+function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string> {
+  const stepOf = new Map<string, number>();
+  const partStep = new Map<string, number>();
+  steps.forEach((step, index) => {
+    for (const item of step.items) {
+      stepOf.set(item.key, index);
+      if (item.kind === "part") partStep.set(item.ref, index);
+    }
+  });
+  const pinAt = new Map<string, NetPin>(boardPins(project).map(pin => [holeKey(pin.at), pin]));
+  const parts = partPins(project);
+  const tips = new Map<string, string[]>();
+  const add = (key: string, tip: string) => tips.set(key, [...(tips.get(key) ?? []), tip]);
+  for (const step of steps) {
+    for (const item of step.items) {
+      if (item.kind !== "wire") continue;
+      const wire = project.wires[item.index];
+      const here = stepOf.get(item.key) as number;
+      const topLink = !isSolderPath(wire) && !isBottomWire(wire);
+      if (topLink) {
+        const over = partsOver(wire, parts).filter(ref => partStep.has(ref));
+        const now = over.filter(ref => partStep.get(ref) === here);
+        const before = over.filter(ref => (partStep.get(ref) as number) < here);
+        if (now.length) add(item.key, `lay it flat before ${andList(now)} ${now.length > 1 ? "go" : "goes"} in over it`);
+        if (before.length) {
+          const named = andList(before.map(ref => `${ref} (step ${(partStep.get(ref) as number) + 1})`));
+          add(item.key, `it runs under ${named}: lay it before ${before.length > 1 ? "them" : before[0]} instead`);
+        }
+      }
+      for (const at of topLink ? [wire.from, wire.to] : isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to]) {
+        const pin = pinAt.get(holeKey(at));
+        const there = pin && partStep.get(pin.ref);
+        if (!pin || there === undefined) continue;
+        const hole = holeName(at);
+        if (!topLink) {
+          if (there > here) add(item.key, `solder it after ${pin.ref} (step ${there + 1}): ${pinName(pin)} goes in ${hole}`);
+          continue;
+        }
+        if (there === here) add(item.key, `fit its end through ${hole} with ${pinName(pin)}, then solder them as one joint`);
+        else if (there > here) {
+          add(item.key, `leave its end in ${hole} unsoldered: ${pinName(pin)} goes in beside it in step ${there + 1}`);
+          const part = steps[there].items.find(other => other.kind === "part" && other.ref === pin.ref);
+          if (part) add(part.key, `${hole} already holds a link's end: push ${pinName(pin)} in beside it, then solder both`);
+        } else add(item.key, `${hole} is ${pinName(pin)}'s, soldered in step ${there + 1}: fit this link with ${pin.ref} instead`);
+      }
+    }
+  }
+  return new Map([...tips].map(([key, list]) => [key, list.join("; ")]));
+}
+
+// --- Reading a build order from a file ---
+
+const MAX_STEPS = 500;
+const MAX_ITEMS = 5000;
+const MAX_TITLE = 120;
+const MAX_NOTE = 2000;
+const MAX_ID = 100;
+
+function shortText(value: unknown, max: number): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  return text ? text.slice(0, max) : undefined;
+}
+
+// A file's build order, checked: steps without a list are dropped and entries that name nothing
+// skipped, and positions must be on the board (`hole` gives them back, or undefined). Undefined when
+// nothing usable is left.
+export function readBuildPlan(raw: unknown, hole: (value: unknown) => GridPos | undefined): SavedBuildPlan | undefined {
+  if (!raw || typeof raw !== "object" || !Array.isArray((raw as {steps?: unknown}).steps)) return undefined;
+  let total = 0;
+  const steps: SavedBuildStep[] = [];
+  for (const value of (raw as {steps: unknown[]}).steps.slice(0, MAX_STEPS)) {
+    if (!value || typeof value !== "object" || !Array.isArray((value as {items?: unknown}).items)) continue;
+    const step = value as {title?: unknown; note?: unknown; items: unknown[]};
+    const items: SavedBuildItem[] = [];
+    for (const entry of step.items) {
+      if (total >= MAX_ITEMS) break;
+      const item = readBuildItem(entry, hole);
+      if (item) {
+        items.push(item);
+        total++;
+      }
+    }
+    const title = shortText(step.title, MAX_TITLE);
+    const note = shortText(step.note, MAX_NOTE);
+    steps.push({...(title ? {title} : {}), ...(note ? {note} : {}), items});
+  }
+  return steps.length ? {steps} : undefined;
+}
+
+function readBuildItem(value: unknown, hole: (value: unknown) => GridPos | undefined): SavedBuildItem | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const entry = value as Record<string, unknown>;
+  const ref = shortText(entry.ref, MAX_ID);
+  if (typeof entry.part === "string" || typeof entry.chip === "string") {
+    const name = shortText(entry.part ?? entry.chip, MAX_ID);
+    if (!name) return undefined;
+    return typeof entry.part === "string" ? {part: name, ...(ref ? {ref} : {})} : {chip: name, ...(ref ? {ref} : {})};
+  }
+  if (Array.isArray(entry.wire) && entry.wire.length === 2) {
+    const [from, to] = [hole(entry.wire[0]), hole(entry.wire[1])];
+    return from && to ? {wire: [from, to]} : undefined;
+  }
+  if (entry.cut !== undefined) {
+    const at = hole(entry.cut);
+    return at ? {cut: at} : undefined;
+  }
+  return entry.test === true ? {test: true} : undefined;
+}

@@ -44,3 +44,5 @@ export {keptPinNames, MAX_PIN_NAME_LENGTH, type PinNames} from "../../src/parts/
 export {CATALOG_CATEGORIES, type CategoryId, getCategoryPath} from "../../src/parts/catalog-categories";
 export {ensureComponentIds} from "../../src/project-file/component-ids";
 export {includeRequiredComponents, validateRequirements} from "../../src/project-file/requirements";
+export {buildSteps, describeBuildSteps} from "../../src/project-file/build-order";
+export {type SavedBuildItem} from "../../src/project-file/project-file";

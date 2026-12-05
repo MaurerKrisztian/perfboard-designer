@@ -15,6 +15,7 @@ import {ViewState} from "../state/ViewState";
 import {findPartAt} from "./placed-parts";
 import {navigationOverride} from "./board-navigation";
 import {scrollNavigation} from "./board-scroll";
+import {buildClickAt, buildModeHasBoard} from "./build-mode";
 
 // Fingers on the board (select.ts handles mouse and pen). Nothing acts the moment a finger lands,
 // so a second finger can still turn it into a pinch:
@@ -91,8 +92,9 @@ function onFingerDown(e: PointerEvent) {
 
   if (fingers.size === 1) {
     hideBoardMenus();
-    if (ViewState.solderSide) {
-      // Only for looking at: a finger pans, and a tap or a long press does nothing.
+    if (ViewState.solderSide || buildModeHasBoard()) {
+      // Only for looking at: a finger pans, and a long press does nothing. A tap does nothing on the
+      // solder side, and in build mode ticks off what's there.
       gesture = {kind: "press", down: e};
       return;
     }
@@ -203,7 +205,9 @@ function liftFinger(e: PointerEvent) {
   // The finger that flipped a wire being drawn lifts: the wire carries on.
   if (gesture?.kind === "wire" && e.pointerId !== gesture.pointerId) return;
   clearLongPress();
-  if (gesture?.kind === "press" && e.type === "pointerup" && ViewState.solderSide) {
+  if (gesture?.kind === "press" && e.type === "pointerup" && buildModeHasBoard()) {
+    buildClickAt(gesture.down);
+  } else if (gesture?.kind === "press" && e.type === "pointerup" && ViewState.solderSide) {
     // A tap on the solder side does nothing.
   } else if (gesture?.kind === "press" && e.type === "pointerup" && gesture.grip) {
     // A tap on the selected wire's handle leaves it selected; a second quick tap on a bend

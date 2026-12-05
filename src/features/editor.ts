@@ -15,6 +15,7 @@ import {restoreBoardStyle} from "./board-style";
 import {trackSolderSide} from "./solder-view";
 import {restoreBoard3d, trackBoard3d} from "./board-3d/board-3d";
 import {trackBoardNets} from "./board-nets";
+import {trackBuildMode} from "./build-mode";
 import {createDotGrid} from "./project/resize-grid";
 import {startProjects} from "./project/current-project";
 import {startOpeningSharedLinks} from "./project/open-shared-link";
@@ -57,6 +58,7 @@ export function startEditor() {
   trackSolderSide();
   trackBoard3d();
   trackBoardNets();
+  trackBuildMode();
   // Before the projects, so a first project made then is kept in the signed-in account too.
   startAccount();
   startProjects();

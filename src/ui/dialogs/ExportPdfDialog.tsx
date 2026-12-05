@@ -20,7 +20,7 @@ function storedPaper(): Paper {
   const stored = readStored<unknown>(PAPER_KEY, regionalPaper());
   return stored === "a4" || stored === "letter" ? stored : regionalPaper();
 }
-const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "nets", "checks"];
+const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
 
 const isSection = (value: unknown): value is PdfSection => PDF_SECTIONS.some(section => section.id === value);
 

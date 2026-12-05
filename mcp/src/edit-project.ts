@@ -2,13 +2,13 @@ import {
   advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
   pinName, type PinNames, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
-  shapedPartSpec,
+  shapedPartSpec, isModulePart,
 } from "./editor";
 import {findPart, icEntry, noSuchPart} from "./parts";
 import {findPin, pinsByRef} from "./expected-nets";
 import {EditOp, Op} from "./edit-ops";
 import {offBoard, plural, sameHole, showHole, toGridPos} from "./text";
-import {ensureComponentIds, includeRequiredComponents} from "./editor";
+import {ensureComponentIds, includeRequiredComponents, type SavedBuildItem} from "./editor";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
 // cut a strip) so an agent never rewrites the whole file to change one thing. They only edit the
@@ -64,6 +64,7 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
     case "remove_cuts": return removeCuts(project, op);
     case "set_pad": return setPad(project, op);
     case "set_description": return setDescription(project, op);
+    case "set_build_order": return setBuildOrder(project, op);
   }
 }
 
@@ -644,6 +645,58 @@ function setDescription(project: ProjectFile, op: Op<"set_description">): string
   }
   project.description = description;
   return `Set the description (${plural(description.length, "character")}).`;
+}
+
+// --- The build order ---
+
+type BuildItemInput = Op<"set_build_order">["steps"][number]["items"][number];
+
+function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string {
+  if (!op.steps.length) {
+    delete project.build;
+    return "Back to the automatic build order, the lowest parts first.";
+  }
+  const named = new Set<string>();
+  const steps = op.steps.map((step, s) => ({
+    ...(step.title?.trim() ? {title: step.title.trim().slice(0, 120)} : {}),
+    ...(step.note?.trim() ? {note: step.note.trim().slice(0, 2000)} : {}),
+    items: step.items.map((item, i) => {
+      const saved = savedBuildItem(project, item, `steps[${s}].items[${i}]`);
+      const key = JSON.stringify("part" in saved || "chip" in saved ? {...saved, ref: undefined} : saved);
+      if (named.has(key)) throw new OpError(`steps[${s}].items[${i}] is already in a step: name each thing once.`);
+      named.add(key);
+      return saved;
+    }),
+  }));
+  project.build = {steps};
+  const things = steps.reduce((sum, step) => sum + step.items.length, 0);
+  return `Set the build order: ${plural(steps.length, "step")} naming ${plural(things, "thing")}; get_build_steps shows where the rest go.`;
+}
+
+function savedBuildItem(project: ProjectFile, item: BuildItemInput, where: string): SavedBuildItem {
+  if (typeof item === "string") {
+    if (item.trim().toLowerCase() === "test") return {test: true};
+    const {entry} = findRef(project, item);
+    return {part: entry.instanceId ?? entry.ref, ref: entry.ref};
+  }
+  if ("chip" in item) {
+    const {entry, kind} = findRef(project, item.chip);
+    if (kind !== "ic" || isModulePart(entry.category, entry.name)) {
+      throw new OpError(`${where}: ${entry.ref} isn't a chip that plugs into a socket; name it by its ref alone.`);
+    }
+    return {chip: entry.instanceId ?? entry.ref, ref: entry.ref};
+  }
+  if ("wire" in item) {
+    const index = findWire(project, item.wire);
+    const wire = project.wires[index];
+    return {wire: [wire.from, wire.to]};
+  }
+  checkOnBoard(project, item.cut, `${where}'s cut`);
+  const {board} = project;
+  if (board.type !== "stripboard" || !board.cuts.some(at => sameHole(at, item.cut))) {
+    throw new OpError(`${where}: there's no cut at ${showHole(item.cut)}.`);
+  }
+  return {cut: toGridPos(item.cut)};
 }
 
 function checkOnBoard(project: ProjectFile, at: readonly number[], what: string) {

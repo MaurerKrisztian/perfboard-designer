@@ -19,6 +19,9 @@ import {isReshaping} from "../wire-reshape";
 import {isBoxSelecting, selectionBox} from "../box-select";
 import {linePoints} from "../line-path";
 import {pickToMark} from "./board-3d-input";
+import type {BuildDrawing} from "../build-guide";
+import {isSolderPath, solderPathHoles} from "../../project-file/wire-path";
+import {SELECT_COLOR} from "../../viewer-3d/board-marks";
 
 // What the editor marks on the 3D board: the flat board's marks (editorView: the selection, the
 // hole and wire under the pointer, a placement's first click, the lit net, the ratsnest), the part
@@ -79,6 +82,26 @@ export function marks3d(project: ProjectFile): BoardMarks {
   const line = SelectionState.line;
   if (line && tool.kind === "select") marks.handles = linePoints(line).map(toGridPos);
   return marks;
+}
+
+// Build mode's step on the 3D board: what it still has to do lit up as the selection is, with a ring
+// on every hole it's soldered into, the thing pointed at lit as a hovered one, and what's coming
+// see-through when it's asked for.
+export function buildMarks3d(drawing: BuildDrawing): BoardMarks {
+  const {project, build} = drawing;
+  const pins = new Map(partPins(project).map(part => [part.ref, part.pins.map(pin => pin.at)]));
+  const holes = build.todo.flatMap((item): GridPos[] => {
+    if (item.kind === "hole") return [item.at];
+    if (item.kind === "part") return pins.get(item.ref) ?? [];
+    const wire = project.wires[item.index];
+    return !wire ? [] : isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to];
+  });
+  return {
+    selected: build.todo.filter(item => item.kind !== "hole"),
+    ...(build.focus ? {hovered: [build.focus]} : {}),
+    rings: holes.map(at => ({at, color: SELECT_COLOR})),
+    ...(drawing.ghosts?.parts.length ? {ghosts: drawing.ghosts.parts} : {}),
+  };
 }
 
 /** Whose pins' names the 3D board shows, and which pin is under the pointer. */

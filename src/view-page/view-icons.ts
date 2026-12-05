@@ -20,6 +20,15 @@ const ICONS = {
   "note": `<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6M7 13h6M7 17h9"/>`,
   "ground": `<path d="M12 3v9M5 12h14M8 16h8M10.5 20h3"/>`,
   "bolt": `<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>`,
+  // A soldering iron, its tip dripping: the build guide.
+  "iron": `<path d="M4 20l5-5" stroke-width="4"/><path d="M9 15l6.5-6.5L20 4"/><path d="m13.8 6.8 3.4 3.4"/><path d="M20.5 8.5v2.5"/>`,
+  "check": `<path d="M4 12.5l5 5L20 6.5"/>`,
+  "cut": `<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>`,
+  "solder-path": `<path d="M5 5v14h14" stroke-width="4" opacity=".5"/><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>`,
+  "chevron-left": `<path d="m15 18-6-6 6-6"/>`,
+  "chevron-right": `<path d="m9 18 6-6-6-6"/>`,
+  "undo": `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
+  "sparkle": `<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>`,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -8,7 +8,8 @@ import {notifyEditorChanged} from "../editor-events";
 import {tell} from "../ask-dialog";
 import {reportUsage} from "../analytics";
 import {attachBoard3dInput} from "./board-3d-input";
-import {labels3d, marks3d, pinFocus3d, pinLabels3d} from "./board-3d-marks";
+import {buildMarks3d, labels3d, marks3d, pinFocus3d, pinLabels3d} from "./board-3d-marks";
+import {buildModeDrawing} from "../build-guide";
 
 // The 3D board (the board bar's 3D, or 3): the board shown in 3D instead of flat, and edited there
 // the same way. It's another view of the same editor, not a separate one: the tools, the
@@ -136,6 +137,13 @@ async function showIn(element: HTMLElement) {
 export function trackBoard3d() {
   onRedraw(project => {
     if (!ViewState.board3d || !editor || !host) return;
+    // Build mode: the board as it stands at the step being built, its parts going in one by one.
+    const building = buildModeDrawing(project);
+    if (building) {
+      const marks = buildMarks3d(building);
+      editor.show(building.project, marks, labels3d(building.project, marks));
+      return;
+    }
     const marks = marks3d(project);
     const focus = pinFocus3d(project);
     editor.show(project, marks, labels3d(project, marks, focus), pinLabels3d(project, focus));

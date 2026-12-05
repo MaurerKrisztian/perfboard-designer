@@ -10,6 +10,7 @@ import {holesAlong, toGridPos} from "../../project-file/grid";
 import {BoardState} from "../../state/BoardState";
 import {ProjectState} from "../../state/ProjectState";
 import {DescriptionState} from "../../state/DescriptionState";
+import {BuildState} from "../../state/BuildState";
 import {RequirementsState} from "../../state/RequirementsState";
 import type {ILine} from "../../interfaces/line.interface";
 import {reportUsage} from "../analytics";
@@ -81,10 +82,12 @@ export function getSaveJson(): ProjectFile {
     .filter((p): p is PlacedStandardComponent => p.kind === "standard-component").map(p => p.serialize());
   const requirements = RequirementsState.current;
   const description = DescriptionState.current;
+  const build = BuildState.plan;
   return {
     version: fileVersionFor({wires, placedAdvancedComponents, requirements}),
     ...(requirements ? {requirements} : {}),
     ...(description ? {description} : {}),
+    ...(build ? {build} : {}),
     board: savedBoard(),
     pads: savedPads(),
     wires,

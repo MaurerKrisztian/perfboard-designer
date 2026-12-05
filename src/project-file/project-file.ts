@@ -3,10 +3,11 @@ import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
 
-// The project file format, version 11. Positions are grid [column, row] pairs counted from the
+// The project file format, version 12. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
-// - version 10: the same, minus a placed fixed-pin part's own pin names (`pinDescription`).
+// - version 11: the same, minus the order to build the board in (`build`).
+// - version 10: the same as 11, minus a placed fixed-pin part's own pin names (`pinDescription`).
 // - version 9: the same as 10, minus the description (`description`).
 // - version 8: the same as 9, minus wires on the solder side (a wire's `side`).
 // - version 7: the same as 8, minus circuit requirements (`requirements`).
@@ -16,7 +17,7 @@ import type {CircuitRequirements} from "./requirements";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 11;
+export const PROJECT_FILE_VERSION = 12;
 
 // A file says the oldest version that holds everything in it: 9 with a wire on the solder side,
 // else 8 with requirements, else 6 with a
@@ -25,6 +26,7 @@ export const PROJECT_FILE_VERSION = 11;
 // readers skip the field, and identities only matter to requirements, which are version 8. Nor does
 // the description (version 10): older readers skip it too, and the board is the same without it.
 // Nor do a placed part's own pin names (version 11): older readers show the part's own names instead.
+// Nor does the build order (version 12): older readers build the board in their own order.
 export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9;
 
 export function fileVersionFor(project: Pick<ProjectFile, "wires" | "placedAdvancedComponents" | "requirements">): FileVersion {
@@ -172,8 +174,42 @@ export interface SavedCustomIc {
   category?: string;
 }
 
+// The order to build the board in, as its maker set it (version 12): the steps of its build guide,
+// in order, each naming what goes on the board then. Without it a board is built in the automatic
+// order, the lowest parts first (src/project-file/build-order.ts, src/parts/build-stages.ts), and
+// anything on the board no step names goes where that order would put it, so a board changed in a
+// program that doesn't know about steps still builds whole.
+export interface SavedBuildPlan {
+  steps: SavedBuildStep[];
+}
+
+export interface SavedBuildStep {
+  // The step's name ("Power supply") and a note to whoever builds it ("Bend R3's leads first"):
+  // without a title it's named after what's in it.
+  title?: string;
+  note?: string;
+  // What goes in, in order.
+  items: SavedBuildItem[];
+}
+
+// One thing done in a step:
+// - {part}: a placed part put in, by its `instanceId` (or else its ref, as a file written by hand
+//   may name it); the editor writes the ref beside the id for people to read. A chip goes into its
+//   socket in a step of its own, {chip}, also by its id: {part} is its socket.
+// - {wire}: a wire or solder path, by the holes at its two ends (either way round).
+// - {cut}: a stripboard's cut, by its hole.
+// - {test}: looking the board over and testing it before the chips go in.
+export type SavedBuildItem =
+  | {part: string; ref?: string}
+  | {chip: string; ref?: string}
+  | {wire: [GridPos, GridPos]}
+  | {cut: GridPos}
+  | {test: true};
+
 export interface ProjectFile {
   requirements?: CircuitRequirements;
+  // The order to build it in, when its maker set one (version 12).
+  build?: SavedBuildPlan;
   // What the board is and how it works, in its maker's words, for whoever opens it (version 10). Up
   // to 20,000 characters of a small part of Markdown, no raw HTML: # headings, - and 1. lists,
   // **bold**, *italic*, `code`, [links](https://...). A part's ref in it, with or without a pin (R1,

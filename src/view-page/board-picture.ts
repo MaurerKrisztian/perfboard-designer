@@ -9,7 +9,8 @@ import {ProjectFile, SavedWire} from "../project-file/project-file";
 // and net-ref elements). The picture is an <img>, in which an SVG can't run anything, whatever a link
 // put in it. So a part lights up by drawing the board again with that part marked, as the editor
 // marks a selected part and a picked net, and changing the picture. One BoardPicture can feed several
-// <img>s (the page's and the close up's), which all show the same view with the same thing lit.
+// <img>s (the page's and the close up's), which all show the same view with the same thing lit. While
+// the page shows the build guide (build-guide.ts), it draws the board as it stands at the step showing.
 
 // How the picture shows the board (view-switch.ts).
 export type PictureView = "top" | "circuit" | "bottom";
@@ -33,6 +34,14 @@ export interface Lit {
   wires: SavedWire[];
 }
 
+// A build guide's step, drawn instead of the whole board: the board as it stands then, and what the
+// step still has to do marked (view.build). `key` tells it from the other steps and ticks.
+export interface BuildPicture {
+  key: string;
+  project: ProjectFile;
+  build: NonNullable<BoardView["build"]>;
+}
+
 interface Drawing {
   url: string;
   // Held so it stays decoded, which lets the picture change without a flash.
@@ -47,6 +56,7 @@ const KEPT_DRAWINGS = 24;
 export class BoardPicture {
   view: PictureView = "top";
   private lit?: Lit;
+  private build?: BuildPicture;
   private readonly images = new Set<HTMLImageElement>();
   private readonly drawings = new Map<string, Drawing>();
   private readonly listeners = new Set<() => void>();
@@ -82,6 +92,12 @@ export class BoardPicture {
     void this.update();
   }
 
+  // Shows a build guide's step, or (undefined) the whole board again.
+  showBuild(build: BuildPicture | undefined) {
+    this.build = build;
+    void this.update();
+  }
+
   // Lights `lit` up, or nothing.
   light(lit: Lit | undefined) {
     this.lit = lit;
@@ -108,7 +124,7 @@ export class BoardPicture {
   }
 
   private keyFor(view: PictureView, lit: Lit | undefined) {
-    return `${view} ${lit?.key ?? ""}`;
+    return `${this.build ? `build ${this.build.key} ` : ""}${view} ${lit?.key ?? ""}`;
   }
 
   private drawing(pictureView: PictureView, lit: Lit | undefined): Drawing {
@@ -120,10 +136,11 @@ export class BoardPicture {
       this.drawings.set(key, known);
       return known;
     }
+    const base: BoardView = this.build ? {...VIEWS[pictureView], build: this.build.build} : VIEWS[pictureView];
     const view: BoardView = lit
-      ? {...VIEWS[pictureView], ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
-      : VIEWS[pictureView];
-    const svg = renderBoardSvg(this.project, {icons: this.icons, view});
+      ? {...base, ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
+      : base;
+    const svg = renderBoardSvg(this.build?.project ?? this.project, {icons: this.icons, view});
     const url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
     const image = new Image();
     image.src = url;

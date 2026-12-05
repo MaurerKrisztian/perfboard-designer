@@ -37,6 +37,14 @@ const customChip = z.object({
   board: z.boolean().optional().describe("true: a dev board or module (drawn as a board, listed under Modules); else a DIP chip."),
 });
 
+// One thing done in a build step: a part by its ref, or the others as the project file names them.
+const buildItem = z.union([
+  z.string().describe('A part by its ref, e.g. "R1" (for a chip, putting its socket in), or "test": looking the board over and testing it before the chips go in.'),
+  z.object({chip: z.string().describe('A chip by its ref, e.g. "U1": plugging it into its socket.')}),
+  z.object({wire: z.array(hole).length(2).describe("A wire or solder path, by its two end holes (either way round).")}),
+  z.object({cut: hole.describe("A stripboard's cut, by its hole.")}),
+]);
+
 export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("add_part"),
@@ -111,6 +119,14 @@ export const editOp = z.discriminatedUnion("op", [
     op: z.literal("set_pad"),
     at: hole,
     note: z.string().optional().describe('A label on the hole, such as "+9V", "GND" or "to battery". Left out (or "") removes it.'),
+  }),
+  z.object({
+    op: z.literal("set_build_order"),
+    steps: z.array(z.object({
+      title: z.string().optional().describe('The step\'s name, e.g. "Power supply". Left out, it\'s named after what\'s in it.'),
+      note: z.string().optional().describe('What to mind while doing it, for whoever builds the board, e.g. "Bend R3\'s leads first".'),
+      items: z.array(buildItem).describe("What goes on the board in this step, in order."),
+    })).describe("The board's own build order (format version 12): the steps the editor's build mode, the shared board's page and the project PDF walk the builder through, in order. Anything on the board the steps don't name goes where the automatic order puts it (get_build_steps shows it: the lowest parts first). [] goes back to the automatic order."),
   }),
   z.object({
     op: z.literal("set_description"),

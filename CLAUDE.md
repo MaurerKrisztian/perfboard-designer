@@ -59,8 +59,8 @@ part's required inventory entry and the physical part in one history batch. Dele
 required until explicitly forgotten. New projects clear requirements; resizing/copying and MCP
 edits preserve them. MCP validation checks saved requirements only when enabled; `expectNets` is
 unchanged. A top-level `schematic` field from older editors is read and ignored. Release the
-frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10) and
-parts' own pin names (version 11): files holding them still open in older readers, which skip them,
+frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
+parts' own pin names (version 11) and build orders (version 12): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
 would lose them.
 
@@ -118,7 +118,10 @@ Keep all in-site URLs relative — never `/...` — so it also works under the g
 - `view/index.html` — a shared board for reading, `noindex`: the same share link fragment as the
   editor, shown by `src/view-page/` (on the landing's styles) as the board, its description, parts
   and nets (with their catalog icons, `partIcons()`), with buttons that open a copy in the editor,
-  print the project PDF and open the 3D view. It stores nothing and takes no editor state: ESLint
+  walk through building it (its Build it step by step, `build-guide.ts`: the board's build guide in
+  place of its other sections, the picture drawn at each step), print the project PDF and open the
+  3D view. It stores nothing but those build ticks (localStorage `view-build:<board fingerprint>`,
+  the last 30 boards) and takes no editor state: ESLint
   lets it import only pure code and five leaf modules (`embedded-icons.ts`, `hosted-project.ts`,
   `project-storage.ts`, and for the PDF `project-document.ts` and `print-style.ts`); the 3D viewer
   loads when asked for. What a link says goes in as text, its picture is an `<img>`, in which an SVG
@@ -160,7 +163,7 @@ a click does. The toolbar above the board (`src/ui/board/BoardToolbar.tsx`) has 
 (`StatusBadge.tsx`, its text from `status-text.ts`: what's selected or what the tool does, with
 cancel/rotate while placing), undo/redo, zoom, Fit, the view picker (Layout, the normal view, Circuit view, Solder
 side, 3D: one at a time, `shownBoardView()`/`showBoardView()` in `board-style.ts`, the one showing clicked again going back
-to Layout), Labels, Focus; the status's hints run along the
+to Layout), Build (build mode, below), Labels, Focus; the status's hints run along the
 board's foot (`StatusHints`) beside the hover readout (`HoverReadout.tsx`). The header's Description
 button is always there: Add description on a board without one, Description in copper on a board with
 one, so whoever opens it sees there's something to read. An empty board shows how
@@ -295,7 +298,10 @@ browser only: Path2D, hole sprites cached per zoom, text snapped to device pixel
 through, since colours come from files anyone can write). `BoardView` (`board-view.ts`) is what to
 mark beyond the file — part labels, `holeLabels` (column numbers and row letters printed round the
 edge, `layers/hole-labels.ts`; on in the editor and its downloads, off in MCP pictures), `selected`/`hovered` item lists (a part by ref, a wire by index, a
-hole by position; a wire's handles only when it's the one thing selected), a placement's `startHole`, a net `highlight`, or `solderSide` (the board from
+hole by position; a wire's handles only when it's the one thing selected), a placement's `startHole`, a net `highlight`, a build
+guide step's `build` (what it still has to do outlined and its holes ringed, `layers/build-marks.ts`, those joints
+left bare and ringed from below, the thing pointed at, `focus`, standing out with the rest faded, and chips not plugged
+in yet drawn as their empty sockets), or `solderSide` (the board from
 below for soldering, mirrored with a `flipX` group, every joint marked: `layers/solder-side.ts`,
 a jumper broken by a gap round each joint it only passes over: `drawWiresFromBelow()`,
 shown read-only by `src/features/solder-view.ts`), or `style: "circuit"` (the circuit view, for
@@ -451,7 +457,7 @@ board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with
@@ -518,6 +524,7 @@ It can: list parts, start a project (`new_project`, blank or
 from an example), change it with small ops (`edit_project`, whose wire ends can be pins by name and
 whose wires bend at `via` holes; a `path`'s corners are wire ends instead; `solder: true` makes a solder path;
 `set_description` saves the project's description, and `make_share_link` then also returns `page`, the link to the `view/` page;
+`set_build_order` sets the board's own build order, which `get_build_steps` lists, or else the automatic one;
 `add_part` can also make a part of the agent's own, `custom` (a custom module, or with `shape` a part in a
 catalog package) or `chip` (into `customIcs`), checked by the editor's `readCustomPart()`),
 get pin positions, draw it as text (`render_board`, `mcp/src/render-board.ts`), list the board's
@@ -644,6 +651,42 @@ them in the Nets panel's open fold above the others (`src/ui/nets/PolarityWarnin
 `board-nets.ts`): a click selects the part, and a two-lead part turns round from there or with the
 selection's Turn round (`src/features/part-polarity.ts`: its leads swap holes, one undoable `move`).
 The MCP server warns about each in `validate_project`.
+
+**Build guide** (`src/project-file/build-order.ts`, `src/parts/build-stages.ts`): the steps to build
+a board in, from a project file alone like the nets, so the editor's build mode, the `view/` page,
+the project PDF's Build steps and the MCP server's `get_build_steps` all agree. Every placed part
+goes in at a stage (`buildStageFor()`: its definition's `buildStage` where its part stands taller or
+lower than its category's, else its category's): the parts first, lowest first, so the board rests
+on the parts being soldered when it's turned over (cuts, resistors and diodes, sockets and headers,
+small capacitors and transistors, LEDs/electrolytics/regulators, tall parts, modules), then the wires
+(the component side's links, then the copper side's bridges and wiring, soldered onto the parts'
+joints), then a test before a DIP chip, whose socket went in with the sockets, plugs in. Within a
+stage the same part and value go together. A link goes in with a part only when it must
+(`tieLinksToParts()`): one sharing a hole with a part's pin (or with such a link) goes in with that
+part, the first of them, as the two go through the hole together and are soldered as one joint, and
+one a part sits over (`partsOver()`: a chip's middle, a fixed-pin part's covered holes, across a
+two-lead part's leads) goes in just before that part; `wireTips()` says so on its line (or, in an
+order of the board's own, to leave its end unsoldered for a later part, or that it's too late). A board may have its own order
+(version 12's `build`, read by `readBuildPlan()`): steps naming parts by `instanceId` (or ref),
+chips, wires by their end holes, cuts and the test; whatever it doesn't name joins the biggest step
+all of its stage, else a step of its own in stage order. `buildStepView()` is the board as it stands
+at a step (a cut-down project file) with what the step still has to do as `BoardView.build` marks;
+`describeBuildItem()` says each thing in words (a diode's band, a chip's pin 1, by hole name);
+`buildTickKey()` is what a tick is kept by, the item as placed, so a part changed after it's ticked
+comes back to do. **Build mode** (the board bar's Build, G; `src/features/build-mode.ts`, state in
+`BuildState`): the editor's board drawn at the step showing (`build-guide.ts`'s `buildModeDrawing()`,
+which `draw-canvas.ts` draws instead of the board, the canvas keeping the whole board's margins; the
+3D board shows the same, `buildMarks3d()`), read-only like the solder side but a click or tap ticks
+off what's there (from below too, mirrored), the last tick of a step moving on to the next, what the
+pointer is on, on the board or by its line in the guide, standing out on the board and lit in the
+guide (`setBuildHovered()`, `BuildState.hovered`, drawn as `build.focus`), and the
+flat board turned over for copper-side steps; picking a tool leaves it. Its ticks, step and whether
+it's on are this browser's (`project-store.ts`'s `project-build:<id>`), never in the file. The UI is
+`src/ui/build/` (`BuildPanel.tsx` in the right panel in place of the Nets panel, the phone's Steps
+sheet; `BuildBar.tsx` over the board; `BuildOrderEditor.tsx`, the panel's Edit order, where a click on
+the board moves a part into the step picked and each part shows its step number); order edits are
+`src/features/build-plan.ts`, each one undoable `set` of `build`. The MCP server sets the order with
+`edit_project`'s `set_build_order`.
 
 **Component list** (`src/project-file/part-list.ts`): the parts as a bill of materials, from a
 project file alone like the nets: each part's ref, catalog name, value with its unit (an LED's
