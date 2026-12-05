@@ -461,6 +461,13 @@ fixed-pin part turns by its angle, an undoable `rotate`. A two-lead part has no 
 turn a quarter turn round its middle hole (slid back onto the board if that takes one off), an
 undoable `move`, as Turn round is.
 
+A two-lead part's length changes from the context menu only (Change Length, not on the selection
+bar: `MENU_ONLY` in `selection-actions.ts`): `src/features/lead-length.ts` arms the `lead-length`
+tool (`tools/lead-length-tool.ts`) with the end nearer the hole the menu was opened on as the one
+that moves. The other end is the tool's `start`, marked as a placement's first click; the part
+moved to its new hole shows as a see-through preview, and the click on a hole is one undoable
+`move` that keeps the part's value, ref, identity and lead order. Escape changes nothing.
+
 **Custom modules** are the user's own fixed-pin parts, with pins anywhere on a body of any size
 (a sensor breakout, a relay board, a connector with an odd layout):
 

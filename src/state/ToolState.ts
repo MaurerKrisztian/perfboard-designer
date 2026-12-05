@@ -1,5 +1,6 @@
 import {IDot} from "../interfaces/dot.interface";
 import type {Ic} from "../features/ic";
+import type {PlacedStandardComponent} from "../features/standard-components/placed-standard-component";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {GridPos} from "../project-file/grid";
 import type {RequiredPin} from "../project-file/requirements";
@@ -30,6 +31,10 @@ export type ActiveTool =
   // A clone of the catalog entry, so rotating it before placing leaves the catalog alone.
   | {kind: "ic"; template: Ic}
   | {kind: "standard-component"; definitionId: string; start?: IDot}
+  // The context menu's Change Length: a placed two-lead part's one end moves to the hole clicked
+  // next. `start` is the end that stays put (marked as a placement's first click is); `movesStart`
+  // says whether the part's start lead is the one moving, so its leads keep their order (polarity).
+  | {kind: "lead-length"; part: PlacedStandardComponent; start: IDot; movesStart: boolean}
   // Only grid-sizable parts (header pins) take two clicks; the rest place on one. `custom`: a
   // user-made part's spec (src/parts/custom-parts.ts), whose definitionId is "custom".
   | {kind: "advanced-component"; definitionId: string; rotation: Rotation; start?: IDot; custom?: CustomPartSpec}

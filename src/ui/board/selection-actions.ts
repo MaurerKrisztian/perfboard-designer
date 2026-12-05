@@ -16,13 +16,14 @@ import {toggleSelectMore} from "../../features/select";
 import {canTurnRound, turnSelectedPartRound} from "../../features/part-polarity";
 import {canConnectWiresAt, connectWiresAt, partPinUnderWire} from "../../features/connect-wire";
 import {canRenamePins} from "../../features/part-pin-names";
+import {startLeadLength} from "../../features/lead-length";
 import {openDialog} from "../dialogs/dialog-store";
 import type {IconName} from "../components/Icon";
 
 // What can be done to the selected part, wire or pad, or to several parts and wires. The selection
 // bar over the board and the context menu offer the same actions, each only where it applies.
 
-export type SelectionAction = "wire" | "solder" | "connect" | "rotate" | "turn-round" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "note"
+export type SelectionAction = "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "note"
   | "duplicate" | "select-more" | "delete";
 
 // How each action shows: its icon, and its labels in the selection bar and the context menu.
@@ -32,6 +33,7 @@ export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; ti
   connect: {icon: "connect", label: "Connect to wire", title: "Join the wire running over this hole to what's in it", menuLabel: "Connect to Wire"},
   rotate: {icon: "rotate", label: "Rotate", title: "Rotate (R)", menuLabel: "Rotate", key: "R"},
   "turn-round": {icon: "turn-round", label: "Turn round", title: "Turn it round end to end: its leads swap holes", menuLabel: "Turn Round"},
+  length: {icon: "lead-length", label: "Length", title: "Move one end to another hole: click the new hole", menuLabel: "Change Length"},
   color: {icon: "color", label: "Color", title: "Change color", menuLabel: "Change Color"},
   straighten: {icon: "straighten", label: "Straighten", title: "Take out the wire's bends", menuLabel: "Straighten"},
   "to-bottom": {icon: "to-bottom", label: "To solder side", title: "Move this wire to the solder side", menuLabel: "Move to Solder Side"},
@@ -43,6 +45,9 @@ export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; ti
   "select-more": {icon: "select-more", label: "Select more", title: "Click or tap more parts and wires to add them (or Shift-click)", menuLabel: "Select More"},
   delete: {icon: "trash", label: "Delete", title: "Delete (Del)", menuLabel: "Delete", key: "Del"},
 };
+
+// Offered in the context menu only, not on the selection bar.
+export const MENU_ONLY: readonly SelectionAction[] = ["length"];
 
 // The actions that apply to the selection, in the selection bar's order.
 export function availableActions(): SelectionAction[] {
@@ -62,6 +67,7 @@ export function availableActions(): SelectionAction[] {
   const {part} = selection;
   const actions: SelectionAction[] = [...connect, "rotate"];
   if (canTurnRound(part)) actions.push("turn-round");
+  if (part.kind === "standard-component") actions.push("length");
   if (part.kind === "standard-component" && isLed(part.definitionId)) actions.push("color");
   if (part.kind !== "ic") actions.push("value");
   if (canRenamePins(part)) actions.push("pin-names");
@@ -126,6 +132,9 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
       return rotateSelectedPart();
     case "turn-round":
       return turnSelectedPartRound();
+    case "length":
+      if (part?.kind === "standard-component") startLeadLength(part, startHole);
+      return;
     case "color":
       return changeSelectedColor();
     case "straighten":

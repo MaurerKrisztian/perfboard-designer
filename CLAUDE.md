@@ -370,7 +370,8 @@ means a new look there plus a `BoardType` in the project file.
   capacitor, LED, diode…) defined by `ComponentDefinition` in `src/parts/component-definitions.ts`.
   Placed by picking a start and end dot; body is drawn between them. They have no angle: R turns
   one a quarter turn by moving its leads round its middle hole (`src/features/rotate-part.ts`,
-  one undoable `move`). Values (e.g. resistance) use
+  one undoable `move`); the context menu's Change Length (only there, `MENU_ONLY`) arms the
+  `lead-length` tool (`src/features/lead-length.ts`), whose click moves one end to a new hole. Values (e.g. resistance) use
   SI-prefix parsing/formatting in `src/parts/component-value.ts` / `component-value-codes.ts`.
 - Advanced components (`src/features/advanced-components/`) — fixed-pin-geometry parts
   (ICs-adjacent, pots, etc.) defined by `AdvancedComponentDefinition` in

@@ -5,6 +5,7 @@ import {cutTool} from "./cut-tool";
 import {solderTool, wireTool} from "./wire-tool";
 import {icTool} from "./ic-tool";
 import {standardComponentTool} from "./standard-component-tool";
+import {leadLengthTool} from "./lead-length-tool";
 import {advancedComponentTool} from "./advanced-component-tool";
 import {requiredNetTool} from "./required-net-tool";
 
@@ -17,6 +18,7 @@ const BEHAVIORS: {[K in ActiveTool["kind"]]: ToolBehavior<Extract<ActiveTool, {k
   "solder": solderTool,
   "ic": icTool,
   "standard-component": standardComponentTool,
+  "lead-length": leadLengthTool,
   "advanced-component": advancedComponentTool,
   "required-net": requiredNetTool,
 };

@@ -26,6 +26,7 @@ const ICONS = {
   "rotate": <><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></>,
   "connect": <><path d="M3 9h18" opacity=".5"/><path d="M12 9v12"/><circle cx="12" cy="9" r="3"/></>,
   "turn-round": <path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>,
+  "lead-length": <path d="M3 7v10M21 7v10M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3"/>,
   "color": <path d="M12 2.7 17.7 8.4a8 8 0 1 1-11.4 0z"/>,
   "value": <path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>,
   "duplicate": <><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></>,
