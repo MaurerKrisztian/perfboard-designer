@@ -12,7 +12,9 @@ import {axisOf, cancelWireDrag, flipWireDrag, startWireDrag, wireDragStartDot} f
 import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
 import {ViewState} from "../state/ViewState";
-import {applyZoomAnchored, clampZoom} from "./zoom";
+import {findPartAt} from "./placed-parts";
+import {navigationOverride} from "./board-navigation";
+import {scrollNavigation} from "./board-scroll";
 
 // Fingers on the board (select.ts handles mouse and pen). Nothing acts the moment a finger lands,
 // so a second finger can still turn it into a pinch:
@@ -22,9 +24,11 @@ import {applyZoomAnchored, clampZoom} from "./zoom";
 //   parts and wires selected, all of them, from any of them;
 // - with Select more on (the selection bar's toggle; a finger has no Shift), a tap adds the part
 //   or wire there to the selection or takes it out;
-// - two fingers pinch to zoom and drag to pan: the board is scaled as a picture while they move,
-//   and redrawn at the new zoom when they lift, since redrawing a big board takes a phone too long
-//   to keep up;
+// - two fingers pinch to zoom and drag to pan (board-navigation.ts: the flat board is scaled as a
+//   picture while they move, and redrawn at the new zoom when they lift);
+// - on the 3D board, one finger dragged turns it round instead of panning, and moves a part only
+//   once it's selected, since a finger on a board seen at an angle is on some part more often than
+//   not;
 // - a finger held still opens the context menu, as a right click does, with Start Wire Here when
 //   it's on a hole; dragged on from there without lifting, it draws a wire to the hole it's lifted
 //   on, an L bending the way it went first (wire-drag.ts), which a second finger's tap flips;
@@ -47,8 +51,7 @@ type Gesture =
   | {kind: "pan"}
   | {kind: "drag"}                       // moving a part
   | {kind: "reshape"}                    // bending the selected wire by a handle
-  // Where the fingers started (distance, midpoint, the board's corner) and the scale shown now.
-  | {kind: "pinch"; distance: number; zoom: number; startX: number; startY: number; left: number; top: number; scale: number; midX: number; midY: number}
+  | {kind: "pinch"}                      // two fingers zooming and panning the view
   | {kind: "done"};                      // ended early (long press, a pinch's last finger)
 
 const fingers = new Map<number, {x: number; y: number}>();
@@ -62,24 +65,27 @@ function clearLongPress() {
   longPressTimer = undefined;
 }
 
+// The view a gesture moves: the 3D board's while it shows, else the flat board's scrolling.
+const navigation = () => navigationOverride() ?? scrollNavigation;
+
 function twoFingers() {
   const [a, b] = Array.from(fingers.values());
-  return {distance: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2};
+  return [a, b] as const;
 }
 
-// Ends a pinch: zooms for real so the point that was between the fingers is between them again.
-function finishPinch(pinch: Extract<Gesture, {kind: "pinch"}>) {
-  Canvas.c.style.transform = '';
-  if (pinch.scale === 1 && pinch.midX === pinch.startX && pinch.midY === pinch.startY) return;
-  applyZoomAnchored(pinch.zoom * pinch.scale, pinch.startX, pinch.startY);
-  Canvas.viewport.scrollLeft -= pinch.midX - pinch.startX;
-  Canvas.viewport.scrollTop -= pinch.midY - pinch.startY;
+// Whether a finger landing at (x, y) picks up the part there: on the 3D board, only one that's
+// selected already.
+function fingerPicksUpPartAt(x: number, y: number): boolean {
+  if (!isOverPlacedPart(x, y)) return false;
+  if (!ViewState.board3d) return true;
+  const part = findPartAt(x, y);
+  return !!part && SelectionState.hasPart(part);
 }
 
 function onFingerDown(e: PointerEvent) {
   if (e.pointerType !== 'touch') return;
   e.preventDefault();
-  Canvas.c.setPointerCapture(e.pointerId);
+  (e.currentTarget as Element).setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, {x: e.clientX, y: e.clientY});
   swallowClick = false;
 
@@ -98,7 +104,7 @@ function onFingerDown(e: PointerEvent) {
     // them); it only moves once the finger does. With Select more on, a tap adds it instead.
     // A finger is on a hole nearly anywhere, so a selected wire under it counts even then.
     const picksUp = !grip && canPickUpParts() && !SelectionState.adding;
-    if (picksUp && ((!wireFrom && isOverPlacedPart(x, y)) || selectedLineAt(x, y))) {
+    if (picksUp && ((!wireFrom && fingerPicksUpPartAt(x, y)) || selectedLineAt(x, y))) {
       pressBoard(e);
     }
     gesture = {kind: "press", down: e, wireFrom, grip};
@@ -129,10 +135,8 @@ function onFingerDown(e: PointerEvent) {
     cancelWireDrag();
     cancelReshape();
     cancelDrag();
-    const {distance, midX, midY} = twoFingers();
-    const {left, top} = Canvas.c.getBoundingClientRect();
-    gesture = {kind: "pinch", distance, zoom: ViewState.zoom, startX: midX, startY: midY, left, top, scale: 1, midX, midY};
-    Canvas.c.style.transformOrigin = '0 0';
+    navigation().startPinch(...twoFingers());
+    gesture = {kind: "pinch"};
     redrawCanvas();
   }
 }
@@ -176,7 +180,7 @@ function onFingerMove(e: PointerEvent) {
       gesture = {kind: "drag"};
     } else {
       gesture = {kind: "pan"};
-      startPan(down.clientX, down.clientY);
+      startPan(down.clientX, down.clientY, "turn");
     }
   }
 
@@ -189,15 +193,7 @@ function onFingerMove(e: PointerEvent) {
     // The handle follows the finger from hole to hole (hover.ts moves it).
     hoverAt(e);
   } else if (gesture.kind === "pinch" && fingers.size === 2) {
-    const {distance, midX, midY} = twoFingers();
-    const pinch = gesture;
-    if (pinch.distance > 0) pinch.scale = clampZoom(pinch.zoom * distance / pinch.distance) / pinch.zoom;
-    pinch.midX = midX;
-    pinch.midY = midY;
-    // The board point first between the fingers follows their midpoint.
-    const tx = midX - pinch.left - (pinch.startX - pinch.left) * pinch.scale;
-    const ty = midY - pinch.top - (pinch.startY - pinch.top) * pinch.scale;
-    Canvas.c.style.transform = `translate(${tx}px, ${ty}px) scale(${pinch.scale})`;
+    navigation().pinchTo(...twoFingers());
   }
   // A dragged part follows the finger through hover.ts, like the mouse's.
 }
@@ -243,7 +239,7 @@ function liftFinger(e: PointerEvent) {
     endDrag();
     redrawCanvas();
   } else if (gesture?.kind === "pinch") {
-    finishPinch(gesture);
+    navigation().endPinch();
   }
   // The rest of a pinch is ignored until every finger is up.
   gesture = fingers.size === 0 ? undefined : {kind: "done"};

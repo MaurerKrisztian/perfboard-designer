@@ -157,7 +157,7 @@ separated by hairlines, not cards in cards.
 (`src/ui/sidebar/ToolRail.tsx`: Select, Erase, Note, Cut on a stripboard, Wire, Solder) picks what
 a click does. The toolbar above the board (`src/ui/board/BoardToolbar.tsx`) has the status
 (`StatusBadge.tsx`, its text from `status-text.ts`: what's selected or what the tool does, with
-cancel/rotate while placing), undo/redo, zoom, Fit, Circuit view, Solder side, Labels, Ratsnest, Focus; the status's hints run along the
+cancel/rotate while placing), undo/redo, zoom, Fit, 3D, Circuit view, Solder side, Labels, Ratsnest, Focus; the status's hints run along the
 board's foot (`StatusHints`) beside the hover readout (`HoverReadout.tsx`). The header's Description
 button is always there: Add description on a board without one, Description in copper on a board with
 one, so whoever opens it sees there's something to read. An empty board shows how
@@ -219,8 +219,8 @@ in `src/features/` plus a component in `src/ui/` that calls them.
 **State** (`src/state/`): plain classes used as static/global singletons (no instances are ever
 created — `ClassName.staticField` is the "store"). E.g. `Canvas` (the board's canvas and scrolling viewport, handed over by
 `attachBoard`, + 2D context + coordinate mapping), `GridConfig` (grid constants like dot spacing/radius), `DotState` /
-`LineState` (the grid and wires, plus hover), `ViewState` (zoom, labels, the board style (the circuit view), solder side, the hover
-text), `PartState` (every placed part, see below),
+`LineState` (the grid and wires, plus hover), `ViewState` (zoom, labels, the board style (the circuit view), solder side, the 3D
+board, the hover text), `PartState` (every placed part, see below),
 `BoardState` (perfboard or stripboard, see below), `HistoryState` (undo/redo stack). Two
 discriminated unions keep things apart by construction: `SelectionState.current` (one selected
 pad, wire *or* part, or `many` parts and wires, never a pad; set it with
@@ -233,7 +233,9 @@ drops a placement tool back to Select. The UI's tool and catalog highlights are 
 state as it renders.
 
 **Tools** (`src/features/tools/`): each `ActiveTool` kind has a `ToolBehavior` —
-`onPointerDown`, `drawPreview` (given the board's Painter), `statusText`, optional `stepBack` (Escape) — registered in
+`onPointerDown`, `drawPreview` (given the board's Painter), optional `preview` (the same as data, a
+`ToolPreview`: parts it would place, a wire's route, a hole's ring, which the 3D board shows),
+`statusText`, optional `stepBack` (Escape) — registered in
 `tools/index.ts` and looked up with `behaviorOf(tool)`. Tools only change state; the caller
 (`select.ts`, the board's input router, which also owns panning, the context menu and Escape)
 redraws, and the UI follows. `select.ts` takes mouse and pen pointer events; fingers go
@@ -661,21 +663,43 @@ corner that sits over something it doesn't join (`WirePoint.raised`). In the edi
 holds a wire's corners and `src/features/line-path.ts` its geometry (hit-testing, splitting a wire
 at a hole it runs over or bends at).
 
-**3D viewer** (`src/viewer-3d/`): a read-only three.js view of the board, kept separate from the
-editor on purpose. It only consumes project-file JSON, read by the shared `src/project-file/`
-reader and laid out in pixels by its own `project-data.ts`, and never imports editor state classes
-— only pure data modules (the project-file reader, component definitions, value parsing/color
-codes, `rotateOffset`). The editor side is just
-`src/features/open-3d-view.ts`, which snapshots `getSaveJson()` and lazy-imports the viewer, so
-three.js stays out of the main bundle. Scene units are mm (50px grid = 2.54mm pitch). Export 3D
-(`export-model.ts`) saves a copy of the board as a `.glb`, scaled to metres (glTF's unit), with
-instanced meshes made plain, each part's group named as the component list names it ("R1 Resistor
-10kΩ"); the GLTFExporter is imported only when it's used.
+**3D board and viewer** (`src/viewer-3d/`): the board built in three.js from a project file, kept
+separate from the editor on purpose: it reads project files (the shared `src/project-file/`
+reader, laid out in pixels by its own `project-data.ts`) and only pure modules, never editor state,
+and is lazy-loaded, so three.js stays out of the main bundle. Scene units are mm (50px grid =
+2.54mm pitch). `board-model.ts` keeps the scene up to date piece by piece: a part is known by its
+look (`partLook()`: its entry less its place and names), so an unchanged one is kept, a moved one
+moved, anything else rebuilt; each jumper is one tube mesh (`tubeGeometry()` in `scene-kit.ts`) keyed
+by its laid-out route; the board when its size, type or cuts change; the solder joints (instanced)
+when the soldered holes do; what `SceneKit` shares is never disposed with a part (`isShared`). Two
+users: **the 3D board** (the board bar's 3D, or 3, or the header's 3D view; `ViewState.board3d`,
+remembered as `board_3d`; it, the circuit view and the solder side take turns) is another view of
+the same editor, edited the same way: `src/features/board-3d/board-3d.ts` loads
+`board-editor-3d.ts` once and on every redraw (`onRedraw`, which hands listeners the snapshot; the
+flat board isn't drawn meanwhile) gives it the board and what to mark (`board-3d-marks.ts`:
+`editorView()`, the part under the pointer, the tool's `preview()`; drawn by `board-marks.ts` as
+glows, rings drawn through everything, see-through ghosts, the route, ratsnest arcs, hole names,
+HTML part labels); `board-3d-input.ts` gives the 3D canvas the flat board's own input code
+(select.ts's `boardMouseDown`, board-touch.ts, hover.ts) with `Canvas.pointerMapper` aiming each
+event at what's seen (`BoardEditor3d.pick()`: a part's body to a point in its outline clear of its
+pins, a lead or header pin to its hole, a wire to its middle, else the board's face; a dragged part
+follows the level it was grabbed at) and its own `BoardNavigation` (`src/features/board-navigation.ts`:
+drag bare board or right-drag turns, middle-drag/Shift+right-drag/Space pans, wheel zooms to the
+pointer, a right click opens the menu; one finger turns, two pinch/pan/twist, a finger moves a part
+only once it's selected); `src/ui/board/Board3dView.tsx` hosts it with the camera dock (Angled,
+Top, Front, Bottom, mirrored like the Solder side; Picture; Model). **The read-only viewer**
+(`viewer-3d.ts`, the View menu's 3D Viewer and the `view/` page; `src/features/open-3d-view.ts`
+snapshots `getSaveJson()`) builds the same model with old two-wire bends joined (`build-scene.ts`).
+Export 3D (`export-model.ts`) saves a copy of the board without the editor's marks as a `.glb`,
+scaled to metres (glTF's unit), with instanced meshes made plain, each part's group named as the
+component list names it ("R1 Resistor 10kΩ"); the GLTFExporter is imported only when it's used.
 
 **Canvas coordinates**: mouse events are mapped to canvas drawing-space coordinates via
 `Canvas.toDrawingCoordinates(e)`, which accounts for CSS scaling of the canvas element (its
-rendered size vs. its `width`/`height` attributes) — always go through this helper rather than
-using `clientX`/`clientY` directly. The canvas is bigger than the board by what parts reach past its
+rendered size vs. its `width`/`height` attributes), or while the 3D board shows asks it
+(`Canvas.pointerMapper`) — always go through this helper rather than using `clientX`/`clientY`
+directly, and `Canvas.drawingPerCssPx()` for how far a pointer's reach goes on the board. A drag
+that moves the view goes through `board-navigation.ts` (the flat board's is `board-scroll.ts`). The canvas is bigger than the board by what parts reach past its
 edges (`Canvas.margin`, set from `boardOverhang()` by `redrawCanvas`, but not during a drag). The
 board's top-left corner stays drawing point (0, 0), so a point past the left or top edge is simply
 negative. `Canvas.gridWidth`/`gridHeight` stay the board's own size, which saving, resizing and the

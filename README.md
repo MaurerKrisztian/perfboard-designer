@@ -103,8 +103,9 @@ share them or choose to sign in.
   shouldn't be there and parts gone from the board are flagged.
 - 🔍 **Solder side view**: turn the board over to see it as you'll hold it to solder, mirrored,
   with every joint to make marked, pin 1 of each chip flagged and every strip cut shown.
-- 🧊 **3D view**: see the finished board in 3D, turn it over to check the copper side, and export
-  it as a `.glb` model ([see below](#3d-board-preview)).
+- 🧊 **3D board**: see the finished board in 3D and keep editing it there (place parts, draw wires,
+  move, erase, check nets), turn it over to check the copper side, and export it as a `.glb` model
+  ([see below](#3d-board-preview)).
 
 ### Save, share and build
 
@@ -205,18 +206,23 @@ two rows of pins don't short. Click a cut again to mend it.
 
 ## 3D board preview
 
-One click on **3D View** turns the layout into a 3D model of the finished board: resistors with
-their color bands, ICs with labeled pins, LEDs, capacitors, transistors, pots, headers and every
-jumper wire, on a perfboard or stripboard sized to match yours.
+One click on **3D view** (or `3`) turns the layout into a 3D model of the finished board: resistors
+with their color bands, ICs with labeled pins, LEDs, capacitors, transistors, pots, headers and every
+jumper wire, on a perfboard or stripboard sized to match yours. It's the same board, not a copy:
+place parts, draw wires, move, rotate and erase them, and light up nets right there in 3D, with the
+same tools, menus, shortcuts and undo as the flat board.
 
 <p align="center">
   <img src="assets/images/hero-amp-3d.webp" width="900"
        alt="A stereo audio amplifier on a perfboard in Perfboard Designer's 3D view: two TDA2030A power amplifier chips, electrolytic capacitors, RCA jacks, a dual potentiometer, a fuse holder, a DC barrel jack and screw terminals" />
 </p>
 
-- Drag to orbit, right-drag to pan and scroll to zoom, or jump to an angled, top or bottom view.
+- Drag bare board or right-drag to turn it, middle-drag to pan and scroll to zoom, or jump to an
+  angled, top, front or bottom view. On a phone: one finger turns it, two pinch, pan and twist.
+- Parts light up under the pointer, a part about to be placed stands where it would go, and a lit
+  net rings every hole it joins, even under parts.
 - Check the solder side to see where wires and leads meet the copper.
-- Save a screenshot of the render to share or keep next to your build.
+- Save a picture of the render to share or keep next to your build.
 - Export the board as a true-to-size 3D model (`.glb`) for Blender, CAD tools or any glTF viewer.
 
 Component variants use the board's 2.54 mm hole grid. Check the
@@ -245,7 +251,7 @@ galleries: [connectors](examples/new-components-connectors.json),
    with `R`, and drag from pin to pin to draw a wire, or route one hole by hole with the
    **Wire Tool** (`W`).
 3. **Check it**: go through the **Nets** panel against your schematic, press `V` for the circuit
-   view to see every net in its own color, and open **3D View** to see how everything fits.
+   view to see every net in its own color, and open **3D view** to see how everything fits.
 4. **Save it and build it**: use **File → Save Project to File** to keep the design, press `B` for
    the solder side as you'll hold it at the iron, and use **File → Export PDF** for a project sheet:
    the board from both sides, the components and a shopping list, the nets and checks, and

@@ -38,12 +38,6 @@ interface Reshape {
 
 let reshape: Reshape | undefined;
 
-// Drawing px per CSS px of the board as shown.
-function drawingPerCssPx(): number {
-  const shown = Canvas.c.getBoundingClientRect().width;
-  return shown ? Canvas.drawingWidth / shown : 1;
-}
-
 function distanceToLeg(x: number, y: number, [a, b]: [IDot, IDot]): number {
   const dx = b.x - a.x, dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;
@@ -56,7 +50,7 @@ function distanceToLeg(x: number, y: number, [a, b]: [IDot, IDot]): number {
 export function wireGripAt(x: number, y: number, finger: boolean): WireGrip | undefined {
   const line = SelectionState.line;
   if (!line || ToolState.active.kind !== "select") return undefined;
-  const reach = (finger ? REACH.finger : REACH.mouse) * drawingPerCssPx();
+  const reach = (finger ? REACH.finger : REACH.mouse) * Canvas.drawingPerCssPx();
   const near = (dot: IDot) => Math.hypot(dot.x - x, dot.y - y) <= reach;
   if (near(line.start)) return {kind: "end", at: "start"};
   if (near(line.end)) return {kind: "end", at: "end"};

@@ -8,7 +8,9 @@ import {useEditor} from "../hooks/use-editor";
 // page: the core sizes the canvas and sets its cursor, so it gets no size or style from here. The
 // canvas can reach past the board to show parts that pass its edge, so the board's shadow is its
 // own element, under the canvas, on the board's part of it.
-export function BoardCanvas() {
+// While the 3D board shows, the flat one is `hidden`: still on the page, since the editor core
+// keeps its canvas, but out of sight.
+export function BoardCanvas({hidden = false}: {hidden?: boolean}) {
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const shadowInset = useEditor(boardInset);
@@ -19,7 +21,7 @@ export function BoardCanvas() {
   }, []);
 
   return (
-    <div id="canvas-container" ref={viewport}>
+    <div id="canvas-container" ref={viewport} hidden={hidden}>
       <div id="canvasZoomWrapper">
         <div className="board-shadow" style={{inset: shadowInset}}/>
         <canvas id="myCanvas" ref={canvas}/>

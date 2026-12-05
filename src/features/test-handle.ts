@@ -14,6 +14,8 @@ import {openQuestion, QuestionKind} from "./ask-dialog";
 import {editorVersion, subscribeEditor} from "./editor-events";
 import {saveNow} from "./project/current-project";
 import {getSaveJson} from "./project/save-project";
+import {board3dHoleToScreen, board3dPartToScreen, current3dView} from "./board-3d/board-3d";
+import {PartState} from "../state/PartState";
 
 // window.__perfboard: what the editor holds, for a person or a coding agent driving it in a
 // browser, without reading pixels or digging through localStorage. On the dev server only
@@ -40,13 +42,18 @@ export interface TestHandle {
   // The active tool: "select", "wire", "solder", "eraser", "note", "cut", "required-net", or a part
   // being placed.
   tool(): string;
-  // style: "realistic", or "circuit" for the circuit view's net colours (shown unless the solder side is).
-  view(): {zoom: number; fit: boolean; solderSide: boolean; labels: boolean; style: BoardStyle};
+  // style: "realistic", or "circuit" for the circuit view's net colours (shown unless the solder side
+  // or the 3D board is). board3d: the 3D board shows, from `camera` when it's at a preset view.
+  view(): {zoom: number; fit: boolean; solderSide: boolean; labels: boolean; style: BoardStyle; board3d: boolean; camera?: string};
   // The editor's question or notice on screen (src/features/ask-dialog.ts), if any.
   dialog(): {kind: QuestionKind; title: string; message?: string} | null;
   // Where to click or tap to hit hole [col, row], in page (client) pixels. Component side: the
-  // solder side view is mirrored, and only pans and zooms anyway.
+  // solder side view is mirrored, and only pans and zooms anyway. On the 3D board, the hole on
+  // the face toward the camera (a part in front of it would take the click).
   holeToScreen(col: number, row: number): {x: number; y: number};
+  // Where to click or tap to hit a part's body, in page pixels: on the 3D board its model's
+  // middle, on the flat board the middle of its holes (aim between a two-lead part's leads).
+  partToScreen(ref: string): {x: number; y: number} | null;
   // The whole board in a few lines of text: its size, parts, wires and nets.
   describe(): string;
   // Counts the editor's changes: compare two readings to tell whether anything happened.
@@ -84,11 +91,22 @@ function selection(): ReturnType<TestHandle["selection"]> {
 }
 
 function holeToScreen(col: number, row: number) {
+  const in3d = ViewState.board3d ? board3dHoleToScreen([col, row]) : undefined;
+  if (in3d) return in3d;
   const rect = Canvas.c.getBoundingClientRect();
   return {
     x: rect.left + (Canvas.margin.left + gridToPx(col)) * rect.width / Canvas.drawingWidth,
     y: rect.top + (Canvas.margin.top + gridToPx(row)) * rect.height / Canvas.drawingHeight,
   };
+}
+
+function partToScreen(ref: string) {
+  if (ViewState.board3d) return board3dPartToScreen(ref) ?? null;
+  const part = PartState.parts.find(p => p.ref === ref);
+  const holes = part ? [...part.getPinPositions(), ...part.getOccupiedPositions()] : [];
+  if (!holes.length) return null;
+  const at = toGridPos({x: holes.reduce((sum, h) => sum + h.x, 0) / holes.length, y: holes.reduce((sum, h) => sum + h.y, 0) / holes.length});
+  return holeToScreen(at[0], at[1]);
 }
 
 // "U1 NE555 Timer: 1 GND [6,4], 2 TRIG [6,5]…", its pins named as the nets name them.
@@ -156,12 +174,13 @@ export function installTestHandle() {
     },
     tool: () => ToolState.active.kind,
     view: () => ({zoom: ViewState.zoom, fit: ViewState.fitMode, solderSide: ViewState.solderSide, labels: ViewState.showPartLabels,
-      style: ViewState.boardStyle}),
+      style: ViewState.boardStyle, board3d: ViewState.board3d, ...(ViewState.board3d ? {camera: current3dView()} : {})}),
     dialog: () => {
       const question = openQuestion();
       return question ? {kind: question.kind, title: question.title, ...(question.message ? {message: question.message} : {})} : null;
     },
     holeToScreen,
+    partToScreen,
     describe,
     version: editorVersion,
     settled,

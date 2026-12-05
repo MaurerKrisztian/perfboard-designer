@@ -5,7 +5,7 @@ import {PlacedStandardComponent} from "../standard-components/placed-standard-co
 import {placePart} from "../placed-parts";
 import {standardKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
-import {drawStartMarker, previewLook, ToolBehavior} from "./tool";
+import {drawStartMarker, previewLook, START_MARKER_COLOR, ToolBehavior} from "./tool";
 
 type StandardComponentTool = Extract<ActiveTool, {kind: "standard-component"}>;
 
@@ -36,6 +36,13 @@ export const standardComponentTool: ToolBehavior<StandardComponentTool> = {
     }
     const ghost = new PlacedStandardComponent(def.id, tool.start, hoverDot);
     drawPart(painter, {kind: "standard-component", entry: ghost.serialize()}, previewLook());
+  },
+
+  preview(tool, hoverDot) {
+    const def = getComponentDefinition(tool.definitionId);
+    if (!def) return undefined;
+    if (!tool.start) return {ring: {dot: hoverDot, color: START_MARKER_COLOR}};
+    return {parts: [{kind: "standard-component", entry: new PlacedStandardComponent(def.id, tool.start, hoverDot).serialize()}]};
   },
 
   statusText(tool) {

@@ -17,16 +17,18 @@ import {cancelReshape, finishReshape, isReshaping, removeBend, startReshape, Wir
 import {axisOf, cancelWireDrag, finishWireDrag, setWireDragStraight, startWireDrag, wireDragFrom, wireDragStartDot} from "./wire-drag";
 import {hideBoardMenus, showBoardMenu} from "./board-menus";
 import {isTextEntry} from "./shortcut-keys";
+import {navigationOverride, ViewDrag} from "./board-navigation";
+import {scrollNavigation} from "./board-scroll";
 
 // Board input: routes left clicks to the active tool (src/features/tools/), and owns panning,
 // the right-click context menu, Escape and Enter. Mouse and pen come through here
-// (attachMouseInput); fingers go through board-touch.ts, which reuses the pieces exported below.
+// (attachMouseInput); fingers go through board-touch.ts, which reuses the pieces exported below,
+// and so does the 3D board (src/features/board-3d/board-3d-input.ts), whose clicks land on the
+// board where Canvas.toDrawingCoordinates says. A drag that moves the view moves whichever view
+// shows (board-navigation.ts): the flat board pans, the 3D one turns round.
 
-let isPanningBoard = false;
-let panStartX = 0;
-let panStartY = 0;
-let startScrollLeft = 0;
-let startScrollTop = 0;
+// The view a drag moves: the 3D board's while it shows, else the flat board's scrolling.
+const navigation = () => navigationOverride() ?? scrollNavigation;
 
 // A left press on bare board (Select mode, nothing armed) may be the start of a drag-to-pan, so
 // the click is held back until the pointer either moves this far (pan) or is released (click).
@@ -65,25 +67,18 @@ export function toggleSelectMore() {
   redrawCanvas();
 }
 
-export function startPan(clientX: number, clientY: number) {
-  isPanningBoard = true;
-  panStartX = clientX;
-  panStartY = clientY;
-  startScrollLeft = Canvas.viewport.scrollLeft;
-  startScrollTop = Canvas.viewport.scrollTop;
-  Canvas.c.style.cursor = 'grabbing';
+// A drag moving the view: `kind` "turn" for one across bare board (the 3D board turns round),
+// "pan" for the middle button or Space (it moves across the screen). The flat board pans either way.
+export function startPan(clientX: number, clientY: number, kind: ViewDrag = "pan") {
+  navigation().startDrag(clientX, clientY, kind);
 }
 
 export function panTo(clientX: number, clientY: number) {
-  if (!isPanningBoard) return;
-  Canvas.viewport.scrollLeft = startScrollLeft - (clientX - panStartX);
-  Canvas.viewport.scrollTop = startScrollTop - (clientY - panStartY);
+  navigation().dragTo(clientX, clientY);
 }
 
 export function stopPan() {
-  if (!isPanningBoard) return;
-  isPanningBoard = false;
-  Canvas.c.style.cursor = ViewState.spacePanHeld ? 'grab' : 'crosshair';
+  navigation().endDrag();
 }
 
 // What a plain click on bare board does: drop any part selection, then select the hole or wire
@@ -129,7 +124,8 @@ export function clickBoard(e: MouseEvent) {
   endDrag();
 }
 
-function onPointerDown(e: PointerEvent) {
+// A mouse or pen pressed on the board (the flat one, or the 3D one's left and middle buttons).
+export function boardMouseDown(e: PointerEvent) {
   if (e.pointerType === 'touch') return;
   // Middle button, or left button while Space is held, always pans; so does any left drag while
   // the solder side shows, which is only for looking at.
@@ -208,8 +204,9 @@ function onPointerMove(e: PointerEvent) {
   }
   if (wireDragFrom()) setWireDragStraight(e.shiftKey);
   if (pendingPan && movedFar(pendingPan, e)) {
-    // It's a drag: pan from where the press started (so the board doesn't jump), and drop the click.
-    startPan(pendingPan.clientX, pendingPan.clientY);
+    // It's a drag: pan (or turn the 3D board) from where the press started, so the board doesn't
+    // jump, and drop the click.
+    startPan(pendingPan.clientX, pendingPan.clientY, "turn");
     pendingPan = undefined;
   }
   panTo(e.clientX, e.clientY);
@@ -258,7 +255,7 @@ export function endReshape() {
 }
 
 // Double-clicking a bend of the selected wire takes it out.
-function onDoubleClick(e: MouseEvent) {
+export function boardDoubleClick(e: MouseEvent) {
   const line = SelectionState.line;
   const {x, y} = Canvas.toDrawingCoordinates(e);
   const grip = wireGripAt(x, y, false);
@@ -277,7 +274,7 @@ export function endWireDrag() {
 // one-shot action, so it's tracked here instead of being an entry in ShortcutRegistry.
 function releaseSpacePan() {
   ViewState.spacePanHeld = false;
-  if (!isPanningBoard) Canvas.c.style.cursor = 'crosshair';
+  if (!navigation().dragging) Canvas.c.style.cursor = 'crosshair';
 }
 
 // Shift held or let go: a wire being drawn shows whether a click on the hole under the pointer
@@ -302,7 +299,7 @@ function onKeyDown(e: KeyboardEvent) {
   e.preventDefault();
   if (e.repeat) return;
   ViewState.spacePanHeld = true;
-  if (!isPanningBoard) Canvas.c.style.cursor = 'grab';
+  if (!navigation().dragging) Canvas.c.style.cursor = 'grab';
 }
 
 function onKeyUp(e: KeyboardEvent) {
@@ -396,24 +393,44 @@ export function stepBack() {
   cancelPlacement();
 }
 
-// Mouse and pen on the board's canvas. Returns a function that detaches it again.
-export function attachMouseInput(canvas: HTMLCanvasElement): () => void {
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('dblclick', onDoubleClick);
-  canvas.addEventListener('contextmenu', onContextMenu);
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', releaseHeldKeys);
+// The moves, releases and keys of a mouse or pen drag on the board, which go on off it: listened
+// for on the window once, however many boards (the flat one, the 3D one) take presses.
+let windowListeners = 0;
+
+function listenOnWindow(): () => void {
+  if (windowListeners++ === 0) {
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', releaseHeldKeys);
+  }
   return () => {
-    canvas.removeEventListener('pointerdown', onPointerDown);
-    canvas.removeEventListener('dblclick', onDoubleClick);
-    canvas.removeEventListener('contextmenu', onContextMenu);
+    if (--windowListeners > 0) return;
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', releaseHeldKeys);
   };
+}
+
+// Mouse and pen on the board's canvas. Returns a function that detaches it again.
+export function attachMouseInput(canvas: HTMLCanvasElement): () => void {
+  canvas.addEventListener('pointerdown', boardMouseDown);
+  canvas.addEventListener('dblclick', boardDoubleClick);
+  canvas.addEventListener('contextmenu', onContextMenu);
+  const stopListening = listenOnWindow();
+  return () => {
+    canvas.removeEventListener('pointerdown', boardMouseDown);
+    canvas.removeEventListener('dblclick', boardDoubleClick);
+    canvas.removeEventListener('contextmenu', onContextMenu);
+    stopListening();
+  };
+}
+
+// A drag on another board (the 3D one) carried on off it, as the flat board's are. Returns a
+// function that stops listening again.
+export function listenForBoardDrags(): () => void {
+  return listenOnWindow();
 }

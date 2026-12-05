@@ -3,7 +3,8 @@ import {ViewState} from "../../state/ViewState";
 import {rotateSelectedPart} from "../../features/rotate-part";
 import {cancelPlacement} from "../../features/select";
 import {canRedo, canUndo, redo, undo} from "../../features/project/undo-redo";
-import {fitToScreen, zoomIn, zoomOut} from "../../features/zoom";
+import {fitBoard, zoomIn, zoomOut} from "../../features/zoom";
+import {toggleBoard3d} from "../../features/board-3d/board-3d";
 import {primaryModifierLabel} from "../../features/shortcut-keys";
 import {toggleSolderSide} from "../../features/solder-view";
 import {circuitViewShowing, toggleCircuitView} from "../../features/board-style";
@@ -24,6 +25,7 @@ export function BoardToolbar() {
   const tool = useEditor(() => ToolState.active.kind);
   const placing = useEditor(() => isPlacementTool(ToolState.active));
   const solderSide = useEditor(() => ViewState.solderSide);
+  const board3d = useEditor(() => ViewState.board3d);
   const circuitView = useEditor(circuitViewShowing);
   const zoom = useEditor(() => Math.round(ViewState.zoom * 100));
   const fitMode = useEditor(() => ViewState.fitMode);
@@ -52,12 +54,14 @@ export function BoardToolbar() {
         </div>
         <div className="bar-group">
           <BarButton id="zoomOutBtn" icon="zoom-out" title="Zoom out (-)" ariaLabel="Zoom out" onClick={zoomOut}/>
-          <span id="zoomLevelText" className="zoom-level">{zoom}%</span>
+          {!board3d && <span id="zoomLevelText" className="zoom-level">{zoom}%</span>}
           <BarButton id="zoomInBtn" icon="zoom-in" title="Zoom in (+)" ariaLabel="Zoom in" onClick={zoomIn}/>
-          <BarButton id="zoomFitBtn" icon="fit" title="Fit the whole board on screen (0)" label={fitMode ? "100%" : "Fit"} on={fitMode}
-            onClick={() => fitToScreen()}/>
+          <BarButton id="zoomFitBtn" icon="fit" title="Fit the whole board on screen (0)" label={fitMode && !board3d ? "100%" : "Fit"}
+            on={fitMode && !board3d} onClick={() => fitBoard()}/>
         </div>
         <div className="bar-group view-switches">
+          <BarButton id="board3dBtn" icon="cube" title="3D: see the board as it will look, and edit it there too (3)"
+            label="3D" on={board3d} onClick={toggleBoard3d}/>
           <BarButton id="circuitViewBtn" icon="nets" title="Circuit view: every net in its own colour, to check what's connected (V)"
             label="Circuit view" on={circuitView} onClick={toggleCircuitView}/>
           <BarButton id="solderViewBtn" icon="solder" title="Solder side: the board from below, with every joint to solder (B)"

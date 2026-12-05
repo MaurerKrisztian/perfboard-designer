@@ -28,5 +28,8 @@ export const cutTool: ToolBehavior<CutTool> = {
     });
   },
 
+  preview: (_tool, hoverDot) => BoardState.isStripboard
+    ? {ring: {dot: hoverDot, color: hoverDot.cut ? MEND_PREVIEW_COLOR : CUT_PREVIEW_COLOR}} : undefined,
+
   statusText: () => "Cut [Click a hole to cut the strip there, again to mend it]",
 };

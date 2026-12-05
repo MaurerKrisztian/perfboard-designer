@@ -34,6 +34,15 @@ function spannedBlock(definitionId: string, a: IDot, b: IDot): PlacedAdvancedCom
   return block;
 }
 
+// The part as the tool would place it with the pointer on `hoverDot`: the second half of a
+// two-click span previews the whole block the commit would place.
+function ghostAt(tool: AdvancedComponentTool, hoverDot: IDot): PlacedAdvancedComponent | undefined {
+  const def = advancedDefinitionFor(tool);
+  if (!def) return undefined;
+  return (def.gridSizable && tool.start && spannedBlock(def.id, tool.start, hoverDot))
+    || partAt(tool, hoverDot, def.gridSizable ? 0 : tool.rotation);
+}
+
 // Pins are rigid, so a single click anchors the component using the armed rotation, matching IC
 // placement. The exception is a gridSizable part (header pins), whose block size is chosen by the
 // user: that takes two clicks to span opposite corners, like a wire or a standard component.
@@ -63,12 +72,13 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   },
 
   drawPreview(tool, hoverDot, painter) {
-    const def = advancedDefinitionFor(tool);
-    if (!def) return;
-    // Second half of a two-click span: preview the whole block the commit would place.
-    const ghost = (def.gridSizable && tool.start && spannedBlock(def.id, tool.start, hoverDot))
-      || partAt(tool, hoverDot, def.gridSizable ? 0 : tool.rotation);
-    drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, previewLook());
+    const ghost = ghostAt(tool, hoverDot);
+    if (ghost) drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, previewLook());
+  },
+
+  preview(tool, hoverDot) {
+    const ghost = ghostAt(tool, hoverDot);
+    return ghost ? {parts: [{kind: "advanced-component", entry: ghost.serialize()}]} : undefined;
   },
 
   statusText(tool) {

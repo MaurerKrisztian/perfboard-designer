@@ -113,7 +113,7 @@
       <p class="lead">
         Everything you need to plan a perfboard (protoboard) or stripboard (Veroboard) circuit in
         Perfboard Designer: setting up the board, placing parts, routing jumper wires, cutting
-        strips, checking what's connected, previewing the board in 3D, and sharing or exporting the
+        strips, checking what's connected, building and checking the board in 3D, and sharing or exporting the
         finished layout.
       </p>
       <p class="guide-meta">About 10 minutes to read · Works in any modern desktop browser · Free, no sign-up</p>
@@ -137,7 +137,7 @@
           <li><a href="#nets">Check connections</a></li>
           <li><a href="#solder-side">Solder side view</a></li>
           <li><a href="#requirements">Required connections</a></li>
-          <li><a href="#3d-view">The 3D view</a></li>
+          <li><a href="#3d-view">The 3D board</a></li>
           <li><a href="#saving">Save, share and export</a></li>
           <li><a href="#ai">Design with AI</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
@@ -185,7 +185,7 @@
           <h2>The editor at a glance</h2>
           <p>The editor has four areas:</p>
           <ul>
-            <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download), the <strong>View</strong> menu (fullscreen, 3D view, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D View</strong> buttons.</li>
+            <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download), the <strong>View</strong> menu (fullscreen, the 3D board and the full-window 3D viewer, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D view</strong> buttons.</li>
             <li><strong>Left sidebar:</strong> <strong>Tools</strong> (Select, Eraser, Note, and Cut on a stripboard), <strong>Board</strong> type and size, the <strong>Wire</strong> and <strong>Solder Path</strong> tools with the wire colors and thicknesses, and the <strong>Components</strong> library.</li>
             <li><strong>Board:</strong> the hole grid you design on. The toolbar above it starts with a badge that tells you what the next click will do; while you are placing a part it also has a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, <strong>Circuit view</strong>, <strong>Solder side</strong>, <strong>Labels</strong>, <strong>Ratsnest</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
             <li><strong>Right sidebar:</strong> the live <strong>Nets</strong> panel and the list of keyboard shortcuts.</li>
@@ -758,12 +758,15 @@
           </figure>
         </section>
         <section id="3d-view">
-          <h2>Preview the board in 3D</h2>
+          <h2>Build and check the board in 3D</h2>
           <p>
-            Click <strong>3D View</strong> to see your layout as a 3D model of the finished board:
-            resistors with their color bands, chips with labeled pins, LEDs, capacitors, connectors and
-            every jumper wire, arched over the wires it crosses. Every soldered hole shows its solder,
-            on top and as a joint underneath.
+            Press <strong>3D</strong> in the bar above the board (or <strong>3D view</strong> at the top,
+            or <kbd>3</kbd>) to see your layout as a 3D model of the finished board: resistors with
+            their color bands, chips with labeled pins, LEDs, capacitors, connectors and every jumper
+            wire, arched over the wires it crosses. Every soldered hole shows its solder, on top and as
+            a joint underneath. It isn't only a preview: the 3D board is the same board, and you edit it
+            there just as on the flat one. Press <strong>3D</strong> again (or <strong>Flat view</strong>
+            at the top) to go back.
           </p>
           <figure class="hero-shot tour-clip">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The 3D view</span></div>
@@ -771,10 +774,28 @@
                    controls muted loop playsinline preload="none" aria-label="The 3D view"></video>
             <figcaption>3D view shows the board as it will look; drag to turn it round, or pick Bottom for its copper side.</figcaption>
           </figure>
+          <h3>Edit in 3D</h3>
           <ul>
-            <li>Drag to orbit and scroll to zoom. On a phone, drag with one finger to turn it, pinch to zoom and drag with two fingers to pan.</li>
-            <li>The switch along the bottom jumps to a preset view: <strong>Angled</strong>, <strong>Top</strong> or <strong>Bottom</strong>. Bottom shows the copper side with its strips, cuts and solder joints.</li>
-            <li>The camera button at the top saves a picture of the render; <strong>Export 3D</strong> saves the board as a 3D model (a <code>.glb</code> file, true to size) to open in Blender, a CAD program or any glTF viewer; the folder opens another project file; ✕ (or <kbd>Esc</kbd>) closes the view.</li>
+            <li><strong>Everything works as on the flat board</strong>: pick a part in the parts list and click where it goes (it stands there, see-through, until you do), draw wires with <kbd>W</kbd>, solder paths with <kbd>S</kbd>, cut strips, add notes, erase, undo and redo. The selection bar, the right-click menu and the keyboard shortcuts are the same too.</li>
+            <li><strong>Click a part to select it</strong>, and drag it to move it: it slides along the board under the pointer, hole by hole. Shift-click or Shift-drag a box to select several; the arrow keys move what's selected one hole.</li>
+            <li><strong>Drag from a pin</strong> (a lead, or a header pin) to draw a wire from it, as you would from a hole. With the wire tool, clicking a part's body connects to its nearest pin.</li>
+            <li>The part under the pointer lights up, so you can see what a click would select (or, with Erase, remove), and the hole a click would hit gets a ring, even when it's under a part.</li>
+          </ul>
+          <h3>Move around</h3>
+          <ul>
+            <li>Drag bare board, or drag with the right mouse button anywhere, to turn the board round. Drag with the middle button (or <kbd>Shift</kbd> and the right button, or hold <kbd>Space</kbd>) to move it, and scroll to zoom toward the pointer. A right click without dragging opens the menu.</li>
+            <li>On a phone, drag with one finger to turn it, pinch to zoom, and drag or twist with two fingers to move and turn it. A finger drags a part only once it's selected, so turning the board doesn't move parts by mistake.</li>
+            <li>The buttons on the right jump to a view of the whole board: <strong>3D</strong> (angled), <strong>Top</strong>, <strong>Front</strong> or <strong>Bottom</strong>. Bottom shows the copper side with its strips, cuts, solder paths and joints, mirrored the way the flat board's solder side shows it. <strong>Fit</strong> (or <kbd>0</kbd>) shows the whole board again from where you are, and the zoom buttons zoom.</li>
+          </ul>
+          <h3>Check it in 3D</h3>
+          <ul>
+            <li>Click a net in the <strong>Nets</strong> panel to light it up: its wires glow and every hole on it is ringed, under parts and the board too. The readout along the bottom names the pin and net under the pointer.</li>
+            <li><strong>Labels</strong> shows each part's name and value over it; <strong>Ratsnest</strong> draws each required connection that isn't wired yet as a dashed arc over the board. Row letters and column numbers run round the board's edge, as on the flat board.</li>
+          </ul>
+          <h3>Pictures and models</h3>
+          <ul>
+            <li><strong>Picture</strong> saves the board as it's seen now (a PNG, without the selection and other marks); <strong>Model</strong> saves it as a 3D model (a <code>.glb</code> file, true to size) to open in Blender, a CAD program or any glTF viewer.</li>
+            <li><strong>View › 3D Viewer</strong> opens the board in a full-window viewer, just for looking at it, with the same picture and model downloads.</li>
           </ul>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">3D view</span></div>
@@ -993,6 +1014,7 @@
                 <tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Redo</td></tr>
                 <tr><td><kbd>P</kbd></td><td>Download the board as a PNG image</td></tr>
                 <tr><td><kbd>B</kbd></td><td>Show or hide the solder side</td></tr>
+                <tr><td><kbd>3</kbd></td><td>Show the board in 3D, or flat again</td></tr>
                 <tr><td><kbd>V</kbd></td><td>Turn the circuit view on or off</td></tr>
                 <tr><td><kbd>Space</kbd> + drag</td><td>Pan the board with any tool</td></tr>
               </tbody>

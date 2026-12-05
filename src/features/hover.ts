@@ -170,16 +170,19 @@ function onPointerUp(e: PointerEvent) {
   });
 }
 
+// How many boards (the flat one, the 3D one) listen: the window's release is listened for once.
+let boards = 0;
+
 // Hover on the board's canvas. Returns a function that detaches it again.
 export function attachHover(canvas: HTMLCanvasElement): () => void {
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('pointerenter', onPointerEnter);
-  window.addEventListener('pointerup', onPointerUp);
+  if (boards++ === 0) window.addEventListener('pointerup', onPointerUp);
   return () => {
     canvas.removeEventListener('pointermove', onPointerMove);
     canvas.removeEventListener('pointerleave', onPointerLeave);
     canvas.removeEventListener('pointerenter', onPointerEnter);
-    window.removeEventListener('pointerup', onPointerUp);
+    if (--boards === 0) window.removeEventListener('pointerup', onPointerUp);
   };
 }

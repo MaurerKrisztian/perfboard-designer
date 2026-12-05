@@ -9,7 +9,7 @@ import {IDot} from "../../interfaces/dot.interface";
 import {type Painter, roundedWireLine, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "../../board-render";
 import {connectsAt, mergeNewWire, splitWiresAt} from "../wire-merge";
 import {lineThrough} from "../line-path";
-import {drawStartMarker, ToolBehavior} from "./tool";
+import {drawStartMarker, START_MARKER_COLOR, ToolBehavior} from "./tool";
 
 // What a wire is besides its route: a solder path, or a jumper with its colour and thickness.
 export type WireStyle = Pick<ILine, "kind" | "color" | "width" | "side">;
@@ -166,6 +166,16 @@ const routeTool: ToolBehavior<RouteTool> = {
     }
     // With Shift held a click there bends the wire, so no ring.
     drawWirePreview(painter, [...sofar, hoverDot], !ViewState.shiftHeld && connectsAt(hoverDot), tool.kind);
+  },
+
+  preview(tool, hoverDot) {
+    const sofar = route(tool);
+    if (!sofar.length) return {ring: {dot: hoverDot, color: START_MARKER_COLOR}};
+    if (sofar.includes(hoverDot)) {
+      const last = hoverDot === sofar[sofar.length - 1] && sofar.length > 1;
+      return last ? {route: {points: sofar, ringEnd: true, kind: tool.kind}} : undefined;
+    }
+    return {route: {points: [...sofar, hoverDot], ringEnd: !ViewState.shiftHeld && connectsAt(hoverDot), kind: tool.kind}};
   },
 
   statusText(tool) {

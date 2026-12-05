@@ -13,6 +13,7 @@ import {restorePartLabels} from "./part-labels";
 import {restoreRatsnest} from "./ratsnest-view";
 import {restoreBoardStyle} from "./board-style";
 import {trackSolderSide} from "./solder-view";
+import {restoreBoard3d, trackBoard3d} from "./board-3d/board-3d";
 import {trackBoardNets} from "./board-nets";
 import {createDotGrid} from "./project/resize-grid";
 import {startProjects} from "./project/current-project";
@@ -49,10 +50,12 @@ export function startEditor() {
   restorePartLabels();
   restoreRatsnest();
   restoreBoardStyle();
+  restoreBoard3d();
   watchDevicePixelRatio();
   keepFitAsMarginChanges();
   createDotGrid(10, 10);
   trackSolderSide();
+  trackBoard3d();
   trackBoardNets();
   // Before the projects, so a first project made then is kept in the signed-in account too.
   startAccount();

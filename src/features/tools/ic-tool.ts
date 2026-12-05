@@ -1,4 +1,5 @@
-import {drawPart} from "../../board-render";
+import {type BoardPart, drawPart} from "../../board-render";
+import {IDot} from "../../interfaces/dot.interface";
 import {toGridPos} from "../../project-file/grid";
 import {ActiveTool, Rotation, ToolState} from "../../state/ToolState";
 import {placePart} from "../placed-parts";
@@ -7,6 +8,21 @@ import {recordRecentKey} from "../catalog/recent-components";
 import {previewLook, ToolBehavior} from "./tool";
 
 type IcTool = Extract<ActiveTool, {kind: "ic"}>;
+
+// The chip or board itself, where it would land.
+function ghostAt(tool: IcTool, hoverDot: IDot): BoardPart {
+  const template = tool.template;
+  return {kind: "ic", entry: {
+    ref: "",
+    name: template.name,
+    widthPin: template.widthPin,
+    heightPin: template.heightPin,
+    rotation: template.rotationAngle as Rotation,
+    pinDescription: template.pinDescription,
+    at: toGridPos(hoverDot),
+    category: template.category,
+  }};
+}
 
 // One click places a copy of the armed catalog IC with its top-left pin on the pad, then disarms
 // (unless Shift is held, to place another).
@@ -23,19 +39,11 @@ export const icTool: ToolBehavior<IcTool> = {
   },
 
   drawPreview(tool, hoverDot, painter) {
-    const template = tool.template;
-    // The chip or board itself, translucent, where it will land.
-    drawPart(painter, {kind: "ic", entry: {
-      ref: "",
-      name: template.name,
-      widthPin: template.widthPin,
-      heightPin: template.heightPin,
-      rotation: template.rotationAngle as Rotation,
-      pinDescription: template.pinDescription,
-      at: toGridPos(hoverDot),
-      category: template.category,
-    }}, previewLook());
+    // Translucent, where it will land.
+    drawPart(painter, ghostAt(tool, hoverDot), previewLook());
   },
+
+  preview: (tool, hoverDot) => ({parts: [ghostAt(tool, hoverDot)]}),
 
   statusText(tool) {
     return `${tool.template.name} [Click a pad to place it • R to rotate • Shift+click to place more]`;

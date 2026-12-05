@@ -2,7 +2,7 @@ import {
   CircleGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Shape, Vector2, Vector3,
 } from "three";
-import {BOARD_BOTTOM_Y, BOARD_THICKNESS, BoardFrame, PITCH, SceneKit} from "./scene-kit";
+import {BOARD_BOTTOM_Y, BOARD_THICKNESS, BoardFrame, PITCH, SceneKit, SolderedHole, tubeGeometry} from "./scene-kit";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../project-file/stripboard-geometry";
 import {ViewerBoard, ViewerDot, ViewerProject, ViewerSolderPath} from "./project-data";
 import {archSamples, riseOver, WirePath, WirePoint, wireRadius} from "./wire-paths";
@@ -117,7 +117,7 @@ function buildStrips(frame: BoardFrame, board: Extract<ViewerBoard, {type: "stri
 /** The board itself: a rounded slab with a hole at every grid dot, and its copper. A perfboard
  *  has a pad around every hole, on both faces; a stripboard has bare SRBP on top and copper
  *  strips underneath, broken at each cut. */
-export function buildBoard(kit: SceneKit, project: ViewerProject): Group {
+export function buildBoard(kit: SceneKit, project: Pick<ViewerProject, "board" | "dots">): Group {
   const {frame} = kit;
   const {board, dots} = project;
   const group = new Group();
@@ -136,26 +136,30 @@ export function buildBoard(kit: SceneKit, project: ViewerProject): Group {
 const SOLDER_PATH_RADIUS = 0.5;
 const SOLDER_PATH_FLATTEN = 0.45;
 
-/** Solder paths on the bottom face: a flattened trail of solder from hole to hole, and a joint on
+/** A solder path on the bottom face: a flattened trail of solder from hole to hole, and a joint on
  *  every hole it covers (registered with the kit, for buildSolderJoints). */
+export function buildSolderPath(kit: SceneKit, path: ViewerSolderPath): Mesh {
+  const material = kit.standard("solder", {color: "#d7dbe0", metalness: 1, roughness: 0.22});
+  const geometry = tubeGeometry([path.points.map(p => kit.frame.point(p.x, p.y, 0))], SOLDER_PATH_RADIUS, 12);
+  geometry.scale(1, SOLDER_PATH_FLATTEN, 1);
+  const trail = new Mesh(geometry, material);
+  trail.position.y = BOARD_BOTTOM_Y - SURFACE_LIFT;
+  trail.castShadow = true;
+  for (const hole of path.holes) kit.solder(hole.x, hole.y);
+  return trail;
+}
+
+/** Every solder path, on the bottom face. */
 export function buildSolderPaths(kit: SceneKit, paths: ViewerSolderPath[]): Group {
   const group = new Group();
-  const material = kit.standard("solder", {color: "#d7dbe0", metalness: 1, roughness: 0.22});
-  for (const path of paths) {
-    const trail = kit.bentWire(path.points.map(p => kit.frame.point(p.x, p.y, 0)), SOLDER_PATH_RADIUS, material);
-    trail.scale.y = SOLDER_PATH_FLATTEN;
-    trail.position.y = BOARD_BOTTOM_Y - SURFACE_LIFT;
-    group.add(trail);
-    for (const hole of path.holes) kit.solder(hole.x, hole.y);
-  }
+  for (const path of paths) group.add(buildSolderPath(kit, path));
   return group;
 }
 
 /** A solder fillet on the underside of every hole something was soldered into, and on top the
  *  hole filled with solder, so the joints show from above too (as the editor draws them). Built
  *  last, once every part has registered its holes with the kit. */
-export function buildSolderJoints(kit: SceneKit): Group | null {
-  const holes = Array.from(kit.solderedHoles.values());
+export function buildSolderJoints(kit: SceneKit, holes: SolderedHole[] = Array.from(kit.solderedHoles.values())): Group | null {
   if (holes.length === 0) return null;
   const profile = [
     new Vector2(PAD_RADIUS, 0),
@@ -180,7 +184,7 @@ export function buildSolderJoints(kit: SceneKit): Group | null {
 /** A wire's centreline in the scene: lying on the board, arching over each hop between its bends
  *  (clear of the wire underneath, or of a wire end's bend or a lead standing in a hole), and
  *  raised at a bend sitting over one, its legs rising to meet it. */
-function wireLine(frame: BoardFrame, points: WirePoint[], radius: number, bottom: boolean): Vector3[] {
+export function wireLine(frame: BoardFrame, points: WirePoint[], radius: number, bottom: boolean): Vector3[] {
   // Height in the scene of a wire `up` mm clear of its face: above the top face, below the bottom.
   const heightAt = (up: number) => bottom ? BOARD_BOTTOM_Y - up : up;
   const line: Vector3[] = [];
@@ -281,42 +285,51 @@ function lineLength(line: Vector3[]): number {
   return line.reduce((sum, p, i) => i ? sum + p.distanceTo(line[i - 1]) : 0, 0);
 }
 
-/** Insulated jumper wires lying on the top face (or, on the solder side, the bottom one). Each wire is one continuous insulated run, so
- *  its bends are just insulation; only its two free ends are stripped, the bare tinned copper
- *  bending down into the hole to its joint underneath, so it reads as soldered there. Where it
- *  crosses another wire, or a hole it doesn't join, it arches over (the later wire over the
- *  earlier, as the editor draws them). Thickness follows the editor's thin/normal/thick gauges. */
-export function buildWires(kit: SceneKit, paths: WirePath[]): Group {
+/** An insulated jumper wire lying on the top face (or, on the solder side, the bottom one), as one
+ *  continuous insulated tube, so its bends are just insulation; only its two free ends are
+ *  stripped, the bare tinned copper bending down into the hole to its joint underneath, so it reads
+ *  as soldered there. Where it crosses another wire, or a hole it doesn't join, it arches over (the
+ *  later wire over the earlier, as the editor draws them). Thickness follows the editor's
+ *  thin/normal/thick gauges. Two meshes: the insulation, and the bare ends. */
+export function buildWire(kit: SceneKit, path: WirePath): Group {
   const {frame} = kit;
   const group = new Group();
   const conductor = kit.standard("wire-conductor", {color: "#d0d4d8", metalness: 1, roughness: 0.3});
-  for (const path of paths) {
-    const radius = wireRadius(path.width);
-    const insulation = kit.standard(`wire:${path.color}`, {color: path.color, roughness: 0.45});
-    const points = wireLine(frame, path.points, radius, path.bottom);
-    if (path.closed) {
-      group.add(kit.bentWire(points, radius, insulation));
-      // A loop has no free ends; round off the one corner bentWire leaves out.
-      group.add(kit.ball(points[0], radius, insulation));
-      continue;
-    }
-    // The insulation, cut square where it's stripped back from each end.
-    const strip = Math.min(STRIP_LENGTH, lineLength(points) * MAX_STRIP_SHARE);
-    const insulated = trimStart(trimStart(points, strip).reverse(), strip).reverse();
-    group.add(kit.bentWire(insulated, radius, insulation));
-
-    const ends = [
-      {hole: path.points[0], stripped: insulated[0]},
-      {hole: path.points[path.points.length - 1], stripped: insulated[insulated.length - 1]},
-    ];
-    for (const {hole: {x: px, y: py}, stripped} of ends) {
-      // From where the insulation stops, over the hole and down through it.
-      // (A wire on the solder side goes the other way: up into the hole from below.)
-      const beside = frame.point(px, py, stripped.y);
-      const through = path.bottom ? 0.4 : BOARD_BOTTOM_Y - 1.1;
-      group.add(kit.bentWire([stripped, beside, frame.point(px, py, through)], CONDUCTOR_RADIUS, conductor));
-      kit.solder(px, py);
-    }
+  const radius = wireRadius(path.width);
+  const insulation = kit.standard(`wire:${path.color}`, {color: path.color, roughness: 0.45});
+  const points = wireLine(frame, path.points, radius, path.bottom);
+  const tube = (lines: Vector3[][], r: number, material: MeshStandardMaterial, segments: number) => {
+    const mesh = new Mesh(tubeGeometry(lines, r, segments), material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  if (path.closed) {
+    // A loop has no free ends.
+    group.add(tube([points], radius, insulation, 12));
+    return group;
   }
+  // The insulation, cut square where it's stripped back from each end.
+  const strip = Math.min(STRIP_LENGTH, lineLength(points) * MAX_STRIP_SHARE);
+  const insulated = trimStart(trimStart(points, strip).reverse(), strip).reverse();
+  group.add(tube([insulated], radius, insulation, 12));
+
+  const ends = [
+    {hole: path.points[0], stripped: insulated[0]},
+    {hole: path.points[path.points.length - 1], stripped: insulated[insulated.length - 1]},
+  ];
+  // From where the insulation stops, over the hole and down through it.
+  // (A wire on the solder side goes the other way: up into the hole from below.)
+  const through = path.bottom ? 0.4 : BOARD_BOTTOM_Y - 1.1;
+  group.add(tube(ends.map(({hole: {x: px, y: py}, stripped}) =>
+    [stripped, frame.point(px, py, stripped.y), frame.point(px, py, through)]), CONDUCTOR_RADIUS, conductor, 8));
+  for (const {hole} of ends) kit.solder(hole.x, hole.y);
+  return group;
+}
+
+/** Every jumper wire, one group each. */
+export function buildWires(kit: SceneKit, paths: WirePath[]): Group {
+  const group = new Group();
+  for (const path of paths) group.add(buildWire(kit, path));
   return group;
 }

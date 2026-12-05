@@ -21,7 +21,9 @@ import {selectionBox} from "./box-select";
 // The board on the page. The board renderer (src/board-render/) draws it from a snapshot of the
 // editor's state as a project file, with what the editor marks on it (editorView); the active
 // tool's placement preview (or a wire being dragged out) and a selection box go on top. Redrawn
-// from scratch on every change, which then tells the UI (notifyEditorChanged).
+// from scratch on every change, which then tells the UI (notifyEditorChanged). While the 3D board
+// shows instead (src/features/board-3d/), the flat one isn't drawn: the 3D board hears of the
+// change, with the same snapshot, through onRedraw, and catches up with it there.
 
 // One painter per canvas context, so its hole sprites are kept between redraws.
 let painter: CanvasPainter | undefined;
@@ -34,12 +36,12 @@ function painterFor(ctx: CanvasRenderingContext2D): CanvasPainter {
 // A part icon that finishes loading shows up at the next redraw: ask for one.
 browserIcons.onLoad(() => redrawCanvas());
 
-// Run after every redraw. Every change to the board ends in one, so this is how the editor core
-// hears about changes without each edit having to report itself (autosave, the nets, the solder
-// joint count).
-const redrawListeners: (() => void)[] = [];
+// Run after every redraw, with the snapshot of the board it drew. Every change to the board ends
+// in one, so this is how the editor core hears about changes without each edit having to report
+// itself (autosave, the nets, the solder joint count, the 3D board).
+const redrawListeners: ((project: ProjectFile) => void)[] = [];
 
-export function onRedraw(listener: () => void) {
+export function onRedraw(listener: (project: ProjectFile) => void) {
   redrawListeners.push(listener);
 }
 
@@ -77,6 +79,11 @@ setRedraw(redrawCanvas);
 export function redrawCanvas() {
   if (!Canvas.isAttached) return;
   const project = getSaveJson();
+  if (ViewState.board3d) {
+    for (const listener of redrawListeners) listener(project);
+    notifyEditorChanged();
+    return;
+  }
   const view = editorView(project);
   const marginChanged = fitMarginToParts(project, view);
   const {left, top} = Canvas.margin;
@@ -98,7 +105,7 @@ export function redrawCanvas() {
     });
   }
 
-  for (const listener of redrawListeners) listener();
+  for (const listener of redrawListeners) listener(project);
   notifyEditorChanged();
   if (marginChanged) for (const listener of marginListeners) listener();
 }

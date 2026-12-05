@@ -105,6 +105,11 @@ export const requiredNetTool: ToolBehavior<RequiredNetTool> = {
     });
   },
 
+  preview(tool, hoverDot) {
+    const pin = requiredPinAt(hoverDot);
+    return pin ? {ring: {dot: hoverDot, color: isPicked(tool, pin) ? REMOVE_COLOR : ADD_COLOR}} : undefined;
+  },
+
   statusText(tool) {
     const count = tool.picked.length;
     const what = tool.netId ? "Editing required net" : "New required net";

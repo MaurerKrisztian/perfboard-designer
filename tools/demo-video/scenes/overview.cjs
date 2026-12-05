@@ -31,16 +31,17 @@ module.exports = async (d) => {
   await d.open("Stripboard blinker", "examples/stripboard-555-blinker.json");
   await d.wait(3000);
 
-  await d.caption("…and inspect it in 3D");
+  await d.caption("…and build and check it in 3D");
   await d.click("#open3dViewBtn");
-  await d.wait(4500);
+  await d.wait(3500);
   const box = await d.page
-    .locator(".viewer3d-canvas-host canvas")
+    .locator(".board3d-host canvas")
     .boundingBox();
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  // The bench above the board: a drag there turns it.
+  const [x, y] = [box.x + box.width * 0.45, box.y + box.height * 0.14];
   await d.page.mouse.move(x, y);
   await d.page.mouse.down();
-  await d.page.mouse.move(x + 250, y + 60, { steps: 60 });
+  await d.page.mouse.move(x + 250, y + 40, { steps: 60 });
   await d.page.mouse.up();
   await d.wait(2000);
 

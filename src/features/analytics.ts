@@ -49,6 +49,8 @@ export type UsageEvent =
   // The empty board's card: start from scratch, open the example, or design it with AI.
   | {name: "empty_board_choice"; start_choice: "scratch" | "example" | "ai"}
   | {name: "open_3d_view"}
+  // The board bar's 3D turned on: the board shown, and edited, in 3D.
+  | {name: "view_3d"}
   | {name: "view_solder_side"}
   // The board bar's Circuit view turned on.
   | {name: "view_circuit"}

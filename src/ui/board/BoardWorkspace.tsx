@@ -10,19 +10,24 @@ import {HoverReadout} from "./HoverReadout";
 import {StatusHints} from "./StatusBadge";
 import {EmptyBoardHint} from "./EmptyBoardHint";
 import {RequiredNetBar} from "./RequiredNetBar";
+import {Board3dView} from "./Board3dView";
+import {ViewState} from "../../state/ViewState";
 
-// The middle of the page: the board's toolbar, the board with the selection bar (or, while a
-// required net's pins are picked, its bar) over its bottom edge (and, while it's empty, how to start), and along the foot the status's hints and what's
-// under the pointer. On a phone the toolbar, hints and all, floats over the board instead.
+// The middle of the page: the board's toolbar, the board (flat, or in 3D) with the selection bar
+// (or, while a required net's pins are picked, its bar) over its bottom edge (and, while it's
+// empty, how to start), and along the foot the status's hints and what's under the pointer. On a
+// phone the toolbar, hints and all, floats over the board instead.
 export function BoardWorkspace() {
   const phone = usePhoneLayout();
+  const board3d = useEditor(() => ViewState.board3d);
   useFitWholeBoardOnPhone(phone);
   return (
     <section className="canvas-viewport" id="canvasViewportSection">
       {!phone && <BoardToolbar/>}
       <div className="board-stage" id="boardStage">
         {phone && <BoardToolbar/>}
-        <BoardCanvas/>
+        <BoardCanvas hidden={board3d}/>
+        {board3d && <Board3dView/>}
         <SelectionBar/>
         <RequiredNetBar/>
         <EmptyBoardHint/>

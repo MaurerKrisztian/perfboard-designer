@@ -3,6 +3,7 @@ import {ViewState} from "../state/ViewState";
 import {redrawCanvas} from "./draw-canvas";
 import {setSolderSide} from "./solder-view";
 import {reportUsage} from "./analytics";
+import {setBoard3d} from "./board-3d/board-3d";
 
 // The circuit view (the board bar's Circuit view button, V): the board drawn for checking what's
 // connected, like a circuit diagram on the board: every net in a colour of its own and the parts as
@@ -30,14 +31,16 @@ function setBoardStyle(style: BoardStyle) {
   redrawCanvas();
 }
 
-// Whether the circuit view is what's showing: not while the solder side is, which has a look of its own.
+// Whether the circuit view is what's showing: not while the solder side or the 3D board is, which
+// have looks of their own.
 export function circuitViewShowing(): boolean {
-  return ViewState.boardStyle === "circuit" && !ViewState.solderSide;
+  return ViewState.boardStyle === "circuit" && !ViewState.solderSide && !ViewState.board3d;
 }
 
-// From the solder side, straight to the circuit view.
+// From the solder side or the 3D board, straight to the circuit view.
 export function toggleCircuitView() {
   const showing = circuitViewShowing();
   setSolderSide(false);
+  setBoard3d(false);
   setBoardStyle(showing ? "realistic" : "circuit");
 }

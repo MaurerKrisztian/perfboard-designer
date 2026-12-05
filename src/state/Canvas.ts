@@ -15,6 +15,9 @@ export class Canvas {
   // How far the canvas reaches past the board on each side, in drawing px, to show parts that pass
   // its edge (src/features/draw-canvas.ts). The board's top-left corner stays drawing point (0, 0).
   static margin = {left: 0, top: 0, right: 0, bottom: 0};
+  // While the 3D board shows, where a pointer event lands on the board is worked out there
+  // (src/features/board-3d/board-3d-input.ts), and so is how big the board looks.
+  static pointerMapper?: {toDrawing(e: MouseEvent): {x: number, y: number}; drawingPerCssPx(): number};
 
   // The whole canvas's size in drawing px: the board and its margin.
   static get drawingWidth(): number {
@@ -44,14 +47,26 @@ export class Canvas {
   static toDrawingCoordinates(e: MouseEvent): {x: number, y: number} {
     const known = mappedEvents.get(e);
     if (known) return {...known};
-    const rect = Canvas.c.getBoundingClientRect();
-    const scaleX = Canvas.drawingWidth / rect.width;
-    const scaleY = Canvas.drawingHeight / rect.height;
-    const point = {
-      x: (e.clientX - rect.left) * scaleX - Canvas.margin.left,
-      y: (e.clientY - rect.top) * scaleY - Canvas.margin.top,
-    };
+    let point: {x: number, y: number};
+    if (Canvas.pointerMapper) {
+      point = Canvas.pointerMapper.toDrawing(e);
+    } else {
+      const rect = Canvas.c.getBoundingClientRect();
+      const scaleX = Canvas.drawingWidth / rect.width;
+      const scaleY = Canvas.drawingHeight / rect.height;
+      point = {
+        x: (e.clientX - rect.left) * scaleX - Canvas.margin.left,
+        y: (e.clientY - rect.top) * scaleY - Canvas.margin.top,
+      };
+    }
     mappedEvents.set(e, point);
     return {...point};
+  }
+
+  // Drawing px per CSS px of the board as it's shown: how far a pointer's reach goes on the board.
+  static drawingPerCssPx(): number {
+    if (Canvas.pointerMapper) return Canvas.pointerMapper.drawingPerCssPx();
+    const shown = Canvas.c.getBoundingClientRect().width;
+    return shown ? Canvas.drawingWidth / shown : 1;
   }
 }

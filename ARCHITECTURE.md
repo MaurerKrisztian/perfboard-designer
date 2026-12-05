@@ -61,7 +61,7 @@ Contents:
 8. [Project file and persistence](#8-project-file-and-persistence)
 9. [Connectivity: nets and wire crossings](#9-connectivity-nets-and-wire-crossings)
 10. [Rendering](#10-rendering)
-11. [3D viewer](#11-3d-viewer)
+11. [3D board and viewer](#11-3d-board-and-viewer)
 12. [MCP server](#12-mcp-server)
 13. [Conventions](#13-conventions)
 
@@ -142,10 +142,11 @@ src/
     catalog/           recently used parts, catalog keys, "the catalog changed"
     project/           save/load, local projects, share links, export, undo/redo
     board-canvas/      the editor's side of drawing: canvas painter, icons, what to mark
+    board-3d/          the 3D board: showing it, aiming its input at the board, what to mark on it
   parts/               PURE: part definitions, categories, values, and where a placed part's pins and body are
   project-file/        PURE: the project file format, its reader, pins, nets, rails and polarity, crossings, share links
   board-render/        PURE: draws a board from a project file onto any Painter
-  viewer-3d/           read-only three.js view of a project file (lazy-loaded)
+  viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
   landing/, contributors/, mcp-page/, view-page/   the other pages' own code
 mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker)
 docs/                  share-links.md (the link format for outside writers), component-footprints.md
@@ -180,7 +181,9 @@ The code is in layers, and each imports only the layers below it:
   are, in grid units. That one module is the only place this is worked out (section 5).
 - **`src/project-file/`** imports `src/parts/`.
 - **`src/board-render/`** imports both, and outside code uses it through its `index.ts` only.
-- **The 3D viewer** reads project files and the pure layers, never the editor's state.
+- **The 3D viewer** reads project files and the pure layers, never the editor's state: the editor
+  hands the 3D board a project file and what to mark on it, and the 3D board answers in the board's
+  terms (drawing px, refs, wire indexes).
 - **The editor never imports from `mcp/`**, and doesn't know it exists.
 - **The editor core never imports `src/ui/`**: the UI reads the core and calls it, never the
   other way round, so the core works (and could be driven) without React.
@@ -323,9 +326,11 @@ the board's.
 
 **Redraw.** Any change that affects the screen ends with `redrawCanvas()`
 (`src/features/draw-canvas.ts`), which redraws everything from scratch (section 10).
-`onRedraw(listener)` runs after every redraw. That's how autosave, the nets and the solder joint
-count notice changes without each edit having to report itself; the UI hears of them through
-`notifyEditorChanged()`, which every redraw ends with.
+`onRedraw(listener)` runs after every redraw, with the snapshot of the board it drew. That's how
+autosave, the nets, the solder joint count and the 3D board notice changes without each edit having
+to report itself; the UI hears of them through `notifyEditorChanged()`, which every redraw ends
+with. While the 3D board shows (`ViewState.board3d`, section 11) the flat board isn't drawn at all:
+the redraw takes the snapshot and hands it on.
 
 ## 4. Tools
 
@@ -337,6 +342,8 @@ Each kind has a `ToolBehavior` (`src/features/tools/tool.ts`):
 
 - `onPointerDown(tool, click)`: what a click does. Return `false` to fall back to plain selection.
 - `drawPreview(tool, hoverDot, painter)`: optional; drawn over the board while the pointer is over a hole.
+- `preview(tool, hoverDot)`: optional; the same preview as data (`ToolPreview`: the parts it
+  would place, the wire it would draw, the hole it would act on), which the 3D board shows.
 - `statusText(tool)`: the status badge.
 - `stepBack(tool)`: optional; what Escape does inside the tool.
 
@@ -1171,36 +1178,91 @@ corner stays at (0, 0), so an SVG's `viewBox` starts at minus the overhang.
 > in the right layer (or a new layer in `drawBoard`), and fill it in `editorView()` if the editor
 > should show it.
 
-## 11. 3D viewer
+## 11. 3D board and viewer
 
-`src/viewer-3d/` is a read-only three.js view, kept separate from the editor on purpose.
+`src/viewer-3d/` builds the board in three.js from a project file, kept apart from the editor on
+purpose: it never imports editor state, only the pure layers (the reader, wire crossings, and from
+`src/parts/` the definitions, value parsing, colour codes and part geometry: chip pins and the
+solder joints of fixed-pin parts come from `part-geometry.ts`, like everywhere else). The scene is in
+mm (50 px grid = 2.54 mm pitch). It's loaded on demand, so three.js stays out of the editor's main
+bundle. Two things use it: the **3D board** the editor edits on, and the read-only **3D viewer**.
 
-- It only consumes project-file JSON: read by the shared reader, laid out in pixels by its own
-  `project-data.ts`, then built in mm (50 px grid = 2.54 mm pitch).
-- It never imports editor state, only the pure layers: the reader, wire crossings, and from
-  `src/parts/` the definitions, value parsing, colour codes and part geometry (chip pins and the
-  solder joints of fixed-pin parts come from `part-geometry.ts`, like everywhere else).
-- The editor side is `src/features/open-3d-view.ts`, which snapshots `getSaveJson()` and
-  lazy-imports the viewer, so three.js stays out of the main bundle.
-- Every hole something is soldered into (each part registers its holes with `SceneKit.solder`, each
-  wire its ends, each solder path every hole it covers) gets a fillet underneath and a solder fill
-  on top (`buildSolderJoints`).
-- Solder paths (`project-data.ts` lists them apart from the jumpers) are a flattened trail of
-  solder along the bottom face (`buildSolderPaths`).
+### The model
+
+`board-model.ts` keeps a scene up to date with a project file piece by piece: `update(project)`
+rebuilds only what changed, so the 3D board follows an edit at once.
+
+- A part is known by its look: its entry less its place, ref and identity (`partLook()`; a two-lead
+  part keeps its span). One that's unchanged is left alone, one that only moved is moved (its
+  holder group shifted by whole holes), and anything else is built again. Matching goes by
+  `instanceId` first, then by look, so undo's copy of a part reuses the model.
+- A jumper is known by its route as laid out over the others (`viewerWires()`, from
+  `layoutProjectWires()`), and is one smooth tube (`tubeGeometry()` in `scene-kit.ts`: a ring of
+  vertices at each point of its centreline, mitred at corners) plus one for its two bare ends: two
+  meshes, not a rod and a ball per sample. A solder path is one flattened tube on the bottom face.
+- The board (slab, pads and holes as instanced meshes, strips and cuts) is built again when its
+  size, type or cuts change; the solder joints (two instanced meshes) when the soldered holes do.
+  Each part registers its holes with `SceneKit.solder`, captured per part (`SceneKit.capture`), each
+  wire its ends, each solder path every hole it covers; every one gets a fillet underneath and a
+  solder fill on top.
+- What's shared (`SceneKit`'s unit shapes and cached materials) is never disposed with one part
+  (`SceneKit.isShared`, `dispose.ts`).
 - A wire's insulation stops short of each end, as a stripped jumper's does, and the bare tinned
-  copper bends down into the hole to its joint underneath (`buildWires`), so a wire end reads as
-  soldered there.
-- Its controls: a toolbar (screenshot, 3D export, open file, close; icons only on a phone) and an
-  Angled/Top/Bottom switch floating over the bottom of the view. Each view is framed by the
-  window's height, or its width on a tall phone screen.
+  copper bends down into the hole to its joint underneath, so a wire end reads as soldered there.
 - Models for fixed-pin parts are builders in `src/viewer-3d/parts/`, picked by definition id in
-  `build-catalog-parts.ts`.
-- Export 3D saves the board as a glTF binary (`.glb`, `export-model.ts`): a copy of the scene's
-  board scaled from mm to metres (glTF's unit), its instanced meshes (the holes) turned into plain
-  meshes, since not every program reads glTF instancing. three.js's GLTFExporter is loaded only when
-  it's used. Each part is its own object, named as the component list names it ("R1 Resistor
-  10kΩ", from `partList()`, by `build-scene.ts`), beside Board, Wires, Solder paths and Solder
-  joints, so other programs' outliners read like the board.
+  `build-catalog-parts.ts`; `buildPart()` builds any placed part.
+
+### The 3D board
+
+The board bar's 3D (or <kbd>3</kbd>, or the header's 3D view) shows the board in 3D instead of
+flat, edited the same way: it's another view of the same editor, not a separate one. The tools,
+selection, selection bar, menus, Nets panel, undo and shortcuts are all the flat board's own.
+
+- `src/features/board-3d/board-3d.ts` turns it on and off (`ViewState.board3d`, remembered as
+  `board_3d`; it, the circuit view and the solder side take turns), loads
+  `src/viewer-3d/board-editor-3d.ts` the first time and keeps it, and on every redraw hands it the
+  snapshot with what to mark (`onRedraw`). `src/ui/board/Board3dView.tsx` gives it its place on the
+  page (`attachBoard3d`) and the camera dock: preset views (Angled, Top, Front, Bottom: from below,
+  mirrored as the flat Solder side), a picture (PNG) and the model (.glb).
+- `BoardEditor3d` (`board-editor-3d.ts`) is the model, the marks, a stage that draws only when asked
+  (`board-stage.ts`: the board's shadows only when the board changes) and a camera the editor moves
+  (`camera-rig.ts`: turn round a target, pan keeping the grabbed point under the pointer, zoom toward
+  the pointer, presets fitted to the model's real bounds). It answers `pick(x, y)`: the board's face
+  under the pointer and the part or wire in front, with whether a lead or a pin was hit.
+- **Input** (`board-3d-input.ts`): the 3D canvas takes the flat board's own input code (select.ts,
+  board-touch.ts, hover.ts); `Canvas.pointerMapper` aims each event so the flat hit tests find what's
+  seen: a part's body maps to a point inside its outline clear of its pins (Select picks it up,
+  Erase removes it), a lead or header pin to its hole (a drag from it draws a wire), with a wire tool
+  a part to its nearest pin, a wire to the nearest point along its middle, anything else to the
+  board's face. A dragged part follows the level it was grabbed at, so it stays under the pointer.
+  The view moves through its own `BoardNavigation`: a drag across bare board or with the right
+  button turns it, the middle button (or Shift with the right, or Space) pans, the wheel zooms toward
+  the pointer, a right click that doesn't drag opens the menu; one finger turns it, two pinch, pan
+  and twist, and a finger moves a part only once it's selected.
+- **Marks** (`board-3d-marks.ts` in the editor, `board-marks.ts` in the viewer): the flat board's
+  `editorView()`, the part under the pointer, and the active tool's `preview()`. Parts and wires
+  glow (a fresnel tint over their own surfaces: selected, under the pointer, about to be erased, on
+  the lit net); holes get rings drawn through everything; a part about to be placed stands where it
+  would go, see-through (each look built once and moved from hole to hole); the wire being drawn
+  runs along its route; the ratsnest is dashed arcs over the board; the hole names run round the
+  board's edge; part labels are HTML over the canvas.
+
+### The read-only viewer
+
+`src/viewer-3d/viewer-3d.ts` is the full-window viewer (View › 3D Viewer, and the `view/` page),
+opened by `src/features/open-3d-view.ts` on a snapshot of `getSaveJson()`. It builds the board with
+the same model (`build-scene.ts`, joining old-style bends of two wires into one), and has its own
+toolbar (screenshot, 3D export, open file, close; icons only on a phone) and an Angled/Top/Bottom
+switch over the bottom of the view.
+
+### Export
+
+Export 3D saves the board as a glTF binary (`.glb`, `export-model.ts`): a copy of the scene's board
+without the editor's marks, scaled from mm to metres (glTF's unit), its instanced meshes (the holes)
+turned into plain meshes, since not every program reads glTF instancing. three.js's GLTFExporter is
+loaded only when it's used. Each part is its own object, named as the component list names it ("R1
+Resistor 10kΩ", from `partList()`), beside Board, Wires, Solder paths and Solder joints, so other
+programs' outliners read like the board.
 
 ## 12. MCP server
 

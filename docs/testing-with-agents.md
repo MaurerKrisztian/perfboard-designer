@@ -85,9 +85,10 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 | `addingToSelection()` | Whether Select more is on, so clicks and taps add to the selection. |
 | `hover()` | The hole under the pointer (`at`) and the readout along the board's foot (`text`). |
 | `tool()` | `"select"`, `"wire"`, `"solder"`, `"eraser"`, `"note"`, `"cut"`, `"required-net"` (picking a required net's pins), or the kind of part being placed. |
-| `view()` | `zoom`, `fit`, `solderSide`, `labels`, `style` (`"realistic"`, or `"circuit"` for the circuit view). |
+| `view()` | `zoom`, `fit`, `solderSide`, `labels`, `style` (`"realistic"`, or `"circuit"` for the circuit view), `board3d` (the 3D board shows) and, on it, `camera` (`"angled"`, `"top"`, `"front"` or `"bottom"` while it's at a preset view). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
-| `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole. |
+| `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole (on the 3D board, the hole on its face toward the camera). |
+| `partToScreen(ref)` | `{x, y}` in page pixels: where to click or tap to hit that part's body (on the 3D board, its model's middle), or `null`. |
 | `describe()` | The whole board as text: size, parts and their pins, wires, nets, notes. Read this instead of a screenshot. |
 | `version()` | A count of the editor's changes: two equal readings mean nothing happened in between. |
 | `settled(quietMs?)` | See above. |
@@ -125,7 +126,15 @@ or what the tool does), `.status-hints` (its hints, along the board's foot; on a
 status), `#currentProjectBtn` (project name), `#netsCount`, `#dotDescription` (the readout along the
 board's foot), `.rail-btn.is-active` (the tool rail's active tool),
 `#contextMenu`, `#selectionBar .selection-bar-label`, `#zoomLevelText`, `#mobileNav .active-mode`,
-`#open3dViewBtn`, and the 3D view's `.viewer3d-canvas-host canvas`.
+`#open3dViewBtn` and `#board3dBtn` (both turn the 3D board on and off), the 3D board's
+`.board3d-host canvas` and its camera dock (`.board3d-dock [data-view=angled|top|front|bottom]`), and
+the full-window viewer's `.viewer3d-canvas-host canvas` (View › 3D Viewer).
+
+**The 3D board** takes the same clicks, drags and taps as the flat one, aimed at what's seen under
+the pointer: aim at holes and parts with `holeToScreen` and `partToScreen`, and read the results
+with the same calls. A drag that starts off the board, or with the right button, turns the board;
+the middle button pans; the wheel zooms toward the pointer. It's remembered (localStorage
+`board_3d`), so a page reloaded with it on opens in 3D.
 
 Storage: `current-project` holds the open project's id, `project:<id>` its file,
 `project-meta:<id>` its name and `project-links:<id>` the short links made for it.
@@ -149,8 +158,10 @@ https://projects.perfboarddesigner.com/mcp; a local one is `cd mcp && npm run bu
 - A git worktree whose `node_modules` links to this repo's shares Vite's dependency cache
   (`node_modules/.vite`): two dev servers on one cache break each other's dependencies (504
   "Outdated Optimize Dep"). Run one at a time, or give the worktree its own `npm install`.
-- The 3D view needs WebGL. Headless Chrome has it with `--use-angle=swiftshader
-  --enable-unsafe-swiftshader`; the browser pane in the Claude desktop app has none.
+- The 3D board and viewer need WebGL. Headless Chrome has it with `--use-angle=swiftshader
+  --enable-unsafe-swiftshader` (slow), or on a machine with a GPU `--use-angle=gl --enable-gpu
+  --ignore-gpu-blocklist` (on Linux with an NVIDIA card, with `__NV_PRIME_RENDER_OFFLOAD=1
+  __GLX_VENDOR_LIBRARY_NAME=nvidia`); the browser pane in the Claude desktop app has none.
 - After a deploy, a browser may still hold the old `app/index.html` for a few minutes, pointing at
   scripts the deploy removed. The page then says it couldn't load the editor: reload before judging
   a deploy.

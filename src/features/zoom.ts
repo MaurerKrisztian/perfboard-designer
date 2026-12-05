@@ -2,10 +2,12 @@ import {Canvas} from "../state/Canvas";
 import {ViewState} from "../state/ViewState";
 import {applyCanvasResolution} from "./canvas-sizing";
 import {onBoardMarginChange, redrawCanvas} from "./draw-canvas";
+import {navigationOverride} from "./board-navigation";
 
 // How big the board is shown (ViewState.zoom, 1 = 100%), and the zoom controls: the buttons,
 // Fit, the mouse wheel and pinches (board-touch.ts) all come here. Zooming changes the canvas's
-// resolution as well as its size, so the board stays sharp (canvas-sizing.ts).
+// resolution as well as its size, so the board stays sharp (canvas-sizing.ts). While the 3D board
+// shows, the buttons, keys and Fit move its camera instead (board-navigation.ts).
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 3.0;
@@ -42,11 +44,23 @@ function zoomBy(step: number) {
 }
 
 export function zoomIn() {
-  zoomBy(STEP);
+  const view = navigationOverride();
+  if (view?.zoomStep) view.zoomStep(1);
+  else zoomBy(STEP);
 }
 
 export function zoomOut() {
-  zoomBy(-STEP);
+  const view = navigationOverride();
+  if (view?.zoomStep) view.zoomStep(-1);
+  else zoomBy(-STEP);
+}
+
+// The Fit button and the 0 key: the whole board on screen, the flat board's way (Fit, or back to
+// 100% when it already fits) or the 3D board's (the camera back on all of it).
+export function fitBoard(force?: boolean) {
+  const view = navigationOverride();
+  if (view?.showWhole) view.showWhole();
+  else fitToScreen(force);
 }
 
 // Back to 100%, the Fit button with it.
@@ -55,7 +69,7 @@ export function resetZoom() {
   setZoom(1.0);
 }
 
-// The Fit button: zooms to show the whole board, or back to 100% when it already did. `force`
+// Fits the flat board: zooms to show the whole board, or back to 100% when it already did. `force`
 // always fits (after the layout around the board changed).
 export function fitToScreen(force?: boolean) {
   if (!force && ViewState.fitMode) {

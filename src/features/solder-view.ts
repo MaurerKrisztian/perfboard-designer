@@ -6,14 +6,17 @@ import {getSaveJson} from "./project/save-project";
 import {resetInteraction} from "./reset-interaction";
 import {onToolPicked} from "./active-tool";
 import {reportUsage} from "./analytics";
+import {setBoard3d} from "./board-3d/board-3d";
 
 // The solder side view: the board from below, mirrored, with every joint to solder marked (drawn
 // by the board renderer, view.solderSide). It's for looking at, so while it's on the board only
 // pans and zooms (select.ts, board-touch.ts and hover.ts check ViewState.solderSide). Picking a
-// tool turns it off. Downloads show it too.
+// tool turns it off, and so does the 3D board, which it turns off in turn (the 3D board shows the
+// solder side from below). Downloads show it too.
 
 export function setSolderSide(on: boolean) {
   if (ViewState.solderSide === on) return;
+  if (on) setBoard3d(false);
   ViewState.solderSide = on;
   if (on) {
     resetInteraction();

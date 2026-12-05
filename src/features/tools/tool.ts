@@ -1,7 +1,7 @@
 import {IDot} from "../../interfaces/dot.interface";
-import {ActiveTool} from "../../state/ToolState";
+import {ActiveTool, RouteTool} from "../../state/ToolState";
 import {ViewState} from "../../state/ViewState";
-import type {PartLook, Painter} from "../../board-render";
+import type {BoardPart, PartLook, Painter} from "../../board-render";
 
 // How a placement tool previews its part: see-through, and as its symbol in the circuit view.
 export function previewLook(): PartLook {
@@ -21,6 +21,20 @@ export interface BoardClick {
   bendOnly?: boolean;
 }
 
+// The ring round the hole a two-click placement or a wire would start from.
+export const START_MARKER_COLOR = "#38bdf8";
+
+// What a tool would do at the hole under the pointer, as data rather than a drawing: how the 3D
+// board (src/features/board-3d/) shows it, where drawPreview's flat drawing can't go.
+export interface ToolPreview {
+  // Parts it would place, shown see-through where they'd go.
+  parts?: BoardPart[];
+  // A wire it would draw through these holes; `ringEnd`: ending there connects it.
+  route?: {points: IDot[]; ringEnd: boolean; kind: RouteTool["kind"]};
+  // The hole it would act on, ringed in this colour.
+  ring?: {dot: IDot; color: string};
+}
+
 // What one kind of ActiveTool does. Tools only change state; the caller redraws and refreshes the
 // status badge afterwards, so a tool never has to remember to.
 export interface ToolBehavior<T extends ActiveTool> {
@@ -29,6 +43,8 @@ export interface ToolBehavior<T extends ActiveTool> {
   onPointerDown(tool: T, click: BoardClick): boolean;
   // Drawn last, above everything on the board, while the pointer is over a pad.
   drawPreview?(tool: T, hoverDot: IDot, painter: Painter): void;
+  // The same preview as data, for the 3D board.
+  preview?(tool: T, hoverDot: IDot): ToolPreview | undefined;
   statusText(tool: T): string;
   // Escape steps back within the tool first (e.g. ends a wire run) and returns true. Returning
   // false, or not implementing this, lets Escape drop the tool and the selection.
@@ -39,6 +55,6 @@ export interface ToolBehavior<T extends ActiveTool> {
 
 // Dashed ring and hint at the pad a two-click placement would start from.
 export function drawStartMarker(painter: Painter, dot: IDot, label: string) {
-  painter.circle(dot.x, dot.y, 10, {stroke: {paint: "#38bdf8", width: 2, dash: [4, 3]}});
+  painter.circle(dot.x, dot.y, 10, {stroke: {paint: START_MARKER_COLOR, width: 2, dash: [4, 3]}});
   painter.text(`➕ ${label}`, dot.x, dot.y - 16, {font: {family: "sans", size: 11, weight: 700}, color: "#ffffff", align: "center"});
 }

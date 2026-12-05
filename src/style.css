@@ -914,6 +914,142 @@ button.preset-btn:hover {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 18px 48px rgba(0, 0, 0, 0.55);
 }
 
+/* While the 3D board shows, the flat one stays on the page, out of sight. */
+#canvas-container[hidden] {
+  display: none;
+}
+
+/* The board in 3D (Board3dView.tsx): its canvas fills the stage, part labels float over it, and
+   the camera's presets dock on its right edge. */
+.board3d {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--ink-0);
+}
+
+.board3d-host {
+  position: absolute;
+  inset: 0;
+}
+
+.board3d-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  /* Fingers turn and pinch the board themselves (board-touch.ts). */
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.board3d-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.board3d-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: rgba(11, 20, 17, 0.82);
+  color: var(--silk);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgba(237, 242, 236, 0.08);
+}
+
+.board3d-label.is-strong {
+  z-index: 1;
+  background-color: var(--silk);
+  color: var(--ink-0);
+}
+
+.board3d-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+}
+
+.board3d-dock {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  background: rgba(16, 27, 23, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transform: translateY(-50%);
+}
+
+button.board3d-dock-btn {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 52px;
+  padding: 0.4rem 0.35rem;
+  background: none;
+  border: none;
+  border-radius: 9px;
+  color: var(--silk-dim);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+button.board3d-dock-btn:hover {
+  background-color: var(--ink-2);
+  color: var(--silk);
+}
+
+button.board3d-dock-btn.is-on {
+  background-color: var(--copper-wash);
+  color: var(--copper-hi);
+}
+
+.board3d-dock-btn svg.icon {
+  width: 20px;
+  height: 20px;
+}
+
+.board3d-dock-sep {
+  height: 1px;
+  margin: 3px 6px;
+  background-color: var(--line-strong);
+}
+
+.board3d-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 11;
+  max-width: calc(100% - 24px);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(16, 27, 23, 0.9);
+  border: 1px solid var(--line-strong);
+  color: var(--silk-dim);
+  font-size: 0.78rem;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 /* The board's toolbar: the status line (and a placement tool's rotate and cancel), then groups of
    icon buttons. */
 .status-bar {
@@ -4363,6 +4499,29 @@ button.ask-chip:hover {
   .selection-bar svg.icon {
     width: 20px;
     height: 20px;
+  }
+
+  /* The 3D board's dock sits higher, clear of the selection bar, and its hint under the buttons
+     floating over the board. */
+  .board3d-dock {
+    top: auto;
+    right: 8px;
+    bottom: 76px;
+    transform: none;
+  }
+
+  button.board3d-dock-btn {
+    min-width: 40px;
+    min-height: 38px;
+    padding: 0.3rem;
+  }
+
+  .board3d-dock-btn span {
+    display: none;
+  }
+
+  .board3d-hint {
+    top: 96px;
   }
 
   /* Room at the top for the buttons over the board, so a fitted board isn't under them */

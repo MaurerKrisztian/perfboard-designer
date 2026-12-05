@@ -4,12 +4,15 @@
 
 import {GRID_PITCH_PX, GridPos, gridToPx} from "../project-file/grid";
 import {readProjectFile} from "../project-file/read-project-file";
-import {StripDirection} from "../project-file/project-file";
+import {
+  ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent, SavedWire, StripDirection,
+} from "../project-file/project-file";
 import {layoutProjectWires} from "../project-file/wire-crossings";
 import {partList, PartListRow} from "../project-file/part-list";
 import {isBottomWire, isSolderPath, solderPathHoles, wireLegs, wirePoints} from "../project-file/wire-path";
 import {archHalfRunPx, wireStep} from "./wire-paths";
 import type {CustomPartSpec} from "../parts/custom-parts";
+import type {PinNames} from "../parts/pin-names";
 
 export type Rotation = 0 | 90 | 180 | 270;
 
@@ -89,6 +92,8 @@ export interface ViewerAdvancedPart {
   definitionId: string;
   // A user-made part's own definition (SavedAdvancedComponent.custom).
   custom?: CustomPartSpec;
+  // This placed part's own pin names (SavedAdvancedComponent.pinDescription).
+  pinDescription?: PinNames;
   value?: string;
   rotationAngle: Rotation;
   anchorX: number;
@@ -118,23 +123,28 @@ const px = ([col, row]: GridPos) => ({x: gridToPx(col), y: gridToPx(row)});
 // A part as the component list names it: "R1 Resistor 10kΩ", "U1 NE555 Timer".
 const partLabel = (row: PartListRow) => [row.ref, row.part, row.value].filter(Boolean).join(" ");
 
-/** Reads a project file (already JSON-decoded, any version) into the viewer's pixel-space model.
- *  Throws ProjectFileError on files that aren't perfboard projects at all; individual malformed
- *  entries are left out instead. */
-export function readProject(raw: unknown): ViewerProject {
-  const {project} = readProjectFile(raw);
-  const labels = new Map(partList(project).map(row => [row.ref, partLabel(row)]));
-  const labelOf = (ref: string) => labels.get(ref) ?? ref;
+/** Each part's name as the component list gives it ("R1 Resistor 10kΩ"), by ref: what an exported
+ *  model calls it. */
+export function partLabels(project: ProjectFile): Map<string, string> {
+  return new Map(partList(project).map(row => [row.ref, partLabel(row)]));
+}
+
+/** The board's size, type and holes, in pixels. */
+export function viewerBoard(project: Pick<ProjectFile, "board">): Pick<ViewerProject, "canvasWidth" | "canvasHeight" | "board" | "dots"> {
   const {cols, rows} = project.board;
   const board: ViewerBoard = project.board.type === "stripboard"
     ? {type: "stripboard", strips: project.board.strips, cuts: project.board.cuts.map(px)}
     : {type: "perfboard"};
-
   const dots: ViewerDot[] = [];
   for (let col = 0; col < cols; col++) {
     for (let row = 0; row < rows; row++) dots.push(px([col, row]));
   }
+  return {canvasWidth: cols * GRID_PITCH_PX, canvasHeight: rows * GRID_PITCH_PX, board, dots};
+}
 
+/** The jumper wires, laid out over each other as the board has them (wire-crossings.ts), by their
+ *  index in the file: a solder path's place is left empty. */
+export function viewerWires(project: ProjectFile): (ViewerWire | undefined)[] {
   const {hops, runs} = layoutProjectWires(project);
   const widthOf = (index: number) => project.wires[index].width ?? DEFAULT_WIRE_WIDTH;
   // How high (mm) wire `wire` stands above the board at `at`: over every wire it goes over near
@@ -163,8 +173,8 @@ export function readProject(raw: unknown): ViewerProject {
     }
     return best;
   };
-  const wires: ViewerWire[] = project.wires.flatMap((wire, i) => {
-    if (isSolderPath(wire)) return [];
+  return project.wires.map((wire, i) => {
+    if (isSolderPath(wire)) return undefined;
     const from = px(wire.from);
     const to = px(wire.to);
     const legStarts = wireLegs(wire).map(leg => px(leg.from));
@@ -185,56 +195,74 @@ export function readProject(raw: unknown): ViewerProject {
     // In order along each leg, a stretch by where it starts.
     const reach = (hop: ViewerHop) => Math.hypot(hop.x - legStarts[hop.leg].x, hop.y - legStarts[hop.leg].y);
     found.sort((a, b) => a.leg - b.leg || reach(a) - reach(b));
-    return [{
+    return {
       x1: from.x, y1: from.y, x2: to.x, y2: to.y,
       via: (wire.via ?? []).map(px),
       color: wire.color ?? DEFAULT_WIRE_COLOR, width: wire.width ?? DEFAULT_WIRE_WIDTH,
       bottom: isBottomWire(wire),
       hops: found,
-    }];
-  });
-
-  const solderPaths: ViewerSolderPath[] = project.wires.filter(isSolderPath).map(wire => ({
-    points: wirePoints(wire).map(px),
-    holes: solderPathHoles(wire).map(px),
-  }));
-
-  const ics: ViewerIc[] = project.placedIcs.map(ic => {
-    const {x: left, y: top} = px(ic.at);
-    return {
-      label: labelOf(ic.ref),
-      name: ic.name,
-      // The chip body needs two pin columns to have any width.
-      widthPin: Math.max(2, ic.widthPin),
-      heightPin: ic.heightPin,
-      rotationAngle: ic.rotation,
-      pinDescription: ic.pinDescription,
-      category: ic.category,
-      left, top,
     };
   });
+}
 
-  const standardParts: ViewerStandardPart[] = project.placedStandardComponents.map(part => {
-    const start = px(part.from);
-    const end = px(part.to);
-    return {
-      label: labelOf(part.ref),
-      definitionId: part.definitionId, value: part.value, color: part.color,
-      startX: start.x, startY: start.y, endX: end.x, endY: end.y,
-    };
-  });
+/** A solder path's route and the holes it covers, in pixels. */
+export function viewerSolderPath(wire: SavedWire): ViewerSolderPath {
+  return {points: wirePoints(wire).map(px), holes: solderPathHoles(wire).map(px)};
+}
 
-  const advancedParts: ViewerAdvancedPart[] = project.placedAdvancedComponents.map(part => {
-    const anchor = px(part.at);
-    return {
-      label: labelOf(part.ref),
-      definitionId: part.definitionId, ...(part.custom ? {custom: part.custom} : {}), value: part.value, rotationAngle: part.rotation,
-      anchorX: anchor.x, anchorY: anchor.y, rows: part.rows, cols: part.cols,
-    };
-  });
-
+export function viewerIc(ic: SavedIc, label = ic.ref): ViewerIc {
+  const {x: left, y: top} = px(ic.at);
   return {
-    canvasWidth: cols * GRID_PITCH_PX, canvasHeight: rows * GRID_PITCH_PX,
-    board, dots, wires, solderPaths, ics, standardParts, advancedParts,
+    label,
+    name: ic.name,
+    // The chip body needs two pin columns to have any width.
+    widthPin: Math.max(2, ic.widthPin),
+    heightPin: ic.heightPin,
+    rotationAngle: ic.rotation,
+    pinDescription: ic.pinDescription,
+    category: ic.category,
+    left, top,
+  };
+}
+
+export function viewerStandardPart(part: SavedStandardComponent, label = part.ref): ViewerStandardPart {
+  const start = px(part.from);
+  const end = px(part.to);
+  return {
+    label,
+    definitionId: part.definitionId, value: part.value, color: part.color,
+    startX: start.x, startY: start.y, endX: end.x, endY: end.y,
+  };
+}
+
+export function viewerAdvancedPart(part: SavedAdvancedComponent, label = part.ref): ViewerAdvancedPart {
+  const anchor = px(part.at);
+  return {
+    label,
+    definitionId: part.definitionId, ...(part.custom ? {custom: part.custom} : {}),
+    ...(part.pinDescription ? {pinDescription: part.pinDescription} : {}),
+    value: part.value, rotationAngle: part.rotation,
+    anchorX: anchor.x, anchorY: anchor.y, rows: part.rows, cols: part.cols,
+  };
+}
+
+/** Reads a project file (already JSON-decoded, any version) into the viewer's pixel-space model.
+ *  Throws ProjectFileError on files that aren't perfboard projects at all; individual malformed
+ *  entries are left out instead. */
+export function readProject(raw: unknown): ViewerProject {
+  return viewerProject(readProjectFile(raw).project);
+}
+
+/** A project file, as read, in the viewer's pixel-space model. */
+export function viewerProject(project: ProjectFile): ViewerProject {
+  const labels = partLabels(project);
+  const labelOf = (ref: string) => labels.get(ref) ?? ref;
+  return {
+    ...viewerBoard(project),
+    wires: viewerWires(project).filter((wire): wire is ViewerWire => !!wire),
+    solderPaths: project.wires.filter(isSolderPath).map(viewerSolderPath),
+    ics: project.placedIcs.map(ic => viewerIc(ic, labelOf(ic.ref))),
+    standardParts: project.placedStandardComponents.map(part => viewerStandardPart(part, labelOf(part.ref))),
+    advancedParts: project.placedAdvancedComponents.map(part => viewerAdvancedPart(part, labelOf(part.ref))),
   };
 }

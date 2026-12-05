@@ -14,6 +14,8 @@ export class ViewState {
   static shiftHeld = false;
   // The board shown from below for soldering (solder-view.ts): read-only while it's on.
   static solderSide = false;
+  // The board shown in 3D (src/features/board-3d/), edited there as on the flat board.
+  static board3d = false;
   // How many holes that view marks to solder.
   static solderJointCount = 0;
   // How big the board is shown: 1 is 100% (zoom.ts).

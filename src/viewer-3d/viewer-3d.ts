@@ -1,11 +1,11 @@
 import "./viewer-3d.css";
 import {
-  ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Material, Mesh, Object3D,
-  PCFSoftShadowMap, PerspectiveCamera, PMREMGenerator, Scene, Texture, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, PCFSoftShadowMap, PerspectiveCamera, PMREMGenerator,
+  Scene, Vector3, WebGLRenderer,
 } from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
-import {readProject} from "./project-data";
+import {readProjectFile} from "../project-file/read-project-file";
 import {buildBoardScene, BuiltBoard} from "./build-scene";
 import {exportGlb} from "./export-model";
 
@@ -23,26 +23,6 @@ const VIEW_DIRECTIONS: Record<ViewName, Vector3> = {
 };
 
 const TWEEN_MS = 450;
-
-function disposeTree(root: Object3D) {
-  const textures = new Set<Texture>();
-  const materials = new Set<Material>();
-  root.traverse(object => {
-    const mesh = object as Mesh;
-    if (!mesh.isMesh) return;
-    mesh.geometry.dispose();
-    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material);
-  });
-  for (const material of materials) {
-    const slots = material as unknown as Record<string, unknown>;
-    for (const key of Object.keys(slots)) {
-      const value = slots[key];
-      if (value instanceof Texture) textures.add(value);
-    }
-    material.dispose();
-  }
-  textures.forEach(texture => texture.dispose());
-}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -219,15 +199,12 @@ class Viewer3d {
   load(raw: unknown) {
     let built: BuiltBoard;
     try {
-      built = buildBoardScene(readProject(raw));
+      built = buildBoardScene(readProjectFile(raw).project);
     } catch (e) {
       this.showError(e instanceof Error ? e.message : "Couldn't open that project.");
       return;
     }
-    if (this.board) {
-      this.scene.remove(this.board.root);
-      disposeTree(this.board.root);
-    }
+    this.board?.dispose();
     this.board = built;
     this.scene.add(built.root);
     this.status.classList.remove("viewer3d-status-error");
@@ -358,7 +335,7 @@ class Viewer3d {
     window.removeEventListener("keyup", this.swallowKey, true);
     this.resizeObserver.disconnect();
     this.controls.dispose();
-    if (this.board) disposeTree(this.board.root);
+    this.board?.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
     this.overlay.remove();

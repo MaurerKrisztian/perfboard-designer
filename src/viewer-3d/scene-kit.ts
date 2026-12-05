@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, CanvasTexture, CylinderGeometry, Group, Material, Mesh, MeshStandardMaterial,
-  MeshStandardMaterialParameters, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Vector3,
+  BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, Float32BufferAttribute, Group, Material, Mesh,
+  MeshStandardMaterial, MeshStandardMaterialParameters, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Vector3,
 } from "three";
 import {holeKey} from "./wire-paths";
 
@@ -39,14 +39,29 @@ export class BoardFrame {
   point(px: number, py: number, y = 0): Vector3 {
     return new Vector3(this.x(px), y, this.z(py));
   }
+
+  /** Back from the board to canvas pixels: where (x, z) is on the 2D board. */
+  toPx(x: number, z: number): {x: number; y: number} {
+    return {x: (x + this.width / 2) / MM_PER_PX, y: (z + this.depth / 2) / MM_PER_PX};
+  }
 }
 
 const UP = new Vector3(0, 1, 0);
 
+/** A hole something is soldered into: canvas px (to tell holes apart) and where it is on the board. */
+export interface SolderedHole {
+  px: number;
+  py: number;
+  x: number;
+  z: number;
+}
+
 /** Shared geometry/material cache plus the registry of holes that end up soldered, handed to
- *  every part builder so a whole board shares a handful of GPU resources. */
+ *  every part builder so a whole board shares a handful of GPU resources. A board kept up to date
+ *  piece by piece (board-model.ts) builds each part on its own, so what's shared must outlive any
+ *  one part: isShared() says what not to dispose with it. */
 export class SceneKit {
-  readonly solderedHoles = new Map<string, {x: number; z: number}>();
+  solderedHoles = new Map<string, SolderedHole>();
   readonly unitCylinder = new CylinderGeometry(1, 1, 1, 14, 1);
   readonly unitSphere = new SphereGeometry(1, 16, 12);
   readonly unitBox = new BoxGeometry(1, 1, 1);
@@ -54,10 +69,43 @@ export class SceneKit {
 
   constructor(readonly frame: BoardFrame) {}
 
+  /** Builds something, returning it with the holes it registered as soldered (and only those). */
+  capture<T>(build: () => T): {built: T; holes: SolderedHole[]} {
+    const outer = this.solderedHoles;
+    this.solderedHoles = new Map();
+    try {
+      const built = build();
+      return {built, holes: Array.from(this.solderedHoles.values())};
+    } finally {
+      this.solderedHoles = outer;
+    }
+  }
+
+  /** Whether a geometry or material belongs to the kit, shared by every part: never disposed with one. */
+  isShared(resource: BufferGeometry | Material): boolean {
+    return resource === this.unitCylinder || resource === this.unitSphere || resource === this.unitBox
+      || (resource instanceof Material && this.materials.get(resource.userData.kitKey as string) === resource);
+  }
+
+  /** Whether a material is the metal of a lead or a header pin: what a wire is soldered to. */
+  isPinMaterial(material: Material | Material[]): boolean {
+    if (Array.isArray(material)) return false;
+    const key = material.userData.kitKey;
+    return (key === "lead" || key === "gold-pin") && this.materials.get(key) === material;
+  }
+
+  /** Every material the kit holds, to dispose of the kit itself. */
+  dispose() {
+    for (const material of this.materials.values()) material.dispose();
+    this.materials.clear();
+    for (const geometry of [this.unitCylinder, this.unitSphere, this.unitBox]) geometry.dispose();
+  }
+
   standard(key: string, params: MeshStandardMaterialParameters): MeshStandardMaterial {
     let material = this.materials.get(key) as MeshStandardMaterial | undefined;
     if (!material) {
       material = new MeshStandardMaterial(params);
+      material.userData.kitKey = key;
       this.materials.set(key, material);
     }
     return material;
@@ -73,7 +121,7 @@ export class SceneKit {
 
   /** Marks a hole as having something soldered into it (drawn as a joint on the underside). */
   solder(px: number, py: number) {
-    this.solderedHoles.set(holeKey(px, py), {x: this.frame.x(px), z: this.frame.z(py)});
+    this.solderedHoles.set(holeKey(px, py), {px, py, x: this.frame.x(px), z: this.frame.z(py)});
   }
 
   rod(a: Vector3, b: Vector3, radius: number, material: Material): Mesh | null {
@@ -120,6 +168,85 @@ export class SceneKit {
   lead(points: Vector3[]): Group {
     return this.bentWire(points, LEAD_RADIUS, this.leadMaterial);
   }
+}
+
+/** A tube of `radius` along each polyline in `lines`, as one geometry: a ring of vertices at each
+ *  point, square to the line there, so a wire sampled finely along its arches and rounded bends is
+ *  one smooth mesh (and one draw call) instead of a rod per sample. A sharp corner keeps its
+ *  thickness (the ring there is stretched across the corner, as a mitre joint), and each end is
+ *  closed with a flat cap. */
+export function tubeGeometry(lines: Vector3[][], radius: number, radialSegments = 10): BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const ring = Array.from({length: radialSegments}, (_, k) => (k / radialSegments) * Math.PI * 2);
+  for (const raw of lines) {
+    // Repeated points have no direction to follow.
+    const line = raw.filter((p, i) => i === 0 || p.distanceToSquared(raw[i - 1]) > 1e-10);
+    if (line.length < 2) continue;
+    const directions = line.slice(1).map((p, i) => p.clone().sub(line[i]).normalize());
+    // A first normal square to the start, then carried along the line by the smallest turn at each
+    // point (parallel transport), so the tube doesn't twist.
+    const first = directions[0];
+    let normal = Math.abs(first.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+    normal = normal.sub(first.clone().multiplyScalar(normal.dot(first))).normalize();
+    let previousTangent = first;
+    const base = positions.length / 3;
+    for (let i = 0; i < line.length; i++) {
+      const before = directions[Math.max(0, i - 1)];
+      const after = directions[Math.min(directions.length - 1, i)];
+      const tangent = before.clone().add(after);
+      if (tangent.lengthSq() < 1e-8) tangent.copy(after);
+      tangent.normalize();
+      normal.applyQuaternion(new Quaternion().setFromUnitVectors(previousTangent, tangent));
+      normal.sub(tangent.clone().multiplyScalar(normal.dot(tangent))).normalize();
+      previousTangent = tangent;
+      const binormal = new Vector3().crossVectors(tangent, normal);
+      // Across a corner the ring is stretched toward its outside, so each leg keeps its radius.
+      const cosHalf = Math.max(0.25, tangent.dot(after));
+      const outward = after.clone().sub(before);
+      const stretch = outward.lengthSq() > 1e-8 && cosHalf < 0.9999 ? 1 / cosHalf - 1 : 0;
+      if (stretch) outward.normalize();
+      for (const angle of ring) {
+        const offset = normal.clone().multiplyScalar(Math.cos(angle)).addScaledVector(binormal, Math.sin(angle));
+        if (stretch) offset.addScaledVector(outward, offset.dot(outward) * stretch);
+        const p = line[i].clone().addScaledVector(offset, radius);
+        positions.push(p.x, p.y, p.z);
+        const n = offset.normalize();
+        normals.push(n.x, n.y, n.z);
+      }
+    }
+    for (let i = 0; i < line.length - 1; i++) {
+      for (let k = 0; k < radialSegments; k++) {
+        const a = base + i * radialSegments + k;
+        const b = base + i * radialSegments + (k + 1) % radialSegments;
+        const c = a + radialSegments, d = b + radialSegments;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    // A flat cap on each end, facing out along the line.
+    for (const [at, facing, flip] of [[0, directions[0].clone().negate(), true], [line.length - 1, directions[directions.length - 1], false]] as const) {
+      const center = positions.length / 3;
+      positions.push(line[at].x, line[at].y, line[at].z);
+      normals.push(facing.x, facing.y, facing.z);
+      for (let k = 0; k < radialSegments; k++) {
+        const v = base + at * radialSegments + k;
+        positions.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+        normals.push(facing.x, facing.y, facing.z);
+      }
+      for (let k = 0; k < radialSegments; k++) {
+        const a = center + 1 + k, b = center + 1 + (k + 1) % radialSegments;
+        if (flip) indices.push(center, b, a);
+        else indices.push(center, a, b);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 /** A texture painted with the 2D canvas API (for markings, labels and silkscreen). */

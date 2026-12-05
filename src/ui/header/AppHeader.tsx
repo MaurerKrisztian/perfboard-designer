@@ -16,6 +16,8 @@ import {exportCustomParts, importCustomParts} from "../../features/project/custo
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
 import {DescriptionState} from "../../state/DescriptionState";
+import {ViewState} from "../../state/ViewState";
+import {toggleBoard3d} from "../../features/board-3d/board-3d";
 import {useEditor} from "../hooks/use-editor";
 
 // Picks a project file and opens it as a new project, named after the file.
@@ -88,12 +90,21 @@ export function AppHeader() {
         <button className="btn btn-quiet" title="Copy a link that opens a copy of this board" onClick={() => openDialog({kind: "share"})}>
           <Icon name="link"/><span className="btn-label">Share</span>
         </button>
-        <button id="open3dViewBtn" className="btn-accent" title="See the board in 3D" onClick={() => void open3dView()}>
-          <Icon name="cube"/><span className="btn-label">3D view</span>
-        </button>
+        <Board3dButton/>
         <AccountButton/>
       </div>
     </header>
+  );
+}
+
+// The board in 3D, edited there too, or back to the flat board: says where it takes you.
+function Board3dButton() {
+  const board3d = useEditor(() => ViewState.board3d);
+  return (
+    <button id="open3dViewBtn" className="btn-accent" aria-pressed={board3d}
+      title={board3d ? "Back to the flat board (3)" : "See the board in 3D, and edit it there too (3)"} onClick={toggleBoard3d}>
+      <Icon name={board3d ? "board" : "cube"}/><span className="btn-label">{board3d ? "Flat view" : "3D view"}</span>
+    </button>
   );
 }
 
@@ -110,12 +121,18 @@ function DescriptionButton() {
   );
 }
 
+function Board3dMenuItem() {
+  const board3d = useEditor(() => ViewState.board3d);
+  return <MenuCheckbox id="toggleBoard3dBtn" checked={board3d} onClick={toggleBoard3d}>3D Board</MenuCheckbox>;
+}
+
 function ViewMenu({control}: {control: MenuControl}) {
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
   return (
     <Menu label="View" control={control} className="menu view-menu">
       <MenuItem id="toggleFullscreenBtn" onClick={toggleFocusMode}>{focusMode ? "Exit Fullscreen" : "Fullscreen"}</MenuItem>
-      <MenuItem onClick={() => void open3dView()}>3D View</MenuItem>
+      <Board3dMenuItem/>
+      <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
       <MenuDivider/>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Tools Sidebar</MenuCheckbox>
       <MenuCheckbox id="toggleShortcutsBtn" checked={sidebars.nets} onClick={() => toggleSidebar("nets")}>Nets &amp; Shortcuts</MenuCheckbox>

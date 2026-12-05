@@ -8,10 +8,20 @@ const MM_TO_M = 0.001;
 
 export async function exportGlb(board: Object3D): Promise<Blob> {
   const {GLTFExporter} = await import("three/examples/jsm/exporters/GLTFExporter.js");
-  const model = withPlainMeshes(board.clone());
+  const model = withPlainMeshes(withoutMarks(board.clone()));
   model.scale.multiplyScalar(MM_TO_M);
   const glb = await new GLTFExporter().parseAsync(model, {binary: true});
   return new Blob([glb as ArrayBuffer], {type: "model/gltf-binary"});
+}
+
+// `root` without what the editor marks on the board (board-marks.ts): selection glows and the like.
+function withoutMarks(root: Object3D): Object3D {
+  const marks: Object3D[] = [];
+  root.traverse(child => {
+    if (child.userData.mark) marks.push(child);
+  });
+  for (const mark of marks) mark.removeFromParent();
+  return root;
 }
 
 // `root` with each instanced mesh (the board's holes and pads) swapped for plain meshes, one per
