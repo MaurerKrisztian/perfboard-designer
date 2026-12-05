@@ -45,7 +45,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/learn/how-to-solder/",
           "image": "https://perfboarddesigner.com/images/learn/og/how-to-solder.jpg",
           "datePublished": "2026-11-09",
-          "dateModified": "2026-11-09",
+          "dateModified": "2026-12-05",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "how to solder, through-hole soldering, good solder joint, cold solder joint, solder bridge, desoldering, soldering for beginners",
@@ -163,7 +163,7 @@
         <p class="eyebrow">Part 6 of 7 · Soldering</p>
         <h1>How to solder through-hole parts, and fix bad joints</h1>
         <p class="lead">Soldering looks like magic until you see the trick: heat the metal, not the solder, and let the solder flow to the heat. Here&#x27;s the technique, what a good joint looks like, and how to rescue the bad ones.</p>
-        <p class="guide-meta byline">By <a href="https://github.com/MaurerKrisztian" rel="author">Krisztian Maurer</a>, maker of Perfboard Designer · Updated <time datetime="2026-11-09">November 9, 2026</time></p>
+        <p class="guide-meta byline">By <a href="https://github.com/MaurerKrisztian" rel="author">Krisztian Maurer</a>, maker of Perfboard Designer · Updated <time datetime="2026-12-05">December 5, 2026</time></p>
         <p class="guide-meta">About 11 minutes to read · Written for beginners · New words? See the <a href="../glossary/">glossary</a></p>
       </div>
     </div>
@@ -352,17 +352,34 @@
         <section id="order">
           <h2>Which parts first</h2>
           <p>
-            Solder the lowest parts first and work up to the tallest. When you turn the board over to
-            solder, it then rests on the parts you're soldering and holds them flat against the board.
+            Solder the parts first, the lowest first, and work up to the tallest. When you turn the board
+            over to solder, it then rests on the parts you're soldering and holds them flat against the
+            board. The wires go in once every part is in.
           </p>
           <ol>
-            <li>Wire links and jumpers that lie flat</li>
             <li>Resistors and diodes</li>
             <li>IC sockets and pin headers</li>
             <li>Small ceramic and film capacitors, transistors</li>
             <li>Electrolytic capacitors, regulators, trimmers</li>
             <li>Connectors, switches, and anything tall or heavy</li>
+            <li>Wire links, then the wiring on the copper side (solder bridges, bare wire, links underneath), soldered onto the parts' joints</li>
           </ol>
+          <p>
+            Two kinds of link can't wait. A link that shares a hole with a part's lead goes in with that
+            part: push both through the hole, then solder them as one joint, as a hole already full of
+            solder won't take a second lead. And a link that runs under a part, between a chip's two rows
+            of pins say, has to lie flat on the board before that part goes in over it.
+          </p>
+          <p>
+            Some guides, stripboard ones especially, put the flat links in first of all, since they're the
+            lowest thing on the board. That works too. Put in last, a link stays put when you turn the
+            board over if you bend its ends out underneath.
+          </p>
+          <p>
+            Perfboard Designer's <a href="../../guide/#build-mode">build mode</a> lays out any board in
+            this order and shows it a step at a time, each step's parts marked on the board, to tick off
+            as you go.
+          </p>
           <div class="tip">
             <p>
               <strong>Tip:</strong> solder just one lead of a part first, check that it sits flat and
@@ -380,9 +397,8 @@
             your eyes expect it.
           </p>
           <ol>
-            <li><strong>The red jumper,</strong> flat on the component side.</li>
             <li><strong>R1, R2, R3 and D2,</strong> lying flat, with D2's band away from the terminal.</li>
-            <li><strong>The 8-pin socket,</strong> notch at the top, tacked by two opposite corners first. Then the yellow link on the copper side, tacked to the joints of pins 2 and 6.</li>
+            <li><strong>The 8-pin socket,</strong> notch at the top, tacked by two opposite corners first, <strong>with the red jumper</strong> flat on the component side: its end goes through pin 4's hole beside the socket's pin, so the two are soldered as one joint. Then the yellow link on the copper side, tacked to the joints of pins 2 and 6.</li>
             <li><strong>C2 and C4,</strong> the small ceramic capacitors.</li>
             <li><strong>The LED D1 and the electrolytics C1 and C3,</strong> with the LED's flat side and the stripes toward ground.</li>
             <li><strong>The terminal J1,</strong> the tallest part.</li>
