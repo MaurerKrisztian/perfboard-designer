@@ -775,7 +775,7 @@
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The 3D view</span></div>
             <video src="../tour/view3d.mp4" poster="../tour/view3d.webp" width="960" height="600"
                    controls muted loop playsinline preload="none" aria-label="The 3D view"></video>
-            <figcaption>3D view shows the board as it will look; drag to turn it round, or pick Bottom for its copper side.</figcaption>
+            <figcaption>3D view shows the board as it will look, and names a part's pins; drag to turn it round, or pick Bottom for its copper side.</figcaption>
           </figure>
           <h3>Edit in 3D</h3>
           <ul>
@@ -784,6 +784,7 @@
             <li><strong>Drag from a pin</strong> (a lead, or a header pin) to draw a wire from it, as you would from a hole. With the wire tool, clicking a part's body connects to its nearest pin.</li>
             <li><strong>Turn the board over to work on its solder side</strong>: seen from below (<strong>Bottom</strong>, or turn it round), a wire you draw goes on the solder side, and the status says so. A solder path shows where it'll go as you draw it, from above or below. From below you can't pick up parts, as you can't see them there: a click selects the wire, solder or hole you see.</li>
             <li>The part under the pointer lights up, so you can see what a click would select (or, with Erase, remove), and the hole a click would hit gets a ring, even when it's under a part.</li>
+            <li><strong>See which pin is which</strong>: rest the pointer on a part, or on one of its pins, and after a moment each pin's name shows beside it (a chip's with its number), the one under the pointer highlighted, and the part's name above them. Select the part to keep them showing. From below, rest the pointer on a solder joint: the part it belongs to is named, with all its pins, so you can wire the solder side knowing which joint is which. Passing over parts shows nothing, and where there isn't room for every name, the rest show as you zoom in.</li>
           </ul>
           <h3>Move around</h3>
           <ul>
