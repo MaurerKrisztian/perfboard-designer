@@ -84,7 +84,7 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 | `selection()` | `{kind: "pad", at}`, `{kind: "wire", from, to}`, `{kind: "part", ref}`, `{kind: "many", parts: [refs], wires: [{from, to}]}` (several parts and wires) or `null`. |
 | `addingToSelection()` | Whether Select more is on, so clicks and taps add to the selection. |
 | `hover()` | The hole under the pointer (`at`) and the readout along the board's foot (`text`). |
-| `tool()` | `"select"`, `"wire"`, `"solder"`, `"eraser"`, `"note"`, `"cut"`, `"required-net"` (picking a required net's pins), or the kind of part being placed. |
+| `tool()` | `"select"`, `"wire"`, `"solder"`, `"eraser"`, `"note"`, `"cut"`, `"required-net"` (picking a required net's pins), `"lead-length"` (Change Length moving a two-lead part's end), or the kind of part being placed. |
 | `view()` | `zoom`, `fit`, `solderSide`, `labels`, `style` (`"realistic"`, or `"circuit"` for the circuit view), `board3d` (the 3D board shows) and, on it, `camera` (`"angled"`, `"top"`, `"front"` or `"bottom"` while it's at a preset view). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
 | `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole (on the 3D board, the hole on its face toward the camera). |

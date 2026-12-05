@@ -280,7 +280,7 @@ galleries: [connectors](examples/new-components-connectors.json),
 | Download the board as an image | `P` |
 | Zoom in / out / fit the board | `+` / `-` / `0`, or the mouse wheel (20% to 300%, around the cursor) |
 | Pan | Drag between the holes, `Space` + drag, or middle-mouse drag |
-| Rotate, turn round, recolor, add a note, set a value or delete | Right-click |
+| Rotate, turn round, change a part's length, recolor, add a note, set a value or delete | Right-click |
 
 On macOS, use `Cmd` in place of `Ctrl`. The editor's right sidebar lists them all too.
 

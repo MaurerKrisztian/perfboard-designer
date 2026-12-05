@@ -1,7 +1,7 @@
 import {SelectionState} from "../../state/SelectionState";
 import {Icon} from "../components/Icon";
 import {shallowEqual, useEditor} from "../hooks/use-editor";
-import {ACTIONS, availableActions, deselect, runSelectionAction, selectionLabel} from "./selection-actions";
+import {ACTIONS, availableActions, deselect, MENU_ONLY, runSelectionAction, selectionLabel} from "./selection-actions";
 
 // What can be done to the selected part, wire or pad (or to several parts and wires), as a bar
 // floating over the board's bottom edge: the same actions as the context menu. It stays up while
@@ -10,7 +10,7 @@ export function SelectionBar() {
   const shown = useEditor(() => SelectionState.current !== undefined || SelectionState.adding);
   const adding = useEditor(() => SelectionState.adding);
   const label = useEditor(selectionLabel);
-  const actions = useEditor(availableActions, shallowEqual);
+  const actions = useEditor(() => availableActions().filter(action => !MENU_ONLY.includes(action)), shallowEqual);
   return (
     <div id="selectionBar" className="selection-bar" role="toolbar" aria-label="Selected item" hidden={!shown}>
       <span className="selection-bar-label">{label}</span>
