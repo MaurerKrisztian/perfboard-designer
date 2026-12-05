@@ -116,9 +116,14 @@ share them or choose to sign in.
 - 📝 **Description and a page to read**: describe the board in a little Markdown, where part names
   such as `U1.8` link to the part on the board. A share link can open a read-only page with the
   board (top, circuit view or solder side), your description, its parts and its nets.
+- 🔧 **Build mode**: build the board a step at a time, in the order to solder it: the parts
+  first, lowest first, then the wires, a test, and the chips into their sockets. Each step's parts
+  appear marked on the board, with which way round they go, and you tick them off as you solder
+  them. Point at a line and its part stands out on the board. Set the board's own order, with steps
+  and notes, if you like. The shared board's page walks through the same steps.
 - 🖨️ **Export for the bench**: PNG and SVG images, a component list and shopping list (CSV or
   print), and a project PDF with both sides of the board, the circuit view, the nets and checks,
-  and true-size pages to lay your parts on.
+  the build steps, and true-size pages to lay your parts on.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
   share one by a live link that always shows its latest version. You never need one.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the
@@ -254,8 +259,9 @@ galleries: [connectors](examples/new-components-connectors.json),
    view to see every net in its own color, and open **3D view** to see how everything fits.
 4. **Save it and build it**: use **File → Save Project to File** to keep the design, press `B` for
    the solder side as you'll hold it at the iron, and use **File → Export PDF** for a project sheet:
-   the board from both sides, the components and a shopping list, the nets and checks, and
-   true-size pages to lay your parts on at the workbench.
+   the board from both sides, the components and a shopping list, the nets and checks, the build
+   steps, and true-size pages to lay your parts on at the workbench. At the bench, press `G` for
+   **Build mode**, which shows the board a step at a time and ticks parts off as you solder them.
 
 ## Keyboard shortcuts and mouse controls
 
@@ -276,6 +282,7 @@ galleries: [connectors](examples/new-components-connectors.json),
 | Change the selected wire's color | `C` |
 | Add / remove / move the selected hole's note | `D` / `Shift` + `D` / `M` |
 | Circuit view / solder side | `V` / `B` |
+| Build mode / previous or next step | `G` / `←` `→` |
 | Focus on the board | `F` |
 | Download the board as an image | `P` |
 | Zoom in / out / fit the board | `+` / `-` / `0`, or the mouse wheel (20% to 300%, around the cursor) |
@@ -360,8 +367,9 @@ Canvas API. Vite bundles it, and three.js powers the 3D view (it's lazy-loaded, 
 
 Projects are saved as plain, readable JSON: the board type and size, strip cuts, wires and solder
 paths (with any corners they bend at), every part with its reference designator and any pin names
-you gave it, the description and the optional required connections, all as `[column, row]` grid
-positions rather than pixels. The format is at version 11, but each file says the oldest version
+you gave it, the description, the optional required connections and the board's own build order
+if you set one, all as `[column, row]` grid positions rather than pixels. The format is at version
+12, but each file says the oldest version
 that holds it, so a simple board still opens in older editors, and files from older versions still
 open. The format is documented field by field
 in [`src/project-file/project-file.ts`](src/project-file/project-file.ts), and the
@@ -386,6 +394,8 @@ What the assistant can do with it:
 - Hand you a share link (and a short link if you ask) that opens the board in the editor, and once
   it has written the board's description, a page about the board to read.
 - Show you a picture of the board right in the chat, in Claude and ChatGPT.
+- List the steps to build the board in, or set an order of its own (a section built and tested
+  before the next, say).
 - Read a board link you share with it, change the board and give you a new link.
 
 **Use the hosted server:** add this address to your assistant as a remote MCP server (connector),
