@@ -953,17 +953,30 @@ button.preset-btn:hover {
   pointer-events: none;
 }
 
-.board3d-label {
+/* Parts' and pins' names over the 3D board (src/viewer-3d/board-labels.ts), placed by transform,
+   faded in and out: shown while they have is-shown. */
+.board3d-label,
+.board3d-pin {
   position: absolute;
   top: 0;
   left: 0;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+
+.board3d-label.is-shown,
+.board3d-pin.is-shown {
+  opacity: 1;
+}
+
+.board3d-label {
   padding: 1px 6px;
   border-radius: 4px;
   background-color: rgba(11, 20, 17, 0.82);
   color: var(--silk);
   font-size: 0.72rem;
   font-weight: 600;
-  white-space: nowrap;
   box-shadow: 0 0 0 1px rgba(237, 242, 236, 0.08);
 }
 
@@ -971,6 +984,42 @@ button.preset-btn:hover {
   z-index: 1;
   background-color: var(--silk);
   color: var(--ink-0);
+}
+
+/* A pin's name by its pin: a chip's pin number (dimmer) nearest the pin. */
+.board3d-pin {
+  z-index: 2;
+  display: flex;
+  gap: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background-color: rgba(11, 20, 17, 0.86);
+  color: var(--silk);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1px rgba(237, 242, 236, 0.1);
+}
+
+.board3d-pin.is-left {
+  flex-direction: row-reverse;
+}
+
+.board3d-pin-number {
+  color: var(--silk-dim);
+  font-weight: 500;
+}
+
+.board3d-pin.is-strong {
+  z-index: 3;
+  background-color: var(--silk);
+  color: var(--ink-0);
+}
+
+.board3d-pin.is-strong .board3d-pin-number {
+  color: inherit;
+  opacity: 0.6;
 }
 
 .board3d-loading {

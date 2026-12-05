@@ -129,8 +129,11 @@ board's foot), `.rail-btn.is-active` (the tool rail's active tool),
 the view picker's `#layoutViewBtn`, `#circuitViewBtn`, `#solderViewBtn` and `#board3dBtn` (`role="radio"`, the one
 showing `aria-checked="true"`; clicked again, it goes back to Layout), `#open3dViewBtn` (3D, or back to Layout from
 it), the Nets panel's `#ratsnestSwitch` (in Required connections, once there are any), the 3D board's
-`.board3d-host canvas` and its camera dock (`.board3d-dock [data-view=angled|top|front|bottom]`), and
-the full-window viewer's `.viewer3d-canvas-host canvas` (View › 3D Viewer).
+`.board3d-host canvas` and its camera dock (`.board3d-dock [data-view=angled|top|front|bottom]`), the
+names over it, `.board3d-label` (parts') and `.board3d-pin` (pins', `data-pin="U1.6"`, the one under
+the pointer `.is-strong`), each showing while it has `.is-shown` (one that's only under the pointer
+once the pointer has rested on its part 350 ms), and the full-window viewer's
+`.viewer3d-canvas-host canvas` (View › 3D Viewer).
 
 **The 3D board** takes the same clicks, drags and taps as the flat one, aimed at what's seen under
 the pointer: aim at holes and parts with `holeToScreen` and `partToScreen`, and read the results
@@ -163,7 +166,8 @@ https://projects.perfboarddesigner.com/mcp; a local one is `cd mcp && npm run bu
 - The 3D board and viewer need WebGL. Headless Chrome has it with `--use-angle=swiftshader
   --enable-unsafe-swiftshader` (slow), or on a machine with a GPU `--use-angle=gl --enable-gpu
   --ignore-gpu-blocklist` (on Linux with an NVIDIA card, with `__NV_PRIME_RENDER_OFFLOAD=1
-  __GLX_VENDOR_LIBRARY_NAME=nvidia`); the browser pane in the Claude desktop app has none.
+  __GLX_VENDOR_LIBRARY_NAME=nvidia`). The browser pane in the Claude desktop app may have it, depending
+  on the machine: check with `!!document.createElement("canvas").getContext("webgl2")`.
 - After a deploy, a browser may still hold the old `app/index.html` for a few minutes, pointing at
   scripts the deploy removed. The page then says it couldn't load the editor: reload before judging
   a deploy.

@@ -1263,7 +1263,22 @@ selection, selection bar, menus, Nets panel, undo and shortcuts are all the flat
   the lit net); holes get rings drawn through everything; a part about to be placed stands where it
   would go, see-through (each look built once and moved from hole to hole); the wire being drawn
   runs along its route; the ratsnest is dashed arcs over the board; the hole names run round the
-  board's edge; part labels are HTML over the canvas.
+  board's edge.
+- **Names** (`board-labels.ts`, HTML over the canvas, so they're sharp at any zoom or angle and
+  never hidden behind a part): part labels (the Labels switch, the part under the pointer), and pin
+  names, since the flat board's printed ones can't be read on a 3D board turned at an angle, and
+  aren't there at all from below. `pinFocus3d()` in `board-3d-marks.ts` says whose pins: the part the
+  pointer rests on (its body or a pin seen there; from below, the part with a pin in the joint under
+  it) and the selected one; `pinLabels3d()` gives each pin's text as the flat board prints it (a
+  chip's number and name, a part's pin name or number, a pin block's named pins, a polarized lead's
+  K or +). Each tag sits by its pin on the face toward the camera, hung off it away from the part's
+  body (a row of pins' tags to one side of the row, which side worked out from the model's box), its
+  near edge just past the pad. Tags that would overlap are left out by priority (the pin under the
+  pointer's never, then the selected part's, then the part under the pointer's); a row's tag first
+  tries the other side of its pin. A part's name goes above its tags, and other names in their way
+  are left out. What's only under the pointer fades in once the pointer has rested on it
+  (`WAIT_MS`) and lingers a moment after (`LINGER_MS`), so passing over parts, or the gaps between a
+  chip's legs, doesn't flash names on and off.
 
 ### The read-only viewer
 

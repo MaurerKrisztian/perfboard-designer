@@ -4,6 +4,7 @@ import {gridToPx} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import {BoardModel, ModelItem} from "./board-model";
 import {BoardMarks, BoardMarksLayer} from "./board-marks";
+import {BoardLabel, BoardLabelsLayer, PinLabel} from "./board-labels";
 import {BoardStage} from "./board-stage";
 import {CameraRig, CameraView} from "./camera-rig";
 import {BOARD_BOTTOM_Y, PITCH} from "./scene-kit";
@@ -17,6 +18,7 @@ import {exportGlb} from "./export-model";
 // on demand, like the read-only viewer, so three.js stays out of the editor's main bundle.
 
 export type {BoardMarks} from "./board-marks";
+export type {BoardLabel, PinLabel} from "./board-labels";
 export type {CameraView} from "./camera-rig";
 
 /** What's under a point of the 3D board's view. */
@@ -30,14 +32,6 @@ export interface BoardPick {
   hit?: {item: ModelItem; at: {x: number; y: number}; height: number; pin: boolean};
 }
 
-/** A part's name to show over it (the Labels switch, or the part under the pointer), by its ref. */
-export interface BoardLabel {
-  ref: string;
-  text: string;
-  // Stands out: the part under the pointer.
-  strong?: boolean;
-}
-
 const MM_PER_PX = PITCH / 50;
 
 export class BoardEditor3d {
@@ -45,9 +39,8 @@ export class BoardEditor3d {
   private readonly rig = new CameraRig(this.stage.camera);
   private readonly model = new BoardModel();
   private readonly marks = new BoardMarksLayer(this.model);
-  private readonly labelLayer = document.createElement("div");
-  private labelElements = new Map<string, HTMLElement>();
-  private labels: BoardLabel[] = [];
+  // Parts' and pins' names, over the view.
+  private readonly names = new BoardLabelsLayer(this.model, () => this.stage.requestRender());
   private readonly raycaster = new Raycaster();
   private readonly resizeObserver: ResizeObserver;
   private host?: HTMLElement;
@@ -60,7 +53,6 @@ export class BoardEditor3d {
 
   constructor() {
     this.stage.scene.add(this.model.root, this.marks.root);
-    this.labelLayer.className = "board3d-labels";
     this.stage.onBeforeFrame(() => {
       const moving = this.rig.step();
       const view = this.rig.currentView();
@@ -87,7 +79,7 @@ export class BoardEditor3d {
   /** Puts the view on the page, in `host`, and starts drawing it. */
   mount(host: HTMLElement) {
     this.host = host;
-    host.append(this.canvas, this.labelLayer);
+    host.append(this.canvas, this.names.element);
     this.resizeObserver.observe(host);
     this.resize();
     this.stage.start();
@@ -98,7 +90,7 @@ export class BoardEditor3d {
     this.stage.stop();
     this.resizeObserver.disconnect();
     this.canvas.remove();
-    this.labelLayer.remove();
+    this.names.element.remove();
     this.host = undefined;
   }
 
@@ -129,8 +121,9 @@ export class BoardEditor3d {
     return Math.hypot(this.model.frame.width, this.model.frame.depth) / 2 + 12;
   }
 
-  /** Shows `project` with the editor's `marks` over it, and `labels` over its parts. */
-  show(project: ProjectFile, marks: BoardMarks, labels: BoardLabel[] = []) {
+  /** Shows `project` with the editor's `marks` over it, `labels` over its parts and `pins`' names
+   *  by them. */
+  show(project: ProjectFile, marks: BoardMarks, labels: BoardLabel[] = [], pins: PinLabel[] = []) {
     const changed = this.model.update(project);
     const sizeKey = `${project.board.cols}x${project.board.rows}`;
     if (sizeKey !== this.sizeKey) {
@@ -149,7 +142,7 @@ export class BoardEditor3d {
     }
     if (changed) this.stage.boardChanged();
     this.marks.update(marks, this.fromBelow);
-    this.labels = labels;
+    this.names.update(project, labels, pins);
     this.stage.requestRender();
   }
 
@@ -309,42 +302,11 @@ export class BoardEditor3d {
     this.faceListeners.push(listener);
   }
 
-  // --- Part labels ---
+  // --- Names over the parts and pins ---
 
   private placeLabels() {
-    const wanted = new Map(this.labels.map(label => [label.ref, label.text]));
-    for (const [ref, element] of this.labelElements) {
-      if (!wanted.has(ref)) {
-        element.remove();
-        this.labelElements.delete(ref);
-      }
-    }
-    if (!wanted.size) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const camera = this.stage.camera;
-    const box = new Box3();
-    for (const {ref, bounds} of this.model.partBoxes()) {
-      const text = wanted.get(ref);
-      if (text === undefined || bounds.isEmpty()) continue;
-      let element = this.labelElements.get(ref);
-      if (!element) {
-        element = document.createElement("span");
-        element.className = "board3d-label";
-        this.labelLayer.appendChild(element);
-        this.labelElements.set(ref, element);
-      }
-      if (element.textContent !== text) element.textContent = text;
-      element.classList.toggle("is-strong", !!this.labels.find(label => label.ref === ref)?.strong);
-      box.copy(bounds);
-      // Over the part's top, or under its pins seen from below.
-      const point = box.getCenter(new Vector3()).setY(this.fromBelow ? BOARD_BOTTOM_Y - 2 : box.max.y + 0.6);
-      const projected = point.project(camera);
-      const visible = projected.z < 1 && Math.abs(projected.x) < 1.1 && Math.abs(projected.y) < 1.1;
-      element.style.display = visible ? "" : "none";
-      if (visible) {
-        element.style.transform = `translate(${(projected.x + 1) / 2 * rect.width}px, ${(1 - projected.y) / 2 * rect.height}px) translate(-50%, -100%)`;
-      }
-    }
+    const {width, height} = this.canvas.getBoundingClientRect();
+    this.names.place(this.stage.camera, width, height, this.fromBelow);
   }
 
   // --- Pictures and models of it ---
@@ -352,11 +314,11 @@ export class BoardEditor3d {
   /** The board as it's seen now, without the editor's marks, as a PNG data URL. */
   screenshot(): string {
     this.marks.setVisible(false);
-    this.labelLayer.hidden = true;
+    this.names.element.hidden = true;
     this.stage.render();
     const url = this.canvas.toDataURL("image/png");
     this.marks.setVisible(true);
-    this.labelLayer.hidden = false;
+    this.names.element.hidden = false;
     this.stage.requestRender();
     return url;
   }
@@ -373,6 +335,7 @@ export class BoardEditor3d {
 
   dispose() {
     this.unmount();
+    this.names.dispose();
     this.marks.dispose();
     this.model.dispose();
     this.stage.dispose();

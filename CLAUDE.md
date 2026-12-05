@@ -686,8 +686,13 @@ the same editor, edited the same way: `src/features/board-3d/board-3d.ts` loads
 `board-editor-3d.ts` once and on every redraw (`onRedraw`, which hands listeners the snapshot; the
 flat board isn't drawn meanwhile) gives it the board and what to mark (`board-3d-marks.ts`:
 `editorView()`, the part under the pointer, the tool's `preview()`; drawn by `board-marks.ts` as
-glows, rings drawn through everything, see-through ghosts, the route, ratsnest arcs, hole names,
-HTML part labels); `board-3d-input.ts` gives the 3D canvas the flat board's own input code
+glows, rings drawn through everything, see-through ghosts, the route, ratsnest arcs, hole names)
+and the names over it, HTML over the view (`board-labels.ts`): part labels, and the pins' names
+(`pinFocus3d()`/`pinLabels3d()`: the pins of the part the pointer rests on, by its body or a pin,
+from below by a joint, and of the selected part, a tag each on the face toward the camera, hung off
+its pin away from the body, ones that would overlap left out, never the pin under the pointer's;
+what's only under the pointer fades in once it has rested a moment and lingers a moment after, so
+passing over parts shows nothing); `board-3d-input.ts` gives the 3D canvas the flat board's own input code
 (select.ts's `boardMouseDown`, board-touch.ts, hover.ts) with `Canvas.pointerMapper` aiming each
 event at what's seen (`BoardEditor3d.pick()`: a part's body to a point in its outline clear of its
 pins, a lead or header pin to its hole, a wire to its middle, else the board's face; a dragged part

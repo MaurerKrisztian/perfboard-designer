@@ -65,9 +65,10 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
         title: "See it in 3D",
         clip: "view3d",
         text: "Press 3D view at the top (or 3) to see the board as it will look, and keep working on it there: "
-          + "parts, wires and nets work just as on the flat board. Drag bare board to turn it round; Bottom shows its copper side.",
-        touch: "Tap the 3D button at the top to see the board as it will look, and keep working on it there. "
-          + "Drag to turn it round, and pick Bottom for its copper side.",
+          + "parts, wires and nets work just as on the flat board, and resting the pointer on a part names its pins. "
+          + "Drag bare board to turn it round; Bottom shows its copper side.",
+        touch: "Tap the 3D button at the top to see the board as it will look, and keep working on it there: "
+          + "tap a part to see its pins' names. Drag to turn it round, and pick Bottom for its copper side.",
       },
       {
         title: "Save and share",
