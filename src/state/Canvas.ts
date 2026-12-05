@@ -16,8 +16,16 @@ export class Canvas {
   // its edge (src/features/draw-canvas.ts). The board's top-left corner stays drawing point (0, 0).
   static margin = {left: 0, top: 0, right: 0, bottom: 0};
   // While the 3D board shows, where a pointer event lands on the board is worked out there
-  // (src/features/board-3d/board-3d-input.ts), and so is how big the board looks.
-  static pointerMapper?: {toDrawing(e: MouseEvent): {x: number, y: number}; drawingPerCssPx(): number};
+  // (src/features/board-3d/board-3d-input.ts), and so is how big the board looks, and which part
+  // is seen under the pointer: a part is found only where it's seen (findPartAt), never through the
+  // board from below, nor on the board beside it.
+  static pointerMapper?: {
+    toDrawing(e: MouseEvent): {x: number, y: number};
+    drawingPerCssPx(): number;
+    // The part seen under a pointer it mapped to (x, y): {ref}, or {} for none; undefined for a
+    // point no pointer was mapped to.
+    seenPartAt(x: number, y: number): {ref?: string} | undefined;
+  };
 
   // The whole canvas's size in drawing px: the board and its margin.
   static get drawingWidth(): number {

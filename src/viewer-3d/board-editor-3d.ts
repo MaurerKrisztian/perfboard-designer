@@ -55,6 +55,8 @@ export class BoardEditor3d {
   private fitWhenSized = true;
   private readonly viewListeners: (() => void)[] = [];
   private lastView: CameraView | undefined = "angled";
+  private readonly faceListeners: ((fromBelow: boolean) => void)[] = [];
+  private lastFromBelow = false;
 
   constructor() {
     this.stage.scene.add(this.model.root, this.marks.root);
@@ -65,6 +67,11 @@ export class BoardEditor3d {
       if (view !== this.lastView) {
         this.lastView = view;
         for (const listener of this.viewListeners) listener();
+      }
+      const fromBelow = this.fromBelow;
+      if (fromBelow !== this.lastFromBelow) {
+        this.lastFromBelow = fromBelow;
+        for (const listener of this.faceListeners) listener(fromBelow);
       }
       return moving;
     });
@@ -141,7 +148,7 @@ export class BoardEditor3d {
       }
     }
     if (changed) this.stage.boardChanged();
-    this.marks.update(marks);
+    this.marks.update(marks, this.fromBelow);
     this.labels = labels;
     this.stage.requestRender();
   }
@@ -182,7 +189,11 @@ export class BoardEditor3d {
     const onBoard = !!facePoint && Math.abs(facePoint.x) <= this.model.frame.width / 2 && Math.abs(facePoint.z) <= this.model.frame.depth / 2;
     const faceDistance = onBoard && facePoint ? facePoint.distanceTo(ray.origin) : Infinity;
     let best: {hit: Intersection; item: ModelItem} | undefined;
+    // From below, only the wires and solder under the board are seen to pick: the parts are on its
+    // other side, but for the tips of their leads.
+    const fromBelow = this.fromBelow;
     for (const target of this.model.pickTargets()) {
+      if (fromBelow && target.item.kind === "part") continue;
       if (!ray.intersectsBox(target.bounds)) continue;
       const hits = this.raycaster.intersectObject(target.object, true).filter(hit => !hit.object.userData.mark);
       const first = hits[0];
@@ -291,6 +302,11 @@ export class BoardEditor3d {
 
   onViewChange(listener: () => void) {
     this.viewListeners.push(listener);
+  }
+
+  /** Runs `listener` when the camera goes under the board, to its solder side, or back over it. */
+  onFaceChange(listener: (fromBelow: boolean) => void) {
+    this.faceListeners.push(listener);
   }
 
   // --- Part labels ---

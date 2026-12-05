@@ -37,6 +37,31 @@ export function circuitViewShowing(): boolean {
   return ViewState.boardStyle === "circuit" && !ViewState.solderSide && !ViewState.board3d;
 }
 
+// The board's views, one at a time: the layout (the board as it's laid out, the normal view), the
+// circuit view, the solder side and the 3D board. The board bar's picker shows which and picks one;
+// V, B and 3 turn their own on and off.
+export type BoardViewName = "layout" | "circuit" | "solder" | "3d";
+
+export function shownBoardView(): BoardViewName {
+  if (ViewState.board3d) return "3d";
+  if (ViewState.solderSide) return "solder";
+  return ViewState.boardStyle === "circuit" ? "circuit" : "layout";
+}
+
+export function showBoardView(view: BoardViewName) {
+  if (view === "3d") {
+    setBoard3d(true);
+    return;
+  }
+  if (view === "solder") {
+    setSolderSide(true);
+    return;
+  }
+  setBoard3d(false);
+  setSolderSide(false);
+  setBoardStyle(view === "circuit" ? "circuit" : "realistic");
+}
+
 // From the solder side or the 3D board, straight to the circuit view.
 export function toggleCircuitView() {
   const showing = circuitViewShowing();

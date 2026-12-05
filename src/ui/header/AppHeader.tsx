@@ -18,6 +18,7 @@ import {reportUsage} from "../../features/analytics";
 import {DescriptionState} from "../../state/DescriptionState";
 import {ViewState} from "../../state/ViewState";
 import {toggleBoard3d} from "../../features/board-3d/board-3d";
+import {showBoardView} from "../../features/board-style";
 import {useEditor} from "../hooks/use-editor";
 
 // Picks a project file and opens it as a new project, named after the file.
@@ -97,13 +98,16 @@ export function AppHeader() {
   );
 }
 
-// The board in 3D, edited there too, or back to the flat board: says where it takes you.
+// The board in 3D, edited there too, or back to the layout, the normal view: says where it takes
+// you. Tagged Beta while the 3D board is new, so people spot it.
 function Board3dButton() {
   const board3d = useEditor(() => ViewState.board3d);
   return (
-    <button id="open3dViewBtn" className="btn-accent" aria-pressed={board3d}
-      title={board3d ? "Back to the flat board (3)" : "See the board in 3D, and edit it there too (3)"} onClick={toggleBoard3d}>
-      <Icon name={board3d ? "board" : "cube"}/><span className="btn-label">{board3d ? "Flat view" : "3D view"}</span>
+    <button id="open3dViewBtn" className={cx("btn-accent", !board3d && "has-badge")} aria-pressed={board3d}
+      title={board3d ? "Back to the layout, the normal view" : "See the board in 3D, and edit it there too (3). New, in beta"}
+      onClick={() => showBoardView(board3d ? "layout" : "3d")}>
+      <Icon name={board3d ? "board" : "cube"}/><span className="btn-label">{board3d ? "Layout view" : "3D view"}</span>
+      {!board3d && <span className="corner-badge">Beta</span>}
     </button>
   );
 }

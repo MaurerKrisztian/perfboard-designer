@@ -10,7 +10,6 @@ import {ToolState} from "../state/ToolState";
 import {isDragging, updateDrag} from "./component-drag";
 import {ViewState} from "../state/ViewState";
 import {findPartAt} from "./placed-parts";
-import {PartState} from "../state/PartState";
 import {wireDragFrom, wireDragStartDot} from "./wire-drag";
 import {lineLegs} from "./line-path";
 import {isReshaping, reshapeTo, wireGripAt} from "./wire-reshape";
@@ -18,8 +17,9 @@ import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
 import {notifyEditorChanged} from "./editor-events";
 
+// Whether a placed part is under (x, y): one seen there, on the 3D board (findPartAt).
 export function isOverPlacedPart(x: number, y: number): boolean {
-  return PartState.parts.some(part => part.containsPoint(x, y));
+  return findPartAt(x, y) !== undefined;
 }
 
 // Select mode with nothing armed for placement: placed parts can be dragged, and a drag on bare

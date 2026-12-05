@@ -4,14 +4,13 @@ import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import {isSolderPath} from "../project-file/wire-path";
 import {BoardFrame, PITCH, SceneKit, SolderedHole} from "./scene-kit";
-import {
-  partLabels, viewerAdvancedPart, viewerBoard, viewerIc, viewerSolderPath, viewerStandardPart, viewerWires, ViewerWire,
-} from "./project-data";
-import {buildBoard, buildSolderJoints, buildSolderPath, buildWire, buildWires} from "./build-board";
+import {partLabels, viewerAdvancedPart, viewerBoard, viewerIc, viewerSolderPath, viewerStandardPart} from "./project-data";
+import {buildBoard, buildSolderJoints, buildSolderPath, buildWire} from "./build-board";
 import {buildIc} from "./build-ics";
 import {buildStandardPart} from "./build-standard-parts";
 import {buildAdvancedPart} from "./build-advanced-parts";
-import {chainWires, holeKey} from "./wire-paths";
+import {holeKey} from "./wire-paths";
+import {stackWires} from "./wire-stack";
 import {disposeObject} from "./dispose";
 
 // The board as a three.js scene, kept up to date with a project file piece by piece, so the 3D
@@ -24,13 +23,6 @@ import {disposeObject} from "./dispose";
 
 /** What a click on the 3D board can land on: a part (by ref) or a wire (by its index in the file). */
 export type ModelItem = {kind: "part"; ref: string} | {kind: "wire"; index: number};
-
-export interface BoardModelOptions {
-  // Join wires drawn before bent wires existed, two of one colour and width meeting in a hole, into
-  // one bent wire, as they were meant (the read-only viewer). The editor shows each wire as it is,
-  // so it can be picked on its own.
-  chainWires?: boolean;
-}
 
 interface PlacedPartModel {
   // How it looks, wherever it is.
@@ -124,13 +116,10 @@ export class BoardModel {
   private wires: WireModel[] = [];
   private readonly wiresGroup = new Group();
   private readonly solderPathsGroup = new Group();
-  private chained?: Object3D;
-  private chainedHoles: SolderedHole[] = [];
-  private chainedCount = 0;
   private jointsKey = "";
   private joints?: Object3D;
 
-  constructor(private readonly options: BoardModelOptions = {}) {
+  constructor() {
     this.root.name = "Perfboard";
     this.partsGroup.name = "Parts";
     this.wiresGroup.name = "Wires";
@@ -143,7 +132,7 @@ export class BoardModel {
   }
 
   get wireCount(): number {
-    return this.options.chainWires ? this.chainedCount : this.wires.filter(wire => !wire.key.startsWith("solder:")).length;
+    return this.wires.filter(wire => !wire.key.startsWith("solder:")).length;
   }
 
   /** The shared materials and shapes the board is built from, for building more like it (a
@@ -246,45 +235,26 @@ export class BoardModel {
   }
 
   private updateWires(project: ProjectFile): boolean {
-    // A wire arches over a hole holding a pin, so where the parts' pins are counts too.
+    // A wire rises over a hole holding a pin, so where the parts' pins are counts too.
     const pinHoles = this.parts.flatMap(model => this.partHoles(model).map(hole => holeKey(hole.px, hole.py))).sort();
     const wireKey = `${JSON.stringify(project.wires)}|${pinHoles.join(";")}`;
     if (wireKey === this.wireKey) return false;
     this.wireKey = wireKey;
-    const laidOut = viewerWires(project);
+    // Every jumper, laid over the ones before it (wire-stack.ts).
+    const stacked = stackWires(project, this.frame);
 
-    if (this.options.chainWires) {
-      if (this.chained) this.dispose3d(this.chained);
-      // A solder path's holes count as component holes: wires ending at one are joined there, not
-      // one straight wire passing through.
-      const componentHoles = new Set(pinHoles);
-      for (const wire of project.wires) {
-        if (isSolderPath(wire)) for (const hole of viewerSolderPath(wire).holes) componentHoles.add(holeKey(hole.x, hole.y));
-      }
-      const paths = chainWires(laidOut.filter((wire): wire is ViewerWire => !!wire), componentHoles);
-      const {built, holes} = this.kit.capture(() => {
-        const group = new Group();
-        group.add(buildWires(this.kit, paths));
-        for (const wire of project.wires) if (isSolderPath(wire)) group.add(buildSolderPath(this.kit, viewerSolderPath(wire)));
-        return group;
-      });
-      this.chained = built;
-      this.chainedHoles = holes;
-      this.chainedCount = paths.length;
-      this.wiresGroup.add(built);
-      return true;
-    }
-
+    const byIndex = new Map(stacked.map(wire => [wire.index, wire]));
     const pool = new Map<string, WireModel[]>();
     for (const wire of this.wires) pool.set(wire.key, [...(pool.get(wire.key) ?? []), wire]);
     const next: WireModel[] = [];
     project.wires.forEach((wire, index) => {
-      const jumper = laidOut[index];
-      const path = jumper ? chainWires([jumper], new Set())[0] : undefined;
+      const jumper = byIndex.get(index);
       const solder = isSolderPath(wire) ? viewerSolderPath(wire) : undefined;
-      const build: (() => Object3D) | undefined = solder ? () => buildSolderPath(this.kit, solder) : path ? () => buildWire(this.kit, path) : undefined;
+      const build: (() => Object3D) | undefined = solder ? () => buildSolderPath(this.kit, solder) : jumper ? () => buildWire(this.kit, jumper) : undefined;
       if (!build) return;
-      const key = solder ? `solder:${JSON.stringify(solder.points)}` : `jumper:${JSON.stringify(path)}`;
+      const key = solder ? `solder:${JSON.stringify(solder.points)}`
+        : `jumper:${jumper?.color}:${jumper?.radius}:${jumper?.joined.from}:${jumper?.joined.to}:`
+          + (jumper?.line.map(p => `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)}`).join(" ") ?? "");
       let model = pool.get(key)?.shift();
       if (!model) {
         const {built, holes} = this.kit.capture(build);
@@ -303,7 +273,7 @@ export class BoardModel {
   private updateJoints(): boolean {
     const holes = new Map<string, SolderedHole>();
     for (const model of this.parts) for (const hole of this.partHoles(model)) holes.set(holeKey(hole.px, hole.py), hole);
-    for (const hole of this.options.chainWires ? this.chainedHoles : this.wires.flatMap(wire => wire.holes)) {
+    for (const hole of this.wires.flatMap(wire => wire.holes)) {
       holes.set(holeKey(hole.px, hole.py), hole);
     }
     const jointsKey = Array.from(holes.keys()).sort().join(";");
@@ -357,11 +327,10 @@ export class BoardModel {
   private clear() {
     for (const model of this.parts) this.dispose3d(model.holder);
     for (const wire of this.wires) this.dispose3d(wire.object);
-    for (const object of [this.boardGroup, this.chained, this.joints]) if (object) this.dispose3d(object);
+    for (const object of [this.boardGroup, this.joints]) if (object) this.dispose3d(object);
     this.parts = [];
     this.wires = [];
-    this.boardGroup = this.chained = this.joints = undefined;
-    this.chainedHoles = [];
+    this.boardGroup = this.joints = undefined;
     this.boardKey = this.wireKey = this.jointsKey = "";
     this.kit.dispose();
   }

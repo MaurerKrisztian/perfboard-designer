@@ -126,7 +126,9 @@ or what the tool does), `.status-hints` (its hints, along the board's foot; on a
 status), `#currentProjectBtn` (project name), `#netsCount`, `#dotDescription` (the readout along the
 board's foot), `.rail-btn.is-active` (the tool rail's active tool),
 `#contextMenu`, `#selectionBar .selection-bar-label`, `#zoomLevelText`, `#mobileNav .active-mode`,
-`#open3dViewBtn` and `#board3dBtn` (both turn the 3D board on and off), the 3D board's
+the view picker's `#layoutViewBtn`, `#circuitViewBtn`, `#solderViewBtn` and `#board3dBtn` (`role="radio"`, the one
+showing `aria-checked="true"`; clicked again, it goes back to Layout), `#open3dViewBtn` (3D, or back to Layout from
+it), the Nets panel's `#ratsnestSwitch` (in Required connections, once there are any), the 3D board's
 `.board3d-host canvas` and its camera dock (`.board3d-dock [data-view=angled|top|front|bottom]`), and
 the full-window viewer's `.viewer3d-canvas-host canvas` (View › 3D Viewer).
 

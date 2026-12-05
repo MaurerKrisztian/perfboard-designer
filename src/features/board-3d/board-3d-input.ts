@@ -17,7 +17,7 @@ import {isDragging} from "../component-drag";
 import {wireDragFrom} from "../wire-drag";
 import {isReshaping} from "../wire-reshape";
 import {isBoxSelecting} from "../box-select";
-import {findPartAt} from "../placed-parts";
+import {topPartAt} from "../placed-parts";
 import {lineLegs} from "../line-path";
 import {notifyEditorChanged} from "../editor-events";
 import {requestRedraw} from "../redraw-request";
@@ -119,7 +119,7 @@ function nearest(points: Point[], to: Point): Point | undefined {
 function bodyPoint(part: Part, near: Point): Point {
   const pins = part.getPinPositions();
   const clearOfPins = (p: Point) => pins.every(pin => Math.hypot(pin.x - p.x, pin.y - p.y) > GridConfig.dotSelectionRadius + 1);
-  const isThisPart = (p: Point) => part.containsPoint(p.x, p.y) && findPartAt(p.x, p.y) === part;
+  const isThisPart = (p: Point) => part.containsPoint(p.x, p.y) && topPartAt(p.x, p.y) === part;
   if (clearOfPins(near) && isThisPart(near)) return near;
   const holes = [...pins, ...part.getOccupiedPositions()];
   if (!holes.length) return near;
@@ -134,7 +134,7 @@ function bodyPoint(part: Part, near: Point): Point {
     }
   }
   candidates.sort((a, b) => Number(b.clear) - Number(a.clear) || a.distance - b.distance);
-  return candidates.find(candidate => findPartAt(candidate.point.x, candidate.point.y) === part)?.point ?? near;
+  return candidates.find(candidate => topPartAt(candidate.point.x, candidate.point.y) === part)?.point ?? near;
 }
 
 // The point of `line` nearest `near`, along its middle, kept off the holes it passes over.
@@ -185,6 +185,24 @@ function aimAt(pick: BoardPick): Point {
   return hit?.at ?? pick.board ?? FAR;
 }
 
+// The part seen under the pointer at each point it was mapped to (the last few), so the flat
+// board's hit tests find a part only where it's seen (findPartAt asks seenPartAt): none from below
+// the board, whose parts are on its other side, none on the board beside a part.
+const seenAt = new Map<string, string | undefined>();
+const SEEN_KEPT = 64;
+
+function rememberSeen(point: Point, ref: string | undefined) {
+  const key = `${point.x},${point.y}`;
+  seenAt.delete(key);
+  seenAt.set(key, ref);
+  if (seenAt.size > SEEN_KEPT) seenAt.delete(seenAt.keys().next().value as string);
+}
+
+function seenPartAt(x: number, y: number): {ref?: string} | undefined {
+  const key = `${x},${y}`;
+  return seenAt.has(key) ? {ref: seenAt.get(key)} : undefined;
+}
+
 // Canvas.toDrawingCoordinates, while the 3D board shows.
 function toDrawing(e: MouseEvent): Point {
   const view = editor;
@@ -206,6 +224,7 @@ function toDrawing(e: MouseEvent): Point {
   const pick = view.pick(e.clientX, e.clientY);
   lastPick = pick;
   const point = aimAt(pick);
+  rememberSeen(point, pick.hit?.item.kind === "part" ? pick.hit.item.ref : undefined);
   if (e.type === "pointerdown") {
     const height = pick.hit?.height;
     const plane = view.boardPointAt(e.clientX, e.clientY, height);
@@ -396,7 +415,7 @@ function listenOnWindow<K extends keyof WindowEventMap>(type: K, listener: (e: W
 export function attachBoard3dInput(view: BoardEditor3d): () => void {
   editor = view;
   const canvas = view.canvas;
-  Canvas.pointerMapper = {toDrawing, drawingPerCssPx: () => view.drawingPerCssPx()};
+  Canvas.pointerMapper = {toDrawing, drawingPerCssPx: () => view.drawingPerCssPx(), seenPartAt};
   setBoardNavigation(navigation3d);
   const detachers = [
     listen(canvas, "pointerdown", onPointerDown),
@@ -423,5 +442,6 @@ export function attachBoard3dInput(view: BoardEditor3d): () => void {
     editor = undefined;
     lastPick = undefined;
     press = undefined;
+    seenAt.clear();
   };
 }

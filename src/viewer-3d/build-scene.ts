@@ -13,11 +13,11 @@ export interface BuiltBoard {
 }
 
 /** Builds the whole board - perf- or stripboard, wires, every placed part and the solder joints
- *  under it - from a project file, as the read-only viewer shows it (board-model.ts, with wires
- *  that meet at a plain bend joined into one). Each part's group is named after it ("R1 Resistor
- *  10kΩ"), and the rest after what it is, for an exported model's outliner. */
+ *  under it - from a project file, as the read-only viewer shows it (board-model.ts). Each part's
+ *  group is named after it ("R1 Resistor 10kΩ"), and the rest after what it is, for an exported
+ *  model's outliner. */
 export function buildBoardScene(project: ProjectFile): BuiltBoard {
-  const model = new BoardModel({chainWires: true});
+  const model = new BoardModel();
   model.update(project);
   return {
     root: model.root, frame: model.frame, partCount: model.partCount, wireCount: model.wireCount,

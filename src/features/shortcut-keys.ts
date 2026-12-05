@@ -16,10 +16,16 @@ export interface IShortcut {
   when?: () => boolean;
 }
 
+// Inputs that take no typing: a focused one (the Nets panel's ratsnest switch) leaves the keys to
+// the shortcuts.
+const UNTYPED_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
+
 // Typing in a field never runs a shortcut.
 export function isTextEntry(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+  if (!el) return false;
+  if (el.tagName === 'INPUT') return !UNTYPED_INPUTS.has((el as HTMLInputElement).type);
+  return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 
 function isMac(): boolean {

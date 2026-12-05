@@ -4,12 +4,9 @@ import {rotateSelectedPart} from "../../features/rotate-part";
 import {cancelPlacement} from "../../features/select";
 import {canRedo, canUndo, redo, undo} from "../../features/project/undo-redo";
 import {fitBoard, zoomIn, zoomOut} from "../../features/zoom";
-import {toggleBoard3d} from "../../features/board-3d/board-3d";
 import {primaryModifierLabel} from "../../features/shortcut-keys";
-import {toggleSolderSide} from "../../features/solder-view";
-import {circuitViewShowing, toggleCircuitView} from "../../features/board-style";
+import {BoardViewName, showBoardView, shownBoardView} from "../../features/board-style";
 import {togglePartLabels} from "../../features/part-labels";
-import {toggleRatsnest} from "../../features/ratsnest-view";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
@@ -18,19 +15,27 @@ import {cx} from "../lib/class-names";
 import {layoutStore, toggleFocusMode} from "../layout/layout-store";
 import {StatusBadge} from "./StatusBadge";
 
+// The board's views, as the picker lists them: the layout first, the normal view to come back to.
+const VIEWS: {view: BoardViewName; id: string; icon: IconName; label: string; title: string; badge?: string}[] = [
+  {view: "layout", id: "layoutViewBtn", icon: "board", label: "Layout", title: "Layout: the board as you lay it out, the normal view"},
+  {view: "circuit", id: "circuitViewBtn", icon: "nets", label: "Circuit view", title: "Circuit view: every net in its own colour, to check what's connected (V)"},
+  {view: "solder", id: "solderViewBtn", icon: "solder", label: "Solder side", title: "Solder side: the board from below, with every joint to solder (B)"},
+  {view: "3d", id: "board3dBtn", icon: "cube", label: "3D", badge: "Beta", title: "3D: see the board as it will look, and edit it there too (3). New, in beta"},
+];
+
 // The board's toolbar: the status (with cancel, and rotate for parts that turn, while a part or
-// wire is being placed), then undo and redo, zoom, and the view switches. A phone shows the
-// status's hints here too; wider screens show them along the stage's foot.
+// wire is being placed), then undo and redo, zoom, the view picker (the layout, the circuit view,
+// the solder side or 3D) and the labels and focus switches. A phone shows the status's hints here
+// too; wider screens show them along the stage's foot.
 export function BoardToolbar() {
   const tool = useEditor(() => ToolState.active.kind);
   const placing = useEditor(() => isPlacementTool(ToolState.active));
   const solderSide = useEditor(() => ViewState.solderSide);
   const board3d = useEditor(() => ViewState.board3d);
-  const circuitView = useEditor(circuitViewShowing);
+  const shownView = useEditor(shownBoardView);
   const zoom = useEditor(() => Math.round(ViewState.zoom * 100));
   const fitMode = useEditor(() => ViewState.fitMode);
   const labels = useEditor(() => ViewState.showPartLabels);
-  const ratsnest = useEditor(() => ViewState.showRatsnest);
   const undoable = useEditor(canUndo);
   const redoable = useEditor(canRedo);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
@@ -59,16 +64,15 @@ export function BoardToolbar() {
           <BarButton id="zoomFitBtn" icon="fit" title="Fit the whole board on screen (0)" label={fitMode && !board3d ? "100%" : "Fit"}
             on={fitMode && !board3d} onClick={() => fitBoard()}/>
         </div>
+        <div className="bar-group view-picker" role="radiogroup" aria-label="View">
+          {VIEWS.map(({view, id, icon, label, title, badge}) => (
+            <BarButton key={view} id={id} icon={icon} title={title} label={label} badge={badge} radio on={shownView === view}
+              // The view showing, clicked again: back to the layout.
+              onClick={() => showBoardView(shownView === view ? "layout" : view)}/>
+          ))}
+        </div>
         <div className="bar-group view-switches">
-          <BarButton id="board3dBtn" icon="cube" title="3D: see the board as it will look, and edit it there too (3)"
-            label="3D" on={board3d} onClick={toggleBoard3d}/>
-          <BarButton id="circuitViewBtn" icon="nets" title="Circuit view: every net in its own colour, to check what's connected (V)"
-            label="Circuit view" on={circuitView} onClick={toggleCircuitView}/>
-          <BarButton id="solderViewBtn" icon="solder" title="Solder side: the board from below, with every joint to solder (B)"
-            label="Solder side" on={solderSide} onClick={toggleSolderSide}/>
           <BarButton id="toggleValuesBtn" icon="tag" title="Show part names and values" label="Labels" on={labels} onClick={togglePartLabels}/>
-          <BarButton id="ratsnestBtn" icon="ratsnest" title="Ratsnest: lines for the required connections not wired yet (L)"
-            label="Ratsnest" on={ratsnest} onClick={toggleRatsnest}/>
           <BarButton id="canvasFullscreenTrigger" icon="focus" title="Focus on the board (F)" label={focusMode ? "Exit Focus" : "Focus"}
             on={focusMode} onClick={toggleFocusMode}/>
         </div>
@@ -90,14 +94,20 @@ interface BarButtonProps {
   className?: string;
   hidden?: boolean;
   disabled?: boolean;
+  // A tag on its corner, for a new feature people should spot ("Beta").
+  badge?: string;
+  // One of a set picked one at a time (the views): announced as checked, not pressed.
+  radio?: boolean;
 }
 
-function BarButton({id, icon, title, onClick, label, ariaLabel, on, className, hidden, disabled}: BarButtonProps) {
+function BarButton({id, icon, title, onClick, label, ariaLabel, on, className, hidden, disabled, badge, radio}: BarButtonProps) {
   return (
-    <button id={id} className={cx("bar-btn", className, on && "is-on")} title={title} aria-label={ariaLabel}
-      aria-pressed={on} hidden={hidden} disabled={disabled} onClick={onClick}>
+    <button id={id} className={cx("bar-btn", className, on && "is-on", badge && "has-badge")} title={title} aria-label={ariaLabel}
+      role={radio ? "radio" : undefined} aria-checked={radio ? !!on : undefined} aria-pressed={radio ? undefined : on}
+      hidden={hidden} disabled={disabled} onClick={onClick}>
       <Icon name={icon}/>
       {label && <span className="btn-text">{label}</span>}
+      {badge && <span className="corner-badge">{badge}</span>}
     </button>
   );
 }

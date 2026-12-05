@@ -340,3 +340,13 @@ svg.reqs-mark {
   color: var(--silk-dim);
   font-size: 0.76rem;
 }
+
+/* The ratsnest switch, at the top of the list of required nets. */
+.reqs-ratsnest {
+  margin-bottom: 0.6rem;
+  padding: 0.5rem 0.7rem;
+}
+
+.reqs-ratsnest kbd {
+  margin-left: 0.25rem;
+}

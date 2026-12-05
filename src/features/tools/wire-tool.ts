@@ -14,11 +14,24 @@ import {drawStartMarker, START_MARKER_COLOR, ToolBehavior} from "./tool";
 // What a wire is besides its route: a solder path, or a jumper with its colour and thickness.
 export type WireStyle = Pick<ILine, "kind" | "color" | "width" | "side">;
 
-// A new wire from a route tool: a solder path, or a jumper in the active colour and thickness.
+// Whether a jumper drawn now goes on the solder side: drawn on the 3D board seen from below, it
+// goes where it's drawn.
+export function drawsOnSolderSide(): boolean {
+  return ViewState.board3d && ViewState.board3dFromBelow;
+}
+
+// A new wire from a route tool: a solder path, or a jumper in the active colour and thickness, on
+// the solder side when it's drawn there (drawsOnSolderSide).
 export function newWireStyle(tool: RouteTool["kind"]): WireStyle {
   if (tool === "solder") return {kind: "solder"};
-  return {color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth || 4};
+  return {
+    color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth || 4,
+    ...(drawsOnSolderSide() ? {side: "bottom" as const} : {}),
+  };
 }
+
+// Whether the wire `tool` would draw ends at `dot` by connecting there (connectsAt, on its face).
+const connectsHere = (tool: RouteTool, dot: IDot) => connectsAt(dot, newWireStyle(tool.kind).side);
 
 // The style a wire keeps when it's rerouted.
 export function styleOf(line: ILine): WireStyle {
@@ -141,7 +154,7 @@ const routeTool: ToolBehavior<RouteTool> = {
     }
     // A hole the wire already runs through can't be one of its holes again.
     if (sofar.includes(hoverDot)) return true;
-    if (!bendOnly && connectsAt(hoverDot)) {
+    if (!bendOnly && connectsHere(tool, hoverDot)) {
       placeRun(tool, hoverDot);
       // Chain the run: the end becomes the next wire's start, so a series of connections costs
       // one click per hole.
@@ -165,7 +178,7 @@ const routeTool: ToolBehavior<RouteTool> = {
       return;
     }
     // With Shift held a click there bends the wire, so no ring.
-    drawWirePreview(painter, [...sofar, hoverDot], !ViewState.shiftHeld && connectsAt(hoverDot), tool.kind);
+    drawWirePreview(painter, [...sofar, hoverDot], !ViewState.shiftHeld && connectsHere(tool, hoverDot), tool.kind);
   },
 
   preview(tool, hoverDot) {
@@ -175,11 +188,13 @@ const routeTool: ToolBehavior<RouteTool> = {
       const last = hoverDot === sofar[sofar.length - 1] && sofar.length > 1;
       return last ? {route: {points: sofar, ringEnd: true, kind: tool.kind}} : undefined;
     }
-    return {route: {points: [...sofar, hoverDot], ringEnd: !ViewState.shiftHeld && connectsAt(hoverDot), kind: tool.kind}};
+    return {route: {points: [...sofar, hoverDot], ringEnd: !ViewState.shiftHeld && connectsHere(tool, hoverDot), kind: tool.kind}};
   },
 
   statusText(tool) {
-    const names = NAMES[tool.kind];
+    // A jumper drawn on the 3D board seen from below goes on the solder side: it says so.
+    const names = tool.kind === "wire" && drawsOnSolderSide()
+      ? {tool: "Wire on the solder side", drawing: "Drawing a wire on the solder side"} : NAMES[tool.kind];
     if (!tool.start) return `${names.tool} [Click a start pad, or drag pad to pad]`;
     const bends = tool.via?.length ?? 0;
     // On a stripboard every hole but a cut one is on a strip, so a click there connects.

@@ -6,6 +6,7 @@ import {SelectionState} from "../state/SelectionState";
 import {isRouteTool, RouteTool, ToolState} from "../state/ToolState";
 import {placeWire} from "./tools/wire-tool";
 import {findDotAt} from "./dot-lookup";
+import {findPartAt} from "./placed-parts";
 import {requestRedraw} from "./redraw-request";
 
 // Drawing a wire by dragging from one hole to another, in Select mode or with the wire tool (or a
@@ -40,7 +41,7 @@ export function wireDragStartDot(x: number, y: number, finger: boolean): IDot | 
   if (!dot) return undefined;
   if (!finger && Math.hypot(x - dot.x, y - dot.y) > MOUSE_GRAB_RADIUS) return undefined;
   // In Select mode a part's body is picked up to move it; its pins are wired from.
-  if (tool === "select" && PartState.parts.some(part => part.containsPoint(x, y)) && !isPinHole(dot)) return undefined;
+  if (tool === "select" && findPartAt(x, y) && !isPinHole(dot)) return undefined;
   return dot;
 }
 

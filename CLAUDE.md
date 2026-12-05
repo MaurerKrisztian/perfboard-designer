@@ -51,7 +51,8 @@ other than a missing connection (unexpected joins, parts gone, with Forget) are 
 nets. The ratsnest draws each connection still missing as a dashed line from pin to pin
 (`src/project-file/ratsnest.ts`: per required net a minimum spanning tree, pins the board already
 joins counting as one; `src/features/ratsnest-view.ts` at every redraw, so it follows a part as it
-moves, the selected parts' and lit net's lines bold; the board bar's Ratsnest or L, remembered as
+moves, the selected parts' and lit net's lines bold; the Ratsnest switch atop Required connections
+(`RatsnestSwitch` in `RequirementsCard.tsx`) or L, remembered as
 `show_ratsnest`; `view.ratsnest`, `layers/ratsnest.ts`, left out of downloads). Preserve multi-net
 requirement highlights instead of following only one actual net. `placePart()` records a new
 part's required inventory entry and the physical part in one history batch. Deleted parts remain
@@ -157,7 +158,9 @@ separated by hairlines, not cards in cards.
 (`src/ui/sidebar/ToolRail.tsx`: Select, Erase, Note, Cut on a stripboard, Wire, Solder) picks what
 a click does. The toolbar above the board (`src/ui/board/BoardToolbar.tsx`) has the status
 (`StatusBadge.tsx`, its text from `status-text.ts`: what's selected or what the tool does, with
-cancel/rotate while placing), undo/redo, zoom, Fit, 3D, Circuit view, Solder side, Labels, Ratsnest, Focus; the status's hints run along the
+cancel/rotate while placing), undo/redo, zoom, Fit, the view picker (Layout, the normal view, Circuit view, Solder
+side, 3D: one at a time, `shownBoardView()`/`showBoardView()` in `board-style.ts`, the one showing clicked again going back
+to Layout), Labels, Focus; the status's hints run along the
 board's foot (`StatusHints`) beside the hover readout (`HoverReadout.tsx`). The header's Description
 button is always there: Add description on a board without one, Description in copper on a board with
 one, so whoever opens it sees there's something to read. An empty board shows how
@@ -305,7 +308,7 @@ definition names (`symbol`, `src/parts/part-symbols.ts`: two-terminal ones betwe
 leads or pins, a pot's or changeover switch's across three pins in a row), else a box with its name
 and pin names, chips' with their notch; inside the realistic body, so hit tests don't change; a
 custom part is a box with its own name; placement previews draw symbols too (`previewLook()`); the
-board bar's Circuit view or V, `src/features/board-style.ts`, remembered, and downloaded as shown;
+view picker's Circuit view or V, `src/features/board-style.ts`, remembered, and downloaded as shown;
 also the `view/` page's switch and the project PDF's Circuit view section, whose Nets table then
 dots each net with its colour, `netColoring()`);
 `PLAIN_VIEW` is none of it; the
@@ -657,9 +660,13 @@ joining what they touch) play no part in it; the 2D renderer draws them under th
 trail of solder with a bead on each hole, the 3D viewer flat along the bottom face. `layoutWires()` works this out leg
 by leg (each hop says which `leg`) from wire ends, corners and pin holes, and
 `layoutProjectWires()` from a project file: the 2D renderer draws it (`src/board-render/layers/wires.ts`:
-each bend rounded off, a dark edge either side of a wire where it goes over something, and a solder dot at each junction), and the 3D viewer
-bends its tube on a curve at each corner and arches the upper wire over each crossing, raising a
-corner that sits over something it doesn't join (`WirePoint.raised`). In the editor, `ILine.via`
+each bend rounded off, a dark edge either side of a wire where it goes over something, and a solder dot at each junction). The 3D board
+lays jumpers out its own way (`src/viewer-3d/wire-stack.ts`): in the file's order, each lifted just
+enough to clear the wires already laid as they are (their arches, the wires they ride on) and holes
+holding a pin or a wire's end, then eased; so any stack works (three through one point, a wire along
+another, shallow crossings). A wire's end slips under one passing over its hole; a wire doesn't rise
+over the end of a later wire lying along it; two wires of one look ending alone in a hole are one
+bend (`joined`). In the editor, `ILine.via`
 holds a wire's corners and `src/features/line-path.ts` its geometry (hit-testing, splitting a wire
 at a hole it runs over or bends at).
 
@@ -672,7 +679,8 @@ look (`partLook()`: its entry less its place and names), so an unchanged one is 
 moved, anything else rebuilt; each jumper is one tube mesh (`tubeGeometry()` in `scene-kit.ts`) keyed
 by its laid-out route; the board when its size, type or cuts change; the solder joints (instanced)
 when the soldered holes do; what `SceneKit` shares is never disposed with a part (`isShared`). Two
-users: **the 3D board** (the board bar's 3D, or 3, or the header's 3D view; `ViewState.board3d`,
+users: **the 3D board** (the view picker's 3D, or 3, or the header's 3D view, which reads Layout view while
+in 3D; `ViewState.board3d`,
 remembered as `board_3d`; it, the circuit view and the solder side take turns) is another view of
 the same editor, edited the same way: `src/features/board-3d/board-3d.ts` loads
 `board-editor-3d.ts` once and on every redraw (`onRedraw`, which hands listeners the snapshot; the
@@ -683,10 +691,14 @@ HTML part labels); `board-3d-input.ts` gives the 3D canvas the flat board's own 
 (select.ts's `boardMouseDown`, board-touch.ts, hover.ts) with `Canvas.pointerMapper` aiming each
 event at what's seen (`BoardEditor3d.pick()`: a part's body to a point in its outline clear of its
 pins, a lead or header pin to its hole, a wire to its middle, else the board's face; a dragged part
-follows the level it was grabbed at) and its own `BoardNavigation` (`src/features/board-navigation.ts`:
+follows the level it was grabbed at; no part from below, and `findPartAt()` finds only the part seen
+at a mapped point, `seenPartAt`, so an unseen part is never selected, erased or moved) and its own `BoardNavigation` (`src/features/board-navigation.ts`:
 drag bare board or right-drag turns, middle-drag/Shift+right-drag/Space pans, wheel zooms to the
 pointer, a right click opens the menu; one finger turns, two pinch/pan/twist, a finger moves a part
-only once it's selected); `src/ui/board/Board3dView.tsx` hosts it with the camera dock (Angled,
+only once it's selected); seen from below (`onFaceChange` → `ViewState.board3dFromBelow`) a jumper
+drawn goes on the solder side (`drawsOnSolderSide()` in `wire-tool.ts`; `connectsAt(dot, side)`
+counts only jumpers on that face passing over a hole) and the marks lying on the board (routes,
+rings, the box) go on the face being viewed; `src/ui/board/Board3dView.tsx` hosts it with the camera dock (Angled,
 Top, Front, Bottom, mirrored like the Solder side; Picture; Model). **The read-only viewer**
 (`viewer-3d.ts`, the View menu's 3D Viewer and the `view/` page; `src/features/open-3d-view.ts`
 snapshots `getSaveJson()`) builds the same model with old two-wire bends joined (`build-scene.ts`).
@@ -709,7 +721,8 @@ clipboard count holes from; `Canvas.drawingWidth`/`drawingHeight` are the whole 
 rather than ad hoc `keydown` listeners: the editor's are listed in
 `src/features/keyboard-shortcuts.ts`, and a UI control adds its own while it's on screen with
 `useShortcut()` (`src/ui/hooks/use-shortcut.ts`). The shortcuts legend
-(`src/ui/nets/ShortcutsLegend.tsx`) lists the registry. While a dialog is open no key reaches them
+(`src/ui/nets/ShortcutsLegend.tsx`) lists the registry. Typing in a field never runs one (`isTextEntry()`; a
+checkbox isn't a field). While a dialog is open no key reaches them
 (`Modal` stops them), so the board's keys never act behind a dialog.
 
 **DOM**: the page is React's. The core touches only the board's canvas and viewport (`Canvas`,

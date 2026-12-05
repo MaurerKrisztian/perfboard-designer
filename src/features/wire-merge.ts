@@ -48,11 +48,13 @@ export function splitWiresAt(dot: IDot, side?: WireSide): {removed: ILine[]; add
 }
 
 // What a wire ending in `dot` would connect to, besides another wire ending there: a pin, a wire
-// running over or bending over it (which would be split there to join it), a wire end, or on a
-// stripboard its strip (every hole but a cut one).
-export function connectsAt(dot: IDot): boolean {
-  return isPinDot(dot) || isStripHole(dot)
-    || LineState.lines.some(line => dotsEqual(line.start, dot) || dotsEqual(line.end, dot) || distanceAlong(line, dot) !== undefined);
+// end, a solder path covering it, a jumper running over or bending over it on the new wire's face
+// (`side`: one that would be split there to join it, as splitWiresAt does), or on a stripboard its
+// strip (every hole but a cut one). A jumper on the other face just lies there.
+export function connectsAt(dot: IDot, side?: WireSide): boolean {
+  return isPinDot(dot) || isStripHole(dot) || LineState.lines.some(line =>
+    dotsEqual(line.start, dot) || dotsEqual(line.end, dot)
+    || (distanceAlong(line, dot) !== undefined && (isSolder(line) || (line.side === "bottom") === (side === "bottom"))));
 }
 
 function isStripHole(dot: IDot): boolean {

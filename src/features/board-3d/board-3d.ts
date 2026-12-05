@@ -85,6 +85,12 @@ function loadEditor(): Promise<BoardEditor3d | undefined> {
       return undefined;
     }
     editor.onViewChange(notifyEditorChanged);
+    // Seen from below, a jumper drawn goes on the solder side (wire-tool.ts's drawsOnSolderSide),
+    // and the marks lying on the board move to that face: the tool's status says so.
+    editor.onFaceChange(fromBelow => {
+      ViewState.board3dFromBelow = fromBelow;
+      redrawCanvas();
+    });
     status = "ready";
     return editor;
   }, (err: unknown) => {

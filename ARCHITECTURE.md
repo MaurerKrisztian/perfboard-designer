@@ -290,7 +290,11 @@ text from `status-text.ts`, "what [hint • hint]": the toolbar shows what's sel
 tool does, in copper while something waits to be placed, and `StatusHints` the hints along the
 board's foot; with a cancel button, and a rotate one for chips and fixed-pin parts, while a
 placement tool is armed), undo/redo (greyed out when `canUndo()`/
-`canRedo()` say there's nothing to do), zoom, Fit, Circuit view, Solder side, Labels, Ratsnest and Focus. Icons are
+`canRedo()` say there's nothing to do), zoom, Fit, the view picker and Labels and Focus. The picker shows the board's
+views one at a time: Layout (the normal view you design in), Circuit view, Solder side and 3D (`shownBoardView()` and
+`showBoardView()` in `src/features/board-style.ts`); the one showing, clicked again, goes back to Layout, and V, B and
+3 turn their own view on and off. The ratsnest's switch isn't here but in the Nets panel, at the top of Required
+connections, beside the nets it draws. Icons are
 `<Icon name="…"/>` (`src/ui/components/Icon.tsx`: one SVG sprite, rendered by `App`). What can be
 done to the selection lives in `src/ui/board/selection-actions.ts`: the context menu
 (`BoardMenus.tsx`, opened by the board's input through the core's `board-menus.ts`) and the
@@ -860,14 +864,17 @@ runs across another wire, or over a hole holding a pin, a lead or another wire's
 paths are on the other side of the board and join what they touch, so they play no part here. Where
 three or more things meet at a hole, they're joined. `layoutProjectWires(project)` works this out
 leg by leg, and each hop says which `leg` of its wire it's on. The 2D renderer rounds off each
-bend and draws a dark edge where a wire goes over something and a solder dot at junctions; the 3D
-viewer bends its tube on a curve at each corner (`roundBends()` in `build-board.ts`, the 2D
-view's radius) and arches the upper wire, raising a corner that sits over something it doesn't
-join to the arch's height (`WirePoint.raised`, `riseOver()` in `wire-paths.ts`, which says how
-high and how wide each rise is). A wire lying along another wire's
-run over a stretch is a `WireRun` (parallel legs never meet, so it has no hops), and the 3D viewer
-keeps the upper wire level over it and stacks wires that go over wires that go over others
-(`elevation()` in `src/viewer-3d/project-data.ts`). A jumper on the solder side (`side: "bottom"`)
+bend and draws a dark edge where a wire goes over something and a solder dot at junctions. The 3D
+board lays the jumpers out itself (`stackWires()` in `src/viewer-3d/wire-stack.ts`): in the file's
+order, each wire's rounded route is followed in small steps and lifted just enough to clear the
+wires already laid, as they actually are (their arches, the wires they ride on), and holes holding a
+pin or another wire's end; then each rise is eased up and down. So any stack comes out right: three
+wires through one point, a wire lying along another (riding on it, over its arches), a crossing at a
+shallow angle. Near its own end hole a wire stays under one passing over that hole (the 2D board has
+the passing wire go over the end), and a wire doesn't rise over the end of a later wire lying along
+it (that one rides on top, its bare end going down past it). Two wires of one look ending alone in a
+hole, as old files make a bend, are joined there (`StackedWire.joined`): one bent wire, not two
+soldered ends. A jumper on the solder side (`side: "bottom"`)
 is on the other face: layout compares only wires on the same face, though a pin or any wire's end
 in a hole counts for both. The editor moves a selected jumper between faces with "Move to Solder
 Side"/"Move to Top" (`moveSelectedWireToSide()` in `src/features/wire.ts`; one undoable
@@ -1044,7 +1051,7 @@ schematic:
   the one its first pin's name picks and taking another when a net within two holes has it; grey
   for what joins nothing), the parts drawn as schematic symbols or boxes (above). The same parts
   and wires in the same places, so hit tests don't change.
-  The editor's board bar's Circuit view button or <kbd>V</kbd> (`src/features/board-style.ts`,
+  The editor's view picker's Circuit view or <kbd>V</kbd> (`src/features/board-style.ts`,
   remembered as localStorage `board_style`), and downloads show it as shown
 - `partLabels`
 - `holeLabels`: column numbers (from 1) and row letters (from A) round the board's edge, in the
@@ -1059,7 +1066,7 @@ schematic:
 - `highlight`: a net
 - `ratsnest`: straight dashed lines from pin to pin (`layers/ratsnest.ts`), each maybe `strong`;
   while any is, those are bold and the rest faint. The editor fills it from the requirements
-  (below), and only while its board bar's Ratsnest button or <kbd>L</kbd> has it on
+  (below), and only while the Ratsnest switch atop Required connections or <kbd>L</kbd> has it on
   (`src/features/ratsnest-view.ts`, remembered as localStorage `show_ratsnest`, off by default);
   downloads leave it out
 - `solderSide`: the board from below instead, for soldering. `drawBoard` then draws something else
@@ -1214,7 +1221,7 @@ rebuilds only what changed, so the 3D board follows an edit at once.
 
 ### The 3D board
 
-The board bar's 3D (or <kbd>3</kbd>, or the header's 3D view) shows the board in 3D instead of
+The view picker's 3D (or <kbd>3</kbd>, or the header's 3D view, which reads Layout view while it shows) shows the board in 3D instead of
 flat, edited the same way: it's another view of the same editor, not a separate one. The tools,
 selection, selection bar, menus, Nets panel, undo and shortcuts are all the flat board's own.
 
@@ -1235,10 +1242,21 @@ selection, selection bar, menus, Nets panel, undo and shortcuts are all the flat
   Erase removes it), a lead or header pin to its hole (a drag from it draws a wire), with a wire tool
   a part to its nearest pin, a wire to the nearest point along its middle, anything else to the
   board's face. A dragged part follows the level it was grabbed at, so it stays under the pointer.
+  A part counts only where it's seen: from below, the pick skips parts (their lead tips poke through,
+  nothing more), and at each point a pointer was mapped to, `findPartAt()` finds only the part seen
+  there (`Canvas.pointerMapper.seenPartAt`; `topPartAt()` is the flat test without it), so a click on
+  the board beside a part, or through the board, never selects, erases or moves it.
   The view moves through its own `BoardNavigation`: a drag across bare board or with the right
   button turns it, the middle button (or Shift with the right, or Space) pans, the wheel zooms toward
   the pointer, a right click that doesn't drag opens the menu; one finger turns it, two pinch, pan
   and twist, and a finger moves a part only once it's selected.
+- **Drawing from below.** The 3D board says when the camera goes under it (`onFaceChange`), kept as
+  `ViewState.board3dFromBelow`: a jumper drawn then goes on the solder side (`drawsOnSolderSide()` in
+  `wire-tool.ts`, which `newWireStyle()` asks), the wire tool's status says so, and only jumpers on
+  that face passing over a hole count as connecting there (`connectsAt(dot, side)`, as
+  `splitWiresAt` splits only those). The marks lying on the board (a route being drawn, rings,
+  handles, the selection box, ratsnest arcs) go on the face being viewed; a solder path being drawn
+  is a trail with a bead on each hole it covers, on that face.
 - **Marks** (`board-3d-marks.ts` in the editor, `board-marks.ts` in the viewer): the flat board's
   `editorView()`, the part under the pointer, and the active tool's `preview()`. Parts and wires
   glow (a fresnel tint over their own surfaces: selected, under the pointer, about to be erased, on

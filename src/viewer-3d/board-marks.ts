@@ -1,12 +1,13 @@
 import {
   BufferGeometry, CircleGeometry, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Material, Matrix4, Mesh,
-  MeshBasicMaterial, Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, Texture, Vector3,
+  MeshBasicMaterial, Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, SphereGeometry, Texture, Vector3,
 } from "three";
 import type {BoardItem, BoardPart} from "../board-render";
 import {GridPos, gridToPx, rowLetters} from "../project-file/grid";
-import {BoardFrame, LABEL_FONT, paintedTexture, PITCH, SceneKit, tubeGeometry} from "./scene-kit";
+import {BOARD_BOTTOM_Y, BoardFrame, LABEL_FONT, paintedTexture, PITCH, SceneKit, tubeGeometry} from "./scene-kit";
+import {solderPathHoles} from "../project-file/wire-path";
 import {BoardModel, buildPart, partLook} from "./board-model";
-import {wireLine} from "./build-board";
+import {flatWireLine} from "./wire-stack";
 import {wireRadius} from "./wire-paths";
 
 // What the editor marks on the 3D board, over the board model (board-model.ts): the 3D side of
@@ -133,7 +134,9 @@ export class BoardMarksLayer {
   // Rebuilt each update: rings, handles, the box.
   private readonly transient = new Group();
   private routeKey = "";
-  private route?: Mesh;
+  // The face the camera looks at: the marks lying on the board go on it.
+  private fromBelow = false;
+  private route?: Group;
   private ratsnestKey = "";
   private ratsnest?: Group;
   private holeLabelsKey = "";
@@ -161,12 +164,20 @@ export class BoardMarksLayer {
     return material;
   }
 
-  private holePoint([col, row]: GridPos, lift = ON_BOARD): Vector3 {
-    return this.frame.point(gridToPx(col), gridToPx(row), lift);
+  // How high (mm) something `lift` mm off the face the camera looks at is: over the top face, or
+  // under the bottom one when the board is seen from below.
+  private faceY(lift: number): number {
+    return this.fromBelow ? BOARD_BOTTOM_Y - lift : lift;
   }
 
-  /** Draws `marks` over the board as it is now (update the model first). */
-  update(marks: BoardMarks) {
+  private holePoint([col, row]: GridPos, lift = ON_BOARD): Vector3 {
+    return this.frame.point(gridToPx(col), gridToPx(row), this.faceY(lift));
+  }
+
+  /** Draws `marks` over the board as it is now (update the model first), what lies on the board on
+   *  the face the camera looks at: the bottom one when `fromBelow`. */
+  update(marks: BoardMarks, fromBelow = false) {
+    this.fromBelow = fromBelow;
     this.updateGlows(marks);
     this.updateGhosts(marks.ghosts ?? []);
     this.updateRoute(marks.route);
@@ -285,42 +296,64 @@ export class BoardMarksLayer {
     this.ghosts.clear();
   }
 
+  // A wire or solder path being drawn, on the face the camera looks at: a jumper drawn from below
+  // goes on the solder side, and a solder path is on it anyway (from above it shows on top, as the
+  // flat board shows it). A solder path is a trail of solder with a dark edge and a bead on each
+  // hole it covers, as it will be.
   private updateRoute(route: BoardMarks["route"]) {
-    const key = route && route.points.length > 1 ? JSON.stringify(route) : "";
+    const key = route && route.points.length > 1 ? `${this.fromBelow}|${JSON.stringify(route)}` : "";
     if (key === this.routeKey) return;
     this.routeKey = key;
     if (this.route) {
       this.route.removeFromParent();
-      this.route.geometry.dispose();
-      (this.route.material as Material).dispose();
+      this.route.traverse(child => {
+        const mesh = child as Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        (mesh.material as Material).dispose();
+      });
       this.route = undefined;
     }
     if (!route || route.points.length < 2) return;
-    const points = route.points.map(([col, row]) => ({x: gridToPx(col), y: gridToPx(row)}));
+    const group = new Group();
+    const add = (geometry: BufferGeometry, material: MeshBasicMaterial, order: number) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.renderOrder = order;
+      mesh.raycast = () => undefined;
+      group.add(mesh);
+    };
+    const see = (color: string, opacity: number) => new MeshBasicMaterial({color, transparent: true, opacity, depthWrite: false});
     if (route.kind === "solder") {
-      // On the copper side once placed; shown on top while it's drawn.
-      const line = points.map(p => this.frame.point(p.x, p.y, 0));
-      const geometry = tubeGeometry([line], 0.5, 12);
-      geometry.scale(1, 0.45, 1);
-      geometry.translate(0, 0.25, 0);
-      this.route = new Mesh(geometry, new MeshBasicMaterial({color: "#d7dbe0", transparent: true, opacity: 0.7, depthWrite: false}));
+      const flat = (radius: number, thickness: number) => {
+        const line = route.points.map(([col, row]) => this.frame.point(gridToPx(col), gridToPx(row), 0));
+        const geometry = tubeGeometry([line], radius, 12);
+        geometry.scale(1, thickness / (2 * radius), 1);
+        geometry.translate(0, this.faceY(thickness / 2 + 0.02), 0);
+        return geometry;
+      };
+      add(flat(0.72, 0.36), see("#1e293b", 0.55), 6);
+      add(flat(0.5, 0.42), see("#e5e9ee", 0.95), 7);
+      const holes = solderPathHoles({from: route.points[0], to: route.points[route.points.length - 1], via: route.points.slice(1, -1)});
+      for (const at of holes) {
+        const bead = new SphereGeometry(0.82, 20, 10);
+        bead.scale(1, 0.32, 1);
+        const p = this.holePoint(at, 0.2);
+        bead.translate(p.x, p.y, p.z);
+        add(bead, see("#f1f5f9", 0.95), 8);
+      }
     } else {
       const radius = wireRadius(route.width ?? 4);
-      const line = wireLine(this.frame, points, radius, false);
-      this.route = new Mesh(tubeGeometry([line], radius, 12), new MeshBasicMaterial({
-        color: route.color ?? "#3b82f6", transparent: true, opacity: 0.6, depthWrite: false,
-      }));
+      const line = flatWireLine(this.frame, route.points, radius).map(p => p.setY(this.faceY(radius)));
+      add(tubeGeometry([line], radius, 12), see(route.color ?? "#3b82f6", 0.7), 6);
     }
-    flagMark(this.route);
-    this.route.renderOrder = 6;
-    this.route.raycast = () => undefined;
-    this.root.add(this.route);
+    this.route = flagMark(group);
+    this.root.add(group);
   }
 
   // The ratsnest: a dashed arc over the board from pin to pin, higher for a longer one, so it shows
   // over the parts; thin tubes rather than lines, which a browser draws a pixel wide however near.
   private updateRatsnest(lines: NonNullable<BoardMarks["ratsnest"]>) {
-    const key = JSON.stringify(lines);
+    const key = lines.length ? `${this.fromBelow}|${JSON.stringify(lines)}` : "";
     if (key === this.ratsnestKey) return;
     this.ratsnestKey = key;
     if (this.ratsnest) {
@@ -342,7 +375,7 @@ export class BoardMarksLayer {
       const height = Math.min(16, 3 + a.distanceTo(b) * 0.3);
       const arc = Array.from({length: 49}, (_, i) => {
         const t = i / 48;
-        return a.clone().lerp(b, t).setY(Math.sin(Math.PI * t) * height + 0.4);
+        return a.clone().lerp(b, t).setY(this.faceY(Math.sin(Math.PI * t) * height + 0.4));
       });
       // Cut into dashes along its length.
       const along = [0];
@@ -425,7 +458,7 @@ export class BoardMarksLayer {
 
     if (marks.box) {
       const {left, top, right, bottom} = marks.box;
-      const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => this.frame.point(x, y, ON_BOARD));
+      const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => this.frame.point(x, y, this.faceY(ON_BOARD)));
       // Its edges as thin flat ribbons, which read better than a hairline at any zoom.
       const edges = new BufferGeometry();
       const positions: number[] = [];

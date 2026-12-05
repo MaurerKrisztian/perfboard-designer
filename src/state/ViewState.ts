@@ -16,6 +16,8 @@ export class ViewState {
   static solderSide = false;
   // The board shown in 3D (src/features/board-3d/), edited there as on the flat board.
   static board3d = false;
+  // The 3D board seen from below, its solder side: a jumper drawn then goes on that side.
+  static board3dFromBelow = false;
   // How many holes that view marks to solder.
   static solderJointCount = 0;
   // How big the board is shown: 1 is 100% (zoom.ts).

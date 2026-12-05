@@ -8,6 +8,8 @@ import {
   saveRequiredNet, setRequirementsChecking,
 } from "../../features/required-nets";
 import {ToolState} from "../../state/ToolState";
+import {ViewState} from "../../state/ViewState";
+import {toggleRatsnest} from "../../features/ratsnest-view";
 import {Icon} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
@@ -120,6 +122,7 @@ function RequiredNets({project, nets, tool, startPicking}: RequiredNetsProps) {
   const unlisted = result.unspecified.length;
   return (
     <>
+      <RatsnestSwitch/>
       {!checking && (
         <div className="reqs-note">
           Checking is off, so nets aren't ticked off and nothing is compared.
@@ -158,6 +161,21 @@ function RequiredNets({project, nets, tool, startPicking}: RequiredNetsProps) {
         <p className="reqs-muted">{plural(unlisted, "pin")} on the board {unlisted === 1 ? "isn't" : "aren't"} in any net here, so {unlisted === 1 ? "it isn't" : "they aren't"} checked.</p>
       )}
     </>
+  );
+}
+
+// The ratsnest (L): a dashed line on the board for each connection these nets want and the board
+// doesn't make yet. Here, beside the nets it draws.
+function RatsnestSwitch() {
+  const on = useEditor(() => ViewState.showRatsnest);
+  return (
+    <label className={cx("pdf-section reqs-ratsnest", on && "is-on")} title="Show or hide the ratsnest (L)">
+      <input id="ratsnestSwitch" type="checkbox" checked={on} onChange={toggleRatsnest}/>
+      <span className="pdf-section-text">
+        <strong>Ratsnest</strong>
+        <span>Dashed lines on the board for the connections not wired yet <kbd>L</kbd></span>
+      </span>
+    </label>
   );
 }
 
