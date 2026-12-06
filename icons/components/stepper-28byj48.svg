@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 827 707.5" width="827" height="707.5" role="img" aria-label="28BYJ-48 stepper motor from its shaft's side: the can, the flange's two ears, the shaft off the middle, and the blue cover with its five wires">
+  <g fill="none" stroke-width="20">
+    <path d="M366.3 600V625C366.3 655 313.5 640 313.5 668V672" stroke="#2f6fdb"/>
+    <path d="M389.9 600V625C389.9 655 363.5 640 363.5 668V672" stroke="#f28bb0"/>
+    <path d="M413.5 600V625C413.5 655 413.5 640 413.5 668V672" stroke="#f2c623"/>
+    <path d="M437.1 600V625C437.1 655 463.5 640 463.5 668V672" stroke="#f08a24"/>
+    <path d="M460.7 600V625C460.7 655 513.5 640 513.5 668V672" stroke="#d63a32"/>
+  </g>
+  <g fill="none" stroke="#cfd5db" stroke-width="8" stroke-linecap="round">
+    <path d="M313.5 670V694"/>
+    <path d="M363.5 670V694"/>
+    <path d="M413.5 670V694"/>
+    <path d="M463.5 670V694"/>
+    <path d="M513.5 670V694"/>
+  </g>
+  <rect x="246.2" y="480" width="334.6" height="140" rx="18" fill="#2f63c7" stroke="#9bbcf2" stroke-width="3"/>
+  <circle cx="413.5" cy="275.5" r="274" fill="#a9b2bc" stroke="#e2e8f0" stroke-width="3"/>
+  <rect x="1.5" y="206.6" width="824" height="137.8" rx="68.9" fill="#c4ccd4" stroke="#eef2f5" stroke-width="3"/>
+  <circle cx="69" cy="275.5" r="41" fill="#0c1116"/>
+  <circle cx="758" cy="275.5" r="41" fill="#0c1116"/>
+  <circle cx="413.5" cy="118" r="88.6" fill="#c9cfd6" stroke="#8a949f" stroke-width="3"/>
+  <path d="M384 78.9A49 49 0 0 1 443 78.9L443 157.1A49 49 0 0 1 384 157.1Z" fill="#e5e8ec" stroke="#9aa3ad" stroke-width="3"/>
+  <text x="413.5" y="440" text-anchor="middle" fill="#59626d" font-family="Arial,sans-serif" font-size="46" font-weight="bold">28BYJ-48</text>
+</svg>

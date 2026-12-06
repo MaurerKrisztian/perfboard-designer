@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 334.6 385.8" width="334.6" height="385.8" role="img" aria-label="3PDT footswitch, top view: its blue base, the metal case, the hex nut and the round cap">
+  <rect x="2" y="2" width="330.6" height="381.8" rx="14" fill="#1d4f94" stroke="#6b9be0" stroke-width="4"/>
+  <rect x="13.8" y="39.4" width="307" height="307" rx="10" fill="#9aa3ad" stroke="#e2e8f0" stroke-width="3"/>
+  <g fill="#c4cad2" stroke="#eef2f5" stroke-width="2">
+    <circle cx="33" cy="58.6" r="7"/>
+    <circle cx="301.6" cy="58.6" r="7"/>
+    <circle cx="33" cy="327.2" r="7"/>
+    <circle cx="301.6" cy="327.2" r="7"/>
+  </g>
+  <polygon points="12.3,192.9 89.8,58.7 244.8,58.7 322.3,192.9 244.8,327.1 89.8,327.1" fill="#c4cad2" stroke="#eef2f5" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="167.3" cy="192.9" r="118" fill="#8e98a3" stroke="#b9c1ca" stroke-width="3"/>
+  <circle cx="167.3" cy="192.9" r="107" fill="none" stroke="#6f7983" stroke-width="5" stroke-dasharray="5 6"/>
+  <circle cx="167.3" cy="192.9" r="92" fill="#dfe3e8" stroke="#ffffff" stroke-width="4"/>
+  <circle cx="167.3" cy="192.9" r="72" fill="#cfd5db" stroke="#aeb6bf" stroke-width="3"/>
+  <circle cx="146" cy="171.6" r="28" fill="#f3f5f7" opacity="0.85"/>
+</svg>

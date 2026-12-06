@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 413.4 295.3" width="413.4" height="295.3" role="img" aria-label="Rocker switch, on/off, top view: the bezel and the rocker, its I side pressed down">
+  <rect x="2" y="2" width="409.4" height="291.3" rx="18" fill="#1c1f23" stroke="#6b7684" stroke-width="4"/>
+  <rect x="14" y="14" width="385.4" height="267.3" rx="11" fill="#2a2e34"/>
+  <rect x="29.7" y="29.7" width="354" height="236" rx="8" fill="#202328" stroke="#0e1012" stroke-width="3"/>
+  <path d="M37.7 29.7H206.7V265.7H37.7a8 8 0 0 1-8-8V37.7a8 8 0 0 1 8-8z" fill="#3b4049"/>
+  <path d="M206.7 31v233" stroke="#5d6570" stroke-width="3"/>
+  <path d="M118.2 110v75" stroke="#eef2f5" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="295.2" cy="147.65" r="30" fill="none" stroke="#b8bec6" stroke-width="10"/>
+</svg>

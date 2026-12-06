@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 522" width="1200" height="522" role="img" aria-label="9 V battery lying flat, its snap on the right end with a red lead to + and a black lead to −">
+  <path d="M1100 136H1160" stroke="#7d1d18" stroke-width="36"/>
+  <path d="M1100 136H1160" stroke="#d63a32" stroke-width="28"/>
+  <path d="M1158 136H1190" stroke="#cfd5db" stroke-width="12" stroke-linecap="round"/>
+  <path d="M1100 386H1160" stroke="#5f656e" stroke-width="36"/>
+  <path d="M1100 386H1160" stroke="#232529" stroke-width="28"/>
+  <path d="M1158 386H1190" stroke="#cfd5db" stroke-width="12" stroke-linecap="round"/>
+  <rect x="2" y="2" width="951" height="518" rx="22" fill="#b9c1ca" stroke="#e2e8f0" stroke-width="4"/>
+  <rect x="32" y="4" width="891" height="514" fill="#1f2a3a"/>
+  <rect x="32" y="42" width="891" height="16" fill="#e8a33a"/>
+  <rect x="32" y="464" width="891" height="16" fill="#e8a33a"/>
+  <text x="470" y="343" text-anchor="middle" fill="#f1f5f9" font-family="Arial,sans-serif" font-size="230" font-weight="bold">9V</text>
+  <text x="868" y="160" text-anchor="middle" fill="#f1f5f9" font-family="Arial,sans-serif" font-size="80" font-weight="bold">+</text>
+  <text x="868" y="410" text-anchor="middle" fill="#f1f5f9" font-family="Arial,sans-serif" font-size="80" font-weight="bold">−</text>
+  <rect x="955" y="25" width="157.5" height="472" rx="18" fill="#16181b" stroke="#4b525c" stroke-width="3"/>
+  <rect x="970" y="42" width="127" height="438" rx="12" fill="#202328"/>
+</svg>
