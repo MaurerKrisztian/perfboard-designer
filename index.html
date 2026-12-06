@@ -65,7 +65,7 @@
       ]
     }
     </script>
-  <link rel="stylesheet" href="./assets/landing.34d65818.css">
+  <link rel="stylesheet" href="./assets/landing.59fdbf7b.css">
 </head>
 
 <body class="landing">
@@ -83,6 +83,7 @@
       <span class="brand-title">Perfboard Designer</span>
     </a>
     <nav class="site-nav" aria-label="Main">
+      <a href="#demo">Demo</a>
       <a href="#features">Features</a>
       <a class="nav-extra" href="#circuit-view">Circuit view</a>
       <a class="nav-extra" href="#stripboard">Stripboard</a>
@@ -130,7 +131,7 @@
           <a class="button" href="app/">Open the designer →</a>
           <a class="button button-ghost" href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">View on GitHub</a>
         </div>
-        <p class="hero-note">Runs in your browser. Nothing to install, nothing uploaded.</p>
+        <p class="hero-note">Runs in your browser. Nothing to install, nothing uploaded. <a href="#demo">Watch the demo ↓</a></p>
       </div>
       <div class="hero-media">
         <figure class="hero-shot">
@@ -199,6 +200,24 @@
           <li data-name="ESP-01"><img src="icons/components/esp-01.svg" width="28" height="28" alt="" /></li>
         </ul>
       </div>
+    </section>
+
+    <section id="demo" class="section">
+      <h2>Watch a perfboard circuit go from empty board to finished build</h2>
+      <p class="section-lead">A narrated tour: a 555 LED blinker designed on a perfboard, checked, edited in 3D and
+        built step by step, then stripboard, bigger projects, custom parts, sharing and designing with AI.</p>
+      <figure class="hero-shot demo-video">
+        <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Demo · <!-- demo:length -->4:38<!-- /demo:length --></span></div>
+        <!-- Loaded only when played. Made by demo/ (node demo/make.cjs web), with its captions; its own page,
+             with chapters and a transcript, is watch/. -->
+        <video controls preload="none" playsinline width="1920" height="1080" poster="video/perfboard-designer-demo.webp"
+               aria-label="Perfboard Designer demo video, with English captions">
+          <source src="video/perfboard-designer-demo.mp4" type="video/mp4" />
+          <track kind="captions" src="video/perfboard-designer-demo.vtt" srclang="en" label="English" />
+          <a href="video/perfboard-designer-demo.mp4">Download the demo video (MP4, <!-- demo:size -->26 MB<!-- /demo:size -->)</a>
+        </video>
+      </figure>
+      <p class="demo-more"><a href="watch/">Chapters and the full transcript →</a></p>
     </section>
 
     <section id="features" class="section">
@@ -403,6 +422,7 @@
     </p>
     <nav aria-label="Footer">
       <a href="app/">Designer</a>
+      <a href="watch/">Demo video</a>
       <a href="guide/">Guide</a>
       <a href="learn/">Learn</a>
       <a href="mcp-server/">MCP server</a>
