@@ -23,6 +23,8 @@ export type TwoTerminalSymbol =
   | "speaker"
   // An on/off switch: its lever, open.
   | "switch"
+  // A momentary push button, normally open: its bridge held up over the two contacts.
+  | "push-button"
   // A motor: an M in a circle.
   | "motor";
 

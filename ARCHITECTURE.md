@@ -1152,7 +1152,7 @@ schematic:
 
 - a definition's `symbol` (`src/parts/part-symbols.ts`) names it. A two-terminal symbol (resistor,
   capacitors, inductor, diode, LED in its own colour, crystal, fuse, battery, LDR, thermistor,
-  buzzer, speaker, on/off switch, motor) goes between a two-lead part's leads or a fixed-pin part's two pins
+  buzzer, speaker, on/off switch, push button, motor) goes between a two-lead part's leads or a fixed-pin part's two pins
   (`two-terminal.ts`), turned round when the leads' or pins' labels say its anode or + is the
   second (`symbolReversed()`), with a dashed outline of a fixed-pin part's body round it; a
   potentiometer's or changeover switch's goes across its three pins in a row (`inline-three.ts`),

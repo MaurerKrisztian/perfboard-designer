@@ -133,6 +133,17 @@ const SHAPES: Record<TwoTerminalSymbol, Shape> = {
       for (const x of [-14, 14]) painter.circle(x, 0, 2.8, {fill: paint.fill, stroke: stroke(paint, 2)});
     },
   },
+  // Its two contacts, the bridge held up over them, and the plunger that presses it down: open until
+  // pushed.
+  "push-button": {
+    length: 28,
+    draw(painter, paint) {
+      painter.line([{x: -15, y: -8}, {x: 15, y: -8}], stroke(paint, 2.5));
+      painter.line([{x: 0, y: -8}, {x: 0, y: -17}], stroke(paint, 2));
+      painter.line([{x: -6, y: -17}, {x: 6, y: -17}], stroke(paint, 2.5));
+      for (const x of [-14, 14]) painter.circle(x, 0, 2.8, {fill: paint.fill, stroke: stroke(paint, 2)});
+    },
+  },
   // A circle round its M.
   motor: {
     length: 30,

@@ -56,6 +56,7 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `new-components-audio.json` | perfboard 62×43 | 22 | 0 | 0 | 95 |
 | `new-components-case-parts.json` | perfboard 24×14, 16 holes round it | 9 | 14 | 14 | 3 |
 | `new-components-case-parts-2.json` | perfboard 24×14, 16 holes round it | 9 | 12 | 12 | 0 |
+| `new-components-case-parts-3.json` | perfboard 26×14, 40 holes round it | 8 | 16 | 16 | 10 |
 | `greenhouse-controller.json` | perfboard 60×38 | 20 | 75 | 25 | 14 |
 | `stereo-tda2030a-amplifier.json` | perfboard 62×27 | 43 | 59 | 23 | 2 |
 | `lm386-amp-off-board.json` | perfboard 24×13, 12 holes round it | 19 | 27 | 12 | 2 |

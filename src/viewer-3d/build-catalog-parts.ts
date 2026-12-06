@@ -24,10 +24,12 @@ import {buildFootswitch} from "./parts/footswitch";
 import {buildFuseHolder} from "./parts/fuse-holder";
 import {buildIrReceiver} from "./parts/ir-receiver";
 import {buildJstXh} from "./parts/jst-xh";
+import {buildKeypad} from "./parts/keypad";
 import {buildJumperCap} from "./parts/jumper-cap";
 import {buildLatchingSwitch} from "./parts/latching-switch";
 import {buildLdr} from "./parts/ldr";
 import {buildLedBargraph} from "./parts/led-bargraph";
+import {buildPanelButton} from "./parts/panel-button";
 import {buildPhoneJack} from "./parts/phone-jack";
 import {buildPushButton} from "./parts/push-button";
 import {buildRcaJack} from "./parts/rca-jack";
@@ -35,6 +37,7 @@ import {buildRelay} from "./parts/relay";
 import {buildRgbLed} from "./parts/rgb-led";
 import {buildRockerSwitch} from "./parts/rocker-switch";
 import {buildRotaryEncoder} from "./parts/rotary-encoder";
+import {buildRotarySwitch} from "./parts/rotary-switch";
 import {buildScrewTerminal} from "./parts/screw-terminal";
 import {buildServo} from "./parts/servo";
 import {buildSevenSegment} from "./parts/seven-segment";
@@ -101,6 +104,14 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "toggle-dpdt": return buildToggleSwitch(kit, definition);
     case "footswitch-3pdt": return buildFootswitch(kit, definition);
     case "rocker-switch": return buildRockerSwitch(kit, definition);
+    case "panel-button-red": return buildPanelButton(kit, definition, "#d32f2f");
+    case "panel-button-black": return buildPanelButton(kit, definition, "#2a2e34");
+    case "rotary-switch-1p12t":
+    case "rotary-switch-2p6t":
+    case "rotary-switch-3p4t":
+    case "rotary-switch-4p3t": return buildRotarySwitch(kit, definition);
+    case "keypad-4x4":
+    case "keypad-3x4": return buildKeypad(kit, definition);
     case "battery-9v": return buildBattery9v(kit, definition);
     case "servo-sg90": return buildServo(kit, definition);
     case "dc-motor-130": return buildDcMotor(kit, definition);

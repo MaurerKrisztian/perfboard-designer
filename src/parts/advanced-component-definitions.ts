@@ -264,6 +264,63 @@ function pentawattAmp(id: string, name: string, keywords: string[], pinLabels: s
 // rows behind, so bent half a hole sideways onto the grid.
 const MULTIWATT_PINS: PinOffset[] = Array.from({length: 15}, (_, i) => i % 2 === 0 ? {dx: i / 2, dy: 0} : {dx: (i - 1) / 2, dy: -2});
 
+// A Lorlin-style rotary switch, one wafer of twelve positions 30° apart, seen from above: its 27.5 mm
+// body round the shaft (which is 4 holes below tag 1). The twelve position tags go round its edge on
+// the holes nearest a circle 4 holes out, tag 1 at the top and on clockwise; each pole takes the next
+// run of them (2P6T: A tags 1-6, B 7-12) and has its common inside, by its tags. Lorlin calls the
+// commons A to D.
+const ROTARY_TAGS: PinOffset[] = [
+  [0, 0], [2, 1], [3, 2], [4, 4], [3, 6], [2, 7], [0, 8], [-2, 7], [-3, 6], [-4, 4], [-3, 2], [-2, 1],
+].map(([dx, dy]) => ({dx, dy}));
+const ROTARY_COMMONS: Record<number, PinOffset[]> = {
+  1: [{dx: 2, dy: 4}],
+  2: [{dx: 2, dy: 4}, {dx: -2, dy: 4}],
+  3: [{dx: 2, dy: 3}, {dx: 0, dy: 6}, {dx: -2, dy: 3}],
+  4: [{dx: 1, dy: 2}, {dx: 2, dy: 5}, {dx: -1, dy: 6}, {dx: -2, dy: 3}],
+};
+const ROTARY_BODY_RADIUS = 27.5 / 2 / 2.54;
+function rotarySwitch(poles: number): AdvancedComponentDefinition {
+  const throws = 12 / poles, letters = "ABCD".slice(0, poles).split("");
+  const kind = `${poles}P${throws}T`;
+  return {
+    id: `rotary-switch-${kind.toLowerCase()}`, refPrefix: "SW", category: "switches", iconFile: "rotary-switch.svg",
+    name: `Rotary Switch (${kind}, Lorlin-style, solder tags)`, fallbackLabel: kind,
+    keywords: ["rotary switch", "selector switch", "wafer switch", "band switch", "lorlin", kind.toLowerCase(), "12 position", "30 degree", "guitar pedal", "case", "panel",
+      ...(poles === 1 ? ["ck1029"] : [])],
+    pinOffsets: [...ROTARY_TAGS, ...ROTARY_COMMONS[poles]],
+    // A single pole's tags are its positions, numbered as its pins are; several poles' are named by pole.
+    pinLabels: [...ROTARY_TAGS.map((_, i) => poles === 1 ? "" : `${letters[Math.floor(i / throws)]}${i % throws + 1}`), ...letters],
+    bodyOutline: rectangularOutline(-ROTARY_BODY_RADIUS, 4 - ROTARY_BODY_RADIUS, ROTARY_BODY_RADIUS, 4 + ROTARY_BODY_RADIUS),
+    iconOffset: {dx: 0, dy: 4}, iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: 0}
+  };
+}
+
+// A membrane matrix keypad, about 70 × 77 mm and 1 mm thick, lying face up: its keys in four rows of
+// `columns`, and the flat ribbon tail out of its bottom edge (85 mm long, drawn short) ending in the
+// 2.54 mm socket that pushes onto a pin header, its pins. Rows first, then columns, left to right.
+const KEYPAD_HALF_WIDTH = 70 / 2.54 / 2;
+const KEYPAD_HEIGHT = 77 / 2.54;
+const KEYPAD_BOTTOM = -8;
+function membraneKeypad(columns: number): AdvancedComponentDefinition {
+  const pins = 4 + columns, middle = (pins - 1) / 2, top = KEYPAD_BOTTOM - KEYPAD_HEIGHT;
+  const left = middle - KEYPAD_HALF_WIDTH, right = middle + KEYPAD_HALF_WIDTH;
+  return {
+    id: `keypad-${columns}x4`, refPrefix: "SW", category: "switches",
+    name: `Membrane Keypad (${columns} × 4, ${pins}-pin)`, fallbackLabel: "KEYPAD",
+    keywords: ["keypad", "membrane keypad", "matrix keypad", "keyboard", "keys", `${columns}x4`, `4x${columns}`, "numeric", "pin code", "arduino", "input"],
+    pinOffsets: inlinePins(pins),
+    pinLabels: [...[1, 2, 3, 4].map(row => `R${row}`), ...Array.from({length: columns}, (_, i) => `C${i + 1}`)],
+    bodyOutline: [
+      {dx: left, dy: top}, {dx: right, dy: top}, {dx: right, dy: KEYPAD_BOTTOM},
+      {dx: pins - 0.5, dy: KEYPAD_BOTTOM}, {dx: pins - 0.5, dy: 0.5}, {dx: -0.5, dy: 0.5}, {dx: -0.5, dy: KEYPAD_BOTTOM},
+      {dx: left, dy: KEYPAD_BOTTOM},
+    ],
+    iconOffset: {dx: middle, dy: (top + 0.5) / 2}, iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: -1.4}
+  };
+}
+
 export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     id: "transistor", refPrefix: "Q", category: "semiconductors.transistors", name: "Transistor (TO-92)", fallbackLabel: "Q",
@@ -533,6 +590,19 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     bodyOutline: rectangularOutline(-2.634, -2.953, 5.634, 2.953), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: 0}
   },
+  // PBS-110 style panel push buttons, momentary and normally open: a round cap on a 7 mm thread, the
+  // hex nut that holds it to the case round it, about 12 mm across, and two solder lugs underneath, put
+  // two holes apart (their spacing varies by maker). A case's reset or start button.
+  ...["red", "black"].map((color): AdvancedComponentDefinition => ({
+    id: `panel-button-${color}`, refPrefix: "SW", category: "switches",
+    name: `Panel Push Button (${color}, momentary, 7 mm)`, fallbackLabel: "PB", symbol: "push-button",
+    keywords: ["push button", "pushbutton", "panel mount", "panel", "momentary", "normally open", "spst", "pbs-110", "r13-507", "reset", "start", "case", "enclosure"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
+    bodyOutline: rectangularOutline(-1.362, -2.362, 3.362, 2.362), iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: 0}
+  })),
+  ...[1, 2, 3, 4].map(rotarySwitch),
+  ...[4, 3].map(membraneKeypad),
   {
     // Kingbright DC-10: 20 pins in a 0.3" DIP, numbered like a DIP IC. LED k runs from anode
     // pin k (bottom row) to cathode pin 21 - k, straight above it.
