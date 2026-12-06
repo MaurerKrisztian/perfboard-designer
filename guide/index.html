@@ -225,6 +225,44 @@
             Resizing keeps every part and wire that still fits. If making the board smaller would cut
             something off, the editor asks first, and a resize can't be undone.
           </p>
+          <h3 id="off-board">Parts off the board: pots, jacks and switches on the case</h3>
+          <p>
+            Plenty of parts never sit on the board: pots, jacks, toggle and foot switches, panel LEDs,
+            a DC jack or a battery holder are mounted on the case and wired to the board. Tick
+            <strong>Off-board parts</strong> in the Board panel to keep room round the board for them,
+            then place them there as you would on the board, where they go on the case: pots along the
+            top, jacks at the sides. <strong>Room round it</strong> sets how many holes of space there
+            are on each side.
+          </p>
+          <figure class="hero-shot tour-clip">
+            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Parts off the board</span></div>
+            <video src="../tour/off-board.mp4" poster="../tour/off-board.webp" width="960" height="600"
+                   controls muted loop playsinline preload="none" aria-label="Parts off the board"></video>
+            <figcaption>Off-board parts keeps room round the board: a pot placed there and wired to a pin header ends in dupont plugs, on the flat board and in 3D.</figcaption>
+          </figure>
+          <p>
+            Wire them to the board with the Wire tool: from a hole on the board to a pin of the part off
+            it. Off the board there are no holes and no copper, so a wire's end joins only the pin it's
+            on; solder paths, notes and strip cuts stay on the board. A part goes all on the board or
+            all off it: where it would sit across the board's edge, the editor marks the spot in red and
+            won't put it there. The nets, the component list (which says <strong>Off the board</strong>
+            for them), the build guide (they come last, with their wires) and the 3D board all include
+            them. Resizing keeps them as far from the edges they're past, and turning the space off
+            asks first if anything is in it.
+          </p>
+          <p>
+            On the board, a wire from a part off it ends one of two ways. End it in a
+            <strong>hole</strong> and it's soldered there. End it on a <strong>connector's pin</strong>
+            and it's fastened to the connector instead, which is what connectors are for: it goes into
+            a <strong>screw terminal's</strong> opening, a dupont plug pushes into a
+            <strong>female header's</strong> socket or onto a <strong>pin header's</strong> pin, and a
+            JST housing pushes into a <strong>JST XH</strong> header. The board draws it that way, a
+            plug standing on the pin with the wire out of its top, or the wire running into the
+            terminal's opening from in front of it, so put the terminal's opening side toward the part.
+            The 3D board shows the same, and the build guide says to screw it in or plug it on
+            rather than solder it. These wires hang in the air over the board, so they're drawn over
+            its parts. What's connected is the same either way: the wire is on that pin's net.
+          </p>
         </section>
 
         <section id="components">
@@ -558,7 +596,7 @@
           <h2>Zoom and pan</h2>
           <ul>
             <li>Scroll the mouse wheel over the board to zoom in and out around the pointer, or use the <strong>+</strong> and <strong>−</strong> buttons.</li>
-            <li>Click <strong>Fit</strong> to fit the whole board on screen; it then reads <strong>100%</strong>, which takes you back to full size.</li>
+            <li>Click <strong>Fit</strong> to fit the whole board on screen; it then reads <strong>100%</strong>, which takes you back to full size. Zoom in or out yourself and it reads <strong>Fit</strong> again.</li>
             <li>Drag from between the holes, or from around the board, to pan (a drag from a hole draws a wire). Hold <kbd>Space</kbd> and drag, or drag with the middle mouse button, to pan with any tool and from anywhere.</li>
             <li><strong>Focus</strong> (or <kbd>F</kbd>) gives the board the whole screen, and the View menu hides either sidebar.</li>
           </ul>
