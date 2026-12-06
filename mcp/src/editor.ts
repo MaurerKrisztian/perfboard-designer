@@ -19,8 +19,7 @@ export {
   boardPins, comparePins, computeNets, isPowerNet, type Net, type Netlist, type NetPin, pinId, pinName,
 } from "../../src/project-file/nets";
 export {layoutProjectWires, type WireLayout} from "../../src/project-file/wire-crossings";
-export {shortedRails} from "../../src/project-file/rails";
-export {polarityWarnings} from "../../src/project-file/polarity";
+export {type BoardProblem, checkBoard, type CheckLevel, problemPlaces} from "../../src/project-file/board-checks";
 export {MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
 export {
   decodeEmbeddedProject, makeHostedShareFragment, makeShareFragment, makeStoredShareFragment, MAX_SHARED_PROJECT_BYTES,
@@ -47,6 +46,7 @@ export {
   isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardRefs, offBoardSpace, resizedPlaces, straddlesEdge,
 } from "../../src/project-file/off-board";
 export {fittingText, isLead, wireFittings} from "../../src/project-file/wire-fittings";
+export {pluggedParts} from "../../src/project-file/plugged-parts";
 export {includeRequiredComponents, validateRequirements} from "../../src/project-file/requirements";
 export {buildSteps, describeBuildSteps} from "../../src/project-file/build-order";
 export {type SavedBuildItem} from "../../src/project-file/project-file";

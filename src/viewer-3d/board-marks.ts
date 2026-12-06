@@ -268,7 +268,7 @@ export class BoardMarksLayer {
         this.ghosts.set(key, ghost);
         this.root.add(holder);
       }
-      ghost.holder.position.set((at[0] - ghost.builtAt[0]) * PITCH, this.model.liftAt(at), (at[1] - ghost.builtAt[1]) * PITCH);
+      ghost.holder.position.set((at[0] - ghost.builtAt[0]) * PITCH, this.model.liftFor(part), (at[1] - ghost.builtAt[1]) * PITCH);
       ghost.holder.visible = true;
       ghost.used = ++this.ghostUse;
     }

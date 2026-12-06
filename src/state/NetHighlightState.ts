@@ -9,6 +9,8 @@ export interface NetHighlight {
   pins: string[];
   holes: GridPos[];
   wires: SavedWire[];
+  // A board problem lit up in the Nets panel instead of a net (board-nets.ts' problemKey()).
+  problem?: string;
 }
 
 // The net picked in the Nets panel (nets-panel.ts), lit up on the board by redrawCanvas().

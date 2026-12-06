@@ -663,7 +663,8 @@ under a part standing over its pins (an LED, a pot) rather than through it. Its 
 wider than a wire's on the board. `buildWire()` builds the plug or the bare end in the clamp, soldering neither;
 `solderedHoles()` keeps fastened ends out of the joints and the build guide's rings, and the build
 guide says how each is fastened (`fittingText()`). The MCP server's `render_board` lists it, and
-`validate_project` warns about two plugs on one pin.
+`validate_project` warns about two plugs on one pin, and about a plug in a female header's socket a
+part is plugged into (section 9).
 
 > **Extend: a new connector.** Give its definition a `connector` kind. A new kind needs its look in
 > `drawLeads()` and in `wire-stack.ts`'s `fittedEnd()`/`buildWire()`, and its words in `fittingText()`.
@@ -907,9 +908,10 @@ always agree.
   shared with the PDF and the shared board's page); `PinList.tsx` draws both views, for the
   nets and for Required connections. A rail's net has a ground or supply icon.
 
-**Supply rails and polarity** (`src/project-file/rails.ts`, `src/project-file/polarity.ts`): which
-nets are supply rails and which way round polarized parts sit on them, from a project file and its
-nets alone, like the nets.
+**Supply rails, shorts and polarity** (`src/project-file/rails.ts`,
+`src/project-file/shorted-parts.ts`, `src/project-file/polarity.ts`): which nets are supply rails,
+what's shorted and which way round polarized parts sit on them, from a project file and its nets
+alone, like the nets.
 
 - A net is a rail when its pins are named after one (the names nets take their names from,
   `isPowerName()` in `nets.ts`: a chip's VCC or GND, a module's 5V or 3V3), when it holds a power
@@ -922,18 +924,63 @@ nets alone, like the nets.
   negative one, ground with a negative supply, two different stated voltages (5V and 3V3), or a
   battery's two terminals. Names for one rail together (VCC and 5V, GND and AGND, GND and V-)
   aren't a short.
+- `shortedParts()` lists two-lead parts shorted out: both leads on one net, so the part does
+  nothing. A wire does it (often one ending a hole off) or, on a stripboard, a strip (`byStrip`:
+  the strips join the leads with no wire at all, the part laid along one). Chips' and modules' pins
+  share nets on purpose, so only two-lead parts are judged, and not those on a net joining rails:
+  the short puts them there, and it's the one thing to fix.
 - `polarityWarnings()` names polarized parts the rails show to be the wrong way round. An LED, an
   electrolytic capacitor or a part with + and − pins (a buzzer) is backwards when both its ends are
   on rails the wrong way round, when its cathode or − is on a positive supply no other rail is
   known to be above, or when its anode or + is on ground with no negative supply. A plain diode is
   reported only when it conducts straight across the supply: a cathode on VCC is a flyback or
   clamp diode doing its job. A part between two signals is never judged.
-- The editor keeps the warnings with the nets (`board-nets.ts`) and lists them in the Nets panel,
-  in a fold open from the start above the others (`src/ui/nets/PolarityWarnings.tsx`). A click on
-  one selects the part (on a phone, putting the sheet away); a two-lead part turns round from
-  there, or with the selection's Turn round (`src/features/part-polarity.ts`: its leads swap holes,
-  one undoable `move`). The MCP server's `validate_project` warns about each, and about shorted
-  rails.
+- All three are board checks (below). The parts that look backwards have a fold of their own in
+  the Nets panel (`src/ui/nets/PolarityWarnings.tsx`): a click selects the part (on a phone,
+  putting the sheet away); a two-lead part turns round from there, or with the selection's Turn
+  round (`src/features/part-polarity.ts`: its leads swap holes, one undoable `move`).
+
+**Board checks** (`src/project-file/board-checks.ts`): every check of a board, in one place.
+`checkBoard(project, nets)` lists what's wrong with the board or worth a look, from a project file
+and its nets alone, like the nets. The editor's Nets panel, the project PDF's Checks and the MCP
+server's `validate_project` all show what it finds, each problem at the one level it has here, so
+they never disagree.
+
+- **Errors** make the board wrong, as drawn it can't be built: two parts' pins in one hole (but for
+  a part plugged into female headers), a pin off the board, a part across its edge or unknown, a
+  two-lead part with both leads in one hole, a wire of no length.
+- **Warnings** are likely mistakes: two parts' thin leads in one hole (they fit, but are hard to
+  solder well), overlapping bodies, duplicate wires, a wire end in an empty hole (on a perfboard)
+  or a cut one, a pin in a cut hole, two plugs on one pin, a part shorted out, supply rails shorted,
+  a part in backwards, IC pins and two-lead parts' leads connected to nothing, wires connecting no
+  pins.
+- **Notes** are worth a look but often meant: a wire passing or bending over a pin or a wire's end
+  it doesn't join, a strip joining a chip's own pins, wires crossing.
+- A wire ending under a part's body isn't judged: a part may stand over the board, plugged into
+  female headers or on long leads, with wiring under it.
+- Only the words differ. `problem-text.ts` words each problem for people (hole names, "the wire
+  from A3 to C3"); the MCP server's `mcp/src/problem-messages.ts` words it for agents ([col, row],
+  `wires[i]`, what to change in the file). `problemPlaces()` gives the holes and wires to light up.
+- The editor keeps the problems with the nets (`board-nets.ts`) and shows them in the Nets panel
+  (`src/ui/nets/BoardProblems.tsx`): the problems open at the top, errors red and warnings amber,
+  and the notes folded below as Worth a look. A click lights one up on the board as a net is
+  (`toggleProblemHighlight()`; `NetHighlightState.problem` finds it again after a change). Parts in
+  backwards, and pins and wires connected to nothing, show in the folds they had before.
+- The MCP server checks only what needs the file as written on top (entries the reader left out,
+  version fields, refs it renamed) and the agent's `expectNets`.
+- `examples/board-checks-perfboard.json` and `examples/board-checks-stripboard.json` show every
+  check: one deliberate mistake of each kind, errors, warnings and notes, each labelled by a note on
+  the hole beside it and listed in the board's description; the stripboard one has the mistakes only
+  a stripboard can make (a part shorted by a strip, pins and wire ends in cut holes, a strip joining
+  a chip's pins). A few errors only a file written by hand can hold (an unknown part, a pin off the
+  board, a part across its edge, a wire of no length), as the editor and the MCP server won't make
+  them. Open one by link (docs/testing-with-agents.md) or drop it on the editor; when a check is
+  added or changed, change these boards with it.
+
+> **Extend: add a board check.** A kind with its level in `BoardProblem` and a check in
+> `board-checks.ts` (and its places in `problemPlaces()`), then its words for people in
+> `problem-text.ts` and for agents in `mcp/src/problem-messages.ts`; the compiler finds a kind left
+> unworded. Describe it in `validate_project`'s description and the MCP guide.
 
 **Wire crossings** (`src/project-file/wire-crossings.ts`): jumper wires are insulated. Where one
 runs across another wire, or over a hole holding a pin, a lead or another wire's end, it goes
@@ -985,10 +1032,23 @@ part with its catalog icon, which the dialog looks up with the Nets panel's `par
 shopping list with a box to tick per row), through the browser's print dialog
 (`print-frame.ts`, shared with the project PDF), where Save as PDF makes the PDF.
 
+**Parts plugged into female headers** (`src/project-file/plugged-parts.ts`): a female header (a
+definition whose `connector` is `"socket"`) soldered to the board is a socket, and a part with every
+pin in one of its sockets, each holding nothing but the header's pin and that one, is plugged into
+it (`pluggedParts()`: a module or a dev board, most often, but any part). It follows from where the
+parts are, like the nets: nothing is saved, and the nets don't change, as everything in a hole is
+joined anyway. A part with only some pins in sockets, or a socket with two parts' pins in it, is two
+parts in a hole as before. The 3D board stands a plugged part on its header (`FEMALE_HEADER_HEIGHT`,
+section 11), the build guide plugs it in after the test, the MCP server's `validate_project` takes
+its shared holes for what they are (and says which pins are out when only some are in), and
+`render_board` lists it as plugged in. The 2D board draws both as it always has (a dev board, being
+a chip, under the header's tiles), which keeps the headers in sight and clickable.
+
 **Build guide** (`src/project-file/build-order.ts`): the steps to build the board in, worked out
 from a project file like the nets, so the editor's build mode, the `view/` page, the project PDF and
 the MCP server's `get_build_steps` give the same steps. `boardBuildItems()` lists everything to do:
-each placed part (a DIP chip twice, its socket with the sockets and the chip after the test), each
+each placed part (a DIP chip twice, its socket with the sockets and the chip after the test; a part
+plugged into female headers once, a `chip` item with `into`, its headers, plugged in after the test), each
 wire and solder path, a stripboard's cuts, and the test once there are parts. Each has a stage
 (`src/parts/build-stages.ts`): a part's is its definition's `buildStage` where its part stands taller
 or lower than its category's (an LED among the diodes, a header among the connectors), else its
@@ -1343,7 +1403,11 @@ rebuilds only what changed, so the 3D board follows an edit at once.
 - A part is known by its look: its entry less its place, ref and identity (`partLook()`; a two-lead
   part keeps its span). One that's unchanged is left alone, one that only moved is moved (its
   holder group shifted by whole holes), and anything else is built again. Matching goes by
-  `instanceId` first, then by look, so undo's copy of a part reuses the model.
+  `instanceId` first, then by look, so undo's copy of a part reuses the model. A part stands
+  lifted where it isn't on the board's face: off the board by `OFF_BOARD_LIFT`, and plugged into
+  female headers (`pluggedParts()`, section 9) by `FEMALE_HEADER_HEIGHT`, on top of them; the
+  holder is raised, the model unchanged. Its pin tags go up with it (`partLift()`), and a part about
+  to be placed is lifted where it would plug in (`liftFor()`).
 - A jumper is known by its route as laid out over the others (`viewerWires()`, from
   `layoutProjectWires()`), and is one smooth tube (`tubeGeometry()` in `scene-kit.ts`: a ring of
   vertices at each point of its centreline, mitred at corners) plus one for its two bare ends: two
@@ -1475,7 +1539,7 @@ dependency is listed in one place.
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
 | `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban, email choice), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `email-consent.ts` the email choice, unsubscribe links and page, `account-requests.ts` the `/account`, `/admin`, `/live/` and `/unsubscribe` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
 | `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op (`set_board`'s `offBoardSpace` and parts and jumpers off the board follow `src/project-file/off-board.ts`) |
-| `validate.ts`, `expected-nets.ts` | checks, one function per check; `expectNets` |
+| `validate.ts`, `problem-messages.ts`, `expected-nets.ts` | the checks: the file as written, then the shared board checks (`src/project-file/board-checks.ts`) in agents' words; `expectNets` |
 | `render-board.ts`, `nets-report.ts` | text drawing of a board; nets as agents name pins |
 | `guide.ts` | `INSTRUCTIONS` (keep under ~2 KB) and the full guide; keep the two in step |
 | `resources.ts`, `examples.ts` | served documents and example projects |
@@ -1492,8 +1556,9 @@ uploaded with it as a compiled module (Workers can't compile WebAssembly at run 
 > a description written for agents. Take `projectId`/`project` through `project-source.ts`, and
 > format replies with `reply.ts`. Facts about parts belong in the definitions, not in `mcp/`.
 >
-> **Extend: add a validation check.** A function in `validate.ts` taking the `Board`, called from
-> `validateProject`; describe it in `validate_project`'s description and the guide.
+> **Extend: add a validation check.** A check of the board goes in the shared
+> `src/project-file/board-checks.ts` (see Board checks), so the editor shows it too; only one that
+> needs the file as written goes in `validate.ts`.
 >
 > **Extend: add an example.** A v3 file in `examples/`, its id in `build.mjs`'s `EXAMPLES` and
 > in `src/examples.ts`. Keep it valid with its `expectNets`.

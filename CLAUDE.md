@@ -648,13 +648,10 @@ renderer's. What's connected comes only from the shared `computeNets()` and `lay
 (Nets and Wire crossings below): never write connectivity or crossing logic in `mcp/`; add what's
 missing to those modules without reshaping their output, which the Nets panel and canvas use.
 `get_nets` (`mcp/src/nets-report.ts`) names pins as agents write them, via `pinName()` in `nets.ts`
-("U1.8 VCC", "D1.K", "C1.+", "R1.1"). Beyond the format, `validate_project` (`mcp/src/validate.ts`, one function per check)
-warns about a wire passing over a pin without ending there, duplicate wires, a two-lead part with both leads on one net, IC pins and two-lead parts' leads
-connected to nothing (not dev boards' or NC pins), wires that connect no pins, supply rails shorted
-together (`shortedRails()`: VCC with GND, 5V with 3V3, a battery's two terminals; VCC with 5V is one
-rail), polarized parts in backwards (`polarityWarnings()`, below), and on a stripboard, pins of one part shorted by a
-strip or sitting in a cut hole. Wires crossing are only listed in its `notes`, never warned about.
-Its optional `expectNets` (`mcp/src/expected-nets.ts`: the netlist the agent meant, as lists of
+("U1.8 VCC", "D1.K", "C1.+", "R1.1"). Beyond the format (entries left out, version fields, refs
+renamed: `mcp/src/validate.ts`), `validate_project` reports the board's problems as the shared
+checker finds them (Board checks below), worded for agents by `mcp/src/problem-messages.ts`: never
+write a board check in `mcp/`. Its optional `expectNets` (`mcp/src/expected-nets.ts`: the netlist the agent meant, as lists of
 "REF.pin") reports every missing or extra connection as an error, treating the list as complete.
 Check server changes with a throwaway script outside the repo that drives the built
 `dist/server.js`. `.mcp.json` runs that file as the `perfboard` server, so rebuild after a change; a
@@ -678,21 +675,55 @@ such wires lights it up on the board until clicked again: `NetHighlightState` ho
 wires, drawn by the renderer (`view.highlight`, `src/board-render/layers/net-highlight.ts`), and `board-nets.ts` moves it to whichever net holds most of its pins
 after each change (most of its wires, for wires connecting no pins).
 
-**Supply rails and polarity** (`src/project-file/rails.ts`, `src/project-file/polarity.ts`), from a
+**Supply rails, shorts and polarity** (`src/project-file/rails.ts`, `src/project-file/shorted-parts.ts`, `src/project-file/polarity.ts`), from a
 project file and its nets alone like the nets. A net is a rail when its pins are named after one
 (the nets' rail names, `isPowerName()`: a chip's VCC/GND, a module's 5V), when it holds a power
 source's terminal (a definition's `powerSource`: a battery holder's + is the positive supply, its −
 ground) or when one of its holes has a rail's name as its note ("+9V"); `supplyRails()` says which
 side each is (positive, ground, negative; VSS/VEE/V- is ground unless the board's ground is another
-net), and `shortedRails()` the nets joining rails that can't be one. `polarityWarnings()` names
+net), and `shortedRails()` the nets joining rails that can't be one. `shortedParts()` names
+two-lead parts with both leads on one net (shorted out, by a wire or a strip, `byStrip`), leaving
+out those on a net that joins rails, which only that short puts there. `polarityWarnings()` names
 polarized parts the rails show to be the wrong way round: an LED, an electrolytic capacitor or a
 part with + and − pins (a buzzer) with an end on the wrong rail, or a plain diode conducting
 straight across the supply (one with its cathode on VCC is a flyback diode, not a mistake). Only
-what the rails settle is reported: a part between two signals is never judged. The editor lists
-them in the Nets panel's open fold above the others (`src/ui/nets/PolarityWarnings.tsx`, kept by
-`board-nets.ts`): a click selects the part, and a two-lead part turns round from there or with the
-selection's Turn round (`src/features/part-polarity.ts`: its leads swap holes, one undoable `move`).
-The MCP server warns about each in `validate_project`.
+what the rails settle is reported: a part between two signals is never judged. All three are
+board checks (below); the parts that look backwards have their own fold in the Nets panel
+(`src/ui/nets/PolarityWarnings.tsx`): a click selects the part, and a two-lead part turns round from
+there or with the selection's Turn round (`src/features/part-polarity.ts`: its leads swap holes, one
+undoable `move`).
+
+**Board checks** (`src/project-file/board-checks.ts`): every check of a board in one place,
+`checkBoard(project, nets)`, from a project file and its nets alone like the nets, so the editor's
+Nets panel, the project PDF's Checks and the MCP server's `validate_project` report the same
+problems at the same level. An error makes the board wrong (two parts' pins in one hole, but for a
+part plugged into female headers; a part off the board or unknown); a warning is a likely mistake
+(two parts' leads in one hole, overlapping bodies, duplicate wires, a wire end in an empty or cut
+hole, a pin in a cut hole, two plugs on one pin, a part shorted out, supply rails shorted, a part in
+backwards, IC pins and two-lead parts' leads connected to nothing, wires connecting no pins); a
+note is worth a look but often meant (a wire passing or bending over a pin or a wire's end it
+doesn't join, a strip joining a chip's own pins, wires crossing). A wire ending under a part's body
+isn't judged. Only the words differ: `problem-text.ts` for people (hole names, "the wire from A3 to
+C3"), `mcp/src/problem-messages.ts` for agents ([col, row], `wires[i]`). The editor keeps them with
+the nets (`board-nets.ts`) and shows them in the Nets panel (`src/ui/nets/BoardProblems.tsx`):
+problems (errors red, warnings amber) open at the top, notes folded below as Worth a look, a click
+lighting one up on the board as a net is (`toggleProblemHighlight()`, `NetHighlightState`'s
+`problem`); parts in backwards, and pins and wires connected to nothing, show in the folds they had
+before. A new check: a kind and its level in `board-checks.ts`, its words in both wordings.
+`examples/board-checks-perfboard.json` and `board-checks-stripboard.json` show every check the
+editor can be given, one deliberate mistake of each kind, each labelled by a hole note and listed in
+the board's description: keep them so when a check is added or changed.
+
+**Parts plugged into female headers** (`src/project-file/plugged-parts.ts`): a part (a module, a dev
+board, any part) with every pin in a female header's socket (a definition with `connector: "socket"`),
+each socket holding only the header's pin and that one, is plugged into it (`pluggedParts()`), from
+a project file alone like the nets: nothing saved, the nets unchanged. Only a whole part plugs in;
+some pins out, or two parts' pins in a socket, is still two parts in a hole. The 3D board stands it
+on the header (`FEMALE_HEADER_HEIGHT`: `board-model.ts`'s lift, `partLift()` for its pin tags,
+`liftFor()` for a part about to be placed), the build guide plugs it in after the test (a `chip`
+item with `into`, its headers soldered in with the sockets; `set_build_order` takes its ref or
+`{chip}`), the MCP server's `validate_project` accepts its shared holes (and warns about a lead
+plugged into its socket) and `render_board` lists it as plugged in. The 2D board draws as before.
 
 **Build guide** (`src/project-file/build-order.ts`, `src/parts/build-stages.ts`): the steps to build
 a board in, from a project file alone like the nets, so the editor's build mode, the `view/` page,
@@ -702,7 +733,7 @@ lower than its category's, else its category's): the parts first, lowest first, 
 on the parts being soldered when it's turned over (cuts, resistors and diodes, sockets and headers,
 small capacitors and transistors, LEDs/electrolytics/regulators, tall parts, modules), then the wires
 (the component side's links, then the copper side's bridges and wiring, soldered onto the parts'
-joints), then the parts off the board and the wires to them, then a test before a DIP chip, whose socket went in with the sockets, plugs in. Within a
+joints), then the parts off the board and the wires to them, then a test before a DIP chip, whose socket went in with the sockets, plugs in (and a part plugged into female headers, which went in there too). Within a
 stage the same part and value go together. A link goes in with a part only when it must
 (`tieLinksToParts()`): one sharing a hole with a part's pin (or with such a link) goes in with that
 part, the first of them, as the two go through the hole together and are soldered as one joint, and

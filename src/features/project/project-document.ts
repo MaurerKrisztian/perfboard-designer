@@ -3,9 +3,9 @@ import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
 import {groupPartList, partList} from "../../project-file/part-list";
-import {polarityWarnings} from "../../project-file/polarity";
+import {BoardProblem, checkBoard} from "../../project-file/board-checks";
+import {problemText} from "../../project-file/problem-text";
 import type {ProjectFile} from "../../project-file/project-file";
-import {shortedRails} from "../../project-file/rails";
 import {requiredNetReports} from "../../project-file/requirements";
 import {isSolderPath} from "../../project-file/wire-path";
 import {BuildItem, buildSteps, buildStepView, describeBuildSteps} from "../../project-file/build-order";
@@ -65,10 +65,11 @@ const COVER_EXTRAS = 117;
 const BOARD_SECTION_EXTRAS = 83;
 const CIRCUIT_SECTION_EXTRAS = 60;
 
-// What the board's checks found: problems to fix, and things only worth a look.
+// What the board's checks found: problems to fix, and things only worth a look. The problems are
+// the shared checker's (board-checks.ts), as the Nets panel and the MCP server report them; pins
+// and wires connected to nothing are listed from the nets, as the Nets panel lists them.
 interface Checks {
-  shorts: ReturnType<typeof shortedRails>;
-  backwards: ReturnType<typeof polarityWarnings>;
+  problems: BoardProblem[];
   required: ReturnType<typeof requiredNetReports>;
   unconnected: Net[];
   stray: Net[];
@@ -76,8 +77,8 @@ interface Checks {
 
 function runChecks(project: ProjectFile, netlist: Netlist): Checks {
   return {
-    shorts: shortedRails(project, netlist),
-    backwards: polarityWarnings(project, netlist),
+    problems: checkBoard(project, netlist).filter(problem => problem.level !== "note" && problem.kind !== "loose-pins" && problem.kind !== "stray-wires")
+      .sort((a, b) => Number(b.level === "error") - Number(a.level === "error")),
     required: requiredNetReports(project, netlist.nets),
     unconnected: netlist.nets.filter(net => net.pins.length === 1),
     stray: netlist.nets.filter(net => net.pins.length === 0),
@@ -85,7 +86,7 @@ function runChecks(project: ProjectFile, netlist: Netlist): Checks {
 }
 
 const problemCount = (checks: Checks) =>
-  checks.shorts.length + checks.backwards.length + checks.required.filter(report => !report.wired).length;
+  checks.problems.length + checks.required.filter(report => !report.wired).length;
 const noteCount = (checks: Checks) => (checks.unconnected.length ? 1 : 0) + (checks.stray.length ? 1 : 0);
 
 function verdict(checks: Checks, linked: boolean): string {
@@ -158,15 +159,14 @@ function checkCard(kind: "bad" | "note" | "good", title: string, body = ""): str
   return `<div class="check ${kind}"><h3>${title}</h3>${body}</div>`;
 }
 
-function checksSection(checks: Checks, iconFor: IconFor): string {
+function checksSection(checks: Checks, project: ProjectFile, iconFor: IconFor): string {
   const cards: string[] = [];
-  for (const short of checks.shorts) {
-    cards.push(checkCard("bad", `Short circuit: ${escapeHtml(short.rails.join(" and "))} are joined`,
-      `<p>These supply rails are one net, so the supply is shorted. Find the wire or joint that joins them.</p><div class="chips">${short.pins.map(pin => pinChip(pin, iconFor)).join("")}</div>`));
-  }
-  for (const part of checks.backwards) {
-    cards.push(checkCard("bad", `${escapeHtml(part.ref)} looks backwards`,
-      `<p>${iconTile(iconFor(part.ref), true)} The ${escapeHtml(part.part)}: ${escapeHtml(part.detail)}. ${escapeHtml(part.consequence ?? "")} ${escapeHtml(part.fix)}</p>`));
+  for (const problem of checks.problems) {
+    const text = problemText(problem, project);
+    const icon = text.refs.length === 1 ? `${iconTile(iconFor(text.refs[0]), true)} ` : "";
+    const pins = problem.kind === "rails-shorted" || problem.kind === "part-shorted"
+      ? `<div class="chips">${problem.pins.map(pin => pinChip(pin, iconFor)).join("")}</div>` : "";
+    cards.push(checkCard("bad", escapeHtml(text.title), `<p>${icon}${escapeHtml(text.detail)}</p>${pins}`));
   }
   const required = checks.required;
   if (required.length) {
@@ -186,7 +186,7 @@ function checksSection(checks: Checks, iconFor: IconFor): string {
       `<p>Probably left over from an edit: ${checks.stray.length === 1 ? "it joins" : "they join"} nothing to anything.</p>`));
   }
   if (!problemCount(checks) && !noteCount(checks) && !required.length) {
-    cards.push(checkCard("good", "All clear", "<p>No short circuits, no parts in backwards, and every pin is connected.</p>"));
+    cards.push(checkCard("good", "All clear", "<p>No problems found, and every pin is connected.</p>"));
   }
   return cards.join("");
 }
@@ -299,7 +299,7 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
   if (wanted.has("checks")) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("checks"), "Checks", "What the editor's checks find on this board.")}
-      ${checksSection(checks, iconFor)}
+      ${checksSection(checks, project, iconFor)}
     </section>`);
   }
   const trueSize = wanted.has("true-size") ? trueSizePages(project, icons, paper) : undefined;

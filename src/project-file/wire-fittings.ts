@@ -58,6 +58,8 @@ function connectorPins(project: Pick<ProjectFile, "placedAdvancedComponents">): 
     const reach = screw ? Math.max(...(def.bodyOutline ?? def.pinOffsets).map(point => point.dy)) : undefined;
     advancedPartShape(def, entry).pins.forEach((point, i) => {
       const at: GridPos = [Math.round(point.x), Math.round(point.y)];
+      // A female header's socket stays what a lead meets there, a part plugged into it or not.
+      if (pins.get(key(at))?.kind === "socket") return;
       pins.set(key(at), {
         kind, ref: entry.ref, definitionId: def.id, pin: i + 1, at,
         ...(screw ? {facing, reach} : {}),

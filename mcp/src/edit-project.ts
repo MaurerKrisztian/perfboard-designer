@@ -1,7 +1,7 @@
 import {
   advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
-  pinName, type PinNames, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
+  pinName, type PinNames, pluggedParts, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
   shapedPartSpec, isModulePart, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
 } from "./editor";
 import {findPart, icEntry, noSuchPart} from "./parts";
@@ -699,11 +699,12 @@ function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string 
     return "Back to the automatic build order, the lowest parts first.";
   }
   const named = new Set<string>();
+  const plugged = pluggedParts(project);
   const steps = op.steps.map((step, s) => ({
     ...(step.title?.trim() ? {title: step.title.trim().slice(0, 120)} : {}),
     ...(step.note?.trim() ? {note: step.note.trim().slice(0, 2000)} : {}),
     items: step.items.map((item, i) => {
-      const saved = savedBuildItem(project, item, `steps[${s}].items[${i}]`);
+      const saved = savedBuildItem(project, plugged, item, `steps[${s}].items[${i}]`);
       const key = JSON.stringify("part" in saved || "chip" in saved ? {...saved, ref: undefined} : saved);
       if (named.has(key)) throw new OpError(`steps[${s}].items[${i}] is already in a step: name each thing once.`);
       named.add(key);
@@ -715,16 +716,21 @@ function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string 
   return `Set the build order: ${plural(steps.length, "step")} naming ${plural(things, "thing")}; get_build_steps shows where the rest go.`;
 }
 
-function savedBuildItem(project: ProjectFile, item: BuildItemInput, where: string): SavedBuildItem {
+// A part plugged into female headers (`plugged`, by ref) goes in by being plugged in: by its ref
+// alone or as a chip, it's that.
+function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, item: BuildItemInput, where: string): SavedBuildItem {
   if (typeof item === "string") {
     if (item.trim().toLowerCase() === "test") return {test: true};
     const {entry} = findRef(project, item);
-    return {part: entry.instanceId ?? entry.ref, ref: entry.ref};
+    const id = entry.instanceId ?? entry.ref;
+    return plugged.has(entry.ref) ? {chip: id, ref: entry.ref} : {part: id, ref: entry.ref};
   }
   if ("chip" in item) {
-    const {entry, kind} = findRef(project, item.chip);
-    if (kind !== "ic" || isModulePart(entry.category, entry.name)) {
-      throw new OpError(`${where}: ${entry.ref} isn't a chip that plugs into a socket; name it by its ref alone.`);
+    const found = findRef(project, item.chip);
+    const {entry} = found;
+    const socketed = found.kind === "ic" && !isModulePart(found.entry.category, found.entry.name);
+    if (!socketed && !plugged.has(entry.ref)) {
+      throw new OpError(`${where}: ${entry.ref} isn't a chip that plugs into a socket, nor a part plugged into female headers; name it by its ref alone.`);
     }
     return {chip: entry.instanceId ?? entry.ref, ref: entry.ref};
   }

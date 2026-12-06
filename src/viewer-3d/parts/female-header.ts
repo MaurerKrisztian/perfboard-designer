@@ -1,11 +1,11 @@
 import {Group, Vector3} from "three";
 import {PinOffset} from "../../parts/advanced-component-definitions";
-import {PITCH, SceneKit} from "../scene-kit";
+import {FEMALE_HEADER_HEIGHT, PITCH, SceneKit} from "../scene-kit";
 import {addLeads} from "./part-geometry";
 
 export function buildFemaleHeader(kit: SceneKit, offsets: PinOffset[]): Group {
   const group = new Group();
-  const height = 8.5, tile = PITCH - 0.04, socket = 1.05, wall = (tile - socket) / 2;
+  const height = FEMALE_HEADER_HEIGHT, tile = PITCH - 0.04, socket = 1.05, wall = (tile - socket) / 2;
   const contact = kit.standard("socket-contact", {color: "#b49a58", metalness: 1, roughness: 0.4});
   for (const offset of offsets) {
     const centerX = offset.dx * PITCH, centerZ = offset.dy * PITCH;

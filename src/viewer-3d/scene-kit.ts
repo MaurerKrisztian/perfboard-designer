@@ -23,6 +23,9 @@ export const OFF_BOARD_LIFT = 6;
 // Where on such a part's pins (mm over the board's top face) a lead is soldered: near their tips,
 // clear of the body.
 export const OFF_BOARD_PIN_JOINT_Y = OFF_BOARD_LIFT + LEAD_TIP_Y + 0.9;
+// How tall a female header stands (mm): a part plugged into one (src/project-file/plugged-parts.ts)
+// stands this much higher, on top of it, its pins down in its sockets.
+export const FEMALE_HEADER_HEIGHT = 8.5;
 
 /** Maps canvas pixels onto the board: x right, z toward the viewer (canvas y runs down), y up
  *  out of the top face, with the board centered on the origin. */

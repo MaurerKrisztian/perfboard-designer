@@ -1,6 +1,6 @@
 import {
-  computeNets, fittingText, GridPos, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, ProjectFile,
-  solderPathHoles, wireFittings, wireLegs, wirePoints,
+  computeNets, fittingText, GridPos, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
+  ProjectFile, solderPathHoles, wireFittings, wireLegs, wirePoints,
 } from "./editor";
 import {holeKey, joinList, showHole} from "./text";
 
@@ -93,7 +93,10 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   if (board.type === "stripboard") board.cuts.forEach(at => set(at, "x"));
   for (const wire of project.wires) if (!isSolderPath(wire)) [wire.from, wire.to].forEach(at => set(at, "o"));
   layout.junctions.forEach(at => set(at, "*"));
-  parts.forEach((part, i) => part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`)));
+  // A part plugged into female headers stands on them, its pins over theirs.
+  const plugged = pluggedParts(project, parts);
+  const stacked = parts.map((part, i) => ({part, i})).sort((a, b) => Number(plugged.has(a.part.ref)) - Number(plugged.has(b.part.ref)));
+  for (const {part, i} of stacked) part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`));
 
   const width = Math.max(...[...cells.values(), String(right), String(left)].map(text => text.length)) + 1;
   const rowLabel = Math.max(String(bottom).length, String(top).length);
@@ -134,7 +137,9 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
         ? part.pins.map(pin => `${pin.pin} ${pin.label ?? ""}`.trim()).join(", ")
         : part.pins.length === 1 ? "pin 1" : `pins 1-${part.pins.length}`;
       const off = part.pins.every(pin => !isOnBoard(board, pin.at)) ? ", off the board" : "";
-      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}: ${pins}`);
+      const into = plugged.get(part.ref);
+      const onHeaders = into ? `, plugged into ${joinList(into)}` : "";
+      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}${onHeaders}: ${pins}`);
     }
   }
 

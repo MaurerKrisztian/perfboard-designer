@@ -3,8 +3,10 @@ import type {BoardPart} from "../board-render";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import {isSolderPath} from "../project-file/wire-path";
-import {BoardFrame, OFF_BOARD_LIFT, PITCH, SceneKit, SolderedHole} from "./scene-kit";
+import {BoardFrame, FEMALE_HEADER_HEIGHT, OFF_BOARD_LIFT, PITCH, SceneKit, SolderedHole} from "./scene-kit";
 import {offBoardRefs} from "../project-file/off-board";
+import {partPins} from "../project-file/pin-positions";
+import {headerSockets, HeaderSockets, isFemaleHeader, pluggedParts, socketsFor} from "../project-file/plugged-parts";
 import {partLabels, viewerAdvancedPart, viewerBoard, viewerIc, viewerSolderPath, viewerStandardPart} from "./project-data";
 import {buildBoard, buildSolderJoints, buildSolderPath, buildWire} from "./build-board";
 import {buildIc} from "./build-ics";
@@ -19,7 +21,9 @@ import {disposeObject} from "./dispose";
 // looks wherever it is (its entry less its place and name), so a part that only moved is moved,
 // not built again, and one that's unchanged is left alone; a jumper is known by its route as laid
 // out over the others, a solder path by its holes. The board itself is built again when its size,
-// type or cuts change, and the solder joints (one instanced mesh) when the soldered holes do.
+// type or cuts change, and the solder joints (one instanced mesh) when the soldered holes do. A part
+// stands lifted off the board's face where it isn't on it: off the board, or plugged into female
+// headers (src/project-file/plugged-parts.ts), on top of them.
 // Whatever the scene says about the board comes from the file alone, like the 2D renderer.
 
 /** What a click on the 3D board can land on: a part (by ref) or a wire (by its index in the file). */
@@ -37,7 +41,8 @@ interface PlacedPartModel {
   ref: string;
   identity: string;
   bounds: Box3;
-  // How high it's lifted: OFF_BOARD_LIFT off the board, else 0.
+  // How high it's lifted: OFF_BOARD_LIFT off the board, FEMALE_HEADER_HEIGHT plugged into female
+  // headers, else 0.
   lift: number;
 }
 
@@ -124,6 +129,8 @@ export class BoardModel {
   // The board's own size in drawing px: solder joints are only in its holes, not on the pins of parts
   // off it (src/project-file/off-board.ts), where a wire is soldered to a pin in the air.
   private boardPx = {width: 0, height: 0};
+  // The female headers' sockets, which a part plugs into (src/project-file/plugged-parts.ts).
+  private sockets: HeaderSockets = {headers: new Set(), socket: new Map(), users: new Map()};
 
   constructor() {
     this.root.name = "Perfboard";
@@ -179,6 +186,9 @@ export class BoardModel {
   private updateParts(project: ProjectFile): boolean {
     const wanted = boardParts(project).map(part => ({part, ...partLook(part), identity: identityOf(part)}));
     const offBoard = offBoardRefs(project);
+    const pins = partPins(project);
+    this.sockets = headerSockets(project, pins);
+    const plugged = pluggedParts(project, pins);
     const unused = new Set(this.parts);
     const placed = new Map<(typeof wanted)[number], PlacedPartModel>();
     // The same part as before, then any part that looks the same (undo puts back a copy).
@@ -221,7 +231,8 @@ export class BoardModel {
         model.at = want.at;
         changed = true;
       }
-      const lift = offBoard.has(want.part.entry.ref) ? OFF_BOARD_LIFT : 0;
+      const ref = want.part.entry.ref;
+      const lift = offBoard.has(ref) ? OFF_BOARD_LIFT : plugged.has(ref) ? FEMALE_HEADER_HEIGHT : 0;
       if (model.lift !== lift) {
         const shift = new Vector3(0, lift - model.lift, 0);
         model.holder.position.add(shift);
@@ -314,12 +325,30 @@ export class BoardModel {
     ];
   }
 
-  /** How high (mm) a part with a pin (or anchor) at `at` stands over the board: OFF_BOARD_LIFT off
-   *  the board (a part goes all on it or all off it), else 0. */
-  liftAt([col, row]: GridPos): number {
+  // How high (mm) a part with a pin (or anchor) at `at` stands over the board for where it is:
+  // OFF_BOARD_LIFT off the board (a part goes all on it or all off it), else 0.
+  private liftAt([col, row]: GridPos): number {
     const {width, height} = this.boardPx;
     const [x, y] = [col * GRID_PITCH_PX, row * GRID_PITCH_PX];
     return x >= 0 && y >= 0 && x < width && y < height ? 0 : OFF_BOARD_LIFT;
+  }
+
+  /** How high (mm) a part about to be placed would stand where its entry puts it: off the board, or
+   *  plugged into the female headers there. */
+  liftFor(part: BoardPart): number {
+    const lift = this.liftAt(partLook(part).at);
+    if (lift || (part.kind === "advanced-component" && isFemaleHeader(part.entry))) return lift;
+    const [pins] = partPins({
+      placedIcs: part.kind === "ic" ? [part.entry] : [],
+      placedStandardComponents: part.kind === "standard-component" ? [part.entry] : [],
+      placedAdvancedComponents: part.kind === "advanced-component" ? [part.entry] : [],
+    });
+    return pins?.known && socketsFor(this.sockets, pins.pins) ? FEMALE_HEADER_HEIGHT : 0;
+  }
+
+  /** How high (mm) a placed part stands over the board. */
+  partLift(ref: string): number {
+    return this.parts.find(model => model.ref === ref)?.lift ?? 0;
   }
 
   /** A placed part's model, by ref. */

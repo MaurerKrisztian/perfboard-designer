@@ -39,8 +39,8 @@ const customChip = z.object({
 
 // One thing done in a build step: a part by its ref, or the others as the project file names them.
 const buildItem = z.union([
-  z.string().describe('A part by its ref, e.g. "R1" (for a chip, putting its socket in), or "test": looking the board over and testing it before the chips go in.'),
-  z.object({chip: z.string().describe('A chip by its ref, e.g. "U1": plugging it into its socket.')}),
+  z.string().describe('A part by its ref, e.g. "R1" (for a chip, putting its socket in; for a part plugged into female headers, plugging it in), or "test": looking the board over and testing it before the chips go in.'),
+  z.object({chip: z.string().describe('A chip by its ref, e.g. "U1": plugging it into its socket. Or a part plugged into female headers: plugging it in.')}),
   z.object({wire: z.array(hole).length(2).describe("A wire or solder path, by its two end holes (either way round).")}),
   z.object({cut: hole.describe("A stripboard's cut, by its hole.")}),
 ]);

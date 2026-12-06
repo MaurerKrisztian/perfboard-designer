@@ -1,0 +1,106 @@
+import {BoardProblem, GridPos, pinName, PROJECT_FILE_VERSION, ProjectFile} from "./editor";
+import {partsLike} from "./parts";
+import {WireIndex} from "./nets-report";
+import {joinList, offBoard, outsideSpace, plural, showHole, wireName} from "./text";
+
+// The board's problems in agents' words: holes as [column, row] from 0, wires by their place in the
+// file as given ("wires[3]"), and what to change in the file to fix each. What's a problem, and at
+// which level, is the shared checker's (board-checks.ts), the same the editor shows people.
+
+export function problemMessage(problem: BoardProblem, project: ProjectFile, wireIndex: WireIndex): string {
+  const wire = (i: number) => wireName(wireIndex(i));
+  const {cols, rows} = project.board;
+  switch (problem.kind) {
+  case "custom-without-spec":
+    return `${problem.ref}: definitionId "custom" is a custom part, which needs its "custom" spec in a version ${PROJECT_FILE_VERSION} file.`;
+  case "unknown-part": {
+    const like = partsLike(problem.id);
+    return `${problem.ref}: unknown definitionId "${problem.id}"${like ? ` (did you mean ${like}?)` : ""}. Use list_parts for valid ids.`;
+  }
+  case "across-edge": {
+    const off = problem.off.map(pin => `${pin.pin} ${showHole(pin.at)}`);
+    return `${problem.ref} sits across the board's edge, pin${off.length === 1 ? "" : "s"} ${off.join(", ")} off it: a part goes all on the board or all off it.`;
+  }
+  case "pin-off-board":
+    return `${problem.ref} pin ${problem.pin.pin} lands at ${showHole(problem.pin.at)}, ${problem.space ? outsideSpace(cols, rows, problem.space) : offBoard(cols, rows)}.`;
+  case "leads-in-one-hole":
+    return `${problem.ref}: both leads are in hole ${showHole(problem.at)}; \`from\` and \`to\` must differ.`;
+  case "hole-shared": {
+    const users = problem.users.map(u => u.body ? `the body of ${u.ref}` : `${u.ref} pin ${u.pin}${u.label ? ` (${u.label})` : ""}`).join(" and ");
+    if (problem.level !== "error") {
+      return `Hole ${showHole(problem.at)} holds two leads: ${users}. They're joined, but two leads in one hole are hard to solder well: unless that's meant, put one in a hole of its own and run a wire between them.`;
+    }
+    const not = problem.notPlugged;
+    const one = not?.pins.length === 1;
+    const why = not
+      ? ` ${not.ref} isn't plugged into ${not.header}: a part plugs into female headers with every pin in a socket, and its pin${one ? "" : "s"} ${joinList(not.pins.map(String))} ${one ? "isn't" : "aren't"}.`
+      : "";
+    return `Hole ${showHole(problem.at)} is used twice: ${users}. A hole takes one part's pin or lead: move one, and to connect them, run a wire between their pins.${why}`;
+  }
+  case "parts-overlap":
+    return `${problem.refs[0]} and ${problem.refs[1]} overlap: their bodies would sit on top of each other.`;
+  case "zero-length-wire":
+    return `${wire(problem.wire)} starts and ends in hole ${showHole(problem.at)}.`;
+  case "duplicate-wire":
+    return `${wire(problem.wire)} runs between the same holes as ${wire(problem.first)}, ${showHole(problem.from)} and ${showHole(problem.to)}: remove one.`;
+  case "wire-end-loose": {
+    const off = problem.offBoard;
+    return `${wire(problem.wire)} ends at ${showHole(problem.at)}, ${off ? "off the board, " : ""}which has no pin and no other wire: that end connects to nothing.${off ? " Off the board a wire is soldered to a part's pin: end it on one." : ""}`;
+  }
+  case "socket-taken":
+    return `${wire(problem.wire)} is plugged into ${problem.header}'s socket ${problem.pin}, which ${problem.part} is plugged into: a socket takes one plug. End the wire in another hole of that net.`;
+  case "pin-plugged-twice": {
+    const two = problem.wires.length === 2;
+    return `${joinList(problem.wires.map(wire))} are ${two ? "both" : "all"} plugged onto ${problem.ref}'s pin ${problem.pin}, which takes one plug: end ${two ? "one" : "all but one"} in another hole of that net, or join them off the board.`;
+  }
+  case "pin-in-cut":
+    return `${problem.ref} pin ${problem.pin} is in cut hole ${showHole(problem.at)}, so it connects to nothing.`;
+  case "wire-end-in-cut":
+    return `${wire(problem.wire)} ends in cut hole ${showHole(problem.at)}, so that end connects to nothing.`;
+  case "strip-joins-pins": {
+    const board = project.board;
+    const strip = ([c, r]: GridPos) => board.type === "stripboard" && board.strips === "vertical" ? `column ${c}` : `row ${r}`;
+    const groups = problem.groups.map(pins => `pins ${pins.map(pin => pin.pin).join(" & ")} (${strip(pins[0].at)})`);
+    return `${problem.ref}: ${groups.join(", ")} share a strip with no cut between, so they're joined. Unless that's meant, add cuts between them (board.cuts) or turn the part across the strips.`;
+  }
+  case "wires-cross": {
+    const at = problem.at.map(n => Math.round(n * 100) / 100);
+    return `${wire(problem.wire)} crosses over ${wire(problem.under)} at ${showHole(at)}. That's fine: wires are insulated and join only at their ends.`;
+  }
+  case "wire-over-pin": {
+    const one = problem.pins.length === 1;
+    return `${wire(problem.wire)} ${problem.bend ? "bends over" : "passes over"} hole ${showHole(problem.at)}, which holds ${problem.pins.map(pinName).join(" and ")}, without ending there, so it isn't connected to ${one ? "it" : "them"}. If it should be, end a wire in that hole.`;
+  }
+  case "wire-over-wire-end":
+    return `${wire(problem.wire)} ${problem.bend ? "bends over" : "passes over"} the end of ${problem.wires.map(wire).join(" and ")} at ${showHole(problem.at)} without joining ${problem.wires.length === 1 ? "it" : "them"}.`;
+  case "part-shorted": {
+    const leads = joinList(problem.pins.map(pinName));
+    return problem.byStrip
+      ? `${problem.ref}: both leads (${leads}) are on one strip with no cut between, so ${problem.ref} is shorted out and does nothing in the circuit. Add a cut between them (board.cuts) or turn it across the strips.`
+      : `${problem.ref}: both leads (${leads}) are on one net, so ${problem.ref} is shorted out and does nothing in the circuit. A wire likely ends in the wrong hole: check the wires on that net.`;
+  }
+  case "loose-pins": {
+    const {ref, pins} = problem;
+    const one = pins.length === 1;
+    const stubs = problem.stubs.map(wire);
+    const stubNote = stubs.length ? ` ${joinList(stubs)} on ${one ? "it" : "them"} lead${stubs.length === 1 ? "s" : ""} to no other pin.` : "";
+    return problem.chip
+      ? `${ref}: ${pins.map(pinName).join(", ")} ${one ? "is" : "are"} connected to nothing.${stubNote} Wire ${one ? "it" : "them"} up, unless ${one ? "it's" : "they're"} meant to be unused.`
+      : `${ref}: ${joinList(pins.map(pinName))} ${one ? "is" : "are"} connected to nothing, so ${ref} does nothing in the circuit.${stubNote} Wire ${one ? "it to the net it belongs" : "them to the nets they belong"} to.`;
+  }
+  case "stray-wires": {
+    const one = problem.wires.length === 1;
+    const list = joinList(problem.wires.map(wire));
+    const {pin} = problem;
+    return pin
+      ? `${list} lead${one ? "s" : ""} from ${pinName(pin)} to no other pin. End ${one ? "it" : "them"} on the pin ${pinName(pin)} should connect to, or remove ${one ? "it" : "them"}.`
+      : `${list} connect${one ? "s" : ""} no pins, so ${one ? "it does" : "they do"} nothing. End ${one ? "it" : "them"} on the pins ${one ? "it" : "they"} should join, or remove ${one ? "it" : "them"}.`;
+  }
+  case "rails-shorted": {
+    const by = problem.pins.length ? ` (${problem.pins.map(pinName).join(", ")})` : "";
+    return `Short circuit: one net joins the supply rails ${joinList(problem.rails)}${by}. Separate them, unless they're meant to be one rail; get_nets lists all ${plural(problem.net.pins.length, "pin")} on it.`;
+  }
+  case "backwards":
+    return problem.warning.message;
+  }
+}

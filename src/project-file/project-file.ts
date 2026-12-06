@@ -210,7 +210,8 @@ export interface SavedBuildStep {
 // One thing done in a step:
 // - {part}: a placed part put in, by its `instanceId` (or else its ref, as a file written by hand
 //   may name it); the editor writes the ref beside the id for people to read. A chip goes into its
-//   socket in a step of its own, {chip}, also by its id: {part} is its socket.
+//   socket in a step of its own, {chip}, also by its id: {part} is its socket. A part plugged into
+//   female headers (plugged-parts.ts), which follows from where it is, goes in only as {chip}.
 // - {wire}: a wire or solder path, by the holes at its two ends (either way round).
 // - {cut}: a stripboard's cut, by its hole.
 // - {test}: looking the board over and testing it before the chips go in.

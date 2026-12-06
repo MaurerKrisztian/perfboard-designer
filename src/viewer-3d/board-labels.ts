@@ -83,7 +83,8 @@ const joined = (a: Box | undefined, b: Box): Box => a
 // (`flips`): beside its pin either way, it's still plainly its pin's, which a chip's tag turned in
 // over the chip, among the other row's, wouldn't be.
 interface Hang {
-  // `lift`: how high a part off the board stands (BoardModel.liftAt()), its tags with it.
+  // `lift`: how high a part off the board or plugged into female headers stands
+  // (BoardModel.partLift()), its tags with it.
   hole: {x: number; z: number; lift?: number};
   away: {x: number; z: number};
   either: boolean;
@@ -213,7 +214,7 @@ export class BoardLabelsLayer {
     if (refs.size) {
       for (const part of partPins(project)) {
         if (!refs.has(part.ref)) continue;
-        const lift = part.pins.length ? this.model.liftAt(part.pins[0].at) : 0;
+        const lift = this.model.partLift(part.ref);
         for (const [pin, hang] of hangsOf(part, this.model.frame, this.model.partBounds(part.ref))) {
           hangs.set(`${part.ref}.${pin}`, lift ? {...hang, hole: {...hang.hole, lift}} : hang);
         }

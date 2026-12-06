@@ -2,7 +2,9 @@ import {onRedraw, redrawCanvas} from "./draw-canvas";
 import {getSaveJson} from "./project/save-project";
 import {onProjectChange} from "./project/current-project";
 import {computeNets, Net, Netlist, NetPin} from "../project-file/nets";
-import {PolarityWarning, polarityWarnings} from "../project-file/polarity";
+import {PolarityWarning} from "../project-file/polarity";
+import {BoardProblem, checkBoard, problemPlaces} from "../project-file/board-checks";
+import {problemText} from "../project-file/problem-text";
 import {GridPos} from "../project-file/grid";
 import {ProjectFile, SavedWire} from "../project-file/project-file";
 import {RequiredPin, requiredPinKey} from "../project-file/requirements";
@@ -14,15 +16,18 @@ import {notifyEditorChanged} from "./editor-events";
 
 // The board's nets (which pins it connects), kept up to date as it changes, and the one lit up on
 // the board. Worked out from the project file, the same snapshot autosave writes, by nets.ts, so
-// they match what any program reading that file works out; so are the parts that look to be in
-// backwards (polarity.ts). The Nets panel (src/ui/nets/) shows
+// they match what any program reading that file works out; so are the board's problems
+// (board-checks.ts, the checks the MCP server's validate_project reports too), the parts that look
+// to be in backwards among them. A problem lights up on the board as a net does. The Nets panel (src/ui/nets/) shows
 // them; picking a net, an unconnected pin or wires connecting no pins lights it up
 // (NetHighlightState) until it's picked again, and the light follows the net as it's edited.
 
 export interface BoardNets {
   project: ProjectFile;
   nets: Net[];
-  // Polarized parts the supply rails show to be the wrong way round.
+  // Everything wrong with the board, or worth a look.
+  problems: BoardProblem[];
+  // Among them, polarized parts the supply rails show to be the wrong way round.
   polarity: PolarityWarning[];
 }
 
@@ -63,6 +68,33 @@ function setPicked(net: Net | undefined) {
   NetHighlightState.current = net && {pins: net.pins.map(pinKey), holes: net.holes, wires: net.wires.map(i => wires[i])};
 }
 
+// A problem as the panel knows it again after the board changes: its kind, words and places.
+export function problemKey(problem: BoardProblem, project: ProjectFile): string {
+  const {holes, wires} = problemPlaces(problem, project);
+  return `${problem.kind}|${problemText(problem, project).title}|${holes.map(hole).join(" ")}|${wires.map(i => wireKey(project.wires[i])).join(" ")}`;
+}
+
+function lightProblem(problem: BoardProblem) {
+  if (!current) return;
+  const {project} = current;
+  const {holes, wires} = problemPlaces(problem, project);
+  picked = undefined;
+  NetHighlightState.current = {pins: [], holes, wires: wires.map(i => project.wires[i]), problem: problemKey(problem, project)};
+}
+
+// Which problem is lit (its key), if the light shows one.
+export function litProblem(): string | undefined {
+  return NetHighlightState.current?.problem;
+}
+
+// Lights a problem up on the board (its holes and wires), or puts the light out when it's lit.
+export function toggleProblemHighlight(problem: BoardProblem) {
+  if (!current) return;
+  if (litProblem() === problemKey(problem, current.project)) setPicked(undefined);
+  else lightProblem(problem);
+  redrawCanvas();
+}
+
 // Lights `net` up on the board, or puts its light out when it's lit already.
 export function toggleNetHighlight(net: Net) {
   setPicked(net === picked ? undefined : net);
@@ -101,6 +133,12 @@ function followHighlight() {
   if (!current) return;
   const {project, nets} = current;
   const previous = NetHighlightState.current;
+  if (previous?.problem) {
+    const same = current.problems.find(problem => problemKey(problem, project) === previous.problem);
+    if (same) lightProblem(same);
+    else setPicked(undefined);
+    return;
+  }
   if (previous?.requirements) {
     picked = undefined;
     highlightRequirements(project, previous.requirements, nets);
@@ -139,7 +177,13 @@ function refresh() {
       else pinsByHole.set(key, [{pin, net}]);
     }
   }
-  current = {project: snapshot, nets: netlist.nets, polarity: polarityWarnings(snapshot, netlist)};
+  const problems = checkBoard(snapshot, netlist);
+  current = {
+    project: snapshot,
+    nets: netlist.nets,
+    problems,
+    polarity: problems.flatMap(problem => problem.kind === "backwards" ? [problem.warning] : []),
+  };
   if (NetHighlightState.current) {
     followHighlight();
     // The board was drawn with the net as it was before the change.

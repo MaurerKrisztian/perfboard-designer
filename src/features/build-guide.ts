@@ -130,7 +130,8 @@ export function buildModeDrawing(project: ProjectFile): BuildDrawing | undefined
     const badges: BuildDrawing["badges"] = [];
     guide.steps.forEach((step, index) => {
       for (const item of step.items) {
-        if (item.kind !== "part") continue;
+        // A part's step is the one it goes in at: a part plugged into female headers, its plugging in.
+        if (item.kind !== "part" && !(item.kind === "chip" && item.into)) continue;
         const at = pins.get(item.ref);
         if (!at?.length) continue;
         const middle: GridPos = [at.reduce((sum, pin) => sum + pin.at[0], 0) / at.length, at.reduce((sum, pin) => sum + pin.at[1], 0) / at.length];
@@ -146,8 +147,10 @@ export function buildModeDrawing(project: ProjectFile): BuildDrawing | undefined
   const drawing: BuildDrawing = {project: view.project, build: {todo: view.todo, sockets: view.sockets, ...(focus ? {focus} : {})}};
   if (BuildState.showNext) {
     const later = guide.steps.slice(guide.step + 1).flatMap(step => step.items);
+    // A chip's socket shows already; a part plugged into female headers isn't on the board till then.
+    const comes = (item: BuildItem): item is Extract<BuildItem, {kind: "part" | "chip"}> => item.kind === "part" || (item.kind === "chip" && !!item.into);
     drawing.ghosts = {
-      parts: later.flatMap(item => item.kind === "part" ? [boardPart(project, item.ref)].filter((part): part is BoardPart => !!part) : []),
+      parts: later.flatMap(item => comes(item) ? [boardPart(project, item.ref)].filter((part): part is BoardPart => !!part) : []),
       wires: later.flatMap(item => item.kind === "wire" ? [project.wires[item.index]] : []),
     };
   }
