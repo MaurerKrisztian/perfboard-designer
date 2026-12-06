@@ -340,6 +340,8 @@ export function buildStandardPart(kit: SceneKit, part: ViewerStandardPart): Obje
   if (can) group = buildElectrolyticCapacitor(kit, span, can, part.value);
   else switch (part.definitionId) {
     case "resistor": group = buildResistor(kit, span, part.value); break;
+    case "zener-diode":
+    case "schottky-diode":
     case "diode": group = buildDiode(kit, span); break;
     case "inductor": group = buildInductor(kit, span); break;
     case "ceramic-capacitor": group = buildCeramicCapacitor(kit, span, part.value); break;
