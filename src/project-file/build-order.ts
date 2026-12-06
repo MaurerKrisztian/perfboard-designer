@@ -9,6 +9,8 @@ import {getComponentDefinition} from "../parts/component-definitions";
 import {advancedDefinitionFor} from "../parts/custom-parts";
 import {CATALOG_CATEGORIES} from "../parts/catalog-categories";
 import {BUILD_STAGES, BuildStage, buildStageFor, buildStageInfo, buildStageRank} from "../parts/build-stages";
+import {isOnBoard, offBoardRefs} from "./off-board";
+import {fittingText, wireFittings} from "./wire-fittings";
 
 // A board's build guide: the steps to build it in, each a few things to put on the board, worked out
 // from a project file alone (like the nets), so the editor's build mode, the view page, the project
@@ -95,10 +97,16 @@ function isCopperSide(item: BuildItem, project: ProjectFile): boolean {
 // A dev board is placed as a chip, but it's soldered in, not plugged into a socket.
 const isModuleRow = (row: PartListRow | undefined) => !!row?.category?.startsWith("modules");
 
-// Everything to do to build the board, each in its automatic stage, in the automatic order.
+// A wire running off the board, to a part there (off-board.ts): wired once that part's on the case.
+const runsOffBoard = (wire: SavedWire, project: ProjectFile) =>
+  [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(project.board, at));
+
+// Everything to do to build the board, each in its automatic stage, in the automatic order. Parts
+// off the board, and the wires to them, go last, before the test: the board is done by then.
 export function boardBuildItems(project: ProjectFile): BuildItem[] {
   const rows = new Map(partList(project).map(row => [row.ref, row]));
   const items: BuildItem[] = [];
+  const offBoard = offBoardRefs(project);
 
   if (project.board.type === "stripboard") {
     for (const at of [...project.board.cuts].sort(byPosition)) items.push({kind: "cut", key: `cut:${holeKey(at)}`, at, stage: "cuts"});
@@ -109,23 +117,27 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
     const ends = wireEnds(wire);
     const repeat = seenEnds.get(ends) ?? 0;
     seenEnds.set(ends, repeat + 1);
-    items.push({kind: "wire", key: `wire:${ends}${repeat ? `#${repeat}` : ""}`, index, stage: wireStage(wire)});
+    items.push({kind: "wire", key: `wire:${ends}${repeat ? `#${repeat}` : ""}`, index, stage: runsOffBoard(wire, project) ? "offboard" : wireStage(wire)});
   });
 
   const id = (entry: PartEntry) => entry.instanceId ?? entry.ref;
   const chips: BuildItem[] = [];
   for (const entry of project.placedIcs) {
+    if (offBoard.has(entry.ref)) {
+      items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "offboard"});
+      continue;
+    }
     const module = isModuleRow(rows.get(entry.ref));
     items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: module ? "modules" : "sockets"});
     if (!module) chips.push({kind: "chip", key: `chip:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "finish"});
   }
+  const partStage = (ref: string, def: Parameters<typeof buildStageFor>[0] | undefined): BuildStage =>
+    offBoard.has(ref) ? "offboard" : def ? buildStageFor(def) : "tall";
   for (const entry of project.placedStandardComponents) {
-    const def = getComponentDefinition(entry.definitionId);
-    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: def ? buildStageFor(def) : "tall"});
+    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: partStage(entry.ref, getComponentDefinition(entry.definitionId))});
   }
   for (const entry of project.placedAdvancedComponents) {
-    const def = advancedDefinitionFor(entry);
-    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: def ? buildStageFor(def) : "tall"});
+    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: partStage(entry.ref, advancedDefinitionFor(entry))});
   }
   // The test comes before the chips go in, once there's anything on the board to test.
   if (project.placedIcs.length || project.placedStandardComponents.length || project.placedAdvancedComponents.length) {
@@ -254,11 +266,13 @@ function sortItems(items: BuildItem[], project: ProjectFile, rows: Map<string, P
     return isSolderPath(wire) && onRail(index) ? 0 : 1;
   };
   const kindRank: Record<BuildItem["kind"], number> = {cut: 0, wire: 1, test: 2, chip: 3, part: 4};
+  // Off the board, a part goes on the case before the wires to it.
+  const rankIn = (item: BuildItem) => item.stage === "offboard" && item.kind === "part" ? -1 : kindRank[item.kind];
 
   const compare = (a: BuildItem, b: BuildItem): number => {
     const stages = buildStageRank(a.stage) - buildStageRank(b.stage);
     if (stages) return stages;
-    if (a.kind !== b.kind) return kindRank[a.kind] - kindRank[b.kind];
+    if (a.kind !== b.kind) return rankIn(a) - rankIn(b);
     if (a.kind === "cut" && b.kind === "cut") return byPosition(a.at, b.at);
     if (a.kind === "wire" && b.kind === "wire") {
       const [wa, wb] = [project.wires[a.index], project.wires[b.index]];
@@ -518,9 +532,11 @@ export interface BuildItemText {
   tip?: string;
 }
 
-// The lead or pin a part is oriented by, as a part's art shows it.
-function orientation(row: PartListRow | undefined, pins: PlacedPin[], definitionId: string | undefined): string | undefined {
+// The lead or pin a part is oriented by, as a part's art shows it. A part off the board is wired to
+// it, so where it goes on the case is all there is to say.
+function orientation(row: PartListRow | undefined, pins: PlacedPin[], definitionId: string | undefined, offBoard = false): string | undefined {
   if (!pins.length) return undefined;
+  if (offBoard) return "off the board, on the case";
   const def = definitionId ? getComponentDefinition(definitionId) : undefined;
   if (def?.leadLabels) {
     const cathode = pins.find(pin => pin.label === "K");
@@ -551,7 +567,23 @@ export function describeBuildItem(item: BuildItem, project: ProjectFile, rows: M
     }) : [];
     const shown = pins.length > 4 ? [...pins.slice(0, 3), `${pins.length - 3} more`] : pins;
     const joins = andList(shown);
-    return {name: `${holeName(wire.from)} to ${holeName(wire.to)}`, what, ...(joins ? {where: `${shown.length > 1 ? "joins" : "to"} ${joins}`} : {})};
+    // An end off the board is on a part's pin there (or in the air), and a lead's end fastened to a
+    // connector is on its pin: named by the pin.
+    const lead = runsOffBoard(wire, project);
+    const fittings = lead ? wireFittings(project)[item.index] ?? {} : {};
+    const pinAt = (at: GridPos) => netlist?.netAt(at)?.pins.find(p => sameHole(p.at, at));
+    const endName = (at: GridPos, fitted: boolean) => {
+      if (isOnBoard(project.board, at) && !fitted) return holeName(at);
+      const pin = pinAt(at);
+      return pin ? pinName(pin) : isOnBoard(project.board, at) ? holeName(at) : "off the board";
+    };
+    // How its ends are fastened, where it isn't soldered: "screwed into J1's terminal 2".
+    const fastened = [fittings.from, fittings.to].flatMap(fitting => fitting ? [fittingText(fitting)] : []);
+    const where = [...fastened, ...(joins ? [`${shown.length > 1 ? "joins" : "to"} ${joins}`] : [])].join("; ");
+    return {
+      name: `${endName(wire.from, !!fittings.from)} to ${endName(wire.to, !!fittings.to)}`, what: lead ? "Wire off the board" : what,
+      ...(where ? {where} : {}),
+    };
   }
   const row = rows.get(item.ref);
   const what = [row?.part ?? "Part", row?.value].filter(Boolean).join(" ");
@@ -560,7 +592,7 @@ export function describeBuildItem(item: BuildItem, project: ProjectFile, rows: M
   const entry = partEntry(project, item.ref);
   const definitionId = entry && "definitionId" in entry ? entry.definitionId : undefined;
   const socket = item.stage === "sockets" && row?.kind === "ic";
-  const where = orientation(row, pins, definitionId);
+  const where = orientation(row, pins, definitionId, item.stage === "offboard");
   return {name: item.ref, what: socket ? `Socket for ${row?.part ?? "the chip"} (${pins.length} pins)` : what, ...(where ? {where} : {})};
 }
 
@@ -600,7 +632,8 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
       if (item.kind !== "wire") continue;
       const wire = project.wires[item.index];
       const here = stepOf.get(item.key) as number;
-      const topLink = !isSolderPath(wire) && !isBottomWire(wire);
+      // A wire off the board is soldered onto the joint its end meets, once the board is done.
+      const topLink = !isSolderPath(wire) && !isBottomWire(wire) && !runsOffBoard(wire, project);
       if (topLink) {
         const over = partsOver(wire, parts).filter(ref => partStep.has(ref));
         const now = over.filter(ref => partStep.get(ref) === here);

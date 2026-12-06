@@ -1,6 +1,6 @@
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
-import {buildSteps, computeNets, describeBuildSteps, GridPos, layoutProjectWires, partPins, ProjectFile} from "../editor";
+import {buildSteps, computeNets, describeBuildSteps, GridPos, layoutProjectWires, offBoardSpace, partPins, ProjectFile} from "../editor";
 import {holdProject, saveHeldProject} from "../project-handles";
 import {expectedNets, expectNetsInput, holeInput, projectIdInput, projectInput, projectSource, readSource} from "../project-source";
 import {boardSummary, partCount} from "../project-summary";
@@ -9,7 +9,7 @@ import {renderBoard} from "../render-board";
 import {boardPng, MAX_PNG_HOLES} from "../board-png";
 import {validateProject} from "../validate";
 import {failure, pngReply, reply, textReply} from "../reply";
-import {errorMessage, offBoard, plural, showHole} from "../text";
+import {errorMessage, offBoard, outsideSpace, plural, showHole} from "../text";
 
 // Looking at a board: validate_project, get_nets, get_pin_positions, get_build_steps and
 // render_board. Each takes a project kept here or a whole file.
@@ -136,15 +136,17 @@ export function registerBoardTools(server: McpServer) {
     if (size > MAX_RENDERED_HOLES) {
       return failure(`That's ${size} holes, too many to draw at once (up to ${MAX_RENDERED_HOLES}): give \`area\`, e.g. {"from": [0, 0], "to": [59, 39]}.`);
     }
-    if (pick && areaOffBoard(pick, cols, rows)) return failure(`\`area\` is ${offBoard(cols, rows)}.`);
+    const space = offBoardSpace(read.project.board);
+    if (pick && areaOffBoard(pick, cols, rows, space)) return failure(`\`area\` is ${space ? outsideSpace(cols, rows, space) : offBoard(cols, rows)}.`);
     return textReply(renderBoard(read.project, pick));
   });
 }
 
 type Area = {from: GridPos; to: GridPos};
 
-function areaOffBoard({from, to}: Area, cols: number, rows: number): boolean {
-  const misses = (a: number, b: number, length: number) => Math.max(a, b) < 0 || Math.min(a, b) >= length;
+// Whether an area misses the board (and the `space` round it, where a text drawing may reach).
+function areaOffBoard({from, to}: Area, cols: number, rows: number, space = 0): boolean {
+  const misses = (a: number, b: number, length: number) => Math.max(a, b) < -space || Math.min(a, b) >= length + space;
   return misses(from[0], to[0], cols) || misses(from[1], to[1], rows);
 }
 

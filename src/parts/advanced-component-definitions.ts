@@ -8,6 +8,13 @@ export interface PinOffset {
   dy: number;
 }
 
+// What a wire running off the board (a lead to a part on the case) is fastened to a connector's pin
+// with, when it ends on one (src/project-file/wire-fittings.ts): "screw", a screw terminal's clamp,
+// its openings along the body's front edge (the edge its outline reaches furthest down to, unturned);
+// "socket", a plug pushed into a female header's socket; "pin", a plug's housing pushed down onto a
+// header pin; "jst", a JST housing pushed into the header.
+export type ConnectorKind = "screw" | "socket" | "pin" | "jst";
+
 // Pin offsets are in grid units (multiples of GridConfig.dotSpace), relative to pins[0],
 // which is always the anchor dot the component is placed on. Unlike the flexible-lead
 // components, these pins are rigid: their spacing is fixed by the physical part, not
@@ -80,6 +87,8 @@ export interface AdvancedComponentDefinition {
   // When it goes in as the board is built, where that isn't its category's (build-stages.ts): a
   // header goes in with the sockets, a TO-220 transistor with the regulators.
   buildStage?: BuildStage;
+  // A connector, which a lead from a part off the board is fastened to rather than soldered: how.
+  connector?: ConnectorKind;
 }
 
 // Half-extent (grid units) of one perPinIcon tile. At 0.5 a tile is exactly one grid pitch
@@ -281,21 +290,21 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["header", "pin header", "jumper", "dupont"],
     // Only the 1x1 default lives here - the real lattice is the placed instance's rows/cols.
     pinOffsets: [{dx: 0, dy: 0}],
-    gridSizable: true, perPinIcon: true
+    gridSizable: true, perPinIcon: true, connector: "pin"
   },
   {
     id: "screw-terminal-2", refPrefix: "J", category: "connectors", name: "Screw Terminal (2-pin, 5.08 mm)", fallbackLabel: "TB2",
     keywords: ["terminal block", "power input", "connector", "wire"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
     bodyOutline: rectangularOutline(-1, -1.6, 3, 1.6), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.9}
+    pinLabelOffset: {dx: 0, dy: -1.9}, connector: "screw"
   },
   {
     id: "screw-terminal-3", refPrefix: "J", category: "connectors", name: "Screw Terminal (3-pin, 5.08 mm)", fallbackLabel: "TB3",
     keywords: ["terminal block", "power input", "connector", "wire"],
     pinOffsets: WIDE_INLINE_3_PINS,
     bodyOutline: rectangularOutline(-1, -1.6, 5, 1.6), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.9}
+    pinLabelOffset: {dx: 0, dy: -1.9}, connector: "screw"
   },
   {
     id: "push-button", refPrefix: "SW", category: "switches", name: "Push Button (KSA, 7.62 × 5.08 mm)", fallbackLabel: "BTN",
@@ -337,7 +346,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     id: "female-header", refPrefix: "J", category: "connectors", buildStage: "sockets", name: "Female Header (2.54 mm)", fallbackLabel: "SOCK",
     keywords: ["socket", "female pins", "receptacle", "dupont", "module"],
-    pinOffsets: [{dx: 0, dy: 0}], gridSizable: true, perPinIcon: true
+    pinOffsets: [{dx: 0, dy: 0}], gridSizable: true, perPinIcon: true, connector: "socket"
   },
   {
     id: "jumper-cap", refPrefix: "JP", category: "connectors", buildStage: "finish", name: "Jumper Cap (2.54 mm)", fallbackLabel: "JP",
@@ -590,7 +599,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinOffsets: inlinePins(count),
     bodyOutline: rectangularOutline(-0.965, -1.38, count - 1 + 0.965, 0.88),
     iconOffset: {dx: (count - 1) / 2, dy: -0.25}, iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: 1.15}
+    pinLabelOffset: {dx: 0, dy: 1.15}, connector: "jst"
   })),
   {
     // Generic open CR2032 holder with PC pins about 20 mm apart, across the cell.
@@ -678,7 +687,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinOffsets: inlinePins(count),
     bodyOutline: rectangularOutline(-0.5, -1.25, count - 0.5, 1.25),
     iconOffset: {dx: (count - 1) / 2, dy: 0}, iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.55}
+    pinLabelOffset: {dx: 0, dy: -1.55}, connector: "screw"
   })),
   {
     // Micro-B breakout (SparkFun BOB-12035, Adafruit 1833), socket at the top, pins in the socket's own order.

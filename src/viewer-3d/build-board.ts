@@ -187,6 +187,8 @@ const STRIP_LENGTH = 0.8;
 const MAX_STRIP_SHARE = 0.3;
 // The bare tinned copper inside.
 const CONDUCTOR_RADIUS = 0.26;
+// How far (mm) a lead's bare end goes into a screw terminal's clamp.
+const SCREW_BARE_END = 2.6;
 
 /** `line` with `cut` mm taken off its start, following it round any bend. */
 function trimStart(line: Vector3[], cut: number): Vector3[] {
@@ -208,14 +210,16 @@ function lineLength(line: Vector3[]): number {
  *  are stripped, the bare tinned copper bending down into the hole to its joint underneath, so it
  *  reads as soldered there (a wire on the solder side goes up into the hole from below). An end
  *  that's a plain bend (`joined`, two wires making one bend in a hole) runs on to the hole's middle
- *  and rounds off there, meeting the other wire's as one bent wire. Thickness follows the editor's
- *  thin/normal/thick gauges. Two meshes: the insulation, and the bare ends. */
+ *  and rounds off there, meeting the other wire's as one bent wire. A lead's end fastened to a
+ *  connector (`fitted`) isn't soldered: it comes out of the top of a plug's housing standing on the
+ *  pin, or goes into a screw terminal's opening, its bare end in the clamp. Thickness follows the
+ *  editor's thin/normal/thick gauges. Meshes: the insulation, the bare ends, and any plugs. */
 export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   const {frame} = kit;
   const group = new Group();
   const conductor = kit.standard("wire-conductor", {color: "#d0d4d8", metalness: 1, roughness: 0.3});
   const insulation = kit.standard(`wire:${wire.color}`, {color: wire.color, roughness: 0.45});
-  const {line: points, radius, joined} = wire;
+  const {line: points, radius, joined, fitted} = wire;
   const tube = (lines: Vector3[][], r: number, material: MeshStandardMaterial, segments: number) => {
     const mesh = new Mesh(tubeGeometry(lines, r, segments), material);
     mesh.castShadow = true;
@@ -225,8 +229,8 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   // The insulation, cut square where it's stripped back from each free end.
   const strip = Math.min(STRIP_LENGTH, lineLength(points) * MAX_STRIP_SHARE);
   let insulated = points;
-  if (!joined.from) insulated = trimStart(insulated, strip);
-  if (!joined.to) insulated = trimStart([...insulated].reverse(), strip).reverse();
+  if (!joined.from && !fitted.from) insulated = trimStart(insulated, strip);
+  if (!joined.to && !fitted.to) insulated = trimStart([...insulated].reverse(), strip).reverse();
   group.add(tube([insulated], radius, insulation, 12));
   // A joined end's round corner.
   for (const [isJoined, at] of [[joined.from, points[0]], [joined.to, points[points.length - 1]]] as const) {
@@ -236,12 +240,20 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   // From where the insulation stops, over the hole and down through it.
   const through = wire.bottom ? 0.4 : BOARD_BOTTOM_Y - 1.1;
   const ends = [
-    ...(joined.from ? [] : [{hole: points[0], stripped: insulated[0]}]),
-    ...(joined.to ? [] : [{hole: points[points.length - 1], stripped: insulated[insulated.length - 1]}]),
+    ...(joined.from || fitted.from ? [] : [{hole: points[0], stripped: insulated[0]}]),
+    ...(joined.to || fitted.to ? [] : [{hole: points[points.length - 1], stripped: insulated[insulated.length - 1]}]),
   ];
-  if (ends.length) {
-    group.add(tube(ends.map(({hole, stripped}) => [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]),
-      CONDUCTOR_RADIUS, conductor, 8));
+  const bare = ends.map(({hole, stripped}) => [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]);
+  // Into a screw terminal: the bare end on into the clamp.
+  for (const end of [fitted.from, fitted.to]) {
+    if (end?.kind === "screw") bare.push([end.opening, end.opening.clone().addScaledVector(end.inward, SCREW_BARE_END)]);
+  }
+  if (bare.length) group.add(tube(bare, CONDUCTOR_RADIUS, conductor, 8));
+  // A plug on a header's pin, the wire coming out of its top.
+  for (const end of [fitted.from, fitted.to]) {
+    if (end?.kind !== "plug") continue;
+    const material = end.pale ? kit.standard("jst-nylon", {color: "#efe6cc", roughness: 0.6}) : kit.blackPlasticMaterial;
+    group.add(kit.box(end.across, end.top - end.base, end.deep, material, new Vector3(end.at.x, (end.base + end.top) / 2, end.at.z)));
   }
   for (const {hole} of ends) {
     const at = frame.toPx(hole.x, hole.z);

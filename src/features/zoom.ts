@@ -25,7 +25,10 @@ export function setZoom(zoom: number) {
 
 // Zooms while keeping the content point under (anchorClientX, anchorClientY) fixed on screen,
 // so zoom expands around that point instead of always growing toward the container's bottom-right.
+// It's the user's own zoom (the wheel, the buttons, a pinch), so the board is no longer kept fitted:
+// the Fit button fits again, and a part growing the canvas doesn't pull the view back out.
 export function applyZoomAnchored(zoom: number, anchorClientX: number, anchorClientY: number) {
+  ViewState.fitMode = false;
   const beforeRect = Canvas.c.getBoundingClientRect();
   const fracX = beforeRect.width > 0 ? (anchorClientX - beforeRect.left) / beforeRect.width : 0.5;
   const fracY = beforeRect.height > 0 ? (anchorClientY - beforeRect.top) / beforeRect.height : 0.5;

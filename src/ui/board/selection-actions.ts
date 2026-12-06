@@ -63,6 +63,8 @@ export function availableActions(): SelectionAction[] {
     return [...color, ...straighten, ...side, "select-more", "delete"];
   }
   const connect: SelectionAction[] = holeToConnect() ? ["connect"] : [];
+  // Off the board, a place takes a wire's end but no solder path or note.
+  if (selection.kind === "dot" && selection.dot.offBoard) return [...connect, "wire"];
   if (selection.kind === "dot") return [...connect, "wire", "solder", "note", ...(selection.dot.description ? ["delete" as const] : [])];
   const {part} = selection;
   const actions: SelectionAction[] = [...connect, "rotate"];
@@ -96,7 +98,7 @@ export function selectionLabel(): string {
     return [parts.length ? counted(parts.length, "part") : "", lines.length ? counted(lines.length, "wire") : ""].filter(Boolean).join(", ");
   }
   if (selection.kind === "line") return selection.line.kind === "solder" ? "Solder path" : "Wire";
-  if (selection.kind === "dot") return `Pad ${holeName(toGridPos(selection.dot))}`;
+  if (selection.kind === "dot") return selection.dot.offBoard ? "Off the board" : `Pad ${holeName(toGridPos(selection.dot))}`;
   const {part} = selection;
   const name = part.kind === "ic" ? part.name : part.getDefinition()?.name;
   return name ? `${part.ref} ${name}` : part.ref;

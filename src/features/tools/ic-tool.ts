@@ -5,7 +5,11 @@ import {ActiveTool, Rotation, ToolState} from "../../state/ToolState";
 import {placePart} from "../placed-parts";
 import {icKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
-import {previewLook, ToolBehavior} from "./tool";
+import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
+import {ACROSS_EDGE, pinsStraddleEdge} from "../off-board";
+import {icPins} from "../../parts/part-geometry";
+import {gridToPx} from "../../project-file/grid";
+import type {SavedIc} from "../../project-file/project-file";
 
 type IcTool = Extract<ActiveTool, {kind: "ic"}>;
 
@@ -24,14 +28,19 @@ function ghostAt(tool: IcTool, hoverDot: IDot): BoardPart {
   }};
 }
 
+// Whether the chip would sit across the board's edge there (off-board.ts).
+function acrossEdge(ghost: BoardPart): boolean {
+  return pinsStraddleEdge(icPins(ghost.entry as SavedIc).map(({at: [col, row]}) => ({x: gridToPx(col), y: gridToPx(row)})));
+}
+
 // One click places a copy of the armed catalog IC with its top-left pin on the pad, then disarms
-// (unless Shift is held, to place another).
+// (unless Shift is held, to place another). Not across the board's edge: there it stays armed.
 export const icTool: ToolBehavior<IcTool> = {
   onPointerDown(tool, {hoverDot, keepArmed}) {
     if (!hoverDot) return false;
     const newInstance = tool.template.clone();
     newInstance.updatePosition(hoverDot.x, hoverDot.y);
-    placePart(newInstance);
+    if (!placePart(newInstance)) return true;
     // The catalog entry the copy came from, which is what the Components panel lists
     recordRecentKey(icKey(tool.template.armedFrom ?? tool.template));
     if (!keepArmed) ToolState.active = {kind: "select"};
@@ -40,10 +49,15 @@ export const icTool: ToolBehavior<IcTool> = {
 
   drawPreview(tool, hoverDot, painter) {
     // Translucent, where it will land.
-    drawPart(painter, ghostAt(tool, hoverDot), previewLook());
+    const ghost = ghostAt(tool, hoverDot);
+    drawPart(painter, ghost, previewLook());
+    if (acrossEdge(ghost)) drawRefusal(painter, hoverDot, ACROSS_EDGE);
   },
 
-  preview: (tool, hoverDot) => ({parts: [ghostAt(tool, hoverDot)]}),
+  preview(tool, hoverDot) {
+    const ghost = ghostAt(tool, hoverDot);
+    return {parts: [ghost], ...(acrossEdge(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
+  },
 
   statusText(tool) {
     return `${tool.template.name} [Click a pad to place it • R to rotate • Shift+click to place more]`;

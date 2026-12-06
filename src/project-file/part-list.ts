@@ -1,4 +1,5 @@
 import {GridPos, holeName} from "./grid";
+import {offBoardRefs} from "./off-board";
 import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
 import {PartKind} from "./part-refs";
@@ -30,6 +31,13 @@ export interface PartListRow {
   pins: number;
   // Pin 1's hole.
   at: GridPos;
+  // Off the board, on the case (off-board.ts): `at` is no hole of the board then.
+  offBoard?: boolean;
+}
+
+// Where a part is, for people: pin 1's hole as printed on the board ("B2"), or "Off the board".
+export function partPosition(row: Pick<PartListRow, "at" | "offBoard">): string {
+  return row.offBoard ? "Off the board" : holeName(row.at);
 }
 
 // Parts that are the same thing with the same value, for buying them.
@@ -65,10 +73,11 @@ function chipCategory(name: string, category: string | undefined): CategoryId {
 // Every placed part, in ref order (R1, R2, R10...).
 export function partList(project: ProjectFile): PartListRow[] {
   const pinsByRef = new Map(partPins(project).map(part => [part.ref, part.pins]));
+  const offBoard = offBoardRefs(project);
   const place = (ref: string) => {
     const pins = pinsByRef.get(ref) ?? [];
     const first = pins.find(pin => pin.pin === 1) ?? pins[0];
-    return {pins: pins.length, at: first?.at ?? [0, 0] as GridPos};
+    return {pins: pins.length, at: first?.at ?? [0, 0] as GridPos, ...(offBoard.has(ref) ? {offBoard: true} : {})};
   };
   const rows: PartListRow[] = [];
 
@@ -139,11 +148,11 @@ function csv(lines: (string | number)[][]): string {
   return lines.map(line => line.map(csvField).join(",")).join("\r\n") + "\r\n";
 }
 
-// One line per part, holes named as printed on the board ("B2").
+// One line per part, holes named as printed on the board ("B2"), or "Off the board".
 export function partListCsv(rows: PartListRow[]): string {
   return csv([
     ["Ref", "Part", "Value", "Type", "Pins", "Position"],
-    ...rows.map(row => [row.ref, row.part, row.value ?? "", row.type.join(TYPE_SEPARATOR), row.pins, holeName(row.at)]),
+    ...rows.map(row => [row.ref, row.part, row.value ?? "", row.type.join(TYPE_SEPARATOR), row.pins, partPosition(row)]),
   ]);
 }
 

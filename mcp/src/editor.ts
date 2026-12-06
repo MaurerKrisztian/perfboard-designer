@@ -43,6 +43,10 @@ export {advancedPinCount} from "../../src/parts/part-geometry";
 export {keptPinNames, MAX_PIN_NAME_LENGTH, type PinNames} from "../../src/parts/pin-names";
 export {CATALOG_CATEGORIES, type CategoryId, getCategoryPath} from "../../src/parts/catalog-categories";
 export {ensureComponentIds} from "../../src/project-file/component-ids";
+export {
+  isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardRefs, offBoardSpace, resizedPlaces, straddlesEdge,
+} from "../../src/project-file/off-board";
+export {fittingText, isLead, wireFittings} from "../../src/project-file/wire-fittings";
 export {includeRequiredComponents, validateRequirements} from "../../src/project-file/requirements";
 export {buildSteps, describeBuildSteps} from "../../src/project-file/build-order";
 export {type SavedBuildItem} from "../../src/project-file/project-file";

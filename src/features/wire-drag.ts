@@ -40,6 +40,8 @@ export function wireDragStartDot(x: number, y: number, finger: boolean): IDot | 
   const dot = DotState.hoverDot;
   if (!dot) return undefined;
   if (!finger && Math.hypot(x - dot.x, y - dot.y) > MOUSE_GRAB_RADIUS) return undefined;
+  // A solder path stays on the board.
+  if (tool === "solder" && dot.offBoard) return undefined;
   // In Select mode a part's body is picked up to move it; its pins are wired from.
   if (tool === "select" && findPartAt(x, y) && !isPinHole(dot)) return undefined;
   return dot;
@@ -89,14 +91,14 @@ export function wireDragRoute(to: IDot): IDot[] {
 }
 
 // Ends the drag on `to`: a wire along its route, selected, unless `to` is the hole the drag
-// started from (or none). Returns whether a wire was drawn.
+// started from (or none), or a solder path would leave the board. Returns whether a wire was drawn.
 export function finishWireDrag(to: IDot | undefined): boolean {
   const start = from;
-  if (!start || !to || to === start) {
+  const route = to ? wireDragRoute(to) : [];
+  if (!start || !to || to === start || (wireDragKind() === "solder" && route.some(dot => dot.offBoard))) {
     from = undefined;
     return false;
   }
-  const route = wireDragRoute(to);
   from = undefined;
   const line = placeWire(start, to, route.slice(1, -1), wireDragKind());
   if (line) SelectionState.current = {kind: "line", line};

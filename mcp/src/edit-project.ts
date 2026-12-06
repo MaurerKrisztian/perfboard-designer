@@ -2,12 +2,12 @@ import {
   advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
   pinName, type PinNames, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
-  shapedPartSpec, isModulePart,
+  shapedPartSpec, isModulePart, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
 } from "./editor";
 import {findPart, icEntry, noSuchPart} from "./parts";
 import {findPin, pinsByRef} from "./expected-nets";
 import {EditOp, Op} from "./edit-ops";
-import {offBoard, plural, sameHole, showHole, toGridPos} from "./text";
+import {offBoard, outsideSpace, plural, sameHole, showHole, toGridPos} from "./text";
 import {ensureComponentIds, includeRequiredComponents, type SavedBuildItem} from "./editor";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
@@ -102,15 +102,15 @@ function addPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>):
   if (part.kind === "standard-component") {
     notFor(`a two-lead part (${part.id})`, op, ["at", "rotation", "rows", "cols"]);
     if (!op.from || !op.to) throw new OpError(`${part.id} is a two-lead part: give \`from\` and \`to\`, the holes of its two leads.`);
-    checkOnBoard(project, op.from, "`from`");
-    checkOnBoard(project, op.to, "`to`");
+    checkPlace(project, op.from, "`from`");
+    checkPlace(project, op.to, "`to`");
     const ref = claimRef(project, op.ref, part.refPrefix);
     project.placedStandardComponents.push({
       ref, definitionId: part.id, from: toGridPos(op.from), to: toGridPos(op.to),
       ...(op.value ? {value: op.value} : {}), ...(op.color ? {color: op.color} : {}),
     });
     placed.add(ref);
-    return `Added ${ref} (${part.name}${op.value ? ` ${op.value}` : ""}) from ${showHole(op.from)} to ${showHole(op.to)}.`;
+    return `Added ${ref} (${part.name}${op.value ? ` ${op.value}` : ""}) from ${showHole(op.from)} to ${showHole(op.to)}${whereItIs(project, ref)}.`;
   }
 
   const {at, turned} = placedBy(project, op);
@@ -122,21 +122,21 @@ function addPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>):
       ...(op.value ? {value: op.value} : {}),
     });
     placed.add(ref);
-    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${showHole(at)}${turned}.`;
+    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
   }
 
   notFor("a chip", op, ["rows", "cols", "value"]);
   const ref = claimRef(project, op.ref, "U");
   project.placedIcs.push(icEntry(part, at, op.rotation ?? 0, ref));
   placed.add(ref);
-  return `Added ${ref} (${part.name}) with its top-left pin at ${showHole(at)}${turned}.`;
+  return `Added ${ref} (${part.name}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
 }
 
 // A part placed by `at` (pin 1's hole) and `rotation`: where, and how the reply says it's turned.
 function placedBy(project: ProjectFile, op: Op<"add_part">): {at: GridPos; turned: string} {
   notFor("a part placed by `at`", op, ["from", "to", "color"]);
   if (!op.at) throw new OpError("Give `at`: the hole of pin 1 (a chip's or pin block's top-left pin).");
-  checkOnBoard(project, op.at, "`at`");
+  checkPlace(project, op.at, "`at`");
   return {at: toGridPos(op.at), turned: op.rotation ? `, turned ${op.rotation}°` : ""};
 }
 
@@ -245,7 +245,7 @@ function placeCustomPart(project: ProjectFile, op: Op<"add_part">, spec: CustomP
   placed.add(ref);
   const shape = customPartShape(spec.shape);
   const what = shape ? `in the ${shape.name} package` : `${spec.cols}×${spec.rows} holes, ${plural(spec.pins.length, "pin")}`;
-  return `Added ${ref} (${spec.name}, ${isNew ? "a new custom part" : "custom"}, ${what}) with pin 1 at ${showHole(at)}${turned}.`;
+  return `Added ${ref} (${spec.name}, ${isNew ? "a new custom part" : "custom"}, ${what}) with pin 1 at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
 }
 
 // The custom chip `chip` describes, added to the project's customIcs (where the editor's catalog
@@ -289,7 +289,7 @@ function placeChip(project: ProjectFile, op: Op<"add_part">, chip: SavedCustomIc
     pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}),
   });
   placed.add(ref);
-  return `Added ${ref} (${chip.name}${isNew ? ", a new custom chip" : ""}) with its top-left pin at ${showHole(at)}${turned}.`;
+  return `Added ${ref} (${chip.name}${isNew ? ", a new custom chip" : ""}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
 }
 
 // A small whole number from text (FNV-1a), the same every time.
@@ -311,8 +311,8 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     const e = found.entry;
     const from = op.from ?? moved(e.from);
     const to = op.to ?? moved(e.to);
-    checkOnBoard(project, from, "`from`");
-    checkOnBoard(project, to, "`to`");
+    checkPlace(project, from, "`from`");
+    checkPlace(project, to, "`to`");
     if (!sameHole(from, e.from) || !sameHole(to, e.to)) said.push(`now runs from ${showHole(from)} to ${showHole(to)}`);
     e.from = toGridPos(from);
     e.to = toGridPos(to);
@@ -325,7 +325,7 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     notFor("a part placed by `at`", op, ["from", "to", "color"]);
     const e = found.entry;
     const at = op.at ?? moved(e.at);
-    checkOnBoard(project, at, "`at`");
+    checkPlace(project, at, "`at`");
     if (!sameHole(at, e.at)) said.push(`now at ${showHole(at)}`);
     e.at = toGridPos(at);
     if (op.rotation !== undefined && op.rotation !== e.rotation) {
@@ -354,6 +354,11 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     if (op.value) found.entry.value = op.value;
     else delete found.entry.value;
     said.push(op.value ? `value ${op.value}` : "no value");
+  }
+  // Moved, turned or resized, it goes all on the board or all off it.
+  if (op.by || op.at || op.from || op.to || op.rotation !== undefined || op.rows !== undefined || op.cols !== undefined) {
+    const where = whereItIs(project, found.entry.ref);
+    if (where) said.push(where.slice(2));
   }
   const oldRef = found.ref;
   if (op.newRef !== undefined && op.newRef.trim() !== oldRef) {
@@ -498,19 +503,20 @@ function addSolderPath(project: ProjectFile, op: Op<"add_wire">): string {
   if (op.path && op.via) throw new OpError("Give a solder path's bends as `path` or as `via` with `from` and `to`, not both.");
   const given = op.path ?? (op.from && op.to ? [op.from, ...(op.via ?? []), op.to] : undefined);
   if (!given) throw new OpError("A solder path needs `from` and `to`, or a `path` of two or more holes.");
-  const points = given.map((end, i) => wireEndAt(project, end, op.path ? `path[${i}]` : i === 0 ? "`from`" : i === given.length - 1 ? "`to`" : `via[${i - 1}]`));
+  const points = given.map((end, i) => wireEndAt(project, end, op.path ? `path[${i}]` : i === 0 ? "`from`" : i === given.length - 1 ? "`to`" : `via[${i - 1}]`, true));
   const [from, to] = [points[0], points[points.length - 1]];
   const wire: SavedWire = {
-    from: from.at, to: to.at, ...withBends(project, from.at, to.at, points.slice(1, -1).map(point => point.at)), kind: "solder",
+    from: from.at, to: to.at, ...withBends(project, from.at, to.at, points.slice(1, -1).map(point => point.at), true), kind: "solder",
   };
   project.wires.push(wire);
   return `Added wires[${project.wires.length - 1}], a solder path from ${from.said} to ${to.said}${bendsSaid(wire)}.`;
 }
 
-// A wire's `via` from the holes given: each on the board, a hole repeating the one before it left
-// out. Refuses a wire that would start and end in one hole.
-function withBends(project: ProjectFile, from: GridPos, to: GridPos, via: number[][]): Pick<SavedWire, "via"> {
-  via.forEach((at, k) => checkOnBoard(project, at, `via[${k}]`));
+// A wire's `via` from the holes given: each on the board (for a jumper, or in the space round it
+// for parts off it), a hole repeating the one before it left out. Refuses a wire that would start
+// and end in one hole.
+function withBends(project: ProjectFile, from: GridPos, to: GridPos, via: number[][], onBoardOnly = false): Pick<SavedWire, "via"> {
+  via.forEach((at, k) => onBoardOnly ? checkOnBoard(project, at, `via[${k}]`, SOLDER_ON_BOARD) : checkPlace(project, at, `via[${k}]`));
   const points = [from, ...via.map(toGridPos), to].filter((at, i, all) => i === 0 || !sameHole(at, all[i - 1]));
   if (sameHole(from, to)) throw new OpError(`The wire would start and end in hole ${showHole(from)}.`);
   const corners = points.slice(1, -1);
@@ -521,8 +527,9 @@ const bendsSaid = (wire: SavedWire) => wire.via?.length ? `, bending at ${wire.v
 
 function updateWire(project: ProjectFile, op: Op<"update_wire">): string {
   const i = findWire(project, op.wire);
-  const from = op.from === undefined ? undefined : wireEndAt(project, op.from, "`from`");
-  const to = op.to === undefined ? undefined : wireEndAt(project, op.to, "`to`");
+  const solder = isSolderPath(project.wires[i]);
+  const from = op.from === undefined ? undefined : wireEndAt(project, op.from, "`from`", solder);
+  const to = op.to === undefined ? undefined : wireEndAt(project, op.to, "`to`", solder);
   if (isSolderPath(project.wires[i]) && (op.color !== undefined || op.width !== undefined)) {
     throw new OpError(`wires[${i}] is a solder path: it has no \`color\` or \`width\`.`);
   }
@@ -537,7 +544,7 @@ function updateWire(project: ProjectFile, op: Op<"update_wire">): string {
   if (sameHole(updated.from, updated.to)) throw new OpError(`The wire would start and end in hole ${showHole(updated.from)}.`);
   if (op.via !== undefined) {
     delete updated.via;
-    Object.assign(updated, withBends(project, updated.from, updated.to, op.via));
+    Object.assign(updated, withBends(project, updated.from, updated.to, op.via, solder));
   }
   project.wires[i] = updated;
   return `wires[${i}] now runs from ${from?.said ?? showHole(updated.from)} to ${to?.said ?? showHole(updated.to)}${bendsSaid(updated) || (op.via !== undefined ? ", straight" : "")}.`;
@@ -551,14 +558,17 @@ function removeWires(project: ProjectFile, op: Op<"remove_wires">): string {
 }
 
 // Where a wire end goes: the hole given, or the hole of the pin named, as of this op (so a part
-// added earlier in the same edit can be wired to). `said` is how the reply names it.
-function wireEndAt(project: ProjectFile, end: readonly number[] | string, what: string): {at: GridPos; said: string} {
+// added earlier in the same edit can be wired to). `said` is how the reply names it. A solder path
+// (`onBoardOnly`) stays on the board; a jumper may run off it, to a part in the space round it.
+function wireEndAt(project: ProjectFile, end: readonly number[] | string, what: string, onBoardOnly = false): {at: GridPos; said: string} {
   if (typeof end !== "string") {
-    checkOnBoard(project, end, what);
+    if (onBoardOnly) checkOnBoard(project, end, what, SOLDER_ON_BOARD);
+    else checkPlace(project, end, what);
     return {at: toGridPos(end), said: showHole(end)};
   }
   const pin = findPin(end, pinsByRef(boardPins(project)));
   if (typeof pin === "string") throw new OpError(`${what} ${pin}.`);
+  if (onBoardOnly && !isOnBoard(project.board, pin.at)) throw new OpError(`${what} ${pinName(pin)} is off the board. ${SOLDER_ON_BOARD}`);
   return {at: pin.at, said: `${pinName(pin)} ${showHole(pin.at)}`};
 }
 
@@ -580,30 +590,62 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
   const cols = op.cols ?? board.cols;
   const rows = op.rows ?? board.rows;
   const type = op.type ?? board.type;
+  const space = op.offBoardSpace ?? offBoardSpace(board);
   if (op.strips && type !== "stripboard") throw new OpError("`strips` is for a stripboard.");
+  if (space > MAX_OFF_BOARD_SPACE) throw new OpError(`\`offBoardSpace\` is at most ${MAX_OFF_BOARD_SPACE} holes.`);
 
-  const off = ([c, r]: readonly number[]) => c >= cols || r >= rows;
-  const parts = partPins(project).filter(part => part.pins.some(pin => off(pin.at))).map(part => part.ref);
-  const wires = project.wires.flatMap((wire, i) => off(wire.from) || off(wire.to) || wire.via?.some(off) ? [`wires[${i}]`] : []);
-  const pads = project.pads.filter(pad => off(pad.at)).length;
+  // What's on the board stays put; what's off it keeps its distance from the edges it's past, as in
+  // the editor. Nothing may be left out: a part, or a wire with any hole, that wouldn't fit.
+  const places = resizedPlaces(project, cols, rows, space);
+  const parts = allParts(project).filter(part => !places.parts.has(part.ref)).map(part => part.ref);
+  const wires = project.wires.flatMap((wire, i) => places.wires[i]?.length === wirePoints(wire).length ? [] : [`wires[${i}]`]);
+  const pads = project.pads.filter(pad => !isOnBoard({cols, rows}, pad.at)).length;
   if (parts.length || wires.length || pads) {
     const what = [
       parts.join(", "),
       wires.length > 6 ? `${wires.length} wires (${wires.slice(0, 6).join(", ")}...)` : wires.join(", "),
       pads ? plural(pads, "note") : "",
     ].filter(Boolean);
-    throw new OpError(`These would be off the edge of a board ${cols}×${rows} holes: ${what.join("; ")}. Move or remove them first.`);
+    const where = `a board ${cols}×${rows} holes${space ? ` with ${space} holes of space round it` : ""}`;
+    throw new OpError(`These wouldn't fit on ${where}: ${what.join("; ")}. Move or remove them first.`);
   }
 
+  const moved: string[] = [];
+  for (const part of allParts(project)) {
+    const [dc, dr] = places.parts.get(part.ref) as GridPos;
+    if (!dc && !dr) continue;
+    const shift = (at: GridPos): GridPos => [at[0] + dc, at[1] + dr];
+    if (part.kind === "standard-component") {
+      part.entry.from = shift(part.entry.from);
+      part.entry.to = shift(part.entry.to);
+    } else {
+      part.entry.at = shift(part.entry.at);
+    }
+    moved.push(part.ref);
+  }
+  project.wires.forEach((wire, i) => {
+    const route = places.wires[i] as GridPos[];
+    if (route.every((at, k) => sameHole(at, wirePoints(wire)[k]))) return;
+    wire.from = route[0];
+    wire.to = route[route.length - 1];
+    if (route.length > 2) wire.via = route.slice(1, -1);
+    else delete wire.via;
+    moved.push(`wires[${i}]`);
+  });
+
+  const spaceEntry = space ? {offBoardSpace: space} : {};
   if (type === "stripboard") {
     const cuts = board.type === "stripboard" ? board.cuts.filter(([c, r]) => c < cols && r < rows) : [];
-    project.board = {type, cols, rows, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
+    project.board = {type, cols, rows, ...spaceEntry, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
   } else {
-    project.board = {type, cols, rows};
+    project.board = {type, cols, rows, ...spaceEntry};
   }
   const dropped = board.type === "stripboard" && type === "perfboard" && board.cuts.length;
   const now = project.board;
-  return `The board is now a ${now.cols}×${now.rows} ${now.type}${now.type === "stripboard" ? ` with ${now.strips} strips` : ""}.${dropped ? ` Its ${dropped} cut${dropped === 1 ? " was" : "s were"} dropped.` : ""}`;
+  const spaceSaid = space ? ` with ${space} holes of space round it for parts off the board (columns ${-space} to ${cols + space - 1}, rows ${-space} to ${rows + space - 1})` : "";
+  return `The board is now a ${now.cols}×${now.rows} ${now.type}${now.type === "stripboard" ? ` with ${now.strips} strips` : ""}${spaceSaid}.`
+    + `${dropped ? ` Its ${dropped} cut${dropped === 1 ? " was" : "s were"} dropped.` : ""}`
+    + `${moved.length ? ` Off the board, ${moved.join(", ")} moved with the edge${moved.length === 1 ? "" : "s"} past ${moved.length === 1 ? "it" : "them"}.` : ""}`;
 }
 
 // The board, for an op on its strip cuts.
@@ -699,9 +741,39 @@ function savedBuildItem(project: ProjectFile, item: BuildItemInput, where: strin
   return {cut: toGridPos(item.cut)};
 }
 
-function checkOnBoard(project: ProjectFile, at: readonly number[], what: string) {
+// Notes, cuts and solder paths are on the board itself; `why` says so where it helps.
+function checkOnBoard(project: ProjectFile, at: readonly number[], what: string, why = "") {
   const {cols, rows} = project.board;
   if (at[0] < 0 || at[1] < 0 || at[0] >= cols || at[1] >= rows) {
-    throw new OpError(`${what} ${showHole(at)} is ${offBoard(cols, rows)}.`);
+    throw new OpError(`${what} ${showHole(at)} is ${offBoard(cols, rows)}.${why ? ` ${why}` : ""}`);
   }
+}
+
+const SOLDER_ON_BOARD = "A solder path is solder on the board's copper: it stays on the board.";
+
+// Where a part or a jumper wire may go: a hole of the board, or a place in the space the board keeps
+// round it for parts off it (its offBoardSpace: a pot, jack or switch on the case, wired to the board).
+function checkPlace(project: ProjectFile, at: readonly number[], what: string) {
+  const {board} = project;
+  const space = offBoardSpace(board);
+  if (!space) {
+    checkOnBoard(project, at, what, "For a part off the board (on the case), give the board space round it first: set_board with offBoardSpace.");
+    return;
+  }
+  if (!isInWorkspace(board, toGridPos(at))) throw new OpError(`${what} ${showHole(at)} is ${outsideSpace(board.cols, board.rows, space)}.`);
+}
+
+// A part goes all on the board or all off it, never across its edge: refused across it, and said
+// when it's off it (", off the board").
+function whereItIs(project: ProjectFile, ref: string): string {
+  const part = partPins(project).find(p => p.ref === ref);
+  if (!part?.pins.length) return "";
+  const {board} = project;
+  const pins = part.pins.map(pin => pin.at);
+  if (offBoardSpace(board) && straddlesEdge(board, pins)) {
+    const on = part.pins.filter(pin => isOnBoard(board, pin.at)).map(pin => `${pin.pin} ${showHole(pin.at)}`);
+    const off = part.pins.filter(pin => !isOnBoard(board, pin.at)).map(pin => `${pin.pin} ${showHole(pin.at)}`);
+    throw new OpError(`${ref} would sit across the board's edge, pins ${on.join(", ")} on it and ${off.join(", ")} off it: a part goes all on the board or all off it.`);
+  }
+  return pins.every(at => !isOnBoard(board, at)) ? ", off the board" : "";
 }

@@ -11,6 +11,9 @@ export interface BoardSetup {
 
 export class BoardState {
   static setup: BoardSetup = {type: "perfboard", strips: "horizontal"};
+  // How many holes of space the board keeps round it for parts off it (SavedBoard.offBoardSpace):
+  // 0 for none. The grid's dots reach that far (createDotGrid), so it changes as a resize does.
+  static offBoardSpace = 0;
 
   static get isStripboard(): boolean {
     return BoardState.setup.type === "stripboard";

@@ -18,6 +18,9 @@ import {deleteItems} from "./delete-selection";
 import {setActiveTool} from "./active-tool";
 import {redrawCanvas} from "./draw-canvas";
 import {tell} from "./ask-dialog";
+import {BoardState} from "../state/BoardState";
+import {isInWorkspace, straddlesEdge} from "../project-file/off-board";
+import {partPins} from "../project-file/pin-positions";
 
 // Copy, cut, paste and duplicate for the selected parts and wires (Ctrl+C, X, V and D, and the
 // selection bar's Duplicate). A copy is their project-file entries with every hole counted from
@@ -36,6 +39,9 @@ interface Copy {
   // The holes it uses, from its corner: all that each part's box covers, and each wire's ends
   // and corners. Where it lands, these should be free.
   cells: GridPos[];
+  // Each part's pins, from its corner: where it lands, a part goes all on the board or all off it
+  // (src/features/off-board.ts).
+  pins: GridPos[][];
 }
 
 let clipboard: Copy | undefined;
@@ -78,29 +84,41 @@ function copyOf(parts: Part[], lines: ILine[]): Copy | undefined {
   const left = Math.min(...corners.map(([col]) => col)), top = Math.min(...corners.map(([, row]) => row));
   const right = Math.max(...corners.map(([col]) => col)), bottom = Math.max(...corners.map(([, row]) => row));
   const back: GridPos = [-left, -top];
-  return {
+  const copied = parts.map(part => {
     // A copy of its own: a part's nested fields (a custom part's spec) mustn't be shared.
-    parts: parts.map(part => {
-      const saved = structuredClone(partEntry(part));
-      delete saved.entry.instanceId;
-      saved.entry.ref = "";
-      return shiftedEntry(saved, back);
-    }),
+    const saved = structuredClone(partEntry(part));
+    delete saved.entry.instanceId;
+    saved.entry.ref = "";
+    return shiftedEntry(saved, back);
+  });
+  return {
+    parts: copied,
     wires: lines.map(line => shiftedWire(savedWire(line), back)),
     cols: right - left + 1,
     rows: bottom - top + 1,
     from: [left, top],
     cells: [...boxes.flatMap(([a, b]) => holesBetween(a, b)), ...wireHoles].map(([col, row]) => [col - left, row - top]),
+    pins: partPins({
+      placedIcs: copied.flatMap(saved => saved.kind === "ic" ? [saved.entry] : []),
+      placedStandardComponents: copied.flatMap(saved => saved.kind === "standard-component" ? [saved.entry] : []),
+      placedAdvancedComponents: copied.flatMap(saved => saved.kind === "advanced-component" ? [saved.entry] : []),
+    }).map(part => part.pins.map(pin => pin.at)),
   };
 }
 
-function boardSize(): {cols: number; rows: number} {
-  return {cols: holesAlong(Canvas.gridWidth), rows: holesAlong(Canvas.gridHeight)};
+// The board, and the space it keeps round it for parts off it.
+function boardSize(): {cols: number; rows: number; offBoardSpace: number} {
+  return {cols: holesAlong(Canvas.gridWidth), rows: holesAlong(Canvas.gridHeight), offBoardSpace: BoardState.offBoardSpace};
 }
 
+// Whether the copy fits with its top-left corner at this hole: all of it on the board or in the
+// space round it, and each part all on the board or all off it.
 function fits(copy: Copy, [col, row]: GridPos): boolean {
-  const {cols, rows} = boardSize();
-  return col >= 0 && row >= 0 && col + copy.cols <= cols && row + copy.rows <= rows;
+  const board = boardSize();
+  const space = board.offBoardSpace;
+  const inside = (at: GridPos) => isInWorkspace(board, at);
+  if (!inside([col, row]) || !inside([col + copy.cols - 1, row + copy.rows - 1])) return false;
+  return !space || !copy.pins.some(pins => straddlesEdge(board, pins.map(([c, r]): GridPos => [c + col, r + row])));
 }
 
 // The holes the board's parts and wires use, as the copy's cells count them.
@@ -126,11 +144,23 @@ function placeFor(copy: Copy): GridPos | undefined {
   return places.find(isFree) ?? places[0];
 }
 
-// The copy with its top-left corner at `hole`, moved back onto the board as far as it has to be.
+// The copy with its top-left corner at `hole`, moved back onto the board (or into the space round
+// it) as far as it has to be, and on to the nearest place where no part of it sits across the
+// board's edge.
 function placeAt(copy: Copy, [col, row]: GridPos): GridPos | undefined {
-  const {cols, rows} = boardSize();
-  if (copy.cols > cols || copy.rows > rows) return undefined;
-  return [Math.max(0, Math.min(col, cols - copy.cols)), Math.max(0, Math.min(row, rows - copy.rows))];
+  const {cols, rows, offBoardSpace: space} = boardSize();
+  if (copy.cols > cols + 2 * space || copy.rows > rows + 2 * space) return undefined;
+  const corner: GridPos = [
+    Math.max(-space, Math.min(col, cols + space - copy.cols)), Math.max(-space, Math.min(row, rows + space - copy.rows)),
+  ];
+  if (fits(copy, corner)) return corner;
+  const reach = Math.max(copy.cols, copy.rows) + 1;
+  const near: GridPos[] = [];
+  for (let dc = -reach; dc <= reach; dc++) {
+    for (let dr = -reach; dr <= reach; dr++) near.push([corner[0] + dc, corner[1] + dr]);
+  }
+  const distance = ([c, r]: GridPos) => Math.hypot(c - corner[0], r - corner[1]);
+  return near.filter(place => fits(copy, place)).sort((a, b) => distance(a) - distance(b))[0] ?? placeFor(copy);
 }
 
 // Puts a copy on the board with its top-left corner at `corner`, which it fits from, as one
@@ -144,7 +174,7 @@ function putDown(copy: Copy, corner: GridPos) {
 }
 
 function tooBig() {
-  void tell("No room on the board", "What you're pasting is bigger than the board. Make the board bigger in the Board section, then paste again.");
+  void tell("No room on the board", "There's nowhere on the board for what you're pasting. Make the board bigger in the Board section, then paste again.");
 }
 
 export function hasCopy(): boolean {

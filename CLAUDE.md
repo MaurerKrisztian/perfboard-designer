@@ -62,7 +62,7 @@ unchanged. A top-level `schematic` field from older editors is read and ignored.
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
 parts' own pin names (version 11) and build orders (version 12): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
-would lose them.
+would lose them. Version 13 (parts off the board) is refused by older readers, the Worker too.
 
 `ARCHITECTURE.md` (repo root) is the developer guide to all of this, for people: how each part
 works and how to extend it. Keep it in step with this file: a change that makes a section of
@@ -318,7 +318,8 @@ view picker's Circuit view or V, `src/features/board-style.ts`, remembered, and 
 also the `view/` page's switch and the project PDF's Circuit view section, whose Nets table then
 dots each net with its colour, `netColoring()`);
 `PLAIN_VIEW` is none of it; the
-editor builds its own in `src/features/board-canvas/editor-view.ts`. `draw-board.ts` alone fixes
+editor builds its own in `src/features/board-canvas/editor-view.ts`, with `offBoardSpace` (the space
+round the board for parts off it, drawn first). `draw-board.ts` alone fixes
 the layer order: board look → under-board parts (chips) → holes (not those under a chip's body;
 solder in each joint hole, from `solderJoints()`) →
 wires (and the junction dots under a part's body, `PartArtist.covers`) → over-wires parts (the
@@ -369,6 +370,35 @@ the bare board, strips and cuts, a `hole` stamp per plain hole); `boardLookFor(t
 sizes live in `src/project-file/stripboard-geometry.ts`, shared with the 3D viewer so both draw
 cuts the same way. A new board type
 means a new look there plus a `BoardType` in the project file.
+
+**Parts off the board** (`src/project-file/off-board.ts`): pots, jacks and switches on the case,
+wired to the board. A board may keep space round it for them (the board entry's `offBoardSpace`,
+holes on every side, version 13): places there are `[col, row]` just outside the board, with no
+holes and no copper, so a wire end there joins only the pin it's on (the nets need nothing new);
+parts and jumpers may go there, notes, cuts and solder paths may not. A part goes all on the board
+or all off it (`straddlesEdge()`): placing (`placePart()` refuses, the tools draw `drawRefusal()`),
+dragging, turning, Change Length and pasting keep to that (`src/features/off-board.ts`).
+`resizedPlaces()` is the one rule for where things go when the board's size or space changes (what's
+off the board keeps its distance from the edges it's past), used by the editor's `resizeBoard()` and
+the MCP's `set_board`. In the editor `BoardState.offBoardSpace` holds it, set by the Board section's
+Off-board parts and Room round it (`setOffBoardSpace()`, a resize: it clears undo and asks before
+dropping anything); `createDotGrid()` adds a dot per place there (`IDot.offBoard`), the canvas margin
+takes the whole space, and `BoardView.offBoardSpace` draws it (`layers/off-board.ts`, editor only).
+Pictures grow by what's placed off the board (`boardOverhang()`), solder joints stay in the board's
+holes (`solderJoints()`, the 3D board's), the build guide puts those parts and their wires in a last
+stage of their own (`offboard`), and the component list says "Off the board". **Leads**
+(`src/project-file/wire-fittings.ts`): a wire running off the board (`isLead()`) hangs in the air
+over it, so it crosses nothing (`layoutProjectWires()` leaves its legs out) and the 2D board draws it
+over the parts (`drawLeads()` in `layers/wires.ts`). Its end on a connector's pin (a definition's
+`connector`: "screw", "socket", "pin", "jst") is fastened, not soldered (`wireFittings()`): drawn
+into a screw terminal's opening from straight in front of it (`facing`, `reach`), or out of the top
+of a plug standing on the pin; the 3D board lays each lead after the wires on the board, in the air
+from the height one end needs to the other's (`endRest()`/`leadHeights()` in `wire-stack.ts`: up
+out of a plug's top and over, `outOfPlug()`; straight in at a screw terminal's opening, at its
+height, `inAtOpening()`; low for its last few mm to a soldered end, under a part standing over its
+pins) and `buildWire()` builds the plug or the bare end in the clamp; `solderedHoles()`
+leaves those ends out of the joints and the build guide's rings, which say how it's fastened
+(`fittingText()`). Nothing in the file or the nets changes.
 
 **Two parallel component systems** — don't conflate them. Their definitions are pure data in
 `src/parts/`; the placed-part classes live with their editor behaviour in `src/features/`:
@@ -457,12 +487,12 @@ board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with
 each part's `ref` (a custom module with its whole spec in `custom`), the user's custom ICs). A file
-says the oldest version that holds it (`fileVersionFor()`: 9 with a solder-side wire, else 8 with requirements, else 6 with a custom module, else 5 with a
+says the oldest version that holds it (`fileVersionFor()`: 13 with a part or wire off the board, else 9 with a solder-side wire, else 8 with requirements, else 6 with a custom module, else 5 with a
 solder path, else 4 if a wire bends, else 3), so boards without them
 still open in older editors and the published MCP server. It's
 written to be read by people and programs (e.g. the MCP server) as well as the editor: facts
@@ -525,6 +555,7 @@ from an example), change it with small ops (`edit_project`, whose wire ends can 
 whose wires bend at `via` holes; a `path`'s corners are wire ends instead; `solder: true` makes a solder path;
 `set_description` saves the project's description, and `make_share_link` then also returns `page`, the link to the `view/` page;
 `set_build_order` sets the board's own build order, which `get_build_steps` lists, or else the automatic one;
+`set_board`'s `offBoardSpace` keeps space round the board for parts off it, where `add_part` and jumpers may go;
 `add_part` can also make a part of the agent's own, `custom` (a custom module, or with `shape` a part in a
 catalog package) or `chip` (into `customIcs`), checked by the editor's `readCustomPart()`),
 get pin positions, draw it as text (`render_board`, `mcp/src/render-board.ts`), list the board's
@@ -660,7 +691,7 @@ lower than its category's, else its category's): the parts first, lowest first, 
 on the parts being soldered when it's turned over (cuts, resistors and diodes, sockets and headers,
 small capacitors and transistors, LEDs/electrolytics/regulators, tall parts, modules), then the wires
 (the component side's links, then the copper side's bridges and wiring, soldered onto the parts'
-joints), then a test before a DIP chip, whose socket went in with the sockets, plugs in. Within a
+joints), then the parts off the board and the wires to them, then a test before a DIP chip, whose socket went in with the sockets, plugs in. Within a
 stage the same part and value go together. A link goes in with a part only when it must
 (`tieLinksToParts()`): one sharing a hole with a part's pin (or with such a link) goes in with that
 part, the first of them, as the two go through the hole together and are soldered as one joint, and
@@ -691,7 +722,7 @@ the board moves a part into the step picked and each part shows its step number)
 **Component list** (`src/project-file/part-list.ts`): the parts as a bill of materials, from a
 project file alone like the nets: each part's ref, catalog name, value with its unit (an LED's
 colour by name: the LED colours, names and paints, live in `src/parts/component-definitions.ts`),
-type and pin 1's hole, or grouped by part and value, and either as CSV. The editor shows it in
+type and pin 1's hole ("Off the board" for a part off it, `partPosition()`), or grouped by part and value, and either as CSV. The editor shows it in
 File → Component List (`src/ui/dialogs/PartListDialog.tsx`, a click selects the part) and
 downloads what it shows as CSV, or prints it, icons and all (`project/print-part-list.ts`, through
 `print-frame.ts`'s hidden frame, where the browser's Save as PDF makes a PDF).
@@ -710,7 +741,7 @@ enough to clear the wires already laid as they are (their arches, the wires they
 holding a pin or a wire's end, then eased; so any stack works (three through one point, a wire along
 another, shallow crossings). A wire's end slips under one passing over its hole; a wire doesn't rise
 over the end of a later wire lying along it; two wires of one look ending alone in a hole are one
-bend (`joined`). In the editor, `ILine.via`
+bend (`joined`); leads to parts off the board come last, in the air (Parts off the board above). In the editor, `ILine.via`
 holds a wire's corners and `src/features/line-path.ts` its geometry (hit-testing, splitting a wire
 at a hole it runs over or bends at).
 

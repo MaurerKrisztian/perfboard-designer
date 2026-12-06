@@ -65,6 +65,7 @@ export function statusMessage(): StatusMessage {
     if (line.kind === "solder") return {text: `Solder path${tips}`, swatch: SOLDER_COLOR};
     return {text: `Wire, ${line.width || 4} px${tips}`, swatch: line.color || "#777676"};
   }
+  if (selection?.kind === "dot" && selection.dot.offBoard) return {text: `Off the board${hints("Drag from it to draw a wire")}`};
   if (selection?.kind === "dot") return {text: `Pad ${holeName(toGridPos(selection.dot))}${hints("D to add a note")}`};
   return {text: behaviorOf(tool).statusText(tool), armed: isRouteTool(tool)};
 }

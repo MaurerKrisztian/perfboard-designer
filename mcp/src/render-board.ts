@@ -1,5 +1,6 @@
 import {
-  computeNets, GridPos, holesAlong, isSolderPath, layoutProjectWires, Net, partPins, pinName, ProjectFile, solderPathHoles, wireLegs, wirePoints,
+  computeNets, fittingText, GridPos, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, ProjectFile,
+  solderPathHoles, wireFittings, wireLegs, wirePoints,
 } from "./editor";
 import {holeKey, joinList, showHole} from "./text";
 
@@ -30,16 +31,43 @@ const KEY_TEXT = [
   "= solder path (joins every hole it covers)",
   "x strip cut", "@ hole with a note",
 ].join(", ");
+const OFF_BOARD_KEY = ", _ place off the board (no hole)";
+
+// Where the drawing goes by default: the board, and as much of the space it keeps round it for parts
+// off it as anything placed there reaches (a row or column more, to see the gap).
+function shownByDefault(project: ProjectFile, parts: ReturnType<typeof partPins>): {left: number; top: number; right: number; bottom: number} {
+  const {board} = project;
+  const space = offBoardSpace(board);
+  let left = 0, top = 0, right = board.cols - 1, bottom = board.rows - 1;
+  if (!space) return {left, top, right, bottom};
+  const places = [
+    ...parts.flatMap(part => [...part.pins.map(pin => pin.at), ...part.coveredHoles]),
+    ...project.wires.flatMap(wirePoints),
+  ];
+  for (const [c, r] of places) {
+    left = Math.min(left, c - 1);
+    top = Math.min(top, r - 1);
+    right = Math.max(right, c + 1);
+    bottom = Math.max(bottom, r + 1);
+  }
+  return {
+    left: Math.max(-space, left), top: Math.max(-space, top),
+    right: Math.min(board.cols + space - 1, right), bottom: Math.min(board.rows + space - 1, bottom),
+  };
+}
 
 export function renderBoard(project: ProjectFile, area?: Area): string {
   const {board} = project;
-  const left = Math.max(0, Math.min(area?.from[0] ?? 0, area?.to[0] ?? 0));
-  const top = Math.max(0, Math.min(area?.from[1] ?? 0, area?.to[1] ?? 0));
-  const right = Math.min(board.cols - 1, area ? Math.max(area.from[0], area.to[0]) : board.cols - 1);
-  const bottom = Math.min(board.rows - 1, area ? Math.max(area.from[1], area.to[1]) : board.rows - 1);
+  const space = offBoardSpace(board);
+  const parts = partPins(project);
+  const shown = shownByDefault(project, parts);
+  // An area may reach into the space round the board, but no further.
+  const left = area ? Math.max(-space, Math.min(area.from[0], area.to[0])) : shown.left;
+  const top = area ? Math.max(-space, Math.min(area.from[1], area.to[1])) : shown.top;
+  const right = area ? Math.min(board.cols + space - 1, Math.max(area.from[0], area.to[0])) : shown.right;
+  const bottom = area ? Math.min(board.rows + space - 1, Math.max(area.from[1], area.to[1])) : shown.bottom;
   const inArea = ([c, r]: readonly number[]) => c >= left && c <= right && r >= top && r <= bottom;
 
-  const parts = partPins(project);
   const netlist = computeNets(project);
   const layout = layoutProjectWires(project);
 
@@ -67,25 +95,29 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   layout.junctions.forEach(at => set(at, "*"));
   parts.forEach((part, i) => part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`)));
 
-  const width = Math.max(...[...cells.values(), String(right)].map(text => text.length)) + 1;
-  const rowLabel = String(bottom).length;
+  const width = Math.max(...[...cells.values(), String(right), String(left)].map(text => text.length)) + 1;
+  const rowLabel = Math.max(String(bottom).length, String(top).length);
   const lines: string[] = [];
   const header: string[] = [];
   for (let c = left; c <= right; c++) header.push(String(c).padEnd(width));
   lines.push(`${" ".repeat(rowLabel)}  ${header.join("")}`.trimEnd());
   for (let r = top; r <= bottom; r++) {
     const row: string[] = [];
-    for (let c = left; c <= right; c++) row.push((cells.get(holeKey([c, r])) ?? ".").padEnd(width));
+    for (let c = left; c <= right; c++) row.push((cells.get(holeKey([c, r])) ?? (isOnBoard(board, [c, r]) ? "." : "_")).padEnd(width));
     lines.push(`${String(r).padStart(rowLabel)}  ${row.join("")}`.trimEnd());
   }
 
-  const whole = left === 0 && top === 0 && right === board.cols - 1 && bottom === board.rows - 1;
+  const whole = left === shown.left && top === shown.top && right === shown.right && bottom === shown.bottom;
   const strips = board.type === "stripboard"
     ? ` with ${board.strips} strips (every hole along a ${board.strips === "horizontal" ? "row" : "column"} is joined up to a cut)`
     : "";
+  const offSpace = space
+    ? `, with ${space} holes of space round it for parts off the board (columns ${-space} to ${board.cols + space - 1}, rows ${-space} to ${board.rows + space - 1})`
+    : "";
+  const reachesOff = left < 0 || top < 0 || right >= board.cols || bottom >= board.rows;
   const out = [
-    `${board.cols}×${board.rows} ${board.type}${strips}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
-    `Key: ${KEY_TEXT}.`,
+    `${board.cols}×${board.rows} ${board.type}${strips}${offSpace}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
+    `Key: ${KEY_TEXT}${reachesOff ? OFF_BOARD_KEY : ""}.`,
     "",
     ...lines,
   ];
@@ -101,7 +133,8 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
       const pins = labelled
         ? part.pins.map(pin => `${pin.pin} ${pin.label ?? ""}`.trim()).join(", ")
         : part.pins.length === 1 ? "pin 1" : `pins 1-${part.pins.length}`;
-      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}: ${pins}`);
+      const off = part.pins.every(pin => !isOnBoard(board, pin.at)) ? ", off the board" : "";
+      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}: ${pins}`);
     }
   }
 
@@ -117,9 +150,12 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     wirePoints(wire).some(inArea) || wireLegs(wire).some(leg => holesAlong(leg).some(({at}) => inArea(at))));
   if (shownWires.length) {
     out.push("", "Wires (index: ends, net):");
+    const fittings = wireFittings(project);
     for (const {wire, i} of shownWires) {
       const bends = wire.via?.length ? ` bending at ${wire.via.map(showHole).join(", ")}` : "";
-      out.push(`${i}: ${isSolderPath(wire) ? "solder path " : wire.side === "bottom" ? "solder side " : ""}${showHole(wire.from)}-${showHole(wire.to)}${bends}, ${netText(netOf.get(i))}`);
+      // A lead to a part off the board, fastened to a connector rather than soldered.
+      const fastened = [fittings[i]?.from, fittings[i]?.to].flatMap(fitting => fitting ? [`, ${fittingText(fitting)}`] : []).join("");
+      out.push(`${i}: ${isSolderPath(wire) ? "solder path " : wire.side === "bottom" ? "solder side " : ""}${showHole(wire.from)}-${showHole(wire.to)}${bends}, ${netText(netOf.get(i))}${fastened}`);
     }
   }
   return out.join("\n");

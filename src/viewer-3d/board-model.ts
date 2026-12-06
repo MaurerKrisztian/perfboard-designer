@@ -118,6 +118,9 @@ export class BoardModel {
   private readonly solderPathsGroup = new Group();
   private jointsKey = "";
   private joints?: Object3D;
+  // The board's own size in drawing px: solder joints are only in its holes, not on the pins of parts
+  // off it (src/project-file/off-board.ts), where a wire is soldered to a pin in the air.
+  private boardPx = {width: 0, height: 0};
 
   constructor() {
     this.root.name = "Perfboard";
@@ -163,6 +166,7 @@ export class BoardModel {
       this.root.add(this.boardGroup);
       changed = true;
     }
+    this.boardPx = {width: project.board.cols * GRID_PITCH_PX, height: project.board.rows * GRID_PITCH_PX};
     if (this.updateParts(project)) changed = true;
     if (this.updateWires(project)) changed = true;
     if (this.updateJoints()) changed = true;
@@ -253,7 +257,7 @@ export class BoardModel {
       const build: (() => Object3D) | undefined = solder ? () => buildSolderPath(this.kit, solder) : jumper ? () => buildWire(this.kit, jumper) : undefined;
       if (!build) return;
       const key = solder ? `solder:${JSON.stringify(solder.points)}`
-        : `jumper:${jumper?.color}:${jumper?.radius}:${jumper?.joined.from}:${jumper?.joined.to}:`
+        : `jumper:${jumper?.color}:${jumper?.radius}:${jumper?.joined.from}:${jumper?.joined.to}:${JSON.stringify(jumper?.fitted ?? {})}:`
           + (jumper?.line.map(p => `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)}`).join(" ") ?? "");
       let model = pool.get(key)?.shift();
       if (!model) {
@@ -272,10 +276,12 @@ export class BoardModel {
 
   private updateJoints(): boolean {
     const holes = new Map<string, SolderedHole>();
-    for (const model of this.parts) for (const hole of this.partHoles(model)) holes.set(holeKey(hole.px, hole.py), hole);
-    for (const hole of this.wires.flatMap(wire => wire.holes)) {
-      holes.set(holeKey(hole.px, hole.py), hole);
-    }
+    const {width, height} = this.boardPx;
+    const add = (hole: SolderedHole) => {
+      if (hole.px > 0 && hole.py > 0 && hole.px < width && hole.py < height) holes.set(holeKey(hole.px, hole.py), hole);
+    };
+    for (const model of this.parts) for (const hole of this.partHoles(model)) add(hole);
+    for (const hole of this.wires.flatMap(wire => wire.holes)) add(hole);
     const jointsKey = Array.from(holes.keys()).sort().join(";");
     if (jointsKey === this.jointsKey) return false;
     this.jointsKey = jointsKey;

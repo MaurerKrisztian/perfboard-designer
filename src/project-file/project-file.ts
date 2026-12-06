@@ -2,11 +2,13 @@ import {GridPos} from "./grid";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
+import {hasOffBoardItems} from "./off-board";
 
-// The project file format, version 12. Positions are grid [column, row] pairs counted from the
+// The project file format, version 13. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
-// - version 11: the same, minus the order to build the board in (`build`).
+// - version 12: the same, minus parts and wires off the board (in the board's `offBoardSpace`).
+// - version 11: the same as 12, minus the order to build the board in (`build`).
 // - version 10: the same as 11, minus a placed fixed-pin part's own pin names (`pinDescription`).
 // - version 9: the same as 10, minus the description (`description`).
 // - version 8: the same as 9, minus wires on the solder side (a wire's `side`).
@@ -17,19 +19,23 @@ import type {CircuitRequirements} from "./requirements";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 12;
+export const PROJECT_FILE_VERSION = 13;
 
-// A file says the oldest version that holds everything in it: 9 with a wire on the solder side,
-// else 8 with requirements, else 6 with a
+// A file says the oldest version that holds everything in it: 13 with a part or wire off the
+// board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
 // custom part, else 5 with a solder path, else 4 if a wire bends, else 3. So a board without them
 // still opens in editors and tools from before. Part identities (version 7) don't raise it: older
 // readers skip the field, and identities only matter to requirements, which are version 8. Nor does
 // the description (version 10): older readers skip it too, and the board is the same without it.
 // Nor do a placed part's own pin names (version 11): older readers show the part's own names instead.
-// Nor does the build order (version 12): older readers build the board in their own order.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9;
+// Nor does the build order (version 12): older readers build the board in their own order. Nor
+// does an empty space round the board (version 13's `offBoardSpace`): only what's placed in it.
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13;
 
-export function fileVersionFor(project: Pick<ProjectFile, "wires" | "placedAdvancedComponents" | "requirements">): FileVersion {
+export function fileVersionFor(
+  project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements">,
+): FileVersion {
+  if (hasOffBoardItems(project)) return 13;
   if (project.wires.some(wire => wire.side === "bottom")) return 9;
   if (project.requirements) return 8;
   if (project.placedAdvancedComponents.some(part => part.custom)) return 6;
@@ -51,18 +57,27 @@ export interface SavedPerfboard {
   type: "perfboard";
   cols: number;
   rows: number;
+  offBoardSpace?: number;
 }
 
 export interface SavedStripboard {
   type: "stripboard";
   cols: number;
   rows: number;
+  offBoardSpace?: number;
   strips: StripDirection;
   // Holes where the strip is cut (drilled through). A cut splits its strip in two, and the cut
   // hole itself connects to neither side: a lead in it is connected to nothing.
   cuts: GridPos[];
 }
 
+// `offBoardSpace` (version 13): how many holes of space the board keeps round it, on every side,
+// for parts that aren't on it (a pot, jack or switch on the case, a battery holder), wired to it.
+// Absent: none. Places there are columns from -offBoardSpace to cols + offBoardSpace - 1 (rows
+// likewise) that aren't on the board itself. Parts and jumper wires may be placed there; notes,
+// cuts and solder paths stay on the board. Off the board there are no holes and no copper: what's
+// in one place there (a part's pin and the wire ends soldered to it) is joined, and nothing else.
+// A part goes all on the board or all off it. See off-board.ts.
 export type SavedBoard = SavedPerfboard | SavedStripboard;
 
 // A hole with a note on it ("+9V", "GND", "to battery"). Purely a label: it says nothing about

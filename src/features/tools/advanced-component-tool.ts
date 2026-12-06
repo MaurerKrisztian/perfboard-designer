@@ -7,7 +7,8 @@ import {findDotAt} from "../dot-lookup";
 import {placePart} from "../placed-parts";
 import {advancedKey, customPartKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
-import {previewLook, ToolBehavior} from "./tool";
+import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
+import {ACROSS_EDGE, straddlesEdge} from "../off-board";
 
 type AdvancedComponentTool = Extract<ActiveTool, {kind: "advanced-component"}>;
 
@@ -47,12 +48,14 @@ function ghostAt(tool: AdvancedComponentTool, hoverDot: IDot): PlacedAdvancedCom
 // placement. The exception is a gridSizable part (header pins), whose block size is chosen by the
 // user: that takes two clicks to span opposite corners, like a wire or a standard component.
 // Either way placing drops back to Select with the new part selected; Shift keeps the tool armed.
+// A part that would sit across the board's edge (off-board.ts) isn't placed, and the tool stays
+// armed.
 export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   onPointerDown(tool, {hoverDot, keepArmed}) {
     if (!hoverDot) return false;
     const def = advancedDefinitionFor(tool);
     if (!def?.gridSizable) {
-      placePart(partAt(tool, hoverDot));
+      if (!placePart(partAt(tool, hoverDot))) return true;
       recordRecentKey(recentKey(tool));
       if (!keepArmed) ToolState.active = {kind: "select"};
       return true;
@@ -63,7 +66,8 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
     }
     const block = spannedBlock(tool.definitionId, tool.start, hoverDot);
     if (block) {
-      placePart(block);
+      // Across the board's edge: the first corner stays for another try.
+      if (!placePart(block)) return true;
       recordRecentKey(recentKey(tool));
       if (!keepArmed) ToolState.active = {kind: "select"};
     }
@@ -73,12 +77,15 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
 
   drawPreview(tool, hoverDot, painter) {
     const ghost = ghostAt(tool, hoverDot);
-    if (ghost) drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, previewLook());
+    if (!ghost) return;
+    drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, previewLook());
+    if (straddlesEdge(ghost)) drawRefusal(painter, hoverDot, ACROSS_EDGE);
   },
 
   preview(tool, hoverDot) {
     const ghost = ghostAt(tool, hoverDot);
-    return ghost ? {parts: [{kind: "advanced-component", entry: ghost.serialize()}]} : undefined;
+    if (!ghost) return undefined;
+    return {parts: [{kind: "advanced-component", entry: ghost.serialize()}], ...(straddlesEdge(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
   },
 
   statusText(tool) {

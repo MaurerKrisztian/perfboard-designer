@@ -53,6 +53,15 @@ export interface ToolBehavior<T extends ActiveTool> {
   finish?(tool: T): boolean;
 }
 
+// What a placement preview says where the part can't go: a red ring on the hole under the pointer,
+// and why (a part across the board's edge, off-board.ts).
+export const REFUSED_COLOR = "#f87171";
+
+export function drawRefusal(painter: Painter, dot: IDot, reason: string) {
+  painter.circle(dot.x, dot.y, 13, {stroke: {paint: REFUSED_COLOR, width: 2.5, dash: [4, 3]}});
+  painter.text(reason, dot.x, dot.y - 20, {font: {family: "sans", size: 11, weight: 700}, color: REFUSED_COLOR, align: "center", halo: {color: "rgba(2,6,23,0.9)", width: 3}});
+}
+
 // Dashed ring and hint at the pad a two-click placement would start from.
 export function drawStartMarker(painter: Painter, dot: IDot, label: string) {
   painter.circle(dot.x, dot.y, 10, {stroke: {paint: START_MARKER_COLOR, width: 2, dash: [4, 3]}});

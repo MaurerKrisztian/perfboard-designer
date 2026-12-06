@@ -7,7 +7,9 @@ interface NumberFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "
   value: number;
   min: number;
   max: number;
-  onCommit: (value: number) => void;
+  // A commit that's refused (false, or a promise of it, as when a question about it is answered
+  // Cancel) leaves `value` as it was: the box shows it again.
+  onCommit: (value: number) => void | boolean | Promise<boolean | void>;
 }
 
 export function NumberField({value, min, max, onCommit, ...props}: NumberFieldProps) {
@@ -25,7 +27,10 @@ export function NumberField({value, min, max, onCommit, ...props}: NumberFieldPr
       const parsed = parseInt(el.value, 10);
       const next = Number.isNaN(parsed) ? latest.current.value : Math.min(max, Math.max(min, parsed));
       setText(String(next));
-      if (next !== latest.current.value) latest.current.onCommit(next);
+      if (next === latest.current.value) return;
+      void Promise.resolve(latest.current.onCommit(next)).then(accepted => {
+        if (accepted === false) setText(String(latest.current.value));
+      });
     };
     el.addEventListener("change", onChange);
     return () => el.removeEventListener("change", onChange);

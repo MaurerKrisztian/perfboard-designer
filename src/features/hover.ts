@@ -76,7 +76,8 @@ export function hoverReadout(): string {
   const detail = dot?.description || ViewState.hoverValue;
   if (!dot) return detail ?? "";
   const connections = connectionsAt(toGridPos(dot));
-  if (!connections) return detail ?? "";
+  // A place off the board says so, till something there says more.
+  if (!connections) return detail ?? (dot.offBoard ? "Off the board" : "");
   const pinDetails = connections.pins.map(({pin, net}) => {
     const connection = net.pins.length > 1 ? netText(net) : "not connected";
     return `${pin.ref} ${pinRole(pin)} · ${connection}`;

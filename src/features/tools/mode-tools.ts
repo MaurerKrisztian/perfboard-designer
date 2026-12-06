@@ -44,7 +44,7 @@ export const eraserTool: ToolBehavior<Extract<ActiveTool, {kind: "eraser"}>> = {
 
 export const noteTool: ToolBehavior<Extract<ActiveTool, {kind: "note"}>> = {
   onPointerDown(_tool, {hoverDot}) {
-    if (hoverDot) void addDescriptionToDot(hoverDot);
+    if (hoverDot && !hoverDot.offBoard) void addDescriptionToDot(hoverDot);
     return true;
   },
   statusText: () => "Note [Click a pad to write on it]",

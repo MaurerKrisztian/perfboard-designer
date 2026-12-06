@@ -856,6 +856,24 @@ button.preset-btn:hover {
   color: var(--silk);
 }
 
+/* Off-board parts: room round the board for parts that aren't on it, and how much. */
+.board-off-switch {
+  padding: 0.5rem 0.7rem;
+}
+
+.board-off-space {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+}
+
+.board-off-space input[type="number"] {
+  width: 4rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The board's stage: the toolbar along its top, the board on the bench, and the status's hints and
    the readout along its foot. */
 .canvas-viewport {

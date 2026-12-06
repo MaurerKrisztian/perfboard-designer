@@ -15,6 +15,7 @@ import {CustomParts} from "../custom-parts";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {RequirementsState} from "../../state/RequirementsState";
+import {offBoardSpace} from "../../project-file/off-board";
 
 // Replaces the board with a project file's (any version). The file is read and checked in full
 // first, so a file that isn't a project throws ProjectFileError with the board untouched.
@@ -28,10 +29,11 @@ export function loadProject(raw: unknown): {skipped: number} {
   BuildState.plan = project.build;
   const {board} = project;
   setBoardSetup({type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal"});
-  createDotGrid(board.cols, board.rows);
+  createDotGrid(board.cols, board.rows, undefined, offBoardSpace(board));
 
-  // The reader only lets through positions on the board, so every lookup finds its dot. Wires and
-  // parts are pinned to these shared dot objects, as when they're placed by hand.
+  // The reader only lets through positions on the board or in the space round it, so every lookup
+  // finds its dot. Wires and parts are pinned to these shared dot objects, as when they're placed by
+  // hand.
   const dots = buildDotIndex();
   const dotAt = ([col, row]: GridPos): IDot => dots.get(dotPositionKey(gridToPx(col), gridToPx(row))) as IDot;
 

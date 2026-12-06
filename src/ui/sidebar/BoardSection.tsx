@@ -1,18 +1,23 @@
 import {useEffect, useState} from "react";
 import {BoardState} from "../../state/BoardState";
 import {switchBoard} from "../../features/board-type";
-import {boardSize, resizeBoard} from "../../features/project/resize-grid";
+import {boardSize, resizeBoard, setOffBoardSpace} from "../../features/project/resize-grid";
+import {DEFAULT_OFF_BOARD_SPACE, MAX_OFF_BOARD_SPACE} from "../../project-file/off-board";
+import {NumberField} from "../components/NumberField";
+import {cx} from "../lib/class-names";
 import {GRID_PRESETS} from "../../features/project/grid-presets";
 import {SegmentedControl} from "../components/SegmentedControl";
 import {BOARD_TYPES, STRIP_DIRECTIONS} from "../components/BoardSetupFields";
 import {useEditor} from "../hooks/use-editor";
 import {SidebarSection} from "./SidebarSection";
 
-// The Board section: perfboard or stripboard (and a stripboard's strip direction), and the board's
-// size in holes, typed or picked from the common board sizes.
+// The Board section: perfboard or stripboard (and a stripboard's strip direction), the board's
+// size in holes, typed or picked from the common board sizes, and Off-board parts: room round the
+// board for parts that aren't on it (src/project-file/off-board.ts), and how much.
 
 export function BoardSection() {
   const setup = useEditor(() => BoardState.setup);
+  const space = useEditor(() => BoardState.offBoardSpace);
   const cols = useEditor(() => boardSize().cols);
   const rows = useEditor(() => boardSize().rows);
   const [width, setWidth] = useState(String(cols));
@@ -60,6 +65,22 @@ export function BoardSection() {
           }}>{preset.label}</button>
         ))}
       </div>
+      <label className={cx("pdf-section board-off-switch", space > 0 && "is-on")}>
+        <input id="offBoardSwitch" type="checkbox" checked={space > 0}
+          onChange={e => void setOffBoardSpace(e.target.checked ? DEFAULT_OFF_BOARD_SPACE : 0)}/>
+        <span className="pdf-section-text">
+          <strong>Off-board parts</strong>
+          <span>Room round the board for pots, jacks and switches on the case, wired to it</span>
+        </span>
+      </label>
+      {space > 0 && (
+        <label className="board-off-space">
+          <span>Room round it</span>
+          <NumberField id="offBoardSpace" value={space} min={1} max={MAX_OFF_BOARD_SPACE}
+            onCommit={value => setOffBoardSpace(value)}/>
+          <span>holes</span>
+        </label>
+      )}
     </SidebarSection>
   );
 }

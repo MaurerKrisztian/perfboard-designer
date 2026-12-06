@@ -5,6 +5,7 @@ import {SelectionState} from "../state/SelectionState";
 import {ToolState} from "../state/ToolState";
 import {setActiveTool} from "./active-tool";
 import type {PlacedStandardComponent} from "./standard-components/placed-standard-component";
+import {pinsStraddleEdge} from "./off-board";
 
 // The context menu's Change Length for a two-lead part (a resistor, a diode…): one of its ends
 // moves to another hole while the other stays put, so the part gets longer or shorter (or turns
@@ -28,15 +29,21 @@ export function leadsWithEndAt(part: PlacedStandardComponent, movesStart: boolea
   return movesStart ? [to, end] : [start, to];
 }
 
+// Whether moving the part's end to `to` would put it across the board's edge (off-board.ts).
+export function endAcrossEdge(part: PlacedStandardComponent, movesStart: boolean, to: IDot): boolean {
+  return pinsStraddleEdge(leadsWithEndAt(part, movesStart, to));
+}
+
 // Moves the part's end to `to` as one undoable move and selects the part. Nothing changes when
-// `to` is where that end already is, or the hole the other end stays in. Returns whether the part
-// is still on the board (an undo may have taken it off while the tool was armed).
+// `to` is where that end already is, the hole the other end stays in, or a place that would put
+// the part across the board's edge. Returns whether the part is still on the board (an undo may
+// have taken it off while the tool was armed).
 export function finishLeadLength(part: PlacedStandardComponent, movesStart: boolean, to: IDot): boolean {
   if (!PartState.parts.includes(part)) return false;
   const from = part.getAnchorDots();
   const fixed = movesStart ? from[1] : from[0];
   const moving = movesStart ? from[0] : from[1];
-  if (to !== fixed && to !== moving) {
+  if (to !== fixed && to !== moving && !endAcrossEdge(part, movesStart, to)) {
     part.setAnchorDots(leadsWithEndAt(part, movesStart, to));
     HistoryState.record({type: "move", kind: "part", part, from, to: part.getAnchorDots()});
   }

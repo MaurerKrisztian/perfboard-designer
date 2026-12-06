@@ -14,6 +14,7 @@ import {ensureComponentIds} from "./component-ids";
 import {readRequirements} from "./requirements";
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
+import {MAX_OFF_BOARD_SPACE} from "./off-board";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
 // editor state, so the editor (file and localStorage loads) and the 3D viewer share it.
@@ -23,7 +24,7 @@ export class ProjectFileError extends Error {}
 
 export interface ReadProjectResult {
   project: ProjectFile;
-  // Entries left out because they were malformed or fell off the board.
+  // Entries left out because they were malformed or fell off the board (and the space round it).
   skipped: number;
 }
 
@@ -145,7 +146,8 @@ export function readCustomIcs(raw: unknown): SavedCustomIc[] {
 class Reader {
   skipped = 0;
 
-  constructor(readonly cols: number, readonly rows: number) {
+  // `space`: the holes of space the board keeps round it for parts off it (version 13).
+  constructor(readonly cols: number, readonly rows: number, readonly space = 0) {
     if (cols > MAX_BOARD_SIDE || rows > MAX_BOARD_SIDE) {
       throw new ProjectFileError(`This board is too large to open (the limit is ${MAX_BOARD_SIDE} x ${MAX_BOARD_SIDE} holes).`);
     }
@@ -156,9 +158,22 @@ class Reader {
     return col >= 0 && row >= 0 && col < this.cols && row < this.rows ? [col, row] : undefined;
   }
 
-  // Version 2: a [column, row] pair.
+  // On the board or in the space round it.
+  inWorkspace(col: unknown, row: unknown): GridPos | undefined {
+    if (typeof col !== "number" || typeof row !== "number" || !Number.isInteger(col) || !Number.isInteger(row)) return undefined;
+    const s = this.space;
+    return col >= -s && row >= -s && col < this.cols + s && row < this.rows + s ? [col, row] : undefined;
+  }
+
+  // Version 2: a [column, row] pair. A hole of the board: where notes, cuts and solder paths go.
   gridPos(value: unknown): GridPos | undefined {
     return Array.isArray(value) && value.length === 2 ? this.onBoard(value[0], value[1]) : undefined;
+  }
+
+  // A [column, row] pair on the board or off it, in the space round it: where parts and jumper
+  // wires go (version 13).
+  place(value: unknown): GridPos | undefined {
+    return Array.isArray(value) && value.length === 2 ? this.inWorkspace(value[0], value[1]) : undefined;
   }
 
   // Version 1: pixel coordinates, which must sit exactly on a hole.
@@ -204,22 +219,24 @@ class Reader {
 
   // Version 3's board entry. Anything but a stripboard reads as a perfboard.
   board(entry: Entry): SavedBoard {
-    if (entry.type !== "stripboard") return this.perfboard();
+    const space = this.space ? {offBoardSpace: this.space} : {};
+    if (entry.type !== "stripboard") return {...this.perfboard(), ...space};
     return {
-      type: "stripboard", cols: this.cols, rows: this.rows,
+      type: "stripboard", cols: this.cols, rows: this.rows, ...space,
       strips: entry.strips === "vertical" ? "vertical" : "horizontal",
       cuts: this.cuts(entry.cuts),
     };
   }
 
-  // A wire's corners (version 4), undefined if any isn't a hole on the board: a wire bent somewhere
-  // else can't be drawn as it was meant. A corner repeating the hole before it says nothing.
-  corners(value: unknown, from: GridPos): GridPos[] | undefined {
+  // A wire's corners (version 4), undefined if any isn't somewhere `place` allows (a hole of the
+  // board, or for a jumper the space round it too): a wire bent somewhere else can't be drawn as it
+  // was meant. A corner repeating the hole before it says nothing.
+  corners(value: unknown, from: GridPos, place: (value: unknown) => GridPos | undefined): GridPos[] | undefined {
     if (value === undefined) return [];
     if (!Array.isArray(value)) return undefined;
     const corners: GridPos[] = [];
     for (const item of value) {
-      const at = this.gridPos(item);
+      const at = place(item);
       if (!at) return undefined;
       const [col, row] = corners[corners.length - 1] ?? from;
       if (at[0] !== col || at[1] !== row) corners.push(at);
@@ -248,7 +265,7 @@ class Reader {
   result(board: SavedBoard, project: Omit<ProjectFile, "version" | "board">): ReadProjectResult {
     giveEveryPartARef(project);
     ensureComponentIds(project, true);
-    return {project: {version: fileVersionFor(project), board, ...project}, skipped: this.skipped};
+    return {project: {version: fileVersionFor({board, ...project}), board, ...project}, skipped: this.skipped};
   }
 }
 
@@ -270,30 +287,43 @@ function optional<K extends string, V>(key: K, value: V | undefined): {[P in K]?
   return (value === undefined ? {} : {[key]: value}) as {[P in K]?: V};
 }
 
-// Versions 2 to 12: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order. A version 2 board
+// The holes of space a board keeps round it for parts off it (version 13), 0 for none. Any version
+// may have it: a board with nothing in the space is written as the version its other contents need.
+function offBoardSpaceOf(entry: Entry): number {
+  const space = Math.round(Number(entry.offBoardSpace));
+  return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
+}
+
+// Versions 2 to 13: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12): ReadProjectResult {
+function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13): ReadProjectResult {
   const boardEntry = asEntry(data.board);
   const cols = boardEntry && wholeCount(boardEntry.cols);
   const rows = boardEntry && wholeCount(boardEntry.rows);
   if (!boardEntry || !cols || !rows) throw new ProjectFileError(NOT_A_PROJECT);
-  const r = new Reader(cols, rows);
+  const r = new Reader(cols, rows, version >= 3 ? offBoardSpaceOf(boardEntry) : 0);
   const board = version >= 3 ? r.board(boardEntry) : r.perfboard();
+  // Where a part or a jumper may go: on the board, or off it in the space round it.
+  const place = (value: unknown) => r.place(value);
+  const hole = (value: unknown) => r.gridPos(value);
 
   const pads = r.pads(data.pads, entry => ({at: r.gridPos(entry.at), note: text(entry.note)}));
 
   const wires = r.list<SavedWire>(data.wires, entry => {
-    const from = r.gridPos(entry.from);
-    const to = r.gridPos(entry.to);
+    // A solder path is bare solder on the board's copper: only ever on the board.
+    const solder = version >= 5 && entry.kind === "solder";
+    const at = solder ? hole : place;
+    const from = at(entry.from);
+    const to = at(entry.to);
     if (!from || !to) return undefined;
-    const via = version >= 4 ? r.corners(entry.via, from) : [];
+    const via = version >= 4 ? r.corners(entry.via, from, at) : [];
     if (!via) return undefined;
     // The last corner can't be the end hole either.
     const last = via[via.length - 1];
     if (last && last[0] === to[0] && last[1] === to[1]) via.pop();
     // A solder path is bare solder: no colour or thickness to keep.
-    if (version >= 5 && entry.kind === "solder") return {from, to, ...(via.length ? {via} : {}), kind: "solder"};
+    if (solder) return {from, to, ...(via.length ? {via} : {}), kind: "solder"};
     return {
       from, to, ...(via.length ? {via} : {}),
       ...optional("color", text(entry.color)), ...optional("width", positiveNumber(entry.width)),
@@ -302,7 +332,7 @@ function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
   });
 
   const placedIcs = r.list<SavedIc>(data.placedIcs, entry => {
-    const at = r.gridPos(entry.at);
+    const at = place(entry.at);
     const widthPin = wholeCount(entry.widthPin);
     const heightPin = wholeCount(entry.heightPin);
     if (!at || !widthPin || !heightPin) return undefined;
@@ -315,15 +345,15 @@ function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 
   const placedStandardComponents = r.list<SavedStandardComponent>(data.placedStandardComponents, entry => {
     const definitionId = text(entry.definitionId);
-    const from = r.gridPos(entry.from);
-    const to = r.gridPos(entry.to);
+    const from = place(entry.from);
+    const to = place(entry.to);
     if (!definitionId || !from || !to) return undefined;
     return {instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", definitionId, from, to, ...optional("value", text(entry.value)), ...optional("color", text(entry.color))};
   });
 
   const placedAdvancedComponents = r.list<SavedAdvancedComponent>(data.placedAdvancedComponents, entry => {
     const definitionId = text(entry.definitionId);
-    const at = r.gridPos(entry.at);
+    const at = place(entry.at);
     if (!definitionId || !at) return undefined;
     // A custom part can't be drawn or wired without its definition.
     const isCustom = version >= 6 && (entry.custom !== undefined || definitionId === CUSTOM_PART_ID);
@@ -350,7 +380,7 @@ function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
   }
   const description = readDescription(data.description);
   // Any version may have one: older editors leave it be, and a file without the field is the same.
-  const build = readBuildPlan(data.build, value => r.gridPos(value));
+  const build = readBuildPlan(data.build, place);
   return r.result(board, {
     pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
     ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
@@ -432,7 +462,7 @@ export function readProjectFile(raw: unknown): ReadProjectResult {
   // Version 1 never had a `board`, so a file without a version that has one was written by hand
   // (or by a program) to the current format, and only left the version out.
   if (data.version === undefined) return asEntry(data.board) ? readGridFile(data, PROJECT_FILE_VERSION) : readV1(data);
-  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12) return readGridFile(data, data.version);
+  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12 || data.version === 13) return readGridFile(data, data.version);
   if (typeof data.version === "number" && data.version > PROJECT_FILE_VERSION) {
     throw new ProjectFileError(
       "This project was saved by a newer version of Perfboard Designer. Reload the page to get the latest version, then open it again."

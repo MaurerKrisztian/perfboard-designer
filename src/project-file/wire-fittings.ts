@@ -1,0 +1,99 @@
+import {GridPos} from "./grid";
+import type {ProjectFile, SavedBoard, SavedWire} from "./project-file";
+import {isOnBoard} from "./off-board";
+import {isSolderPath, solderPathHoles} from "./wire-path";
+import {advancedDefinitionFor} from "../parts/custom-parts";
+import {advancedPartShape} from "../parts/part-geometry";
+import {rotateOffset} from "../parts/rotate-offset";
+import type {ConnectorKind} from "../parts/advanced-component-definitions";
+
+// How the ends of a wire are fastened. A wire on the board is soldered into the holes at its ends. A
+// wire that runs off the board (a lead, to a part on the case: off-board.ts) is soldered too, but
+// where it ends on a connector's pin it's fastened to the connector instead, as a real lead is:
+// clamped in a screw terminal's opening, a plug pushed into a female header's socket or onto a
+// header pin, a housing pushed into a JST XH header (each connector's definition says which,
+// `connector`). The 2D and 3D boards draw it there, the build guide says so and leaves the hole
+// unringed, and nothing about what's connected changes: the lead is on that pin's net either way.
+// Pure, like the rest of src/project-file/.
+
+export interface WireFitting {
+  kind: ConnectorKind;
+  // The connector, its catalog part and which of its pins.
+  ref: string;
+  definitionId: string;
+  pin: number;
+  // The pin's hole.
+  at: GridPos;
+  // A screw terminal's: which way its wire opening faces (a step of one hole, [columns, rows]) and
+  // how far from the pin's hole the opening is, in holes, out at the body's front edge.
+  facing?: GridPos;
+  reach?: number;
+}
+
+// A wire's two ends: undefined where it's soldered.
+export interface WireEndFittings {
+  from?: WireFitting;
+  to?: WireFitting;
+}
+
+type Connectable = Pick<ProjectFile, "board" | "wires" | "placedAdvancedComponents">;
+
+const key = ([col, row]: readonly number[]) => `${col},${row}`;
+
+// Whether a wire runs off the board: an end or a corner of it off the board. A solder path never does.
+export function isLead(wire: SavedWire, board: Pick<SavedBoard, "cols" | "rows">): boolean {
+  return !isSolderPath(wire) && [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(board, at));
+}
+
+// Every connector pin a lead can be fastened to, by its hole.
+function connectorPins(project: Pick<ProjectFile, "placedAdvancedComponents">): Map<string, WireFitting> {
+  const pins = new Map<string, WireFitting>();
+  for (const entry of project.placedAdvancedComponents) {
+    const def = advancedDefinitionFor(entry);
+    const kind = def?.connector;
+    if (!def || !kind) continue;
+    const screw = kind === "screw";
+    const turned = rotateOffset(0, 1, entry.rotation);
+    const facing: GridPos = [turned.x, turned.y];
+    const reach = screw ? Math.max(...(def.bodyOutline ?? def.pinOffsets).map(point => point.dy)) : undefined;
+    advancedPartShape(def, entry).pins.forEach((point, i) => {
+      const at: GridPos = [Math.round(point.x), Math.round(point.y)];
+      pins.set(key(at), {
+        kind, ref: entry.ref, definitionId: def.id, pin: i + 1, at,
+        ...(screw ? {facing, reach} : {}),
+      });
+    });
+  }
+  return pins;
+}
+
+// Each wire's fittings, by index into the project's wires: none for a wire on the board, nor for
+// a lead's end soldered into a hole or to a part's pin.
+export function wireFittings(project: Connectable): WireEndFittings[] {
+  if (!project.wires.some(wire => isLead(wire, project.board))) return project.wires.map(() => ({}));
+  const pins = connectorPins(project);
+  return project.wires.map(wire => {
+    if (!isLead(wire, project.board)) return {};
+    const from = pins.get(key(wire.from));
+    const to = pins.get(key(wire.to));
+    return {...(from ? {from} : {}), ...(to ? {to} : {})};
+  });
+}
+
+// The holes a wire is soldered into: every hole of a solder path, a jumper's two ends, but for a
+// lead's ends fastened to a connector.
+export function solderedHoles(wire: SavedWire, fittings: WireEndFittings = {}): GridPos[] {
+  if (isSolderPath(wire)) return solderPathHoles(wire);
+  return [...(fittings.from ? [] : [wire.from]), ...(fittings.to ? [] : [wire.to])];
+}
+
+// How a lead's end is fastened, in words: "screwed into J1's terminal 2", "plugged into J2's socket
+// 3", "plugged onto J3's pin 1", "in J4's JST plug, pin 2".
+export function fittingText(fitting: WireFitting): string {
+  switch (fitting.kind) {
+    case "screw": return `screwed into ${fitting.ref}'s terminal ${fitting.pin}`;
+    case "socket": return `plugged into ${fitting.ref}'s socket ${fitting.pin}`;
+    case "pin": return `plugged onto ${fitting.ref}'s pin ${fitting.pin}`;
+    case "jst": return `in ${fitting.ref}'s JST plug, pin ${fitting.pin}`;
+  }
+}

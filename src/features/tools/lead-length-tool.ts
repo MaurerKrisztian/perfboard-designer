@@ -3,8 +3,9 @@ import {IDot} from "../../interfaces/dot.interface";
 import type {SavedStandardComponent} from "../../project-file/project-file";
 import {drawPart} from "../../board-render";
 import {PlacedStandardComponent} from "../standard-components/placed-standard-component";
-import {finishLeadLength, leadsWithEndAt} from "../lead-length";
-import {previewLook, ToolBehavior} from "./tool";
+import {endAcrossEdge, finishLeadLength, leadsWithEndAt} from "../lead-length";
+import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
+import {ACROSS_EDGE} from "../off-board";
 
 type LeadLengthTool = Extract<ActiveTool, {kind: "lead-length"}>;
 
@@ -21,22 +22,27 @@ function movedEntry(tool: LeadLengthTool, hoverDot: IDot): SavedStandardComponen
 
 // Change Length (src/features/lead-length.ts): the part's moving end follows the pointer as a
 // see-through preview; a click on a hole puts it there and goes back to Select with the part
-// selected. Escape drops the tool, changing nothing.
+// selected. A hole that would put the part across the board's edge (off-board.ts) is refused, the
+// tool staying armed. Escape drops the tool, changing nothing.
 export const leadLengthTool: ToolBehavior<LeadLengthTool> = {
   onPointerDown(tool, {hoverDot}) {
     if (!hoverDot) return false;
+    if (endAcrossEdge(tool.part, tool.movesStart, hoverDot)) return true;
     if (!finishLeadLength(tool.part, tool.movesStart, hoverDot)) ToolState.active = {kind: "select"};
     return true;
   },
 
   drawPreview(tool, hoverDot, painter) {
     const entry = movedEntry(tool, hoverDot);
-    if (entry) drawPart(painter, {kind: "standard-component", entry}, previewLook());
+    if (!entry) return;
+    drawPart(painter, {kind: "standard-component", entry}, previewLook());
+    if (endAcrossEdge(tool.part, tool.movesStart, hoverDot)) drawRefusal(painter, hoverDot, ACROSS_EDGE);
   },
 
   preview(tool, hoverDot) {
     const entry = movedEntry(tool, hoverDot);
-    return entry ? {parts: [{kind: "standard-component", entry}]} : undefined;
+    if (!entry) return undefined;
+    return {parts: [{kind: "standard-component", entry}], ...(endAcrossEdge(tool.part, tool.movesStart, hoverDot) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
   },
 
   statusText(tool) {

@@ -5,12 +5,14 @@ import {PlacedStandardComponent} from "../standard-components/placed-standard-co
 import {placePart} from "../placed-parts";
 import {standardKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
-import {drawStartMarker, previewLook, START_MARKER_COLOR, ToolBehavior} from "./tool";
+import {drawRefusal, drawStartMarker, previewLook, REFUSED_COLOR, START_MARKER_COLOR, ToolBehavior} from "./tool";
+import {ACROSS_EDGE, straddlesEdge} from "../off-board";
 
 type StandardComponentTool = Extract<ActiveTool, {kind: "standard-component"}>;
 
 // Two-click span (one pad per lead). Placing drops back to Select with the new part selected, so
-// its value is a tap away; Shift keeps the tool armed to place another.
+// its value is a tap away; Shift keeps the tool armed to place another. An end that would put the
+// part across the board's edge (off-board.ts) is refused, and the start stays for another try.
 export const standardComponentTool: ToolBehavior<StandardComponentTool> = {
   onPointerDown(tool, {hoverDot, keepArmed}) {
     if (!hoverDot) return false;
@@ -19,7 +21,7 @@ export const standardComponentTool: ToolBehavior<StandardComponentTool> = {
       return true;
     }
     if (tool.start !== hoverDot) {
-      placePart(new PlacedStandardComponent(tool.definitionId, tool.start, hoverDot));
+      if (!placePart(new PlacedStandardComponent(tool.definitionId, tool.start, hoverDot))) return true;
       recordRecentKey(standardKey(tool.definitionId));
       if (!keepArmed) ToolState.active = {kind: "select"};
     }
@@ -36,13 +38,15 @@ export const standardComponentTool: ToolBehavior<StandardComponentTool> = {
     }
     const ghost = new PlacedStandardComponent(def.id, tool.start, hoverDot);
     drawPart(painter, {kind: "standard-component", entry: ghost.serialize()}, previewLook());
+    if (straddlesEdge(ghost)) drawRefusal(painter, hoverDot, ACROSS_EDGE);
   },
 
   preview(tool, hoverDot) {
     const def = getComponentDefinition(tool.definitionId);
     if (!def) return undefined;
     if (!tool.start) return {ring: {dot: hoverDot, color: START_MARKER_COLOR}};
-    return {parts: [{kind: "standard-component", entry: new PlacedStandardComponent(def.id, tool.start, hoverDot).serialize()}]};
+    const ghost = new PlacedStandardComponent(def.id, tool.start, hoverDot);
+    return {parts: [{kind: "standard-component", entry: ghost.serialize()}], ...(straddlesEdge(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
   },
 
   statusText(tool) {

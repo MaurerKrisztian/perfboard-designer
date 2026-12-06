@@ -10,6 +10,8 @@ import {Rotation, ToolState} from "../state/ToolState";
 import type {Part} from "../interfaces/placed-part.interface";
 import type {PlacedStandardComponent} from "./standard-components/placed-standard-component";
 import {GridPos, gridToPx, holesAlong, toGridPos} from "../project-file/grid";
+import {applyRotation} from "./part-rotation";
+import {isOffBoardPart, pinsStraddleEdge, straddlesEdge} from "./off-board";
 
 // R and the selection's Rotate: the selected part turns a quarter turn clockwise, else the part
 // being placed (whose rotation goes with the placement), else the part under the pointer.
@@ -45,11 +47,17 @@ export function rotateSelectedPart() {
   }
 }
 
-// Turns a placed part as one undoable step. Returns whether it turned.
+// Turns a placed part as one undoable step. Returns whether it turned: not into a place across the
+// board's edge (off-board.ts).
 function rotatePart(part: Part): boolean {
   if (part.kind === "standard-component") return rotateTwoLeadPart(part);
   const from = captureRotation(part);
+  const across = straddlesEdge(part);
   part.rotate();
+  if (!across && straddlesEdge(part)) {
+    applyRotation(part, from);
+    return false;
+  }
   HistoryState.record({type: "rotate", kind: "part", part, from, to: captureRotation(part)});
   return true;
 }
@@ -59,7 +67,9 @@ function rotatePart(part: Part): boolean {
 // falls between two holes. That hole stays its middle as it turns, so four turns put it back where
 // it was. A turn that would take a lead off the board slides the part back on (so near an edge,
 // four turns may leave it a hole or two over); one that can't fit (the part is longer than the
-// board is wide) does nothing. One undoable move, as Turn round is.
+// board is wide) does nothing. A part off the board (off-board.ts) turns where it is, staying off
+// it: one that would reach the board or leave the space round it doesn't turn. One undoable move,
+// as Turn round is.
 function rotateTwoLeadPart(part: PlacedStandardComponent): boolean {
   const from = part.getAnchorDots();
   const [start, end] = from.map(toGridPos);
@@ -72,10 +82,12 @@ function rotateTwoLeadPart(part: PlacedStandardComponent): boolean {
     const max = Math.max(...values);
     return min < 0 ? -min : max > size - 1 ? size - 1 - max : 0;
   };
-  const slideCols = intoRange(turned.map(([col]) => col), holesAlong(Canvas.gridWidth));
-  const slideRows = intoRange(turned.map(([, row]) => row), holesAlong(Canvas.gridHeight));
+  const offBoard = isOffBoardPart(part);
+  const slideCols = offBoard ? 0 : intoRange(turned.map(([col]) => col), holesAlong(Canvas.gridWidth));
+  const slideRows = offBoard ? 0 : intoRange(turned.map(([, row]) => row), holesAlong(Canvas.gridHeight));
   const to = turned.map(([col, row]) => findDotAt(gridToPx(col + slideCols), gridToPx(row + slideRows)));
   if (!to.every(dot => dot !== undefined)) return false;
+  if (offBoard && pinsStraddleEdge(to)) return false;
 
   part.setAnchorDots(to);
   HistoryState.record({type: "move", kind: "part", part, from, to: part.getAnchorDots()});

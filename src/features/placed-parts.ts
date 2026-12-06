@@ -10,6 +10,7 @@ import {BoardRefs, refPrefixFor} from "../project-file/part-refs";
 import {RequirementsState} from "../state/RequirementsState";
 import {includeRequiredComponents} from "../project-file/requirements";
 import {reportUsage} from "./analytics";
+import {straddlesEdge} from "./off-board";
 
 // Stacking group of each kind within PartState.parts.
 const KIND_ORDER: Record<Part["kind"], number> = {"ic": 0, "standard-component": 1, "advanced-component": 2};
@@ -51,8 +52,10 @@ function requireParts(parts: Part[]): IChange | undefined {
   return {type: "set", kind: "requirements", from: before, to: next};
 }
 
-// Places a new part as one undoable step, and selects it.
-export function placePart(part: Part) {
+// Places a new part as one undoable step, and selects it. Refused (false) where it would sit across
+// the board's edge, some pins on it and some off (off-board.ts).
+export function placePart(part: Part): boolean {
+  if (straddlesEdge(part)) return false;
   giveRef(part);
   addToBoard(part);
   SelectionState.current = {kind: "part", part};
@@ -60,6 +63,7 @@ export function placePart(part: Part) {
   const added: IChange = {type: "add", kind: "part", part};
   HistoryState.record(required ? {type: "batch", kind: "batch", changes: [added, required]} : added);
   reportUsage({name: "place_part", part_id: catalogId(part)});
+  return true;
 }
 
 // Which catalog entry a part was placed from, by its definition's id; a custom chip's id is made up

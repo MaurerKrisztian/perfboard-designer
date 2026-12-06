@@ -56,7 +56,9 @@ Holes are `[col, row]` from the top-left, from 0 (A1 is `[0, 0]`). The cursor is
 dot so viewers can follow it. Keep captions short, one per step, and give viewers ~2 s to read.
 
 Scenes here: `overview.cjs` (a minute-long tour), `tutorial-first-board.cjs` (building a first
-circuit, step by step), and `tour/` (the editor tour's clips, `src/ui/dialogs/TourDialog.tsx`,
+circuit, step by step), `off-board-parts.cjs` (parts off the board, about two minutes: the 555
+metronome example's case parts placed and wired in, its build guide and its leads close up in 3D;
+`docs/media/off-board-parts.mp4`), and `tour/` (the editor tour's clips, `src/ui/dialogs/TourDialog.tsx`,
 also shown in the user guide: short loops without captions, since the text beside them says what
 they show).
 

@@ -27,4 +27,8 @@ export const wireName = (i: number) => `wires[${i}]`;
 export const offBoard = (cols: number, rows: number) =>
   `off the ${cols}×${rows} board (columns 0-${cols - 1}, rows 0-${rows - 1})`;
 
+// Off the board and the space it keeps round it for parts off it (its offBoardSpace).
+export const outsideSpace = (cols: number, rows: number, space: number) =>
+  `outside the ${cols}×${rows} board and the ${space} holes of space round it for parts off it (columns ${-space} to ${cols + space - 1}, rows ${-space} to ${rows + space - 1})`;
+
 export const errorMessage = (err: unknown) => err instanceof Error ? err.message : String(err);

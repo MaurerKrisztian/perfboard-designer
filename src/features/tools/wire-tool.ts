@@ -9,7 +9,11 @@ import {IDot} from "../../interfaces/dot.interface";
 import {type Painter, roundedWireLine, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "../../board-render";
 import {connectsAt, mergeNewWire, splitWiresAt} from "../wire-merge";
 import {lineThrough} from "../line-path";
-import {drawStartMarker, START_MARKER_COLOR, ToolBehavior} from "./tool";
+import {drawRefusal, drawStartMarker, REFUSED_COLOR, START_MARKER_COLOR, ToolBehavior} from "./tool";
+
+// A solder path is solder on the board's copper: it can't reach a place off the board (IDot.offBoard).
+export const SOLDER_STAYS_ON_BOARD = "Solder paths stay on the board";
+const refusedHere = (tool: RouteTool, dot: IDot) => tool.kind === "solder" && !!dot.offBoard;
 
 // What a wire is besides its route: a solder path, or a jumper with its colour and thickness.
 export type WireStyle = Pick<ILine, "kind" | "color" | "width" | "side">;
@@ -138,6 +142,7 @@ const NAMES: Record<RouteTool["kind"], {tool: string; drawing: string}> = {
 const routeTool: ToolBehavior<RouteTool> = {
   onPointerDown(tool, {hoverDot, bendOnly}) {
     if (!hoverDot) return false;
+    if (refusedHere(tool, hoverDot)) return true;
     if (!tool.start) {
       tool.start = hoverDot;
       tool.via = [];
@@ -167,6 +172,10 @@ const routeTool: ToolBehavior<RouteTool> = {
   },
 
   drawPreview(tool, hoverDot, painter) {
+    if (refusedHere(tool, hoverDot)) {
+      drawRefusal(painter, hoverDot, SOLDER_STAYS_ON_BOARD);
+      return;
+    }
     const sofar = route(tool);
     if (!sofar.length) {
       drawStartMarker(painter, hoverDot, tool.kind === "solder" ? "Start Solder Path" : "Start Wire");
@@ -182,6 +191,7 @@ const routeTool: ToolBehavior<RouteTool> = {
   },
 
   preview(tool, hoverDot) {
+    if (refusedHere(tool, hoverDot)) return {ring: {dot: hoverDot, color: REFUSED_COLOR}};
     const sofar = route(tool);
     if (!sofar.length) return {ring: {dot: hoverDot, color: START_MARKER_COLOR}};
     if (sofar.includes(hoverDot)) {

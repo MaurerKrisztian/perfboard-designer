@@ -8,10 +8,11 @@ import {requestRedraw} from "./redraw-request";
 // of draw-canvas so the note tool, which draw-canvas reaches through the tool registry, doesn't
 // close an import cycle: it redraws with requestRedraw().
 
-// Asks for a pad's note and stores it, redrawing if it changed.
+// Asks for a pad's note and stores it, redrawing if it changed. Off the board (IDot.offBoard) there's
+// no pad to write on.
 export async function addDescriptionToDot(targetDot?: IDot): Promise<void> {
   const dot = targetDot || SelectionState.dot || DotState.hoverDot;
-  if (!dot) return;
+  if (!dot || dot.offBoard) return;
   const description = await askText({
     title: "Pad note",
     value: dot.description || "",
@@ -36,7 +37,7 @@ export function removeNoteFromSelectedHole() {
 export function moveNoteToHoveredHole() {
   const from = SelectionState.dot;
   const to = DotState.hoverDot;
-  if (!from || !to || from === to) return;
+  if (!from || !to || from === to || to.offBoard) return;
   to.description = from.description;
   from.description = undefined;
   SelectionState.clear("dot");

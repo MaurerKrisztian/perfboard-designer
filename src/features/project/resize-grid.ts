@@ -4,7 +4,6 @@ import {DotState} from "../../state/DotState";
 import {GridConfig} from "../../state/GridConfig";
 import {PartState} from "../../state/PartState";
 import {IDot} from "../../interfaces/dot.interface";
-import type {Part} from "../../interfaces/placed-part.interface";
 import {redrawCanvas} from "../draw-canvas";
 import {Canvas} from "../../state/Canvas";
 import {applyCanvasResolution} from "../canvas-sizing";
@@ -12,66 +11,101 @@ import {fitToScreen} from "../zoom";
 import {ViewState} from "../../state/ViewState";
 import {buildDotIndex, dotPositionKey} from "../dot-lookup";
 import {resetForNewBoard} from "../reset-interaction";
-import {holesAlong} from "../../project-file/grid";
+import {GridPos, gridToPx, holesAlong, toGridPos} from "../../project-file/grid";
+import {MAX_OFF_BOARD_SPACE, resizedPlaces} from "../../project-file/off-board";
+import {getSaveJson} from "./save-project";
+import {BoardState} from "../../state/BoardState";
+import {setLinePoints} from "../line-path";
+import {reportUsage} from "../analytics";
 
 // The board's size in holes, as the Board section shows it.
 export function boardSize(): {cols: number; rows: number} {
   return {cols: holesAlong(Canvas.gridWidth), rows: holesAlong(Canvas.gridHeight)};
 }
 
-// Lays out a fresh grid of holes. Holes found in `keep` (by position) are reused as-is rather than
-// recreated, so their color and note survive, and so do the wires and parts anchored to them.
-export function createDotGrid(horizontalDotNumbers: number, verticalDotNumbers: number, keep?: Map<string, IDot>) {
+// Lays out a fresh grid: the board's holes and, `space` holes' worth round them, the places for
+// parts off the board (IDot.offBoard). Dots found in `keep` (by position) are reused as-is rather
+// than recreated, a hole only as a hole and a place off the board only as one, so their color and
+// note survive, and so do the wires and parts anchored to them.
+export function createDotGrid(horizontalDotNumbers: number, verticalDotNumbers: number, keep?: Map<string, IDot>, space = 0) {
   Canvas.gridWidth = horizontalDotNumbers * GridConfig.dotSpace;
   Canvas.gridHeight = verticalDotNumbers * GridConfig.dotSpace;
+  BoardState.offBoardSpace = space;
   applyCanvasResolution(ViewState.zoom);
 
   DotState.dots = [];
   for(let x =  GridConfig.dotSpace / 2; x < Canvas.gridWidth; x +=  GridConfig.dotSpace){
     for(let y =  GridConfig.dotSpace / 2; y < Canvas.gridHeight; y +=  GridConfig.dotSpace){
-      DotState.dots.push(keep?.get(dotPositionKey(x, y)) ?? {x: x, y: y, description: null});
+      const kept = keep?.get(dotPositionKey(x, y));
+      DotState.dots.push(kept && !kept.offBoard ? kept : {x: x, y: y, description: null});
+    }
+  }
+  const reach = space * GridConfig.dotSpace;
+  for (let x = GridConfig.dotSpace / 2 - reach; x < Canvas.gridWidth + reach; x += GridConfig.dotSpace) {
+    for (let y = GridConfig.dotSpace / 2 - reach; y < Canvas.gridHeight + reach; y += GridConfig.dotSpace) {
+      if (x > 0 && x < Canvas.gridWidth && y > 0 && y < Canvas.gridHeight) continue;
+      const kept = keep?.get(dotPositionKey(x, y));
+      DotState.dots.push(kept?.offBoard ? kept : {x, y, description: null, offBoard: true});
     }
   }
 }
 
-// Resizes the board, keeping every hole, wire and part that still fits. Whatever falls off the new
-// edge is removed, after asking. Resolves false if the size isn't one or the user cancelled.
-export async function resizeBoard(cols: number, rows: number): Promise<boolean> {
-  if (!(cols > 0 && rows > 0)) return false;
-  const newWidth = cols * GridConfig.dotSpace;
-  const newHeight = rows * GridConfig.dotSpace;
-  const oldDots = buildDotIndex();
-  const fitsNewBoard = (p: {x: number; y: number}) => p.x < newWidth && p.y < newHeight;
+const plus = ([col, row]: GridPos, [dc, dr]: GridPos): GridPos => [col + dc, row + dr];
 
-  // Same rule as dragging: a part fits when every hole it covers lands on the new board. Holes it
-  // already overhung the old board with are exempt, since placement never required a part to fit.
-  const partFits = (part: Part) =>
-    part.getAnchorDots().every(fitsNewBoard)
-    && part.getOccupiedPositions().every(p => !oldDots.has(dotPositionKey(p.x, p.y)) || fitsNewBoard(p));
+// Resizes the board, or the space round it for parts off it (`space`, in holes), keeping every
+// hole, wire and part that still fits: what's off the board keeps its distance from the edges it's
+// past (resizedPlaces() in src/project-file/off-board.ts, which the MCP server's set_board follows
+// too). Whatever falls off the new board (or out of the new space) is removed, after asking.
+// Resolves false if the size isn't one or the user cancelled.
+export async function resizeBoard(cols: number, rows: number, space = BoardState.offBoardSpace): Promise<boolean> {
+  if (!(cols > 0 && rows > 0 && space >= 0)) return false;
+  space = Math.min(Math.round(space), MAX_OFF_BOARD_SPACE);
+  const old = boardSize();
+  const oldSpace = BoardState.offBoardSpace;
+  // The file lists the wires in LineState's order, and every part by its ref.
+  const places = resizedPlaces(getSaveJson(), cols, rows, space);
+  const partMoves = new Map(PartState.parts.flatMap(part => {
+    const shift = places.parts.get(part.ref);
+    return shift ? [[part, part.getAnchorDots().map(dot => plus(toGridPos(dot), shift))] as const] : [];
+  }));
+  const lineMoves = new Map(LineState.lines.flatMap((line, i) => {
+    const route = places.wires[i];
+    return route ? [[line, route] as const] : [];
+  }));
 
-  // A wire whose ends fit stays; any corner off the new edge is dropped, straightening it there.
-  const keptLines = LineState.lines
-    .filter(line => fitsNewBoard(line.start) && fitsNewBoard(line.end))
-    .map(line => line.via && !line.via.every(fitsNewBoard) ? {...line, via: line.via.filter(fitsNewBoard)} : line);
-  const keptParts = PartState.parts.filter(partFits);
-
-  const droppedWires = LineState.lines.length - keptLines.length;
-  const droppedParts = PartState.parts.length - keptParts.length;
+  const droppedWires = LineState.lines.length - lineMoves.size;
+  const droppedParts = PartState.parts.length - partMoves.size;
   if (droppedWires + droppedParts > 0) {
     const what = [
       droppedWires ? `${droppedWires} wire${droppedWires === 1 ? "" : "s"}` : "",
       droppedParts ? `${droppedParts} part${droppedParts === 1 ? "" : "s"}` : "",
     ].filter(Boolean).join(" and ");
-    if (!await askConfirm("Resize the board?", `Resizing will remove ${what} that no longer fit on the board. This can't be undone.`, "Resize", true)) {
-      return false;
-    }
+    const resized = cols !== old.cols || rows !== old.rows;
+    const question = resized
+      ? {title: "Resize the board?", message: `Resizing will remove ${what} that no longer fit on the board. This can't be undone.`, action: "Resize"}
+      : space
+        ? {title: "Shrink the space round the board?", message: `This will remove ${what} that no longer fit in the space round the board. This can't be undone.`, action: "Shrink"}
+        : {title: "Remove the off-board parts?", message: `Turning off the space round the board will remove ${what} off the board. This can't be undone.`, action: "Remove"};
+    if (!await askConfirm(question.title, question.message, question.action, true)) return false;
   }
 
   resetForNewBoard();
-  LineState.lines = keptLines;
-  PartState.parts = keptParts;
-  createDotGrid(cols, rows, oldDots);
+  createDotGrid(cols, rows, buildDotIndex(), space);
+  const dots = buildDotIndex();
+  const dotAt = ([col, row]: GridPos): IDot => dots.get(dotPositionKey(gridToPx(col), gridToPx(row))) as IDot;
+  PartState.parts = PartState.parts.filter(part => partMoves.has(part));
+  for (const part of PartState.parts) part.setAnchorDots((partMoves.get(part) as GridPos[]).map(dotAt));
+  LineState.lines = LineState.lines.filter(line => lineMoves.has(line));
+  for (const line of LineState.lines) setLinePoints(line, (lineMoves.get(line) as GridPos[]).map(dotAt));
   redrawCanvas();
   fitToScreen(true);
+  if ((space > 0) !== (oldSpace > 0)) reportUsage({name: "off_board_space", off_board: space > 0 ? "on" : "off"});
   return true;
+}
+
+// The Board section's Off-board parts: the space round the board for parts off it, in holes (0 for
+// none), the board's size as it is.
+export function setOffBoardSpace(space: number): Promise<boolean> {
+  const {cols, rows} = boardSize();
+  return resizeBoard(cols, rows, space);
 }

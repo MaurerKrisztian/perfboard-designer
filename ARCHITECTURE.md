@@ -323,7 +323,9 @@ board's top-left corner stays drawing point (0, 0): the context's transform carr
 and no other code needs to know. `Canvas.gridWidth`/`gridHeight` stay the board's own size (saving,
 resizing and the clipboard count holes from them); `drawingWidth`/`drawingHeight` are the whole
 canvas. `redrawCanvas` sets the margin (`fitMarginToParts()`), keeping the board where it was on
-screen and telling `onBoardMarginChange` listeners, which is how Fit stays fitted. It waits while a
+screen and telling `onBoardMarginChange` listeners, which is how Fit stays fitted (until the user
+zooms by hand: the wheel, the buttons and a pinch go through `applyZoomAnchored()`, which leaves
+fit mode, so a part growing the canvas then doesn't pull the view back out). It waits while a
 part is being dragged, so the canvas doesn't move under the pointer, and a drop redraws. The board's
 shadow is its own element (`.board-shadow` in `BoardCanvas.tsx`), as the canvas's edge is no longer
 the board's.
@@ -604,6 +606,61 @@ row or column, cut at chosen holes).
 - How each type is drawn is its *look* in `src/board-render/board-looks/` (section 10).
 - Strip and cut sizes are in `src/project-file/stripboard-geometry.ts`, shared with the 3D viewer.
 
+### Parts off the board
+
+Pots, jacks, switches and panel LEDs are often mounted on the case and wired to the board. A board
+may keep space round it for them: `offBoardSpace` on its file entry (version 13), that many holes'
+worth on every side, on the board's own grid. Places there are `[col, row]` positions just outside
+the board (`-space` to `cols + space - 1`). The rules, all in `src/project-file/off-board.ts`:
+
+- Off the board there are no holes and no copper. Parts and jumper wires may go there; notes, cuts
+  and solder paths stay on the board. Nothing in `nets.ts` changes: what's in one place is joined,
+  strips and solder paths only exist on the board, so a wire end there joins only the pin it's on.
+- A part goes all on the board or all off it (`straddlesEdge()`): placing, dragging, turning,
+  Change Length and pasting refuse a place across the edge (`src/features/off-board.ts`; the
+  placement tools draw the refusal with `drawRefusal()`), and the MCP server refuses or reports it.
+- `resizedPlaces()` says where everything goes when the board's size or space changes: what's on
+  the board stays, what's off it keeps its distance from the edges it's past (a part moves as one;
+  a wire's point with the pin it's on). The editor's `resizeBoard()` and the MCP's `set_board`
+  both use it.
+- `hasOffBoardItems()` raises a file to version 13 (older readers would drop those entries); an
+  empty space alone doesn't.
+
+In the editor, `BoardState.offBoardSpace` holds it, changed only like a resize (the Board section's
+Off-board parts and Room round it call `setOffBoardSpace()`, which clears undo). `createDotGrid()`
+adds a dot for every place in the space with `IDot.offBoard`, so hover, placing, dragging and the
+Wire tool work there as on the board; the tools that need copper check the flag. The canvas margin
+takes the whole space (`fitMarginToParts()`), and `BoardView.offBoardSpace` draws its mat, points
+and caption (`layers/off-board.ts`, editor only). Pictures grow by what's placed there
+(`boardOverhang()`), labels of parts off the board may go anywhere in the picture, solder joints
+are only ever in the board's holes (`solderJoints()`, and the 3D board's), the build guide puts
+those parts and their wires in a last stage of their own (`offboard`), and the component list says
+"Off the board" for them.
+
+**Leads and connectors** (`src/project-file/wire-fittings.ts`). A wire running off the board
+(`isLead()`) is a lead: it hangs in the air over the board, so it crosses nothing
+(`layoutProjectWires()` gives it no legs, and counts only its ends soldered into a hole) and the 2D
+board draws it over the parts (`drawLeads()` in `layers/wires.ts`). Where a lead ends on a
+connector's pin it's fastened to the connector, as a real lead is, not soldered: each connector's
+definition says how (`connector`: `"screw"` a screw terminal's clamp, its openings along the body's
+front edge; `"socket"` a plug into a female header; `"pin"` a plug onto header pins; `"jst"` a JST
+housing). `wireFittings()` works out each lead's fittings from the file alone: no format change, and
+the nets are the same. The 2D board draws a screw terminal's lead into its opening from straight in
+front of it (`leadLine()`, `fittingPoint()`), and a plug's housing on the pin with the wire coming
+out of its top. The 3D board lays each lead after the wires lying on the board, clearing them, in
+the air along its route from the height one end needs to the other's (`fittedEnds()`, `endRest()`
+and `leadHeights()` in `wire-stack.ts`): out of a plug's top it rises and bends over
+(`outOfPlug()`), into a screw terminal it runs straight in at the opening's height
+(`inAtOpening()`), and to a soldered end it comes in low for its last few millimetres, so it passes
+under a part standing over its pins (an LED, a pot) rather than through it. Its corners are rounded
+wider than a wire's on the board. `buildWire()` builds the plug or the bare end in the clamp, soldering neither;
+`solderedHoles()` keeps fastened ends out of the joints and the build guide's rings, and the build
+guide says how each is fastened (`fittingText()`). The MCP server's `render_board` lists it, and
+`validate_project` warns about two plugs on one pin.
+
+> **Extend: a new connector.** Give its definition a `connector` kind. A new kind needs its look in
+> `drawLeads()` and in `wire-stack.ts`'s `fittedEnd()`/`buildWire()`, and its words in `fittingText()`.
+
 > **Extend: add a board type.**
 > 1. A `BoardType` and its `Saved…` board in `src/project-file/project-file.ts`, with reader support.
 > 2. A look in `src/board-render/board-looks/`, registered in `board-looks/index.ts`.
@@ -643,8 +700,9 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 12 (the board's own build order, `build`; version 11 added a
-  fixed-pin part's own pin names and version 10 an optional `description`), with its shared types
+- `project-file.ts` defines version 13 (parts and wires off the board, in the space the board's
+  `offBoardSpace` keeps round it: section 6; version 12 added the board's own build order, `build`,
+  version 11 a fixed-pin part's own pin names and version 10 an optional `description`), with its shared types
   in `requirements.ts`. It holds grid
   `[col, row]` positions, the board type with a stripboard's strips and cuts, only holes with notes,
   wires with the corners they bend at (`via`) and what they are (`kind`: absent for a jumper,
@@ -652,13 +710,13 @@ MCP server.
   with refs (a custom module with its whole spec, a fixed-pin part's own pin names), and the
   user's custom ICs. It's written to be read by people and programs: facts only, nothing derivable
   (no nets, strip segments or resolved pin positions).
-- A file says the oldest version that holds it (`fileVersionFor()`): 9 with a wire on the solder
-  side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
+- A file says the oldest version that holds it (`fileVersionFor()`): 13 with a part or wire off the
+  board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
   a wire bends, else 3. So a board without them still opens in editors and MCP servers from before.
   The description doesn't raise it (nor do part identities, a part's own pin names or the build
   order): older readers skip the field, and the board is the same without it, its pins going by the
-  part's own names and its build by the automatic order. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
-  and the Worker are released together for these.
+  part's own names and its build by the automatic order. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
+  and the Worker are released together for these (and for version 13, which older readers refuse).
 - `description.ts` owns the description: what the board is and how it works, in its maker's words,
   in a small part of Markdown. Its `descriptionHtml()` is the one place that text becomes HTML, for
   the editor's dialog (`src/ui/dialogs/DescriptionDialog.tsx`), the project PDF and the shared
@@ -886,7 +944,8 @@ shallow angle. Near its own end hole a wire stays under one passing over that ho
 the passing wire go over the end), and a wire doesn't rise over the end of a later wire lying along
 it (that one rides on top, its bare end going down past it). Two wires of one look ending alone in a
 hole, as old files make a bend, are joined there (`StackedWire.joined`): one bent wire, not two
-soldered ends. A jumper on the solder side (`side: "bottom"`)
+soldered ends. Leads to parts off the board come last, in the air over the rest (Leads and
+connectors above). A jumper on the solder side (`side: "bottom"`)
 is on the other face: layout compares only wires on the same face, though a pin or any wire's end
 in a hole counts for both. The editor moves a selected jumper between faces with "Move to Solder
 Side"/"Move to Top" (`moveSelectedWireToSide()` in `src/features/wire.ts`; one undoable
@@ -930,7 +989,8 @@ category's, found up the category tree by `buildStageFor()`; a top jumper is a l
 of two holes a bridge, a longer one or a bottom jumper copper-side wiring. The automatic order is a
 step per stage, as learn/how-to-solder/ teaches: the parts first, lowest first, with the same part
 and value together, then the wires, once every part is in: the component side's links, then the
-copper side, wired onto the parts' joints, the supply rails' runs first. Two kinds of link can't wait
+copper side, wired onto the parts' joints, the supply rails' runs first; and last, once the board is
+done, the parts off it (on the case) and the wires to them (`offboard`, section 6). Two kinds of link can't wait
 for the parts. A top jumper goes through a hole at each end, so one sharing a hole with a part's pin
 goes in with that part: the two go through the hole together and are soldered as one joint, as a hole
 already full of solder takes no second lead. And one a part sits over (`partsOver()`: through a
@@ -1057,6 +1117,8 @@ src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's previ
 
 `drawBoard` is the one place that knows what goes on top of what:
 
+0. in the editor (`view.offBoardSpace`), the space round the board for parts off it: a mat, a
+   point at each place and a caption (`layers/off-board.ts`)
 1. the bare board (its look: fill, a stripboard's strips and cuts), and the column numbers and
    row letters printed round its edge (when `view.holeLabels`, `layers/hole-labels.ts`)
 2. `under-board` parts: chips lie flat, under the holes
@@ -1405,7 +1467,7 @@ dependency is listed in one place.
 | `stored-projects.ts` | stored projects: a frozen copy under a short id from a name, a hash added when it's taken; `ProjectStorage` is a Durable Object each on the Worker (`StoredProjectHolder`, deleted after a year unopened), the hosted server's HTTP API on stdio |
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
 | `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban, email choice), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `email-consent.ts` the email choice, unsubscribe links and page, `account-requests.ts` the `/account`, `/admin`, `/live/` and `/unsubscribe` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
-| `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op |
+| `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op (`set_board`'s `offBoardSpace` and parts and jumpers off the board follow `src/project-file/off-board.ts`) |
 | `validate.ts`, `expected-nets.ts` | checks, one function per check; `expectNets` |
 | `render-board.ts`, `nets-report.ts` | text drawing of a board; nets as agents name pins |
 | `guide.ts` | `INSTRUCTIONS` (keep under ~2 KB) and the full guide; keep the two in step |

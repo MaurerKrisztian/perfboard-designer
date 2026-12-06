@@ -56,6 +56,8 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `new-components-audio.json` | perfboard 62×43 | 22 | 0 | 0 | 95 |
 | `greenhouse-controller.json` | perfboard 60×38 | 20 | 75 | 25 | 14 |
 | `stereo-tda2030a-amplifier.json` | perfboard 62×27 | 43 | 59 | 23 | 2 |
+| `lm386-amp-off-board.json` | perfboard 24×13, 12 holes round it | 19 | 27 | 12 | 2 |
+| `555-metronome-off-board.json` | perfboard 26×17, 12 holes round it | 22 | 32 | 13 | 4 |
 
 The perfboard blinker's nets: GND (C1.- C2.2 C3.- C4.1 D1.K J1.2 U1.1), VCC (C3.+ C4.2 D2.K R1.1
 U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.1 U1.7), OUT

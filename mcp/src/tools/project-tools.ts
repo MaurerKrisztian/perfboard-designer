@@ -109,11 +109,9 @@ export function registerProjectTools(server: McpServer) {
 
 // An empty board; a stripboard when it has strips.
 function blankProject(cols: number, rows: number, strips?: "horizontal" | "vertical"): ProjectFile {
-  return {
-    version: fileVersionFor({wires: [], placedAdvancedComponents: []}),
-    board: strips ? {type: "stripboard", cols, rows, strips, cuts: []} : {type: "perfboard", cols, rows},
-    pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [], customIcs: [],
-  };
+  const board: ProjectFile["board"] = strips ? {type: "stripboard", cols, rows, strips, cuts: []} : {type: "perfboard", cols, rows};
+  const empty = {pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [], customIcs: []};
+  return {version: fileVersionFor({board, ...empty}), board, ...empty};
 }
 
 // What new_project and edit_project tell the agent after a change: whether the board is valid now

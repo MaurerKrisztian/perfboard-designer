@@ -5,7 +5,8 @@ import {artistFor} from "../artists";
 
 // Silkscreen-style part labels, each part's ref and value ("R1 10kΩ"): upright light text with a
 // dark halo, so they stay readable over holes, wires and bodies. Where each goes is the part's
-// artist's call (PartArtist.label); this keeps them on the board.
+// artist's call (PartArtist.label); this keeps them on the board, or for a part off the board
+// (`offBoard`, by ref), in the picture round it (`area`).
 
 const LABEL_FONT = {family: "mono", size: 14, weight: 700} as const;
 // Keeps the halo stroke from being shaved off by the board edge.
@@ -13,14 +14,22 @@ const LABEL_EDGE_MARGIN = 2;
 
 const STYLE: TextStyle = {font: LABEL_FONT, color: LABEL_COLOR, halo: LABEL_HALO, baseline: "middle"};
 
-// At the first spot whose box fits on the board, so parts along an edge get their label flipped
+// Where labels must stay, in drawing px.
+export interface LabelArea {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+// At the first spot whose box fits in `area`, so parts along an edge get their label flipped
 // to the other side instead of cut off. If none fits (a part in a corner of a tiny board), the
 // preferred spot is nudged inside the edges.
-function drawBeside(painter: Painter, label: Extract<PartLabel, {spots: unknown}>, width: number, height: number) {
+function drawBeside(painter: Painter, label: Extract<PartLabel, {spots: unknown}>, area: LabelArea) {
   const w = painter.measureText(label.text, LABEL_FONT);
   const h = LABEL_FONT.size;
-  const minX = LABEL_EDGE_MARGIN, minY = LABEL_EDGE_MARGIN;
-  const maxX = width - LABEL_EDGE_MARGIN - w, maxY = height - LABEL_EDGE_MARGIN - h;
+  const minX = area.left + LABEL_EDGE_MARGIN, minY = area.top + LABEL_EDGE_MARGIN;
+  const maxX = area.right - LABEL_EDGE_MARGIN - w, maxY = area.bottom - LABEL_EDGE_MARGIN - h;
   const boxes = label.spots.map(spot => spot(w, h));
   const box = boxes.find(b => b.x >= minX && b.x <= maxX && b.y >= minY && b.y <= maxY) ?? {
     x: Math.min(Math.max(boxes[0].x, minX), maxX),
@@ -36,11 +45,14 @@ function drawOnBody(painter: Painter, label: Extract<PartLabel, {at: unknown}>) 
   });
 }
 
-export function drawPartLabels(painter: Painter, parts: BoardPart[], width: number, height: number) {
+export function drawPartLabels(
+  painter: Painter, parts: BoardPart[], width: number, height: number, offBoard?: {refs: Set<string>; area: LabelArea},
+) {
+  const board: LabelArea = {left: 0, top: 0, right: width, bottom: height};
   for (const part of parts) {
     const label = artistFor(part).label?.(part.entry);
     if (!label) continue;
-    if ("spots" in label) drawBeside(painter, label, width, height);
+    if ("spots" in label) drawBeside(painter, label, offBoard?.refs.has(part.entry.ref) ? offBoard.area : board);
     else drawOnBody(painter, label);
   }
 }

@@ -9,6 +9,7 @@ import {ViewState} from "../../state/ViewState";
 import type {ProjectFile} from "../../project-file/project-file";
 import {ratsnestView} from "../ratsnest-view";
 import type {BuildDrawing} from "../build-guide";
+import {BoardState} from "../../state/BoardState";
 
 // What the editor marks on the board, for the board renderer: the selection (one item, or several
 // parts and wires), what's under the pointer, a placement's first click, the net picked in the
@@ -52,6 +53,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
     style: ViewState.boardStyle,
     partLabels: ViewState.showPartLabels,
     holeLabels: true,
+    ...(BoardState.offBoardSpace ? {offBoardSpace: true} : {}),
     selected: selectedItems(),
     hovered: hoveredItems(),
     ...(start ? {startHole: toGridPos(start)} : {}),

@@ -3,6 +3,7 @@ import {GridPos, gridToPx} from "../project-file/grid";
 import type {ProjectFile, SavedWire} from "../project-file/project-file";
 import {partPins} from "../project-file/pin-positions";
 import {isBottomWire, isSolderPath, solderPathHoles, wirePoints} from "../project-file/wire-path";
+import {isLead, WireEndFittings, WireFitting, wireFittings} from "../project-file/wire-fittings";
 import {BOARD_BOTTOM_Y, BoardFrame} from "./scene-kit";
 import {wireRadius} from "./wire-paths";
 
@@ -21,8 +22,10 @@ import {wireRadius} from "./wire-paths";
 //   wire rides on top of it, its bare end going down past it into the hole.
 // Wires on the solder side do the same under the board, among themselves. Two wires of one look
 // ending in a hole with nothing else in it are a bend made of two wires, as old files have them:
-// those ends are joined (StackedWire.joined) at one height. Pure geometry from the project file (no
-// editor state), in mm, the scene's frame.
+// those ends are joined (StackedWire.joined) at one height. A lead (a wire running off the board,
+// to a part on the case: wire-fittings.ts) hangs in the air instead: laid after the wires lying on
+// the board, it runs from the height one end needs to the other's, clearing them. Pure geometry
+// from the project file (no editor state), in mm, the scene's frame.
 
 /** A jumper wire's centreline in the scene, from its `from` hole to its `to` hole. */
 export interface StackedWire {
@@ -36,7 +39,39 @@ export interface StackedWire {
   // else in it, as wires drawn before bent wires existed made each bend. The two are one wire bent
   // there, not two soldered into the hole.
   joined: {from: boolean; to: boolean};
+  // A lead's end fastened to a connector (wire-fittings.ts) rather than soldered: its line ends
+  // there, coming down into a plug's top or in at a screw terminal's opening.
+  fitted: {from?: FittedEnd; to?: FittedEnd};
 }
+
+// How a lead's end meets a connector in the scene: a plug's housing standing on the pin, `across`
+// by `deep` mm (along the board's x and z), from `base` to `top` mm up, the wire coming out of its
+// top (`pale`: a JST's nylon, else a dupont's black); or a screw terminal's opening, the wire going
+// in along `inward`.
+export type FittedEnd =
+  | {kind: "plug"; at: Vector3; base: number; top: number; across: number; deep: number; pale: boolean}
+  | {kind: "screw"; opening: Vector3; inward: Vector3};
+
+// Where plugs stand (mm): a dupont housing pushed onto a header's pins sits on its plastic, one
+// pushed into a female header on its top, a JST's inside the header's walls, standing out of them.
+const PLUG_SIDE = 2.4;
+const PLUG_HEIGHTS: Record<"pin" | "socket" | "jst", [number, number]> = {pin: [2.5, 16.5], socket: [8.5, 20.5], jst: [1.6, 10]};
+const JST_DEPTH = 3.6;
+// The height (mm) of a screw terminal's opening, a 2.54 mm block's lower.
+const SCREW_ENTRY = 3.6;
+const FINE_SCREW_ENTRY = 2.9;
+// How far (mm) a lead runs straight at a screw terminal's opening, at its height, to go in.
+const SCREW_APPROACH = 3;
+// A lead comes straight up out of a plug's top for PLUG_RISE mm, then bends over (PLUG_BEND mm
+// round) toward its other end.
+const PLUG_RISE = 1;
+const PLUG_BEND = 3;
+const PLUG_BEND_STEPS = 10;
+// A lead soldered at its end (into a hole, or to the pin of a part off the board) comes in low for
+// its last LANDING mm: under the body of a part standing over its pins, as an LED or a pot does.
+const LANDING = 3.5;
+// A lead turns its corners on a wider curve than a wire lying on the board (mm).
+const LEAD_BEND_RADIUS = 2.5;
 
 const DEFAULT_WIRE_COLOR = "#777676";
 const DEFAULT_WIRE_WIDTH = 4;
@@ -69,16 +104,30 @@ interface FlatPoint {
 const keyOf = ([c, r]: readonly number[]) => `${c},${r}`;
 const sameHole = (a: readonly number[], b: readonly number[]) => a[0] === b[0] && a[1] === b[1];
 
+interface FlatPlace {
+  x: number;
+  z: number;
+}
+
+// Holes in the scene, flat on the board.
+function holePlaces(frame: BoardFrame, holes: GridPos[]): FlatPlace[] {
+  return holes.map(([c, r]) => ({x: frame.x(gridToPx(c)), z: frame.z(gridToPx(r))}));
+}
+
 // The wire's route through its holes, flat on the board, with each bend rounded off.
-function roundedRoute(frame: BoardFrame, holes: GridPos[]): {x: number; z: number}[] {
-  const points = holes.map(([c, r]) => ({x: frame.x(gridToPx(c)), z: frame.z(gridToPx(r))}))
-    .filter((p, i, all) => i === 0 || p.x !== all[i - 1].x || p.z !== all[i - 1].z);
+function roundedRoute(frame: BoardFrame, holes: GridPos[]): FlatPlace[] {
+  return rounded(holePlaces(frame, holes));
+}
+
+// A route through these places, with each bend rounded off (`radius` mm round, where its legs are long enough).
+function rounded(places: FlatPlace[], radius = BEND_RADIUS): FlatPlace[] {
+  const points = places.filter((p, i, all) => i === 0 || Math.hypot(p.x - all[i - 1].x, p.z - all[i - 1].z) > 1e-6);
   if (points.length < 3) return points;
   const route = [points[0]];
   for (let i = 1; i < points.length - 1; i++) {
     const [a, b, c] = [points[i - 1], points[i], points[i + 1]];
     const inLength = Math.hypot(b.x - a.x, b.z - a.z), outLength = Math.hypot(c.x - b.x, c.z - b.z);
-    const reach = Math.min(BEND_RADIUS, inLength / 2, outLength / 2);
+    const reach = Math.min(radius, inLength / 2, outLength / 2);
     const from = {x: b.x - (b.x - a.x) / inLength * reach, z: b.z - (b.z - a.z) / inLength * reach};
     const to = {x: b.x + (c.x - b.x) / outLength * reach, z: b.z + (c.z - b.z) / outLength * reach};
     for (let k = 0; k <= BEND_STEPS; k++) {
@@ -228,6 +277,7 @@ function legsOver(wire: SavedWire, at: GridPos): [GridPos, GridPos][] {
 /** Lays out every jumper wire of `project` in the scene (see the top). */
 export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire[] {
   const pins = new Set(partPins(project).flatMap(part => part.pins.map(pin => keyOf(pin.at))));
+  const fittings = wireFittings(project);
   const jumpers = project.wires.map((wire, index) => ({wire, index})).filter(({wire}) => !isSolderPath(wire));
   // The holes holding a wire's end: which wire, and which end.
   const endsAt = new Map<string, {index: number; end: "from" | "to"}[]>();
@@ -251,19 +301,28 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
   for (const bottom of [false, true]) {
     const laid = new LaidWires();
     let widest = 0;
-    for (const {wire, index} of jumpers.filter(({wire}) => isBottomWire(wire) === bottom)) {
+    // Leads hang in the air over the board: laid after the wires lying on it, which they clear.
+    const side = jumpers.filter(({wire}) => isBottomWire(wire) === bottom);
+    const inAir = (wire: SavedWire) => !bottom && isLead(wire, project.board);
+    for (const {wire, index} of [...side.filter(({wire}) => !inAir(wire)), ...side.filter(({wire}) => inAir(wire))]) {
       const width = wire.width ?? DEFAULT_WIRE_WIDTH;
       const radius = wireRadius(width);
-      const holes = wirePoints(wire);
-      const path = sampled(roundedRoute(frame, holes));
+      const lead = inAir(wire);
+      // A lead's ends on connectors: it goes in at a screw terminal's opening, out of a plug's top.
+      const fitted = lead ? fittedEnds(fittings[index], frame) : {};
+      const path = sampled(lead ? leadRoute(frame, wire, fitted) : roundedRoute(frame, wirePoints(wire)));
       const total = path[path.length - 1].s;
-      // How high each point's centre has to be, above the face it lies on.
-      const need = path.map(() => radius);
+      // The height each point's centre rests at, above the face it lies on: a wire on the board
+      // lies on it, a lead runs from the height one end needs to the other's.
+      const base = lead ? leadHeights(path, endRest(fitted.from, radius), endRest(fitted.to, radius)) : path.map(() => radius);
+      // How high each point's centre has to be.
+      const need = base.slice();
 
       // Near each end, the wires that pass over that end's hole, or end there too, crossing it:
-      // this wire stays under them there. One lying along it there, it rides on top of.
+      // this wire stays under them there. One lying along it there, it rides on top of. (A lead
+      // is laid over them all.)
       const underNear: {wire: number; from: number; to: number}[] = [];
-      for (const end of ["from", "to"] as const) {
+      for (const end of lead ? [] : ["from", "to"] as const) {
         const hole = wire[end];
         const leg = endLeg(wire, end);
         for (const other of jumpers) {
@@ -317,21 +376,22 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
         }
       }
 
-      // Eased: each rise held a little either side, then let down on a smooth curve.
+      // Eased: each rise (over where it rests) held a little either side, then let down on a smooth curve.
       const height = need.slice();
       need.forEach((h, k) => {
-        const lift = h - radius;
+        const lift = h - base[k];
         if (lift <= 1e-4) return;
         const ramp = rampFor(lift);
-        for (let m = k - 1; m >= 0 && path[k].s - path[m].s < PLATEAU + ramp; m--) height[m] = Math.max(height[m], radius + lift * ease(path[k].s - path[m].s, ramp));
-        for (let m = k + 1; m < path.length && path[m].s - path[k].s < PLATEAU + ramp; m++) height[m] = Math.max(height[m], radius + lift * ease(path[m].s - path[k].s, ramp));
+        for (let m = k - 1; m >= 0 && path[k].s - path[m].s < PLATEAU + ramp; m--) height[m] = Math.max(height[m], base[m] + lift * ease(path[k].s - path[m].s, ramp));
+        for (let m = k + 1; m < path.length && path[m].s - path[k].s < PLATEAU + ramp; m++) height[m] = Math.max(height[m], base[m] + lift * ease(path[m].s - path[k].s, ramp));
       });
 
       laid.add(index, path.map((p, k) => ({x: p.x, z: p.z, h: height[k]})), radius);
       widest = Math.max(widest, radius);
-      const line = simplified(path.map((p, k) => new Vector3(p.x, bottom ? BOARD_BOTTOM_Y - height[k] : height[k], p.z)));
+      const laidLine = simplified(path.map((p, k) => new Vector3(p.x, bottom ? BOARD_BOTTOM_Y - height[k] : height[k], p.z)));
       const joined = {from: plainBend(keyOf(wire.from)), to: plainBend(keyOf(wire.to))};
-      out.push({index, line, radius, color: wire.color ?? DEFAULT_WIRE_COLOR, width, bottom, joined});
+      const line = lead ? outOfPlugs(laidLine, fitted) : laidLine;
+      out.push({index, line, radius, color: wire.color ?? DEFAULT_WIRE_COLOR, width, bottom, joined, fitted});
     }
   }
   // The two ends of a plain bend meet at one height: the higher of the two.
@@ -347,6 +407,120 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
     for (const point of points) point.y = y;
   }
   return out.sort((a, b) => a.index - b.index);
+}
+
+// A lead's fittings in the scene.
+function fittedEnds(fittings: WireEndFittings = {}, frame: BoardFrame): StackedWire["fitted"] {
+  return {
+    ...(fittings.from ? {from: fittedEnd(fittings.from, frame)} : {}),
+    ...(fittings.to ? {to: fittedEnd(fittings.to, frame)} : {}),
+  };
+}
+
+function fittedEnd(fitting: WireFitting, frame: BoardFrame): FittedEnd {
+  const [fx, fy] = fitting.facing ?? [0, 1];
+  if (fitting.kind === "screw") {
+    const reach = fitting.reach ?? 1;
+    const y = fitting.definitionId.startsWith("screw-terminal-254") ? FINE_SCREW_ENTRY : SCREW_ENTRY;
+    const opening = new Vector3(frame.x(gridToPx(fitting.at[0] + fx * reach)), y, frame.z(gridToPx(fitting.at[1] + fy * reach)));
+    return {kind: "screw", opening, inward: new Vector3(-fx, 0, -fy)};
+  }
+  const [base, top] = PLUG_HEIGHTS[fitting.kind];
+  // A JST housing is deeper than it's wide, across the header.
+  const deep = fitting.kind === "jst" ? JST_DEPTH : PLUG_SIDE;
+  const alongX = Math.abs(fx) > Math.abs(fy);
+  return {
+    kind: "plug", at: new Vector3(frame.x(gridToPx(fitting.at[0])), 0, frame.z(gridToPx(fitting.at[1]))), base, top,
+    across: alongX ? deep : PLUG_SIDE, deep: alongX ? PLUG_SIDE : deep, pale: fitting.kind === "jst",
+  };
+}
+
+// A lead's route, flat: through its holes, but into a screw terminal's opening from straight in
+// front of it (as the 2D board draws it, leadLine()), rather than to its pin's hole.
+function leadRoute(frame: BoardFrame, wire: SavedWire, fitted: StackedWire["fitted"]): FlatPlace[] {
+  const places = holePlaces(frame, wirePoints(wire));
+  if (fitted.to?.kind === "screw") places.splice(places.length - 1, 1, ...inAtOpening(fitted.to, places[places.length - 2]));
+  if (fitted.from?.kind === "screw") places.splice(0, 1, ...inAtOpening(fitted.from, places[1]).reverse());
+  return rounded(places, LEAD_BEND_RADIUS);
+}
+
+// The last of a lead's route into a screw terminal's opening, from the place before it: straight in
+// from in front of the opening, unless that place is in front of it already.
+function inAtOpening(end: Extract<FittedEnd, {kind: "screw"}>, before: FlatPlace | undefined): FlatPlace[] {
+  const opening = {x: end.opening.x, z: end.opening.z};
+  if (before) {
+    // How far out in front of the opening the place before is, and how far to one side.
+    const dx = before.x - opening.x, dz = before.z - opening.z;
+    const out = -(dx * end.inward.x + dz * end.inward.z), aside = Math.abs(dx * end.inward.z - dz * end.inward.x);
+    if (out > 0.5 && aside < 0.05) return [opening];
+  }
+  return [{x: opening.x - end.inward.x * SCREW_APPROACH, z: opening.z - end.inward.z * SCREW_APPROACH}, opening];
+}
+
+// Where a lead's end rests: how high its centre is there (mm), and for how far along it keeps that
+// height. Over a plug, high enough to have come up out of its top and bent over; at a screw
+// terminal, at its opening's height all the way in; soldered (into a hole, or to the pin of a part
+// off the board), down where a wire lies.
+function endRest(end: FittedEnd | undefined, radius: number): {height: number; hold: number} {
+  if (end?.kind === "plug") return {height: end.top + PLUG_RISE + PLUG_BEND, hold: PLUG_BEND};
+  if (end?.kind === "screw") return {height: end.opening.y, hold: SCREW_APPROACH};
+  return {height: radius, hold: LANDING};
+}
+
+// The heights a lead rests at along its route: each end's held, and between them the one eased
+// into the other, as a wire hanging between two places falls (or rises) from one to the other.
+function leadHeights(path: FlatPoint[], from: {height: number; hold: number}, to: {height: number; hold: number}): number[] {
+  const total = path[path.length - 1].s;
+  // On a short lead the held stretches give way, keeping some of it to fall in.
+  const share = Math.min(1, total * 0.8 / Math.max(1e-6, from.hold + to.hold));
+  const start = from.hold * share, end = total - to.hold * share;
+  return path.map(({s}) => {
+    const u = end > start ? Math.min(1, Math.max(0, (s - start) / (end - start))) : s >= end ? 1 : 0;
+    return from.height + (to.height - from.height) * u * u * (3 - 2 * u);
+  });
+}
+
+// The line with each end on a plug coming up out of its top: straight up, then bending over into
+// the line where it runs on (endRest()).
+function outOfPlugs(line: Vector3[], fitted: StackedWire["fitted"]): Vector3[] {
+  let out = line;
+  if (fitted.from?.kind === "plug") out = outOfPlug(out, fitted.from);
+  if (fitted.to?.kind === "plug") out = outOfPlug([...out].reverse(), fitted.to).reverse();
+  return out;
+}
+
+// `line` starting over the plug `end`, starting in its top instead.
+function outOfPlug(line: Vector3[], end: Extract<FittedEnd, {kind: "plug"}>): Vector3[] {
+  const top = new Vector3(end.at.x, end.top, end.at.z);
+  const riser = new Vector3(end.at.x, end.top + PLUG_RISE, end.at.z);
+  const kept = withoutFirst(line, PLUG_BEND);
+  const q = kept[0];
+  // Which way it runs on from there: along the line, or else away from the plug.
+  const heading = kept.length > 1 ? kept[1].clone().sub(q) : new Vector3(q.x - top.x, 0, q.z - top.z);
+  if (heading.lengthSq() < 1e-9) heading.set(1, 0, 0);
+  heading.normalize();
+  // A cubic close to a quarter circle when the two ends are square to each other.
+  const pull = riser.distanceTo(q) * 0.39;
+  const c1 = riser.clone().add(new Vector3(0, pull, 0));
+  const c2 = q.clone().addScaledVector(heading, -pull);
+  const bend: Vector3[] = [];
+  for (let k = 1; k < PLUG_BEND_STEPS; k++) {
+    const t = k / PLUG_BEND_STEPS, u = 1 - t;
+    bend.push(riser.clone().multiplyScalar(u * u * u)
+      .addScaledVector(c1, 3 * u * u * t).addScaledVector(c2, 3 * u * t * t).addScaledVector(q, t * t * t));
+  }
+  return [top, riser, ...bend, ...kept];
+}
+
+// `line` without its first `cut` mm.
+function withoutFirst(line: Vector3[], cut: number): Vector3[] {
+  let left = cut;
+  for (let i = 1; i < line.length; i++) {
+    const run = line[i].distanceTo(line[i - 1]);
+    if (run > left) return [line[i - 1].clone().lerp(line[i], left / run), ...line.slice(i)];
+    left -= run;
+  }
+  return [line[line.length - 1].clone()];
 }
 
 // How much of a rise is left `distance` mm from what it clears: all of it on the plateau, then

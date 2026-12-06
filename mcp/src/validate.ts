@@ -1,12 +1,12 @@
 import {
   Box, comparePins, computeNets, CUSTOM_PART_ID, GridPos, isModulePart, isSolderPath, isValidRef, layoutProjectWires, Net, Netlist, NetPin, PartPins,
   partPins, pinName, PlacedPin, polarityWarnings, PROJECT_FILE_VERSION, ProjectFile, ProjectFileError, readProjectFile, shortedRails, solderPathHoles,
-  validateRequirements,
+  validateRequirements, isInWorkspace, isOnBoard, offBoardSpace, straddlesEdge, wireFittings,
 } from "./editor";
 import {partsLike} from "./parts";
 import {holeContents, WireIndex} from "./nets-report";
 import {checkExpectedNets} from "./expected-nets";
-import {holeKey, joinList, offBoard, plural, showHole, wireName} from "./text";
+import {holeKey, joinList, offBoard, outsideSpace, plural, showHole, wireName} from "./text";
 
 // Checks a project file the way a person looking at the board would: beyond what the reader
 // accepts (it quietly skips what it can't read), it names each problem and where it is, so an
@@ -122,6 +122,7 @@ export function validateProject(raw: unknown, expectNets?: string[][]): Validati
   checkParts(board);
   checkHoles(board);
   checkWireEnds(board);
+  checkPlugs(board);
   if (project.board.type === "stripboard") checkStrips(board);
   checkConnections(board);
   if (expectNets) checkExpectedNets(board.nets, expectNets, report.error);
@@ -148,19 +149,23 @@ function readEntriesAlone(data: Entry, project: ProjectFile): {unreadable: Probl
   if (!board) return {unreadable, kept};
   const version = data.version === 2 || data.version === 3 ? data.version : PROJECT_FILE_VERSION;
   const {cols, rows} = project.board;
+  const space = offBoardSpace(project.board);
   const leftOut = (where: string, why: string) => unreadable.push({severity: "error", message: `${where} was left out: ${why}.`});
 
-  const position = (name: string, value: unknown): string | undefined => {
+  // A hole of the board; or, for a part or a jumper (`offBoardToo`), a place in the space the
+  // board keeps round it for parts off it.
+  const position = (name: string, value: unknown, offBoardToo = false): string | undefined => {
     if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isInteger)) return `\`${name}\` must be a [column, row] pair of whole numbers`;
     const [c, r] = value as number[];
+    if (offBoardToo && space) return isInWorkspace(project.board, [c, r]) ? undefined : `\`${name}\` ${showHole([c, r])} is ${outsideSpace(cols, rows, space)}`;
     if (c < 0 || c >= cols || r < 0 || r >= rows) return `\`${name}\` ${showHole([c, r])} is ${offBoard(cols, rows)}`;
     return undefined;
   };
-  // A wire's bends: each a hole on the board.
-  const corners = (value: unknown): (string | undefined)[] => {
+  // A wire's bends: each a hole on the board, or for a jumper a place off it too.
+  const corners = (value: unknown, offBoardToo: boolean): (string | undefined)[] => {
     if (value === undefined || version < 4) return [];
     if (!Array.isArray(value)) return ["`via` must be a list of [column, row] holes"];
-    return value.map((at, k) => position(`via[${k}]`, at));
+    return value.map((at, k) => position(`via[${k}]`, at, offBoardToo));
   };
   const why = (list: ListName, entry: Entry | undefined): string => {
     if (!entry) return "it isn't an object";
@@ -168,10 +173,13 @@ function readEntriesAlone(data: Entry, project: ProjectFile): {unreadable: Probl
     const count = (field: string) => Number.isInteger(entry[field]) && (entry[field] as number) >= 1 ? undefined : `\`${field}\` must be a whole number, 1 or more`;
     const reasons = {
       pads: () => [position("at", entry.at)],
-      wires: () => [position("from", entry.from), position("to", entry.to), ...corners(entry.via)],
-      placedIcs: () => [position("at", entry.at), count("widthPin"), count("heightPin")],
-      placedStandardComponents: () => [missing("definitionId"), position("from", entry.from), position("to", entry.to)],
-      placedAdvancedComponents: () => [missing("definitionId"), position("at", entry.at)],
+      wires: () => {
+        const jumper = entry.kind !== "solder";
+        return [position("from", entry.from, jumper), position("to", entry.to, jumper), ...corners(entry.via, jumper)];
+      },
+      placedIcs: () => [position("at", entry.at, true), count("widthPin"), count("heightPin")],
+      placedStandardComponents: () => [missing("definitionId"), position("from", entry.from, true), position("to", entry.to, true)],
+      placedAdvancedComponents: () => [missing("definitionId"), position("at", entry.at, true)],
       customIcs: () => [count("widthPin"), count("heightPin")],
     }[list]().filter(Boolean);
     return reasons.length ? reasons.join("; ") : "it couldn't be read";
@@ -222,10 +230,13 @@ function holeUsers(parts: PartPins[]): Map<string, HoleUser[]> {
   return holes;
 }
 
-// Unknown parts, pins off the board, and two-lead parts with both leads in one hole.
+// Unknown parts, pins off the board (or, where the board keeps space round it for parts off it,
+// out of that space, or a part across the board's edge), and two-lead parts with both leads in one
+// hole.
 function checkParts({project, parts, report}: Board) {
-  const {cols, rows} = project.board;
-  const onBoard = ([c, r]: GridPos) => c >= 0 && c < cols && r >= 0 && r < rows;
+  const {board} = project;
+  const {cols, rows} = board;
+  const space = offBoardSpace(board);
   for (const part of parts) {
     if (!part.known && part.part === CUSTOM_PART_ID) {
       report.error(`${part.ref}: definitionId "custom" is a custom part, which needs its "custom" spec in a version ${PROJECT_FILE_VERSION} file.`);
@@ -233,8 +244,14 @@ function checkParts({project, parts, report}: Board) {
       const like = partsLike(part.part);
       report.error(`${part.ref}: unknown definitionId "${part.part}"${like ? ` (did you mean ${like}?)` : ""}. Use list_parts for valid ids.`);
     }
+    if (space && straddlesEdge(board, part.pins.map(pin => pin.at))) {
+      const off = part.pins.filter(pin => !isOnBoard(board, pin.at)).map(pin => `${pin.pin} ${showHole(pin.at)}`);
+      report.error(`${part.ref} sits across the board's edge, pin${off.length === 1 ? "" : "s"} ${off.join(", ")} off it: a part goes all on the board or all off it.`);
+      continue;
+    }
     for (const pin of part.pins) {
-      if (!onBoard(pin.at)) report.error(`${part.ref} pin ${pin.pin} lands at ${showHole(pin.at)}, ${offBoard(cols, rows)}.`);
+      if (!space && !isOnBoard(board, pin.at)) report.error(`${part.ref} pin ${pin.pin} lands at ${showHole(pin.at)}, ${offBoard(cols, rows)}.`);
+      else if (space && !isInWorkspace(board, pin.at)) report.error(`${part.ref} pin ${pin.pin} lands at ${showHole(pin.at)}, ${outsideSpace(cols, rows, space)}.`);
     }
   }
   for (const part of project.placedStandardComponents) {
@@ -287,12 +304,33 @@ function checkWireEnds({project, parts, holes, wireIndex, report, badEnds}: Boar
       if (body) {
         report.error(`${name} ends at ${showHole(end)}, which is under ${body.what}.`);
         badEnds.add(i);
-      } else if (project.board.type === "perfboard" && !pinHoles.has(holeKey(end)) && (wireConnections.get(holeKey(end)) ?? 0) < 2) {
-        report.warn(`${name} ends at ${showHole(end)}, which has no pin and no other wire: that end connects to nothing.`);
+      } else if ((project.board.type === "perfboard" || !isOnBoard(project.board, end)) && !pinHoles.has(holeKey(end)) && (wireConnections.get(holeKey(end)) ?? 0) < 2) {
+        const offBoard = !isOnBoard(project.board, end);
+        report.warn(`${name} ends at ${showHole(end)}, ${offBoard ? "off the board, " : ""}which has no pin and no other wire: that end connects to nothing.${offBoard ? " Off the board a wire is soldered to a part's pin: end it on one." : ""}`);
         badEnds.add(i);
       }
     }
   });
+}
+
+// Leads to parts off the board plugged onto a connector's pin (a header's, a socket's, a JST's): a
+// pin takes one plug. A screw terminal's clamp holds two wires well enough, so it isn't counted.
+function checkPlugs({project, wireIndex, report}: Board) {
+  const plugged = new Map<string, {ref: string; pin: number; wires: number[]}>();
+  wireFittings(project).forEach((ends, i) => {
+    for (const fitting of [ends.from, ends.to]) {
+      if (!fitting || fitting.kind === "screw") continue;
+      const key = `${fitting.ref}.${fitting.pin}`;
+      const seen = plugged.get(key) ?? {ref: fitting.ref, pin: fitting.pin, wires: []};
+      seen.wires.push(i);
+      plugged.set(key, seen);
+    }
+  });
+  for (const {ref, pin, wires} of plugged.values()) {
+    if (wires.length < 2) continue;
+    const two = wires.length === 2;
+    report.warn(`${joinList(wires.map(i => wireName(wireIndex(i))))} are ${two ? "both" : "all"} plugged onto ${ref}'s pin ${pin}, which takes one plug: end ${two ? "one" : "all but one"} in another hole of that net, or join them off the board.`);
+  }
 }
 
 // Stripboard mistakes: two pins of one part left on the same strip (shorted), and leads in cut

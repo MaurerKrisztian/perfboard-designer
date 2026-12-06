@@ -195,6 +195,16 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
           + "package the library has: name it, tap its pins, save it and place it.",
       },
       {
+        title: "Parts on the case",
+        clip: "off-board",
+        text: "Tick Off-board parts in the Board panel to keep room round the board for the pots, jacks and switches "
+          + "on its case. Place them there and wire them in: on a header, a JST or a screw terminal, a wire is plugged "
+          + "or screwed in rather than soldered, as the 3D view shows.",
+        touch: "In More, tick Off-board parts under Board to keep room round the board for the pots, jacks and switches "
+          + "on its case. Place them there and wire them in: on a header, a JST or a screw terminal, a wire is plugged "
+          + "or screwed in rather than soldered, as the 3D view shows.",
+      },
+      {
         title: "Parts list and PDF",
         clip: "parts-list-pdf",
         text: "File › Component List lists every part with its value, to order or tick off. File › Export PDF "

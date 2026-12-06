@@ -1,6 +1,7 @@
 import {GridPos, gridToPx} from "../../project-file/grid";
 import {SavedWire} from "../../project-file/project-file";
 import {WireHop} from "../../project-file/wire-crossings";
+import {WireEndFittings, WireFitting} from "../../project-file/wire-fittings";
 import {holesAlong, isBottomWire, isSolderPath, solderPathHoles, wireLegs, wirePoints} from "../../project-file/wire-path";
 import {BoardView, isHovered, isSameItem, isSelected, soleSelected} from "../board-view";
 import {Painter, Point} from "../painter/painter";
@@ -262,8 +263,12 @@ function sliceLine(line: Point[], from: number, to: number): Point[] {
 // wire is drawn whole, its glow and handles too, and faded as one piece, so its highlight carries
 // on under the part instead of stopping at its edge. Then the junctions under parts (`junctions`),
 // over the wires as everywhere. Given `netColors` (the circuit view's), solder paths are in those.
-export function drawWiresThroughParts(painter: Painter, wires: SavedWire[], hops: WireHop[], view: BoardView, junctions: GridPos[], netColors?: string[]) {
+// `only`: the wires lying on the board (not the leads over it, drawLeads()).
+export function drawWiresThroughParts(
+  painter: Painter, wires: SavedWire[], hops: WireHop[], view: BoardView, junctions: GridPos[], netColors?: string[], only?: (index: number) => boolean,
+) {
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
+  const shown = (index: number) => !only || only(index);
   painter.group({opacity: THROUGH_PART_OPACITY}, () => {
     wires.forEach((wire, index) => {
       if (!isSolderPath(wire) || isPicked(index)) return;
@@ -271,14 +276,15 @@ export function drawWiresThroughParts(painter: Painter, wires: SavedWire[], hops
       painter.line(wireLine(wire), {paint, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
     });
     wires.forEach((wire, index) => {
-      if (isSolderPath(wire) || isBottomWire(wire) || isPicked(index)) return;
+      if (isSolderPath(wire) || isBottomWire(wire) || isPicked(index) || !shown(index)) return;
       painter.line(wireLine(wire), {paint: wire.color || DEFAULT_WIRE_COLOR, width: widthOf(wire), cap: "round", join: "round"});
     });
   });
-  if (wires.some((_, index) => isPicked(index))) {
+  const pickedHere = (index: number) => isPicked(index) && shown(index);
+  if (wires.some((_, index) => pickedHere(index))) {
     painter.group({opacity: THROUGH_PART_OPACITY, isolate: true}, () => {
-      drawSolderPaths(painter, wires, view, isPicked, netColors);
-      drawWires(painter, wires, hops, view, "all", isPicked);
+      drawSolderPaths(painter, wires, view, pickedHere, netColors);
+      drawWires(painter, wires, hops, view, "all", pickedHere);
     });
   }
   if (junctions.length) painter.group({opacity: THROUGH_PART_OPACITY}, () => drawJunctions(painter, junctions));
@@ -290,4 +296,99 @@ export function drawJunctions(painter: Painter, junctions: GridPos[]) {
     painter.circle(x, y, JUNCTION_RADIUS, {fill: SOLDER_COLOR, stroke: {paint: SOLDER_EDGE, width: 1}});
     painter.circle(x - 2.2, y - 2.2, 2.2, {fill: SOLDER_SHINE});
   }
+}
+
+// --- Leads ---
+
+// Wires running off the board, to parts on the case (wire-fittings.ts): they hang in the air over
+// the board, so they're drawn over its parts, and go over nothing. An end fastened to a connector is
+// drawn there: into a screw terminal's opening on its front edge, the last stretch straight out from
+// it and the bare end in the opening; out of the top of a plug on a header's pin, a dark dupont
+// housing (or a JST's pale one) covering the pin.
+
+// A plug's housing seen from above, about the pitch across, as they stand side by side on a header.
+const PLUG_SIZE = 42;
+const PLUG_TOP = 18;
+const PLUG = {fill: "#17191f", top: "#2c313b", edge: "#5b6472"};
+const JST_PLUG = {fill: "#e9dfc3", top: "#d4c8a4", edge: "#9c8f6d"};
+const BARE_COPPER = "#d0d4d8";
+// How far a lead into a screw terminal runs straight out from the opening, and how far its bare end
+// goes in (drawing px).
+const SCREW_APPROACH = 32;
+const SCREW_BARE_END = 18;
+
+const px = ([col, row]: readonly number[]): Point => ({x: gridToPx(col), y: gridToPx(row)});
+
+// Where a lead's end is fastened: a screw terminal's opening, or the pin a plug is on.
+export function fittingPoint(fitting: WireFitting): Point {
+  if (fitting.kind !== "screw" || !fitting.facing || fitting.reach === undefined) return px(fitting.at);
+  return px([fitting.at[0] + fitting.facing[0] * fitting.reach, fitting.at[1] + fitting.facing[1] * fitting.reach]);
+}
+
+// A lead's centreline: through its holes as any wire's, but into a screw terminal's opening from
+// straight out in front of it rather than to the pin's hole (from the place before, when that's
+// straight out in front of the opening already).
+export function leadLine(wire: SavedWire, fittings: WireEndFittings = {}): Point[] {
+  const points = wirePoints(wire).map(px);
+  const into = (fitting: WireFitting, before: Point | undefined): Point[] => {
+    const opening = fittingPoint(fitting);
+    const [fx, fy] = fitting.facing ?? [0, 1];
+    if (before) {
+      const dx = before.x - opening.x, dy = before.y - opening.y;
+      if (dx * fx + dy * fy > 1 && Math.abs(dx * fy - dy * fx) < 1) return [opening];
+    }
+    return [{x: opening.x + fx * SCREW_APPROACH, y: opening.y + fy * SCREW_APPROACH}, opening];
+  };
+  if (fittings.to?.kind === "screw") points.splice(points.length - 1, 1, ...into(fittings.to, points[points.length - 2]));
+  if (fittings.from?.kind === "screw") points.splice(0, 1, ...into(fittings.from, points[1]).reverse());
+  return roundedWireLine(points.filter((p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y));
+}
+
+function drawPlug(painter: Painter, fitting: WireFitting) {
+  const {x, y} = px(fitting.at);
+  const look = fitting.kind === "jst" ? JST_PLUG : PLUG;
+  painter.rect(x - PLUG_SIZE / 2, y - PLUG_SIZE / 2, PLUG_SIZE, PLUG_SIZE, {fill: look.fill, stroke: {paint: look.edge, width: 1.5}}, 4);
+  painter.rect(x - PLUG_TOP / 2, y - PLUG_TOP / 2, PLUG_TOP, PLUG_TOP, {fill: look.top}, 2);
+}
+
+// The leads (`isLead`, by index), with what they're fastened to (`fittings`, by index). In list
+// order; given `colors` (the circuit view's net colours), in those.
+export function drawLeads(
+  painter: Painter, wires: SavedWire[], fittings: WireEndFittings[], isLead: (index: number) => boolean, view: BoardView, colors?: string[],
+) {
+  // The plugs first, each once, so the wires come out of their tops.
+  const plugs = new Map<string, WireFitting>();
+  wires.forEach((_, index) => {
+    if (!isLead(index)) return;
+    for (const fitting of [fittings[index]?.from, fittings[index]?.to]) {
+      if (fitting && fitting.kind !== "screw") plugs.set(holeKey(fitting.at), fitting);
+    }
+  });
+  for (const plug of plugs.values()) drawPlug(painter, plug);
+
+  wires.forEach((wire, index) => {
+    if (!isLead(index) || isSolderPath(wire)) return;
+    const ends = fittings[index] ?? {};
+    const line = leadLine(wire, ends);
+    const width = widthOf(wire);
+    const item = {kind: "wire", index} as const;
+    const handles = isSameItem(soleSelected(view), item);
+    if (isSelected(view, item)) {
+      painter.line(line, {paint: SELECTION_COLOR, width: width + 6, cap: "round", join: "round"});
+      if (handles) for (const end of [line[0], line[line.length - 1]]) painter.circle(end.x, end.y, width + 3, {fill: SELECTION_COLOR});
+    } else if (isHovered(view, item)) {
+      painter.line(line, {paint: HOVER_COLOR, width: width + 3, cap: "round", join: "round"});
+    }
+    // The bare end in a screw terminal's opening.
+    for (const fitting of [ends.from, ends.to]) {
+      if (fitting?.kind !== "screw") continue;
+      const opening = fittingPoint(fitting);
+      const [fx, fy] = fitting.facing ?? [0, 1];
+      painter.line([opening, {x: opening.x - fx * SCREW_BARE_END, y: opening.y - fy * SCREW_BARE_END}], {
+        paint: BARE_COPPER, width: Math.max(2, width * 0.6), cap: "round",
+      });
+    }
+    painter.line(line, {paint: colors?.[index] ?? (wire.color || DEFAULT_WIRE_COLOR), width, cap: "round", join: "round"});
+    if (handles) drawBendHandles(painter, wire);
+  });
 }

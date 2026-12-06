@@ -2,8 +2,7 @@ import {KeyboardEvent, useState} from "react";
 import {PartState} from "../../state/PartState";
 import {SelectionState} from "../../state/SelectionState";
 import {ProjectState} from "../../state/ProjectState";
-import {holeName} from "../../project-file/grid";
-import {groupedPartListCsv, groupPartList, partList, partListCsv, TYPE_SEPARATOR} from "../../project-file/part-list";
+import {groupedPartListCsv, groupPartList, partList, partListCsv, partPosition, TYPE_SEPARATOR} from "../../project-file/part-list";
 import {redrawCanvas} from "../../features/draw-canvas";
 import {downloadFileName, getSaveJson} from "../../features/project/save-project";
 import {PartListView, printPartList} from "../../features/project/print-part-list";
@@ -86,7 +85,7 @@ export function PartListDialog({onClose}: {onClose: () => void}) {
                         <td className={muted(row.value)}>{row.value ?? "—"}</td>
                         <td className="part-list-muted">{row.type.join(TYPE_SEPARATOR)}</td>
                         <td className="part-list-number">{row.pins}</td>
-                        <td className="part-list-ref">{holeName(row.at)}</td>
+                        <td className="part-list-ref">{partPosition(row)}</td>
                       </tr>
                     ))}
                   </tbody>

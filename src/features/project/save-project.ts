@@ -42,9 +42,10 @@ export function saveProjectToFile() {
 function savedBoard(): SavedBoard {
   const cols = holesAlong(Canvas.gridWidth);
   const rows = holesAlong(Canvas.gridHeight);
-  if (!BoardState.isStripboard) return {type: "perfboard", cols, rows};
+  const space = BoardState.offBoardSpace ? {offBoardSpace: BoardState.offBoardSpace} : {};
+  if (!BoardState.isStripboard) return {type: "perfboard", cols, rows, ...space};
   const cuts = DotState.dots.filter(dot => dot.cut).map(toGridPos);
-  return {type: "stripboard", cols, rows, strips: BoardState.setup.strips, cuts};
+  return {type: "stripboard", cols, rows, ...space, strips: BoardState.setup.strips, cuts};
 }
 
 // Holes with a note.
@@ -83,12 +84,13 @@ export function getSaveJson(): ProjectFile {
   const requirements = RequirementsState.current;
   const description = DescriptionState.current;
   const build = BuildState.plan;
+  const board = savedBoard();
   return {
-    version: fileVersionFor({wires, placedAdvancedComponents, requirements}),
+    version: fileVersionFor({board, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, requirements}),
     ...(requirements ? {requirements} : {}),
     ...(description ? {description} : {}),
     ...(build ? {build} : {}),
-    board: savedBoard(),
+    board,
     pads: savedPads(),
     wires,
     placedIcs,

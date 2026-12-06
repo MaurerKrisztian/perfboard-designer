@@ -26,6 +26,10 @@ export interface BoardView {
   partLabels?: boolean;
   // Column numbers and row letters printed round the board's edge, as on a real board.
   holeLabels?: boolean;
+  // The space round the board for parts off it (the board's offBoardSpace, off-board.ts) marked
+  // out, a faint point where each hole would be: where the editor lets them go. Pictures leave it
+  // out and show only what's placed there.
+  offBoardSpace?: boolean;
   // What's selected: one part, wire or hole, or several parts and wires. A selected wire shows its
   // handles only when it's the one thing selected.
   selected?: BoardItem[];

@@ -1,5 +1,4 @@
-import {holeName} from "../../project-file/grid";
-import {PartListGroup, PartListRow, TYPE_SEPARATOR} from "../../project-file/part-list";
+import {PartListGroup, PartListRow, partPosition, TYPE_SEPARATOR} from "../../project-file/part-list";
 import type {SavedBoard} from "../../project-file/project-file";
 import {escapeHtml, printInFrame} from "./print-frame";
 import {facts, iconTile, PAPERS, plural, PRINT_STYLE, regionalPaper, tag, today} from "./print-style";
@@ -29,7 +28,7 @@ export function componentTable(rows: PartListRow[], iconFor: IconFor): string {
       ${partCell(row.part, row.type)}
       <td class="value">${text(row.value)}</td>
       <td class="number">${row.pins}</td>
-      <td>${tag(holeName(row.at), true)}</td>
+      <td>${tag(partPosition(row), true)}</td>
     </tr>`).join("");
   return `<table>
     <thead><tr><th></th><th>Ref</th><th>Part</th><th>Value</th><th class="number">Pins</th><th>Hole</th></tr></thead>

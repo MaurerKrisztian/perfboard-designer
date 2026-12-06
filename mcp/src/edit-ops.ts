@@ -112,6 +112,8 @@ export const editOp = z.discriminatedUnion("op", [
     rows: z.number().int().min(1).optional(),
     type: z.enum(["perfboard", "stripboard"]).optional(),
     strips: z.enum(["horizontal", "vertical"]).optional().describe("A stripboard's strips."),
+    offBoardSpace: z.number().int().min(0).optional()
+      .describe("Holes of space kept round the board, on every side, for parts that aren't on it (pots, jacks, switches, LEDs on the case, a battery holder), wired to it with jumper wires: places with columns from -offBoardSpace to cols+offBoardSpace-1 (rows likewise) outside the board. A part there goes all off the board; off it there are no holes or copper, so a wire end joins only the pin it's on. 0 for none (the default)."),
   }),
   z.object({op: z.literal("add_cuts"), at: z.array(hole).min(1).describe("Stripboard holes to cut the strip at.")}),
   z.object({op: z.literal("remove_cuts"), at: z.array(hole).min(1)}),

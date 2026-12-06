@@ -29,6 +29,8 @@ export type BuildStage =
   | "bridges"
   // ...then its longer runs, rails first, and the jumpers on that side.
   | "wiring"
+  // Parts off the board (src/project-file/off-board.ts), on the case, and the wires to them.
+  | "offboard"
   // A look and a test with the chips out, then the chips into their sockets.
   | "finish";
 
@@ -63,6 +65,8 @@ export const BUILD_STAGES: readonly BuildStageInfo[] = [
     note: "On the copper side, join each pair of neighboring pads with a blob of solder."},
   {id: "wiring", title: "Copper-side wiring", copperSide: true,
     note: "Bare wire along the pads, the supply rails first, then the insulated links."},
+  {id: "offboard", title: "Parts off the board",
+    note: "Mount each part where it goes on the case and solder its wires to its pins. Run them to the board with a little slack, and solder each into its hole, screw it into its terminal or push its plug onto its header."},
   {id: "finish", title: "Test, then plug in",
     note: "Look over every joint and test the board before the chips go in."},
 ];

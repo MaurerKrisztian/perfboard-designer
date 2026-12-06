@@ -1,7 +1,8 @@
 import {GridPos, gridToPx} from "../../project-file/grid";
 import {partPins} from "../../project-file/pin-positions";
 import {ProjectFile} from "../../project-file/project-file";
-import {isSolderPath, solderPathHoles} from "../../project-file/wire-path";
+import {isOnBoard} from "../../project-file/off-board";
+import {solderedHoles, wireFittings} from "../../project-file/wire-fittings";
 import {Painter} from "../painter/painter";
 import {LABEL_COLOR, LABEL_HALO, PAD_RADIUS, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS} from "../palette";
 import {BoardView} from "../board-view";
@@ -19,28 +20,33 @@ const REF_FONT = {family: "sans", size: 11, weight: 700} as const;
 
 const key = ([col, row]: GridPos) => `${col},${row}`;
 
-// Every hole to solder: each part's pins and leads, each jumper's ends and every hole a solder
-// path covers. Once each.
+// Every hole to solder: each part's pins and leads, each jumper's ends (but a lead's fastened to a
+// connector) and every hole a solder path covers. Once each. Holes of the board only: off it, a wire
+// is soldered to a part's pin, not into a hole.
 export function solderJoints(project: ProjectFile): GridPos[] {
   const joints = new Map<string, GridPos>();
+  const add = (at: GridPos) => {
+    if (isOnBoard(project.board, at)) joints.set(key(at), at);
+  };
   for (const part of partPins(project)) {
-    for (const pin of part.pins) joints.set(key(pin.at), pin.at);
+    for (const pin of part.pins) add(pin.at);
   }
-  for (const wire of project.wires) {
-    for (const at of isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to]) joints.set(key(at), at);
-  }
+  const fittings = wireFittings(project);
+  project.wires.forEach((wire, index) => {
+    for (const at of solderedHoles(wire, fittings[index])) add(at);
+  });
   return [...joints.values()];
 }
 
 // The board is `width` px wide; a hole's x as seen from below.
 const mirroredX = (col: number, width: number) => width - gridToPx(col);
 
-// Pin 1 of each part with more than two pins.
+// Pin 1 of each part with more than two pins, on the board.
 export function firstPins(project: ProjectFile): GridPos[] {
   const firsts: GridPos[] = [];
   for (const part of partPins(project)) {
     const first = part.pins.length > 2 ? part.pins.find(pin => pin.pin === 1) : undefined;
-    if (first) firsts.push(first.at);
+    if (first && isOnBoard(project.board, first.at)) firsts.push(first.at);
   }
   return firsts;
 }

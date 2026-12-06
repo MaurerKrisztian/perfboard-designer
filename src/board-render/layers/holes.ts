@@ -1,5 +1,6 @@
 import {GridPos, gridToPx} from "../../project-file/grid";
-import {ProjectFile} from "../../project-file/project-file";
+import {ProjectFile, SavedBoard} from "../../project-file/project-file";
+import {isInWorkspace} from "../../project-file/off-board";
 import {BoardView, isHovered, isSelected, soleSelected} from "../board-view";
 import {BoardLook} from "../board-looks/board-look";
 import {Painter, Point, Stamp} from "../painter/painter";
@@ -48,9 +49,9 @@ export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLoo
 }
 
 // What's marked on the holes, whatever the board looks like: the rings round the selected, hovered
-// and placement-start hole, and the notes written under holes.
+// and placement-start hole (or place off the board), and the notes written under holes.
 export function drawHoleMarks(painter: Painter, project: ProjectFile, view: BoardView) {
-  drawHoleRings(painter, view, project.board.cols, project.board.rows);
+  drawHoleRings(painter, view, project.board);
   for (const pad of project.pads) {
     const hovered = isHovered(view, {kind: "hole", at: pad.at});
     const text = hovered ? pad.note : pad.note.substring(0, NOTE_PREVIEW_LENGTH);
@@ -60,9 +61,10 @@ export function drawHoleMarks(painter: Painter, project: ProjectFile, view: Boar
   }
 }
 
-// One ring per hole at most: selected wins over a placement's start, which wins over hover.
-function drawHoleRings(painter: Painter, view: BoardView, cols: number, rows: number) {
-  const onBoard = ([col, row]: GridPos) => col >= 0 && row >= 0 && col < cols && row < rows;
+// One ring per hole at most: selected wins over a placement's start, which wins over hover. A place
+// in the space round the board for parts off it is ringed as a hole is.
+function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
+  const onBoard = (at: GridPos) => isInWorkspace(board, at);
   const sole = soleSelected(view);
   const selected = sole?.kind === "hole" && onBoard(sole.at) ? sole.at : undefined;
   if (selected) {

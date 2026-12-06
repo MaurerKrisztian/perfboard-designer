@@ -1,7 +1,7 @@
 import {GridPos, gridToPx} from "../../project-file/grid";
 import {partPins} from "../../project-file/pin-positions";
 import {ProjectFile, SavedWire} from "../../project-file/project-file";
-import {isSolderPath, solderPathHoles} from "../../project-file/wire-path";
+import {solderedHoles, wireFittings} from "../../project-file/wire-fittings";
 import {BoardItem, BoardView} from "../board-view";
 import {artistFor, boardParts} from "../artists";
 import {Painter} from "../painter/painter";
@@ -40,13 +40,14 @@ export function drawBuildRest(painter: Painter, faded: boolean, draw: () => void
   else draw();
 }
 
-// The holes an item is soldered into: a part's pins, a jumper's ends, every hole of a solder path.
+// The holes an item is soldered into: a part's pins, a jumper's ends (not a lead's fastened to a
+// connector), every hole of a solder path.
 export function buildMarkHoles(project: ProjectFile, item: BoardItem): GridPos[] {
   if (item.kind === "hole") return [item.at];
   if (item.kind === "wire") {
     const wire = project.wires[item.index];
     if (!wire) return [];
-    return isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to];
+    return solderedHoles(wire, wireFittings(project)[item.index]);
   }
   return partPins(project).find(part => part.ref === item.ref)?.pins.map(pin => pin.at) ?? [];
 }
@@ -65,9 +66,10 @@ export function buildJoints(project: ProjectFile, build: NonNullable<BoardView["
   for (const part of partPins(project)) {
     if (!todoParts.has(part.ref)) for (const pin of part.pins) soldered.add(key(pin.at));
   }
+  const fittings = wireFittings(project);
   project.wires.forEach((wire, index) => {
     if (todoWires.has(index)) return;
-    for (const at of isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to]) soldered.add(key(at));
+    for (const at of solderedHoles(wire, fittings[index])) soldered.add(key(at));
   });
   return {pending: [...pending.values()], soldered};
 }

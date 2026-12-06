@@ -9,9 +9,13 @@ import {drawHoleMarks, drawHoles} from "./layers/holes";
 import {drawNetDots, paintCircuitBoard} from "./layers/circuit-view";
 import {netColoring} from "./net-colors";
 import {drawNetHighlight} from "./layers/net-highlight";
-import {drawPartLabels} from "./layers/part-labels";
+import {drawPartLabels, LabelArea} from "./layers/part-labels";
+import {drawOffBoardSpace} from "./layers/off-board";
+import {offBoardRefs} from "../project-file/off-board";
+import {boardOverhang} from "./board-overhang";
 import {drawRatsnest} from "./layers/ratsnest";
-import {drawJunctions, drawSolderPath, drawSolderPaths, drawWires, drawWiresFromBelow, drawWiresThroughParts} from "./layers/wires";
+import {drawJunctions, drawLeads, drawSolderPath, drawSolderPaths, drawWires, drawWiresFromBelow, drawWiresThroughParts} from "./layers/wires";
+import {isLead, wireFittings} from "../project-file/wire-fittings";
 import {isSolderPath} from "../project-file/wire-path";
 import {drawCutMarks, drawSolderJoints, drawSolderRefs, solderJoints} from "./layers/solder-side";
 import {gridToPx} from "../project-file/grid";
@@ -40,6 +44,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const look = boardLookFor(project.board.type);
   const parts = boardParts(project);
   const wireLayout = layoutProjectWires(project);
+  const {onBoard, leads, fittings} = wiresByPlace(project);
   const lookOf = (part: BoardPart): PartLook => ({
     selected: isSelected(view, {kind: "part", ref: part.entry.ref}),
     showRef: view.partLabels,
@@ -52,6 +57,8 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
     }
   };
 
+  // 0. The space round the board for parts off it, where the editor shows it.
+  if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   // 1. The bare board, with a stripboard's strips and cuts, and what's printed round its edge.
   look.paintBoard(painter, project.board, width, height);
   if (view.holeLabels) drawHoleLabels(painter, project.board, width, height);
@@ -64,21 +71,24 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // 4. Jumper wires, each with dark edges where it goes over something it doesn't join. Those on
   // the solder side are under the board's other face: faded, unless selected or hovered.
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
-  painter.group({opacity: GHOST_BOTTOM_WIRES}, () => drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => !isPicked(index)));
-  drawWires(painter, project.wires, wireLayout.hops, view, "bottom", isPicked);
-  drawWires(painter, project.wires, wireLayout.hops, view, "top");
+  painter.group({opacity: GHOST_BOTTOM_WIRES}, () => drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index)));
+  drawWires(painter, project.wires, wireLayout.hops, view, "bottom", index => onBoard(index) && isPicked(index));
+  drawWires(painter, project.wires, wireLayout.hops, view, "top", onBoard);
   // 4b. Solder dots where three or more things are joined, under a part's body: with the wires.
   const junctions = junctionsUnderParts(parts, wireLayout.junctions);
   drawJunctions(painter, junctions.under);
   // 5. Every other part, standing above the wires; the wires and those dots show through, faded.
   drawLayer("over-wires");
-  drawWiresThroughParts(painter, project.wires, wireLayout.hops, view, junctions.under);
+  drawWiresThroughParts(painter, project.wires, wireLayout.hops, view, junctions.under, undefined, onBoard);
   // 5b. Each part's pins, so a pin under a body still shows (under the labels, which stay readable).
   for (const part of parts) artistFor(part).drawPinMarks?.(painter, part.entry);
   // 6. The other solder dots, over component leads too.
   drawJunctions(painter, junctions.over);
+  // 6b. Leads to parts off the board, hanging over the board and its parts, each end soldered or
+  // fastened to a connector: into a screw terminal, a plug on a header (wire-fittings.ts).
+  if (leads.size) drawLeads(painter, project.wires, fittings, index => leads.has(index), view);
   // 7. Refs and values.
-  if (view.partLabels) drawPartLabels(painter, parts, width, height);
+  if (view.partLabels) drawPartLabels(painter, parts, width, height, offBoardLabels(project, view));
   // 8. What goes over everything: a chip's pin numbers.
   for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
   // 9. The ratsnest, then a net lit up, then what a build guide's step still has to do.
@@ -176,31 +186,52 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
     }
   };
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
+  const {onBoard, leads, fittings} = wiresByPlace(project);
 
   // 1. The board, its strips tinted with the nets they carry, its holes, what's printed round it.
+  if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   paintCircuitBoard(painter, project, coloring, width, height);
   if (view.holeLabels) drawHoleLabels(painter, project.board, width, height);
   // 2. Chips' boxes, flat under the wires.
   drawLayer("under-board");
   // 3. Solder paths, then jumpers, those on the solder side fainter unless selected or hovered.
   drawSolderPaths(painter, project.wires, view, undefined, coloring.wireColors);
-  painter.group({opacity: CIRCUIT_BOTTOM_WIRES}, () => drawWires(painter, wires, hops, PLAIN_VIEW, "bottom", index => !isPicked(index)));
-  drawWires(painter, wires, hops, view, "bottom", isPicked);
-  drawWires(painter, wires, hops, view, "top");
+  painter.group({opacity: CIRCUIT_BOTTOM_WIRES}, () => drawWires(painter, wires, hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index)));
+  drawWires(painter, wires, hops, view, "bottom", index => onBoard(index) && isPicked(index));
+  drawWires(painter, wires, hops, view, "top", onBoard);
   // 4. Every other part, over the wires, which show through it faded.
   drawLayer("over-wires");
-  drawWiresThroughParts(painter, wires, hops, view, [], coloring.wireColors);
+  drawWiresThroughParts(painter, wires, hops, view, [], coloring.wireColors, onBoard);
   // 5. Every hole a net reaches, in its colour; a pin joined to nothing hollow.
   drawNetDots(painter, coloring);
+  // 5b. Leads to parts off the board, over everything, in their nets' colours.
+  if (leads.size) drawLeads(painter, wires, fittings, index => leads.has(index), view);
   // 6. The selected and hovered holes' rings, and notes.
   drawHoleMarks(painter, project, view);
   // 7. Refs and values, then a chip's pin names, then the ratsnest and a lit net, as on the
   // realistic board.
-  if (view.partLabels) drawPartLabels(painter, parts, width, height);
+  if (view.partLabels) drawPartLabels(painter, parts, width, height, offBoardLabels(project, view));
   for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
   if (view.ratsnest?.length) drawRatsnest(painter, view.ratsnest);
   if (view.highlight) drawNetHighlight(painter, view.highlight);
   if (view.build) drawBuildMarks(painter, project, view.build);
+}
+
+// The wires lying on the board (`onBoard`), and the leads hanging over it to parts off it, with
+// what each lead's ends are fastened to (wire-fittings.ts).
+function wiresByPlace(project: ProjectFile) {
+  const leads = new Set(project.wires.flatMap((wire, index) => isLead(wire, project.board) ? [index] : []));
+  return {leads, onBoard: (index: number) => !leads.has(index), fittings: leads.size ? wireFittings(project) : []};
+}
+
+// The parts off the board, whose labels go anywhere in the picture round the board (as far as
+// boardOverhang reaches) rather than on the board.
+function offBoardLabels(project: ProjectFile, view: BoardView): {refs: Set<string>; area: LabelArea} | undefined {
+  const refs = offBoardRefs(project);
+  if (!refs.size) return undefined;
+  const {width, height} = boardSizePx(project.board);
+  const overhang = boardOverhang(project, view);
+  return {refs, area: {left: -overhang.left, top: -overhang.top, right: width + overhang.right, bottom: height + overhang.bottom}};
 }
 
 // The junctions a part's body stands over (`under`), and the rest.

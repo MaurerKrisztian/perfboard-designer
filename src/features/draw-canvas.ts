@@ -18,6 +18,8 @@ import {getSaveJson} from "./project/save-project";
 import {notifyEditorChanged} from "./editor-events";
 import {selectionBox} from "./box-select";
 import {buildModeDrawing, drawBuildExtras, noteDrawnBoard} from "./build-guide";
+import {GRID_PITCH_PX} from "../project-file/grid";
+import {offBoardSpace} from "../project-file/off-board";
 
 // The board on the page. The board renderer (src/board-render/) draws it from a snapshot of the
 // editor's state as a project file, with what the editor marks on it (editorView); the active
@@ -53,12 +55,17 @@ export function onBoardMarginChange(listener: () => void) {
   marginListeners.push(listener);
 }
 
-// Grows or shrinks the canvas round the board to show what parts reach past its edges, keeping the
-// board where it is on screen as far as scrolling can. Returns whether it changed. Left alone during
-// a drag, since the canvas would jump under the pointer: a part dragged past the edge is cut off
-// until it's dropped.
+// Grows or shrinks the canvas round the board to show what parts reach past its edges and the space
+// the board keeps round it for parts off it, keeping the board where it is on screen as far as
+// scrolling can. Returns whether it changed. Left alone during a drag, since the canvas would jump
+// under the pointer: a part dragged past the edge is cut off until it's dropped.
 function fitMarginToParts(project: ProjectFile, view: BoardView): boolean {
-  const overhang = boardOverhang(project, view);
+  const parts = boardOverhang(project, view);
+  const space = offBoardSpace(project.board) * GRID_PITCH_PX;
+  const overhang = {
+    left: Math.max(parts.left, space), top: Math.max(parts.top, space),
+    right: Math.max(parts.right, space), bottom: Math.max(parts.bottom, space),
+  };
   const {left, top, right, bottom} = Canvas.margin;
   const same = overhang.left === left && overhang.top === top && overhang.right === right && overhang.bottom === bottom;
   if (same || isDragging()) return false;
