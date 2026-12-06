@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 215 250" width="215" height="250" role="img" aria-label="USB-C power breakout board, top view, receptacle at the top, two pads at the bottom">
+  <rect x="2" y="2" width="211" height="246" rx="8" fill="#1c3f86" stroke="#6f95d9" stroke-width="3"/>
+  <rect x="9" y="108" width="12" height="32" rx="3" fill="#aeb6bf"/>
+  <rect x="194" y="108" width="12" height="32" rx="3" fill="#aeb6bf"/>
+  <rect x="19.5" y="3" width="176" height="146" rx="6" fill="#c9cfd6" stroke="#eef2f5" stroke-width="2"/>
+  <rect x="19.5" y="3" width="176" height="18" rx="6" fill="#8b949e"/>
+  <rect x="44" y="9" width="127" height="7" rx="3.5" fill="#2a2f36"/>
+  <path d="M32 40h151M32 132h151" stroke="#aeb6bf" stroke-width="2"/>
+  <g fill="#1f2328">
+    <rect x="22" y="160" width="32" height="16" rx="2"/>
+    <rect x="161" y="160" width="32" height="16" rx="2"/>
+  </g>
+  <g fill="#c9cfd6">
+    <rect x="22" y="160" width="7" height="16"/>
+    <rect x="47" y="160" width="7" height="16"/>
+    <rect x="161" y="160" width="7" height="16"/>
+    <rect x="186" y="160" width="7" height="16"/>
+  </g>
+  <circle cx="57.5" cy="220" r="13" fill="#d9b45b"/>
+  <circle cx="57.5" cy="220" r="6" fill="#23272c"/>
+  <circle cx="157.5" cy="220" r="13" fill="#d9b45b"/>
+  <circle cx="157.5" cy="220" r="6" fill="#23272c"/>
+</svg>

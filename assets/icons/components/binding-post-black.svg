@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Black 4 mm binding post from above: its knurled cap with the banana socket in the middle, over the nut">
+  <polygon points="254.0,128.0 191.0,237.1 65.0,237.1 2.0,128.0 65.0,18.9 191.0,18.9" fill="#b9c1ca" stroke="#e2e8f0" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="128" cy="128" r="108" fill="#23262b" stroke="#6b7380" stroke-width="4"/>
+  <circle cx="128" cy="128" r="100" fill="none" stroke="#101215" stroke-width="7" stroke-dasharray="5 6"/>
+  <circle cx="128" cy="128" r="84" fill="#2e3238"/>
+  <circle cx="128" cy="128" r="48" fill="#c9cfd6" stroke="#eef2f5" stroke-width="3"/>
+  <circle cx="128" cy="128" r="37" fill="#0c0e11"/>
+  <path d="M74 74A76 76 0 0 1 128 52" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="9" stroke-linecap="round"/>
+</svg>

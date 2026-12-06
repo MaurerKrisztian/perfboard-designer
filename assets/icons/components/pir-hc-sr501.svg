@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 636 478.5" width="636" height="478.5" role="img" aria-label="HC-SR501 PIR motion sensor from above: the green board and the white faceted Fresnel dome">
+  <rect x="2" y="2" width="632" height="474.5" rx="10" fill="#1f7a3d" stroke="#5fbf7f" stroke-width="3"/>
+  <circle cx="42.4" cy="239.25" r="26" fill="#d9b45b"/>
+  <circle cx="42.4" cy="239.25" r="18" fill="#0c1116"/>
+  <circle cx="593.6" cy="239.25" r="26" fill="#d9b45b"/>
+  <circle cx="593.6" cy="239.25" r="18" fill="#0c1116"/>
+  <rect x="79.8" y="3" width="476.4" height="472.5" rx="8" fill="#ecece5" stroke="#c9c9c0" stroke-width="3"/>
+  <circle cx="318" cy="239.25" r="226" fill="#f8f8f3" stroke="#d0d0c6" stroke-width="3"/>
+  <g fill="none" stroke="#dcdcd2" stroke-width="4">
+    <circle cx="318" cy="239.25" r="170"/>
+    <circle cx="318" cy="239.25" r="115"/>
+    <circle cx="318" cy="239.25" r="60"/>
+    <path d="M373.4 262.2L526.8 325.7M341 294.7L404.5 448M295 294.7L231.5 448M262.6 262.2L109.2 325.7M262.6 216.3L109.2 152.8M295 183.8L231.5 30.5M341 183.8L404.5 30.5M373.4 216.3L526.8 152.8M488 239.2L544 239.2M475.1 304.3L526.8 325.7M438.2 359.5L477.8 399.1M383.1 396.3L404.5 448M318 409.2L318 465.2M252.9 396.3L231.5 448M197.8 359.5L158.2 399.1M160.9 304.3L109.2 325.7M148 239.3L92 239.3M160.9 174.2L109.2 152.8M197.8 119L158.2 79.4M252.9 82.2L231.5 30.5M318 69.2L318 13.2M383.1 82.2L404.5 30.5M438.2 119L477.8 79.4M475.1 174.2L526.8 152.8"/>
+  </g>
+  <path d="M170 150A170 170 0 0 1 260 85" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="10" stroke-linecap="round"/>
+</svg>

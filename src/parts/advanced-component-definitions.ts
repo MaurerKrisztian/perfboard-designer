@@ -512,6 +512,28 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: 0}
   },
   {
+    // A guitar pedal's latching stomp switch: nine solder lugs about 5 mm apart (4.8 × 5.3 mm on
+    // most), on a 17 × 19.6 mm body under an M12 bushing. Lugs are numbered row by row, as wiring
+    // diagrams number them: each column is a pole, its middle lug the common, so the middle row (4, 5,
+    // 6) joins the top row in one position and the bottom row in the other. It goes on the case,
+    // wired to the board.
+    id: "footswitch-3pdt", refPrefix: "SW", category: "switches", name: "Footswitch (3PDT, latching, solder lugs)", fallbackLabel: "3PDT",
+    keywords: ["stomp switch", "foot switch", "3pdt", "true bypass", "guitar pedal", "effects pedal", "latching", "9 lug", "bypass"],
+    pinOffsets: [0, 2, 4].flatMap(dy => [0, 2, 4].map(dx => ({dx, dy}))),
+    pinLabels: ["", "", "", "COM", "COM", "COM", "", "", ""],
+    bodyOutline: rectangularOutline(-1.346, -1.858, 5.346, 5.858), iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: 0}
+  },
+  {
+    // KCD1-101 style snap-in rocker, on/off: a 21 × 15 mm bezel over a 19 × 13 mm body, its two solder
+    // tabs along its length, put three holes apart (their spacing varies by maker). A case's power switch.
+    id: "rocker-switch", refPrefix: "SW", category: "switches", name: "Rocker Switch (KCD1, SPST on/off)", fallbackLabel: "ROCKER", symbol: "switch",
+    keywords: ["rocker", "kcd1", "kcd1-101", "power switch", "on off", "spst", "panel", "snap in"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 3, dy: 0}],
+    bodyOutline: rectangularOutline(-2.634, -2.953, 5.634, 2.953), iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: 0}
+  },
+  {
     // Kingbright DC-10: 20 pins in a 0.3" DIP, numbered like a DIP IC. LED k runs from anode
     // pin k (bottom row) to cathode pin 21 - k, straight above it.
     id: "led-bargraph-10", refPrefix: "D", category: "displays", name: "LED Bar Graph (10-segment)", fallbackLabel: "BAR",
@@ -592,8 +614,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconOffset: {dx: -0.985, dy: 0}, iconFillsBody: true
   },
   // JST XH (B2B-XH-A family): 2.5 mm pitch formed to 2.54 mm, in a housing 4.9 mm longer than
-  // the pin row and 5.75 mm deep.
-  ...[2, 3, 4].map((count): AdvancedComponentDefinition => ({
+  // the pin row and 5.75 mm deep. The 5-pin one takes a 28BYJ-48 stepper's plug.
+  ...[2, 3, 4, 5].map((count): AdvancedComponentDefinition => ({
     id: `jst-xh-${count}`, refPrefix: "J", category: "connectors", name: `JST XH Connector (${count}-pin, formed)`, fallbackLabel: `XH${count}`,
     keywords: ["jst", "xh", "battery connector", "wire to board", "2.5mm", "b2b-xh"],
     pinOffsets: inlinePins(count),
@@ -625,6 +647,17 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinOffsets: [{dx: 0, dy: 0}, {dx: 28, dy: 0}], pinLabels: ["+", "−"],
     bodyOutline: rectangularOutline(-1.18, -4.075, 29.18, 4.075), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: 0}
+  },
+  {
+    // A 9 V PP3 battery (6LR61), 48.5 × 26.5 × 17.5 mm, lying flat with its snap on. The snap's red
+    // and black leads come out of its back 12.7 mm (5 holes) apart, as the battery's studs are, and
+    // their ends are its pins, to wire to the board.
+    id: "battery-9v", refPrefix: "BT", powerSource: true, category: "batteries", name: "9V Battery (PP3, with snap)", fallbackLabel: "9V", symbol: "battery",
+    keywords: ["9v", "pp3", "6lr61", "6f22", "battery snap", "battery clip", "battery connector", "alkaline", "block battery"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 5}], pinLabels: ["+", "−"],
+    bodyOutline: rectangularOutline(-23.65, -2.72, 0.35, 7.72),
+    iconOffset: {dx: -11.65, dy: 2.5}, iconFillsBody: true,
+    pinLabelOffset: {dx: -0.7, dy: 0}
   },
   {
     // TI LM1117T / ST LD1117V in TO-220, in any fixed voltage (3.3 V is the usual one) or adjustable.
@@ -697,6 +730,14 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     ...moduleBoard(-1, -5.5, 5, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
   },
   {
+    // The little USB-C power board, about 11 × 13 mm: the receptacle at the top with 5.1 kΩ from CC1
+    // and CC2 to ground, so a USB-C charger gives it 5 V, and two pads two holes apart. No data lines.
+    id: "usb-c-power-breakout", refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin)", fallbackLabel: "USB-C",
+    keywords: ["usb-c", "usb c", "type-c", "type c", "power input", "5v", "charger", "vbus", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}], pinLabels: ["VBUS", "GND"], bodyColor: "#1c3f86",
+    ...moduleBoard(-1.15, -4.4, 3.15, 0.6), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
     // 0.96" module, 27.3 × 27.8 mm, header centred along the top edge. Some makers swap VCC and GND.
     id: "oled-ssd1306-i2c", refPrefix: "DS", category: "displays", name: "OLED Display (0.96\", SSD1306, I2C 4-pin)", fallbackLabel: "OLED",
     keywords: ["oled", "ssd1306", "sh1106", "128x64", "i2c", "screen", "module"],
@@ -746,6 +787,15 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["bmp280", "temperature", "pressure", "barometer", "i2c", "spi", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["VCC", "GND", "SCL", "SDA", "CSB", "SDO"], bodyColor: "#56308f",
     ...moduleBoard(-0.45, -4.03, 5.45, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // HC-SR501 PIR motion sensor: a 32 × 24 mm board under a 23 mm Fresnel dome, its parts and its three
+    // pins on the underside. It runs from 5 V up and its output goes to 3.3 V while it sees movement;
+    // its two pots set how sensitive it is and how long it stays on.
+    id: "pir-hc-sr501", refPrefix: "M", category: "modules.sensors", name: "PIR Motion Sensor (HC-SR501)", fallbackLabel: "PIR",
+    keywords: ["pir", "motion", "hc-sr501", "passive infrared", "occupancy", "presence", "alarm", "module"],
+    pinOffsets: inlinePins(3), pinLabels: ["VCC", "OUT", "GND"], bodyColor: "#1f7a3d",
+    ...moduleBoard(-5.36, -8.47, 7.36, 1.1), pinLabelOffset: LABEL_BELOW_PINS
   },
   {
     // ADS1115 breakout, about 28 × 18 mm, header along a long edge.
@@ -956,6 +1006,16 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     ...moduleBoard(-7.76, -6.39, 2.69, 0.39),
     pinLabelOffsets: [LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS]
   },
+  // 5-way binding posts, a bench supply's or a meter's 4 mm banana sockets, seen from above: the cap
+  // about 11 mm across over the nut that holds it to the case, its solder lug underneath the one pin.
+  // A red one is usually +, a black one −.
+  ...[["red", "+"], ["black", "−"]].map(([color, sign]): AdvancedComponentDefinition => ({
+    id: `binding-post-${color}`, refPrefix: "J", category: "connectors", name: `Banana Jack (4 mm binding post, ${color})`, fallbackLabel: "4MM",
+    keywords: ["banana", "banana jack", "banana socket", "binding post", "4mm", "test lead", "bench power supply", "multimeter", "5-way"],
+    pinOffsets: [{dx: 0, dy: 0}], pinLabels: [sign],
+    bodyOutline: rectangularOutline(-2.56, -2.56, 2.56, 2.56), iconFillsBody: true,
+    pinLabelOffset: {dx: 2.05, dy: -2.05}
+  })),
   {
     // Alps RK097 dual, shaft to the right: two rows of three at 2.5 mm, formed to 2.54 mm. A column is
     // one gang, its middle pin the wiper, for a stereo volume control.
@@ -985,6 +1045,41 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinOffsets: [0, 1, 2, 3, 5, 6, 8, 9, 10].map(dy => ({dx: 0, dy})),
     pinLabels: ["R-", "R+", "L+", "L-", "GND", "VCC", "IN L", "IN G", "IN R"], bodyColor: "#1f7a3d",
     ...moduleBoard(-0.5, -0.5, 7.4, 10.5), pinLabelOffset: {dx: 0.85, dy: 0}
+  },
+  {
+    // A 9 g micro servo (the SG90 and its look-alikes), from above: a 22.5 × 12 mm case with ears 32 mm
+    // across, its output shaft near one end, the horn on it, and its cable out of the other end. The
+    // cable's three wires end at its pins in its plug's order, brown GND, red VCC (4.8 to 6 V), orange
+    // PWM: wire them to a three-pin header on the board, where its plug pushes on.
+    id: "servo-sg90", refPrefix: "M", category: "motors", name: "Micro Servo (SG90, 9 g)", fallbackLabel: "SERVO",
+    keywords: ["servo", "sg90", "9g", "micro servo", "rc servo", "mg90s", "pwm", "actuator", "robot", "motor"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 1}, {dx: 0, dy: 2}], pinLabels: ["GND", "VCC", "PWM"],
+    bodyOutline: rectangularOutline(-13.77, -1.37, 0.35, 3.37),
+    iconOffset: {dx: -6.71, dy: 1}, iconFillsBody: true,
+    pinLabelOffset: {dx: -0.62, dy: 0}
+  },
+  {
+    // The "130" hobby motor (Mabuchi FA-130 size), 3 to 6 V, lying on one of its flats: a 20 × 15 mm can
+    // 25 mm long with its 2 mm shaft out of one end and the two solder tabs of its end cap out of the
+    // other, about 10 mm apart. Its tabs are its pins, either way round: turned round, it runs backwards.
+    id: "dc-motor-130", refPrefix: "M", category: "motors", name: "DC Motor (130 size)", fallbackLabel: "MOTOR", symbol: "motor",
+    keywords: ["dc motor", "130", "fa-130", "hobby motor", "toy motor", "brushed motor", "fan", "robot", "3v", "6v"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 4}],
+    bodyOutline: rectangularOutline(-13.93, -1.96, 0.3, 5.96),
+    iconOffset: {dx: -6.815, dy: 2}, iconFillsBody: true,
+    pinLabelOffset: {dx: -0.45, dy: 0}
+  },
+  {
+    // The 28BYJ-48 geared stepper, 5 V, from its shaft's side: a 28 mm can with mounting ears 35 mm
+    // apart, its shaft 8 mm off the middle, and the blue cover its cable comes out of. The cable's five
+    // wires end at its pins in its plug's order, blue, pink, yellow, orange and red, the coils' common:
+    // plug them into a 5-pin JST XH on the board, or wire them to a ULN2003 driver.
+    id: "stepper-28byj48", refPrefix: "M", category: "motors", name: "Stepper Motor (28BYJ-48, 5 V)", fallbackLabel: "STEPPER",
+    keywords: ["stepper", "stepper motor", "28byj-48", "28byj48", "unipolar", "geared", "uln2003", "5v", "robot"],
+    pinOffsets: inlinePins(5), pinLabels: ["BLU", "PNK", "YEL", "ORG", "+5V"],
+    bodyOutline: rectangularOutline(-6.27, -13.8, 10.27, 0.35),
+    iconOffset: {dx: 2, dy: -6.725}, iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: -0.62}
   },
 ];
 

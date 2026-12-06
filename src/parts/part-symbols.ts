@@ -20,7 +20,11 @@ export type TwoTerminalSymbol =
   | "photoresistor"
   | "thermistor"
   | "buzzer"
-  | "speaker";
+  | "speaker"
+  // An on/off switch: its lever, open.
+  | "switch"
+  // A motor: an M in a circle.
+  | "motor";
 
 // Three pins in a row, the middle one the wiper or the common contact.
 export type InlineThreeSymbol = "potentiometer" | "switch-spdt";

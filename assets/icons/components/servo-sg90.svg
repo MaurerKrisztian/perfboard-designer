@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 706 237" width="706" height="237" role="img" aria-label="SG90 micro servo from above, the horn on its shaft, its brown, red and orange cable out to the right">
+  <g fill="none" stroke-width="18">
+    <path d="M520 98.5H590C625 98.5 628 68.5 655 68.5H668" stroke="#6d3d1e"/>
+    <path d="M520 118.5H668" stroke="#cf2f2a"/>
+    <path d="M520 138.5H590C625 138.5 628 168.5 655 168.5H668" stroke="#ee8a22"/>
+  </g>
+  <g stroke="#cfd5db" stroke-width="8" stroke-linecap="round">
+    <path d="M664 68.5H692"/>
+    <path d="M664 118.5H692"/>
+    <path d="M664 168.5H692"/>
+  </g>
+  <rect x="2" y="2" width="632" height="233" rx="6" fill="#2a5fb8" stroke="#8fb4ee" stroke-width="3"/>
+  <circle cx="49" cy="118.5" r="20" fill="#0f1a2c" stroke="#8fb4ee" stroke-width="2"/>
+  <circle cx="587" cy="118.5" r="20" fill="#0f1a2c" stroke="#8fb4ee" stroke-width="2"/>
+  <rect x="95.6" y="2" width="442.9" height="233" rx="10" fill="#3274dc" stroke="#a5c4f4" stroke-width="3"/>
+  <circle cx="337.75" cy="118.5" r="55" fill="#3a7de6" stroke="#a9c8f7" stroke-width="3"/>
+  <circle cx="211.75" cy="118.5" r="113" fill="#3a7de6" stroke="#a9c8f7" stroke-width="3"/>
+  <path d="M211.75 64.5L506.75 84A34.5 34.5 0 0 1 506.75 153L211.75 172.5Z" fill="#f1f3f5" stroke="#b8bec6" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="211.75" cy="118.5" r="69" fill="#f1f3f5" stroke="#b8bec6" stroke-width="3"/>
+  <g fill="#b8bec6">
+    <circle cx="300" cy="118.5" r="6"/>
+    <circle cx="350" cy="118.5" r="6"/>
+    <circle cx="400" cy="118.5" r="6"/>
+    <circle cx="450" cy="118.5" r="6"/>
+    <circle cx="500" cy="118.5" r="6"/>
+  </g>
+  <circle cx="211.75" cy="118.5" r="22" fill="#9aa3ad" stroke="#6f7983" stroke-width="2"/>
+  <path d="M199 118.5h25.5M211.75 105.75v25.5" stroke="#4b525c" stroke-width="4"/>
+</svg>

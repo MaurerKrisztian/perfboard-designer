@@ -102,6 +102,7 @@ const CATEGORY_STAGES: Partial<Record<CategoryId, BuildStage>> = {
   "sensors": "small",
   "batteries": "tall",
   "outputs": "tall",
+  "motors": "tall",
 };
 
 // When a part goes in: its definition's own stage, else its category's (or the nearest category

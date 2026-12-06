@@ -3,6 +3,8 @@ import {AdvancedComponentDefinition, PinOffset} from "../parts/advanced-componen
 import {ViewerAdvancedPart} from "./project-data";
 import {SceneKit} from "./scene-kit";
 import {buildAudioJack} from "./parts/audio-jack";
+import {buildBattery9v} from "./parts/battery-9v";
+import {buildBindingPost} from "./parts/binding-post";
 import {buildBreakoutModule, buildUltrasonicSensor, isBreakoutModule} from "./parts/breakout-module";
 import {buildBridgeRectifier} from "./parts/bridge-rectifier";
 import {buildBuzzer} from "./parts/buzzer";
@@ -10,6 +12,7 @@ import {buildCellHolder} from "./parts/cell-holder";
 import {buildCeramicResonator} from "./parts/ceramic-resonator";
 import {buildCoinCellHolder} from "./parts/coin-cell-holder";
 import {buildCrystal} from "./parts/crystal";
+import {buildDcMotor} from "./parts/dc-motor";
 import {buildDcBarrelJack} from "./parts/dc-barrel-jack";
 import {buildDhtSensor} from "./parts/dht-sensor";
 import {buildDipSwitch} from "./parts/dip-switch";
@@ -17,6 +20,7 @@ import {buildDualPot} from "./parts/dual-pot";
 import {buildElectretMic} from "./parts/electret-mic";
 import {buildFemaleHeader} from "./parts/female-header";
 import {buildFilmCapacitor} from "./parts/film-capacitor";
+import {buildFootswitch} from "./parts/footswitch";
 import {buildFuseHolder} from "./parts/fuse-holder";
 import {buildIrReceiver} from "./parts/ir-receiver";
 import {buildJstXh} from "./parts/jst-xh";
@@ -29,11 +33,14 @@ import {buildPushButton} from "./parts/push-button";
 import {buildRcaJack} from "./parts/rca-jack";
 import {buildRelay} from "./parts/relay";
 import {buildRgbLed} from "./parts/rgb-led";
+import {buildRockerSwitch} from "./parts/rocker-switch";
 import {buildRotaryEncoder} from "./parts/rotary-encoder";
 import {buildScrewTerminal} from "./parts/screw-terminal";
+import {buildServo} from "./parts/servo";
 import {buildSevenSegment} from "./parts/seven-segment";
 import {buildSlideSwitch} from "./parts/slide-switch";
 import {buildSpeaker} from "./parts/speaker";
+import {buildStepper} from "./parts/stepper";
 import {buildThermistor} from "./parts/thermistor";
 import {buildStaggeredTo220} from "./parts/to220";
 import {buildToggleSwitch} from "./parts/toggle-switch";
@@ -92,6 +99,14 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "latching-switch": return buildLatchingSwitch(kit, definition);
     case "toggle-spdt":
     case "toggle-dpdt": return buildToggleSwitch(kit, definition);
+    case "footswitch-3pdt": return buildFootswitch(kit, definition);
+    case "rocker-switch": return buildRockerSwitch(kit, definition);
+    case "battery-9v": return buildBattery9v(kit, definition);
+    case "servo-sg90": return buildServo(kit, definition);
+    case "dc-motor-130": return buildDcMotor(kit, definition);
+    case "stepper-28byj48": return buildStepper(kit, definition);
+    case "binding-post-red": return buildBindingPost(kit, "#c62828");
+    case "binding-post-black": return buildBindingPost(kit, "#23262b");
     case "led-bargraph-10": return buildLedBargraph(kit, definition);
     case "seven-segment-4-cc":
     case "seven-segment-4-ca": return buildSevenSegment(kit, definition, 4);
@@ -102,7 +117,8 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "audio-jack-3-5mm": return buildAudioJack(kit, definition);
     case "jst-xh-2":
     case "jst-xh-3":
-    case "jst-xh-4": return buildJstXh(kit, definition);
+    case "jst-xh-4":
+    case "jst-xh-5": return buildJstXh(kit, definition);
     case "coin-cell-holder": return buildCoinCellHolder(kit, definition);
     case "battery-2xaa": return buildCellHolder(kit, definition, {diameter: 14.5, length: 50.5, wrap: "#2f7d4a", plusTowardRight: [false, true]});
     case "battery-18650": return buildCellHolder(kit, definition, {diameter: 18.6, length: 65, wrap: "#2563a6", plusTowardRight: [false]});

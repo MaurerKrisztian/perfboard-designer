@@ -1,4 +1,4 @@
-import {Group, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3} from "three";
+import {Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {PITCH, paintedTexture, SceneKit, textPlane} from "../scene-kit";
 import {buildCustomModule, MODULE_BOARD_TOP} from "./custom-module";
@@ -17,7 +17,12 @@ type Mark =
   | {kind: "text"; x: number; z: number; w: number; d: number; text: string; color?: string; on?: number}
   | {kind: "screen"; x: number; z: number; w: number; d: number; paint: Paint; on: number}
   // A cylinder lying along x, from x onward: a pot's shaft.
-  | {kind: "rod"; x: number; z: number; r: number; length: number; color: string; metal?: boolean; on: number};
+  | {kind: "rod"; x: number; z: number; r: number; length: number; color: string; metal?: boolean; on: number}
+  // A box `w` wide, `d` deep and `h` high whose sides toward ±x are rounded right off: a USB-C
+  // receptacle's shell and its opening.
+  | {kind: "pill"; x: number; z: number; w: number; d: number; h: number; color: string; metal?: boolean; on?: number}
+  // Half a sphere `r` across and `h` high, faceted as a PIR sensor's Fresnel lens is.
+  | {kind: "dome"; x: number; z: number; r: number; h: number; color: string; on?: number};
 
 const CHIP = "#1c1f23";
 const METAL = "#c7ced6";
@@ -189,6 +194,15 @@ const LOOKS: Record<string, Mark[]> = {
     ...Array.from({length: 6}, (_, i) => can((i - 2.5) * PITCH, -15.2, 0.6, 0.03, BRASS, true)), label(0, 6.6, 8, 1.9, "PRO MINI"),
   ],
   "micro-usb-breakout": [metal(0, -4.7, 6.9, 5.3, 2.7), box(0, -7.4, 5.2, 0.12, 1.3, "#20242a", 0.7), ...holes(1.3, [-6, 0.1], [6, 0.1]), label(0, 2, 6, 2.2, "USB")],
+  "pir-hc-sr501": [
+    ...holes(1, [-14, 0], [14, 0]), box(0, 0, 24.2, 24.2, 3, "#ecece5"),
+    {kind: "dome", x: 0, z: 0, r: 11.5, h: 11, color: "#f8f8f3", on: 3},
+  ],
+  "usb-c-power-breakout": [
+    {kind: "pill", x: 0, z: -2.49, w: 8.94, d: 7.32, h: 3.26, color: METAL, metal: true},
+    {kind: "pill", x: 0, z: -6.2, w: 7, d: 0.14, h: 2.1, color: "#20242a", on: 0.58},
+    ...smd([-3.63, 2.03], [3.63, 2.03]),
+  ],
   "pam8403-module": [
     chip(-0.8, -6.6, 7.9, 4.6, 1.6), label(-0.8, -6.6, 6.6, 1.6, "PAM8403", 1.6, "#c8d0d8"),
     ...electrolytic(-3.4, 1.4, 3, 5.4), ...smd([5.6, -10], [5.6, -7.6], [5.6, -4.4], [4.6, 1.2], [4.6, 3]),
@@ -228,6 +242,22 @@ export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComp
       const rod = cylinder(mark.r, mark.length, materialFor(mark.color, mark.metal), at(mark.x + mark.length / 2, on, mark.z));
       rod.rotation.z = Math.PI / 2;
       group.add(rod);
+    } else if (mark.kind === "dome") {
+      const material = kit.standard(`breakout-dome:${mark.color}`, {color: mark.color, roughness: 0.4, flatShading: true});
+      const dome = new Mesh(new SphereGeometry(mark.r, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), material);
+      dome.scale.y = mark.h / mark.r;
+      dome.position.copy(at(mark.x, on, mark.z));
+      dome.castShadow = true;
+      group.add(dome);
+    } else if (mark.kind === "pill") {
+      const material = materialFor(mark.color, mark.metal);
+      const radius = mark.h / 2, straight = Math.max(0, mark.w - mark.h);
+      group.add(kit.box(straight, mark.h, mark.d, material, at(mark.x, on + radius, mark.z)));
+      for (const side of [-1, 1]) {
+        const end = cylinder(radius, mark.d, material, at(mark.x + side * straight / 2, on + radius, mark.z));
+        end.rotation.x = Math.PI / 2;
+        group.add(end);
+      }
     } else {
       addTopLabel(group, mark.text, mark.w, mark.d, at(mark.x, on + 0.02, mark.z), mark.color ?? "#eef3f8");
     }

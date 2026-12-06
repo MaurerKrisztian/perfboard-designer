@@ -17,6 +17,8 @@ interface Shape {
   // +x, its first terminal (an anode, a +) at -length / 2.
   length: number;
   draw(painter: Painter, paint: SymbolPaint, tint?: string): void;
+  // A letter printed in its middle, kept upright however the part is turned: a motor's M.
+  letter?: string;
 }
 
 const stroke = (paint: SymbolPaint, width = SYMBOL_WIDTH) => ({paint: paint.line, width, cap: "round" as const});
@@ -123,6 +125,22 @@ const SHAPES: Record<TwoTerminalSymbol, Shape> = {
       drawPlus(painter, -17, 6, paint.line);
     },
   },
+  // Its two contacts, the lever swung up off the second: open.
+  switch: {
+    length: 28,
+    draw(painter, paint) {
+      painter.line([{x: -14, y: 0}, {x: 11, y: -12}], stroke(paint, 2.5));
+      for (const x of [-14, 14]) painter.circle(x, 0, 2.8, {fill: paint.fill, stroke: stroke(paint, 2)});
+    },
+  },
+  // A circle round its M.
+  motor: {
+    length: 30,
+    draw(painter, paint) {
+      painter.circle(0, 0, 15, {fill: paint.fill, stroke: stroke(paint, 2.5)});
+    },
+    letter: "M",
+  },
 };
 
 // A part without a symbol of its own: a plain box, its short name over it.
@@ -158,6 +176,11 @@ export function drawTwoTerminal(painter: Painter, symbol: TwoTerminalSymbol | un
       painter.group({translate: [length / 2, 0], scale}, () => shape.draw(painter, paint, options.tint));
     });
   });
+  if (shape.letter) {
+    painter.text(shape.letter, (a.x + b.x) / 2, (a.y + b.y) / 2, {
+      font: {...LABEL_FONT, size: 17 * scale}, color: paint.line, align: "center", baseline: "middle",
+    });
+  }
   if (!symbol && options.label) {
     painter.text(options.label, (a.x + b.x) / 2, (a.y + b.y) / 2, {
       font: LABEL_FONT, color: paint.line, align: "center", baseline: "middle", maxWidth: 36, halo: {color: paint.fill, width: 3},

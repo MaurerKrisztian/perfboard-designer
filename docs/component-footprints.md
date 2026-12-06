@@ -77,7 +77,7 @@ Parts named **formed** describe a planned lead arrangement after bending the pin
 | DHT22 / DHT11 Humidity Sensors | Four inline pins, 2.54 mm pitch | Aosong bare sensors: DHT22 (AM2302) 15.1 × 25 × 7.7 mm, DHT11 12 × 15.5 × 5.5 mm. Pins `VDD`, `DATA`, `NC`, `GND`. Breakout boards with three pins have a different layout. |
 | Electret Microphone | Two adjacent holes, 2.54 mm pitch | [Same Sky CMA-4544PF-W](https://www.sameskydevices.com/product/resource/cma-4544pf-w.pdf), 9.7 mm capsule with PC pins under it. `GND` is the pin connected to the case. |
 | Audio Jack (3.5 mm stereo) | Sleeve pin, with tip and ring two holes behind it and two holes to either side | [Same Sky SJ1-3523N](https://www.sameskydevices.com/product/resource/sj1-352xn.pdf), opening to the right. The real pins are 5.0 mm apart, formed to 5.08 mm. |
-| JST XH Connectors (2-, 3- and 4-pin) | One row, 2.54 mm pitch | [JST XH](https://www.jst-mfg.com/product/pdf/eng/eXH.pdf) top-entry headers (B2B-XH-A family). Their 2.5 mm pitch is formed to 2.54 mm; across four pins that is 0.12 mm in total. |
+| JST XH Connectors (2-, 3-, 4- and 5-pin) | One row, 2.54 mm pitch | [JST XH](https://www.jst-mfg.com/product/pdf/eng/eXH.pdf) top-entry headers (B2B-XH-A family). Their 2.5 mm pitch is formed to 2.54 mm; across five pins that is 0.16 mm in total. The 5-pin one takes a 28BYJ-48 stepper's plug. |
 | Coin Cell Holder (CR2032) | Two pins eight holes (20.32 mm) apart | Generic open holder with PC pins about 20 mm apart across the cell, such as the MPD BS-7. Pin positions vary between makers; check yours. |
 | Battery Holder (2 × AA) | Two pins five holes (12.7 mm) apart at one end | [Keystone 2462](https://www.keyelco.com/userAssets/file/M65p28.pdf), 59.5 × 32.9 mm. Both terminals are on the same end, so the 12.7 mm spacing fits the grid exactly. |
 | Battery Holder (18650) | Two pins 28 holes (71.12 mm) apart | [Keystone 1043](https://www.keyelco.com/userAssets/file/K75p29.pdf) through-hole holder, 77.1 × 20.7 mm. Its contacts are 71.6 mm apart, under 0.25 mm off a hole at each end. |
@@ -143,6 +143,7 @@ These stand on header pins, drawn top view. Their holes aren't covered: wires ca
 | MPU6050 (GY-521) | `VCC`, `GND`, `SCL`, `SDA`, `XDA`, `XCL`, `AD0`, `INT` | about 21 × 16 mm | |
 | BME280 (4-pin) | `VIN`, `GND`, `SCL`, `SDA` | about 11.5 × 15 mm | With its own 3.3 V regulator. |
 | BMP280 (6-pin) | `VCC`, `GND`, `SCL`, `SDA`, `CSB`, `SDO` | about 15 × 11.5 mm | 3.3 V only unless yours has a regulator. |
+| PIR Motion Sensor (HC-SR501) | `VCC`, `OUT`, `GND` | about 32 × 24 mm | Its parts and pins are on its underside, under the 23 mm Fresnel dome. Runs from 5 V up; its output goes to 3.3 V while it sees movement. Where its pins sit on the board is representative. |
 | ADS1115 | `VDD`, `GND`, `SCL`, `SDA`, `ADDR`, `ALRT`, `A0`–`A3` | about 28 × 18 mm | |
 | ESP-01 | Two rows of four: `GND`, `IO2`, `IO0`, `RX` and `TX`, `EN`, `RST`, `3V3` | 14.4 × 24.7 mm | [KiCad footprint](https://gitlab.com/kicad/libraries/kicad-footprints), [pinout](https://mischianti.org/esp-01-esp8266-high-resolution-pinout-and-specs/). 3.3 V only. |
 | nRF24L01 | Two rows of four, numbered row by row: `GND`, `VCC`, `CE`, `CSN`, `SCK`, `MOSI`, `MISO`, `IRQ` | 29 × 15.25 mm | [KiCad footprint](https://gitlab.com/kicad/libraries/kicad-footprints), [pinout](https://components101.com/wireless/nrf24l01-pinout-features-datasheet). `VCC` is 3.3 V; the signal pins take 5 V. |
@@ -201,3 +202,18 @@ The bigger amp chips run hot and need a heatsink on their tab, which isn't drawn
 
 There's no part for a TPA3116D2 board: it's a roughly 92 × 68 mm board wired to with its own terminals, not one that sits on a perfboard, and no maker's layout was found. A custom part can stand in for one.
 
+
+## Parts for the case
+
+These are made to go on a case and be wired to the board (Parts off the board, in the user guide). Their pins are where the wires are soldered or plugged on, so how they sit on the grid matters for the drawing, not for drilling.
+
+| Catalog part | Hole layout | Package reference and assumptions |
+| --- | --- | --- |
+| Footswitch (3PDT) | Three rows of three, two holes apart, numbered row by row; the middle row (`COM`) are the commons | A latching 3PDT stomp switch with solder lugs: a 17 × 19.6 mm body under an M12 bushing. Retailers give its lugs as 4.8 × 5.3 mm apart, close to the 5.08 mm grid. Each column is a pole: the middle row joins the top row in one position and the bottom row in the other. Wiring diagrams don't all number the lugs, or turn the switch, the same way: check yours with a meter. Representative, not a maker's drawing. |
+| Rocker Switch (KCD1) | Two pins, three holes apart | KCD1-101 style snap-in on/off rocker, a 21 × 15 mm bezel. Its two solder tabs sit along its length; their spacing varies by maker. The circuit view draws it as a switch. |
+| 9V Battery (PP3, with snap) | Two pins five holes apart, at the snap's lead ends: `+`, `−` | IEC 6LR61, 48.5 × 26.5 × 17.5 mm, lying flat with its snap on. Its studs, and so the snap's leads, are 12.7 mm apart; red is `+`. A power source, so the polarity checks know which side is which. |
+| Micro Servo (SG90, 9 g) | Three pins in a column, one hole apart: `GND`, `VCC`, `PWM` | The SG90 and its look-alikes: a 22.5 × 12 mm case with ears 32 mm across, about 4.8–6 V. The pins are the ends of its cable's brown, red and orange wires, in its plug's order: wire them to a 1 × 3 pin header on the board, where the plug pushes on. Sizes vary by a millimetre or so between makers. |
+| DC Motor (130 size) | Two pins four holes apart, at its solder tabs | The "130" hobby motor (Mabuchi FA-130 size), 3–6 V: a 20.1 mm can with flats 15.1 mm apart, 25.1 mm long, and a 2 mm shaft. Drawn lying on a flat. Its tabs aren't marked + and −: wired the other way round, it turns the other way. Tab spacing varies by maker. The circuit view draws it as a motor. |
+| Stepper Motor (28BYJ-48, 5 V) | Five pins in a row, one hole apart: `BLU`, `PNK`, `YEL`, `ORG`, `+5V` | The 28BYJ-48 geared unipolar stepper: a 28 mm can, mounting ears 35 mm apart and a 5 mm double-D shaft 8 mm off its middle, seen from the shaft's side. The pins are the ends of its cable's wires in its plug's order; red (`+5V`) is both coils' common. Its plug fits a 5-pin JST XH header, as on the usual ULN2003 driver board. |
+| Banana Jack (4 mm binding post, red and black) | One pin, its solder lug | A 5-way binding post, about 11 mm across its cap, that takes 4 mm banana plugs, bare wire or spade lugs. The red one's pin is labelled `+`, the black one's `−`. Representative. |
+| USB-C Power Breakout (5 V, 2-pin) | Two pins two holes apart: `VBUS`, `GND` | A USB-C receptacle board with 5.1 kΩ from CC1 and CC2 to ground, as [Pololu's usb07a](https://www.pololu.com/product/2585) has, which a USB-C charger needs to see before it gives 5 V. About 11 × 13 mm. Representative: these boards come in many layouts, and some bring out the data lines too. |
