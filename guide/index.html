@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-05",
+          "dateModified": "2026-12-06",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -678,6 +678,18 @@
               NE555 Timer, pin 8 · VCC. <strong>Short</strong> packs them into chips, "U1.8 VCC",
               "R1.1" or "D1.K", for a long list; hover a chip for the same words.</li>
             <li><strong>Click a net</strong> to highlight its holes and wires on the board; click it again to turn the highlight off.</li>
+            <li><strong>Problems</strong>, at the top, lists what's wrong with the board: errors in
+              red, such as two parts' pins in one hole, and warnings in amber, the likely mistakes.
+              Among them: supply rails joined into one net (VCC and GND, 5V and 3V3, a battery's +
+              and −); parts with two leads that are shorted out, both leads on one net or strip, so
+              the part does nothing (a wire ending a hole off, a solder bridge, a missing cut or a
+              part laid along a strip); two parts' leads squeezed into one hole; overlapping parts;
+              duplicate wires; a wire end or a pin in an empty or cut hole. Click one to light it up
+              on the board. Parts across a shorted supply, such as its capacitors, aren't listed on
+              their own: fix the short.</li>
+            <li><strong>Worth a look</strong>, folded below, lists what's often meant but worth a
+              second glance: a wire passing over a pin it doesn't join, a strip joining a chip's own
+              pins, wires crossing. These are fine if you meant them.</li>
             <li><strong>Looks backwards</strong> lists polarized parts that are the wrong way round
               between the supply rails: an LED or electrolytic capacitor with its anode or + on GND
               or its cathode or − on VCC, or a diode straight across the supply. Click one to select
@@ -794,7 +806,8 @@
             and regulators, connectors, switches and tall parts, and modules. Parts with the same value
             come together, so you work from one bag at a time. The wires come once every part is in: the
             wire links, then the copper side's solder bridges and wiring, soldered onto the parts' joints,
-            and last, a test with the chips out before they go into their sockets. A link goes in earlier
+            and last, a test with the chips out before they go into their sockets, and the parts on
+            female headers into theirs. A link goes in earlier
             only when it has to, and its line says so: one that shares a hole with a part's pin goes in
             with that part, as the two go through the hole together and are soldered as one joint (a hole
             already full of solder takes no second lead), and one that a part sits over, under a chip say,
@@ -805,6 +818,7 @@
           <ul>
             <li>The views follow the step: steps done on the copper side (cuts, solder paths, links under the board) show the <a href="#solder-side">solder side</a>, where the joints still to solder are blue rings and the ones done are solder. You can switch views yourself any time, and the <a href="#3d-view">3D board</a> shows the parts going in too.</li>
             <li>A chip's socket goes in with the sockets and headers, drawn empty, and the chip itself goes in after the test.</li>
+            <li>A part plugged into female headers goes in the same way: the headers with the sockets, and the part after the test. To plug a module, a dev board or a display in, place the female headers, then the part over them with every pin in a socket; the <a href="#3d-view">3D board</a> stands it on top of them.</li>
             <li><strong>What's next</strong> shows the parts of the steps to come, faintly. <strong>Start again</strong> takes every tick off.</li>
             <li>Your ticks are kept in this browser with the project, so you can close it and carry on later. If you change a part after ticking it, it comes back to do again.</li>
             <li><strong>Print the steps</strong> makes a PDF of the build steps, each with a picture and a box to tick, to take to the bench. The <a href="#export-pdf">project PDF</a> can include them too.</li>
@@ -900,6 +914,7 @@
           <h3>Check it in 3D</h3>
           <ul>
             <li>Click a net in the <strong>Nets</strong> panel to light it up: its wires glow and every hole on it is ringed, under parts and the board too. The readout along the bottom names the pin and net under the pointer.</li>
+            <li>A part with every pin in a female header's socket, as a module, a dev board or a display often is, is plugged into it: it stands on top of the header, as it will on the board, and the <a href="#build-mode">build steps</a> plug it in after the test.</li>
             <li><strong>Labels</strong> shows each part's name and value over it; the <strong>Ratsnest</strong> switch in Required connections (or <kbd>L</kbd>) draws each required connection that isn't wired yet as a dashed arc over the board. Row letters and column numbers run round the board's edge, as on the flat board.</li>
           </ul>
           <h3>Pictures and models</h3>
