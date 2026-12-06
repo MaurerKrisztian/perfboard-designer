@@ -4268,7 +4268,7 @@ svg.tool-icon {
   gap: 0.45rem;
 }
 
-/* A tag on a button's corner for a new feature people should spot (the 3D board's "Beta"):
+/* A tag on a button's corner for a new feature people should spot ("New"):
    silkscreen white, ringed in the panel's colour so it reads as cut out of what's behind it. */
 button.has-badge {
   position: relative;

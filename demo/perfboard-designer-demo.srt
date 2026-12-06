@@ -1,0 +1,231 @@
+1
+00:00:01,210 --> 00:00:02,920
+This is Perfboard Designer.
+
+2
+00:00:03,020 --> 00:00:06,341
+Plan your perfboard and stripboard circuits right in your browser,
+
+3
+00:00:06,351 --> 00:00:08,570
+before you ever pick up a soldering iron.
+
+4
+00:00:08,770 --> 00:00:12,160
+It's free, it's open source, and there's nothing to install.
+
+5
+00:00:17,174 --> 00:00:21,444
+Every build starts with an empty board, sized to match the one on your bench.
+
+6
+00:00:21,646 --> 00:00:25,915
+Search the parts library for what you need. Here's a 555 timer:
+
+7
+00:00:25,925 --> 00:00:28,316
+one click, and it's on the board.
+
+8
+00:00:28,884 --> 00:00:34,994
+For a resistor, click where each lead goes. Type its value, and the colour bands follow.
+
+9
+00:00:42,407 --> 00:00:46,837
+Wires are just clicks too: from pin to pin, bending at any empty hole along the way.
+
+10
+00:00:48,523 --> 00:00:52,128
+And a solder path joins every hole it covers,
+
+11
+00:00:52,138 --> 00:00:56,063
+just like a trail of solder on the copper side.
+
+12
+00:00:56,673 --> 00:00:59,903
+Here's the rest of the build, in fast forward.
+
+13
+00:01:17,700 --> 00:01:19,880
+And that's the whole LED blinker.
+
+14
+00:01:20,085 --> 00:01:23,101
+Every connection is listed live in the Nets panel.
+
+15
+00:01:23,111 --> 00:01:25,865
+Click a net, and it lights up on the board.
+
+16
+00:01:27,585 --> 00:01:30,982
+Circuit view redraws the board like a schematic:
+
+17
+00:01:30,992 --> 00:01:34,975
+every net in its own colour, every part as its symbol.
+
+18
+00:01:35,176 --> 00:01:40,806
+Solder side flips it over, mirrored, exactly the way you'll hold it under the iron.
+
+19
+00:01:42,217 --> 00:01:45,380
+It also catches mistakes before your iron does.
+
+20
+00:01:45,390 --> 00:01:48,959
+Put an LED in backwards, and it's flagged right away.
+
+21
+00:01:48,969 --> 00:01:50,807
+One click turns it round.
+
+22
+00:01:51,009 --> 00:01:52,585
+Save the connections you need,
+
+23
+00:01:52,595 --> 00:01:55,919
+and a dashed ratsnest line shows any that are still missing.
+
+24
+00:01:59,073 --> 00:02:02,623
+With one click, the same board is in 3D.
+
+25
+00:02:02,825 --> 00:02:06,192
+Turn it round, zoom in, and pick parts right on the model,
+
+26
+00:02:06,202 --> 00:02:08,215
+with their pins named as you go.
+
+27
+00:02:08,416 --> 00:02:13,556
+And it isn't just a viewer: you can keep editing the board right here.
+
+28
+00:02:16,838 --> 00:02:20,665
+Place a part, drag it where you want it, and wire it up,
+
+29
+00:02:20,675 --> 00:02:23,428
+with the same tools as the flat board.
+
+30
+00:02:23,829 --> 00:02:25,989
+Flip it over to check every solder joint,
+
+31
+00:02:25,999 --> 00:02:29,059
+or download the board as a 3D model for Blender or CAD.
+
+32
+00:02:30,154 --> 00:02:34,504
+When it's time to solder, Build mode walks you through it, step by step.
+
+33
+00:02:34,705 --> 00:02:39,670
+Lowest parts first, so the board sits flat while you work.
+
+34
+00:02:39,680 --> 00:02:42,575
+Tick each one off as it goes in.
+
+35
+00:02:44,174 --> 00:02:45,122
+Prefer stripboard?
+
+36
+00:02:45,132 --> 00:02:49,804
+Switch the board type with one click, and cut the strips exactly where you need them.
+
+37
+00:02:50,918 --> 00:02:56,768
+And in 3D, turn it over to see the copper strips, and every cut.
+
+38
+00:02:58,609 --> 00:02:59,679
+It scales up, too:
+
+39
+00:02:59,689 --> 00:03:04,159
+sensors, displays, relays and microcontroller boards, all on one layout.
+
+40
+00:03:05,090 --> 00:03:08,900
+Knobs, jacks, switches and speakers can sit off the board,
+
+41
+00:03:08,910 --> 00:03:12,880
+on the case, wired in with real plugs and screw terminals.
+
+42
+00:03:15,108 --> 00:03:20,100
+The library has hundreds of parts, but sometimes you need one it doesn't have.
+
+43
+00:03:20,110 --> 00:03:22,248
+Making your own takes a moment.
+
+44
+00:03:22,448 --> 00:03:27,028
+Give it a name and a size, click where its pins go, and name them if you like.
+
+45
+00:03:29,723 --> 00:03:34,233
+Save it, and it's in your parts list, ready to place on any board.
+
+46
+00:03:34,434 --> 00:03:39,245
+Any part on the board can have its own pin names, too.
+
+47
+00:03:39,255 --> 00:03:43,334
+A plain header becomes 5V, GND, SDA and SCL.
+
+48
+00:03:43,535 --> 00:03:48,435
+And those names follow the pins everywhere: on the board, and in the nets.
+
+49
+00:03:49,475 --> 00:03:52,065
+Your projects save themselves as you work.
+
+50
+00:03:53,820 --> 00:03:58,570
+You can print a complete project PDF, or export the parts list, ready for ordering.
+
+51
+00:04:02,224 --> 00:04:05,044
+And any board can be shared with a single link.
+
+52
+00:04:05,245 --> 00:04:08,035
+Whoever opens it gets a clean page to read:
+
+53
+00:04:08,045 --> 00:04:11,515
+the board, its description, the parts and the nets.
+
+54
+00:04:11,841 --> 00:04:16,373
+You can even ask an AI assistant, like Claude or ChatGPT,
+
+55
+00:04:16,383 --> 00:04:22,031
+to design a board for you, through the Perfboard Designer MCP server.
+
+56
+00:04:23,981 --> 00:04:25,727
+Perfboard Designer.
+
+57
+00:04:25,737 --> 00:04:32,841
+Free, open source, and ready in your browser right now, at perfboarddesigner.
+
+58
+00:04:32,851 --> 00:04:33,371
+com.

@@ -1,0 +1,516 @@
+#!/usr/bin/env node
+// Makes the demo video (README.md): the narration with the local text-to-speech, each scene filmed in
+// the editor, music under it, all cut together into perfboard-designer-demo.mp4 with subtitles and
+// chapters.
+//
+//   node demo/make.cjs all                 everything (voice lines already made are kept)
+//   node demo/make.cjs voice [id...]       the narration lines missing, or these ones again
+//   node demo/make.cjs record [scene...]   film every scene, or these ("03" or "03-check")
+//   node demo/make.cjs cut                 the music and the final video, from what's filmed
+//   node demo/make.cjs web                 the site's copy of it (assets/video/), and the pages showing it
+//
+// Options: --browser <chromium>  --url <editor url, else a dev server of its own>
+//          --gl gpu|swiftshader (gpu)  --no-music
+const { execFileSync, spawnSync } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const { readWav, writeWav, trimSilence, levelSpeech } = require("./lib/wav.cjs");
+const { videoTime } = require("./lib/narrator.cjs");
+
+const DEMO = __dirname;
+const REPO = path.resolve(DEMO, "..");
+const BUILD = path.join(DEMO, "build");
+const VO = path.join(BUILD, "vo");
+const CLIPS = path.join(BUILD, "clips");
+const SCENES = path.join(DEMO, "scenes");
+const OUT = path.join(DEMO, "perfboard-designer-demo");
+
+// The cut: a crossfade between scenes, a fade in from black and out to it.
+const CROSSFADE = 0.5;
+const FADE_IN = 0.8;
+const FADE_OUT = 1.6;
+const FPS = 30;
+
+function parseArgs() {
+  const [cmd = "all", ...rest] = process.argv.slice(2);
+  const opts = {};
+  const names = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--no-music") opts.noMusic = true;
+    else if (rest[i].startsWith("--")) opts[rest[i].slice(2)] = rest[++i];
+    else names.push(rest[i]);
+  }
+  return { cmd, opts, names };
+}
+
+const run = (cmd, args, env) => {
+  const result = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, ...env } });
+  if (result.status !== 0) throw new Error(`${cmd} ${args.slice(0, 3).join(" ")}… failed (${result.status})`);
+};
+const probeDuration = (file) =>
+  Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim());
+// A file's integrated loudness (LUFS), as ffmpeg's loudnorm measures it.
+function loudness(file) {
+  const result = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "loudnorm=print_format=json", "-f", "null", "-"]);
+  const json = result.stderr.toString().match(/\{[^{}]*"input_i"[^{}]*\}/);
+  if (!json) throw new Error(`Couldn't measure the loudness of ${file}`);
+  return Number(JSON.parse(json[0]).input_i);
+}
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// ---- Voice -------------------------------------------------------------------------------------
+
+function narration() {
+  return JSON.parse(fs.readFileSync(path.join(DEMO, "narration.json"), "utf8"));
+}
+
+// Makes the lines asked for (or those not made yet) with `tts batch`, trims the quiet off both ends of
+// every line, and writes each one's length to build/vo/durations.json for the scenes to pace by.
+function voice(ids) {
+  const script = narration();
+  const known = new Set(script.lines.map((l) => l.id));
+  for (const id of ids) if (!known.has(id)) throw new Error(`No line "${id}" in narration.json`);
+  const todo = script.lines.filter((l) => (ids.length ? ids.includes(l.id) : !fs.existsSync(path.join(VO, `${l.id}.wav`))));
+  fs.mkdirSync(VO, { recursive: true });
+  if (todo.length) {
+    const batch = path.join(BUILD, "tts-batch.json");
+    fs.writeFileSync(batch, JSON.stringify({ defaults: script.defaults, lines: todo }, null, 2));
+    console.log(`Voicing ${todo.length} line(s): ${todo.map((l) => l.id).join(", ")}`);
+    const result = spawnSync("tts", ["batch", batch, "--out-dir", VO], {
+      stdio: ["ignore", "inherit", "pipe"],
+      env: { ...process.env, TMPDIR: tmpDir() },
+    });
+    const errors = result.stderr.toString().split("\n").filter((l) => l.includes("FAILED"));
+    if (result.status !== 0 || errors.length) throw new Error(`tts failed:\n${errors.join("\n") || result.stderr.toString().slice(-2000)}`);
+  }
+  const durations = {};
+  fs.mkdirSync(path.join(VO, "trimmed"), { recursive: true });
+  for (const { id, text } of script.lines) {
+    const file = path.join(VO, `${id}.wav`);
+    if (!fs.existsSync(file)) throw new Error(`Missing ${file}`);
+    const wav = trimSilence(readWav(file));
+    writeWav(path.join(VO, "trimmed", `${id}.wav`), wav);
+    durations[id] = Number((wav.samples.length / wav.rate).toFixed(3));
+    // A take that's far too long or short for its words has likely gone wrong (a stutter, a cut-off).
+    const perWord = durations[id] / text.split(/\s+/).length;
+    if (perWord > 0.62 || perWord < 0.22) console.warn(`Check ${id}: ${durations[id]} s for its ${text.split(/\s+/).length} words`);
+  }
+  fs.writeFileSync(path.join(VO, "durations.json"), JSON.stringify(durations, null, 2) + "\n");
+  const total = Object.values(durations).reduce((a, b) => a + b, 0);
+  console.log(`${script.lines.length} lines, ${total.toFixed(1)} s of narration`);
+}
+
+// ---- Record ------------------------------------------------------------------------------------
+
+const sceneFiles = () =>
+  fs
+    .readdirSync(SCENES)
+    .filter((f) => /^\d\d-.*\.cjs$/.test(f))
+    .sort();
+
+function tmpDir() {
+  const dir = path.join(BUILD, "tmp");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function record(names, opts) {
+  const files = sceneFiles().filter((f) => !names.length || names.some((n) => f.startsWith(n)));
+  if (!files.length) throw new Error(`No scene matches ${names.join(" ")}`);
+  if (!fs.existsSync(path.join(VO, "durations.json"))) voice([]);
+  fs.mkdirSync(CLIPS, { recursive: true });
+  const gl = opts.gl ?? "gpu";
+  // Not TMPDIR, whose path Chromium's own socket must fit in: only the raw videos go to the build folder.
+  const env = { DEMO_VIDEO_TMP: tmpDir() };
+  // On Linux, an NVIDIA card's GL (README.md in tools/demo-video).
+  if (gl === "gpu" && process.platform === "linux" && spawnSync("nvidia-smi", ["-L"]).status === 0)
+    Object.assign(env, { __NV_PRIME_RENDER_OFFLOAD: "1", __GLX_VENDOR_LIBRARY_NAME: "nvidia" });
+  run(
+    process.execPath,
+    [
+      path.join(REPO, "tools/demo-video/record.cjs"),
+      ...files.map((f) => path.join(SCENES, f)),
+      ...["--out-dir", CLIPS, "--gl", gl],
+      ...(opts.browser ? ["--browser", opts.browser] : []),
+      ...(opts.url ? ["--url", opts.url] : []),
+    ],
+    env
+  );
+}
+
+// ---- Cut ---------------------------------------------------------------------------------------
+
+// A scene's clip with its sped-up stretches (its timeline's `speeds`) played faster: build/clips/
+// <scene>.timed.mp4, made again when the clip or its timeline is newer.
+function timedClip(name, clip, speeds) {
+  if (speeds.every((s) => s.speed === 1)) return clip;
+  const out = path.join(CLIPS, `${name}.timed.mp4`);
+  const timeline = path.join(BUILD, "timeline", `${name}.json`);
+  const newer = (a, b) => fs.statSync(a).mtimeMs > fs.statSync(b).mtimeMs;
+  if (fs.existsSync(out) && newer(out, clip) && newer(out, timeline)) return out;
+  const parts = speeds.map(({ at, speed }, i) => {
+    const end = i + 1 < speeds.length ? `:end=${(speeds[i + 1].at / 1000).toFixed(3)}` : "";
+    return `[0:v]trim=start=${(at / 1000).toFixed(3)}${end},setpts=(PTS-STARTPTS)/${speed}[p${i}]`;
+  });
+  const joined = speeds.map((_, i) => `[p${i}]`).join("");
+  execFileSync("ffmpeg", [
+    ...["-loglevel", "error", "-y", "-i", clip],
+    ...["-filter_complex", `${parts.join(";")};${joined}concat=n=${speeds.length}:v=1:a=0,fps=${FPS}[v]`],
+    ...["-map", "[v]", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", out],
+  ]);
+  return out;
+}
+
+// The scenes as filmed: each clip, its length, where it starts in the video, its lines and chapters
+// (times in seconds of the video).
+function filmedScenes() {
+  let at = 0;
+  return sceneFiles().map((file) => {
+    const name = path.basename(file, ".cjs");
+    const raw = path.join(CLIPS, `${name}.mp4`);
+    const timeline = path.join(BUILD, "timeline", `${name}.json`);
+    if (!fs.existsSync(raw) || !fs.existsSync(timeline)) throw new Error(`${name} isn't filmed yet: make.cjs record ${name.slice(0, 2)}`);
+    const { speeds, lines, chapters } = JSON.parse(fs.readFileSync(timeline, "utf8"));
+    const clip = timedClip(name, raw, speeds);
+    const duration = probeDuration(clip);
+    const start = at;
+    at += duration - CROSSFADE;
+    const toVideo = (t) => videoTime(speeds, t) / 1000;
+    return {
+      name,
+      clip,
+      duration,
+      start,
+      lines: lines.map((l) => ({ id: l.id, at: toVideo(l.at) })),
+      // A chapter at a scene's very start begins as the scene comes in, halfway through the crossfade.
+      chapters: chapters.map((c) => ({ title: c.title, at: start + Math.max(toVideo(c.at), start ? CROSSFADE / 2 : 0) })),
+    };
+  });
+}
+
+// Every line of narration placed in the video: its start and end in seconds, its text.
+function placedLines(scenes, durations) {
+  // What's shown is a line's `subtitle` where it's written differently from how it's said ("555" for
+  // "five-five-five").
+  const text = Object.fromEntries(narration().lines.map((l) => [l.id, l.subtitle ?? l.text]));
+  return scenes.flatMap((s) =>
+    s.lines.map(({ id, at }) => ({ id, start: s.start + at, end: s.start + at + durations[id], text: text[id] }))
+  );
+}
+
+// The narration as one track: each trimmed line where it goes.
+function narrationTrack(lines, total, file) {
+  const first = readWav(path.join(VO, "trimmed", `${lines[0].id}.wav`));
+  const rate = first.rate;
+  const samples = new Float32Array(Math.ceil(total * rate));
+  for (const line of lines) {
+    const wav = readWav(path.join(VO, "trimmed", `${line.id}.wav`));
+    if (wav.rate !== rate) throw new Error(`${line.id} is at ${wav.rate} Hz, the others at ${rate}`);
+    const at = Math.round(line.start * rate);
+    samples.set(levelSpeech(wav.samples, rate).subarray(0, Math.max(0, samples.length - at)), at);
+  }
+  writeWav(file, { rate, channels: 1, samples });
+}
+
+const srtTime = (s) => {
+  const ms = Math.max(0, Math.round(s * 1000));
+  const p = (n, w = 2) => String(n).padStart(w, "0");
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+};
+
+// Subtitles: a cue per line, a long line split at its sentences (or commas) into cues of its own, each
+// shown for its share of the line's time.
+function subtitles(lines) {
+  const cues = [];
+  for (const { start, end, text } of lines) {
+    const parts = text.length <= 90 ? [text] : splitText(text);
+    const chars = parts.reduce((n, p) => n + p.length, 0);
+    let t = start;
+    for (const part of parts) {
+      const d = ((end - start) * part.length) / chars;
+      cues.push({ start: t, end: t + d, text: part });
+      t += d;
+    }
+  }
+  // Each held a moment past its words, but never into the next one.
+  const end = (c, i) => Math.min(c.end + 0.15, i + 1 < cues.length ? cues[i + 1].start - 0.01 : Infinity);
+  return cues.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(end(c, i))}\n${c.text}\n`).join("\n");
+}
+
+function splitText(text) {
+  const sentences = text.match(/[^.!?:]+[.!?:]+["']?\s*|[^.!?:]+$/g).map((s) => s.trim());
+  const out = [];
+  for (const s of sentences) {
+    const last = out[out.length - 1];
+    if (last && last.length + s.length < 70) out[out.length - 1] = `${last} ${s}`;
+    else out.push(s);
+  }
+  return out.flatMap((s) => {
+    if (s.length <= 90) return [s];
+    const mid = s.length / 2;
+    const commas = [...s.matchAll(/, /g)].map((m) => m.index);
+    if (!commas.length) return [s];
+    const at = commas.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a));
+    return [s.slice(0, at + 1), s.slice(at + 2)];
+  });
+}
+
+// The video as the filmed scenes make it: where each scene starts, every line of narration placed, the
+// chapters (the first at 0), its length in seconds.
+function videoPlan() {
+  const scenes = filmedScenes();
+  const durations = JSON.parse(fs.readFileSync(path.join(VO, "durations.json"), "utf8"));
+  const last = scenes[scenes.length - 1];
+  const total = last.start + last.duration;
+  const lines = placedLines(scenes, durations);
+  const chapters = scenes.flatMap((s) => s.chapters);
+  if (!chapters.length || chapters[0].at > 0) chapters.unshift({ title: "Intro", at: 0 });
+  chapters[0].at = 0;
+  return { scenes, total, lines, chapters };
+}
+
+function cut(opts) {
+  const { scenes, total, lines, chapters } = videoPlan();
+  for (const line of lines)
+    if (line.end > total) throw new Error(`${line.id} runs past the end of the video`);
+
+  const narrationWav = path.join(BUILD, "narration.wav");
+  narrationTrack(lines, total, narrationWav);
+  fs.writeFileSync(`${OUT}.srt`, subtitles(lines));
+
+  // Chapters: in the file (ffmetadata) and as a list for a video page's description.
+  const chapterList = chapters.map((c) => `${mmss(c.at)} ${c.title}`).join("\n") + "\n";
+  fs.writeFileSync(`${OUT}.chapters.txt`, chapterList);
+  const meta = path.join(BUILD, "chapters.ffmeta");
+  fs.writeFileSync(
+    meta,
+    ";FFMETADATA1\ntitle=Perfboard Designer demo\n" +
+      chapters
+        .map((c, i) => {
+          const end = i + 1 < chapters.length ? chapters[i + 1].at : total;
+          return `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${Math.round(c.at * 1000)}\nEND=${Math.round(end * 1000)}\ntitle=${c.title}\n`;
+        })
+        .join("")
+  );
+
+  // The music, ducked under each line and swelling into each chapter.
+  const musicWav = path.join(BUILD, "music.wav");
+  if (!opts.noMusic) {
+    fs.writeFileSync(
+      path.join(BUILD, "music-cues.json"),
+      JSON.stringify({ seconds: total, speech: lines.map((l) => [l.start, l.end]), chapters: chapters.slice(1) }, null, 2)
+    );
+    run(process.execPath, [path.join(DEMO, "music.cjs"), path.join(BUILD, "music-cues.json"), musicWav]);
+  }
+
+  // The video: the clips crossfaded one into the next, in from black and out to it.
+  const inputs = scenes.flatMap((s) => ["-i", s.clip]);
+  const n = scenes.length;
+  const v = [];
+  scenes.forEach((_, i) => v.push(`[${i}:v]fps=${FPS},format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v${i}]`));
+  let prev = "v0";
+  for (let i = 1; i < n; i++) {
+    const out = i === n - 1 ? "vx" : `x${i}`;
+    v.push(`[${prev}][v${i}]xfade=transition=fade:duration=${CROSSFADE}:offset=${scenes[i].start.toFixed(3)}[${out}]`);
+    prev = out;
+  }
+  if (n === 1) v.push("[v0]null[vx]");
+  v.push(`[vx]fade=t=in:st=0:d=${FADE_IN},fade=t=out:st=${(total - FADE_OUT).toFixed(3)}:d=${FADE_OUT}[video]`);
+
+  // The sound: the narration gently compressed, then brought to -16 LUFS with one gain for all of it
+  // (each line is leveled already), the music under it, both in stereo, limited.
+  const voiceWav = path.join(BUILD, "narration-voice.wav");
+  execFileSync("ffmpeg", [
+    ...["-loglevel", "error", "-y", "-i", narrationWav],
+    ...["-af", "aresample=48000,acompressor=threshold=-24dB:ratio=3:attack=6:release=160:knee=6", "-c:a", "pcm_f32le", voiceWav],
+  ]);
+  const voiceGain = (-16 - loudness(voiceWav)).toFixed(2);
+  const stereo = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
+  const a = [
+    `[${n}:a]volume=${voiceGain}dB,${stereo}[voice]`,
+    ...(opts.noMusic
+      ? [`[voice]apad=whole_dur=${total.toFixed(3)}[mix]`]
+      : [`[${n + 1}:a]aresample=48000,${stereo}[bed]`, `[voice][bed]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[mix]`]),
+    `[mix]alimiter=limit=0.89:level=false,afade=t=out:st=${(total - FADE_OUT).toFixed(3)}:d=${FADE_OUT},atrim=0:${total.toFixed(3)}[audio]`,
+  ];
+  const subsIndex = n + (opts.noMusic ? 1 : 2);
+  const metaIndex = subsIndex + 1;
+  execFileSync(
+    "ffmpeg",
+    [
+      ...["-loglevel", "error", "-stats", "-y"],
+      ...inputs,
+      ...["-i", voiceWav],
+      ...(opts.noMusic ? [] : ["-i", musicWav]),
+      ...["-i", `${OUT}.srt`, "-i", meta],
+      ...["-filter_complex", [...v, ...a].join(";")],
+      ...["-map", "[video]", "-map", "[audio]", "-map", `${subsIndex}:s`, "-map_metadata", String(metaIndex), "-map_chapters", String(metaIndex)],
+      ...["-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-r", String(FPS)],
+      ...["-c:a", "aac", "-b:a", "192k", "-c:s", "mov_text", "-metadata:s:s:0", "language=eng"],
+      ...["-movflags", "+faststart", `${OUT}.mp4`],
+    ],
+    { stdio: "inherit" }
+  );
+  console.log(`\nWrote ${path.relative(REPO, OUT)}.mp4 (${mmss(total)}), its .srt and .chapters.txt`);
+  console.log(chapterList);
+}
+
+// ---- Web copy ----------------------------------------------------------------------------------
+
+const SITE = "https://perfboarddesigner.com";
+const WATCH_PAGE = path.join(REPO, "watch", "index.html");
+const LANDING_PAGE = path.join(REPO, "index.html");
+const SITEMAP = path.join(REPO, "assets", "sitemap.xml");
+
+// The copy the site plays, in assets/video/ (the site's video/): lighter (the same 1080p, compressed
+// harder: about half the size, the same to look at), its poster a frame of the opening title with its
+// tags showing (WebP for the pages, JPEG for link previews and the sitemap), its captions as WebVTT.
+// Then the pages that show it are brought up to date with it: the watch page's chapters, transcript and
+// structured data, its length and size on the watch page and the landing page, its length in the sitemap.
+function web() {
+  if (!fs.existsSync(`${OUT}.mp4`)) throw new Error("No video yet: make.cjs cut");
+  const dir = path.join(REPO, "assets", "video");
+  fs.mkdirSync(dir, { recursive: true });
+  const base = path.join(dir, "perfboard-designer-demo");
+  const current = fs.existsSync(`${base}.mp4`) && fs.statSync(`${base}.mp4`).mtimeMs > fs.statSync(`${OUT}.mp4`).mtimeMs;
+  if (!current)
+    execFileSync("ffmpeg", [
+      ...["-loglevel", "error", "-y", "-i", `${OUT}.mp4`, "-map", "0:v", "-map", "0:a"],
+      ...["-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p"],
+      ...["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", `${base}.mp4`],
+    ]);
+  const srt = fs.readFileSync(`${OUT}.srt`, "utf8");
+  fs.writeFileSync(`${base}.vtt`, "WEBVTT\n\n" + srt.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, "$1.$2"));
+  const intro = path.join(BUILD, "timeline", "00-intro.json");
+  const tags = fs.existsSync(intro) && JSON.parse(fs.readFileSync(intro, "utf8")).lines.find((l) => l.id === "intro_3");
+  const at = tags ? tags.at / 1000 + 1.6 : 10;
+  for (const [ext, codec] of [["webp", ["-c:v", "libwebp", "-quality", "80"]], ["jpg", ["-q:v", "3"]]])
+    execFileSync("ffmpeg", [
+      ...["-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", `${OUT}.mp4`, "-frames:v", "1"],
+      ...["-vf", "scale=1280:-2", ...codec, `${base}.${ext}`],
+    ]);
+  const size = `${Math.round(fs.statSync(`${base}.mp4`).size / 1e6)} MB`;
+  pages(videoPlan(), size);
+  console.log(`Wrote ${path.relative(REPO, base)}.mp4 (${size}), its posters and captions, and brought the watch page, landing page and sitemap up to date`);
+}
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// A bit of a page as text: its tags gone, its spacing collapsed, its entities read.
+const textOf = (html) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/&(amp|lt|gt|quot|#39|#x27);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"' })[e] ?? "'");
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+// Puts `content` between a page's <!-- demo:name --> and <!-- /demo:name --> markers. Lines given as an
+// array go on lines of their own, indented as the opening marker is.
+function writeBetween(file, name, content) {
+  const text = fs.readFileSync(file, "utf8");
+  const re = new RegExp(`([ \\t]*)(<!-- demo:${name}\\b[^>]*-->)[\\s\\S]*?(<!-- /demo:${name} -->)`);
+  const match = text.match(re);
+  if (!match) throw new Error(`${path.relative(REPO, file)} has no <!-- demo:${name} --> markers`);
+  const [, indent, open, close] = match;
+  const body = Array.isArray(content) ? `\n${content.map((l) => (l ? indent + l : l)).join("\n")}\n${indent}` : content;
+  fs.writeFileSync(file, text.replace(re, () => `${indent}${open}${body}${close}`));
+}
+
+function pages({ total, lines, chapters }, size) {
+  const seconds = (t) => Math.floor(t);
+  // Its length in whole seconds, as a player shows it (4:38 for 278.6 s), the same on every page.
+  const length = seconds(total);
+  const ends = chapters.map((_, i) => (i + 1 < chapters.length ? chapters[i + 1].at : total));
+  const before = fs.readFileSync(WATCH_PAGE, "utf8");
+  const said = (i) => lines.filter((l) => l.start >= chapters[i].at - 0.5 && l.start < ends[i] - 0.5).map((l) => l.text).join(" ");
+
+  // The chapters, each a link that plays the video from there (src/watch/watch.ts, or ?t= in the address).
+  writeBetween(WATCH_PAGE, "chapters", [
+    `<ol class="watch-chapters">`,
+    ...chapters.map((c) => `  <li><a href="?t=${seconds(c.at)}" data-seek><span class="chapter-time">${mmss(c.at)}</span> ${esc(c.title)}</a></li>`),
+    `</ol>`,
+  ]);
+  // What's said, chapter by chapter (the subtitles' wording: "555" where the voice says "five-five-five").
+  writeBetween(WATCH_PAGE, "transcript", [
+    `<div class="watch-transcript">`,
+    ...chapters.flatMap((c, i) => {
+      const text = said(i);
+      return text ? [`  <h3 id="${slug(c.title)}"><a href="?t=${seconds(c.at)}" data-seek>${mmss(c.at)}</a> ${esc(c.title)}</h3>`, `  <p>${esc(text)}</p>`] : [];
+    }),
+    `</div>`,
+  ]);
+
+  // Structured data: the video, its transcript and its chapters as clips, each with a link that starts it
+  // there. Its name is the page's heading and its description the page's lead, as written there by hand;
+  // it keeps the date it was first published.
+  const page = fs.readFileSync(WATCH_PAGE, "utf8");
+  const name = textOf(page.match(/<h1>([\s\S]*?)<\/h1>/)[1]);
+  const description = textOf(page.match(/<p class="lead">([\s\S]*?)<\/p>/)[1]);
+  const uploadDate = page.match(/"uploadDate": "([^"]+)"/)?.[1] ?? new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
+  const video = {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name,
+    description,
+    thumbnailUrl: [`${SITE}/video/perfboard-designer-demo.jpg`, `${SITE}/video/perfboard-designer-demo.webp`],
+    contentUrl: `${SITE}/video/perfboard-designer-demo.mp4`,
+    uploadDate,
+    duration: `PT${Math.floor(length / 60)}M${length % 60}S`,
+    inLanguage: "en",
+    author: { "@type": "Person", name: "Krisztian Maurer", url: "https://github.com/MaurerKrisztian" },
+    transcript: lines.map((l) => l.text).join(" "),
+    hasPart: chapters.map((c, i) => ({
+      "@type": "Clip",
+      name: c.title,
+      startOffset: seconds(c.at),
+      endOffset: seconds(ends[i]),
+      url: `${SITE}/watch/?t=${seconds(c.at)}`,
+    })),
+  };
+  const json = JSON.stringify(video, null, 2).replace(/<\//g, "<\\/");
+  writeBetween(WATCH_PAGE, "jsonld", [`<script type="application/ld+json">`, ...json.split("\n"), `</script>`]);
+
+  for (const file of [WATCH_PAGE, LANDING_PAGE]) {
+    writeBetween(file, "length", mmss(length));
+    writeBetween(file, "size", size);
+  }
+
+  // The sitemap's entry for the watch page: the video's title, description and length as the page has
+  // them, and the page's date, today's if this changed it.
+  const sitemap = fs.readFileSync(SITEMAP, "utf8");
+  const entry = sitemap.match(/<url>\s*<loc>[^<]*\/watch\/<\/loc>[\s\S]*?<\/url>/)?.[0];
+  if (!entry) throw new Error("The sitemap has no entry for the watch page");
+  const set = (xml, tag, value) => {
+    const re = new RegExp(`<${tag}>[^<]*</${tag}>`);
+    if (!re.test(xml)) throw new Error(`The sitemap's entry for the watch page has no <${tag}>`);
+    return xml.replace(re, () => `<${tag}>${value}</${tag}>`);
+  };
+  let updated = set(entry, "video:title", esc(name));
+  updated = set(updated, "video:description", esc(description));
+  updated = set(updated, "video:duration", String(length));
+  if (fs.readFileSync(WATCH_PAGE, "utf8") !== before) updated = set(updated, "lastmod", today());
+  fs.writeFileSync(SITEMAP, sitemap.replace(entry, () => updated));
+}
+
+// ---- Main --------------------------------------------------------------------------------------
+
+try {
+  const { cmd, opts, names } = parseArgs();
+  if (cmd === "voice") voice(names);
+  else if (cmd === "record") record(names, opts);
+  else if (cmd === "cut") cut(opts);
+  else if (cmd === "web") web();
+  else if (cmd === "all") {
+    voice([]);
+    record([], opts);
+    cut(opts);
+    web();
+  } else throw new Error(`Unknown step "${cmd}": all, voice, record, cut or web`);
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}

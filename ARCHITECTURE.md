@@ -77,15 +77,22 @@ at https://perfboarddesigner.com.
 
 | Page | Source | What it is |
 | --- | --- | --- |
-| `/` | `index.html`, `src/landing/` | Static landing page (SEO), JS-free but for the consent banner. |
+| `/` | `index.html`, `src/landing/` | Static landing page (SEO), JS-free but for the consent banner. Its Demo section plays the demo video and links to `/watch/`. |
 | `/app/` | `app/index.html`, `src/ui/main.tsx` | The editor: everything below. |
 | `/guide/` | `guide/index.html`, `src/guide/` | Static user guide (SEO), JS-free but for the consent banner: how to use the editor, feature by feature. Reuses the landing's styles. Keep it in step with the editor when a feature changes how it's used. Linked from the editor's Help menu. |
 | `/learn/` | `learn/index.html`, `learn/*/index.html`, `src/learn/` | Static articles (SEO), JS-free but for the consent banner: a series of beginner guides to the craft, not the editor (choosing a board, layout, wiring, stripboard, soldering tools and safety, soldering technique, testing), with an index page. Reuses the landing's and the guide's styles; `learn.css` adds callouts and the series' cards. The diagrams are SVG files in `assets/images/learn/diagrams/`, each with its own patterns and dark background, shown with `<img>` and alt text so search engines index them (Google Images skips inline SVG). Each article has a visible byline and update date to match its structured data. Each article links into the editor where it helps, and its example boards open on `/view/` by share link. The series is a build-along: the 555 blinker is planned, wired, soldered and tested (with the readings to expect) across the articles, its parts list on the index, and all of it on one project page (`learn/555-led-blinker/`: the schematic, how it works, every part's job, both layouts, the build, the test and troubleshooting). Beside the series are a glossary (`learn/glossary/`) and a one-page bench card to print (`learn/bench-card/`, kept to one A4 or Letter page by `learn.css`'s print styles). Each page has its own link-preview picture in `assets/images/learn/og/`. A new article is a new folder, a `vite.config.ts` input, a sitemap entry, and a card on the index and in the pager of its neighbors. Linked from the editor's Help menu. |
 | `/contributors/` | `contributors/index.html`, `src/contributors/` | Contributors, live from the GitHub API. Imports nothing from the editor. |
 | `/mcp-server/` | `mcp-server/index.html`, `src/mcp-page/` | How to connect AI agents to the hosted MCP server. Keep its steps in step with `mcp/README.md`. |
 | `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board with its description, parts and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
+| `/watch/` | `watch/index.html`, `src/watch/` | The demo video's own page (SEO): the video is its main content, so search can show it as a video, with its chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web` writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
 | `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
+
+A page's own stylesheet (one no other page uses, like `src/watch/watch.css`) goes into its entry's CSS,
+which the build links *before* the shared stylesheets (`landing.css`, `guide.css`), while the dev
+server keeps the order the page lists them in. So a rule there that changes a shared class, at the
+same specificity, wins on the dev server and loses in the build: name the shared class too
+(`.hero-shot.watch-video`), and check such a page with `vite preview`.
 
 Every page loads `assets/consent.js` with a plain script tag at the top of its head (`/consent.js`
 on the 404 page): Google Analytics behind a consent banner. Nothing loads from Google, and no
@@ -1519,4 +1526,7 @@ Check server changes with a throwaway script outside the repo that drives the bu
   browser (`npm run start`, `/app/`), e.g. by opening `examples/*.json` through File › Import.
 - **Videos:** `tools/demo-video/` films the editor from scripted scenes (the tour's clips, demo and
   tutorial videos). It isn't test tooling and adds no dependency: it uses a Playwright and ffmpeg
-  already on the machine.
+  already on the machine. The narrated demo video is made by `demo/` (`demo/README.md`): its scenes
+  filmed with that recorder, paced to a voice-over from a local text-to-speech model, with music it
+  synthesizes and a cut it makes with ffmpeg; its lighter copy in `assets/video/` plays on its own page
+  (`/watch/`) and the landing page.

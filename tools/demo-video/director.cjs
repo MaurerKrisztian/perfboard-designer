@@ -255,6 +255,9 @@ function createDirector(page, { baseUrl, clock }) {
       clock.rolledAt = Date.now() - clock.start;
     },
 
+    /** How far into the video this moment is, in ms (before any `speed` is applied). */
+    elapsed: () => Date.now() - clock.start - clock.rolledAt,
+
     /** Waits until the editor has caught up with the last change. */
     settled: () => page.evaluate(() => window.__perfboard.settled()),
   };

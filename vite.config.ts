@@ -36,7 +36,8 @@ const config = ({command}: ConfigEnv): UserConfig => ({
     rollupOptions: {
       // Multi-page build: the landing page at the root, the designer at /app/ and the
       // standalone user guide (/guide/), learn articles (/learn/), contributors
-      // (/contributors/), MCP server (/mcp-server/), shared board (/view/) and privacy (/privacy/) pages.
+      // (/contributors/), MCP server (/mcp-server/), shared board (/view/), privacy (/privacy/) and demo
+      // video (/watch/) pages.
       input: {
         main: "index.html",
         app: "app/index.html",
@@ -56,6 +57,7 @@ const config = ({command}: ConfigEnv): UserConfig => ({
         mcpServer: "mcp-server/index.html",
         view: "view/index.html",
         privacy: "privacy/index.html",
+        watch: "watch/index.html",
       },
     },
   },

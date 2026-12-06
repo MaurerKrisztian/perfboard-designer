@@ -1,0 +1,58 @@
+{
+  "defaults": {
+    "speaker": "Ryan",
+    "language": "English",
+    "instruct": "Calm, natural and conversational, like a friendly engineer showing a colleague around; warm, clear, relaxed medium pace",
+    "temperature": 0.6
+  },
+  "lines": [
+    {"id": "intro_1", "text": "This is Perfboard Designer."},
+    {"id": "intro_2", "text": "Plan your perfboard and stripboard circuits right in your browser, before you ever pick up a soldering iron."},
+    {"id": "intro_3", "text": "It's free, it's open source, and there's nothing to install."},
+
+    {"id": "design_1", "text": "Every build starts with an empty board, sized to match the one on your bench."},
+    {"id": "design_2", "text": "Search the parts library for what you need. Here's a five-five-five timer: one click, and it's on the board.", "subtitle": "Search the parts library for what you need. Here's a 555 timer: one click, and it's on the board."},
+    {"id": "design_3", "text": "For a resistor, click where each lead goes. Type its value, and the colour bands follow."},
+    {"id": "design_4", "text": "Wires are just clicks too: from pin to pin, bending at any empty hole along the way."},
+    {"id": "design_5", "text": "And a solder path joins every hole it covers, just like a trail of solder on the copper side."},
+
+    {"id": "fast_1", "text": "Here's the rest of the build, in fast forward."},
+    {"id": "fast_2", "text": "And that's the whole LED blinker."},
+
+    {"id": "check_1", "text": "Every connection is listed live in the Nets panel. Click a net, and it lights up on the board."},
+    {"id": "check_2", "text": "Circuit view redraws the board like a schematic: every net in its own colour, every part as its symbol."},
+    {"id": "check_3", "text": "Solder side flips it over, mirrored, exactly the way you'll hold it under the iron."},
+    {"id": "check_4", "text": "It also catches mistakes before your iron does. Put an LED in backwards, and it's flagged right away. One click turns it round."},
+    {"id": "check_5", "text": "Save the connections you need, and a dashed ratsnest line shows any that are still missing."},
+
+    {"id": "view3d_1", "text": "With one click, the same board is in 3D."},
+    {"id": "view3d_2", "text": "Turn it round, zoom in, and pick parts right on the model, with their pins named as you go."},
+    {"id": "view3d_edit_1", "text": "And it isn't just a viewer: you can keep editing the board right here."},
+    {"id": "view3d_edit_2", "text": "Place a part, drag it where you want it, and wire it up, with the same tools as the flat board."},
+    {"id": "view3d_3", "text": "Flip it over to check every solder joint, or download the board as a 3D model for Blender or CAD."},
+
+    {"id": "build_1", "text": "When it's time to solder, Build mode walks you through it, step by step."},
+    {"id": "build_2", "text": "Lowest parts first, so the board sits flat while you work. Tick each one off as it goes in."},
+
+    {"id": "strip_1", "text": "Prefer stripboard? Switch the board type with one click, and cut the strips exactly where you need them."},
+    {"id": "strip_2", "text": "And in 3D, turn it over to see the copper strips, and every cut."},
+
+    {"id": "big_1", "text": "It scales up, too: sensors, displays, relays and microcontroller boards, all on one layout."},
+    {"id": "big_2", "text": "Knobs, jacks, switches and speakers can sit off the board, on the case, wired in with real plugs and screw terminals."},
+
+    {"id": "custom_1", "text": "The library has hundreds of parts, but sometimes you need one it doesn't have. Making your own takes a moment."},
+    {"id": "custom_2", "text": "Give it a name and a size, click where its pins go, and name them if you like."},
+    {"id": "custom_3", "text": "Save it, and it's in your parts list, ready to place on any board."},
+    {"id": "custom_4", "text": "Any part on the board can have its own pin names, too. A plain header becomes five volts, ground, S D A and S C L.", "subtitle": "Any part on the board can have its own pin names, too. A plain header becomes 5V, GND, SDA and SCL."},
+    {"id": "custom_5", "text": "And those names follow the pins everywhere: on the board, and in the nets."},
+
+    {"id": "share_1", "text": "Your projects save themselves as you work."},
+    {"id": "share_2", "text": "You can print a complete project PDF, or export the parts list, ready for ordering."},
+    {"id": "share_3", "text": "And any board can be shared with a single link."},
+    {"id": "share_4", "text": "Whoever opens it gets a clean page to read: the board, its description, the parts and the nets."},
+
+    {"id": "ai_1", "text": "You can even ask an AI assistant, like Claude or ChatGPT, to design a board for you, through the Perfboard Designer M C P server.", "subtitle": "You can even ask an AI assistant, like Claude or ChatGPT, to design a board for you, through the Perfboard Designer MCP server."},
+
+    {"id": "outro_1", "text": "Perfboard Designer. Free, open source, and ready in your browser right now, at perfboard designer dot com.", "subtitle": "Perfboard Designer. Free, open source, and ready in your browser right now, at perfboarddesigner.com."}
+  ]
+}

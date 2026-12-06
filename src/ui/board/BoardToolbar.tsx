@@ -22,7 +22,7 @@ const VIEWS: {view: BoardViewName; id: string; icon: IconName; label: string; ti
   {view: "layout", id: "layoutViewBtn", icon: "board", label: "Layout", title: "Layout: the board as you lay it out, the normal view"},
   {view: "circuit", id: "circuitViewBtn", icon: "nets", label: "Circuit view", title: "Circuit view: every net in its own colour, to check what's connected (V)"},
   {view: "solder", id: "solderViewBtn", icon: "solder", label: "Solder side", title: "Solder side: the board from below, with every joint to solder (B)"},
-  {view: "3d", id: "board3dBtn", icon: "cube", label: "3D", badge: "Beta", title: "3D: see the board as it will look, and edit it there too (3). New, in beta"},
+  {view: "3d", id: "board3dBtn", icon: "cube", label: "3D", title: "3D: see the board as it will look, and edit it there too (3)"},
 ];
 
 // The board's toolbar: the status (with cancel, and rotate for parts that turn, while a part or
@@ -99,7 +99,7 @@ interface BarButtonProps {
   className?: string;
   hidden?: boolean;
   disabled?: boolean;
-  // A tag on its corner, for a new feature people should spot ("Beta").
+  // A tag on its corner, for a new feature people should spot ("New").
   badge?: string;
   // One of a set picked one at a time (the views): announced as checked, not pressed.
   radio?: boolean;

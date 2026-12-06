@@ -1,0 +1,11 @@
+0:00 Intro
+0:17 Design a board
+1:20 Check your wiring
+1:59 See it in 3D
+2:30 Build it step by step
+2:44 Stripboard too
+2:58 Bigger projects
+3:15 Custom parts
+3:49 Save, share and export
+4:12 Design with AI
+4:23 Outro

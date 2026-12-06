@@ -31,7 +31,7 @@ function args() {
     console.error(
       "Usage: record.cjs <scene.cjs> [--out file.mp4] [--size WxH] [--url editor-url]\n" +
         "       record.cjs <scene.cjs>... --out-dir dir\n" +
-        "       [--gl swiftshader|gpu] [--browser path-to-chromium]"
+        "       [--gl swiftshader|gpu] [--browser path-to-chromium] [--scale 1.5] [--fps 30]"
     );
     process.exit(1);
   }
@@ -64,8 +64,10 @@ async function startServer() {
 }
 
 // A scene module may say how it's filmed: `module.exports.options = {size: "1024x640",
-// crop: {x, y, width, height}, width: 800, crf: 28, speed: 2}` (crop in page pixels, width the
-// output's, speed > 1 to play it faster: the 3D view runs slowly in a headless browser).
+// crop: {x, y, width, height}, width: 800, crf: 28, speed: 2, scale: 1.5, fps: 30}` (crop in page
+// pixels, width the output's, speed > 1 to play it faster: the 3D view runs slowly in a headless
+// browser; scale draws the page that much sharper, as on a high-density screen, and films it at that
+// size: 1280x720 at 1.5 is a 1920x1080 video of the editor laid out as on a 1280x720 screen).
 // Command-line options win over them.
 function filmingOptions(scene, opts) {
   const own = scene.options ?? {};
@@ -79,24 +81,67 @@ function filmingOptions(scene, opts) {
     outWidth: Number(opts.width ?? own.width ?? 0) || undefined,
     crf: String(opts.crf ?? own.crf ?? 23),
     speed: Number(opts.speed ?? own.speed ?? 1),
+    scale: Number(opts.scale ?? own.scale ?? 1),
+    fps: Number(opts.fps ?? own.fps ?? 0) || undefined,
   };
 }
 
-async function record(browser, scenePath, out, baseUrl, opts) {
+// The browser for a scene. At a scale above 1 the whole browser draws at that density (a context's
+// deviceScaleFactor alone doesn't reach the video, which Chromium films at the page's own size), and
+// the page takes the window's size, which is fitted to the scene's size once a page is open.
+function launch(chromium, opts, scale = 1, size) {
+  const sharp =
+    scale === 1
+      ? []
+      : [
+          `--force-device-scale-factor=${scale}`,
+          `--window-size=${size.width},${size.height + 90}`,
+        ];
+  return chromium.launch({
+    args: [...GL_ARGS[opts.gl ?? "swiftshader"], ...sharp],
+    // `--browser`: a Chromium of its own, when Playwright's isn't installed.
+    executablePath: opts.browser,
+  });
+}
+
+// Resizes the window round a page until the page is `width` x `height` CSS pixels.
+async function fitWindow(page, width, height) {
+  const cdp = await page.context().newCDPSession(page);
+  const { windowId } = await cdp.send("Browser.getWindowForTarget");
+  for (let i = 0; i < 4; i++) {
+    const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]);
+    if (w === width && h === height) break;
+    const { bounds } = await cdp.send("Browser.getWindowBounds", { windowId });
+    await cdp.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { width: bounds.width + width - w, height: bounds.height + height - h },
+    });
+    await page.waitForTimeout(150);
+  }
+  await cdp.detach();
+}
+
+async function record(chromium, scenePath, out, baseUrl, opts) {
   const scene = require(scenePath);
-  const { width, height, crop, outWidth, crf, speed } = filmingOptions(
-    scene,
-    opts
-  );
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "demo-video-"));
+  const { width, height, crop, outWidth, crf, speed, scale, fps } =
+    filmingOptions(scene, opts);
+  // The raw video, until it's converted: in DEMO_VIDEO_TMP if set (a disk with room), else the system's.
+  const dir = fs.mkdtempSync(path.join(process.env.DEMO_VIDEO_TMP || os.tmpdir(), "demo-video-"));
+  const browser = await launch(chromium, opts, scale, { width, height });
   try {
+    const video = {
+      width: Math.round(width * scale),
+      height: Math.round(height * scale),
+    };
     const context = await browser.newContext({
-      viewport: { width, height },
-      recordVideo: { dir, size: { width, height } },
+      viewport: scale === 1 ? { width, height } : null,
+      recordVideo: { dir, size: video, ...(fps ? { fps } : {}) },
     });
     await context.addInitScript(overlays);
-    const page = await context.newPage();
+    // The video starts with the page, so the clock does too (fitting the window takes a moment).
     const clock = { start: Date.now(), rolledAt: 0 };
+    const page = await context.newPage();
+    if (scale !== 1) await fitWindow(page, width, height);
     const director = createDirector(page, { baseUrl, clock });
     let reloaded = false;
     page.on("framenavigated", (frame) => {
@@ -106,14 +151,23 @@ async function record(browser, scenePath, out, baseUrl, opts) {
       await scene(director);
     } catch (e) {
       // A step that failed because the page reloaded under it: the scene is recorded again.
-      if (!reloaded) throw e;
+      if (!reloaded) {
+        // What the page showed when the step failed, beside where the video would have gone.
+        const still = out.replace(/\.mp4$/, ".failed.png");
+        await page.screenshot({ path: still }).then(() => console.error(`The page as the scene failed: ${still}`), () => {});
+        throw e;
+      }
     }
     await context.close();
     if (reloaded) return false;
     const webm = path.join(dir, fs.readdirSync(dir)[0]);
     const filters = [];
-    if (crop)
-      filters.push(`crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`);
+    if (crop) {
+      const [x, y, w, h] = [crop.x, crop.y, crop.width, crop.height].map(
+        (v) => Math.round(v * scale)
+      );
+      filters.push(`crop=${w}:${h}:${x}:${y}`);
+    }
     if (speed !== 1) filters.push(`setpts=PTS/${speed}`);
     if (outWidth) filters.push(`scale=${outWidth}:-2:flags=lanczos`);
     execFileSync("ffmpeg", [
@@ -134,6 +188,7 @@ async function record(browser, scenePath, out, baseUrl, opts) {
     console.log(`Wrote ${out} and its poster`);
     return true;
   } finally {
+    await browser.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -157,31 +212,38 @@ async function warmUp(browser, url) {
   const { scenes, opts } = args();
   const { chromium } = require("playwright");
   const server = opts.url ? { url: opts.url, stop() {} } : await startServer();
-  const browser = await chromium.launch({
-    args: GL_ARGS[opts.gl ?? "swiftshader"],
-    // `--browser`: a Chromium of its own, when Playwright's isn't installed.
-    executablePath: opts.browser,
-  });
   try {
-    await warmUp(browser, server.url);
+    const browser = await launch(chromium, opts);
+    try {
+      await warmUp(browser, server.url);
+    } finally {
+      await browser.close();
+    }
+    // A scene that fails doesn't stop the others: they're filmed, and the run ends saying which failed.
+    const failed = [];
     for (const scenePath of scenes) {
       const name = path.basename(scenePath, ".cjs") + ".mp4";
       const out = path.resolve(
         opts.out ?? (opts["out-dir"] ? path.join(opts["out-dir"], name) : name)
       );
-      if (await record(browser, scenePath, out, server.url, opts)) continue;
-      console.log(
-        `The dev server reloaded the page; recording ${path.basename(
-          scenePath
-        )} again.`
-      );
-      if (!(await record(browser, scenePath, out, server.url, opts)))
-        throw new Error(
-          `The dev server kept reloading the page in ${scenePath}`
+      try {
+        if (await record(chromium, scenePath, out, server.url, opts)) continue;
+        console.log(
+          `The dev server reloaded the page; recording ${path.basename(
+            scenePath
+          )} again.`
         );
+        if (!(await record(chromium, scenePath, out, server.url, opts)))
+          throw new Error(
+            `The dev server kept reloading the page in ${scenePath}`
+          );
+      } catch (e) {
+        console.error(`${path.basename(scenePath)} failed:`, e);
+        failed.push(path.basename(scenePath));
+      }
     }
+    if (failed.length) throw new Error(`Not filmed: ${failed.join(", ")}`);
   } finally {
-    await browser.close();
     server.stop();
   }
 })().catch((e) => {

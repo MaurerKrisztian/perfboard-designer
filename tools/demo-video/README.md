@@ -25,8 +25,12 @@ Options: `--size 1920x1080` (default 1280x720), `--width 960` (scale the output)
 (higher is smaller and blurrier), `--speed 2` (play it faster), `--url http://localhost:3000/app/`
 to use a dev server that's already running, `--gl gpu` (draw WebGL on the GPU, below; the default
 is `swiftshader`), `--browser path/to/chrome` (a Chromium of your own, when Playwright's isn't
-installed). A scene can set the same as `module.exports.options = {size, width, crf, speed, crop: {x, y, width, height}}`; the command line wins. Each clip gets a
-`.webp` poster beside it, its last frame, which a page shows until the clip plays. Don't edit the
+installed), `--scale 1.5` (draw the page that much sharper, as on a high-density screen, and film it
+at that size: 1280x720 at 1.5 is a 1920x1080 video of the editor laid out as on a 1280x720 screen),
+`--fps 30` (the default is 25). A scene can set the same as `module.exports.options = {size, width, crf, speed, scale, fps, crop: {x, y, width, height}}`; the command line wins. Each clip gets a
+`.webp` poster beside it, its last frame, which a page shows until the clip plays; a scene that fails
+leaves a `.failed.png` there instead, the page as it was when it failed. The raw video waits in
+`DEMO_VIDEO_TMP` (if set; the system's temporary folder otherwise) until it's converted. Don't edit the
 editor's source while recording: the dev server reloads the page. A fresh dev server reloads it too,
 the first time a page needs a dependency it hasn't prepared; the recorder loads the editor once
 before filming, and records a scene again when the page reloads during it. Without `--url` it starts one on port 3020 (short links off) and
@@ -49,11 +53,15 @@ A scene is `scenes/<name>.cjs` exporting `async d => { ... }`. `d` (`director.cj
 | `click(selectorOrLocator)`                | Glides the cursor to an element and clicks it.                                                                                           |
 | `key(k)`                                  | Presses a key, e.g. `"r"` rotates, `"Escape"`.                                                                                           |
 | `rollCamera()`                            | Starts the video here: everything before it (opening and setting up a board) is cut.                                                     |
+| `elapsed()`                               | How far into the video this moment is, in ms: to time something else (a voice-over) to the video.                                        |
 | `wait(ms)`, `settled()`, `glideTo(x, y)`  | Pacing.                                                                                                                                  |
 | `page`                                    | The Playwright page, for anything else.                                                                                                  |
 
 Holes are `[col, row]` from the top-left, from 0 (A1 is `[0, 0]`). The cursor is drawn as a yellow
 dot so viewers can follow it. Keep captions short, one per step, and give viewers ~2 s to read.
+
+The narrated demo video (`demo/`, its own README) is filmed with this recorder too, its scenes paced
+to their voice-over.
 
 Scenes here: `overview.cjs` (a minute-long tour), `tutorial-first-board.cjs` (building a first
 circuit, step by step), `off-board-parts.cjs` (parts off the board, about two minutes: the 555

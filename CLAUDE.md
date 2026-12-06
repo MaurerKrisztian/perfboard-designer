@@ -28,7 +28,8 @@ tests changes manually in the browser. To check a change yourself in a browser, 
 `window.__perfboard` (`src/features/test-handle.ts`) to read the board, selection, nets and hole
 positions, with `settled()` to wait for a change. The one exception is `tools/demo-video/`, which
 films the editor for demo and tutorial videos (not tests): scripted scenes played with a Playwright
-already on the machine (never added to `package.json`) and saved as MP4s (`tools/demo-video/README.md`).
+already on the machine (never added to `package.json`) and saved as MP4s (`tools/demo-video/README.md`);
+the narrated demo video in `demo/` is filmed with it, voiced by a local text-to-speech model (`demo/README.md`).
 
 ## Architecture
 
@@ -82,8 +83,18 @@ like `document`/`Path2D` fail lint there), outside code imports the renderer onl
 **Pages** (Vite multi-page build, inputs listed in `vite.config.ts`). Served at
 https://perfboarddesigner.com (GitHub Pages custom domain, kept across deploys by `assets/CNAME`).
 Keep all in-site URLs relative — never `/...` — so it also works under the github.io subfolder
-`/perfboard-designer/`. Absolute URLs belong only in SEO tags (canonical, og:*, sitemap).
+`/perfboard-designer/`. Absolute URLs belong only in SEO tags (canonical, og:*, sitemap). A page's own
+stylesheet (one no other page uses) is linked before the shared ones (`landing.css`) in the build but
+after them on the dev server, so a rule there changing a shared class names that class too.
 - `index.html` — static SEO landing page, JS-free but for the consent banner (styles in `src/landing/`).
+  Its Demo section (`#demo`) plays the demo video from `assets/video/` and links to `watch/`.
+- `watch/index.html` — the demo video's own page, where it's the main content so search can show it
+  as a video: the video, its chapters, its transcript and its `VideoObject` (each chapter a `Clip`
+  whose `?t=` link `src/watch/watch.ts`, the page's one script beside the consent banner, plays
+  from). `node demo/make.cjs web` makes the site's copy of the video (`assets/video/`, with posters
+  and captions) and writes what follows from it: between the `<!-- demo:… -->` markers the chapters,
+  transcript, structured data, length and size (the landing's too), and the sitemap's video entry.
+  The page's title, heading and lead are written by hand; the video's name and description come from them.
 - `app/index.html` — the editor itself (everything below). Static assets in `assets/` (the Vite
   publicDir) are served from the site root, so from the editor they're `../icons/...` etc.
 - `guide/index.html` — static SEO user guide, JS-free but for the consent banner: how to use the editor, feature by feature

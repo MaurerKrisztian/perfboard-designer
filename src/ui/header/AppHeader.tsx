@@ -101,15 +101,14 @@ export function AppHeader() {
 }
 
 // The board in 3D, edited there too, or back to the layout, the normal view: says where it takes
-// you. Tagged Beta while the 3D board is new, so people spot it.
+// you.
 function Board3dButton() {
   const board3d = useEditor(() => ViewState.board3d);
   return (
-    <button id="open3dViewBtn" className={cx("btn-accent", !board3d && "has-badge")} aria-pressed={board3d}
-      title={board3d ? "Back to the layout, the normal view" : "See the board in 3D, and edit it there too (3). New, in beta"}
+    <button id="open3dViewBtn" className="btn-accent" aria-pressed={board3d}
+      title={board3d ? "Back to the layout, the normal view" : "See the board in 3D, and edit it there too (3)"}
       onClick={() => showBoardView(board3d ? "layout" : "3d")}>
       <Icon name={board3d ? "board" : "cube"}/><span className="btn-label">{board3d ? "Layout view" : "3D view"}</span>
-      {!board3d && <span className="corner-badge">Beta</span>}
     </button>
   );
 }
