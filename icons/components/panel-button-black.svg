@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236.2 236.2" width="236.2" height="236.2" role="img" aria-label="Black panel push button from above: its round cap in the hex nut that holds it to the case">
+  <polygon points="234.2,118.1 176.15,218.65 60.05,218.65 2,118.1 60.05,17.55 176.15,17.55" fill="#b9c1ca" stroke="#e2e8f0" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="118.1" cy="118.1" r="98.43" fill="#8e98a3" stroke="#6f7983" stroke-width="3"/>
+  <circle cx="118.1" cy="118.1" r="84.65" fill="#2a2e34" stroke="#0e1012" stroke-width="4"/>
+  <circle cx="118.1" cy="118.1" r="66.93" fill="none" stroke="#0e1012" stroke-opacity="0.6" stroke-width="3"/>
+  <path d="M72.82 94.48A51.18 51.18 0 0 1 106.29 68.89" fill="none" stroke="#c9d1da" stroke-opacity="0.5" stroke-width="9" stroke-linecap="round"/>
+</svg>

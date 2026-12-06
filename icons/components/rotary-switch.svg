@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 541.34 541.34" width="541.34" height="541.34" role="img" aria-label="Rotary switch from above: its round body, the stop washer, the nut on its bushing and the D shaft">
+  <circle cx="270.67" cy="270.67" r="268.67" fill="#2a2e34" stroke="#6b7684" stroke-width="4"/>
+  <circle cx="270.67" cy="270.67" r="244.67" fill="none" stroke="#3b4049" stroke-width="6"/>
+  <rect x="243.11" y="26.58" width="55.12" height="62.99" rx="6" fill="#1c1f23" stroke="#4b525c" stroke-width="2"/>
+  <circle cx="270.67" cy="270.67" r="161.42" fill="#c4cad2" stroke="#eef2f5" stroke-width="3"/>
+  <path d="M400.59 152.56L459.65 105.32L479.33 128.94L420.28 176.18Z" fill="#c4cad2" stroke="#eef2f5" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="430.12,270.67 350.39,408.76 190.95,408.76 111.22,270.67 190.95,132.58 350.39,132.58" fill="#b9c1ca" stroke="#e2e8f0" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="270.67" cy="270.67" r="93.5" fill="#9aa5b1" stroke="#6f7983" stroke-width="3"/>
+  <circle cx="270.67" cy="270.67" r="80.71" fill="none" stroke="#7d8893" stroke-width="5" stroke-dasharray="5 6"/>
+  <path d="M300.2 219.53A59.06 59.06 0 1 0 300.2 321.81Z" fill="#e5e8ec" stroke="#9aa3ad" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M233.27 239.17A39.37 39.37 0 0 1 266.73 223.43" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="6" stroke-linecap="round"/>
+</svg>
