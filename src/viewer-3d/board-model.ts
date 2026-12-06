@@ -3,7 +3,8 @@ import type {BoardPart} from "../board-render";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import {isSolderPath} from "../project-file/wire-path";
-import {BoardFrame, PITCH, SceneKit, SolderedHole} from "./scene-kit";
+import {BoardFrame, OFF_BOARD_LIFT, PITCH, SceneKit, SolderedHole} from "./scene-kit";
+import {offBoardRefs} from "../project-file/off-board";
 import {partLabels, viewerAdvancedPart, viewerBoard, viewerIc, viewerSolderPath, viewerStandardPart} from "./project-data";
 import {buildBoard, buildSolderJoints, buildSolderPath, buildWire} from "./build-board";
 import {buildIc} from "./build-ics";
@@ -36,6 +37,8 @@ interface PlacedPartModel {
   ref: string;
   identity: string;
   bounds: Box3;
+  // How high it's lifted: OFF_BOARD_LIFT off the board, else 0.
+  lift: number;
 }
 
 interface WireModel {
@@ -175,6 +178,7 @@ export class BoardModel {
 
   private updateParts(project: ProjectFile): boolean {
     const wanted = boardParts(project).map(part => ({part, ...partLook(part), identity: identityOf(part)}));
+    const offBoard = offBoardRefs(project);
     const unused = new Set(this.parts);
     const placed = new Map<(typeof wanted)[number], PlacedPartModel>();
     // The same part as before, then any part that looks the same (undo puts back a copy).
@@ -206,7 +210,7 @@ export class BoardModel {
         if (built) holder.add(built);
         castShadows(holder);
         this.partsGroup.add(holder);
-        model = {key: want.key, builtAt: want.at, at: want.at, holder, holes, ref: "", identity: want.identity, bounds: new Box3()};
+        model = {key: want.key, builtAt: want.at, at: want.at, holder, holes, ref: "", identity: want.identity, bounds: new Box3(), lift: 0};
         model.bounds.setFromObject(holder);
         changed = true;
       }
@@ -215,6 +219,14 @@ export class BoardModel {
         model.holder.position.add(shift);
         model.bounds.translate(shift);
         model.at = want.at;
+        changed = true;
+      }
+      const lift = offBoard.has(want.part.entry.ref) ? OFF_BOARD_LIFT : 0;
+      if (model.lift !== lift) {
+        const shift = new Vector3(0, lift - model.lift, 0);
+        model.holder.position.add(shift);
+        model.bounds.translate(shift);
+        model.lift = lift;
         changed = true;
       }
       if (model.ref !== want.part.entry.ref) {
@@ -300,6 +312,14 @@ export class BoardModel {
       ...this.parts.map(model => ({object: model.holder, bounds: model.bounds, item: {kind: "part", ref: model.ref} as ModelItem})),
       ...this.wires.map(wire => ({object: wire.object, bounds: wire.bounds, item: {kind: "wire", index: wire.index} as ModelItem})),
     ];
+  }
+
+  /** How high (mm) a part with a pin (or anchor) at `at` stands over the board: OFF_BOARD_LIFT off
+   *  the board (a part goes all on it or all off it), else 0. */
+  liftAt([col, row]: GridPos): number {
+    const {width, height} = this.boardPx;
+    const [x, y] = [col * GRID_PITCH_PX, row * GRID_PITCH_PX];
+    return x >= 0 && y >= 0 && x < width && y < height ? 0 : OFF_BOARD_LIFT;
   }
 
   /** A placed part's model, by ref. */

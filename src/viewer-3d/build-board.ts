@@ -219,7 +219,7 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   const group = new Group();
   const conductor = kit.standard("wire-conductor", {color: "#d0d4d8", metalness: 1, roughness: 0.3});
   const insulation = kit.standard(`wire:${wire.color}`, {color: wire.color, roughness: 0.45});
-  const {line: points, radius, joined, fitted} = wire;
+  const {line: points, radius, joined, fitted, onPin} = wire;
   const tube = (lines: Vector3[][], r: number, material: MeshStandardMaterial, segments: number) => {
     const mesh = new Mesh(tubeGeometry(lines, r, segments), material);
     mesh.castShadow = true;
@@ -243,7 +243,10 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
     ...(joined.from || fitted.from ? [] : [{hole: points[0], stripped: insulated[0]}]),
     ...(joined.to || fitted.to ? [] : [{hole: points[points.length - 1], stripped: insulated[insulated.length - 1]}]),
   ];
-  const bare = ends.map(({hole, stripped}) => [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]);
+  const isOnPin = (i: number) => ends[i].hole === points[0] ? onPin.from : onPin.to;
+  const bare = ends.map(({hole, stripped}, i) => isOnPin(i)
+    ? [stripped, new Vector3(hole.x, stripped.y, hole.z)]
+    : [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]);
   // Into a screw terminal: the bare end on into the clamp.
   for (const end of [fitted.from, fitted.to]) {
     if (end?.kind === "screw") bare.push([end.opening, end.opening.clone().addScaledVector(end.inward, SCREW_BARE_END)]);
@@ -255,9 +258,13 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
     const material = end.pale ? kit.standard("jst-nylon", {color: "#efe6cc", roughness: 0.6}) : kit.blackPlasticMaterial;
     group.add(kit.box(end.across, end.top - end.base, end.deep, material, new Vector3(end.at.x, (end.base + end.top) / 2, end.at.z)));
   }
-  for (const {hole} of ends) {
-    const at = frame.toPx(hole.x, hole.z);
-    kit.solder(Math.round(at.x), Math.round(at.y));
-  }
+  ends.forEach(({hole}, i) => {
+    // Soldered to a lifted part's pin in the air: a bead of solder round the pin there.
+    if (isOnPin(i)) group.add(kit.ball(new Vector3(hole.x, hole.y, hole.z), radius * 1.15, kit.standard("solder", {color: "#d7dbe0", metalness: 1, roughness: 0.22})));
+    else {
+      const at = frame.toPx(hole.x, hole.z);
+      kit.solder(Math.round(at.x), Math.round(at.y));
+    }
+  });
   return group;
 }

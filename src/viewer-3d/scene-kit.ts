@@ -16,6 +16,13 @@ export const BOARD_BOTTOM_Y = -BOARD_THICKNESS;
 // How far leads poke out below the board, through their solder joints.
 export const LEAD_TIP_Y = BOARD_BOTTOM_Y - 1.1;
 export const LEAD_RADIUS = 0.3;
+// How high (mm) a part off the board (src/project-file/off-board.ts) stands over the board's top
+// face: on the case there's no board under it, and lifted, its pins show below its body, with the
+// leads soldered to them, where they'd otherwise end hidden under it.
+export const OFF_BOARD_LIFT = 6;
+// Where on such a part's pins (mm over the board's top face) a lead is soldered: near their tips,
+// clear of the body.
+export const OFF_BOARD_PIN_JOINT_Y = OFF_BOARD_LIFT + LEAD_TIP_Y + 0.9;
 
 /** Maps canvas pixels onto the board: x right, z toward the viewer (canvas y runs down), y up
  *  out of the top face, with the board centered on the origin. */

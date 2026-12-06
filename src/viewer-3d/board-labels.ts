@@ -83,7 +83,8 @@ const joined = (a: Box | undefined, b: Box): Box => a
 // (`flips`): beside its pin either way, it's still plainly its pin's, which a chip's tag turned in
 // over the chip, among the other row's, wouldn't be.
 interface Hang {
-  hole: {x: number; z: number};
+  // `lift`: how high a part off the board stands (BoardModel.liftAt()), its tags with it.
+  hole: {x: number; z: number; lift?: number};
   away: {x: number; z: number};
   either: boolean;
   flips: boolean;
@@ -212,7 +213,10 @@ export class BoardLabelsLayer {
     if (refs.size) {
       for (const part of partPins(project)) {
         if (!refs.has(part.ref)) continue;
-        for (const [pin, hang] of hangsOf(part, this.model.frame, this.model.partBounds(part.ref))) hangs.set(`${part.ref}.${pin}`, hang);
+        const lift = part.pins.length ? this.model.liftAt(part.pins[0].at) : 0;
+        for (const [pin, hang] of hangsOf(part, this.model.frame, this.model.partBounds(part.ref))) {
+          hangs.set(`${part.ref}.${pin}`, lift ? {...hang, hole: {...hang.hole, lift}} : hang);
+        }
       }
     }
     const wantedTags = new Map(pins.filter(pin => hangs.has(`${pin.ref}.${pin.pin}`)).map(pin => [`${pin.ref}.${pin.pin}`, pin]));
@@ -295,7 +299,8 @@ export class BoardLabelsLayer {
     const candidates: {tag: Tag; boxes: {box: Box; left: boolean}[]}[] = [];
     const around = new Map<string, Box>();
     for (const tag of this.tags.values()) {
-      const at = toView(tag.hole.x, face, tag.hole.z);
+      const y = face + (tag.hole.lift ?? 0);
+      const at = toView(tag.hole.x, y, tag.hole.z);
       const size = measure(tag);
       // One going fades out where it is.
       if (tag.leaving || !at || !size) {
@@ -305,7 +310,7 @@ export class BoardLabelsLayer {
       const hangs = tag.away.x !== 0 || tag.away.z !== 0;
       // How far the gap is on the view, and which way the tag hangs on it (up, unless it hangs out).
       const step = hangs ? tag.away : {x: 0, z: -1};
-      const to = toView(tag.hole.x + step.x * GAP_MM, face, tag.hole.z + step.z * GAP_MM);
+      const to = toView(tag.hole.x + step.x * GAP_MM, y, tag.hole.z + step.z * GAP_MM);
       let dx = 0, dy = -1, reach = 0;
       if (to) {
         let vx = to.x - at.x, vy = to.y - at.y;

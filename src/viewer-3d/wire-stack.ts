@@ -4,7 +4,8 @@ import type {ProjectFile, SavedWire} from "../project-file/project-file";
 import {partPins} from "../project-file/pin-positions";
 import {isBottomWire, isSolderPath, solderPathHoles, wirePoints} from "../project-file/wire-path";
 import {isLead, WireEndFittings, WireFitting, wireFittings} from "../project-file/wire-fittings";
-import {BOARD_BOTTOM_Y, BoardFrame} from "./scene-kit";
+import {BOARD_BOTTOM_Y, BoardFrame, OFF_BOARD_LIFT, OFF_BOARD_PIN_JOINT_Y} from "./scene-kit";
+import {isOnBoard} from "../project-file/off-board";
 import {wireRadius} from "./wire-paths";
 
 // Where each jumper wire lies in 3D: laid on the board in the order the file lists them (the order
@@ -42,6 +43,9 @@ export interface StackedWire {
   // A lead's end fastened to a connector (wire-fittings.ts) rather than soldered: its line ends
   // there, coming down into a plug's top or in at a screw terminal's opening.
   fitted: {from?: FittedEnd; to?: FittedEnd};
+  // A lead's end soldered to the pin of a part off the board, which stands lifted (OFF_BOARD_LIFT):
+  // its bare end wraps the pin there, in the air, rather than going down into a hole.
+  onPin: {from: boolean; to: boolean};
 }
 
 // How a lead's end meets a connector in the scene: a plug's housing standing on the pin, `across`
@@ -309,12 +313,17 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
       const radius = wireRadius(width);
       const lead = inAir(wire);
       // A lead's ends on connectors: it goes in at a screw terminal's opening, out of a plug's top.
-      const fitted = lead ? fittedEnds(fittings[index], frame) : {};
+      const fitted = lead ? fittedEnds(fittings[index], frame, project) : {};
       const path = sampled(lead ? leadRoute(frame, wire, fitted) : roundedRoute(frame, wirePoints(wire)));
       const total = path[path.length - 1].s;
       // The height each point's centre rests at, above the face it lies on: a wire on the board
       // lies on it, a lead runs from the height one end needs to the other's.
-      const base = lead ? leadHeights(path, endRest(fitted.from, radius), endRest(fitted.to, radius)) : path.map(() => radius);
+      // A part off the board stands lifted (OFF_BOARD_LIFT), its pins showing below it: a lead
+      // soldered to one is soldered there, in sight.
+      const onLiftedPin = (end: "from" | "to") => !isOnBoard(project.board, wire[end]) && pins.has(keyOf(wire[end]));
+      const base = lead
+        ? leadHeights(path, endRest(fitted.from, radius, onLiftedPin("from")), endRest(fitted.to, radius, onLiftedPin("to")))
+        : path.map(() => radius);
       // How high each point's centre has to be.
       const need = base.slice();
 
@@ -391,7 +400,8 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
       const laidLine = simplified(path.map((p, k) => new Vector3(p.x, bottom ? BOARD_BOTTOM_Y - height[k] : height[k], p.z)));
       const joined = {from: plainBend(keyOf(wire.from)), to: plainBend(keyOf(wire.to))};
       const line = lead ? outOfPlugs(laidLine, fitted) : laidLine;
-      out.push({index, line, radius, color: wire.color ?? DEFAULT_WIRE_COLOR, width, bottom, joined, fitted});
+      const onPin = {from: lead && onLiftedPin("from"), to: lead && onLiftedPin("to")};
+      out.push({index, line, radius, color: wire.color ?? DEFAULT_WIRE_COLOR, width, bottom, joined, fitted, onPin});
     }
   }
   // The two ends of a plain bend meet at one height: the higher of the two.
@@ -410,19 +420,21 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
 }
 
 // A lead's fittings in the scene.
-function fittedEnds(fittings: WireEndFittings = {}, frame: BoardFrame): StackedWire["fitted"] {
+function fittedEnds(fittings: WireEndFittings = {}, frame: BoardFrame, project: ProjectFile): StackedWire["fitted"] {
+  // A connector off the board stands lifted with its part (OFF_BOARD_LIFT).
+  const liftOf = (fitting: WireFitting) => isOnBoard(project.board, fitting.at) ? 0 : OFF_BOARD_LIFT;
   return {
-    ...(fittings.from ? {from: fittedEnd(fittings.from, frame)} : {}),
-    ...(fittings.to ? {to: fittedEnd(fittings.to, frame)} : {}),
+    ...(fittings.from ? {from: fittedEnd(fittings.from, frame, liftOf(fittings.from))} : {}),
+    ...(fittings.to ? {to: fittedEnd(fittings.to, frame, liftOf(fittings.to))} : {}),
   };
 }
 
-function fittedEnd(fitting: WireFitting, frame: BoardFrame): FittedEnd {
+function fittedEnd(fitting: WireFitting, frame: BoardFrame, lift: number): FittedEnd {
   const [fx, fy] = fitting.facing ?? [0, 1];
   if (fitting.kind === "screw") {
     const reach = fitting.reach ?? 1;
     const y = fitting.definitionId.startsWith("screw-terminal-254") ? FINE_SCREW_ENTRY : SCREW_ENTRY;
-    const opening = new Vector3(frame.x(gridToPx(fitting.at[0] + fx * reach)), y, frame.z(gridToPx(fitting.at[1] + fy * reach)));
+    const opening = new Vector3(frame.x(gridToPx(fitting.at[0] + fx * reach)), y + lift, frame.z(gridToPx(fitting.at[1] + fy * reach)));
     return {kind: "screw", opening, inward: new Vector3(-fx, 0, -fy)};
   }
   const [base, top] = PLUG_HEIGHTS[fitting.kind];
@@ -430,7 +442,7 @@ function fittedEnd(fitting: WireFitting, frame: BoardFrame): FittedEnd {
   const deep = fitting.kind === "jst" ? JST_DEPTH : PLUG_SIDE;
   const alongX = Math.abs(fx) > Math.abs(fy);
   return {
-    kind: "plug", at: new Vector3(frame.x(gridToPx(fitting.at[0])), 0, frame.z(gridToPx(fitting.at[1]))), base, top,
+    kind: "plug", at: new Vector3(frame.x(gridToPx(fitting.at[0])), lift, frame.z(gridToPx(fitting.at[1]))), base: base + lift, top: top + lift,
     across: alongX ? deep : PLUG_SIDE, deep: alongX ? PLUG_SIDE : deep, pale: fitting.kind === "jst",
   };
 }
@@ -460,10 +472,12 @@ function inAtOpening(end: Extract<FittedEnd, {kind: "screw"}>, before: FlatPlace
 // Where a lead's end rests: how high its centre is there (mm), and for how far along it keeps that
 // height. Over a plug, high enough to have come up out of its top and bent over; at a screw
 // terminal, at its opening's height all the way in; soldered (into a hole, or to the pin of a part
-// off the board), down where a wire lies.
-function endRest(end: FittedEnd | undefined, radius: number): {height: number; hold: number} {
+// off the board), down where a wire lies; on the pin of a part off the board, lifted with it, on its
+// pin below its body.
+function endRest(end: FittedEnd | undefined, radius: number, onLiftedPin = false): {height: number; hold: number} {
   if (end?.kind === "plug") return {height: end.top + PLUG_RISE + PLUG_BEND, hold: PLUG_BEND};
   if (end?.kind === "screw") return {height: end.opening.y, hold: SCREW_APPROACH};
+  if (onLiftedPin) return {height: OFF_BOARD_PIN_JOINT_Y, hold: LANDING};
   return {height: radius, hold: LANDING};
 }
 
