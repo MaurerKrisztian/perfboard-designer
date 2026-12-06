@@ -13,7 +13,8 @@ import {SidebarSection} from "./SidebarSection";
 
 // The Board section: perfboard or stripboard (and a stripboard's strip direction), the board's
 // size in holes, typed or picked from the common board sizes, and Off-board parts: room round the
-// board for parts that aren't on it (src/project-file/off-board.ts), and how much.
+// board for parts that aren't on it (src/project-file/off-board.ts), and how much, beside it. Kept
+// to a few short rows, so the parts list above has the panel's height.
 
 export function BoardSection() {
   const setup = useEditor(() => BoardState.setup);
@@ -37,7 +38,7 @@ export function BoardSection() {
   };
 
   return (
-    <SidebarSection id="board" bodyId="gridSection" icon="board" title="Board">
+    <SidebarSection id="board" bodyId="gridSection" icon="board" title="Board" remember>
       <SegmentedControl id="boardTypeSelector" options={BOARD_TYPES} value={setup.type} onChange={type => switchBoard({type})}/>
       <SegmentedControl id="stripDirectionSelector" options={STRIP_DIRECTIONS} value={setup.strips}
         hidden={setup.type !== "stripboard"} onChange={strips => switchBoard({strips})}/>
@@ -45,42 +46,41 @@ export function BoardSection() {
         e.preventDefault();
         void resize(parseInt(width), parseInt(height));
       }}>
-        <label className="grid-field">
-          <span>Width</span>
-          <input type="number" id="dotMatrixWidth" min="1" value={width} onChange={e => setWidth(e.target.value)}/>
+        <label className="grid-field" title="Holes across">
+          <span>W</span>
+          <input type="number" id="dotMatrixWidth" min="1" aria-label="Width in holes" value={width} onChange={e => setWidth(e.target.value)}/>
         </label>
         <span className="grid-times" aria-hidden="true">×</span>
-        <label className="grid-field">
-          <span>Height</span>
-          <input type="number" id="dotMatrixHeight" min="1" value={height} onChange={e => setHeight(e.target.value)}/>
+        <label className="grid-field" title="Holes down">
+          <span>H</span>
+          <input type="number" id="dotMatrixHeight" min="1" aria-label="Height in holes" value={height} onChange={e => setHeight(e.target.value)}/>
         </label>
         <button id="resizeGridBtn" type="submit">Resize</button>
       </form>
       <div className="grid-presets" id="gridPresets">
         {GRID_PRESETS.map(preset => (
-          <button key={preset.label} className="preset-btn" onClick={() => {
+          <button key={preset.label} className="preset-btn" title={`${preset.label.replace("x", " × ")} cm: ${preset.w} × ${preset.h} holes`} onClick={() => {
             setWidth(String(preset.w));
             setHeight(String(preset.h));
             void resize(preset.w, preset.h);
           }}>{preset.label}</button>
         ))}
       </div>
-      <label className={cx("pdf-section board-off-switch", space > 0 && "is-on")}>
-        <input id="offBoardSwitch" type="checkbox" checked={space > 0}
-          onChange={e => void setOffBoardSpace(e.target.checked ? DEFAULT_OFF_BOARD_SPACE : 0)}/>
-        <span className="pdf-section-text">
-          <strong>Off-board parts</strong>
-          <span>Room round the board for pots, jacks and switches on the case, wired to it</span>
-        </span>
-      </label>
-      {space > 0 && (
-        <label className="board-off-space">
-          <span>Room round it</span>
-          <NumberField id="offBoardSpace" value={space} min={1} max={MAX_OFF_BOARD_SPACE}
-            onCommit={value => setOffBoardSpace(value)}/>
-          <span>holes</span>
+      <div className="board-off">
+        <label className={cx("board-off-switch", space > 0 && "is-on")}
+          title="Room round the board for pots, jacks and switches on the case, wired to it">
+          <input id="offBoardSwitch" type="checkbox" checked={space > 0}
+            onChange={e => void setOffBoardSpace(e.target.checked ? DEFAULT_OFF_BOARD_SPACE : 0)}/>
+          <span>Off-board parts</span>
         </label>
-      )}
+        {space > 0 && (
+          <label className="board-off-space" title="Room round the board, in holes">
+            <NumberField id="offBoardSpace" aria-label="Room round the board, in holes" value={space} min={1} max={MAX_OFF_BOARD_SPACE}
+              onCommit={value => setOffBoardSpace(value)}/>
+            <span>holes</span>
+          </label>
+        )}
+      </div>
     </SidebarSection>
   );
 }

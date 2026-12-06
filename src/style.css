@@ -478,6 +478,25 @@ svg.section-icon {
   display: none;
 }
 
+/* The left panel's sections under the parts list sit close, so the list has the height. */
+#controls > #wire > .section-title,
+#controls > #board > .section-title {
+  padding-top: 0.6rem;
+  padding-bottom: 0.45rem;
+}
+
+#controls .section-body {
+  gap: 0.55rem;
+  padding-bottom: 0.8rem;
+}
+
+#controls .board-switch button,
+#controls .gauge-selector .gauge-btn {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  font-size: 0.82rem;
+}
+
 /* The wire colour in the Wire section's title */
 .active-color-dot {
   width: 12px;
@@ -640,15 +659,15 @@ svg.tool-icon {
   color: var(--copper-hi);
 }
 
+/* Each thickness beside its name: a short line as thick as the wire. */
 .gauge-selector .gauge-btn {
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 0.55rem;
+  gap: 0.45rem;
 }
 
 .gauge-line {
   display: block;
-  width: 70%;
+  flex-shrink: 0;
+  width: 1.1rem;
   border-radius: 2px;
   background-color: var(--silk-faint);
 }
@@ -666,12 +685,12 @@ svg.tool-icon {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 button.color-swatch {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -805,12 +824,30 @@ input::placeholder {
   color: var(--silk-faint);
 }
 
-/* The board's size */
+/* The board's size: W and H, each beside its box, on one row with Resize. */
 .grid-inputs {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 0.4rem;
   margin: 0;
+}
+
+.grid-inputs .grid-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.grid-inputs .grid-field input[type="number"],
+.board-off-space input[type="number"] {
+  width: 3.6rem;
+  padding-top: 0.32rem;
+  padding-bottom: 0.32rem;
+}
+
+.grid-inputs .grid-times {
+  padding-bottom: 0;
 }
 
 .grid-field {
@@ -834,21 +871,23 @@ input::placeholder {
 
 .grid-inputs button {
   margin-left: auto;
-  padding: 0.45rem 0.75rem;
+  padding: 0.32rem 0.7rem;
 }
 
+/* The common sizes, sharing a row. */
 .grid-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.3rem;
 }
 
 button.preset-btn {
-  padding: 0.3rem 0.55rem;
+  flex: 1 0 auto;
+  padding: 0.2rem 0.3rem;
   background: none;
   border-color: var(--line-strong);
   color: var(--silk-dim);
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -856,21 +895,48 @@ button.preset-btn:hover {
   color: var(--silk);
 }
 
-/* Off-board parts: room round the board for parts that aren't on it, and how much. */
+/* Off-board parts: room round the board for parts that aren't on it, and how much, on one row
+   that keeps its height as the box comes and goes. */
+.board-off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.9rem;
+}
+
 .board-off-switch {
-  padding: 0.5rem 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--silk-dim);
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.board-off-switch:hover,
+.board-off-switch.is-on {
+  color: var(--silk);
+}
+
+.board-off-switch input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--copper);
+  cursor: pointer;
 }
 
 .board-off-space {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
   color: var(--silk-faint);
   font-size: 0.8rem;
 }
 
 .board-off-space input[type="number"] {
-  width: 4rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -4737,6 +4803,27 @@ button.ask-chip:hover {
   .section-body {
     padding-left: 0.25rem;
     padding-right: 0.25rem;
+  }
+
+  /* Fingers get bigger targets than the desktop panel's compact rows. */
+  #controls .board-switch button,
+  #controls .gauge-selector .gauge-btn {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  button.color-swatch {
+    width: 28px;
+    height: 28px;
+  }
+
+  .swatch-grid {
+    gap: 0.55rem;
+  }
+
+  button.preset-btn {
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
   }
 
   /* Add shows only the parts; More everything else. */

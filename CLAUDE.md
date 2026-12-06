@@ -381,7 +381,7 @@ dragging, turning, Change Length and pasting keep to that (`src/features/off-boa
 `resizedPlaces()` is the one rule for where things go when the board's size or space changes (what's
 off the board keeps its distance from the edges it's past), used by the editor's `resizeBoard()` and
 the MCP's `set_board`. In the editor `BoardState.offBoardSpace` holds it, set by the Board section's
-Off-board parts and Room round it (`setOffBoardSpace()`, a resize: it clears undo and asks before
+Off-board parts and the holes box beside it (`setOffBoardSpace()`, a resize: it clears undo and asks before
 dropping anything); `createDotGrid()` adds a dot per place there (`IDot.offBoard`), the canvas margin
 takes the whole space, and `BoardView.offBoardSpace` draws it (`layers/off-board.ts`, editor only).
 Pictures grow by what's placed off the board (`boardOverhang()`), solder joints stay in the board's

@@ -24,7 +24,7 @@ export function WireSection() {
   const badge = <span id="activeColorBadge" className="active-color-dot" title="The colour new wires get" style={{background: color}}/>;
 
   return (
-    <SidebarSection id="wire" bodyId="wireSection" icon="wire" title="Wire" extra={badge}>
+    <SidebarSection id="wire" bodyId="wireSection" icon="wire" title="Wire" extra={badge} remember>
       <div className="gauge-selector" id="wireGaugeSelector" role="group" aria-label="Thickness">
         {GAUGES.map(gauge => (
           <button key={gauge.width} className={cx("gauge-btn", width === gauge.width && "active-mode")} aria-pressed={width === gauge.width}

@@ -627,7 +627,7 @@ the board (`-space` to `cols + space - 1`). The rules, all in `src/project-file/
   empty space alone doesn't.
 
 In the editor, `BoardState.offBoardSpace` holds it, changed only like a resize (the Board section's
-Off-board parts and Room round it call `setOffBoardSpace()`, which clears undo). `createDotGrid()`
+Off-board parts and the holes box beside it call `setOffBoardSpace()`, which clears undo). `createDotGrid()`
 adds a dot for every place in the space with `IDot.offBoard`, so hover, placing, dragging and the
 Wire tool work there as on the board; the tools that need copper check the flag. The canvas margin
 takes the whole space (`fitMarginToParts()`), and `BoardView.offBoardSpace` draws its mat, points
