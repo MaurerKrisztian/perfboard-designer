@@ -224,9 +224,14 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+// Whether the tour has been shown, by itself or from Help.
+export function hasSeenTour(): boolean {
+  return readStored(SEEN_KEY, false);
+}
+
 // Opens the tour once, on the first visit to the editor.
 export function showTourOnFirstVisit() {
-  if (!readStored(SEEN_KEY, false)) openDialog({kind: "tour", chapter: "basics", firstVisit: true});
+  if (!hasSeenTour()) openDialog({kind: "tour", chapter: "basics", firstVisit: true});
 }
 
 interface TourProps {

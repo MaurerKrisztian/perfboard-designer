@@ -4,6 +4,7 @@ import {ProjectNameButton} from "./ProjectNameButton";
 import {AccountButton} from "./AccountButton";
 import {openDialog} from "../dialogs/dialog-store";
 import {openProjectsDialog} from "../dialogs/ProjectsDialog";
+import {DISCORD_INVITE_URL} from "../dialogs/DiscordInviteDialog";
 import {layoutStore, toggleFocusMode, toggleSidebar} from "../layout/layout-store";
 import {cx} from "../lib/class-names";
 import {useStore} from "../lib/store";
@@ -79,6 +80,9 @@ export function AppHeader() {
               <MenuLink href="../learn/">Layout &amp; Soldering Guides</MenuLink>
               <MenuLink href="../mcp-server/">Design with AI (MCP)</MenuLink>
               <MenuDivider/>
+              <MenuLink href={DISCORD_INVITE_URL} onClick={() => reportUsage({name: "discord_join", opened_by: "help"})}>
+                Join the Discord
+              </MenuLink>
               <MenuLink href="https://github.com/MaurerKrisztian/perfboard-designer/issues">Report a Bug</MenuLink>
               <MenuLink href="../privacy/">Privacy Policy</MenuLink>
               {hasConsentSettings() && <MenuItem onClick={openConsentSettings}>Cookie Settings...</MenuItem>}

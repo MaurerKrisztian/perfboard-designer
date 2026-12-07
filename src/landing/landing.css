@@ -628,6 +628,13 @@ h1, h2, h3 {
   }
 }
 
+/* The landing's nav is the longest: its extras need the most room. */
+@media (max-width: 1460px) {
+  .landing .site-nav .nav-extra {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);

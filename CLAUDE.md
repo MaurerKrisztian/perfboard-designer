@@ -202,6 +202,12 @@ same names in `tools/demo-video/scenes/tour/`; the user guide shows them too, in
 what they show. When a change alters what a clip shows, or how a feature a slide explains works,
 update the slide (and the guide) and record its clip again.
 
+**Discord invitation**: `src/ui/dialogs/DiscordInviteDialog.tsx` invites the visitor to the
+community's Discord server once (localStorage `discord_invite_seen`): never on the first visit (the
+tour's), and only once no other dialog or question is open; Help › Join the Discord stays. Its
+`DISCORD_INVITE_URL` is the same invite every page links in its header and footer (and the
+landing's and guide's FAQ): a new invite changes them all.
+
 **Phone layout**: on a small or touch screen (one media query, in both the end of `src/style.css`
 and `PHONE_QUERY` in `src/ui/hooks/use-media-query.ts`; keep them the same) the board fills the
 screen, a bottom toolbar (`src/ui/mobile/MobileNav.tsx`: Select, Wire, Solder, Add, Nets, More)

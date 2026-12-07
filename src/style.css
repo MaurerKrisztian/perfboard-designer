@@ -557,6 +557,7 @@ button.has-description:hover {
 }
 
 button.btn-accent,
+a.btn.btn-accent,
 button.btn-primary,
 button.btn-success {
   background-color: var(--copper);
@@ -565,7 +566,12 @@ button.btn-success {
   font-weight: 600;
 }
 
+a.btn {
+  text-decoration: none;
+}
+
 button.btn-accent:hover,
+a.btn.btn-accent:hover,
 button.btn-primary:hover,
 button.btn-success:hover {
   background-color: var(--copper-hi);
@@ -4431,6 +4437,28 @@ button.has-badge {
 
 .context-menu button[hidden] {
   display: none;
+}
+
+/* The invitation to the Discord server (DiscordInviteDialog.tsx) */
+.discord-card {
+  max-width: 440px;
+}
+
+.discord-body {
+  gap: 0.6rem;
+}
+
+.discord-text,
+.discord-note {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--silk);
+}
+
+.discord-note {
+  font-size: 0.82rem;
+  color: var(--silk-dim);
 }
 
 /* The editor's own questions (ask-dialog.ts) */

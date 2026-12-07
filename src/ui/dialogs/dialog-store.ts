@@ -22,6 +22,8 @@ export type OpenDialog =
   | {kind: "users"}
   // The tour (TourDialog.tsx), open at a chapter; `firstVisit`: opened by itself, not from Help.
   | {kind: "tour"; chapter: TourChapterId; firstVisit?: boolean}
+  // The invitation to the Discord server, asked once (DiscordInviteDialog.tsx).
+  | {kind: "discord"}
   // One placed fixed-pin part's own pin names (a JST's +5V and GND).
   | {kind: "pin-names"; part: PlacedAdvancedComponent}
   // The parts list's one way to make a part of your own: pick what kind, then its editor below.

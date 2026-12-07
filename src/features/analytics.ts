@@ -76,7 +76,11 @@ export type UsageEvent =
   // The tour, opened at a chapter by itself on the first visit or from Help, and each chapter
   // watched to its last slide.
   | {name: "tour_open"; tour_chapter: string; opened_by: "first_visit" | "help"}
-  | {name: "tour_finish"; tour_chapter: string};
+  | {name: "tour_finish"; tour_chapter: string}
+  // The invitation to the Discord server shown (once per browser, on a later visit), and its
+  // link followed, from the invitation or from Help › Join the Discord.
+  | {name: "discord_invite"}
+  | {name: "discord_join"; opened_by: "popup" | "help"};
 
 declare global {
   interface Window {

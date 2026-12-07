@@ -61,8 +61,8 @@ export function MenuCheckbox({id, checked, onClick, children}: {id?: string; che
   );
 }
 
-export function MenuLink({href, children}: {href: string; children: ReactNode}) {
-  return <a href={href} target="_blank" rel="noopener" role="menuitem">{children}</a>;
+export function MenuLink({href, onClick, children}: {href: string; onClick?: () => void; children: ReactNode}) {
+  return <a href={href} target="_blank" rel="noopener" role="menuitem" onClick={onClick}>{children}</a>;
 }
 
 export function MenuDivider() {

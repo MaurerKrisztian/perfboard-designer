@@ -779,6 +779,12 @@ MCP server.
   recorded from the scenes in `tools/demo-video/scenes/tour/` (`tools/demo-video/README.md`). The
   user guide shows the same clips in the sections about what they show. When a change alters what
   one shows, record it again rather than leaving the tour and the guide out of date.
+- A later visit invites the visitor to the Discord server, once (`src/ui/dialogs/DiscordInviteDialog.tsx`,
+  localStorage `discord_invite_seen`): `offerDiscordInvite()`, called by `App` after the tour's
+  first-visit check, waits a while after the editor opens and then for no other dialog or question
+  to be open, so it never covers the tour or something opened on purpose. Help › Join the Discord
+  is always there. The invite link is `DISCORD_INVITE_URL` there; the site's pages link the same
+  invite in their header and footer, so a new invite means changing them all.
 
 **Share links** carry a whole project in the editor URL's fragment: `#name=…&z=…`, or
 `json=`/`src=` for links written by people and programs. A **short link**, `#name=…&p=<id>`,
