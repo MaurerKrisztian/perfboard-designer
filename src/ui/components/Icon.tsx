@@ -66,6 +66,10 @@ const ICONS = {
   "grip": <><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></>,
   "eye": <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></>,
   "flip": <><path d="M4 9h12a4 4 0 0 1 0 8H9"/><path d="m7 6-3 3 3 3"/></>,
+  // A cog: settings.
+  "settings": <><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5"/><path d="M18.5 12H21M16.6 16.6l1.8 1.8M12 18.5V21M7.4 16.6l-1.8 1.8M5.5 12H3M7.4 7.4 5.6 5.6M12 5.5V3M16.6 7.4l1.8-1.8" strokeWidth="2.6"/></>,
+  // Two pins and the route between them, with a spark: the autorouter.
+  "autoroute": <><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="12.5" r="2.5"/><path d="M7 19.5h4.5a2 2 0 0 0 2-2v-3a2 2 0 0 1 2-2H17"/><path d="M7.5 2.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1z"/></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

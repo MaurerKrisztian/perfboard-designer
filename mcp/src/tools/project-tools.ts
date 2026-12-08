@@ -1,16 +1,13 @@
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
-import {computeNets, fileVersionFor, layoutProjectWires, ProjectFile, ProjectFileError, readProjectFile} from "../editor";
+import {fileVersionFor, ProjectFile} from "../editor";
 import {EXAMPLE_IDS, EXAMPLES, exampleProject} from "../examples";
 import {editOp} from "../edit-ops";
 import {applyEdits, isEditError, pinsOf} from "../edit-project";
-import {HeldProject, heldProject, holdProject, replaceHeldProject, saveHeldProject, unknownProjectId} from "../project-handles";
-import {expectedNets, expectNetsInput, projectIdInput, projectInput, projectSource} from "../project-source";
-import {boardSummary, partCount} from "../project-summary";
-import {netsReport} from "../nets-report";
-import {validateProject} from "../validate";
+import {heldProject, holdProject, saveHeldProject, unknownProjectId} from "../project-handles";
+import {expectNetsInput, keepExpectNets, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
+import {checkedProject} from "../checked-project";
 import {failure, reply} from "../reply";
-import {plural} from "../text";
 
 // Making and changing the projects kept here: new_project, edit_project and get_project.
 
@@ -45,7 +42,7 @@ export function registerProjectTools(server: McpServer) {
 
   server.registerTool("edit_project", {
     title: "Edit project",
-    description: "Changes a project kept here, by a list of ops applied in order: add_part, update_part (move, turn, change value or ref), remove_parts, add_wire (from/to, or a `path` of holes made into one wire per leg), update_wire, remove_wires, set_board, add_cuts / remove_cuts (stripboard), set_pad (a note on a hole), set_description (what the board is and how it works, for whoever opens it), set_build_order (the steps to build it in, when the automatic order isn't the one). If any op can't be done, none are. Returns what changed, where the pins of added or moved parts landed, and the board checked as validate_project does (with any expectNets remembered for it); when it has no errors, also its nets. get_project returns the whole file. The goal is a board that's right, looks neat and is easy to solder, not just the shortest wires: parts in tidy rows near what they connect to, connectors at the edges, straight wires with few corners and no crossing you can avoid, none over a part's body. Before giving the user the link, look at it (render_board with format \"png\"), rework what's messy and check it again.",
+    description: "Changes a project kept here, by a list of ops applied in order: add_part, update_part (move, turn, change value or ref), remove_parts, add_wire (from/to, or a `path` of holes made into one wire per leg), update_wire, remove_wires, set_board, add_cuts / remove_cuts (stripboard), set_pad (a note on a hole), set_description (what the board is and how it works, for whoever opens it), set_build_order (the steps to build it in, when the automatic order isn't the one). If any op can't be done, none are. Returns what changed, where the pins of added or moved parts landed, and the board checked as validate_project does (with any expectNets remembered for it, which stay saved as the project's required connections); when it has no errors, also its nets. get_project returns the whole file. The goal is a board that's right, looks neat and is easy to solder, not just the shortest wires: parts in tidy rows near what they connect to, connectors at the edges, straight wires with few corners and no crossing you can avoid, none over a part's body. Before giving the user the link, look at it (render_board with format \"png\"), rework what's messy and check it again.",
     inputSchema: {
       projectId: projectIdInput,
       project: projectInput.describe("A whole project file to start from instead of a projectId: it's kept here and the reply gives its new projectId."),
@@ -56,15 +53,9 @@ export function registerProjectTools(server: McpServer) {
   }, async ({projectId, project, ops, expectNets}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
-    let held = from.held;
-    if (!held) {
-      const given = validateProject(from.raw);
-      if (!given.project) return failure("The project couldn't be read.", given.problems);
-      if (given.unreadable.length) {
-        return failure("Some of the project's entries couldn't be read. Fix them first (validate_project lists them), or edit what's left: pass its projectId from validate_project.", given.problems);
-      }
-      held = await holdProject(given.project);
-    }
+    const kept = await keptProject(from);
+    if ("error" in kept) return failure(kept.error, kept.details);
+    const {held} = kept;
 
     let result;
     try {
@@ -73,20 +64,10 @@ export function registerProjectTools(server: McpServer) {
       if (isEditError(err)) return failure(err.message);
       throw err;
     }
-    // Read back as the editor would: anything the reader leaves out (a part pushed off a shrunk
-    // board) would be lost without a word, so it's refused instead.
-    let read;
-    try {
-      read = readProjectFile(result.project);
-    } catch (err) {
-      return failure(`${err instanceof ProjectFileError ? err.message : String(err)} No change was made.`);
-    }
-    if (read.skipped) {
-      return failure("These ops would leave entries the editor can't read, so no change was made:", validateProject(result.project).unreadable);
-    }
+    const read = readBack(result.project, "These ops would leave entries the editor can't read, so no change was made:");
+    if ("error" in read) return failure(read.error, read.details);
 
-    replaceHeldProject(held, read.project);
-    expectedNets(expectNets, held);
+    keepExpectNets(held, expectNets, read.project);
     await saveHeldProject(held);
     return reply({
       changes: result.changes,
@@ -112,30 +93,4 @@ function blankProject(cols: number, rows: number, strips?: "horizontal" | "verti
   const board: ProjectFile["board"] = strips ? {type: "stripboard", cols, rows, strips, cuts: []} : {type: "perfboard", cols, rows};
   const empty = {pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [], customIcs: []};
   return {version: fileVersionFor({board, ...empty}), board, ...empty};
-}
-
-// What new_project and edit_project tell the agent after a change: whether the board is valid now
-// and what's wrong, and when it's valid, its nets, so it needn't call get_nets to check them.
-function checkedProject(held: HeldProject) {
-  const {project, expectNets} = held;
-  const {ok, problems, notes} = validateProject(project, expectNets);
-  const checkedAgainst = [
-    expectNets ? `expectNets (${plural(expectNets.length, "net")})` : undefined,
-    project.requirements?.validate ? "saved requirements" : undefined,
-  ].filter(Boolean).join("; ");
-  const nets = ok ? netsReport(project, computeNets(project), layoutProjectWires(project), i => i) : undefined;
-  return {
-    projectId: held.id,
-    revision: held.revision,
-    board: boardSummary(project.board),
-    parts: partCount(project),
-    wires: project.wires.length,
-    ok,
-    ...(checkedAgainst ? {checkedAgainst} : {}),
-    problems,
-    ...(notes.length ? {notes: `${plural(notes.length, "note")} (wires crossing and the like): validate_project lists them.`} : {}),
-    ...(nets
-      ? {nets: nets.nets, unconnected: nets.unconnected, ...(nets.strayWires ? {strayWires: nets.strayWires} : {})}
-      : {nets: "Left out while the board has errors: fix them, or call get_nets."}),
-  };
 }

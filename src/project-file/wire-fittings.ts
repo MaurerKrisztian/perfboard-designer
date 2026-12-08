@@ -46,7 +46,7 @@ export function isLead(wire: SavedWire, board: Pick<SavedBoard, "cols" | "rows">
 }
 
 // Every connector pin a lead can be fastened to, by its hole.
-function connectorPins(project: Pick<ProjectFile, "placedAdvancedComponents">): Map<string, WireFitting> {
+export function connectorPins(project: Pick<ProjectFile, "placedAdvancedComponents">): Map<string, WireFitting> {
   const pins = new Map<string, WireFitting>();
   for (const entry of project.placedAdvancedComponents) {
     const def = advancedDefinitionFor(entry);

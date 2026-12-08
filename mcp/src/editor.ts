@@ -1,6 +1,6 @@
 // Everything this server takes from the editor (../../src): its project file format, parts
-// definitions, the shared code that reads a board (pins, nets, wire crossings, share links) and
-// the board renderer.
+// definitions, the shared code that reads a board (pins, nets, wire crossings, share links), the
+// board renderer and the autorouter.
 // The only file here that imports the editor's source, so the dependency is one-way and in one
 // place: the editor never imports the server. Only pure modules (no DOM, no editor state) belong
 // here; esbuild bundles them into dist/server.js.
@@ -47,6 +47,15 @@ export {
 } from "../../src/project-file/off-board";
 export {fittingText, isLead, wireFittings} from "../../src/project-file/wire-fittings";
 export {pluggedParts} from "../../src/project-file/plugged-parts";
-export {includeRequiredComponents, validateRequirements} from "../../src/project-file/requirements";
+export {
+  type CircuitRequirements, createRequirements, includeRequiredComponents, requiredPinKey, requirementPinName, validateRequirements,
+} from "../../src/project-file/requirements";
+// The autorouter, the same one the editor's Autoroute runs, and its settings.
+export {autoroute, type AutorouteResult, type NetRouteReason, type NetRouteReport, withAdditions} from "../../src/project-file/autoroute/autoroute";
+export {clearsCuts, connectionsLost, withoutWiring} from "../../src/project-file/autoroute/from-scratch";
+export {
+  type AutorouteOptions, DEFAULT_AUTOROUTE_OPTIONS, MAX_ROUTE_WIDTH, MIN_ROUTE_WIDTH, readAutorouteOptions, ROUTE_COLOR, ROUTE_COLORS,
+  ROUTE_CROSSINGS, ROUTE_EFFORTS, ROUTE_LOOKS, ROUTE_WIRE_KINDS,
+} from "../../src/project-file/autoroute/options";
 export {buildSteps, describeBuildSteps} from "../../src/project-file/build-order";
 export {type SavedBuildItem} from "../../src/project-file/project-file";

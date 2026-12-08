@@ -2,7 +2,9 @@ import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import {buildSteps, computeNets, describeBuildSteps, GridPos, layoutProjectWires, offBoardSpace, partPins, ProjectFile} from "../editor";
 import {holdProject, saveHeldProject} from "../project-handles";
-import {expectedNets, expectNetsInput, holeInput, projectIdInput, projectInput, projectSource, readSource} from "../project-source";
+import {
+  expectNetsFor, expectNetsInput, holeInput, keepExpectNets, projectIdInput, projectInput, projectSource, readSource, withExpectedNets,
+} from "../project-source";
 import {boardSummary, partCount} from "../project-summary";
 import {netsReport} from "../nets-report";
 import {renderBoard} from "../render-board";
@@ -22,16 +24,18 @@ const MIN_READABLE_HOLE_PX = 20;
 export function registerBoardTools(server: McpServer) {
   server.registerTool("validate_project", {
     title: "Validate project",
-    description: "Checks a project file and lists every problem with where it is: entries the editor would leave out, unknown parts, pins off the board, two parts' pins in one hole (an error, but for a part plugged into female headers, every pin in a female-header's socket; two parts' leads, a warning), overlapping parts, wires that connect nothing (a loose end, or no pins on their net), duplicate wires, a two-lead part with both leads on one net or strip (shorted out), IC pins and two-lead parts' leads connected to nothing, supply rails shorted together (a positive supply and ground, two different voltages, a battery's two terminals; VCC with 5V or GND with AGND is one rail), polarized parts in backwards (an LED, an electrolytic capacitor or + and − pins the wrong way round on the supply rails, or a diode conducting straight across the supply), and on a stripboard, pins or wire ends in a cut hole. The rails are pins named like VCC, GND or 5V, battery holders' terminals, and holes noted with a rail's name (\"+9V\"). With expectNets, every connection missing from the board or extra on it is an error. Enabled saved requirements also check intended connections, missing components/pins and unused pins; unspecified pins produce an incomplete-coverage warning, not a full match. Notes list what's worth a look but often meant: a wire passing over a pin or lead without ending there (so not joined to it), a strip joining a chip's own pins, and wires crossing each other (fine: insulated jumpers). The editor shows people the same problems at the same levels. Fix all errors before making a link. A project sent whole is kept here: the reply's projectId stands for it in every other tool.",
+    description: "Checks a project file and lists every problem with where it is: entries the editor would leave out, unknown parts, pins off the board, two parts' pins in one hole (an error, but for a part plugged into female headers, every pin in a female-header's socket; two parts' leads, a warning), overlapping parts, wires that connect nothing (a loose end, or no pins on their net), duplicate wires, a two-lead part with both leads on one net or strip (shorted out), IC pins and two-lead parts' leads connected to nothing, supply rails shorted together (a positive supply and ground, two different voltages, a battery's two terminals; VCC with 5V or GND with AGND is one rail), polarized parts in backwards (an LED, an electrolytic capacitor or + and − pins the wrong way round on the supply rails, or a diode conducting straight across the supply), and on a stripboard, pins or wire ends in a cut hole. The rails are pins named like VCC, GND or 5V, battery holders' terminals, and holes noted with a rail's name (\"+9V\"). With expectNets, every connection missing from the board or extra on it is an error (and a kept project saves them as its required connections). Without them, enabled saved requirements check intended connections, missing components/pins and unused pins; unspecified pins produce an incomplete-coverage warning, not a full match. Notes list what's worth a look but often meant: a wire passing over a pin or lead without ending there (so not joined to it), a strip joining a chip's own pins, and wires crossing each other (fine: insulated jumpers). The editor shows people the same problems at the same levels. Fix all errors before making a link. A project sent whole is kept here: the reply's projectId stands for it in every other tool.",
     inputSchema: {project: projectInput, projectId: projectIdInput, expectNets: expectNetsInput},
     annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false},
   }, async ({project, projectId, expectNets}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
-    const {ok, project: read, leftOut, problems, notes} = validateProject(from.raw, expectedNets(expectNets, from.held));
-    // A file sent whole is kept as the editor reads it.
-    if (from.held && expectNets) await saveHeldProject(from.held);
-    const held = from.held ?? (read ? await holdProject(read, {...(expectNets?.length ? {expectNets} : {})}) : undefined);
+    const revision = from.held?.revision;
+    const nets = from.held ? keepExpectNets(from.held, expectNets) : expectNetsFor(expectNets).expectNets;
+    const {ok, project: read, leftOut, problems, notes} = validateProject(from.held?.project ?? from.raw, nets);
+    if (from.held && (expectNets || from.held.revision !== revision)) await saveHeldProject(from.held);
+    // A file sent whole is kept as the editor reads it, with expectNets saved in it.
+    const held = from.held ?? (read ? await holdProject(withExpectedNets(read, nets), {...(nets ? {expectNets: nets} : {})}) : undefined);
     const keptPartly = !from.held && read && leftOut > 0;
     return reply({
       ok,

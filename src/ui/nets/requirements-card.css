@@ -350,3 +350,134 @@ svg.reqs-mark {
 .reqs-ratsnest kbd {
   margin-left: 0.25rem;
 }
+
+/* The autorouter (AutoroutePanel.tsx): Autoroute and its settings, how far a run has got, then
+   what it added and the nets it couldn't wire. */
+.reqs-route {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.4rem;
+}
+
+.reqs-route-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.reqs-route-head .btn-accent {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.82rem;
+}
+
+.reqs-route-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--silk-dim);
+  font-size: 0.78rem;
+}
+
+/* Missing or All, beside Autoroute: as tall as the button beside it. */
+.reqs-route-scope .board-switch button {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+/* Autoroute with no nets yet: looks disabled, but still answers a hover or click with why. */
+button.reqs-route-locked {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.82rem;
+  opacity: 0.45;
+  cursor: help;
+}
+
+button.reqs-route-locked:hover,
+button.reqs-route-locked[aria-expanded="true"] {
+  opacity: 0.7;
+}
+
+button.reqs-route-settings {
+  margin-left: auto;
+  padding: 0.35rem;
+  background: none;
+  border: none;
+  color: var(--silk-dim);
+}
+
+button.reqs-route-settings:hover {
+  background-color: var(--ink-2);
+  color: var(--silk);
+}
+
+.reqs-route.is-running {
+  padding: 0.5rem 0.6rem 0.6rem;
+  background-color: var(--copper-wash);
+  border: 1px solid var(--copper-line);
+  border-radius: var(--radius-m);
+}
+
+.reqs-route-bar {
+  height: 4px;
+  overflow: hidden;
+  background-color: var(--ink-3);
+  border-radius: 2px;
+}
+
+.reqs-route-bar span {
+  display: block;
+  height: 100%;
+  background-color: var(--copper);
+  transition: width 0.2s ease;
+}
+
+.reqs-route-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  background-color: var(--ink-2);
+  border-left: 2px solid var(--copper);
+  border-radius: var(--radius-s);
+}
+
+.reqs-route-result.has-failed {
+  border-left-color: var(--warn);
+}
+
+.reqs-route-result p {
+  margin: 0;
+  color: var(--silk);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.reqs-route-result p.reqs-muted {
+  color: var(--silk-faint);
+  font-size: 0.75rem;
+}
+
+/* A plain line of text (buttons are flex boxes, which would squeeze the net's name). */
+button.reqs-route-failed {
+  display: block;
+  width: 100%;
+  padding: 0.2rem 0;
+  background: none;
+  border: none;
+  color: var(--silk-dim);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.reqs-route-failed:hover {
+  background: none;
+  color: var(--silk);
+}
+
+button.reqs-route-failed strong {
+  color: var(--warn);
+  font-weight: 600;
+}

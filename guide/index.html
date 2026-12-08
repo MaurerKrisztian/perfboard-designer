@@ -140,6 +140,7 @@
           <li><a href="#solder-side">Solder side view</a></li>
           <li><a href="#build-mode">Build it step by step</a></li>
           <li><a href="#requirements">Required connections</a></li>
+          <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
           <li><a href="#saving">Save, share and export</a></li>
           <li><a href="#ai">Design with AI</a></li>
@@ -878,6 +879,43 @@
             <figcaption>Use current wiring copies the board's connections as the plan; a deleted wire leaves its net unticked.</figcaption>
           </figure>
         </section>
+        <section id="autoroute">
+          <h2>Autoroute: wire the required connections in one click</h2>
+          <p>Once your parts are placed and the <a href="#requirements">required connections</a> are listed,
+            the autorouter can wire them for you. Press <strong>Autoroute</strong> at the top of Required
+            connections: it wires every net that isn't wired yet, keeping the board's own wires and
+            parts as they are. To wire a single net, press the route button beside it (it shows when
+            you point at the net).</p>
+          <p>Beside the button, <strong>Missing</strong> or <strong>All</strong> says what it wires.
+            Missing, the usual one, wires only the connections that aren't wired yet. All starts from
+            scratch: it takes every wire off the board (on a stripboard, every link, and its cuts too
+            when it may cut strips) and wires all the required nets again, for when you'd rather it
+            laid out the whole board, or to try other settings on all of it. If the board's wires also
+            connect pins that no required net lists, it asks first, since those connections won't come
+            back. Either way it's one step that Undo takes back.</p>
+          <ul>
+            <li>It lays the wires a careful builder would: straight runs, few bends and crossings, and
+              never a wire over a pin or ending where another passes over. On a perfboard it uses
+              solder paths on the copper side where they fit and jumpers on top to get across them; on a
+              stripboard it wires along the strips, cuts them where two nets would meet, and adds links.
+              Parts off the board get a lead to their net, one plug per header pin.</li>
+            <li>Everything it adds is one step: <strong>Undo</strong> in its summary, or
+              <kbd>Ctrl</kbd>+<kbd>Z</kbd>, takes it all back. The summary says what it added, and names
+              any net it couldn't wire and why; click one to light up its pins.</li>
+            <li>The gear beside the button opens <strong>Autoroute settings</strong>: which wires it may
+              use (solder paths and jumpers, only one of them, jumpers on the solder side too), whether to
+              prefer few bends or short wires, diagonal wires, jumpers under other parts, no crossings at
+              all, colours by net or the Wire section's colour, and a quick or a thorough search. Wires are
+              as wide as the Wire section says. <strong>Save and route again</strong> takes back what it
+              just added and tries the new settings, so you can compare.</li>
+            <li>It works in the background, so the editor stays usable; <strong>Stop</strong> ends it
+              without adding anything. If you change the board meanwhile, it adds nothing and offers
+              to try again.</li>
+          </ul>
+          <p>When a net can't be wired, give the parts a little more room, or allow more in the
+            settings: both kinds of wire, diagonals, or jumpers under parts or on the solder side. The
+            board's checks run on everything it adds, so it never wires a net wrong to wire it at all.</p>
+        </section>
         <section id="3d-view">
           <h2>Build and check the board in 3D</h2>
           <p>
@@ -1098,6 +1136,9 @@
             assistants can lay out boards for you. Describe the circuit, such as "a 555 LED blinker on
             a small perfboard", and the assistant picks the parts, places them, routes the wires,
             checks every connection and gives you a link that opens the board here, ready to change.
+            The board comes with the connections it was meant to make, under
+            <a href="#requirements">Required connections</a> in the Nets panel: each is ticked off once
+            it's wired, and <strong>Autoroute</strong> wires them again after you move a part.
             It can also read a board you share with it and edit it.
           </p>
           <p><a class="button button-ghost" href="../mcp-server/">Set up the MCP server →</a></p>

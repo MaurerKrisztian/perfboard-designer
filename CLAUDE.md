@@ -54,12 +54,15 @@ nets. The ratsnest draws each connection still missing as a dashed line from pin
 joins counting as one; `src/features/ratsnest-view.ts` at every redraw, so it follows a part as it
 moves, the selected parts' and lit net's lines bold; the Ratsnest switch atop Required connections
 (`RatsnestSwitch` in `RequirementsCard.tsx`) or L, remembered as
-`show_ratsnest`; `view.ratsnest`, `layers/ratsnest.ts`, left out of downloads). Preserve multi-net
+`show_ratsnest`; `view.ratsnest`, `layers/ratsnest.ts`, left out of downloads). Autoroute, under
+that switch, wires what's still missing in one click (or, with All beside it, every net again from
+scratch), or one net from its row (Autorouter below). Preserve multi-net
 requirement highlights instead of following only one actual net. `placePart()` records a new
 part's required inventory entry and the physical part in one history batch. Deleted parts remain
 required until explicitly forgotten. New projects clear requirements; resizing/copying and MCP
-edits preserve them. MCP validation checks saved requirements only when enabled; `expectNets` is
-unchanged. A top-level `schematic` field from older editors is read and ignored. Release the
+edits preserve them. MCP validation checks saved requirements only when enabled and no `expectNets`
+are given: `expectNets` given for a kept project are saved as its requirements (every other pin
+required unused), replacing any before, and `[]` takes them out with them. A top-level `schematic` field from older editors is read and ignored. Release the
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
 parts' own pin names (version 11) and build orders (version 12): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
@@ -576,7 +579,12 @@ whose wires bend at `via` holes; a `path`'s corners are wire ends instead; `sold
 `add_part` can also make a part of the agent's own, `custom` (a custom module, or with `shape` a part in a
 catalog package) or `chip` (into `customIcs`), checked by the editor's `readCustomPart()`),
 get pin positions, draw it as text (`render_board`, `mcp/src/render-board.ts`), list the board's
-nets (`get_nets`), validate it, make and read share links. `make_share_link` also returns `image`:
+nets (`get_nets`), validate it, make and read share links, and wire it with the editor's own
+autorouter (`autoroute`, `mcp/src/tools/autoroute-tool.ts`: the nets in `expectNets`, made into
+required connections for the router with every other pin required unused, as `expectNets` means,
+and saved in the project as them, else the project's saved ones; `settings` take `options.ts`'s
+value lists, `fromScratch` the shared `from-scratch.ts`, `dryRun` changes nothing, `only` picks
+nets; never routing logic in `mcp/`). `make_share_link` also returns `image`:
 the Worker's `GET /render.svg?<a share link's fragment>` (`mcp/src/image-requests.ts`, `z=`/`json=`
 only, never fetching `src=`), an SVG picture drawn by the editor's own board renderer with the part
 icons `build.mjs` bakes in (`mcp/src/board-image.ts`); `GET /render.png?…` serves it as a PNG.
@@ -601,7 +609,7 @@ Durable Object per project on the Worker, so a tool that changes a kept entry ca
 `edit_project`'s ops (schema in `mcp/src/edit-ops.ts`, one function per op in `edit-project.ts`) only change file entries, all or none, and refuse
 a change the reader would drop (e.g. a part pushed off a shrunk board); its reply, like
 `new_project`'s, checks the board as `validate_project` does and lists the nets once there are no
-errors. `expectNets` given for a projectId is remembered for later checks. Link base URL defaults
+errors. `expectNets` given for a projectId is remembered for later checks and saved in the project as its required connections (`keepExpectNets()`/`withExpectedNets()` in `project-source.ts`, which every tool taking it goes through), so the user's editor shows them. Link base URL defaults
 to `PERFBOARD_EDITOR_URL` (set in the client's MCP config), else the public site. **Stored
 projects** (`mcp/src/stored-projects.ts`) are optional and extra: `make_share_link` with `store`/
 `storeAs` also freezes the project under a short id made from a name (a few characters of its
@@ -792,6 +800,46 @@ over the end of a later wire lying along it; two wires of one look ending alone 
 bend (`joined`); leads to parts off the board come last, in the air (Parts off the board above). In the editor, `ILine.via`
 holds a wire's corners and `src/features/line-path.ts` its geometry (hit-testing, splitting a wire
 at a hole it runs over or bends at).
+
+**Autorouter** (`src/project-file/autoroute/`, pure): wires the requirements' nets (only those)
+from a project file alone. `autoroute(project, options, request)` returns the wires to add (jumpers,
+solder paths, leads to parts off the board) and a stripboard's cuts, a report per net (routed,
+already, partial, failed or skipped, and why: `shorted`, `strip`, `pins`, `cut`, `no-room`,
+`checks`) and the run's figures; it never changes or removes what's there. `options.ts` is what it
+may lay and prefers (`AutorouteOptions`, each choice's values listed once for the MCP tool's schema
+too; `readAutorouteOptions()` fills in whatever's missing or not understood, `routeCosts()` makes the
+costs); `from-scratch.ts` is routing every net again (`withoutWiring()`, `connectionsLost()`), shared by
+the editor's All and the MCP tool's `fromScratch`; `route-model.ts`'s `prepareRoute()` sees the board once:
+what's in each hole and which net owns it, each net as islands the board joins already, the other
+required nets and pins required unused as owners to keep clear of (a pin no requirement names is
+neutral), a net the board already joins to another `blocked`, parts' bodies (`covered`/`under`: a
+top jumper goes under a part's body to that part's pin, under others only with the setting on) and
+how many leads a plug-on connector's pin still takes (`plugRoom`); `router.ts` grows each net as a
+tree by A* over (hole, layer, the way in) on four layers (top jumper, solder-side jumper, solder
+path, strip copper), settling clashes by PathFinder's negotiated congestion, then rerouting strictly
+what still clashes, rerouting each net around the rest, and letting a net that didn't fit push aside
+the nets in its way; `assemble.ts` makes the routes wires (`chainsOf()`, `wireOf()`), leads
+(`leadsFor()`) and cuts (`planCuts()`); `autoroute.ts` tries several orders of the nets (thorough: up
+to ten in about 3 s) and keeps the best, then checks it with the shared `computeNets()` and
+`checkBoard()`: a net its wires would join to anything it mustn't, or that brings one of
+`ROUTING_FAULTS`, is taken back out and reported (`checks`), never wired wrong; `withAdditions()` puts
+the answer on the board with the file version that holds it. No checks of its own: a rule the result
+must keep is a board check or a `ROUTING_FAULTS` kind. The MCP server's `autoroute` runs this same
+code (MCP server above). In the editor
+`src/features/autoroute.ts` runs it in a Web Worker (`autoroute-worker.ts`, Vite's `?worker` import,
+typed by `src/worker-imports.d.ts`; kept between runs, Stop terminates it; with no worker the router
+is imported then and runs on the page, out of the main bundle either way) from Required connections'
+Autoroute (every net not wired yet; with All beside it instead of Missing, `AutorouteState.fromScratch`,
+not remembered, the board without its wires, and its cuts where it may cut, so every net, asking first
+when that would drop connections no required net lists) or a net's Route
+(`src/ui/nets/AutoroutePanel.tsx`), and adds the answer as one undoable `batch` (wires' `add`s, or from
+scratch one `replace` of all the old wires by the new ones, so Undo puts them back in their order;
+cuts' `set`s), unless the board changed meanwhile (then nothing, with Try again) or another project
+opened. `AutorouteState` holds the settings
+(`src/ui/dialogs/AutorouteDialog.tsx`, the panel's cog; localStorage `autoroute_settings`), the run's
+progress and the last outcome (its summary hidden while undone, `shownAutorouteOutcome()`; cleared by
+`resetForNewBoard()`). Jumpers take the Wire section's width, and its colour with one colour. Each
+run reports the `autoroute` analytics event.
 
 **3D board and viewer** (`src/viewer-3d/`): the board built in three.js from a project file, kept
 separate from the editor on purpose: it reads project files (the shared `src/project-file/`

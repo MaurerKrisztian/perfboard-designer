@@ -67,6 +67,10 @@ export type UsageEvent =
   // The Nets panel's Required connections: the board's wiring copied in, a net being added or one
   // being changed.
   | {name: "edit_required_nets"; required_action: "copy_wiring" | "add_net" | "edit_net"}
+  // The autorouter run from Required connections, for every required net still missing ("all"),
+  // every one with the wiring taken off first ("scratch") or one, by how much of what it was asked
+  // it wired and which wires it was let use (a stripboard's strips and links).
+  | {name: "autoroute"; route_scope: "all" | "scratch" | "net"; route_result: "done" | "partial" | "none"; route_wires: "jumpers" | "solder" | "both" | "strips"}
   // Build mode turned on (the board bar's Build, G), and a build guide followed to its last tick.
   | {name: "build_mode"}
   | {name: "build_finished"}

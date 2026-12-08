@@ -101,6 +101,12 @@ share them or choose to sign in.
 - ✅ **Required connections**: list the nets your schematic calls for, by clicking their pins or
   copying the board's wiring, and each one is ticked off once the board joins it. Joins that
   shouldn't be there and parts gone from the board are flagged.
+- 🪄 **Autoroute**: one click wires every missing required connection (or takes all the wiring off
+  and routes the whole board again from scratch), or one net at a time: solder paths
+  and jumpers on a perfboard, strips, cuts and links on a stripboard, leads to parts off the board.
+  It negotiates room between the nets for few bends and crossings, never joins what should stay
+  apart, and adds it all as one undoable step. Its settings say which wires it may use and what to
+  prefer (few bends or short wires, diagonals, no crossings, jumpers under parts, colours, effort).
 - 🔍 **Solder side view**: turn the board over to see it as you'll hold it to solder, mirrored,
   with every joint to make marked, pin 1 of each chip flagged and every strip cut shown.
 - 🧊 **3D board**: see the finished board in 3D and keep editing it there (place parts, draw wires,

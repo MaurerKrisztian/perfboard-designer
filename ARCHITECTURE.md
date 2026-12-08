@@ -37,7 +37,10 @@ too, one undoable `set`. The ratsnest shows what's still to wire: `ratsnest()`
 spanning tree, counting pins the board already connects (`computeNets()`) as one, and returns
 the lines still missing. `src/features/ratsnest-view.ts` works it out at every redraw from the
 same snapshot the board is drawn from, so it follows parts while they're dragged, nudged or
-turned, and marks the selected parts' lines and the lit net's `strong`. `requirementPinName()` names pins as nets do ("D1.K"), so the
+turned, and marks the selected parts' lines and the lit net's `strong`. Autoroute, under the
+Ratsnest switch, wires what's missing in one click (or every net again from scratch, with All
+beside it), or one net from its row (section 9,
+Autorouter). `requirementPinName()` names pins as nets do ("D1.K"), so the
 comparator's messages match the chips.
 `RequirementsCard.tsx` renders the shared comparator in the Nets sidebar, and
 `requirement-highlight.ts` gives multi-net diagnostics stable-identity highlights. Physical board
@@ -45,8 +48,11 @@ wiring remains authoritative for actual connectivity, including strip copper. `p
 extends an existing requirement inventory and records the part plus requirement change as one
 undoable batch. Deletion retains requirements for missing-item reports and undo. New projects
 clear requirements; resize and copies preserve them. MCP edits retain constraints and extend
-inventory; validation compares saved requirements only when enabled. Existing `expectNets`
-behavior remains unchanged. The browser, MCP and hosted reader must be released with version-8
+inventory; validation compares saved requirements only when enabled and no `expectNets` are given.
+The MCP server saves the `expectNets` an agent gives for a kept project as its requirements
+(`mcp/src/project-source.ts`'s `withExpectedNets()`: each listed net a required net, every other
+pin required unused, checking left as it was), replacing any before, so the editor lists the nets
+the agent meant; `[]` forgets them and takes them out. The browser, MCP and hosted reader must be released with version-8
 support together.
 
 Contents:
@@ -151,7 +157,8 @@ src/
     board-canvas/      the editor's side of drawing: canvas painter, icons, what to mark
     board-3d/          the 3D board: showing it, aiming its input at the board, what to mark on it
   parts/               PURE: part definitions, categories, values, and where a placed part's pins and body are
-  project-file/        PURE: the project file format, its reader, pins, nets, rails and polarity, crossings, share links
+  project-file/        PURE: the project file format, its reader, pins, nets, rails and polarity, crossings, share links,
+                       the autorouter (autoroute/)
   board-render/        PURE: draws a board from a project file onto any Painter
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
   landing/, contributors/, mcp-page/, view-page/   the other pages' own code
@@ -1026,6 +1033,89 @@ lies under a wire, since joining several could short the part.
 **Rule:** no connectivity or crossing logic anywhere else, the MCP server included. Add what's
 missing to these modules without reshaping their output.
 
+**Autorouter** (`src/project-file/autoroute/`, pure): wires a board's required connections for
+it (the requirements' nets, which is all it routes), from a project file alone, so the editor runs
+it in a worker and the MCP server's `autoroute` tool calls the very same code. `autoroute(project,
+options, request)` returns the wires (jumpers, solder paths, leads) and, on a stripboard, the cuts
+to add, with a report per net and figures for the whole run; it never changes or removes anything
+on the board. `withAdditions()` puts them on the board, with the file version that holds them.
+
+- `options.ts`: what it may lay and what it prefers (`AutorouteOptions`: which wires on a perfboard
+  (jumpers, solder paths or both), jumpers on the solder side, diagonals, jumpers under parts,
+  crossings avoided or never, cuts on a stripboard, few bends or short wires, colours, effort),
+  each choice's values listed once (`ROUTE_WIRE_KINDS`…) for the reader and the MCP tool's schema.
+  `readAutorouteOptions()` fills in whatever's missing or not understood, so stored settings from
+  another version still work, and `routeCosts()` turns them into the router's costs.
+- `from-scratch.ts`: routing every net again, the editor's All and the MCP tool's `fromScratch`:
+  `withoutWiring()` is the board it starts from (no wires, and no cuts where it may cut,
+  `clearsCuts()`), `connectionsLost()` the pins whose joins that drops for good (no required net
+  lists them). Apart from the router, so the editor's page uses it without loading the router.
+- `route-model.ts`: `prepareRoute()` sees the board once per run as a grid of holes: what's in each
+  (pins, wire ends, solder, a strip's copper, cuts, parts' bodies), which net owns it, and each net
+  to route as islands of its pins the board already joins. Owners are the nets routed, the other
+  required nets and each pin required unused; a pin no requirement names is neutral, neither joined
+  nor kept from anything. A net the board already joins to another (by its wires, or by its strips
+  when cuts aren't allowed) is `blocked` as `shorted`, and one on a strip beside another net's pin
+  with no hole between them to cut is `blocked` as `strip`; either is left alone. On a stripboard
+  with cuts allowed, things sharing a strip stay joined only where that keeps the nets apart.
+  `covered`/`under` say which part's body sits over a hole or a step, and `plugRoom` how many more
+  leads a plug-on connector's pin takes (a header's, socket's or JST's: one, less the leads on it
+  already, and none on a socket a part is plugged into; a screw terminal or a soldered pin takes any
+  number).
+- `router.ts`: the `Router` lays each net as a tree, joining its nearest island each time by an A*
+  over (hole, layer, the way it came in), so a bend costs exactly what it should; the layers are a
+  top jumper, a solder-side jumper, a solder path and a stripboard strip's copper. Nets wanting the
+  same holes are settled by negotiated congestion, after PathFinder: at first a net may take a hole
+  another wants, at a price that grows each round and with how often the hole was fought over; what
+  still clashes is then rerouted strictly around the rest, every net is rerouted once more around
+  the others (kept when no worse), and a net that didn't fit may push aside the nets in its way when
+  they still fit elsewhere. A top jumper may run under a part's body to that part's own pin (a
+  standing capacitor's, a screw terminal's), and under any other part's only with the setting on,
+  each at a cost (`underCost()`).
+- `assemble.ts`: the routes as file entries: each net's steps as wires from an end, junction or
+  branch to the next, bending where they turn (`chainsOf()`, `wireOf()`); leads to pins off the
+  board (`leadsFor()`, nearest first, preferring a connector's pin, never more than `plugRoom`
+  allows); and the stripboard cuts that keep the nets apart (`planCuts()`).
+- `autoroute.ts`: the run. Short nets go first; a thorough run tries up to ten orders (the reverse
+  and seeded shuffles, the nets that failed first) within about three seconds and keeps the best by
+  connections left unmade, then by its own cost (length, bends, crossings, cuts). Then what it
+  found is checked as the board's own nets and checks see it (`computeNets()`, `checkBoard()`): a
+  net whose wires would join it to anything it mustn't be joined to, or that bring a routing fault
+  (`ROUTING_FAULTS`: a wire over a pin or a wire's end, a loose end, two plugs on a pin…, and
+  crossings when they're never allowed), is taken back out and reported (`checks`) rather than wired
+  wrong. Each net's report says routed, already wired, partial, failed or skipped, and why
+  (`shorted`, `strip`, `pins`, `cut`, `no-room`, `checks`).
+
+In the editor `src/features/autoroute.ts` runs it: the Nets panel's Required connections has
+Autoroute for every required net the board doesn't wire yet, and a Route button on each such net's
+row (`src/ui/nets/AutoroutePanel.tsx` in `RequirementsCard.tsx`). Beside Autoroute, Missing or All
+(`AutorouteState.fromScratch`, `setAutorouteFromScratch()`, not remembered between visits so it
+never clears a board unasked): All routes the board as it would be without its wires (and, on a
+stripboard it may cut, without its cuts: `from-scratch.ts`'s `withoutWiring()`), so every required
+net, and swaps the old wires for the new as one `replace` in the same step, so Undo puts them back
+in their drawing order; cuts it made again stay, the rest come off. Before that it asks
+(`askConfirm`) if the wires also join pins no required net lists (`connectionsLost()`), as those
+joins won't come back. `routeRequiredNets()` sends a
+snapshot (`getSaveJson()`) to `autoroute-worker.ts`, a Web Worker Vite bundles from its `?worker`
+import (typed by `src/worker-imports.d.ts`), kept between runs and terminated by Stop; where no
+worker can be had, or it breaks, the router is imported then and runs on the page, so it stays out
+of the editor's main bundle either way. Its progress goes into `AutorouteState.running`. The answer
+is added as one undoable `batch` of the wires' `add`s and the cuts' `set`s, unless the board changed
+meanwhile (then nothing is added and the panel offers to try again) or another project opened.
+`AutorouteState.last` is what the panel's summary shows, hidden while its step is undone
+(`shownAutorouteOutcome()`), with Undo, Settings and each net it couldn't finish, a click lighting
+its pins up; `resetForNewBoard()` clears it. The settings are
+`src/ui/dialogs/AutorouteDialog.tsx`, behind the panel's cog, kept in `AutorouteState.settings` and
+remembered as localStorage `autoroute_settings`; Save and route again takes the last run's wires
+back first while one Undo still would. New jumpers take the Wire section's width, and its colour
+with one colour for all. Each run reports the `autoroute` analytics event (all missing, all from
+scratch or one net, how it went, which wires).
+
+> **Extend: a new routing preference.** A field in `AutorouteOptions` with its default, read in
+> `readAutorouteOptions()`; a cost in `RouteCosts` (`routeCosts()`) that the router's `stepCost()`,
+> `endCost()` or `passCost()` adds; a row in `AutorouteDialog.tsx`. A new rule the result must keep
+> is a board check (above), or a kind added to `ROUTING_FAULTS`, never a check of its own here.
+
 **Component list** (`src/project-file/part-list.ts`): the board's parts as a bill of materials,
 worked out from a project file like the nets. `partList(project)` gives each part's ref, its name
 from the catalog, its value written out with its unit (an LED's colour by name, `ledColorLabel()` in
@@ -1534,6 +1624,8 @@ dependency is listed in one place.
 | `create-server.ts` | wires tools and resources together for either entry point |
 | `tools/catalog-tools.ts` | `list_parts`, `get_part` |
 | `tools/project-tools.ts` | `new_project`, `edit_project`, `get_project` |
+| `tools/autoroute-tool.ts` | `autoroute`: the editor's autorouter (`src/project-file/autoroute/`, from scratch with `from-scratch.ts`) on the nets in `expectNets` (made into required connections by `expected-nets.ts`'s `expectedRequirements()`, every other pin required unused, so a stripboard's strip is cut away from it as `expectNets` means, and saved in the project as them), else the project's saved requirements; `dryRun`, `only`, `settings` (`options.ts`'s value lists); only its words are the server's |
+| `checked-project.ts` | the board checked, and its nets, as `new_project`, `edit_project` and `autoroute` reply with it |
 | `tools/board-tools.ts` | `validate_project`, `get_nets`, `get_pin_positions`, `get_build_steps` (the build guide's steps, with how `set_build_order` names each thing), `render_board` (text or PNG) |
 | `tools/share-link-tools.ts` | `make_share_link` (link + `image` URL, `page` for a project with a description, optionally stored too), `read_share_link` |
 | `tools/show-board-tool.ts`, `board-view/` | `show_board`: an MCP App (`ui://perfboard/board-view.html`) showing the user the board in the chat; the picture goes in the result's `_meta`, for the page only, and `view.ts` (bundled for the browser into `view.html`) speaks the MCP Apps messages itself |
@@ -1545,7 +1637,8 @@ dependency is listed in one place.
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
 | `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban, email choice), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `email-consent.ts` the email choice, unsubscribe links and page, `account-requests.ts` the `/account`, `/admin`, `/live/` and `/unsubscribe` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
 | `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op (`set_board`'s `offBoardSpace` and parts and jumpers off the board follow `src/project-file/off-board.ts`) |
-| `validate.ts`, `problem-messages.ts`, `expected-nets.ts` | the checks: the file as written, then the shared board checks (`src/project-file/board-checks.ts`) in agents' words; `expectNets` |
+| `validate.ts`, `problem-messages.ts`, `expected-nets.ts` | the checks: the file as written, then the shared board checks (`src/project-file/board-checks.ts`) in agents' words; `expectNets`, and `expectedRequirements()`, the required connections they're saved as |
+| `project-source.ts` | how tools are given a project (`projectId` or the whole file) and their shared inputs; `keptProject()` keeps a given one to change it, `readBack()` refuses a change the editor's reader would lose part of, `keepExpectNets()` remembers `expectNets` and saves them as the project's required connections (`withExpectedNets()`) |
 | `render-board.ts`, `nets-report.ts` | text drawing of a board; nets as agents name pins |
 | `guide.ts` | `INSTRUCTIONS` (keep under ~2 KB) and the full guide; keep the two in step |
 | `resources.ts`, `examples.ts` | served documents and example projects |
