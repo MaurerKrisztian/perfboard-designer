@@ -3,7 +3,7 @@ import type {ProjectFile, SavedBoard, SavedWire} from "./project-file";
 import {isOnBoard} from "./off-board";
 import {isSolderPath, solderPathHoles} from "./wire-path";
 import {advancedDefinitionFor} from "../parts/custom-parts";
-import {advancedPartShape} from "../parts/part-geometry";
+import {advancedPartShape, sideStep} from "../parts/part-geometry";
 import {rotateOffset} from "../parts/rotate-offset";
 import type {ConnectorKind} from "../parts/advanced-component-definitions";
 
@@ -24,8 +24,9 @@ export interface WireFitting {
   pin: number;
   // The pin's hole.
   at: GridPos;
-  // A screw terminal's: which way its wire opening faces (a step of one hole, [columns, rows]) and
-  // how far from the pin's hole the opening is, in holes, out at the body's front edge.
+  // A screw terminal's: which way its wire opening faces (a step of one hole, [columns, rows]: its
+  // definition's `front`, else its bottom edge, turned with it) and how far from the pin's hole the
+  // opening is, in holes, out at the body's edge on that side.
   facing?: GridPos;
   reach?: number;
 }
@@ -53,9 +54,10 @@ export function connectorPins(project: Pick<ProjectFile, "placedAdvancedComponen
     const kind = def?.connector;
     if (!def || !kind) continue;
     const screw = kind === "screw";
-    const turned = rotateOffset(0, 1, entry.rotation);
+    const front = sideStep(def.front?.side ?? "down");
+    const turned = rotateOffset(front.dx, front.dy, entry.rotation);
     const facing: GridPos = [turned.x, turned.y];
-    const reach = screw ? Math.max(...(def.bodyOutline ?? def.pinOffsets).map(point => point.dy)) : undefined;
+    const reach = screw ? Math.max(...(def.bodyOutline ?? def.pinOffsets).map(point => point.dx * front.dx + point.dy * front.dy)) : undefined;
     advancedPartShape(def, entry).pins.forEach((point, i) => {
       const at: GridPos = [Math.round(point.x), Math.round(point.y)];
       // A female header's socket stays what a lead meets there, a part plugged into it or not.

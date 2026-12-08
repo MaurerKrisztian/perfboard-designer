@@ -30,7 +30,7 @@ export function registerCatalogTools(server: McpServer) {
 
   server.registerTool("get_part", {
     title: "Get parts",
-    description: "Everything needed to place parts: for each, which project file list it goes in, its pins (offsets from pin 1 at rotation 0) and pin labels, polarity, value unit, holes its body covers, and an example entry. Ask for every part you use in one call with `ids`.",
+    description: "Everything needed to place parts: for each, which project file list it goes in, its pins (offsets from pin 1 at rotation 0) and pin labels, polarity, value unit, holes its body covers, the box its body takes (`body`, often past its pins: keep other parts' bodies out of it), on a part with a side that has to face out of the board (a socket's or jack's opening, a screw terminal's wire openings, a shaft) which way it faces at each rotation (`front`), and an example entry. Ask for every part you use in one call with `ids`.",
     inputSchema: {
       ids: z.array(z.string()).optional().describe('Part ids from list_parts, e.g. ["resistor", "ne555", "header-pins"].'),
       id: z.string().optional().describe("One part id, instead of `ids`."),

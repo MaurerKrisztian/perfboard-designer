@@ -375,8 +375,11 @@ subcategory > category) only as a tiebreak; `ComponentsSection.tsx` renders it (
 placed for "Recently used…"); `catalogItems()` builds the items again only then. The armed
 part's highlight follows `ToolState.active`. To add a part:
 add a definition to the relevant system's definitions file with a `category` — nothing else (a
-`symbol`, if it has one, draws it as that in the circuit view; without one it's a box). To
-add a category: one line in `catalog-categories.ts` (empty categories are hidden).
+`symbol`, if it has one, draws it as that in the circuit view; without one it's a box; a fixed-pin
+part's `front`, if a side of it has to face out of the board (a jack's opening, a screw terminal's
+wire openings, a shaft along the board), tells the MCP server's agents which way, and a screw
+terminal's leads go in there). To add a category: one line in `catalog-categories.ts` (empty
+categories are hidden).
 
 **Board types**: a board is a perfboard (a separate pad per hole) or a stripboard (copper strips
 along every row or column, which the user can cut at a hole). `BoardState.setup` holds the type
@@ -411,7 +414,7 @@ stage of their own (`offboard`), and the component list says "Off the board". **
 over it, so it crosses nothing (`layoutProjectWires()` leaves its legs out) and the 2D board draws it
 over the parts (`drawLeads()` in `layers/wires.ts`). Its end on a connector's pin (a definition's
 `connector`: "screw", "socket", "pin", "jst") is fastened, not soldered (`wireFittings()`): drawn
-into a screw terminal's opening from straight in front of it (`facing`, `reach`), or out of the top
+into a screw terminal's opening from straight in front of it (its definition's `front`: `facing`, `reach`), or out of the top
 of a plug standing on the pin; the 3D board lays each lead after the wires on the board, in the air
 from the height one end needs to the other's (`endRest()`/`leadHeights()` in `wire-stack.ts`: up
 out of a plug's top and over, `outOfPlug()`; straight in at a screw terminal's opening, at its

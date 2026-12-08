@@ -10,10 +10,22 @@ export interface PinOffset {
 
 // What a wire running off the board (a lead to a part on the case) is fastened to a connector's pin
 // with, when it ends on one (src/project-file/wire-fittings.ts): "screw", a screw terminal's clamp,
-// its openings along the body's front edge (the edge its outline reaches furthest down to, unturned);
+// its openings along its front (its definition's `front`, else its bottom edge, unturned);
 // "socket", a plug pushed into a female header's socket; "pin", a plug's housing pushed down onto a
 // header pin; "jst", a JST housing pushed into the header.
 export type ConnectorKind = "screw" | "socket" | "pin" | "jst";
+
+// A side of a part as it's drawn unturned (rotation 0): "up" toward the board's first row, "down"
+// toward its last, "left" toward its first column, "right" toward its last.
+export type PartSide = "up" | "down" | "left" | "right";
+
+// The side of a part that has to face out of the board (to its edge, or a case wall): where a plug,
+// a lead or a card goes in, or where a shaft or a sensor points along the board.
+export interface PartFront {
+  side: PartSide;
+  // What's there, in a few words: "wire openings", "plug opening", "shaft".
+  what: string;
+}
 
 // Pin offsets are in grid units (multiples of GridConfig.dotSpace), relative to pins[0],
 // which is always the anchor dot the component is placed on. Unlike the flexible-lead
@@ -89,6 +101,11 @@ export interface AdvancedComponentDefinition {
   buildStage?: BuildStage;
   // A connector, which a lead from a part off the board is fastened to rather than soldered: how.
   connector?: ConnectorKind;
+  // The side that has to face out of the board, on a part that has one: a socket's or jack's
+  // opening, a screw terminal's wire openings (where its leads are drawn going in:
+  // src/project-file/wire-fittings.ts), a card slot, a shaft or a sensor lying along the board. The
+  // MCP server's get_part tells agents which way it faces at each rotation.
+  front?: PartFront;
 }
 
 // Half-extent (grid units) of one perPinIcon tile. At 0.5 a tile is exactly one grid pitch
@@ -122,6 +139,10 @@ const TRANSISTOR_PIN_LABEL_OFFSET: PinOffset = {dx: 0, dy: -(TRANSISTOR_HALF_HEI
 // connected to anything.
 const WIDE_INLINE_3_PINS: PinOffset[] = [{dx: 0, dy: 0}, {dx: 2, dy: 0}, {dx: 4, dy: 0}];
 const WIDE_INLINE_3_SHADED: PinOffset[] = [{dx: 1, dy: 0}, {dx: 3, dy: 0}];
+// Screw terminals take their wires in at the front of the block, along its pin row; the jacks drawn
+// side-on open to the right.
+const SCREW_OPENINGS: PartFront = {side: "down", what: "wire openings"};
+const JACK_OPENING: PartFront = {side: "right", what: "plug opening"};
 // Body box centered on pins 1-3, stopping just shy of the holes either side of the outer
 // pins so those stay fully visible, and no taller than the pin row needs - real TO-220
 // MOSFETs read as long and thin, not square. The box's 3.9 x 0.92 aspect ratio matches
@@ -340,7 +361,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "potentiometer", refPrefix: "RV", category: "passives.resistors", buildStage: "tall", name: "Potentiometer", fallbackLabel: "POT", symbol: "potentiometer",
     keywords: ["pot", "variable resistor", "trimmer", "knob"],
     pinOffsets: WIDE_INLINE_3_PINS, shadedOffsets: WIDE_INLINE_3_SHADED, bodyOutline: POT_BODY_OUTLINE,
-    iconOffset: POT_ICON_CENTER, iconFillsBody: true, unit: "Ω", freeFormValue: true
+    iconOffset: POT_ICON_CENTER, iconFillsBody: true, unit: "Ω", freeFormValue: true,
+    front: {side: "down", what: "shaft"}
   },
   {
     id: "header-pins", refPrefix: "J", category: "connectors", buildStage: "sockets", name: "Header Pins", fallbackLabel: "HDR",
@@ -354,14 +376,14 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["terminal block", "power input", "connector", "wire"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
     bodyOutline: rectangularOutline(-1, -1.6, 3, 1.6), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.9}, connector: "screw"
+    pinLabelOffset: {dx: 0, dy: -1.9}, connector: "screw", front: SCREW_OPENINGS
   },
   {
     id: "screw-terminal-3", refPrefix: "J", category: "connectors", name: "Screw Terminal (3-pin, 5.08 mm)", fallbackLabel: "TB3",
     keywords: ["terminal block", "power input", "connector", "wire"],
     pinOffsets: WIDE_INLINE_3_PINS,
     bodyOutline: rectangularOutline(-1, -1.6, 5, 1.6), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.9}, connector: "screw"
+    pinLabelOffset: {dx: 0, dy: -1.9}, connector: "screw", front: SCREW_OPENINGS
   },
   {
     id: "push-button", refPrefix: "SW", category: "switches", name: "Push Button (KSA, 7.62 × 5.08 mm)", fallbackLabel: "BTN",
@@ -534,7 +556,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}, {dx: 1, dy: -2}],
     pinLabels: ["CTR", "SLV", "SW"],
     bodyOutline: rectangularOutline(-0.354, -1.772, 5.354, 1.772),
-    iconOffset: {dx: 2.5, dy: 0}, iconFillsBody: true
+    iconOffset: {dx: 2.5, dy: 0}, iconFillsBody: true, front: JACK_OPENING
   },
   {
     // Omron B3F-1000: pins 6.5 × 4.5 mm apart, formed to the same 3 × 2 hole span as the KSA.
@@ -645,7 +667,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     // Vishay TSOP38238 (and VS1838B clones): 5.0 × 4.8 mm body, lens facing the viewer.
     id: "ir-receiver", refPrefix: "U", category: "sensors", name: "IR Receiver (TSOP38238, 38 kHz)", fallbackLabel: "IR",
     keywords: ["infrared", "remote control", "vs1838b", "tsop", "38khz", "demodulator"],
-    pinOffsets: INLINE_3_PINS, pinLabels: ["OUT", "GND", "VS"],
+    pinOffsets: INLINE_3_PINS, pinLabels: ["OUT", "GND", "VS"], front: {side: "down", what: "lens"},
     bodyOutline: rectangularOutline(-0.1, -0.95, 2.1, 1.35),
     iconOffset: {dx: 1, dy: 0.2}, iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -1.25}
@@ -681,7 +703,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["headphone", "trs", "aux", "line in", "line out", "3.5mm", "sj1-3523n"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: -2, dy: -2}, {dx: -2, dy: 2}], pinLabels: ["SLV", "TIP", "RNG"],
     bodyOutline: rectangularOutline(-3.74, -2.36, 1.77, 2.36),
-    iconOffset: {dx: -0.985, dy: 0}, iconFillsBody: true
+    iconOffset: {dx: -0.985, dy: 0}, iconFillsBody: true, front: JACK_OPENING
   },
   // JST XH (B2B-XH-A family): 2.5 mm pitch formed to 2.54 mm, in a housing 4.9 mm longer than
   // the pin row and 5.75 mm deep. The 5-pin one takes a 28BYJ-48 stepper's plug.
@@ -790,14 +812,15 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinOffsets: inlinePins(count),
     bodyOutline: rectangularOutline(-0.5, -1.25, count - 0.5, 1.25),
     iconOffset: {dx: (count - 1) / 2, dy: 0}, iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.55}, connector: "screw"
+    pinLabelOffset: {dx: 0, dy: -1.55}, connector: "screw", front: SCREW_OPENINGS
   })),
   {
     // Micro-B breakout (SparkFun BOB-12035, Adafruit 1833), socket at the top, pins in the socket's own order.
     id: "micro-usb-breakout", refPrefix: "J", category: "connectors", name: "Micro USB Breakout (5-pin)", fallbackLabel: "USB",
     keywords: ["usb", "micro usb", "micro-b", "power input", "5v", "module"],
     pinOffsets: inlinePins(5), pinLabels: ["VCC", "D-", "D+", "ID", "GND"], bodyColor: "#4d2a7c",
-    ...moduleBoard(-1, -5.5, 5, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-1, -5.5, 5, 0.5), pinLabelOffset: LABEL_ABOVE_PINS,
+    front: {side: "up", what: "USB socket"}
   },
   {
     // The little USB-C power board, about 11 × 13 mm: the receptacle at the top with 5.1 kΩ from CC1
@@ -805,7 +828,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "usb-c-power-breakout", refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin)", fallbackLabel: "USB-C",
     keywords: ["usb-c", "usb c", "type-c", "type c", "power input", "5v", "charger", "vbus", "module"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}], pinLabels: ["VBUS", "GND"], bodyColor: "#1c3f86",
-    ...moduleBoard(-1.15, -4.4, 3.15, 0.6), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-1.15, -4.4, 3.15, 0.6), pinLabelOffset: LABEL_ABOVE_PINS,
+    front: {side: "up", what: "USB-C socket"}
   },
   {
     // 0.96" module, 27.3 × 27.8 mm, header centred along the top edge. Some makers swap VCC and GND.
@@ -835,7 +859,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "hc-sr04", refPrefix: "M", category: "modules.sensors", name: "Ultrasonic Sensor (HC-SR04)", fallbackLabel: "SR04",
     keywords: ["ultrasonic", "distance", "range finder", "sonar", "hc-sr04", "module"],
     pinOffsets: inlinePins(4), pinLabels: ["VCC", "TRIG", "ECHO", "GND"], bodyColor: "#1a4fa0",
-    ...moduleBoard(-7.36, -0.5, 10.36, 5.2), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-7.36, -0.5, 10.36, 5.2), pinLabelOffset: LABEL_ABOVE_PINS,
+    front: {side: "down", what: "transducers"}
   },
   {
     // GY-521 breakout, about 21 × 16 mm, header along a long edge.
@@ -920,7 +945,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "microsd-module", refPrefix: "M", category: "modules.storage", name: "MicroSD Card Module (SPI)", fallbackLabel: "SD",
     keywords: ["sd card", "microsd", "tf card", "storage", "logger", "spi", "catalex", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["GND", "VCC", "MISO", "MOSI", "SCK", "CS"], bodyColor: "#1a4fa0",
-    ...moduleBoard(-2.22, -16.04, 7.22, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-2.22, -16.04, 7.22, 0.5), pinLabelOffset: LABEL_ABOVE_PINS,
+    front: {side: "up", what: "card slot"}
   },
   // Power modules have bare pads, not a header, and their spacing varies by maker: these spans are
   // the nearest holes, for stiff wire legs or header pins bent to fit.
@@ -955,7 +981,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["tp4056", "03962a", "lithium", "li-ion", "18650", "battery charger", "usb", "module"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 5}, {dx: 9, dy: 0}, {dx: 9, dy: 1}, {dx: 9, dy: 4}, {dx: 9, dy: 5}],
     pinLabels: ["IN+", "IN-", "OUT+", "B+", "B-", "OUT-"], bodyColor: "#1c4f9c",
-    ...moduleBoard(-0.62, -0.85, 9.62, 5.85), pinLabelOffsets: padLabelSpots(2, 4)
+    ...moduleBoard(-0.62, -0.85, 9.62, 5.85), pinLabelOffsets: padLabelSpots(2, 4),
+    front: {side: "left", what: "USB socket"}
   },
   {
     // Pololu A4988 carrier and clones: 15.2 × 20.3 mm, rows 12.7 mm apart.
@@ -979,7 +1006,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "relay-module", refPrefix: "M", category: "modules.motor", name: "Relay Module (1-channel)", fallbackLabel: "RELAY",
     keywords: ["relay", "srd-05vdc", "5v relay", "switch", "mains", "module"],
     pinOffsets: inlinePins(3), pinLabels: ["VCC", "GND", "IN"], bodyColor: "#1a4fa0",
-    ...moduleBoard(-4.12, -19.2, 6.12, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-4.12, -19.2, 6.12, 0.5), pinLabelOffset: LABEL_ABOVE_PINS,
+    front: {side: "up", what: "load terminals' wire openings"}
   },
   {
     // DFRobot DFR0299: 20.7 mm square, rows about 17.78 mm apart, card socket at the top. It's
@@ -988,7 +1016,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["dfplayer", "dfr0299", "mp3", "audio", "sound", "speaker", "microsd", "module"],
     pinOffsets: dualRowOffsets(7, 8),
     pinLabels: dualRowLabels(["VCC", "RX", "TX", "DAC_R", "DAC_L", "SPK1", "GND", "SPK2"], ["BUSY", "USB-", "USB+", "ADKEY2", "ADKEY1", "IO2", "GND", "IO1"]), bodyColor: "#142a55",
-    ...moduleBoard(-0.575, -0.575, 7.575, 7.575), pinLabelOffsets: dualRowLabelSpots(8, 0.85)
+    ...moduleBoard(-0.575, -0.575, 7.575, 7.575), pinLabelOffsets: dualRowLabelSpots(8, 0.85),
+    front: {side: "up", what: "card slot"}
   },
   {
     // SparkFun Arduino Pro Mini and clones: 18 × 33 mm, rows 0.6" apart. The serial header across the
@@ -1055,14 +1084,14 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: `rca-jack-${color}`, refPrefix: "J", category: "connectors", name: `RCA Jack (${color}, RCJ-04, formed)`, fallbackLabel: "RCA",
     keywords: ["rca", "phono", "cinch", "audio input", "line in", "line out", "rcj-04", "stereo"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}], pinLabels: ["TIP", "SLV"], bodyColor: paint,
-    ...moduleBoard(-0.36, -1.97, 7.28, 1.97), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-0.36, -1.97, 7.28, 1.97), pinLabelOffset: LABEL_ABOVE_PINS, front: JACK_OPENING
   })),
   {
     // Neutrik NMJ4HCD2, opening to the right: rows 16.23 mm apart, formed to 6 holes. TN and SN are
     // the switch contacts, closed to T and S until a plug goes in.
     id: "phone-jack-mono", refPrefix: "J", category: "connectors", name: "Guitar Jack (6.35 mm mono, switched, formed)", fallbackLabel: "6.35",
     keywords: ["6.35mm", "1/4 inch", "quarter inch", "guitar", "ts", "phone jack", "neutrik", "nmj4hcd2", "instrument"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: -5, dy: 0}, {dx: 0, dy: -6}, {dx: -5, dy: -6}], pinLabels: ["T", "S", "TN", "SN"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: -5, dy: 0}, {dx: 0, dy: -6}, {dx: -5, dy: -6}], pinLabels: ["T", "S", "TN", "SN"], front: JACK_OPENING,
     ...moduleBoard(-7.76, -6.39, 2.69, 0.39),
     pinLabelOffsets: [LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS]
   },
@@ -1072,7 +1101,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "phone-jack-stereo", refPrefix: "J", category: "connectors", name: "Guitar Jack (6.35 mm stereo, switched, formed)", fallbackLabel: "6.35",
     keywords: ["6.35mm", "1/4 inch", "quarter inch", "headphones", "trs", "phone jack", "neutrik", "nmj6hcd2", "balanced"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: -3, dy: 0}, {dx: -5, dy: 0}, {dx: 0, dy: -6}, {dx: -3, dy: -6}, {dx: -5, dy: -6}],
-    pinLabels: ["T", "R", "S", "TN", "RN", "SN"],
+    pinLabels: ["T", "R", "S", "TN", "RN", "SN"], front: JACK_OPENING,
     ...moduleBoard(-7.76, -6.39, 2.69, 0.39),
     pinLabelOffsets: [LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS]
   },
@@ -1092,7 +1121,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "potentiometer-dual", refPrefix: "RV", category: "passives.resistors", buildStage: "tall", name: "Dual Potentiometer (Alps RK097, stereo, formed)", fallbackLabel: "POT2",
     keywords: ["dual gang", "stereo pot", "volume", "balance", "rk097", "knob", "variable resistor", "a10k", "b10k"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -1}, {dx: 0, dy: -2}, {dx: -1, dy: 0}, {dx: -1, dy: -1}, {dx: -1, dy: -2}],
-    pinLabels: ["A1", "AW", "A3", "B1", "BW", "B3"],
+    pinLabels: ["A1", "AW", "A3", "B1", "BW", "B3"], front: {side: "right", what: "shaft"},
     ...moduleBoard(-1.79, -2.85, 9.84, 0.89),
     pinLabelOffsets: [0, 1, 2].map(() => ({dx: 0.62, dy: 0})).concat([0, 1, 2].map(() => ({dx: -0.62, dy: 0}))),
     unit: "Ω", freeFormValue: true
@@ -1114,7 +1143,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["pam8403", "class d", "3w", "5v", "audio amplifier", "speaker", "stereo", "module"],
     pinOffsets: [0, 1, 2, 3, 5, 6, 8, 9, 10].map(dy => ({dx: 0, dy})),
     pinLabels: ["R-", "R+", "L+", "L-", "GND", "VCC", "IN L", "IN G", "IN R"], bodyColor: "#1f7a3d",
-    ...moduleBoard(-0.5, -0.5, 7.4, 10.5), pinLabelOffset: {dx: 0.85, dy: 0}
+    ...moduleBoard(-0.5, -0.5, 7.4, 10.5), pinLabelOffset: {dx: 0.85, dy: 0},
+    front: {side: "right", what: "volume knob's shaft"}
   },
   {
     // A 9 g micro servo (the SG90 and its look-alikes), from above: a 22.5 × 12 mm case with ears 32 mm
@@ -1136,7 +1166,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["dc motor", "130", "fa-130", "hobby motor", "toy motor", "brushed motor", "fan", "robot", "3v", "6v"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 4}],
     bodyOutline: rectangularOutline(-13.93, -1.96, 0.3, 5.96),
-    iconOffset: {dx: -6.815, dy: 2}, iconFillsBody: true,
+    iconOffset: {dx: -6.815, dy: 2}, iconFillsBody: true, front: {side: "left", what: "shaft"},
     pinLabelOffset: {dx: -0.45, dy: 0}
   },
   {

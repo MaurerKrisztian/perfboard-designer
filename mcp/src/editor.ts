@@ -32,13 +32,13 @@ export {boardOverhang, renderBoardSvg} from "../../src/board-render";
 // The parts catalog, as the editor's Components panel lists it.
 export {COMPONENT_DEFINITIONS, type ComponentDefinition} from "../../src/parts/component-definitions";
 export {
-  ADVANCED_COMPONENT_DEFINITIONS, type AdvancedComponentDefinition, type PinOffset,
+  ADVANCED_COMPONENT_DEFINITIONS, type AdvancedComponentDefinition, type PartFront, type PartSide, type PinOffset,
 } from "../../src/parts/advanced-component-definitions";
 export {IC_DEFINITIONS, type IcDefinition} from "../../src/parts/ic-definitions";
 export {
   catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
 } from "../../src/parts/custom-parts";
-export {advancedPinCount} from "../../src/parts/part-geometry";
+export {advancedPinCount, turnedSide} from "../../src/parts/part-geometry";
 export {keptPinNames, MAX_PIN_NAME_LENGTH, type PinNames} from "../../src/parts/pin-names";
 export {CATALOG_CATEGORIES, type CategoryId, getCategoryPath} from "../../src/parts/catalog-categories";
 export {ensureComponentIds} from "../../src/project-file/component-ids";

@@ -123,8 +123,8 @@ export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [
   {id: "led", refPrefix: "D", category: "semiconductors.diodes", name: "LED", keywords: ["light", "light emitting diode", "5mm"], fallbackLabel: "LED", bodySize: ledBodySize(5), led: true, leadLabels: ["K", "A"], symbol: "led", buildStage: "medium"},
   {id: "led-3mm", refPrefix: "D", category: "semiconductors.diodes", name: "LED (3 mm)", keywords: ["light", "light emitting diode", "3mm", "t-1", "indicator"], fallbackLabel: "LED", iconFile: "led.svg", bodySize: ledBodySize(3), led: true, leadLabels: ["K", "A"], symbol: "led", buildStage: "medium"},
   {id: "diode", refPrefix: "D", category: "semiconductors.diodes", name: "Diode", keywords: ["rectifier", "1n4148", "1n4007"], fallbackLabel: "D", artworkHalfThickness: 18, leadLabels: ["A", "K"], symbol: "diode"},
-  {id: "zener-diode", refPrefix: "D", category: "semiconductors.diodes", name: "Zener Diode (5V1)", keywords: ["zener", "1n4733", "1n4733a", "5.1v"], iconFile: "diode.svg", fallbackLabel: "D", artworkHalfThickness: 18, leadLabels: ["A", "K"], symbol: "diode"},
-  {id: "schottky-diode", refPrefix: "D", category: "semiconductors.diodes", name: "Schottky Diode (1N5819)", keywords: ["schottky", "1n5819"], iconFile: "diode.svg", fallbackLabel: "D", artworkHalfThickness: 18, leadLabels: ["A", "K"], symbol: "diode"},
+  {id: "zener-diode", refPrefix: "D", category: "semiconductors.diodes", name: "Zener Diode", keywords: ["zener", "1n4733", "1n4733a", "5.1v"], iconFile: "diode.svg", fallbackLabel: "D", artworkHalfThickness: 18, leadLabels: ["A", "K"], symbol: "diode"},
+  {id: "schottky-diode", refPrefix: "D", category: "semiconductors.diodes", name: "Schottky Diode", keywords: ["schottky", "1n5819"], iconFile: "diode.svg", fallbackLabel: "D", artworkHalfThickness: 18, leadLabels: ["A", "K"], symbol: "diode"},
 ];
 
 export function getComponentDefinition(id: string): ComponentDefinition | undefined {

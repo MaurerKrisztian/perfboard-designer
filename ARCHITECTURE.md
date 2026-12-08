@@ -588,6 +588,10 @@ category tree. It only decides where parts are *listed*.
 >   module needs only a line in `LOOKS` (`parts/breakout-module.ts`), what stands on its board;
 > - special 2D art for a standard part: a decoration (section 10);
 > - `leadLabels` / `pinLabels`, so the MCP server can name pins;
+> - `front`, on a fixed-pin part with a side that has to face out of the board (a jack's or USB
+>   socket's opening, a screw terminal's wire openings, a card slot, a shaft or a sensor lying along
+>   the board), so the MCP server's `get_part` tells agents which way it faces at each rotation; a
+>   screw terminal's leads are drawn going in there;
 > - `symbol`, its schematic symbol in the circuit view (`src/parts/part-symbols.ts`; without one it's
 >   a box with its name and pin names);
 > - for another electrolytic can size, a line in `ELECTROLYTIC_CANS` (`component-definitions.ts`):
@@ -656,8 +660,8 @@ those parts and their wires in a last stage of their own (`offboard`), and the c
 (`layoutProjectWires()` gives it no legs, and counts only its ends soldered into a hole) and the 2D
 board draws it over the parts (`drawLeads()` in `layers/wires.ts`). Where a lead ends on a
 connector's pin it's fastened to the connector, as a real lead is, not soldered: each connector's
-definition says how (`connector`: `"screw"` a screw terminal's clamp, its openings along the body's
-front edge; `"socket"` a plug into a female header; `"pin"` a plug onto header pins; `"jst"` a JST
+definition says how (`connector`: `"screw"` a screw terminal's clamp, its openings along its
+definition's `front`; `"socket"` a plug into a female header; `"pin"` a plug onto header pins; `"jst"` a JST
 housing). `wireFittings()` works out each lead's fittings from the file alone: no format change, and
 the nets are the same. The 2D board draws a screw terminal's lead into its opening from straight in
 front of it (`leadLine()`, `fittingPoint()`), and a plug's housing on the pin with the wire coming

@@ -1,4 +1,4 @@
-import {AdvancedComponentDefinition, PIN_TILE_HALF, PinOffset} from "./advanced-component-definitions";
+import {AdvancedComponentDefinition, PartSide, PIN_TILE_HALF, PinOffset} from "./advanced-component-definitions";
 import {Rotation, rotateOffset} from "./rotate-offset";
 
 // Where a placed part's pins and body are, worked out once from its placement, in grid units:
@@ -109,6 +109,21 @@ export function advancedPartShape(def: AdvancedComponentDefinition, part: Advanc
 
   const body = outline.length >= 3 ? boxAround(outline, 0) : boxAround([...pins, ...covered], BODY_PAD);
   return {pins, covered, outline, iconAnchor, body};
+}
+
+// One hole's step toward a side of a part as drawn unturned: "down" is toward the last row.
+const SIDE_STEPS: Record<PartSide, PinOffset> = {up: {dx: 0, dy: -1}, down: {dx: 0, dy: 1}, left: {dx: -1, dy: 0}, right: {dx: 1, dy: 0}};
+
+export function sideStep(side: PartSide): PinOffset {
+  return SIDE_STEPS[side];
+}
+
+// Which way a side of a part faces on the board once the part is turned (clockwise, as its pins
+// are): a screw terminal's wire openings, down unturned, face left at 90.
+export function turnedSide(side: PartSide, rotation: Rotation): PartSide {
+  const {dx, dy} = SIDE_STEPS[side];
+  const {x, y} = rotateOffset(dx, dy, rotation);
+  return (Object.keys(SIDE_STEPS) as PartSide[]).find(s => SIDE_STEPS[s].dx === Math.round(x) && SIDE_STEPS[s].dy === Math.round(y)) ?? side;
 }
 
 // A dual-row part (DIP chip or dev board), as a project file places it: its top-left pin and its
