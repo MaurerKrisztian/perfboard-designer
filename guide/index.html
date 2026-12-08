@@ -63,6 +63,7 @@
             {"@type": "Question", "name": "How do I rotate a component?", "acceptedAnswer": {"@type": "Answer", "text": "Press R. It turns the part you are about to place, or the selected part on the board. You can also right-click a part and choose Rotate Component."}},
             {"@type": "Question", "name": "Why are two wires that cross not connected?", "acceptedAnswer": {"@type": "Answer", "text": "Wires are insulated jumpers: a wire only connects the holes at its two ends. Where it runs over another wire or a hole it goes over it without joining. To connect, end the wires in the same hole."}},
             {"@type": "Question", "name": "Can I draw solder bridges instead of jumper wires?", "acceptedAnswer": {"@type": "Answer", "text": "Yes: use the Solder Path tool (press S). A solder path is a trail of solder on the copper side, and unlike a wire it connects every hole it runs over."}},
+            {"@type": "Question", "name": "Can I import a KiCad schematic?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. In KiCad's Schematic Editor choose File › Export › Netlist and keep the KiCad format, then choose File › Import KiCad Netlist in the editor, or drop the .net file on the page. Each part is matched to one from the catalog by its footprint, the parts wait in a To place list to click onto the board, and the schematic's nets become required connections, ticked off as you wire them."}},
             {"@type": "Question", "name": "Does it work on a phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. On a phone or tablet the board fills the screen, with the tools on a toolbar along the bottom. Tap + to add a part, tap the board to place it, drag to pan and pinch to zoom. Tap a part to select it, and a bar shows what you can do to it."}},
             {"@type": "Question", "name": "Where are my projects saved?", "acceptedAnswer": {"@type": "Answer", "text": "In your own browser, automatically as you edit. Use File, Save Project to File to keep a copy on disk, or Share Link to send the board to someone."}},
             {"@type": "Question", "name": "Can I share a board without an account?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. File, Share Link makes a link that carries the whole board. Whoever opens it gets their own copy as a new project. No account is needed."}},
@@ -141,7 +142,7 @@
           <li><a href="#nets">Check connections</a></li>
           <li><a href="#solder-side">Solder side view</a></li>
           <li><a href="#build-mode">Build it step by step</a></li>
-          <li><a href="#requirements">Required connections</a></li>
+          <li><a href="#requirements">Required connections</a> and <a href="#kicad">importing from KiCad</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
           <li><a href="#saving">Save, share and export</a></li>
@@ -880,6 +881,36 @@
                    controls muted loop playsinline preload="none" aria-label="Required connections"></video>
             <figcaption>Use current wiring copies the board's connections as the plan; a deleted wire leaves its net unticked.</figcaption>
           </figure>
+
+          <h3 id="kicad">Import a KiCad schematic</h3>
+          <p>Drew the circuit in KiCad? Bring its parts and connections in, and lay the board out from
+            them:</p>
+          <ol>
+            <li>In KiCad's Schematic Editor, choose <strong>File › Export › Netlist…</strong>, keep the
+              <strong>KiCad</strong> format, and save the <code>.net</code> file.</li>
+            <li>In the editor, choose <strong>File › Import KiCad Netlist…</strong>, or
+              <strong>Import from KiCad…</strong> in Required connections or on an empty board, or drop
+              the <code>.net</code> file on the page.</li>
+            <li>Each KiCad part is listed beside the part it becomes here, matched by its footprint: an
+              axial resistor becomes a resistor with its value, an electrolytic the can of its size, a
+              DIP-8 an 8-pin chip (the NE555 from the catalog, if that's its value), a TO-92 a transistor
+              with KiCad's pin names. Parts marked <strong>Check this</strong> are guesses: pick another
+              from its list if it's wrong, or leave it out. Mounting holes and the like, with nothing to
+              place, are left out. Then <strong>Import</strong>.</li>
+            <li>The parts wait in <strong>To place</strong>, at the top of Required connections.
+              <strong>Place them</strong> arms each one in turn: click where it goes (a two-lead part takes
+              two clicks, its start lead first, the status line saying which lead that is), and the next
+              one follows. <kbd>R</kbd> turns it, <kbd>Esc</kbd> stops; click a part in the list to place
+              it next. Each keeps its KiCad ref and value.</li>
+            <li>The netlist's nets are the required connections, named as in KiCad, and the ratsnest
+              shows what to wire, or <a href="#autoroute">Autoroute</a> wires it for you. Each net is
+              ticked once the board joins its pins.</li>
+          </ol>
+          <p>A part the board already has, by its ref, is used as it is, so importing the schematic
+            again after changing it keeps your layout and brings the new connections to check. A
+            resistor, or any part whose two leads are alike, can go in either way round. A part you
+            delete goes back to To place, and its <strong>✕</strong> leaves it out. Only KiCad's own
+            netlist format is read, not its schematic or board files.</p>
         </section>
         <section id="autoroute">
           <h2>Autoroute: wire the required connections in one click</h2>
@@ -1233,6 +1264,10 @@
             <details>
               <summary>Can I draw solder bridges instead of jumper wires?</summary>
               <p>Yes: use the Solder Path tool (press S). A solder path is a trail of solder on the copper side, and unlike a wire it connects every hole it runs over.</p>
+            </details>
+            <details>
+              <summary>Can I import a KiCad schematic?</summary>
+              <p>Yes. In KiCad's Schematic Editor choose File › Export › Netlist and keep the KiCad format, then choose File › Import KiCad Netlist in the editor, or drop the .net file on the page. Each part is matched to one from the catalog by its footprint, the parts wait in a To place list to click onto the board, and the schematic's nets become required connections, ticked off as you wire them. <a href="#kicad">More on importing from KiCad</a>.</p>
             </details>
             <details>
               <summary>Does it work on a phone?</summary>
