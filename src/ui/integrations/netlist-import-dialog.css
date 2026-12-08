@@ -1,0 +1,191 @@
+/* Import a netlist (NetlistImportDialog.tsx): the schematic, then a row per schematic part with what it
+   becomes here, those to check first in amber, those left out faded. Colours are style.css's
+   tokens. */
+.netlist-card {
+  max-width: 760px;
+}
+
+.netlist-card .modal-body {
+  gap: 0.75rem;
+}
+
+.netlist-source {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.netlist-source > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.netlist-source strong {
+  color: var(--silk);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.netlist-source span {
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+}
+
+svg.icon.netlist-source-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  color: var(--copper);
+}
+
+.netlist-parts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.netlist-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr);
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.35rem 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  border-left: 2px solid transparent;
+}
+
+.netlist-part.is-check {
+  background-color: var(--warn-wash);
+  border-left-color: var(--warn);
+}
+
+.netlist-part.is-out .netlist-from,
+.netlist-part.is-out select {
+  opacity: 0.6;
+}
+
+.netlist-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.5rem;
+  min-width: 0;
+}
+
+.netlist-ref {
+  color: var(--silk);
+  font-weight: 700;
+}
+
+.netlist-value {
+  color: var(--silk-dim);
+  overflow-wrap: anywhere;
+}
+
+.netlist-footprint {
+  flex-basis: 100%;
+  overflow: hidden;
+  color: var(--silk-faint);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+svg.icon.netlist-arrow {
+  width: 16px;
+  height: 16px;
+  color: var(--silk-faint);
+}
+
+.netlist-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  min-width: 0;
+}
+
+.netlist-to select {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.netlist-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--silk-faint);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.netlist-state svg.icon {
+  width: 12px;
+  height: 12px;
+}
+
+.netlist-state.is-sure,
+.netlist-state.is-board {
+  color: var(--copper-hi);
+}
+
+.netlist-state.is-check {
+  color: var(--warn);
+}
+
+.netlist-note {
+  flex-basis: 100%;
+  color: var(--silk-faint);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.netlist-warning {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  background-color: var(--warn-wash);
+  border-left: 2px solid var(--warn);
+  border-radius: var(--radius-s);
+  color: var(--silk-dim);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.netlist-footer {
+  align-items: center;
+}
+
+.netlist-summary {
+  margin-right: auto;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+}
+
+/* A narrow screen: each part's schematic side above what it becomes. */
+@media (max-width: 560px) {
+  .netlist-part {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  svg.icon.netlist-arrow {
+    display: none;
+  }
+
+  .netlist-footer {
+    flex-wrap: wrap;
+  }
+
+  .netlist-summary {
+    flex-basis: 100%;
+  }
+}

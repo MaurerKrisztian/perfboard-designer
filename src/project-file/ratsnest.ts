@@ -2,7 +2,7 @@ import {GridPos} from "./grid";
 import {ProjectFile} from "./project-file";
 import {computeNets, Net} from "./nets";
 import {partPins} from "./pin-positions";
-import {RequiredPin, requiredPinKey} from "./requirements";
+import {alignedRequirements, RequiredPin, requiredPinKey} from "./requirements";
 
 // The ratsnest: for each required net (the project's requirements, requirements.ts), the straight
 // lines between its pins that the board doesn't connect yet, for placing parts so they're easy to
@@ -27,9 +27,10 @@ export interface RatsnestLine {
 }
 
 export function ratsnest(project: ProjectFile, actualNets?: Net[]): RatsnestLine[] {
-  const required = project.requirements?.nets ?? [];
-  if (!required.length) return [];
+  if (!project.requirements?.nets.length) return [];
   const actual = actualNets ?? computeNets(project).nets;
+  // A two-lead part whose leads are alike is taken the way round the board has it.
+  const required = alignedRequirements(project, actual)?.nets ?? [];
   const ids = new Map([...project.placedIcs, ...project.placedStandardComponents, ...project.placedAdvancedComponents]
     .map(part => [part.ref, part.instanceId ?? part.ref]));
   const onBoard = new Map<string, RatsnestPin>();

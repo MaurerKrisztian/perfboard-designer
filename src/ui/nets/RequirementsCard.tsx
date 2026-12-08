@@ -1,7 +1,7 @@
 import {useMemo, useState} from "react";
 import type {ProjectFile} from "../../project-file/project-file";
 import type {Net} from "../../project-file/nets";
-import {RequiredPin, requiredNetReports, RequiredNetReport, validateRequirements} from "../../project-file/requirements";
+import {partsToPlace, placedIds, RequiredPin, requiredNetReports, RequiredNetReport, validateRequirements} from "../../project-file/requirements";
 import {litRequiredPins, toggleRequiredPins} from "../../features/board-nets";
 import {
   cancelRequiredNet, deleteRequiredNet, forgetRequiredPart, pickRequiredNet, removeRequirements, requireCurrentWiring,
@@ -18,14 +18,16 @@ import {useStore} from "../lib/store";
 import {cx} from "../lib/class-names";
 import {boardPinFor, NetsView, netsViewStore} from "./part-info";
 import {PinList} from "./PinList";
+import {ToPlaceList} from "./ToPlaceList";
+import {importExtensions, importNetlistFromFile, importSources} from "../integrations/import-netlist";
 import "./requirements-card.css";
 
 // Required connections: the nets the circuit should have (the project's requirements), an optional
 // list at the top of the Nets panel. Folded away until wanted; a net is added by clicking its pins
-// on the board (the required-net tool), or the board's wiring is copied in as it is. Each net is
-// ticked once the board joins its pins, and what doesn't match (wires joining nets that should be
-// apart, parts gone from the board) is listed above them. Clicking a net or a problem lights its
-// pins' board nets up.
+// on the board (the required-net tool), the board's wiring is copied in as it is, or a schematic's
+// netlist is imported (src/ui/integrations/), whose parts then wait in To place. Each net is ticked once the board joins
+// its pins, and what doesn't match (wires joining nets that should be apart, parts gone from the
+// board) is listed above them. Clicking a net or a problem lights its pins' board nets up.
 
 const MAX_PROBLEMS = 50;
 
@@ -84,6 +86,8 @@ function NoRequirements({project, nets, tool, startPicking}: {project: ProjectFi
           <button className="btn-accent" onClick={() => startPicking()}><Icon name="plus"/>Add a net</button>
           <button disabled={!wired} title={wired ? "Require every net the board has now" : "Nothing on the board is wired yet"}
             onClick={requireCurrentWiring}>Use current wiring</button>
+          <button title={`Bring a ${importSources()} schematic's parts and connections in from its netlist (${importExtensions()})`}
+            onClick={() => void importNetlistFromFile()}>Import from {importSources()}…</button>
         </div>
       )}
     </>
@@ -95,15 +99,18 @@ type Picking = Exclude<ReturnType<typeof picking>, undefined>;
 function useChecks(project: ProjectFile, nets: Net[]) {
   const reports = useMemo(() => requiredNetReports(project, nets), [project, nets]);
   const result = useMemo(() => validateRequirements(project, nets), [project, nets]);
-  // A missing connection is the net row without its tick; the rest are problems of their own.
-  const problems = result.issues.filter(issue => issue.kind !== "missing-connection");
-  return {reports, result, problems, wired: reports.filter(report => report.wired).length};
+  // A missing connection is the net row without its tick, and a part not placed yet is in To place;
+  // the rest are problems of their own.
+  const problems = result.issues.filter(issue => issue.kind !== "missing-connection" && issue.kind !== "unplaced-component");
+  const toPlace = useMemo(() => new Set(partsToPlace(project.requirements, placedIds(project)).map(part => part.id)), [project]);
+  return {reports, result, problems, toPlace, wired: reports.filter(report => report.wired).length};
 }
 
 function RequirementsStatus({project, nets}: RequirementsCardProps) {
-  const {reports, result, problems, wired} = useChecks(project, nets);
+  const {reports, result, problems, toPlace, wired} = useChecks(project, nets);
   if (result.status === "disabled") return <span className="reqs-status">Checking off</span>;
   if (problems.length) return <span className="reqs-status is-bad">{plural(problems.length, "problem")}</span>;
+  if (toPlace.size) return <span className="reqs-status is-open">{toPlace.size} to place</span>;
   if (!reports.length) return <span className="reqs-status">No nets yet</span>;
   if (wired === reports.length) return <span className="reqs-status is-good"><Icon name="check"/>All {reports.length} wired</span>;
   return <span className="reqs-status is-open">{wired}/{reports.length} wired</span>;
@@ -115,7 +122,7 @@ interface RequiredNetsProps extends RequirementsCardProps {
 }
 
 function RequiredNets({project, nets, tool, startPicking}: RequiredNetsProps) {
-  const {reports, result, problems} = useChecks(project, nets);
+  const {reports, result, problems, toPlace} = useChecks(project, nets);
   const lit = useEditor(litRequiredPins);
   const view = useStore(netsViewStore, state => state.view);
   const checking = project.requirements?.validate ?? false;
@@ -123,6 +130,7 @@ function RequiredNets({project, nets, tool, startPicking}: RequiredNetsProps) {
   return (
     <>
       <RatsnestSwitch/>
+      <ToPlaceList project={project}/>
       {!checking && (
         <div className="reqs-note">
           Checking is off, so nets aren't ticked off and nothing is compared.
@@ -147,13 +155,15 @@ function RequiredNets({project, nets, tool, startPicking}: RequiredNetsProps) {
           {reports.map((report, i) => tool?.netId === report.id
             ? <li key={report.id}><PickingNet tool={tool} project={project}/></li>
             : <RequiredNetRow key={report.id} report={report} index={i} checking={checking} lit={lit} busy={!!tool}
-              project={project} view={view} onEdit={() => startPicking(report.id)}/>)}
+              project={project} view={view} toPlace={toPlace} onEdit={() => startPicking(report.id)}/>)}
         </ul>
       )}
       {tool && !tool.netId && <PickingNet tool={tool} project={project}/>}
       {!tool && (
         <div className="reqs-actions">
           <button onClick={() => startPicking()}><Icon name="plus"/>Add a net</button>
+          <button title={`Replace this list with a ${importSources()} schematic's, from its netlist (${importExtensions()})`}
+            onClick={() => void importNetlistFromFile()}>Import from {importSources()}…</button>
           <button className="reqs-link reqs-remove" onClick={() => void removeRequirements()}>Remove list</button>
         </div>
       )}
@@ -190,12 +200,17 @@ interface RequiredNetRowProps {
   busy: boolean;
   project: ProjectFile;
   view: NetsView;
+  // The parts still to place, by identity: a net waiting on one isn't missing a part.
+  toPlace: ReadonlySet<string>;
   onEdit: () => void;
 }
 
-function RequiredNetRow({report, index, checking, lit, busy, project, view, onEdit}: RequiredNetRowProps) {
+function RequiredNetRow({report, index, checking, lit, busy, project, view, toPlace, onEdit}: RequiredNetRowProps) {
   const pins = report.pins.map(item => item.pin);
   const isLit = lit === pinsKey(pins);
+  const missing = report.pins.filter(item => !item.onBoard);
+  const state = report.wired ? "Wired" : !missing.length ? "To wire"
+    : missing.every(item => toPlace.has(item.pin.componentId)) ? "To place" : "Part missing";
   return (
     <li className={cx("reqs-net", checking && report.wired && "is-wired", isLit && "is-lit")}>
       <button className="reqs-net-main" title={isLit ? "Stop showing it on the board" : "Show it on the board"}
@@ -205,7 +220,7 @@ function RequiredNetRow({report, index, checking, lit, busy, project, view, onEd
             ? <Icon name="check" className="icon reqs-mark"/>
             : <span className="reqs-mark reqs-mark-open" aria-hidden="true"/>)}
           <span className="reqs-net-name">{report.name ?? `Net ${index + 1}`}</span>
-          {checking && <span className="reqs-net-state">{report.wired ? "Wired" : report.pins.every(pin => pin.onBoard) ? "To wire" : "Part missing"}</span>}
+          {checking && <span className="reqs-net-state">{state}</span>}
         </span>
         <PinList project={project} view={view} items={report.pins.map(item => ({
           key: `${item.pin.componentId}:${item.pin.pin}`, pin: boardPinFor(project, item.pin), name: item.name,

@@ -1,5 +1,9 @@
-import type { ProjectFile } from "./project-file";
+import type { ProjectFile, Rotation } from "./project-file";
+import type { CustomPartSpec } from "../parts/custom-parts";
+import type { PinNames } from "../parts/pin-names";
 import { partPins } from "./pin-positions";
+import { transposedPinNumber } from "../parts/part-geometry";
+import { getComponentDefinition } from "../parts/component-definitions";
 import { boardPins, computeNets, Net, NetPin, netName, pinId, pinName } from "./nets";
 
 export interface RequiredPin {
@@ -7,15 +11,46 @@ export interface RequiredPin {
   pin: number;
 }
 
+// What to place for a required part that isn't on the board yet (version 14): the entry it will
+// have, less where it goes, its ref and its identity, which the required component holds. An
+// imported schematic's netlist (src/integrations) gives one to each part it brings, and the editor
+// lists the required parts that have one and aren't on the board as To place. Older readers skip it.
+export type RequiredPart =
+  | { kind: "standard-component"; definitionId: string; value?: string; color?: string }
+  | {
+      kind: "advanced-component";
+      definitionId: string;
+      rotation?: Rotation;
+      // A pin block's (header pins') size; pins numbered row by row, as placed.
+      rows?: number;
+      cols?: number;
+      value?: string;
+      pinDescription?: PinNames;
+      custom?: CustomPartSpec;
+    }
+  | {
+      kind: "ic";
+      name: string;
+      widthPin: number;
+      heightPin: number;
+      pinDescription: Record<number, string>;
+      category?: string;
+    };
+
 export interface RequiredComponent {
   id: string;
   ref: string;
   name: string;
   pins: { pin: number; label?: string }[];
+  // What to place for it while it isn't on the board (version 14).
+  part?: RequiredPart;
 }
 
 export interface RequiredNet {
   id: string;
+  // Its name in the schematic it came from ("GND", "VPP/MCLR"), version 14. Absent: it's named
+  // after its pins, as the board's nets are.
+  name?: string;
   pins: RequiredPin[];
 }
 
@@ -29,6 +64,8 @@ export interface CircuitRequirements {
 export interface RequirementIssue {
   kind:
     | "missing-component"
+    // A part from an imported netlist (one with a RequiredPart) that hasn't been placed yet.
+    | "unplaced-component"
     | "missing-pin"
     | "missing-connection"
     | "unexpected-connection";
@@ -171,7 +208,11 @@ export function connectRequiredPins(
     ...requirements,
     nets: [
       ...requirements.nets.filter((net) => !joined.includes(net)),
-      { id: joined[0]?.id ?? `net-${sequence}`, pins: [...unique.values()] },
+      {
+        id: joined[0]?.id ?? `net-${sequence}`,
+        ...(joined[0]?.name ? { name: joined[0].name } : {}),
+        pins: [...unique.values()],
+      },
     ],
     unused: requirements.unused.filter(
       (pin) => !unique.has(requiredPinKey(pin))
@@ -205,7 +246,10 @@ export function setRequiredNet(
     while (taken.has(`net-${sequence}`)) sequence++;
     id = `net-${sequence}`;
   }
-  const replacement: RequiredNet = { id, pins: unique };
+  const name = editing
+    ? requirements.nets.find((net) => net.id === netId)?.name
+    : undefined;
+  const replacement: RequiredNet = { id, ...(name ? { name } : {}), pins: unique };
   const nets: RequiredNet[] = [];
   for (const net of requirements.nets) {
     if (editing && net.id === netId) {
@@ -228,7 +272,8 @@ export function setRequiredNet(
 // which of them are on the board, and whether the board joins them all.
 export interface RequiredNetReport {
   id: string;
-  // From its pins' names, as the board's nets are named ("GND"); absent when none is named.
+  // Its own (from a schematic), else from its pins' names, as the board's nets are named ("GND");
+  // absent when none is named.
   name?: string;
   pins: { pin: RequiredPin; name: string; onBoard: boolean }[];
   wired: boolean;
@@ -253,7 +298,8 @@ export function requiredNetReports(
       boardPin.set(key, pin);
     }
   }
-  return (project.requirements?.nets ?? []).map((net) => {
+  const required = alignedRequirements(project, actual)?.nets ?? [];
+  return required.map((net) => {
     const onBoard = net.pins.flatMap((pin) => boardPin.get(requiredPinKey(pin)) ?? []);
     const pins = net.pins.map((pin) => {
       const found = boardPin.get(requiredPinKey(pin));
@@ -264,7 +310,7 @@ export function requiredNetReports(
       };
     });
     const groups = new Set(net.pins.map((pin) => netOf.get(requiredPinKey(pin))));
-    const name = netName(onBoard);
+    const name = net.name ?? netName(onBoard);
     return {
       id: net.id,
       ...(name ? { name } : {}),
@@ -272,6 +318,61 @@ export function requiredNetReports(
       wired: onBoard.length === net.pins.length && groups.size === 1,
     };
   });
+}
+
+// The required parts with something to place (a RequiredPart) that aren't on the board, `placed`
+// being the identities of the parts that are: the biggest first (the chips the rest gather round),
+// then by ref, R1 before R2 before R10.
+export function partsToPlace(
+  requirements: CircuitRequirements | undefined,
+  placed: ReadonlySet<string>
+): RequiredComponent[] {
+  return (requirements?.components ?? [])
+    .filter((part) => part.part && !placed.has(part.id))
+    .sort(
+      (a, b) =>
+        b.pins.length - a.pins.length ||
+        a.ref.localeCompare(b.ref, undefined, { numeric: true })
+    );
+}
+
+// The identities of a project's placed parts, as requirements know them.
+export function placedIds(project: ProjectFile): Set<string> {
+  return new Set(entries(project).map((part) => part.instanceId ?? part.ref));
+}
+
+// The required pin block `id` (header pins) turned before it's placed: its plan's rows and columns
+// swapped, and its required pins numbered as the turned block numbers them (row by row, so a block
+// more than one pin wide both ways numbers its pins anew), as the editor turns a placed block.
+export function transposePlannedBlock(
+  requirements: CircuitRequirements,
+  id: string
+): CircuitRequirements {
+  const component = requirements.components.find((part) => part.id === id);
+  const plan = component?.part;
+  if (plan?.kind !== "advanced-component" || !plan.rows || !plan.cols)
+    return requirements;
+  const { rows, cols } = plan;
+  const turn = (pin: RequiredPin): RequiredPin =>
+    pin.componentId === id
+      ? { ...pin, pin: transposedPinNumber(pin.pin, rows, cols) }
+      : pin;
+  return {
+    ...requirements,
+    components: requirements.components.map((part) =>
+      part.id === id
+        ? {
+            ...part,
+            part: { ...plan, rows: cols, cols: rows },
+            pins: part.pins
+              .map((pin) => ({ ...pin, pin: transposedPinNumber(pin.pin, rows, cols) }))
+              .sort((a, b) => a.pin - b.pin),
+          }
+        : part
+    ),
+    nets: requirements.nets.map((net) => ({ ...net, pins: net.pins.map(turn) })),
+    unused: requirements.unused.map(turn),
+  };
 }
 
 export function forgetRequiredComponent(
@@ -312,8 +413,9 @@ function pinNamesOf(project: ProjectFile): Map<string, string> {
   return names;
 }
 
-// A required pin as nets name it ("D1.K", "U1.8"); a part no longer on the board by the ref it had
-// and the pin's number.
+// A required pin as nets name it ("D1.K", "U1.8"); a part not on the board (gone, or still to
+// place) by the ref it has there and the pin as it would be named on the board: a two-lead part's
+// lead by its label ("C1.+"), any other pin by its number with its name ("U1.8 VCC").
 export function requirementPinName(
   project: ProjectFile,
   pin: RequiredPin
@@ -323,7 +425,13 @@ export function requirementPinName(
   const remembered = project.requirements?.components.find(
     (part) => part.id === pin.componentId
   );
-  return `${remembered?.ref ?? pin.componentId}.${pin.pin}`;
+  const ref = remembered?.ref ?? pin.componentId;
+  const label = remembered?.pins.find((item) => item.pin === pin.pin)?.label;
+  if (!label) return `${ref}.${pin.pin}`;
+  const twoLead =
+    remembered?.part?.kind === "standard-component" ||
+    (!remembered?.part && !!getComponentDefinition(remembered?.name ?? ""));
+  return twoLead ? `${ref}.${label}` : `${ref}.${pin.pin} ${label}`;
 }
 
 export function requirementNets(project: ProjectFile): Net[] {
@@ -360,12 +468,95 @@ export function requirementNets(project: ProjectFile): Net[] {
   return nets;
 }
 
+// A part whose two leads are alike (a resistor, a ceramic capacitor: two pins, neither named) goes
+// in either way round, so a required net may name the lead the board uses for the other one. Each
+// such part on the board is taken the way round the board has it: its two pins swapped in the
+// requirements the checks compare against, where the board's wiring matches them better that way
+// (or, wired neither way, where its leads lie nearer the pins they're to join). The requirements
+// as saved are left as they are; undefined when there are none.
+export function alignedRequirements(
+  project: ProjectFile,
+  actual: Net[]
+): CircuitRequirements | undefined {
+  const requirements = project.requirements;
+  if (!requirements) return undefined;
+  const ids = new Map(
+    entries(project).map((part) => [part.ref, part.instanceId ?? part.ref])
+  );
+  const boardNet = new Map<string, number>();
+  actual.forEach((net, index) => {
+    for (const pin of net.pins)
+      boardNet.set(
+        requiredPinKey({ componentId: ids.get(pin.ref) as string, pin: pin.pin }),
+        index
+      );
+  });
+  const requiredNet = new Map<string, RequiredNet>();
+  for (const net of requirements.nets)
+    for (const pin of net.pins) requiredNet.set(requiredPinKey(pin), net);
+  const parts = partPins(project);
+  const holes = new Map<string, [number, number]>();
+  for (const part of parts)
+    for (const pin of part.pins)
+      holes.set(
+        requiredPinKey({ componentId: ids.get(part.ref) as string, pin: pin.pin }),
+        pin.at
+      );
+  const turned = new Map<string, [number, number]>();
+  for (const part of parts) {
+    if (part.pins.length !== 2 || part.pins.some((pin) => pin.label)) continue;
+    const componentId = ids.get(part.ref) as string;
+    const [a, b] = part.pins.map((pin) =>
+      requiredPinKey({ componentId, pin: pin.pin })
+    );
+    const netA = requiredNet.get(a);
+    const netB = requiredNet.get(b);
+    if ((!netA && !netB) || netA === netB) continue;
+    const others = (net: RequiredNet | undefined) =>
+      (net?.pins ?? [])
+        .map(requiredPinKey)
+        .filter((key) => key !== a && key !== b);
+    // Whether the board joins `key` to another pin of `net`.
+    const joins = (key: string, net: RequiredNet | undefined) =>
+      boardNet.has(key) &&
+      others(net).some((other) => boardNet.get(other) === boardNet.get(key));
+    const asSaved = Number(joins(a, netA)) + Number(joins(b, netB));
+    const swapped = Number(joins(a, netB)) + Number(joins(b, netA));
+    let swap = swapped > asSaved;
+    if (!swap && swapped === asSaved && asSaved === 0) {
+      // How far `key`'s hole is from the nearest pin of `net` on the board; 0 with none to reach.
+      const reach = (key: string, net: RequiredNet | undefined) => {
+        const from = holes.get(key);
+        const to = others(net)
+          .map((other) => holes.get(other))
+          .filter((hole): hole is [number, number] => !!hole);
+        if (!from || !to.length) return 0;
+        return Math.min(
+          ...to.map((hole) => Math.hypot(hole[0] - from[0], hole[1] - from[1]))
+        );
+      };
+      swap = reach(a, netB) + reach(b, netA) < reach(a, netA) + reach(b, netB);
+    }
+    if (swap) turned.set(componentId, [part.pins[0].pin, part.pins[1].pin]);
+  }
+  if (!turned.size) return requirements;
+  const turn = (pin: RequiredPin): RequiredPin => {
+    const pair = turned.get(pin.componentId);
+    if (!pair) return pin;
+    return { ...pin, pin: pin.pin === pair[0] ? pair[1] : pin.pin === pair[1] ? pair[0] : pin.pin };
+  };
+  return {
+    ...requirements,
+    nets: requirements.nets.map((net) => ({ ...net, pins: net.pins.map(turn) })),
+    unused: requirements.unused.map(turn),
+  };
+}
+
 export function validateRequirements(
   project: ProjectFile,
   actual?: Net[]
 ): RequirementValidation {
-  const requirements = project.requirements;
-  if (!requirements?.validate)
+  if (!project.requirements?.validate)
     return {
       status: "disabled",
       issues: [],
@@ -374,6 +565,7 @@ export function validateRequirements(
       total: 0,
     };
   actual ??= computeNets(project).nets;
+  const requirements = alignedRequirements(project, actual) as CircuitRequirements;
   const components = requiredComponents(project);
   const byId = new Map(components.map((part) => [part.id, part]));
   const byRef = new Map(components.map((part) => [part.ref, part.id]));
@@ -392,14 +584,23 @@ export function validateRequirements(
   for (const expected of requirements.components) {
     const current = byId.get(expected.id);
     if (!current) {
-      issues.push({
-        kind: "missing-component",
-        message: `Missing component: ${expected.ref} (${expected.name}) is required but no longer on the board.`,
-        pins: expected.pins.map((pin) => ({
-          componentId: expected.id,
-          pin: pin.pin,
-        })),
-      });
+      const pins = expected.pins.map((pin) => ({
+        componentId: expected.id,
+        pin: pin.pin,
+      }));
+      issues.push(
+        expected.part
+          ? {
+              kind: "unplaced-component",
+              message: `Not placed yet: ${expected.ref} (${expected.name}) is required but not on the board yet.`,
+              pins,
+            }
+          : {
+              kind: "missing-component",
+              message: `Missing component: ${expected.ref} (${expected.name}) is required but no longer on the board.`,
+              pins,
+            }
+      );
     } else {
       const missing = expected.pins
         .filter((pin) => !current.pins.some((item) => item.pin === pin.pin))
@@ -469,8 +670,11 @@ export function validateRequirements(
   };
 }
 
+// `readPart` reads a component's RequiredPart (read-project-file.ts has the readers of the entries
+// it holds); one it can't read is dropped, leaving the part required with nothing to place.
 export function readRequirements(
-  value: unknown
+  value: unknown,
+  readPart?: (value: unknown) => RequiredPart | undefined
 ): CircuitRequirements | undefined {
   if (value === undefined) return;
   const invalid = () => {
@@ -534,11 +738,13 @@ export function readRequirements(
       };
     });
     if (!pins.length) return invalid();
+    const plan = part.part === undefined ? undefined : readPart?.(part.part);
     return {
       id: componentId,
       ref: text(part.ref),
       name: text(part.name),
       pins,
+      ...(plan ? { part: plan } : {}),
     };
   });
   const assigned = new Set<string>();
@@ -558,7 +764,12 @@ export function readRequirements(
     netIds.add(netId);
     const pins = list(net.pins).map(readPin);
     if (pins.length < 2) return invalid();
-    return { id: netId, pins };
+    // A name is a label only: one that isn't plain text of a sensible length is dropped.
+    const name =
+      typeof net.name === "string" && net.name.trim() && net.name.length <= 100
+        ? net.name.trim()
+        : undefined;
+    return { id: netId, ...(name ? { name } : {}), pins };
   });
   const unused = list(raw.unused).map(readPin);
   // A `schematic` here is a layout from older editors with a schematic view; it is ignored.

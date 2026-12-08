@@ -182,9 +182,11 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
         title: "Check the board against your plan",
         clip: "required-nets",
         text: "Required connections, in the Nets panel, holds the connections you mean to make: click their pins "
-          + "on the board, or copy in the board's wiring. Each one is ticked once it's wired, so a missing one stands out.",
+          + "on the board, copy in the board's wiring, or import a KiCad schematic. Each one is ticked once it's wired, "
+          + "so a missing one stands out.",
         touch: "Required connections, in the Nets panel, holds the connections you mean to make: tap their pins "
-          + "on the board, or copy in the board's wiring. Each one is ticked once it's wired, so a missing one stands out.",
+          + "on the board, copy in the board's wiring, or import a KiCad schematic. Each one is ticked once it's wired, "
+          + "so a missing one stands out.",
       },
       {
         title: "Make your own parts",

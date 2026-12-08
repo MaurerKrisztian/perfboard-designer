@@ -9,13 +9,16 @@ import {advancedKey, customPartKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
 import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
 import {ACROSS_EDGE, straddlesEdge} from "../off-board";
+import {applyPlan, commitPlannedTurn, plannedPartPlaced, plannedStatus} from "./planned-part";
 
 type AdvancedComponentTool = Extract<ActiveTool, {kind: "advanced-component"}>;
 
-// The part the tool places at `dot`, a user-made part with its spec.
+// The part the tool places at `dot`, a user-made part with its spec, a planned one (from the To
+// place list) as its plan says: a pin block of its size, placed on one click.
 function partAt(tool: AdvancedComponentTool, dot: IDot, rotation = tool.rotation): PlacedAdvancedComponent {
   const part = new PlacedAdvancedComponent(tool.definitionId, dot, rotation);
   if (tool.custom) part.custom = tool.custom;
+  if (tool.planned) applyPlan(part, tool.planned);
   return part;
 }
 
@@ -40,7 +43,7 @@ function spannedBlock(definitionId: string, a: IDot, b: IDot): PlacedAdvancedCom
 function ghostAt(tool: AdvancedComponentTool, hoverDot: IDot): PlacedAdvancedComponent | undefined {
   const def = advancedDefinitionFor(tool);
   if (!def) return undefined;
-  return (def.gridSizable && tool.start && spannedBlock(def.id, tool.start, hoverDot))
+  return (def.gridSizable && !tool.planned && tool.start && spannedBlock(def.id, tool.start, hoverDot))
     || partAt(tool, hoverDot, def.gridSizable ? 0 : tool.rotation);
 }
 
@@ -54,6 +57,14 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   onPointerDown(tool, {hoverDot, keepArmed}) {
     if (!hoverDot) return false;
     const def = advancedDefinitionFor(tool);
+    if (tool.planned) {
+      const part = partAt(tool, hoverDot, def?.gridSizable ? 0 : tool.rotation);
+      if (straddlesEdge(part)) return true;
+      commitPlannedTurn(tool.planned);
+      if (!placePart(part, tool.planned.ref)) return true;
+      plannedPartPlaced(tool.planned);
+      return true;
+    }
     if (!def?.gridSizable) {
       if (!placePart(partAt(tool, hoverDot))) return true;
       recordRecentKey(recentKey(tool));
@@ -91,6 +102,10 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   statusText(tool) {
     const def = advancedDefinitionFor(tool);
     const name = def?.name ?? "Component";
+    if (tool.planned) {
+      const size = tool.planned.rows && tool.planned.cols ? ` ${tool.planned.cols}×${tool.planned.rows}` : "";
+      return plannedStatus(tool.planned, `${name}${size}`, "Click a pad to place it • R to rotate");
+    }
     if (def?.gridSizable) {
       return tool.start ? `Placing ${name} [Click the opposite corner • Shift+click to place more]` : `${name} [Click the first corner]`;
     }

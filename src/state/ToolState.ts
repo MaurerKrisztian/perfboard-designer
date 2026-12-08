@@ -3,7 +3,7 @@ import type {Ic} from "../features/ic";
 import type {PlacedStandardComponent} from "../features/standard-components/placed-standard-component";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {GridPos} from "../project-file/grid";
-import type {RequiredPin} from "../project-file/requirements";
+import type {RequiredPart, RequiredPin} from "../project-file/requirements";
 
 export type Rotation = 0 | 90 | 180 | 270;
 
@@ -12,6 +12,17 @@ export type Rotation = 0 | 90 | 180 | 270;
 export interface PickedPin extends RequiredPin {
   name: string;
   at?: GridPos;
+}
+
+// A required part being placed from the Nets panel's To place list (parts-to-place.ts): which one,
+// its ref, and what to place (its value, colour, size and pin names come with it). A pin block's
+// (header pins') `rows` and `cols` are the block's as it's turned before it's placed.
+export interface PlannedPlacement {
+  componentId: string;
+  ref: string;
+  part: RequiredPart;
+  rows?: number;
+  cols?: number;
 }
 
 // What a left click on the board does: one of the toolbar's modes, or a placement tool picked
@@ -29,15 +40,15 @@ export type ActiveTool =
   // The same for solder paths on the copper side (ILine.kind "solder").
   | {kind: "solder"; start?: IDot; via?: IDot[]}
   // A clone of the catalog entry, so rotating it before placing leaves the catalog alone.
-  | {kind: "ic"; template: Ic}
-  | {kind: "standard-component"; definitionId: string; start?: IDot}
+  | {kind: "ic"; template: Ic; planned?: PlannedPlacement}
+  | {kind: "standard-component"; definitionId: string; start?: IDot; planned?: PlannedPlacement}
   // The context menu's Change Length: a placed two-lead part's one end moves to the hole clicked
   // next. `start` is the end that stays put (marked as a placement's first click is); `movesStart`
   // says whether the part's start lead is the one moving, so its leads keep their order (polarity).
   | {kind: "lead-length"; part: PlacedStandardComponent; start: IDot; movesStart: boolean}
   // Only grid-sizable parts (header pins) take two clicks; the rest place on one. `custom`: a
   // user-made part's spec (src/parts/custom-parts.ts), whose definitionId is "custom".
-  | {kind: "advanced-component"; definitionId: string; rotation: Rotation; start?: IDot; custom?: CustomPartSpec}
+  | {kind: "advanced-component"; definitionId: string; rotation: Rotation; start?: IDot; custom?: CustomPartSpec; planned?: PlannedPlacement}
   // Picks the pins of a required net (the Nets panel's Required connections) by clicking them:
   // the net `netId` being edited, or a new one. Nothing changes until it's saved (Enter).
   | {kind: "required-net"; netId?: string; picked: PickedPin[]};

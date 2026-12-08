@@ -3,6 +3,7 @@ import type {Ic} from "../../features/ic";
 import type {CustomPartSpec} from "../../parts/custom-parts";
 import type {PlacedAdvancedComponent} from "../../features/advanced-components/placed-advanced-component";
 import type {TourChapterId} from "./TourDialog";
+import type {NetlistImport} from "../integrations/import-netlist";
 
 // Which of the editor's dialogs is open: one at a time (the editor's questions, AskDialog, can show
 // over any of them). Dialogs.tsx shows it.
@@ -34,7 +35,9 @@ export type OpenDialog =
   // A new custom module, or one being edited.
   | {kind: "custom-module"; editing?: CustomPartSpec; fromChooser?: boolean}
   // A new custom part in a built-in part's package (a transistor's, say), or one being edited.
-  | {kind: "custom-shape"; editing?: CustomPartSpec; fromChooser?: boolean};
+  | {kind: "custom-shape"; editing?: CustomPartSpec; fromChooser?: boolean}
+  // A schematic's netlist read, its parts to match before it's imported (NetlistImportDialog.tsx).
+  | {kind: "netlist-import"; imported: NetlistImport};
 
 export const dialogStore = createStore<{open?: OpenDialog}>({});
 

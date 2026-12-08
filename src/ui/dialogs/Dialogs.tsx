@@ -15,6 +15,7 @@ import {TourDialog} from "./TourDialog";
 import {DiscordInviteDialog} from "./DiscordInviteDialog";
 import {AccountDialog} from "./AccountDialog";
 import {UsersDialog} from "./UsersDialog";
+import {NetlistImportDialog} from "../integrations/NetlistImportDialog";
 
 // The open dialog (dialog-store.ts), and over it any question the editor asks.
 export function Dialogs() {
@@ -37,6 +38,7 @@ export function Dialogs() {
       {open?.kind === "ic-editor" && <IcEditorDialog type={open.type} editing={open.editing} onBack={back} onClose={closeDialog}/>}
       {open?.kind === "custom-module" && <CustomModuleDialog editing={open.editing} onBack={back} onClose={closeDialog}/>}
       {open?.kind === "custom-shape" && <CustomShapeDialog editing={open.editing} onBack={back} onClose={closeDialog}/>}
+      {open?.kind === "netlist-import" && <NetlistImportDialog imported={open.imported} onClose={closeDialog}/>}
       <AskDialog/>
     </>
   );

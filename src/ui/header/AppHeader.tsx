@@ -23,6 +23,7 @@ import {showBoardView} from "../../features/board-style";
 import {useEditor} from "../hooks/use-editor";
 import {toggleBuildMode} from "../../features/build-mode";
 import {BuildState} from "../../state/BuildState";
+import {importNetlistFromFile, importSources} from "../integrations/import-netlist";
 
 // Picks a project file and opens it as a new project, named after the file.
 export async function importProjectFromFile() {
@@ -57,6 +58,7 @@ export function AppHeader() {
               <MenuItem onClick={() => openProjectsDialog(true)}>New Project...</MenuItem>
               <MenuItem onClick={() => openProjectsDialog(false)}>Open Project...</MenuItem>
               <MenuItem onClick={() => void importProjectFromFile()}>Import Project from File...</MenuItem>
+              <MenuItem onClick={() => void importNetlistFromFile()}>Import {importSources()} Netlist...</MenuItem>
               <MenuDivider/>
               <MenuItem onClick={saveProjectToFile}>Save Project to File...</MenuItem>
               <MenuItem onClick={() => openDialog({kind: "share"})}>Share Link...</MenuItem>

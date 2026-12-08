@@ -54,14 +54,37 @@ nets. The ratsnest draws each connection still missing as a dashed line from pin
 joins counting as one; `src/features/ratsnest-view.ts` at every redraw, so it follows a part as it
 moves, the selected parts' and lit net's lines bold; the Ratsnest switch atop Required connections
 (`RatsnestSwitch` in `RequirementsCard.tsx`) or L, remembered as
-`show_ratsnest`; `view.ratsnest`, `layers/ratsnest.ts`, left out of downloads). Preserve multi-net
+`show_ratsnest`; `view.ratsnest`, `layers/ratsnest.ts`, left out of downloads). A two-lead part
+whose leads are alike (two pins, neither named) goes in either way round: `alignedRequirements()`
+takes it the way the board wires it (else the nearer way) for every check and the ratsnest, never
+changing what's saved. **Integrations** (importing a schematic from another program, KiCad today)
+are a plug-in in three folders, never part of the core: `src/integrations/` (pure, over
+`src/project-file/`, used through its `index.ts`) reads a netlist in whichever format it is
+(`readNetlist()`; each program a `NetlistFormat`, `netlist-format.ts`, in a folder of its own,
+`kicad/`, listed only in `formats.ts`) into a `SchematicNetlist`, matches each part to one here
+(`matchParts()`: the format's `suggest()` by its own footprint and symbol names, else the shared
+`fallbackSuggestion()`; `part-choices.ts` builds the choices), maps pads to pins (`mapPads()`) and
+builds requirements (`importRequirements()`), each new part with what to place (version 14's
+`RequiredPart`) and the nets with the schematic's names; a board part with the schematic's ref is
+used as it is, if it could be the same part. `src/features/integrations/netlist-import.ts` applies it
+in one undoable `set`; `src/ui/integrations/` holds `NetlistImportDialog.tsx` and `import-netlist.ts`,
+the ways in the rest of the UI calls (File › Import KiCad Netlist, Required connections, the empty
+board's card, a `.net` dropped on the page). ESLint (`import/no-restricted-paths`) keeps the editor
+and lower layers from importing any of it, the UI but through `src/ui/integrations/`, shared code
+from naming a format, and formats from each other. A new format is a folder and a line in
+`formats.ts` (ARCHITECTURE.md, Integrations). Imported parts wait in the Nets panel's To place
+(`ToPlaceList.tsx`, `partsToPlace()`), the core's own for any required part with a `part`:
+`src/features/parts-to-place.ts` arms each placement tool with a `PlannedPlacement`
+(`tools/planned-part.ts`), the part keeping its required ref, value and identity, and placing one
+arms the next until Esc. Preserve multi-net
 requirement highlights instead of following only one actual net. `placePart()` records a new
 part's required inventory entry and the physical part in one history batch. Deleted parts remain
 required until explicitly forgotten. New projects clear requirements; resizing/copying and MCP
 edits preserve them. MCP validation checks saved requirements only when enabled; `expectNets` is
 unchanged. A top-level `schematic` field from older editors is read and ignored. Release the
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
-parts' own pin names (version 11) and build orders (version 12): files holding them still open in older readers, which skip them,
+parts' own pin names (version 11), build orders (version 12) and requirements' parts to place and
+nets' names (version 14): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
 would lose them. Version 13 (parts off the board) is refused by older readers, the Worker too.
 
@@ -72,8 +95,9 @@ either wrong fixes both.
 **Layers** (enforced by ESLint, `.eslintrc.cjs`): each imports only the layers below it.
 `src/parts/` (part definitions, catalog categories, value parsing and colour codes,
 `rotate-offset.ts`, `ic-package.ts`, and `part-geometry.ts`) imports nothing outside itself →
-`src/project-file/` imports it → `src/board-render/` imports both → the editor, `src/viewer-3d/`
-and `mcp/` on top. Those three bottom layers are pure (no DOM, no editor state; browser globals
+`src/project-file/` imports it → `src/board-render/` imports both (and so does `src/integrations/`,
+which only the editor's integration folders import) → the editor, `src/viewer-3d/` and `mcp/` on
+top. Those bottom layers are pure (no DOM, no editor state; browser globals
 like `document`/`Path2D` fail lint there), outside code imports the renderer only through
 `src/board-render/index.ts`, the 3D viewer never imports the editor, and the editor never imports
 `mcp/`. The editor is itself two layers: its core (`src/features/`, `src/state/`,
@@ -504,7 +528,7 @@ board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with

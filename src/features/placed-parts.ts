@@ -33,9 +33,11 @@ export function takeOffBoard(part: Part): boolean {
   return true;
 }
 
-function giveRef(part: Part) {
+// The lowest free ref for its kind, or `wanted` (a required part's own, from a schematic) when
+// it's free.
+function giveRef(part: Part, wanted?: string) {
   const refs = new BoardRefs(PartState.parts.map(p => p.ref));
-  part.ref = refs.claimNext(refPrefixFor(part));
+  part.ref = wanted && refs.claim(wanted) ? wanted : refs.claimNext(refPrefixFor(part));
 }
 
 // New parts join the circuit requirements' inventory (when there are requirements), as the
@@ -53,10 +55,11 @@ function requireParts(parts: Part[]): IChange | undefined {
 }
 
 // Places a new part as one undoable step, and selects it. Refused (false) where it would sit across
-// the board's edge, some pins on it and some off (off-board.ts).
-export function placePart(part: Part): boolean {
+// the board's edge, some pins on it and some off (off-board.ts). `ref`: the ref it should have,
+// when it's free (a part from the To place list keeps its schematic's).
+export function placePart(part: Part, ref?: string): boolean {
   if (straddlesEdge(part)) return false;
-  giveRef(part);
+  giveRef(part, ref);
   addToBoard(part);
   SelectionState.current = {kind: "part", part};
   const required = requireParts([part]);

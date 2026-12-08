@@ -101,6 +101,7 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 | `view()` | `zoom`, `fit`, `solderSide`, `labels`, `style` (`"realistic"`, or `"circuit"` for the circuit view), `board3d` (the 3D board shows) and, on it, `camera` (`"angled"`, `"top"`, `"front"` or `"bottom"` while it's at a preset view). |
 | `build()` | Build mode: `on`, `editing` (the order being changed), `step` (the one showing, from 0) and `steps`, each with its `title`, `copperSide` and `items` (`key`, `name` such as `"R1"` or `"E8 to F8"`, `done`). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
+| `requirements()` | The required connections, or `null` without any: `status` (`"match"`, `"incomplete"`, `"mismatch"` or `"disabled"`), the `problems` listed above the nets, each net's `name`, `pins` (as the board names them, `"C1.+"`, `"U1.8 VCC"`) and whether it's `wired`, the parts still `toPlace` (by ref, in the To place list's order) and the one being `placing`. |
 | `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole (on the 3D board, the hole on its face toward the camera). |
 | `partToScreen(ref)` | `{x, y}` in page pixels: where to click or tap to hit that part's body (on the 3D board, its model's middle), or `null`. |
 | `describe()` | The whole board as text: size, parts and their pins, wires, nets, notes. Read this instead of a screenshot. |
@@ -134,6 +135,15 @@ on the canvas: the board listens to pointer events.
 - **Dialogs**: the editor's dialogs are ordinary page elements, never the browser's `alert()` or
   `confirm()`. `__perfboard.dialog()` says which question or notice is showing; Escape or its
   buttons answer it.
+- **A click right after a move**: the hole under the pointer is taken on the next animation frame,
+  so a click sent in the same instant as the move that brought the pointer there can miss it (the
+  placement tool then does nothing). Hover over the hole first, wait a moment, then click.
+- **A file dropped without CDP**: build it in the page and send the drop events to the window, which
+  goes through the same code as a real drop (`ProjectFileDrop.tsx`): `const dt = new DataTransfer();
+  dt.items.add(new File([text], "board.net")); for (const type of ["dragenter", "dragover", "drop"])
+  window.dispatchEvent(new DragEvent(type, {dataTransfer: dt, bubbles: true, cancelable: true}));`.
+  A `.net` file opens the netlist import dialog (`NetlistImportDialog.tsx`). KiCad itself (`kicad-cli sch export netlist`) makes
+  real netlists to drop.
 
 Page elements worth reading: `#activeSelectionStatus` (the status above the board: what's selected,
 or what the tool does), `.status-hints` (its hints, along the board's foot; on a phone they're in the

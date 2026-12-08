@@ -14,12 +14,16 @@ import {BoardSetupFields, boardSpan, describeBoard} from "../components/BoardSet
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {Icon} from "../components/Icon";
+import {placeRequiredParts, placingRequiredPart, requiredPartsToPlace} from "../../features/parts-to-place";
+import {importExtensions, importNetlistFromFile, importSources} from "../integrations/import-netlist";
+import {setSheet} from "../layout/layout-store";
 
-// Over an empty board: the board it's on (to change before anything is placed on it), and three
-// ways to start: from scratch (which puts the card away), from the 555 blinker example, or by
-// having an AI agent design it through the MCP server (its page, in a new tab). It goes once the
-// board has anything on it (a part, a wire or a note), or when put away, until another project is
-// opened.
+// Over an empty board: the board it's on (to change before anything is placed on it), and four
+// ways to start: from scratch (which puts the card away), from the 555 blinker example, by having
+// an AI agent design it through the MCP server (its page, in a new tab), or from a schematic's
+// netlist (src/ui/integrations/). Once a netlist has brought parts to place, it offers to place
+// them instead, and steps aside while they're placed. It goes once the board has anything on it (a part, a wire or a note),
+// or when put away, until another project is opened.
 
 const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
 
@@ -37,10 +41,13 @@ export function EmptyBoardHint() {
   const strips = useEditor(() => BoardState.setup.strips);
   const cols = useEditor(() => boardSize().cols);
   const rows = useEditor(() => boardSize().rows);
+  const waiting = useEditor(() => requiredPartsToPlace().length);
+  // While those parts are being placed (from the Nets panel's To place too), the board is for that.
+  const placing = useEditor(() => !!placingRequiredPart());
   // Which project it was dismissed on, or set up on: they last until another one opens.
   const [dismissedOn, setDismissedOn] = useState<{id?: string}>();
   const [changingOn, setChangingOn] = useState<{id?: string}>();
-  if (!empty || (dismissedOn && dismissedOn.id === projectId)) return null;
+  if (!empty || placing || (dismissedOn && dismissedOn.id === projectId)) return null;
   const changing = changingOn?.id === projectId;
   const board: NewBoard = {type, strips, cols, rows};
 
@@ -52,11 +59,19 @@ export function EmptyBoardHint() {
     if (!phone) document.getElementById("catalogSearch")?.focus();
   };
 
+  // The parts a netlist brought, one after another; the card goes, and on a phone the sheets too.
+  const placeParts = () => {
+    reportUsage({name: "empty_board_choice", start_choice: "place"});
+    setDismissedOn({id: projectId});
+    if (phone) setSheet(undefined);
+    placeRequiredParts();
+  };
+
   return (
     <div className="empty-board">
       <div className="empty-board-card" role="note" aria-labelledby="emptyBoardTitle">
         <button className="empty-board-close" aria-label="Dismiss" title="Dismiss" onClick={() => setDismissedOn({id: projectId})}>✕</button>
-        <h2 id="emptyBoardTitle">Start your board</h2>
+        <h2 id="emptyBoardTitle">{waiting ? "Place your parts" : "Start your board"}</h2>
         <div className="empty-board-setup">
           <span className="empty-board-setup-text">
             <strong>{describeBoard(board)}</strong>
@@ -66,6 +81,17 @@ export function EmptyBoardHint() {
             onClick={() => setChangingOn(changing ? undefined : {id: projectId})}>{changing ? "Done" : "Change"}</button>
         </div>
         {changing && <BoardSetupFields board={board} onChange={next => void changeOpenBoard(next)} idPrefix="emptyBoard"/>}
+        {waiting > 0 ? (
+          <div className="empty-board-choices">
+            <button className="empty-board-choice is-primary" onClick={placeParts}>
+              <Icon name="plus" className="icon empty-board-choice-icon"/>
+              <span className="empty-board-choice-text">
+                <strong>Place the {waiting} imported part{waiting === 1 ? "" : "s"}</strong>
+                <span>{phone ? "Tap" : "Click"} where each one goes and the next one follows. Dashed lines show what to wire.</span>
+              </span>
+            </button>
+          </div>
+        ) : (
         <div className="empty-board-choices">
           <button className="empty-board-choice is-primary" onClick={startFromScratch}>
             <Icon name="plus" className="icon empty-board-choice-icon"/>
@@ -91,7 +117,18 @@ export function EmptyBoardHint() {
               <span>Connect Claude, ChatGPT or Cursor to our MCP server and describe the circuit you want.</span>
             </span>
           </a>
+          <button className="empty-board-choice" onClick={() => {
+            reportUsage({name: "empty_board_choice", start_choice: "import"});
+            void importNetlistFromFile();
+          }}>
+            <Icon name="board" className="icon empty-board-choice-icon"/>
+            <span className="empty-board-choice-text">
+              <strong>Import from {importSources()}</strong>
+              <span>Bring a schematic&apos;s parts and connections in from its netlist ({importExtensions()}).</span>
+            </span>
+          </button>
         </div>
+        )}
       </div>
     </div>
   );

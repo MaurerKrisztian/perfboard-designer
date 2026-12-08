@@ -2,9 +2,11 @@ import {useEffect, useState} from "react";
 import {Icon} from "../components/Icon";
 import {closeDialog} from "../dialogs/dialog-store";
 import {importProjectFiles} from "../../features/project/current-project";
+import {importExtensions, importNetlistFile, importSources, isNetlistFile} from "../integrations/import-netlist";
 
 // A project file dragged onto the page, anywhere on it, opens as a new project, as File › Import
-// Project from File does. Without this the browser would leave the editor to show the file. While a
+// Project from File does, and a schematic's netlist (KiCad's .net) opens in the netlist import, as
+// File › Import … Netlist does. Without this the browser would leave the editor to show the file. While a
 // file is over the page this says what dropping it will do; it takes no pointer events, so the drag
 // still reaches the page under it.
 export function ProjectFileDrop() {
@@ -16,6 +18,7 @@ export function ProjectFileDrop() {
         <Icon name="board" className="icon file-drop-icon"/>
         <strong>Drop a project file to open it</strong>
         <span>It opens as a new project. The one you have open stays saved.</span>
+        <span>Or drop a {importSources()} netlist ({importExtensions()}) to bring its parts and connections onto this board.</span>
       </div>
     </div>
   );
@@ -66,7 +69,7 @@ function useProjectFileDrop(): boolean {
       if (!files.length) return;
       // The project a dialog was showing or editing for is about to change.
       closeDialog();
-      void importProjectFiles(files);
+      void openDroppedFiles(files);
     };
     // A drag's last dragleave or dragend can go missing (its element gone from the page, a cancelled
     // drag), but no mouse moves reach the page during a drag: the first one means it's over.
@@ -94,4 +97,14 @@ function useProjectFileDrop(): boolean {
     };
   }, []);
   return over;
+}
+
+// Project files open as new projects; a netlist (the last one, if several) opens in the netlist
+// import, for the board that's open.
+async function openDroppedFiles(files: File[]) {
+  const netlists = files.filter(file => isNetlistFile(file.name));
+  const projects = files.filter(file => !netlists.includes(file));
+  if (projects.length) await importProjectFiles(projects);
+  const netlist = netlists[netlists.length - 1];
+  if (netlist) await importNetlistFile(netlist, "drop");
 }

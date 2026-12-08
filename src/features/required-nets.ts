@@ -41,6 +41,12 @@ export function cancelRequiredNet() {
   if (ToolState.active.kind === "required-net") cancelPlacement();
 }
 
+// Puts `next` in place of the required connections there are (an imported netlist's), as one
+// undoable step.
+export function replaceRequirements(next: CircuitRequirements) {
+  change(next);
+}
+
 // Starts the required connections from the board's wiring as it is: every net it has now.
 export function requireCurrentWiring() {
   change(createRequirements(getSaveJson(), true));

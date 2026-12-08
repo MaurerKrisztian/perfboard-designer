@@ -43,11 +43,16 @@ export type UsageEvent =
   // A project file opened: picked (File › Import Project from File, or the Projects dialog) or
   // dropped on the page.
   | {name: "import_project"; import_from: "picker" | "drop"}
+  // A schematic's netlist brought in as the board's required connections (src/integrations): picked
+  // (File › Import … Netlist, the Nets panel's Required connections, the empty board's card) or
+  // dropped on the page, and the program it's from: its format's id ("kicad").
+  | {name: "import_netlist"; import_from: "picker" | "drop"; netlist_format: string}
   | {name: "import_custom_parts"}
   // A new project from the Projects dialog (not the empty one made when there are none).
   | {name: "new_project"; board_type: BoardType}
-  // The empty board's card: start from scratch, open the example, or design it with AI.
-  | {name: "empty_board_choice"; start_choice: "scratch" | "example" | "ai"}
+  // The empty board's card: start from scratch, open the example, design it with AI, import a
+  // schematic's netlist, or place the parts one imported.
+  | {name: "empty_board_choice"; start_choice: "scratch" | "example" | "ai" | "import" | "place"}
   | {name: "open_3d_view"}
   // The board bar's 3D turned on: the board shown, and edited, in 3D.
   | {name: "view_3d"}

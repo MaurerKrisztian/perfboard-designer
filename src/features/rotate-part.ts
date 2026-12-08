@@ -32,6 +32,14 @@ export function rotateSelectedPart() {
     redrawCanvas();
     return;
   }
+  if (active.kind === "advanced-component" && active.planned?.rows && active.planned.cols) {
+    // A pin block from the To place list: placed unturned, its rows and columns swapped instead.
+    const {rows, cols} = active.planned;
+    active.planned.rows = cols;
+    active.planned.cols = rows;
+    redrawCanvas();
+    return;
+  }
   if (active.kind === "advanced-component") {
     // Same: the tool only carries the rotation a placement will use.
     active.rotation = ((active.rotation + 90) % 360) as Rotation;

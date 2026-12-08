@@ -49,6 +49,99 @@ inventory; validation compares saved requirements only when enabled. Existing `e
 behavior remains unchanged. The browser, MCP and hosted reader must be released with version-8
 support together.
 
+A part whose two leads are alike (two pins, neither named: a resistor, a ceramic capacitor) goes in
+either way round, so the checks don't hold a required net to one lead: `alignedRequirements()`
+takes each such part on the board the way round the board wires it (or, wired neither way, the way
+its leads lie nearer the pins they're to join), swapping its two pins in the requirements that
+`validateRequirements()`, `requiredNetReports()` and `ratsnest()` compare against. The saved
+requirements are left as they are.
+
+**Integrations: importing a schematic.** A circuit drawn in another program (KiCad today) comes
+in as the board's requirements: each of its parts a required part to place, each of its nets a
+required net. That's all an import gives the editor, so nothing past it knows where they came from,
+and the editor works the same without it. Version 14 adds what that needs, two optional fields older
+readers skip, so they never raise a file's version: a required component's `part`, a `RequiredPart`
+(what to place for it while it isn't on the board: a two-lead part's definition, value and colour, a
+fixed-pin part's with a pin block's size, its own pin names or a custom spec, or a whole chip), and
+a required net's `name`. The reader checks a `part` as strictly as a placed part's entry
+(`readRequiredPart()` in `read-project-file.ts`, which `readRequirements()` is handed) and drops one
+it can't place.
+
+The import is a plug-in in three folders, and ESLint (`import/no-restricted-paths` in
+`.eslintrc.cjs`) keeps it one: the editor's core and every other layer never import them, and the
+rest of the UI reaches them only through `src/ui/integrations/`.
+
+- **`src/integrations/`** (pure, on top of `src/project-file/`; outside code imports only its
+  `index.ts`) does the work, from a netlist to requirements, for every program alike:
+  - `netlist.ts`: a schematic's netlist whichever program drew it (`SchematicNetlist`: parts with
+    ref, value, footprint and symbol with their libraries, properties and the symbol's pins; nets
+    of `{ref, pad, name, noConnect}` nodes), and `NetlistImportError`, whose message the user sees.
+  - `netlist-format.ts`: `NetlistFormat`, all a program brings: its name and file extensions,
+    `sniff()` and `read()` its files, `suggest()` what a part is by its own names for footprints
+    and symbols, `footprintPins()`, `netName()` (its made-up net names dropped) and
+    `polarizedPads` (which pad of an unnamed diode or electrolytic is K or +).
+  - `formats.ts`: `NETLIST_FORMATS`, the only module that names the formats, and `readNetlist()`,
+    which reads a file in whichever format it is (the one it sniffs as, else the one its extension
+    says, which says why it can't read it).
+  - `part-choices.ts`: what a part can become (`PartChoice`: a catalog part, a chip or a custom
+    part made from its pads, a pin block, or left out), the builders a format's `suggest()` answers
+    with, recognisers that need no program's names (`catalogChip()`: a chip by value and pin
+    count, families such as TLC555 or 74LS as the catalog's NE555 or 74HC; `regulator()`), and
+    `fallbackSuggestion()` for what a format leaves (a chip its value names, its ref's letters, its
+    pads in a row), marking guesses `sure: false`.
+  - `match-parts.ts`: `matchParts()` gathers each part's pads and matches it (the format's rules,
+    then the fallback), using a board part with its ref as it is if it could be the same part (same
+    kind and pin count); `partChoices()` lists what else it could be, for the dialog.
+  - `part-pins.ts`: `requiredPartPins()` and `mapPads()`, a part's pads to its pins: by name where
+    every pad's name is one of the part's, by the format's `polarizedPads`, by a leading number in
+    the pin's name (a relay's "4 COM"), else by number; a 6 mm tactile switch drawn as two pins
+    takes diagonally opposite legs.
+  - `netlist-requirements.ts`: `importRequirements()` builds the requirements with the parts as
+    picked: each net of two or more pins a required net named as the format says, each pin alone or
+    marked no-connect an unused pin, a new part's ref the schematic's unless the board has it, and
+    the pads that couldn't come through (`lost`).
+  - `kicad/`: KiCad's format (`KICAD` in `index.ts`). `kicad-netlist.ts` reads KiCad's own netlist
+    (Schematic Editor, File › Export › Netlist, an S-expression; KiCad 5 to 10 write the same
+    data), names unescaped (`{slash}`, KiCad's `~{RST}` overbar as `/RST`, KiCad 8's `name_pad`
+    suffix dropped), and tells a file of another kind (a schematic, a board, the XML netlist, a
+    project) what to export instead. `kicad-parts.ts` knows KiCad's libraries: footprints by
+    library or name (`Resistor_THT`, `CP_Radial_D6.3mm`, `DIP-8_W7.62mm`, `TO-92`,
+    `PinHeader_2x05`, terminal blocks…) then symbols, an unknown TO-92 or TO-220 as a custom part in
+    that package (`shapedPartSpec()`) with KiCad's names, and what has nothing to place (mounting
+    holes, fiducials, test points, net ties, solder jumpers) left out.
+- **`src/features/integrations/netlist-import.ts`** is the editor's side: read a file and match it
+  against the board, preview the result for picks, and apply it as one undoable `set` of the
+  requirements (`replaceRequirements()`), asking first when it replaces required connections and
+  turning the ratsnest on; the `import_netlist` analytics event says which format.
+- **`src/ui/integrations/`**: `NetlistImportDialog.tsx` (each part beside a picker of what it
+  becomes, the guesses first in amber, the summary of what's left out), and `import-netlist.ts`,
+  the ways in that the rest of the UI calls (File › Import … Netlist, Required connections, the
+  empty board's card, a netlist file dropped on the page in `ProjectFileDrop.tsx`), worded from the
+  formats there are (`importSources()`: "KiCad").
+
+**A new format** (EasyEDA, Fritzing…) is a folder in `src/integrations/` with its reader and its
+matching rules, exporting one `NetlistFormat`, and a line in `formats.ts`. It imports only the
+shared modules there, `src/project-file/` and `src/parts/`, never another format (lint stops it),
+and gets the dialog, the file picker, dropping, the To place list and the ratsnest for nothing.
+Check it with a throwaway script outside the repo that reads its sample files through
+`src/integrations` (`readNetlist`, `matchParts`, `importRequirements`), and keep a sample of each
+format's files in `examples/<format>/`. **Another kind of integration** (exporting to a program, say)
+goes in the same three folders under the same rules: pure work in `src/integrations/`, the editor's
+side in `src/features/integrations/`, its UI in `src/ui/integrations/`.
+
+**To place** is the editor's own, for any required part with a `part`, not part of the import:
+- `partsToPlace()` lists the required parts with a `part` not on the board, the
+  biggest first, and `src/ui/nets/ToPlaceList.tsx` shows them atop Required connections (a deleted
+  part comes back to it; its ✕ is `forgetRequiredComponent()`). `src/features/parts-to-place.ts`
+  arms the placement tool with a `PlannedPlacement` (`ToolState`): the three placement tools give the
+  new part the required component's identity, value, colour, size and pin names
+  (`tools/planned-part.ts`, which imports nothing leading back to `draw-canvas.ts`), `placePart()`
+  gives it the required part's ref when it's free, and placing it arms the next part to place, until Esc or the
+  last. A pin block turned before it's placed (R swaps its rows and columns) turns its plan and
+  required pins with it (`transposePlannedBlock()`). While any part waits, a missing one isn't a
+  problem: `validateRequirements()` reports it as `unplaced-component`, which the panel leaves to
+  To place, and the empty board's card offers to place them, stepping aside while they're placed.
+
 Contents:
 
 1. [Overview](#1-overview)
@@ -139,10 +232,12 @@ src/
     main.tsx, App.tsx  the entrypoint and the page's layout
     header/, sidebar/, catalog/, board/, nets/, dialogs/, mobile/   components by area
     components/, hooks/, lib/   shared components (Modal, Icon…), hooks (useEditor…), helpers
+    integrations/      the schematic import's dialog and its ways in, for the rest of the UI
   state/               the editor core's state, as static fields on plain classes (the "stores")
   interfaces/          shared editor types: dots, lines, placed parts, undo changes
   features/            the editor core: one concern per module, as plain functions
     editor.ts          the core's entry points: attachBoard(), startEditor()
+    integrations/      the editor's side of importing schematics (not the core: nothing in it imports this)
     test-handle.ts     window.__perfboard on the dev server: the board's state, for testing in a browser
     tools/             what a click on the board does, one behaviour per tool
     standard-components/, advanced-components/   the placed-part classes of the two part systems
@@ -153,6 +248,7 @@ src/
   parts/               PURE: part definitions, categories, values, and where a placed part's pins and body are
   project-file/        PURE: the project file format, its reader, pins, nets, rails and polarity, crossings, share links
   board-render/        PURE: draws a board from a project file onto any Painter
+  integrations/        PURE: schematics from other programs (kicad/…) as a board's requirements
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
   landing/, contributors/, mcp-page/, view-page/   the other pages' own code
 mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker)
@@ -173,7 +269,8 @@ The code is in layers, and each imports only the layers below it:
 ├───────────────────────────────────────────────────────────────────────────────┤
 │  editor core (src/features, src/state…)  src/viewer-3d/  mcp/ (via editor.ts) │  apps
 ├───────────────────────────────────────────────────────────────────────────────┤
-│  src/board-render/    draws a board from a project file                       │  pure
+│  src/board-render/    draws a board        src/integrations/  other programs' │  pure
+│                       from a project file  schematics, as requirements        │
 ├───────────────────────────────────────────────────────────────────────────────┤
 │  src/project-file/    the file: format, reader, pins, nets, crossings, links  │  pure
 ├───────────────────────────────────────────────────────────────────────────────┤
@@ -188,6 +285,9 @@ The code is in layers, and each imports only the layers below it:
   are, in grid units. That one module is the only place this is worked out (section 5).
 - **`src/project-file/`** imports `src/parts/`.
 - **`src/board-render/`** imports both, and outside code uses it through its `index.ts` only.
+- **`src/integrations/`** imports both too, through its `index.ts` only as well, and only the
+  editor's integration folders (`src/features/integrations/`, `src/ui/integrations/`) import it:
+  it plugs into the editor, which never depends on it (Integrations, under Requirements above).
 - **The 3D viewer** reads project files and the pure layers, never the editor's state: the editor
   hands the 3D board a project file and what to mark on it, and the 3D board answers in the board's
   terms (drawing px, refs, wire indexes).
@@ -708,8 +808,9 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 13 (parts and wires off the board, in the space the board's
-  `offBoardSpace` keeps round it: section 6; version 12 added the board's own build order, `build`,
+- `project-file.ts` defines version 14 (what to place for a required part, and a required net's
+  name: Requirements above; version 13 added parts and wires off the board, in the space the board's
+  `offBoardSpace` keeps round it: section 6; version 12 the board's own build order, `build`,
   version 11 a fixed-pin part's own pin names and version 10 an optional `description`), with its shared types
   in `requirements.ts`. It holds grid
   `[col, row]` positions, the board type with a stripboard's strips and cuts, only holes with notes,
@@ -721,9 +822,10 @@ MCP server.
 - A file says the oldest version that holds it (`fileVersionFor()`): 13 with a part or wire off the
   board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
   a wire bends, else 3. So a board without them still opens in editors and MCP servers from before.
-  The description doesn't raise it (nor do part identities, a part's own pin names or the build
-  order): older readers skip the field, and the board is the same without it, its pins going by the
-  part's own names and its build by the automatic order. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
+  The description doesn't raise it (nor do part identities, a part's own pin names, the build
+  order or version 14's parts to place and nets' names): older readers skip the field, and the board
+  is the same without it, its pins going by the part's own names and its build by the automatic
+  order. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
   and the Worker are released together for these (and for version 13, which older readers refuse).
 - `description.ts` owns the description: what the board is and how it works, in its maker's words,
   in a small part of Markdown. Its `descriptionHtml()` is the one place that text becomes HTML, for

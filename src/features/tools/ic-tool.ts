@@ -10,6 +10,7 @@ import {ACROSS_EDGE, pinsStraddleEdge} from "../off-board";
 import {icPins} from "../../parts/part-geometry";
 import {gridToPx} from "../../project-file/grid";
 import type {SavedIc} from "../../project-file/project-file";
+import {applyPlan, plannedPartPlaced, plannedStatus} from "./planned-part";
 
 type IcTool = Extract<ActiveTool, {kind: "ic"}>;
 
@@ -40,7 +41,12 @@ export const icTool: ToolBehavior<IcTool> = {
     if (!hoverDot) return false;
     const newInstance = tool.template.clone();
     newInstance.updatePosition(hoverDot.x, hoverDot.y);
-    if (!placePart(newInstance)) return true;
+    if (tool.planned) applyPlan(newInstance, tool.planned);
+    if (!placePart(newInstance, tool.planned?.ref)) return true;
+    if (tool.planned) {
+      plannedPartPlaced(tool.planned);
+      return true;
+    }
     // The catalog entry the copy came from, which is what the Components panel lists
     recordRecentKey(icKey(tool.template.armedFrom ?? tool.template));
     if (!keepArmed) ToolState.active = {kind: "select"};
@@ -60,6 +66,7 @@ export const icTool: ToolBehavior<IcTool> = {
   },
 
   statusText(tool) {
+    if (tool.planned) return plannedStatus(tool.planned, tool.template.name, "Click a pad for its pin 1 corner • R to rotate");
     return `${tool.template.name} [Click a pad to place it • R to rotate • Shift+click to place more]`;
   },
 };

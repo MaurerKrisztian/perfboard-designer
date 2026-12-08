@@ -4,10 +4,13 @@ import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
 import {hasOffBoardItems} from "./off-board";
 
-// The project file format, version 13. Positions are grid [column, row] pairs counted from the
+// The project file format, version 14. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
-// - version 12: the same, minus parts and wires off the board (in the board's `offBoardSpace`).
+// - version 13: the same, minus what to place for a required part not on the board yet (a
+//   requirements component's `part`) and a required net's own name (its `name`), which an
+//   imported schematic's netlist brings (requirements.ts, src/integrations).
+// - version 12: the same as 13, minus parts and wires off the board (in the board's `offBoardSpace`).
 // - version 11: the same as 12, minus the order to build the board in (`build`).
 // - version 10: the same as 11, minus a placed fixed-pin part's own pin names (`pinDescription`).
 // - version 9: the same as 10, minus the description (`description`).
@@ -19,7 +22,7 @@ import {hasOffBoardItems} from "./off-board";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 13;
+export const PROJECT_FILE_VERSION = 14;
 
 // A file says the oldest version that holds everything in it: 13 with a part or wire off the
 // board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
@@ -29,7 +32,9 @@ export const PROJECT_FILE_VERSION = 13;
 // the description (version 10): older readers skip it too, and the board is the same without it.
 // Nor do a placed part's own pin names (version 11): older readers show the part's own names instead.
 // Nor does the build order (version 12): older readers build the board in their own order. Nor
-// does an empty space round the board (version 13's `offBoardSpace`): only what's placed in it.
+// does an empty space round the board (version 13's `offBoardSpace`): only what's placed in it. Nor
+// do the parts still to place and the nets' names of requirements (version 14): older readers keep
+// the parts required and name the nets after their pins.
 export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13;
 
 export function fileVersionFor(

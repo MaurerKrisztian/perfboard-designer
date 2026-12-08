@@ -18,6 +18,8 @@ import {board3dHoleToScreen, board3dPartToScreen, current3dView} from "./board-3
 import {PartState} from "../state/PartState";
 import {currentBuildGuide} from "./build-guide";
 import {BuildState} from "../state/BuildState";
+import {partsToPlace, placedIds, requiredNetReports, validateRequirements} from "../project-file/requirements";
+import {placingRequiredPart} from "./parts-to-place";
 
 // window.__perfboard: what the editor holds, for a person or a coding agent driving it in a
 // browser, without reading pixels or digging through localStorage. On the dev server only
@@ -52,6 +54,14 @@ export interface TestHandle {
   build(): {on: boolean; editing: boolean; step: number; steps: {title: string; copperSide: boolean; items: {key: string; name: string; done: boolean}[]}[]};
   // The editor's question or notice on screen (src/features/ask-dialog.ts), if any.
   dialog(): {kind: QuestionKind; title: string; message?: string} | null;
+  // The required connections (the Nets panel's Required connections), null without any: how they
+  // compare with the board (`status`: "match", "incomplete", "mismatch" or "disabled"), the problems
+  // listed above the nets, each net with its pins as the board names them and whether it's wired,
+  // the parts still to place (`toPlace`, by ref, in the list's order) and the one being placed.
+  requirements(): {
+    status: string; problems: string[]; nets: {name?: string; pins: string[]; wired: boolean}[];
+    toPlace: string[]; placing?: string;
+  } | null;
   // Where to click or tap to hit hole [col, row], in page (client) pixels. Component side: the
   // solder side view is mirrored, and only pans and zooms anyway. On the 3D board, the hole on
   // the face toward the camera (a part in front of it would take the click).
@@ -193,6 +203,23 @@ export function installTestHandle() {
     dialog: () => {
       const question = openQuestion();
       return question ? {kind: question.kind, title: question.title, ...(question.message ? {message: question.message} : {})} : null;
+    },
+    requirements: () => {
+      const project = getSaveJson();
+      if (!project.requirements) return null;
+      const nets = computeNets(project).nets;
+      const result = validateRequirements(project, nets);
+      const toPlace = partsToPlace(project.requirements, placedIds(project));
+      const placing = toPlace.find(part => part.id === placingRequiredPart())?.ref;
+      return {
+        status: result.status,
+        problems: result.issues.filter(issue => issue.kind !== "missing-connection" && issue.kind !== "unplaced-component").map(issue => issue.message),
+        nets: requiredNetReports(project, nets).map(report => ({
+          ...(report.name ? {name: report.name} : {}), pins: report.pins.map(item => item.name), wired: report.wired,
+        })),
+        toPlace: toPlace.map(part => part.ref),
+        ...(placing ? {placing} : {}),
+      };
     },
     holeToScreen,
     partToScreen,

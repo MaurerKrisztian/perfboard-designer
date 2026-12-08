@@ -350,3 +350,128 @@ svg.reqs-mark {
 .reqs-ratsnest kbd {
   margin-left: 0.25rem;
 }
+
+/* To place (ToPlaceList.tsx): an imported netlist's parts not on the board yet, a row each, the one
+   being placed in copper; Place them arms the first. */
+.reqs-to-place {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  background-color: var(--copper-wash);
+  border: 1px solid var(--copper-line);
+  border-radius: var(--radius-m);
+}
+
+.reqs-to-place-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.reqs-to-place-title {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--silk);
+  font-weight: 600;
+}
+
+.reqs-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--copper);
+  color: var(--copper-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.reqs-to-place-head button {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.reqs-to-place-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 16rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.reqs-to-place-item {
+  display: flex;
+  align-items: center;
+  border-left: 2px solid transparent;
+  border-radius: var(--radius-s);
+}
+
+.reqs-to-place-item:hover {
+  background-color: var(--ink-2);
+}
+
+.reqs-to-place-item.is-placing {
+  background-color: var(--ink-2);
+  border-left-color: var(--copper);
+}
+
+button.reqs-to-place-main {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  padding: 0.25rem 0.35rem;
+  background: none;
+  border: none;
+  color: var(--silk-dim);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.reqs-to-place-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.reqs-to-place-ref {
+  flex-shrink: 0;
+  min-width: 2.4rem;
+  color: var(--silk);
+  font-weight: 700;
+}
+
+.reqs-to-place-item.is-placing .reqs-to-place-ref {
+  color: var(--copper-hi);
+}
+
+.reqs-to-place-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.reqs-to-place-drop {
+  flex-shrink: 0;
+  padding: 0.2rem;
+  background: none;
+  border: none;
+  color: var(--silk-faint);
+}
+
+button.reqs-to-place-drop:hover {
+  color: var(--danger);
+}
+
+button.reqs-to-place-drop svg.icon {
+  width: 14px;
+  height: 14px;
+}

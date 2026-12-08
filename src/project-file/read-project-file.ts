@@ -11,7 +11,8 @@ import {AdvancedComponentDefinition} from "../parts/advanced-component-definitio
 import {advancedPinCount} from "../parts/part-geometry";
 import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
-import {readRequirements} from "./requirements";
+import {readRequirements, RequiredPart} from "./requirements";
+import {getComponentDefinition} from "../parts/component-definitions";
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
@@ -134,6 +135,51 @@ export function readCustomPart(value: unknown): CustomPartSpec | undefined {
     // A package this build doesn't have: drawn as a plain module, and kept for one that has it.
     ...(shapeId ? {shape: shapeId} : {}),
   };
+}
+
+// Bigger than any chip or pin block a board could hold: a plan asking for more is corrupt.
+const MAX_PLANNED_PINS_A_SIDE = 100;
+
+// What to place for a required part not on the board yet (requirements.ts's RequiredPart), read as
+// strictly as a placed part's entry, so placing it can't put anything on the board a file couldn't.
+// Undefined, and so dropped, when it isn't one this build can place.
+function readRequiredPart(value: unknown): RequiredPart | undefined {
+  const entry = asEntry(value);
+  if (!entry) return undefined;
+  const definitionId = text(entry.definitionId);
+  if (entry.kind === "standard-component") {
+    if (!definitionId || !getComponentDefinition(definitionId)) return undefined;
+    return {kind: "standard-component", definitionId, ...optional("value", text(entry.value)), ...optional("color", text(entry.color))};
+  }
+  if (entry.kind === "advanced-component") {
+    if (!definitionId) return undefined;
+    const isCustom = entry.custom !== undefined || definitionId === CUSTOM_PART_ID;
+    const custom = isCustom ? readCustomPart(entry.custom) : undefined;
+    if (isCustom && !custom) return undefined;
+    const def = catalogDefinitionFor({definitionId, custom});
+    if (!def) return undefined;
+    const rows = wholeCount(entry.rows) ?? 1;
+    const cols = wholeCount(entry.cols) ?? 1;
+    if (rows > MAX_PLANNED_PINS_A_SIDE || cols > MAX_PLANNED_PINS_A_SIDE) return undefined;
+    return {
+      kind: "advanced-component", definitionId: custom ? CUSTOM_PART_ID : definitionId,
+      ...(entry.rotation === undefined ? {} : {rotation: rotation(entry.rotation)}),
+      ...(def.gridSizable ? {rows, cols} : {}),
+      ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
+      ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
+    };
+  }
+  if (entry.kind === "ic") {
+    const name = text(entry.name);
+    const widthPin = wholeCount(entry.widthPin);
+    const heightPin = wholeCount(entry.heightPin);
+    if (!name || !widthPin || !heightPin || widthPin > MAX_PLANNED_PINS_A_SIDE || heightPin > MAX_PLANNED_PINS_A_SIDE) return undefined;
+    return {
+      kind: "ic", name, widthPin, heightPin, pinDescription: pinLabels(entry.pinDescription),
+      ...(typeof entry.category === "string" ? {category: entry.category} : {}),
+    };
+  }
+  return undefined;
 }
 
 // The custom IC list kept in localStorage, which uses the same entry shape as project files.
@@ -297,7 +343,7 @@ function offBoardSpaceOf(entry: Entry): number {
 // Versions 2 to 13: grid positions. Version 3 added the board type (with a stripboard's cuts) and
 // part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13): ReadProjectResult {
+function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14): ReadProjectResult {
   const boardEntry = asEntry(data.board);
   const cols = boardEntry && wholeCount(boardEntry.cols);
   const rows = boardEntry && wholeCount(boardEntry.rows);
@@ -374,7 +420,7 @@ function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 
   let requirements;
   try {
-    requirements = readRequirements(data.requirements);
+    requirements = readRequirements(data.requirements, readRequiredPart);
   } catch (error) {
     throw new ProjectFileError(error instanceof Error ? error.message : "Invalid requirements.");
   }
@@ -462,7 +508,7 @@ export function readProjectFile(raw: unknown): ReadProjectResult {
   // Version 1 never had a `board`, so a file without a version that has one was written by hand
   // (or by a program) to the current format, and only left the version out.
   if (data.version === undefined) return asEntry(data.board) ? readGridFile(data, PROJECT_FILE_VERSION) : readV1(data);
-  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12 || data.version === 13) return readGridFile(data, data.version);
+  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12 || data.version === 13 || data.version === 14) return readGridFile(data, data.version);
   if (typeof data.version === "number" && data.version > PROJECT_FILE_VERSION) {
     throw new ProjectFileError(
       "This project was saved by a newer version of Perfboard Designer. Reload the page to get the latest version, then open it again."
