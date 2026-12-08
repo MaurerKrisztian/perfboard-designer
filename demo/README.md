@@ -1,10 +1,11 @@
 # The demo video
 
-`perfboard-designer-demo.mp4` is a narrated tour of the editor, about four and a half minutes long: a board
-designed from an empty grid, checked, seen and edited in 3D, built step by step, then stripboard, bigger
-projects with parts on the case, custom parts and pin names, saving, exporting and sharing (with the page a
-shared board opens on), and designing with AI. Everything in it is made by the files here, so it
-can be made again after the editor changes, rather than filmed by hand:
+`perfboard-designer-demo.mp4` is a narrated tour of the editor, just under six minutes long: a board designed
+from an empty grid, checked, wired by the autorouter (what's missing, then all of it, then with other
+settings), seen and edited in 3D, built step by step, the same circuit brought in from a KiCad netlist and
+wired in one click, then stripboard, bigger projects with parts on the case, custom parts and pin names,
+saving, exporting and sharing (with the page a shared board opens on), and designing with AI. Everything in it is made by the files here, so it can be made again after the editor
+changes, rather than filmed by hand:
 
 - **The narration**, `narration.json`, is spoken by a local text-to-speech model (Qwen3-TTS, through
   the `tts` command), one clip per line.
@@ -68,6 +69,14 @@ scene's clip (`clips/`) and timeline (`timeline/`: when each line starts, where 
   `n.line(id)` as it acts (`lib/narrator.cjs`; `n.speed(5)` plays what follows faster,
   `n.chapter(title, {num})` starts a chapter and shows its label). The director `d` is
   `tools/demo-video/director.cjs`'s.
-- **What's drawn over the editor** (title cards, chapter labels, keycaps): `lib/overlays.cjs`.
+- **What's drawn over the editor** (title cards, chapter labels, keycaps, a file dragged in): `lib/overlays.cjs`.
 - **The board built on camera**: `lib/blinker.cjs` builds `examples/perfboard-555-blinker.json` from
   an empty board, part by part, and the scene stops if the board it ends on isn't the example's.
+- **The autorouter on camera**: `scenes/02-autoroute.cjs` picks the blinker up as the check leaves it (its
+  required connections taken from its own wiring, the red link taken off), routes what's missing, then all
+  of it, then with only jumpers, and stops if one Undo doesn't take it back to the wiring laid by hand, the
+  board the 3D scene opens.
+- **The schematic imported on camera**: `scenes/04-kicad.cjs` drops `examples/kicad/555-blinker/555-blinker.net`
+  (the same circuit, drawn in KiCad) on an empty board (`lib/moves.cjs`'s `dropFile`), places its parts
+  where the example has them and autoroutes it, and stops if a part can't be placed as planned or a net
+  is left unwired.

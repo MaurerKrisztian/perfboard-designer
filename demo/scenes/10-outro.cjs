@@ -14,7 +14,7 @@ module.exports = async (d) => {
   await d.wait(1500);
 
   d.rollCamera();
-  const n = narrator(d, "08-outro");
+  const n = narrator(d, "10-outro");
   await n.chapter("Outro");
   const turning = slowDrag(page, { x: mid.x + 40, y: mid.y + 200 }, { x: mid.x - 40, y: mid.y + 205 }, 15000);
   await d.wait(300);

@@ -20,7 +20,7 @@ module.exports = async (d) => {
   await d.glideTo(760, 420, 1);
   await d.wait(600);
   d.rollCamera();
-  const n = narrator(d, "05-custom");
+  const n = narrator(d, "07-custom");
   const card = page.locator(".custom-part-card");
   const typeSlowly = (text) => page.keyboard.type(text, { delay: 90 });
   // Pin names into a dialog's name fields: the first clicked, then Tab from one to the next.
@@ -33,7 +33,7 @@ module.exports = async (d) => {
     }
   };
 
-  await n.chapter("Custom parts", { num: 7, sub: "Your own modules and pin names" });
+  await n.chapter("Custom parts", { num: 9, sub: "Your own modules and pin names" });
   await n.line("custom_1");
   await d.click(page.locator(".catalog-row", { hasText: "Custom part" }).first());
   await d.wait(1600);

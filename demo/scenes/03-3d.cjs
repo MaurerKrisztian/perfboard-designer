@@ -18,11 +18,11 @@ module.exports = async (d) => {
   await d.glideTo(760, 640, 1);
   await d.wait(600);
   d.rollCamera();
-  const n = narrator(d, "02-3d");
+  const n = narrator(d, "03-3d");
   const dock = (view) => d.click(page.locator(`.board3d-dock [data-view=${view}]`));
   const at = (ref) => page.evaluate((ref) => window.__perfboard.partToScreen(ref), ref);
 
-  await n.chapter("See it in 3D", { num: 3, sub: "Turn it, edit it, look underneath" });
+  await n.chapter("See it in 3D", { num: 4, sub: "Turn it, edit it, look underneath" });
   await n.line("view3d_1");
   const button = page.locator("#open3dViewBtn");
   await d.glideToElement(button, 26);
@@ -81,7 +81,7 @@ module.exports = async (d) => {
   await dock("angled");
 
   // ---- Build mode ----
-  await n.chapter("Build it step by step", { num: 4, sub: "A guide for the soldering iron" });
+  await n.chapter("Build it step by step", { num: 5, sub: "A guide for the soldering iron" });
   await n.line("build_1");
   await d.click("#buildModeBtn");
   await d.wait(1500);

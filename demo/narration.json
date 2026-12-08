@@ -25,6 +25,12 @@
     {"id": "check_4", "text": "It also catches mistakes before your iron does. Put an LED in backwards, and it's flagged right away. One click turns it round."},
     {"id": "check_5", "text": "Save the connections you need, and a dashed ratsnest line shows any that are still missing."},
 
+    {"id": "route_1", "text": "And you don't have to wire it all by hand: Autoroute builds on that same list."},
+    {"id": "route_2", "text": "Press it, and it wires only what's missing, keeping every wire you've already laid."},
+    {"id": "route_3", "text": "Choose All, and it lays out the whole board again from scratch, with straight runs, few bends, and nothing over a pin."},
+    {"id": "route_4", "text": "Its settings change what it lays, and how. Only jumpers, say: save, and it routes again, so you can compare."},
+    {"id": "route_5", "text": "Every run is a single step, so one undo takes you straight back to your own wiring."},
+
     {"id": "view3d_1", "text": "With one click, the same board is in 3D."},
     {"id": "view3d_2", "text": "Turn it round, zoom in, and pick parts right on the model, with their pins named as you go."},
     {"id": "view3d_edit_1", "text": "And it isn't just a viewer: you can keep editing the board right here."},
@@ -33,6 +39,12 @@
 
     {"id": "build_1", "text": "When it's time to solder, Build mode walks you through it, step by step."},
     {"id": "build_2", "text": "Lowest parts first, so the board sits flat while you work. Tick each one off as it goes in."},
+
+    {"id": "kicad_1", "text": "Already have the schematic in Key-cad? Export its netlist, and drop it on the page.", "subtitle": "Already have the schematic in KiCad? Export its netlist, and drop it on the page."},
+    {"id": "kicad_2", "text": "Each part is matched to one from the library, by its footprint and value. Change any that aren't right, then import."},
+    {"id": "kicad_3", "text": "The parts wait in a list. Click where each one goes, and the next one follows."},
+    {"id": "kicad_4", "text": "The schematic's connections come along too, each one a dashed line still to wire."},
+    {"id": "kicad_5", "text": "Then, just as before, one click on Autoroute wires the whole board."},
 
     {"id": "strip_1", "text": "Prefer stripboard? Switch the board type with one click, and cut the strips exactly where you need them."},
     {"id": "strip_2", "text": "And in 3D, turn it over to see the copper strips, and every cut."},

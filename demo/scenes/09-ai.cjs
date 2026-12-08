@@ -16,9 +16,9 @@ module.exports = async (d) => {
   await d.glideTo(900, 520, 1);
   await d.wait(800);
   d.rollCamera();
-  const n = narrator(d, "07-ai");
+  const n = narrator(d, "09-ai");
 
-  await n.chapter("Design with AI", { num: 9, sub: "Claude, ChatGPT and other assistants", atEdge: true });
+  await n.chapter("Design with AI", { num: 11, sub: "Claude, ChatGPT and other assistants", atEdge: true });
   await n.line("ai_1");
   await d.wait(1600);
   await smoothScroll(page, 430, 2600);

@@ -1,5 +1,5 @@
 // What the demo draws over the editor while it's filmed: the title cards, a label for each chapter, a
-// keycap for a shortcut, the fast-forward badge. Drawn in the editor's own look (its tokens from
+// keycap for a shortcut, the fast-forward badge, a file dragged in. Drawn in the editor's own look (its tokens from
 // src/style.css, its Barlow), as HTML the page shows on top of everything, never taking a click.
 
 const STYLE = `
@@ -56,6 +56,13 @@ const STYLE = `
   opacity: 0; transform: scale(.8); transition: opacity .3s ease, transform .4s cubic-bezier(.2,1.4,.4,1); }
 .demo-fast.is-on { opacity: 1; transform: none; }
 .demo-fast svg { width: 26px; height: 26px; fill: #1f1206; }
+
+.demo-file { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translate(6px, 8px) scale(.85);
+  transform-origin: 0 0; opacity: 0; transition: opacity .25s ease, transform .3s cubic-bezier(.2,.8,.2,1); }
+.demo-file.is-on { opacity: .95; transform: translate(6px, 8px); }
+.demo-file svg { width: 42px; height: 52px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.5)); }
+.demo-file-name { font-size: 14px; font-weight: 600; color: #edf2ec; background: rgba(16,27,23,.94); border: 1px solid #2c4038;
+  border-radius: 6px; padding: 3px 9px; white-space: nowrap; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
 `;
 
 const MARK = (size) =>
@@ -64,6 +71,12 @@ const MARK = (size) =>
 
 const FAST =
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5v13a1 1 0 0 0 1.6.8L13 13v5.5a1 1 0 0 0 1.6.8l8.4-6.5a1 1 0 0 0 0-1.6l-8.4-6.5A1 1 0 0 0 13 5.5V11L4.6 4.7A1 1 0 0 0 3 5.5z"/></svg>`;
+
+// A file's icon, as a file manager drags one: a sheet with a folded corner and its type on a band.
+const FILE = (type) =>
+  `<svg viewBox="0 0 42 52" aria-hidden="true"><path d="M4 1h23l14 14v34a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#e8ede9"/>` +
+  `<path d="M27 1v12a2 2 0 0 0 2 2h12z" fill="#b9c4bc"/><rect x="0" y="28" width="32" height="14" rx="2" fill="#d08c4c"/>` +
+  `<text x="16" y="38.5" text-anchor="middle" font-family="Barlow, system-ui, sans-serif" font-size="10" font-weight="700" fill="#1f1206">${type}</text></svg>`;
 
 // Runs `fn(arg)` in the page with the stage (and its styles) in place.
 function onStage(page, fn, arg) {
@@ -168,6 +181,31 @@ module.exports = {
   /** The fast-forward badge, top right. */
   fast: (page, text) => show(page, "demoFast", "demo-fast", `${FAST}<span>${esc(text)}</span>`),
   unfast: (page) => hide(page, "demoFast"),
+
+  /**
+   * A file being dragged in from the desktop: its icon and `name` just below and right of the cursor at
+   * {x, y}, as a drag image. moves.cjs's dropFile carries it along and drops it.
+   */
+  file: (page, name, at) =>
+    onStage(
+      page,
+      (stage, { html, at }) => {
+        let el = document.getElementById("demoFile");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "demoFile";
+          stage.appendChild(el);
+        }
+        el.className = "demo-file";
+        el.innerHTML = html;
+        el.style.left = `${at.x}px`;
+        el.style.top = `${at.y}px`;
+        el.getBoundingClientRect();
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("is-on")));
+      },
+      { html: FILE(esc(name.split(".").pop().toUpperCase())) + `<span class="demo-file-name">${esc(name)}</span>`, at }
+    ),
+  unfile: (page) => hide(page, "demoFile"),
 
   /** Hides the cursor dot the recorder draws, for shots nobody is pointing in. */
   cursor: (page, on) =>

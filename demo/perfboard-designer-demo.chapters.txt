@@ -1,11 +1,13 @@
 0:00 Intro
 0:17 Design a board
 1:20 Check your wiring
-1:59 See it in 3D
-2:30 Build it step by step
-2:44 Stripboard too
-2:58 Bigger projects
-3:15 Custom parts
-3:49 Save, share and export
-4:12 Design with AI
-4:23 Outro
+1:57 Autoroute the wiring
+2:31 See it in 3D
+3:02 Build it step by step
+3:16 Import from KiCad
+3:49 Stripboard too
+4:04 Bigger projects
+4:20 Custom parts
+4:55 Save, share and export
+5:18 Design with AI
+5:29 Outro

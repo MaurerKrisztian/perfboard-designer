@@ -20,14 +20,14 @@ module.exports = async (d) => {
   await d.glideTo(760, 420, 1);
   await d.wait(600);
   d.rollCamera();
-  const n = narrator(d, "06-share");
+  const n = narrator(d, "08-share");
   const fileMenu = async (item) => {
     await d.click(page.locator(".menu-trigger", { hasText: "File" }));
     await d.wait(350);
     await d.click(page.locator(".menu-panel button", { hasText: item }));
   };
 
-  await n.chapter("Save, share and export", { num: 8, sub: "Projects, PDF, parts list, links" });
+  await n.chapter("Save, share and export", { num: 10, sub: "Projects, PDF, parts list, links" });
   await n.line("share_1");
   await fileMenu("Open Project");
   await d.glideTo(640, 420, 14);

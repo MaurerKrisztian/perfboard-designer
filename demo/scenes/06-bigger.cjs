@@ -15,9 +15,9 @@ module.exports = async (d) => {
   await d.glideTo(700, 420, 1);
   await d.wait(600);
   d.rollCamera();
-  const n = narrator(d, "04-bigger");
+  const n = narrator(d, "06-bigger");
 
-  await n.chapter("Bigger projects", { num: 6, sub: "Modules, displays, parts on the case" });
+  await n.chapter("Bigger projects", { num: 8, sub: "Modules, displays, parts on the case" });
   await n.line("big_1");
   await zoomAtHole(d, [30, 18], 3, 180);
   await d.wait(1200);

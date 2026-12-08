@@ -264,7 +264,9 @@ function videoPlan() {
   const total = last.start + last.duration;
   const lines = placedLines(scenes, durations);
   const chapters = scenes.flatMap((s) => s.chapters);
-  if (!chapters.length || chapters[0].at > 0) chapters.unshift({ title: "Intro", at: 0 });
+  // The video starts with a chapter: the first scene's, which may be marked a moment after the camera
+  // rolled, if it starts in the first second, else an Intro.
+  if (!chapters.length || chapters[0].at >= 1) chapters.unshift({ title: "Intro", at: 0 });
   chapters[0].at = 0;
   return { scenes, total, lines, chapters };
 }

@@ -14,15 +14,18 @@ module.exports = async (d) => {
   await page.click("#open3dViewBtn");
   await page.waitForSelector(".board3d-dock");
   await page.click("#open3dViewBtn");
-  // A perfboard to begin with: the cuts stay on their holes, hidden, until it's a stripboard again.
+  // A perfboard to begin with: the cuts stay on their holes, hidden, until it's a stripboard again. Its
+  // links end in holes that only the strips join, which the Nets panel lists as problems until then:
+  // folded, so they're one line for the moment they show.
   await page.click("#boardTypeSelector button:has-text('Perfboard')");
   await d.settled();
+  await page.click(".problems-fold > summary");
   await d.glideTo(700, 560, 1);
   await d.wait(600);
   d.rollCamera();
-  const n = narrator(d, "03-stripboard");
+  const n = narrator(d, "05-stripboard");
 
-  await n.chapter("Stripboard too", { num: 5, sub: "Copper strips and cuts" });
+  await n.chapter("Stripboard too", { num: 7, sub: "Copper strips and cuts" });
   await n.line("strip_1");
   const strip = page.locator("#boardTypeSelector button", { hasText: "Stripboard" });
   await d.glideToElement(strip, 22);

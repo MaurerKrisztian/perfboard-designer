@@ -7,11 +7,12 @@ const REPO = path.resolve(__dirname, "../..");
 
 // A visible cursor (headless recordings have none) and a caption bar, added to every page.
 function overlays() {
-  // Answer the analytics consent banner and mark the tour seen up front, so
-  // neither covers the video (a scene can still open the tour from the Help menu).
+  // Answer the analytics consent banner and mark the tour and the Discord invitation seen up front, so
+  // none of them covers the video (a scene can still open the tour from the Help menu).
   try {
     localStorage.setItem("analytics_consent", "denied");
     localStorage.setItem("tour_seen", "true");
+    localStorage.setItem("discord_invite_seen", "true");
   } catch {}
   addEventListener("DOMContentLoaded", () => {
     // The dialogs' blurred backdrop is drawn so slowly in a headless browser that the recording

@@ -1,7 +1,7 @@
 // One take on the 555 blinker: an empty board sized, the chip, two resistors and their values, a link and
 // a solder path, told about; the rest of the build in fast forward, ending on exactly the example's
 // board; then checking it: the Nets panel, Circuit view, Solder side, an LED put in backwards and turned
-// round, the ratsnest showing a connection taken away.
+// round, the ratsnest showing a connection taken away, which the next scene (02-autoroute.cjs) wires back.
 const ov = require("../lib/overlays.cjs");
 const { narrator } = require("../lib/narrator.cjs");
 const B = require("../lib/blinker.cjs");
@@ -145,13 +145,11 @@ module.exports = async (d) => {
   await d.wait(500);
   await d.click(".reqs-ratsnest");
   await d.wait(400);
-  // The red link from the chip's reset to +9 V, taken away: a dashed line shows it's still needed.
+  // The red link from the chip's reset to +9 V, taken away: a dashed line shows it's still needed, and
+  // the next scene (02-autoroute.cjs) wires it back.
   await d.clickBetween([9, 4], [9, 5]);
   await d.key("Delete", 300);
   await d.glideTo(560, 420, 16);
-  await d.wait(1800);
-  await keycaps(["Ctrl", "Z"], "Undo", 1400);
-  await d.key("Control+z", 900);
-  await n.finish(700);
+  await n.finish(1200);
 };
 module.exports.options = { size: "1280x720", scale: 1.5, fps: 30, crf: 16 };
