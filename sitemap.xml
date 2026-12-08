@@ -6,14 +6,14 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/watch/</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <priority>0.8</priority>
     <video:video>
       <video:thumbnail_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.jpg</video:thumbnail_loc>
       <video:title>Perfboard Designer demo: from an empty board to a finished build</video:title>
-      <video:description>A 555 LED blinker laid out on a perfboard, checked, edited in 3D and built step by step, then stripboard, bigger projects with parts on the case, custom parts, sharing and designing boards with AI. All of it in Perfboard Designer, the free, open-source editor that runs in your browser.</video:description>
+      <video:description>A 555 LED blinker laid out on a perfboard, checked, wired by the autorouter, edited in 3D and built step by step, then imported from a KiCad schematic, stripboard, bigger projects with parts on the case, custom parts, sharing and designing boards with AI. All of it in Perfboard Designer, the free, open-source editor that runs in your browser.</video:description>
       <video:content_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.mp4</video:content_loc>
-      <video:duration>278</video:duration>
+      <video:duration>344</video:duration>
       <video:publication_date>2026-12-06T20:00:00+01:00</video:publication_date>
     </video:video>
   </url>

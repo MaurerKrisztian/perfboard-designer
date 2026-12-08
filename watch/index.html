@@ -6,7 +6,7 @@
     <script src="../consent.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Perfboard Designer Demo: Design and Build a Perfboard Circuit</title>
-    <meta name="description" content="Watch a 555 LED blinker go from an empty perfboard to a finished build in Perfboard Designer: wiring, checks, 3D, build mode, stripboard, custom parts and sharing." />
+    <meta name="description" content="Watch a 555 LED blinker go from an empty perfboard to a finished build in Perfboard Designer: wiring, checks, autorouting, 3D, build mode, KiCad import, stripboard, custom parts and sharing." />
     <link rel="canonical" href="https://perfboarddesigner.com/watch/" />
     <meta name="theme-color" content="#0b1220" />
     <link rel="icon" type="image/png" href="../favicon.png" />
@@ -15,7 +15,7 @@
     <meta property="og:type" content="video.other" />
     <meta property="og:site_name" content="Perfboard Designer" />
     <meta property="og:title" content="Perfboard Designer demo: from an empty board to a finished build" />
-    <meta property="og:description" content="A narrated tour: a 555 LED blinker designed on a perfboard, checked, edited in 3D and built step by step, then stripboard, custom parts, sharing and designing with AI." />
+    <meta property="og:description" content="A narrated tour: a 555 LED blinker designed on a perfboard, checked, wired by the autorouter, edited in 3D and built step by step, then imported from KiCad, stripboard, custom parts, sharing and designing with AI." />
     <meta property="og:url" content="https://perfboarddesigner.com/watch/" />
     <meta property="og:image" content="https://perfboarddesigner.com/video/perfboard-designer-demo.jpg" />
     <meta property="og:image:width" content="1280" />
@@ -38,21 +38,21 @@
       "@context": "https://schema.org",
       "@type": "VideoObject",
       "name": "Perfboard Designer demo: from an empty board to a finished build",
-      "description": "A 555 LED blinker laid out on a perfboard, checked, edited in 3D and built step by step, then stripboard, bigger projects with parts on the case, custom parts, sharing and designing boards with AI. All of it in Perfboard Designer, the free, open-source editor that runs in your browser.",
+      "description": "A 555 LED blinker laid out on a perfboard, checked, wired by the autorouter, edited in 3D and built step by step, then imported from a KiCad schematic, stripboard, bigger projects with parts on the case, custom parts, sharing and designing boards with AI. All of it in Perfboard Designer, the free, open-source editor that runs in your browser.",
       "thumbnailUrl": [
         "https://perfboarddesigner.com/video/perfboard-designer-demo.jpg",
         "https://perfboarddesigner.com/video/perfboard-designer-demo.webp"
       ],
       "contentUrl": "https://perfboarddesigner.com/video/perfboard-designer-demo.mp4",
       "uploadDate": "2026-12-06T20:00:00+01:00",
-      "duration": "PT4M38S",
+      "duration": "PT5M44S",
       "inLanguage": "en",
       "author": {
         "@type": "Person",
         "name": "Krisztian Maurer",
         "url": "https://github.com/MaurerKrisztian"
       },
-      "transcript": "This is Perfboard Designer. Plan your perfboard and stripboard circuits right in your browser, before you ever pick up a soldering iron. It's free, it's open source, and there's nothing to install. Every build starts with an empty board, sized to match the one on your bench. Search the parts library for what you need. Here's a 555 timer: one click, and it's on the board. For a resistor, click where each lead goes. Type its value, and the colour bands follow. Wires are just clicks too: from pin to pin, bending at any empty hole along the way. And a solder path joins every hole it covers, just like a trail of solder on the copper side. Here's the rest of the build, in fast forward. And that's the whole LED blinker. Every connection is listed live in the Nets panel. Click a net, and it lights up on the board. Circuit view redraws the board like a schematic: every net in its own colour, every part as its symbol. Solder side flips it over, mirrored, exactly the way you'll hold it under the iron. It also catches mistakes before your iron does. Put an LED in backwards, and it's flagged right away. One click turns it round. Save the connections you need, and a dashed ratsnest line shows any that are still missing. With one click, the same board is in 3D. Turn it round, zoom in, and pick parts right on the model, with their pins named as you go. And it isn't just a viewer: you can keep editing the board right here. Place a part, drag it where you want it, and wire it up, with the same tools as the flat board. Flip it over to check every solder joint, or download the board as a 3D model for Blender or CAD. When it's time to solder, Build mode walks you through it, step by step. Lowest parts first, so the board sits flat while you work. Tick each one off as it goes in. Prefer stripboard? Switch the board type with one click, and cut the strips exactly where you need them. And in 3D, turn it over to see the copper strips, and every cut. It scales up, too: sensors, displays, relays and microcontroller boards, all on one layout. Knobs, jacks, switches and speakers can sit off the board, on the case, wired in with real plugs and screw terminals. The library has hundreds of parts, but sometimes you need one it doesn't have. Making your own takes a moment. Give it a name and a size, click where its pins go, and name them if you like. Save it, and it's in your parts list, ready to place on any board. Any part on the board can have its own pin names, too. A plain header becomes 5V, GND, SDA and SCL. And those names follow the pins everywhere: on the board, and in the nets. Your projects save themselves as you work. You can print a complete project PDF, or export the parts list, ready for ordering. And any board can be shared with a single link. Whoever opens it gets a clean page to read: the board, its description, the parts and the nets. You can even ask an AI assistant, like Claude or ChatGPT, to design a board for you, through the Perfboard Designer MCP server. Perfboard Designer. Free, open source, and ready in your browser right now, at perfboarddesigner.com.",
+      "transcript": "This is Perfboard Designer. Plan your perfboard and stripboard circuits right in your browser, before you ever pick up a soldering iron. It's free, it's open source, and there's nothing to install. Every build starts with an empty board, sized to match the one on your bench. Search the parts library for what you need. Here's a 555 timer: one click, and it's on the board. For a resistor, click where each lead goes. Type its value, and the colour bands follow. Wires are just clicks too: from pin to pin, bending at any empty hole along the way. And a solder path joins every hole it covers, just like a trail of solder on the copper side. Here's the rest of the build, in fast forward. And that's the whole LED blinker. Every connection is listed live in the Nets panel. Click a net, and it lights up on the board. Circuit view redraws the board like a schematic: every net in its own colour, every part as its symbol. Solder side flips it over, mirrored, exactly the way you'll hold it under the iron. It also catches mistakes before your iron does. Put an LED in backwards, and it's flagged right away. One click turns it round. Save the connections you need, and a dashed ratsnest line shows any that are still missing. And you don't have to wire it all by hand: Autoroute builds on that same list. Press it, and it wires only what's missing, keeping every wire you've already laid. Choose All, and it lays out the whole board again from scratch, with straight runs, few bends, and nothing over a pin. Its settings change what it lays, and how. Only jumpers, say: save, and it routes again, so you can compare. Every run is a single step, so one undo takes you straight back to your own wiring. With one click, the same board is in 3D. Turn it round, zoom in, and pick parts right on the model, with their pins named as you go. And it isn't just a viewer: you can keep editing the board right here. Place a part, drag it where you want it, and wire it up, with the same tools as the flat board. Flip it over to check every solder joint, or download the board as a 3D model for Blender or CAD. When it's time to solder, Build mode walks you through it, step by step. Lowest parts first, so the board sits flat while you work. Tick each one off as it goes in. Already have the schematic in KiCad? Export its netlist, and drop it on the page. Each part is matched to one from the library, by its footprint and value. Change any that aren't right, then import. The parts wait in a list. Click where each one goes, and the next one follows. The schematic's connections come along too, each one a dashed line still to wire. Then, just as before, one click on Autoroute wires the whole board. Prefer stripboard? Switch the board type with one click, and cut the strips exactly where you need them. And in 3D, turn it over to see the copper strips, and every cut. It scales up, too: sensors, displays, relays and microcontroller boards, all on one layout. Knobs, jacks, switches and speakers can sit off the board, on the case, wired in with real plugs and screw terminals. The library has hundreds of parts, but sometimes you need one it doesn't have. Making your own takes a moment. Give it a name and a size, click where its pins go, and name them if you like. Save it, and it's in your parts list, ready to place on any board. Any part on the board can have its own pin names, too. A plain header becomes 5V, GND, SDA and SCL. And those names follow the pins everywhere: on the board, and in the nets. Your projects save themselves as you work. You can print a complete project PDF, or export the parts list, ready for ordering. And any board can be shared with a single link. Whoever opens it gets a clean page to read: the board, its description, the parts and the nets. You can even ask an AI assistant, like Claude or ChatGPT, to design a board for you, through the Perfboard Designer MCP server. Perfboard Designer. Free, open source, and ready in your browser right now, at perfboarddesigner.com.",
       "hasPart": [
         {
           "@type": "Clip",
@@ -72,64 +72,78 @@
           "@type": "Clip",
           "name": "Check your wiring",
           "startOffset": 80,
-          "endOffset": 119,
+          "endOffset": 117,
           "url": "https://perfboarddesigner.com/watch/?t=80"
         },
         {
           "@type": "Clip",
+          "name": "Autoroute the wiring",
+          "startOffset": 117,
+          "endOffset": 151,
+          "url": "https://perfboarddesigner.com/watch/?t=117"
+        },
+        {
+          "@type": "Clip",
           "name": "See it in 3D",
-          "startOffset": 119,
-          "endOffset": 150,
-          "url": "https://perfboarddesigner.com/watch/?t=119"
+          "startOffset": 151,
+          "endOffset": 182,
+          "url": "https://perfboarddesigner.com/watch/?t=151"
         },
         {
           "@type": "Clip",
           "name": "Build it step by step",
-          "startOffset": 150,
-          "endOffset": 164,
-          "url": "https://perfboarddesigner.com/watch/?t=150"
+          "startOffset": 182,
+          "endOffset": 196,
+          "url": "https://perfboarddesigner.com/watch/?t=182"
+        },
+        {
+          "@type": "Clip",
+          "name": "Import from KiCad",
+          "startOffset": 196,
+          "endOffset": 229,
+          "url": "https://perfboarddesigner.com/watch/?t=196"
         },
         {
           "@type": "Clip",
           "name": "Stripboard too",
-          "startOffset": 164,
-          "endOffset": 178,
-          "url": "https://perfboarddesigner.com/watch/?t=164"
-        },
-        {
-          "@type": "Clip",
-          "name": "Bigger projects",
-          "startOffset": 178,
-          "endOffset": 195,
-          "url": "https://perfboarddesigner.com/watch/?t=178"
-        },
-        {
-          "@type": "Clip",
-          "name": "Custom parts",
-          "startOffset": 195,
-          "endOffset": 229,
-          "url": "https://perfboarddesigner.com/watch/?t=195"
-        },
-        {
-          "@type": "Clip",
-          "name": "Save, share and export",
           "startOffset": 229,
-          "endOffset": 252,
+          "endOffset": 244,
           "url": "https://perfboarddesigner.com/watch/?t=229"
         },
         {
           "@type": "Clip",
+          "name": "Bigger projects",
+          "startOffset": 244,
+          "endOffset": 260,
+          "url": "https://perfboarddesigner.com/watch/?t=244"
+        },
+        {
+          "@type": "Clip",
+          "name": "Custom parts",
+          "startOffset": 260,
+          "endOffset": 295,
+          "url": "https://perfboarddesigner.com/watch/?t=260"
+        },
+        {
+          "@type": "Clip",
+          "name": "Save, share and export",
+          "startOffset": 295,
+          "endOffset": 318,
+          "url": "https://perfboarddesigner.com/watch/?t=295"
+        },
+        {
+          "@type": "Clip",
           "name": "Design with AI",
-          "startOffset": 252,
-          "endOffset": 263,
-          "url": "https://perfboarddesigner.com/watch/?t=252"
+          "startOffset": 318,
+          "endOffset": 329,
+          "url": "https://perfboarddesigner.com/watch/?t=318"
         },
         {
           "@type": "Clip",
           "name": "Outro",
-          "startOffset": 263,
-          "endOffset": 278,
-          "url": "https://perfboarddesigner.com/watch/?t=263"
+          "startOffset": 329,
+          "endOffset": 344,
+          "url": "https://perfboarddesigner.com/watch/?t=329"
         }
       ]
     }
@@ -168,12 +182,13 @@
 
   <main>
     <section class="watch-hero">
-      <p class="eyebrow">Demo video · <!-- demo:length -->4:38<!-- /demo:length --></p>
+      <p class="eyebrow">Demo video · <!-- demo:length -->5:44<!-- /demo:length --></p>
       <h1>Perfboard Designer demo: from an empty board to a finished build</h1>
       <p class="lead">
-        A 555 LED blinker laid out on a perfboard, checked, edited in 3D and built step by step, then
-        stripboard, bigger projects with parts on the case, custom parts, sharing and designing boards
-        with AI. All of it in Perfboard Designer, the free, open-source editor that runs in your browser.
+        A 555 LED blinker laid out on a perfboard, checked, wired by the autorouter, edited in 3D and built
+        step by step, then imported from a KiCad schematic, stripboard, bigger projects with parts on the
+        case, custom parts, sharing and designing boards with AI. All of it in Perfboard Designer, the free,
+        open-source editor that runs in your browser.
       </p>
     </section>
 
@@ -183,7 +198,7 @@
              aria-label="Perfboard Designer demo video, with English captions">
         <source src="../video/perfboard-designer-demo.mp4" type="video/mp4" />
         <track kind="captions" src="../video/perfboard-designer-demo.vtt" srclang="en" label="English" />
-        <a href="../video/perfboard-designer-demo.mp4">Download the demo video (MP4, <!-- demo:size -->26 MB<!-- /demo:size -->)</a>
+        <a href="../video/perfboard-designer-demo.mp4">Download the demo video (MP4, <!-- demo:size -->30 MB<!-- /demo:size -->)</a>
       </video>
     </figure>
 
@@ -200,14 +215,16 @@
         <li><a href="?t=0" data-seek><span class="chapter-time">0:00</span> Intro</a></li>
         <li><a href="?t=17" data-seek><span class="chapter-time">0:17</span> Design a board</a></li>
         <li><a href="?t=80" data-seek><span class="chapter-time">1:20</span> Check your wiring</a></li>
-        <li><a href="?t=119" data-seek><span class="chapter-time">1:59</span> See it in 3D</a></li>
-        <li><a href="?t=150" data-seek><span class="chapter-time">2:30</span> Build it step by step</a></li>
-        <li><a href="?t=164" data-seek><span class="chapter-time">2:44</span> Stripboard too</a></li>
-        <li><a href="?t=178" data-seek><span class="chapter-time">2:58</span> Bigger projects</a></li>
-        <li><a href="?t=195" data-seek><span class="chapter-time">3:15</span> Custom parts</a></li>
-        <li><a href="?t=229" data-seek><span class="chapter-time">3:49</span> Save, share and export</a></li>
-        <li><a href="?t=252" data-seek><span class="chapter-time">4:12</span> Design with AI</a></li>
-        <li><a href="?t=263" data-seek><span class="chapter-time">4:23</span> Outro</a></li>
+        <li><a href="?t=117" data-seek><span class="chapter-time">1:57</span> Autoroute the wiring</a></li>
+        <li><a href="?t=151" data-seek><span class="chapter-time">2:31</span> See it in 3D</a></li>
+        <li><a href="?t=182" data-seek><span class="chapter-time">3:02</span> Build it step by step</a></li>
+        <li><a href="?t=196" data-seek><span class="chapter-time">3:16</span> Import from KiCad</a></li>
+        <li><a href="?t=229" data-seek><span class="chapter-time">3:49</span> Stripboard too</a></li>
+        <li><a href="?t=244" data-seek><span class="chapter-time">4:04</span> Bigger projects</a></li>
+        <li><a href="?t=260" data-seek><span class="chapter-time">4:20</span> Custom parts</a></li>
+        <li><a href="?t=295" data-seek><span class="chapter-time">4:55</span> Save, share and export</a></li>
+        <li><a href="?t=318" data-seek><span class="chapter-time">5:18</span> Design with AI</a></li>
+        <li><a href="?t=329" data-seek><span class="chapter-time">5:29</span> Outro</a></li>
       </ol>
       <!-- /demo:chapters -->
     </section>
@@ -223,21 +240,25 @@
         <p>Every build starts with an empty board, sized to match the one on your bench. Search the parts library for what you need. Here's a 555 timer: one click, and it's on the board. For a resistor, click where each lead goes. Type its value, and the colour bands follow. Wires are just clicks too: from pin to pin, bending at any empty hole along the way. And a solder path joins every hole it covers, just like a trail of solder on the copper side. Here's the rest of the build, in fast forward. And that's the whole LED blinker.</p>
         <h3 id="check-your-wiring"><a href="?t=80" data-seek>1:20</a> Check your wiring</h3>
         <p>Every connection is listed live in the Nets panel. Click a net, and it lights up on the board. Circuit view redraws the board like a schematic: every net in its own colour, every part as its symbol. Solder side flips it over, mirrored, exactly the way you'll hold it under the iron. It also catches mistakes before your iron does. Put an LED in backwards, and it's flagged right away. One click turns it round. Save the connections you need, and a dashed ratsnest line shows any that are still missing.</p>
-        <h3 id="see-it-in-3d"><a href="?t=119" data-seek>1:59</a> See it in 3D</h3>
+        <h3 id="autoroute-the-wiring"><a href="?t=117" data-seek>1:57</a> Autoroute the wiring</h3>
+        <p>And you don't have to wire it all by hand: Autoroute builds on that same list. Press it, and it wires only what's missing, keeping every wire you've already laid. Choose All, and it lays out the whole board again from scratch, with straight runs, few bends, and nothing over a pin. Its settings change what it lays, and how. Only jumpers, say: save, and it routes again, so you can compare. Every run is a single step, so one undo takes you straight back to your own wiring.</p>
+        <h3 id="see-it-in-3d"><a href="?t=151" data-seek>2:31</a> See it in 3D</h3>
         <p>With one click, the same board is in 3D. Turn it round, zoom in, and pick parts right on the model, with their pins named as you go. And it isn't just a viewer: you can keep editing the board right here. Place a part, drag it where you want it, and wire it up, with the same tools as the flat board. Flip it over to check every solder joint, or download the board as a 3D model for Blender or CAD.</p>
-        <h3 id="build-it-step-by-step"><a href="?t=150" data-seek>2:30</a> Build it step by step</h3>
+        <h3 id="build-it-step-by-step"><a href="?t=182" data-seek>3:02</a> Build it step by step</h3>
         <p>When it's time to solder, Build mode walks you through it, step by step. Lowest parts first, so the board sits flat while you work. Tick each one off as it goes in.</p>
-        <h3 id="stripboard-too"><a href="?t=164" data-seek>2:44</a> Stripboard too</h3>
+        <h3 id="import-from-kicad"><a href="?t=196" data-seek>3:16</a> Import from KiCad</h3>
+        <p>Already have the schematic in KiCad? Export its netlist, and drop it on the page. Each part is matched to one from the library, by its footprint and value. Change any that aren't right, then import. The parts wait in a list. Click where each one goes, and the next one follows. The schematic's connections come along too, each one a dashed line still to wire. Then, just as before, one click on Autoroute wires the whole board.</p>
+        <h3 id="stripboard-too"><a href="?t=229" data-seek>3:49</a> Stripboard too</h3>
         <p>Prefer stripboard? Switch the board type with one click, and cut the strips exactly where you need them. And in 3D, turn it over to see the copper strips, and every cut.</p>
-        <h3 id="bigger-projects"><a href="?t=178" data-seek>2:58</a> Bigger projects</h3>
+        <h3 id="bigger-projects"><a href="?t=244" data-seek>4:04</a> Bigger projects</h3>
         <p>It scales up, too: sensors, displays, relays and microcontroller boards, all on one layout. Knobs, jacks, switches and speakers can sit off the board, on the case, wired in with real plugs and screw terminals.</p>
-        <h3 id="custom-parts"><a href="?t=195" data-seek>3:15</a> Custom parts</h3>
+        <h3 id="custom-parts"><a href="?t=260" data-seek>4:20</a> Custom parts</h3>
         <p>The library has hundreds of parts, but sometimes you need one it doesn't have. Making your own takes a moment. Give it a name and a size, click where its pins go, and name them if you like. Save it, and it's in your parts list, ready to place on any board. Any part on the board can have its own pin names, too. A plain header becomes 5V, GND, SDA and SCL. And those names follow the pins everywhere: on the board, and in the nets.</p>
-        <h3 id="save-share-and-export"><a href="?t=229" data-seek>3:49</a> Save, share and export</h3>
+        <h3 id="save-share-and-export"><a href="?t=295" data-seek>4:55</a> Save, share and export</h3>
         <p>Your projects save themselves as you work. You can print a complete project PDF, or export the parts list, ready for ordering. And any board can be shared with a single link. Whoever opens it gets a clean page to read: the board, its description, the parts and the nets.</p>
-        <h3 id="design-with-ai"><a href="?t=252" data-seek>4:12</a> Design with AI</h3>
+        <h3 id="design-with-ai"><a href="?t=318" data-seek>5:18</a> Design with AI</h3>
         <p>You can even ask an AI assistant, like Claude or ChatGPT, to design a board for you, through the Perfboard Designer MCP server.</p>
-        <h3 id="outro"><a href="?t=263" data-seek>4:23</a> Outro</h3>
+        <h3 id="outro"><a href="?t=329" data-seek>5:29</a> Outro</h3>
         <p>Perfboard Designer. Free, open source, and ready in your browser right now, at perfboarddesigner.com.</p>
       </div>
       <!-- /demo:transcript -->
