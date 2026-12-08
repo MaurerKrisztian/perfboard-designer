@@ -2,8 +2,8 @@
 
 <p align="center">
   A browser-based layout editor for perfboard and stripboard (Veroboard) circuits.<br />
-  Place parts and wires on the hole grid, cut strips, check the wiring in the circuit view and see
-  the board in 3D.
+  Place parts and wires on the hole grid (or import a KiCad schematic and let the autorouter wire
+  it), cut strips, check the wiring in the circuit view and see the board in 3D.
 </p>
 
 <p align="center">
@@ -30,9 +30,10 @@
 tool** and **stripboard (Veroboard) planner** that runs in your web browser. Lay out resistors,
 capacitors, LEDs, transistors, MOSFETs, potentiometers, header pins and ICs (NE555, ATmega328P,
 Arduino Nano or your own custom chip) on a protoboard hole grid. Draw jumper wires the way you'll
-solder them, cut stripboard tracks where you need a break, check the wiring in a circuit view that
-gives every net its own color, and see the finished board in 3D. You catch mistakes on screen
-instead of at the soldering iron.
+solder them, or let the autorouter lay them for you, cut stripboard tracks where you need a break,
+check the wiring in a circuit view that gives every net its own color, and see the finished board in
+3D. Already drew the schematic in KiCad? Import its netlist, click its parts onto the board and
+autoroute it. You catch mistakes on screen instead of at the soldering iron.
 
 There's nothing to install and no account to make: your designs stay on your own device unless you
 share them or choose to sign in.
@@ -70,10 +71,22 @@ share them or choose to sign in.
 - 🔌 **A big parts library**: resistors with color bands worked out from their value (type `4.7k`,
   get yellow-violet-red), capacitors and LEDs drawn at their real size, diodes, transistors, chips
   from the NE555 to the ATmega328P, dev boards from the Arduino Nano to the ESP32 and Raspberry Pi
-  Pico, sensor and power modules, connectors, switches and displays. The full list is below.
+  Pico, sensor and power modules, connectors, switches and displays. The full list is below. A
+  module or dev board can plug into female headers, and stands on them in 3D.
 - 🧩 **Custom parts**: make a chip or dev board with labeled pins, a module with pins anywhere, or a
   part in a package the library has (a BC337 is a TO-92 transistor with its own pinout). Edit them
   later, and export or import them as a parts library file.
+- 📥 **Import from KiCad**: export the netlist from KiCad's Schematic Editor, then open it with
+  **File → Import KiCad Netlist** or drop the `.net` file on the page. Each KiCad part is matched
+  to one from the library by its footprint and value (change any that aren't right), then waits in
+  a **To place** list: click where each one goes and the next one follows, keeping its KiCad ref
+  and value. The schematic's nets come in as [required connections](#check-it-before-you-solder),
+  named as in KiCad. Import it again after changing the schematic, and the parts you've placed stay
+  where they are.
+- 🎛️ **Parts on the case**: keep space round the board for the pots, jacks, switches, keypads,
+  speakers, motors and batteries that sit on the case, and wire them in with leads that end in a
+  plug, a screw terminal or a solder joint. In 3D the leads hang in the air from board to case, and
+  the build guide fits those parts last.
 - 🏷️ **Names on the board**: every part gets a reference designator (R1, C2, U1…), shown with its
   value like a silkscreen (`R1 10k`). Rename a connector's pins (`+5V`, `GND`) and put a note on
   any hole.
@@ -96,11 +109,19 @@ share them or choose to sign in.
   the wiring at a glance ([see below](#circuit-view)).
 - 🔗 **Nets panel**: which pins your wires, solder paths and strips connect, live as you edit.
   It lists pins left unconnected, wires that connect nothing, and LEDs, diodes and electrolytic
-  capacitors in backwards on the supply rails. Click a net to light it up on the board, or point at
-  a pin to see its net.
-- ✅ **Required connections**: list the nets your schematic calls for, by clicking their pins or
-  copying the board's wiring, and each one is ticked off once the board joins it. Joins that
-  shouldn't be there and parts gone from the board are flagged.
+  capacitors in backwards on the supply rails, with a click to turn one round. Click a net to light
+  it up on the board, or point at a pin to see its net.
+- 🚨 **Board checks**: the board's problems are listed at the top of the Nets panel, errors in red
+  (two parts' pins in one hole) and likely mistakes in amber: supply rails shorted together, a part
+  shorted out by a wire or a strip, two leads squeezed into one hole, overlapping parts, duplicate
+  wires, a wire end or a pin in an empty or cut hole. Things often meant but worth a second look
+  (wires crossing, a wire over a pin it doesn't join, a strip joining a chip's own pins) are folded
+  below. Click one to light it up on the board.
+- ✅ **Required connections**: list the nets your schematic calls for, by clicking their pins,
+  copying the board's wiring or [importing a KiCad netlist](#lay-out-the-board), and each one is
+  ticked off once the board joins it. A dashed **ratsnest** line (`L`) runs from pin to pin for
+  every connection still to wire, and follows the parts as you move them. Joins that shouldn't be
+  there and parts gone from the board are flagged.
 - 🪄 **Autoroute**: one click wires every missing required connection (or takes all the wiring off
   and routes the whole board again from scratch), or one net at a time: solder paths
   and jumpers on a perfboard, strips, cuts and links on a stripboard, leads to parts off the board.
@@ -110,8 +131,8 @@ share them or choose to sign in.
 - 🔍 **Solder side view**: turn the board over to see it as you'll hold it to solder, mirrored,
   with every joint to make marked, pin 1 of each chip flagged and every strip cut shown.
 - 🧊 **3D board**: see the finished board in 3D and keep editing it there (place parts, draw wires,
-  move, erase, check nets), turn it over to check the copper side, and export it as a `.glb` model
-  ([see below](#3d-board-preview)).
+  move, erase, check nets), with the pins of the part you point at named on the model, turn it over
+  to check the copper side, and export it as a `.glb` model ([see below](#3d-board-preview)).
 
 ### Save, share and build
 
@@ -135,7 +156,8 @@ share them or choose to sign in.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the
   [MCP server](#design-boards-with-ai-mcp-server), describe a circuit, and get back a link that
   opens the finished board in the editor.
-- 🎬 **Easy to learn**: a short tour on your first visit, an example board to start from, the
+- 🎬 **Easy to learn**: a short tour on your first visit, an example board to start from, a
+  narrated [demo video](https://perfboarddesigner.com/watch/), the
   [user guide](https://perfboarddesigner.com/guide/) and
   [beginner articles](https://perfboarddesigner.com/learn/) on layout and soldering.
 
@@ -145,7 +167,7 @@ share them or choose to sign in.
 - **Passives**: resistors, potentiometers, 3296W trimmers and a dual potentiometer for stereo
   volume; ceramic and film capacitors, and electrolytic capacitors in can sizes from 5 to 16 mm;
   inductors, quartz crystals, ceramic resonators and 5×20 mm fuse holders.
-- **Semiconductors**: diodes and a bridge rectifier; 5 mm and 3 mm LEDs, four-lead RGB LEDs
+- **Semiconductors**: diodes, Zener and Schottky diodes and a bridge rectifier; 5 mm and 3 mm LEDs, four-lead RGB LEDs
   (common anode and common cathode) and WS2812 addressable LEDs; TO-92 and TO-126 transistors,
   TO-220 power transistors and MOSFETs.
 - **Chips**: NE555 and NE556 timers; 74HC00, 74HC02, 74HC04, 74HC08, 74HC14, 74HC32, 74HC74,
@@ -158,20 +180,22 @@ share them or choose to sign in.
 - **Dev boards**: Arduino Nano, Nano 33 IoT, Micro, Pro Micro and Pro Mini; ESP32 DevKit (30 and 38
   pins), ESP32-S3 and ESP32-C3 DevKits, NodeMCU, Wemos D1 Mini and ESP-01; Raspberry Pi Pico; STM32
   Blue Pill and Black Pill; Teensy 4.0 and Seeed XIAO.
-- **Modules**: HC-SR04, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05 and NEO-6M
+- **Modules**: HC-SR04, HC-SR501 PIR, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05 and NEO-6M
   radios; DS3231 clock and microSD card modules; LM2596, MP1584, MT3608 and TP4056 power modules;
   A4988 and DRV8825 stepper drivers and a relay module; a DFPlayer Mini and a PAM8403 amplifier.
 - **Connectors**: header pins, female headers and jumper caps; 5.08 mm and 2.54 mm screw terminals,
-  JST XH connectors, DC barrel jacks and a micro USB breakout; 3.5 mm audio jacks, RCA jacks and
-  6.35 mm guitar jacks.
-- **Switches**: push buttons, 6×6 mm tactile switches, slide, toggle and latching switches, 2-, 4-
-  and 8-position DIP switches and rotary encoders.
+  JST XH connectors, DC barrel jacks, a micro USB breakout and a USB-C power breakout; 3.5 mm audio
+  jacks, RCA jacks, 6.35 mm guitar jacks and 4 mm banana jacks (binding posts).
+- **Switches**: push buttons, 6×6 mm tactile switches, slide, toggle, rocker and latching switches,
+  2-, 4- and 8-position DIP switches and rotary encoders; for the case, panel push buttons, rotary
+  switches, a 3PDT footswitch and membrane keypads.
 - **Displays**: seven-segment displays (one and four digits, common anode and common cathode),
   10-segment bar graphs, SSD1306 OLEDs and 16×2 character LCDs.
 - **Sensors and audio**: LDRs, NTC thermistors, DS18B20 and LM35 temperature sensors, DHT11 and
   DHT22, an IR receiver and an electret microphone.
-- **Power and outputs**: CR2032, 2×AA and 18650 battery holders and a PCB transformer; buzzers, a
-  DPDT relay and speakers.
+- **Power and outputs**: CR2032, 2×AA and 18650 battery holders, a 9 V battery and a PCB
+  transformer; buzzers, a DPDT relay and speakers; an SG90 micro servo, a DC motor and a 28BYJ-48
+  stepper motor.
 
 </details>
 
@@ -232,6 +256,7 @@ same tools, menus, shortcuts and undo as the flat board.
   angled, top, front or bottom view. On a phone: one finger turns it, two pinch, pan and twist.
 - Parts light up under the pointer, a part about to be placed stands where it would go, and a lit
   net rings every hole it joins, even under parts.
+- The pins of the part you point at, or have selected, are named on the model, from above or below.
 - Check the solder side to see where wires and leads meet the copper.
 - Save a picture of the render to share or keep next to your build.
 - Export the board as a true-to-size 3D model (`.glb`) for Blender, CAD tools or any glTF viewer.
@@ -258,9 +283,10 @@ galleries: [connectors](examples/new-components-connectors.json),
 1. **Pick your board**: open the [designer](https://perfboarddesigner.com/app/), choose
    **Perfboard** or **Stripboard**, then a preset or the number of holes across and down to match
    the board on your bench.
-2. **Place parts and wires**: pick a component, then click the holes for its leads. Rotate parts
-   with `R`, and drag from pin to pin to draw a wire, or route one hole by hole with the
-   **Wire Tool** (`W`).
+2. **Place parts and wires**: pick a component, then click the holes for its leads (or import a
+   KiCad netlist and click its parts into place one after another). Rotate parts with `R`, and drag
+   from pin to pin to draw a wire, route one hole by hole with the **Wire Tool** (`W`), or list the
+   connections you need under **Required connections** and press **Autoroute**.
 3. **Check it**: go through the **Nets** panel against your schematic, press `V` for the circuit
    view to see every net in its own color, and open **3D view** to see how everything fits.
 4. **Save it and build it**: use **File → Save Project to File** to keep the design, press `B` for
@@ -287,7 +313,8 @@ galleries: [connectors](examples/new-components-connectors.json),
 | Deselect, or step back out of a tool | `Esc` |
 | Change the selected wire's color | `C` |
 | Add / remove / move the selected hole's note | `D` / `Shift` + `D` / `M` |
-| Circuit view / solder side | `V` / `B` |
+| Circuit view / solder side / 3D board | `V` / `B` / `3` |
+| Show or hide the ratsnest | `L` |
 | Build mode / previous or next step | `G` / `←` `→` |
 | Focus on the board | `F` |
 | Download the board as an image | `P` |
@@ -333,12 +360,28 @@ Yes. Click **Custom part…** at the top of the parts list and pick what it is: 
 package the library has, such as a BC337 transistor (a TO-92 with its own pinout). You can edit it
 again later, and it travels with every board and share link that uses it.
 
+### Can I import a KiCad schematic?
+
+Yes. In KiCad's Schematic Editor choose **File → Export → Netlist** and keep the KiCad format, then
+choose **File → Import KiCad Netlist** in the editor, or drop the `.net` file on the page. Each part
+is matched to one from the library by its footprint, the parts wait in a **To place** list to click
+onto the board, and the schematic's nets become required connections, ticked off as you wire them.
+
+### Can it wire the board for me?
+
+Yes. List the connections your circuit needs under **Required connections** (click their pins, copy
+the board's wiring or import a KiCad netlist), and press **Autoroute**: it wires every connection
+still missing and keeps the wires you've laid, or with **All** wires the whole board again from
+scratch. Its settings choose the wires it may use and what it prefers, and Undo takes a run back in
+one step.
+
 ### Does it simulate or check my circuit?
 
 It checks the wiring, not the circuit. The **Nets** panel shows which pins are connected to which,
-and points out pins left unconnected, wires that connect nothing and polarized parts in backwards.
-The circuit view gives every net its own color, and **Required connections** ticks off the nets
-of your schematic as you wire them. It doesn't simulate how the circuit behaves.
+and points out problems such as two parts' pins in one hole, shorted supply rails or a part shorted
+out, pins left unconnected, wires that connect nothing and polarized parts in backwards. The circuit
+view gives every net its own color, and **Required connections** ticks off the nets of your
+schematic as you wire them. It doesn't simulate how the circuit behaves.
 
 ### Is there a guide?
 
@@ -371,11 +414,12 @@ Canvas API. Vite bundles it, and three.js powers the 3D view (it's lazy-loaded, 
 
 ## Project file format
 
-Projects are saved as plain, readable JSON: the board type and size, strip cuts, wires and solder
-paths (with any corners they bend at), every part with its reference designator and any pin names
-you gave it, the description, the optional required connections and the board's own build order
-if you set one, all as `[column, row]` grid positions rather than pixels. The format is at version
-12, but each file says the oldest version
+Projects are saved as plain, readable JSON: the board type and size (and any space kept round it
+for parts on the case), strip cuts, wires and solder paths (with any corners they bend at), every
+part with its reference designator and any pin names you gave it, the description, the optional
+required connections (with the nets' names and the parts still to place that an imported schematic
+brings) and the board's own build order if you set one, all as `[column, row]` grid positions rather
+than pixels. The format is at version 14, but each file says the oldest version
 that holds it, so a simple board still opens in older editors, and files from older versions still
 open. The format is documented field by field
 in [`src/project-file/project-file.ts`](src/project-file/project-file.ts), and the
@@ -391,8 +435,11 @@ ChatGPT, Cursor, VS Code and other AI assistants design boards. It's free and ne
 
 What the assistant can do with it:
 
-- Look up every part in the library, with its pins and polarity.
-- Start a perfboard or stripboard, place parts, route wires and cut strips.
+- Look up every part in the library, with its pins, polarity, size and which way it faces.
+- Start a perfboard or stripboard, place parts, route wires and cut strips, with room round the
+  board for parts on the case.
+- Wire the board with the editor's own autorouter, from the netlist it meant, and save that
+  netlist as the board's required connections, so you see each one ticked off in the editor.
 - Make parts the library doesn't have: a transistor in a known package with its own pinout, a
   sensor module, a custom chip. They open in the editor like the ones you make yourself.
 - Check the wiring: pins left unconnected, parts sharing a hole, shorted supply rails, LEDs and
