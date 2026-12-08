@@ -1,7 +1,7 @@
 import {
-  ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
-  ComponentDefinition, getCategoryPath, IC_DEFINITIONS, IcDefinition, isModuleCategory, PartKind, PinOffset, Rotation,
-  SavedIc,
+  ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
+  ComponentDefinition, getCategoryPath, IC_DEFINITIONS, IcDefinition, isModuleCategory, PartKind, type PartFront, partPins,
+  type PartSide, PinOffset, type ProjectFile, Rotation, SavedIc, turnedSide,
 } from "./editor";
 import {plural} from "./text";
 
@@ -51,6 +51,11 @@ export interface AdvancedCatalogPart extends CatalogPartBase {
   pins: CatalogPin[];
   // Holes under the body that aren't pins: nothing else can go in them.
   coveredHoles: {dx: number; dy: number}[];
+  // The box its body takes at rotation 0, from pin 1 (a pin block's for one pin): see bodyBox().
+  body: Box;
+  // On a part with a side that has to face out of the board (its definition's `front`): what's
+  // there, and which way it faces at each rotation, "0" to "270".
+  front?: {what: string; faces: Record<string, PartSide>};
 }
 
 export interface IcCatalogPart extends CatalogPartBase {
@@ -60,6 +65,8 @@ export interface IcCatalogPart extends CatalogPartBase {
   widthPin: number;
   heightPin: number;
   pinDescription: Record<number, string>;
+  // The box its body takes at rotation 0, from its top-left pin: see bodyBox().
+  body: Box;
 }
 
 export type CatalogPart = StandardCatalogPart | AdvancedCatalogPart | IcCatalogPart;
@@ -93,6 +100,23 @@ function canNotes(can: CanMm): string {
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const offset = ({dx, dy}: PinOffset) => ({dx: round(dx), dy: round(dy)});
 
+// The box a part's body takes on the board, in holes, edges included, with pin 1 (a chip's or pin
+// block's top-left pin) in hole [0, 0] at rotation 0: the box the board's overlap check uses, as
+// partPins() works it out from the shared part geometry. It may reach well past the pins (a screw
+// terminal's, either side of its pin row), which the pins alone don't show.
+function bodyBox(placed: Pick<ProjectFile, "placedIcs" | "placedAdvancedComponents">): Box {
+  const box = partPins({...placed, placedStandardComponents: []})[0]?.body ?? {left: 0, top: 0, right: 0, bottom: 0};
+  return {left: round(box.left), top: round(box.top), right: round(box.right), bottom: round(box.bottom)};
+}
+
+const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
+
+// What's on the side a part has to face out of the board with, and which way that is at each
+// rotation: a screw terminal's wire openings face down at 0, left at 90, up at 180, right at 270.
+function frontOf({side, what}: PartFront): NonNullable<AdvancedCatalogPart["front"]> {
+  return {what, faces: Object.fromEntries(ROTATIONS.map(rotation => [String(rotation), turnedSide(side, rotation)]))};
+}
+
 function advancedPart(def: AdvancedComponentDefinition): AdvancedCatalogPart {
   return {
     kind: "advanced-component", id: def.id, name: def.name, category: categoryName(def.category),
@@ -101,6 +125,11 @@ function advancedPart(def: AdvancedComponentDefinition): AdvancedCatalogPart {
     sizable: def.gridSizable === true,
     pins: def.pinOffsets.map((o, i) => ({pin: i + 1, ...(def.pinLabels?.[i] ? {label: def.pinLabels[i]} : {}), ...offset(o)})),
     coveredHoles: (def.shadedOffsets ?? []).map(offset),
+    body: bodyBox({
+      placedIcs: [],
+      placedAdvancedComponents: [{ref: "X1", definitionId: def.id, at: [0, 0], rotation: 0, rows: 1, cols: 1}],
+    }),
+    ...(def.front ? {front: frontOf(def.front)} : {}),
   };
 }
 
@@ -110,6 +139,10 @@ function icPart(def: IcDefinition): IcCatalogPart {
     ...(def.keywords ? {keywords: def.keywords} : {}), refPrefix: "U",
     module: isModuleCategory(def.category),
     widthPin: def.widthPin, heightPin: def.heightPin, pinDescription: def.pinDescription,
+    body: bodyBox({
+      placedIcs: [{ref: "U1", name: def.name, at: [0, 0], rotation: 0, widthPin: def.widthPin, heightPin: def.heightPin, pinDescription: def.pinDescription}],
+      placedAdvancedComponents: [],
+    }),
   };
 }
 
@@ -221,6 +254,10 @@ export function icEntry(part: IcCatalogPart, at: [number, number], rotation: Rot
   };
 }
 
+// What get_part says about `body` and `value`, where they apply.
+const KEEP_BODIES_APART = "Keep other parts' bodies out of it: two bodies overlapping is a warning (edges touching is fine).";
+const FREE_TEXT_VALUE = "`value` is optional free text, e.g. its part number or rating (\"1N5822\", \"12V\", \"2A\"); the component list shows it with the part's name.";
+
 // How to place a part, in words, for get_part.
 export function placementNotes(part: CatalogPart): string {
   switch (part.kind) {
@@ -228,18 +265,24 @@ export function placementNotes(part: CatalogPart): string {
       return [
         "A two-lead part: put it in placedStandardComponents with `from` and `to`, the two holes its leads go through (any two different holes; usually in line, 3 or more apart for a resistor or diode laid flat, 1-2 apart for a capacitor or LED standing up).",
         part.leadLabels ? `Polarized: the \`from\` lead is ${part.leadLabels[0]} and the \`to\` lead is ${part.leadLabels[1]}.` : "The leads are interchangeable.",
-        part.valueUnit ? `\`value\` is in ${part.valueUnit} with SI prefixes, e.g. "4.7k", "100n", "10u".` : "",
+        part.valueUnit ? `\`value\` is in ${part.valueUnit} with SI prefixes, e.g. "4.7k", "100n", "10u".` : part.led ? "" : FREE_TEXT_VALUE,
         part.led ? "`color` (\"#rrggbb\") is the LED's color." : "",
         part.canMm ? canNotes(part.canMm) : "",
       ].filter(Boolean).join(" ");
     case "advanced-component":
       return part.sizable
-        ? "A block of pins: put it in placedAdvancedComponents with `at` as its top-left pin and `rows`/`cols` as its size (keep rotation 0; for a vertical strip use rows > 1, cols = 1). Pins are numbered row by row from the top-left."
+        ? [
+          "A block of pins: put it in placedAdvancedComponents with `at` as its top-left pin and `rows`/`cols` as its size (keep rotation 0; for a vertical strip use rows > 1, cols = 1). Pins are numbered row by row from the top-left.",
+          `Its body reaches half a hole past its outer pins on every side (\`body\` is one pin's). ${KEEP_BODIES_APART}`,
+        ].join(" ")
         : [
           "A fixed-footprint part: put it in placedAdvancedComponents with `at` as pin 1's hole and `rotation` 0, 90, 180 or 270 (clockwise, turning about pin 1); rows and cols stay 1.",
           "Its other pins are at the `pins` offsets from pin 1 at rotation 0; at 90 an offset (dx, dy) becomes (-dy, dx), at 180 (-dx, -dy), at 270 (dy, -dx).",
           part.coveredHoles.length ? "`coveredHoles` are holes under its body that nothing else can use." : "",
-          part.valueUnit ? `\`value\` is optional, in ${part.valueUnit}.` : "",
+          "`body` is the box its body takes at rotation 0, in holes from pin 1 like the pins (it reaches past them, sometimes by a hole or more); turned, its corners (left, top) and (right, bottom) turn as offsets do, and the box is between them.",
+          KEEP_BODIES_APART,
+          part.front ? `Its front (its ${part.front.what}) has to face out of the board, so put it at an edge: \`front.faces\` is the way the front faces at each rotation (up: toward row 0, down: toward the last row, left: toward column 0, right: toward the last column).` : "",
+          part.valueUnit ? `\`value\` is optional, in ${part.valueUnit}.` : FREE_TEXT_VALUE,
         ].filter(Boolean).join(" ");
     case "ic":
       return [
@@ -247,6 +290,7 @@ export function placementNotes(part: CatalogPart): string {
         `At rotation 0 its pins are two columns, ${part.widthPin - 1} apart: pins 1-${part.heightPin} run down the left column and ${part.heightPin + 1}-${part.heightPin * 2} back up the right one.`,
         "Rotated 90 or 270, swap widthPin and heightPin in the entry (they describe the part as placed); `at` stays its top-left pin. Use get_pin_positions to see where each pin lands.",
         "The holes between the two pin rows are under the body and can't be used.",
+        `\`body\` is the box its body takes at rotation 0, in holes from \`at\`; rotated 90 or 270, swap its right and bottom as you swap widthPin and heightPin. ${KEEP_BODIES_APART}`,
       ].join(" ");
   }
 }

@@ -1,9 +1,13 @@
-import {comparePins, Net, Netlist, NetPin, pinId, pinName} from "./editor";
+import {
+  boardPins, type CircuitRequirements, comparePins, createRequirements, Net, Netlist, NetPin, pinId, pinName, type ProjectFile,
+  requiredPinKey,
+} from "./editor";
 import {joinList} from "./text";
 
 // validate_project's expectNets: the nets an agent meant to make, compared with the ones the board
 // makes (worked out by the editor's nets.ts). Every net listed should be one net on the board, and nothing else
-// should be joined to it: a pin in no listed net should connect to nothing.
+// should be joined to it: a pin in no listed net should connect to nothing. They're also the
+// project's required connections (expectedRequirements), which the editor shows the user.
 
 // Signs written either way: a battery's "−" is also "-".
 const norm = (text: string) => text.trim().replace(/[−–]/g, "-").toLowerCase();
@@ -42,14 +46,12 @@ export function findPin(name: string, pinsByRef: Map<string, NetPin[]>): NetPin 
 
 const pinSet = (pins: NetPin[]) => `{${pins.map(pinName).join(", ")}}`;
 
-export function checkExpectedNets(netlist: Netlist, expected: string[][], error: (message: string) => void): void {
-  const netOf = new Map<NetPin, Net>();
-  for (const net of netlist.nets) {
-    for (const pin of net.pins) netOf.set(pin, net);
-  }
-  const byRef = pinsByRef([...netOf.keys()]);
-
-  // Which listed net each pin is in.
+// expectNets read against the board's pins: each listed net's pins and which net each pin is in.
+// Each name that isn't a pin of the board, or is a pin listed in two nets, is reported and counted
+// in `unreadable`, and then the list isn't what was meant: callers go no further.
+export function readExpectedNets(pins: NetPin[], expected: string[][], error: (message: string) => void):
+  {listed: NetPin[][]; listedIn: Map<NetPin, number>; unreadable: number} {
+  const byRef = pinsByRef(pins);
   const listedIn = new Map<NetPin, number>();
   let unreadable = 0;
   const listed = expected.map((names, i) => {
@@ -73,6 +75,43 @@ export function checkExpectedNets(netlist: Netlist, expected: string[][], error:
     });
     return pins;
   });
+  return {listed, listedIn, unreadable};
+}
+
+// expectNets as required connections, the project file's `requirements` (requirements.ts), which the
+// editor lists in its Nets panel and its Autoroute wires: each net listed with two or more pins a
+// required net (net-1, net-2...), and every other pin of the board required unused, as expectNets
+// says a pin in no net connects to nothing. Checking stays as the project had it (on for a first
+// list). `labels` names each net as the agent wrote it ("expectNets[2]"). Refused, with why, when a
+// name isn't a pin of the board or a pin is in two nets.
+export function expectedRequirements(project: ProjectFile, expected: string[][]):
+  {requirements: CircuitRequirements; labels: Map<string, string>} | {errors: string[]} {
+  const pins = boardPins(project);
+  const errors: string[] = [];
+  const {listed, unreadable} = readExpectedNets(pins, expected, message => errors.push(message));
+  if (unreadable) return {errors};
+  // The board's parts by their identities (instanceId), as required connections name them.
+  const blank = createRequirements(project);
+  const idOf = new Map(blank.components.map(part => [part.ref, part.id]));
+  const required = (pin: NetPin) => ({componentId: idOf.get(pin.ref) ?? pin.ref, pin: pin.pin});
+  const labels = new Map<string, string>();
+  const nets = listed.flatMap((netPins, i) => {
+    if (netPins.length < 2) return [];
+    const id = `net-${labels.size + 1}`;
+    labels.set(id, `expectNets[${i}]`);
+    return [{id, pins: netPins.map(required)}];
+  });
+  const onNets = new Set(nets.flatMap(net => net.pins.map(requiredPinKey)));
+  const unused = pins.map(required).filter(pin => !onNets.has(requiredPinKey(pin)));
+  return {requirements: {...blank, validate: project.requirements?.validate ?? true, nets, unused}, labels};
+}
+
+export function checkExpectedNets(netlist: Netlist, expected: string[][], error: (message: string) => void): void {
+  const netOf = new Map<NetPin, Net>();
+  for (const net of netlist.nets) {
+    for (const pin of net.pins) netOf.set(pin, net);
+  }
+  const {listed, listedIn, unreadable} = readExpectedNets([...netOf.keys()], expected, error);
   // The rest would be compared against a list that isn't what was meant.
   if (unreadable) {
     error(`expectNets wasn't compared with the board: fix the ${unreadable === 1 ? "entry" : `${unreadable} entries`} above first.`);

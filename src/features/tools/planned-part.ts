@@ -3,6 +3,7 @@ import {PlannedPlacement} from "../../state/ToolState";
 import {PartState} from "../../state/PartState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {partsToPlace, transposePlannedBlock} from "../../project-file/requirements";
+import {plannedPartValue} from "../../project-file/part-list";
 
 // What the placement tools do for a part placed from the Nets panel's To place list (an imported
 // netlist's parts, parts-to-place.ts): the new part is the required one, with its identity, ref,
@@ -46,10 +47,9 @@ function othersToPlace(planned: PlannedPlacement): number {
 
 // The status line while a planned part is armed: "Placing R1 (Resistor 1kΩ), 9 more to place".
 export function plannedStatus(planned: PlannedPlacement, name: string, hint: string): string {
-  const plan = planned.part;
-  const value = plan.kind === "ic" ? "" : plan.value ? ` ${plan.value}` : "";
+  const value = plannedPartValue(planned.part);
   const more = othersToPlace(planned);
-  return `Placing ${planned.ref} (${name}${value})${more ? `, ${more} more to place` : ""} [${hint} • Esc to stop]`;
+  return `Placing ${planned.ref} (${name}${value ? ` ${value}` : ""})${more ? `, ${more} more to place` : ""} [${hint} • Esc to stop]`;
 }
 
 let placedHandler: ((planned: PlannedPlacement) => void) | undefined;

@@ -1,0 +1,53 @@
+/* The autorouter's settings (AutorouteDialog.tsx): a few choices, each a label, its switch and a
+   line saying what the choice does, and the on/off ones as the PDF dialog's ticked cards. */
+.autoroute-card .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.autoroute-row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+.autoroute-label {
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+}
+
+.autoroute-help {
+  grid-column: 2;
+  margin: 0;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.autoroute-note {
+  margin: 0;
+  color: var(--silk-dim);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.autoroute-card .modal-footer button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.autoroute-card .modal-footer .autoroute-defaults {
+  margin-right: auto;
+}
+
+@media (max-width: 520px) {
+  .autoroute-row {
+    grid-template-columns: 1fr;
+  }
+
+  .autoroute-help {
+    grid-column: 1;
+  }
+}

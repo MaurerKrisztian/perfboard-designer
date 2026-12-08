@@ -4,7 +4,7 @@ import {
   decodeEmbeddedProject, makeShareFragment, MAX_SHARED_PROJECT_BYTES, ProjectFileError, readingPageUrl, readProjectFile, readShareFragment,
 } from "../editor";
 import {holdProject, saveHeldProject} from "../project-handles";
-import {expectedNets, expectNetsInput, projectIdInput, projectInput, projectSource} from "../project-source";
+import {expectNetsFor, expectNetsInput, keepExpectNets, projectIdInput, projectInput, projectSource, withExpectedNets} from "../project-source";
 import {validateProject} from "../validate";
 import {failure, reply} from "../reply";
 import {errorMessage} from "../text";
@@ -43,7 +43,7 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
       "A project with a description (edit_project's set_description) also gets `page`: the same link opening a page to read, with the board, its description, parts and nets, for the user to send to others.",
       ...(imageUrl ? ["Also returns `image`, the address of an SVG picture of the board (as the editor draws it), for showing it where images from links display, e.g. in Markdown (not in Claude or ChatGPT, which don't load them: show_board shows the board there)."] : []),
       ...(storage ? ["With store, the project is also stored on the Perfboard Designer server under a short id, and `stored` gives a short link to it, its file and its pictures (SVG and PNG): give the user both links."] : []),
-      "The project is validated first (against enabled saved requirements and expectNets too, given or remembered for its projectId); a project with errors gets the list of problems instead of a link, unless allowErrors is set.",
+      "The project is validated first (against expectNets too, given or remembered for its projectId, else its enabled saved requirements); a project with errors gets the list of problems instead of a link, unless allowErrors is set. The link carries expectNets as the project's required connections, which the editor shows the user.",
     ].join(" "),
     // Without storage, store and storeAs aren't offered, so they never come.
     inputSchema: storage ? inputs : (baseInputs as typeof inputs),
@@ -51,14 +51,21 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
   }, async ({project, projectId, name, expectNets, allowErrors, editorUrl, store, storeAs}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
-    const {ok, project: read, problems} = validateProject(from.raw, expectedNets(expectNets, from.held));
+    const revision = from.held?.revision;
+    const nets = from.held ? keepExpectNets(from.held, expectNets) : expectNetsFor(expectNets).expectNets;
+    if (from.held && (expectNets || from.held.revision !== revision)) await saveHeldProject(from.held);
+    const {ok, project: validated, problems} = validateProject(from.held?.project ?? from.raw, nets);
+    // The link carries expectNets as the project's required connections, as a kept project has them.
+    const read = validated && !from.held ? withExpectedNets(validated, nets) : validated;
     if (!read || (!ok && !allowErrors)) {
       return failure("The project has errors, so no link was made. Fix them (or set allowErrors).", problems);
     }
     const base = editorBase(editorUrl ?? DEFAULT_EDITOR_URL);
     if (!base) return failure(`editorUrl "${editorUrl ?? DEFAULT_EDITOR_URL}" isn't an http(s) address.`);
-    if (from.held && name) from.held.name = name;
-    if (from.held && (name || expectNets)) await saveHeldProject(from.held);
+    if (from.held && name) {
+      from.held.name = name;
+      await saveHeldProject(from.held);
+    }
     const linkName = name ?? from.held?.name;
     const fragment = await makeShareFragment(read, linkName);
     const link = `${base.href}#${fragment}`;

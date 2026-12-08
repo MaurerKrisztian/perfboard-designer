@@ -58,7 +58,7 @@ export const editOp = z.discriminatedUnion("op", [
     rotation: rotation.optional().describe("Other parts: 0 (default), 90, 180 or 270, clockwise."),
     rows: z.number().int().min(1).optional().describe("Pin blocks (header-pins): rows of pins."),
     cols: z.number().int().min(1).optional().describe("Pin blocks (header-pins): pins per row."),
-    value: z.string().optional().describe('E.g. "10k", "100n".'),
+    value: z.string().optional().describe('In get_part\'s valueUnit, e.g. "10k", "100n"; free text for a part without one, e.g. "1N5822".'),
     color: z.string().optional().describe('Two-lead parts, e.g. an LED\'s "#ef4444".'),
   }),
   z.object({

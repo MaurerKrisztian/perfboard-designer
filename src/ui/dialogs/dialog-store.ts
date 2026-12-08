@@ -17,6 +17,8 @@ export type OpenDialog =
   | {kind: "description"; fromShare?: boolean}
   | {kind: "part-list"}
   | {kind: "export-pdf"}
+  // The autorouter's settings (AutorouteDialog.tsx).
+  | {kind: "autoroute"}
   // Signing in with Google, or the signed-in account (AccountDialog.tsx).
   | {kind: "account"}
   // The users list, for the site's maintainers (UsersDialog.tsx).

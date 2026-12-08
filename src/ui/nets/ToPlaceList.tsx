@@ -2,6 +2,7 @@ import {useMemo} from "react";
 import type {ProjectFile} from "../../project-file/project-file";
 import {partsToPlace, placedIds, RequiredPart} from "../../project-file/requirements";
 import {partIcons} from "../../board-render";
+import {plannedPartValue} from "../../project-file/part-list";
 import {getComponentDefinition} from "../../parts/component-definitions";
 import {advancedDefinitionFor} from "../../parts/custom-parts";
 import {placeRequiredParts, placingRequiredPart} from "../../features/parts-to-place";
@@ -16,17 +17,19 @@ import {cx} from "../lib/class-names";
 // schematic's, features/parts-to-place.ts), at the top of Required connections. Place them arms the
 // first, and each one placed arms the next; a part picked here goes first. Its ✕ leaves it out.
 
-// What a plan is called, as the catalog names it: "Resistor 10kΩ", "Header Pins 1×4".
+// What a plan is called, as the catalog names it, with its value as the parts list will write it:
+// "Resistor 10kΩ", "LED Red", "Header Pins 1×4".
 function planName(plan: RequiredPart): string {
   if (plan.kind === "ic") return plan.name;
+  const value = plannedPartValue(plan);
   if (plan.kind === "standard-component") {
     const name = getComponentDefinition(plan.definitionId)?.name ?? plan.definitionId;
-    return plan.value ? `${name} ${plan.value}` : name;
+    return value ? `${name} ${value}` : name;
   }
   const def = advancedDefinitionFor(plan);
   const name = plan.custom?.name ?? def?.name ?? plan.definitionId;
   const size = plan.rows && plan.cols && def?.gridSizable ? ` ${plan.cols}×${plan.rows}` : "";
-  return `${name}${size}${plan.value ? ` ${plan.value}` : ""}`;
+  return `${name}${size}${value ? ` ${value}` : ""}`;
 }
 
 // Its catalog artwork, as the parts list would show it placed.

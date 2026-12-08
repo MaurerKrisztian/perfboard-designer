@@ -19,6 +19,12 @@ routes = [
 ]
 workers_dev = true
 
+# CPU time a request may take, in ms: the Workers Paid plan's most (5 minutes; its default is 30 s).
+# Drawing PNGs and the autorouter (the autoroute tool) need far more than the Free plan's 10 ms,
+# which can't be raised; a deploy from a Free plan account refuses this setting.
+[limits]
+cpu_ms = 300_000
+
 [build]
 command = "node build.mjs"
 watch_dir = ["src", "fonts","../src/parts", "../src/project-file", "../src/board-render", "../assets/icons/components", "../docs", "../examples"]

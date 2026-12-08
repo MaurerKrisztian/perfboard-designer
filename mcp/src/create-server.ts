@@ -2,6 +2,7 @@ import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {INSTRUCTIONS} from "./guide";
 import {registerCatalogTools} from "./tools/catalog-tools";
 import {registerProjectTools} from "./tools/project-tools";
+import {registerAutorouteTool} from "./tools/autoroute-tool";
 import {registerBoardTools} from "./tools/board-tools";
 import {PUBLIC_EDITOR_URL, registerShareLinkTools} from "./tools/share-link-tools";
 import {registerShowBoardTool} from "./tools/show-board-tool";
@@ -16,6 +17,7 @@ export function createServer({editorUrl, imageUrl, storage}: {editorUrl?: string
   const server = new McpServer({name: "perfboard-designer", version: SERVER_VERSION}, {instructions: INSTRUCTIONS});
   registerCatalogTools(server);
   registerProjectTools(server);
+  registerAutorouteTool(server);
   registerBoardTools(server);
   const editor = editorUrl?.trim() || PUBLIC_EDITOR_URL;
   registerShareLinkTools(server, editor, imageUrl, storage);

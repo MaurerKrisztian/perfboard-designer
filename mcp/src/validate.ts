@@ -104,7 +104,9 @@ export function validateProject(raw: unknown, expectNets?: string[][]): Validati
     else report.note(message);
   }
   if (expectNets) checkExpectedNets(nets, expectNets, report.error);
-  if (project.requirements?.validate) {
+  // Saved required connections, unless expectNets are given: a kept project's are made from them
+  // (project-source.ts's withExpectedNets), so they'd only say the same again.
+  else if (project.requirements?.validate) {
     const required = validateRequirements(project, nets.nets);
     for (const issue of required.issues) report.error(`Requirements: ${issue.message}`);
     if (required.unspecified.length || !required.total) report.warn(`Requirements incomplete: ${required.checked}/${required.total} pins specified; unspecified pins are unchecked.`);

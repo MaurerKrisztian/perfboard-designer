@@ -50,6 +50,7 @@
             "ICs and custom parts: your own chips, dev boards, modules and transistors with labeled pins",
             "3D view of the finished board, editable in 3D, including the copper side",
             "Circuit view: every net in its own colour and the parts as schematic symbols, to check the wiring",
+            "Autorouter: wires the connections your circuit needs in one click, on perfboard or stripboard",
             "Save, load and PNG export",
             "MCP server for designing boards with AI agents"
           ],
@@ -255,6 +256,14 @@
           <p>Undo and redo, keyboard shortcuts, notes on any hole, and part names and values (R1 10k) shown right on the board.</p>
         </article>
         <article class="feature feature-wide">
+          <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 5h4v7h6v5"/><path d="M17 5h-3" stroke-dasharray="1.5 2"/></svg></span>
+          <div class="feature-wide-text">
+            <h3>Let the autorouter do the wiring</h3>
+            <p>List the connections your circuit needs, or copy them from what you've wired so far, and press Autoroute: it lays jumper wires, solder paths and, on a stripboard, strip cuts for every connection still missing. Choose All to rewire the whole board from scratch. Undo takes it back in one step, and it never joins nets that must stay apart.</p>
+          </div>
+          <a class="button button-ghost" href="guide/#autoroute">How it works →</a>
+        </article>
+        <article class="feature feature-wide">
           <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4q.8 7.2 7 8-6.2.8-7 8-.8-7.2-7-8 6.2-.8 7-8z"/><path d="M18 2.5q.3 2.2 2.5 2.5-2.2.3-2.5 2.5-.3-2.2-2.5-2.5 2.2-.3 2.5-2.5z"/></svg></span>
           <div class="feature-wide-text">
             <h3>Design boards with your AI assistant</h3>
@@ -398,7 +407,7 @@
         </details>
         <details>
           <summary>Does it simulate or check my circuit?</summary>
-          <p>It checks the wiring, not the circuit. The Nets panel shows which pins are connected to which, and points out pins left unconnected, wires that connect nothing and polarized parts in backwards. The <a href="#circuit-view">circuit view</a> gives every net its own colour, and Required connections ticks off the nets of your schematic as you wire them. It doesn't simulate how the circuit behaves.</p>
+          <p>It checks the wiring, not the circuit. The Nets panel shows which pins are connected to which, and points out pins left unconnected, wires that connect nothing and polarized parts in backwards. The <a href="#circuit-view">circuit view</a> gives every net its own colour, and Required connections ticks off the nets of your schematic as you wire them, or the autorouter wires them for you. It doesn't simulate how the circuit behaves.</p>
         </details>
         <details>
           <summary>Can I contribute?</summary>

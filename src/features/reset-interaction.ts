@@ -2,6 +2,7 @@ import {ViewState} from "../state/ViewState";
 import {DotState} from "../state/DotState";
 import {LineState} from "../state/LineState";
 import {HistoryState} from "../state/HistoryState";
+import {AutorouteState} from "../state/AutorouteState";
 import {SelectionState} from "../state/SelectionState";
 import {isPlacementTool, ToolState} from "../state/ToolState";
 import {cancelDrag} from "./component-drag";
@@ -19,11 +20,12 @@ export function resetInteraction() {
 }
 
 // Everything that refers to the board being replaced (load, reset, resize): the interaction
-// state above, hover targets, and the undo history.
+// state above, hover targets, the undo history and what the autorouter last did.
 export function resetForNewBoard() {
   resetInteraction();
   DotState.hoverDot = undefined;
   ViewState.hoverValue = undefined;
   LineState.hoverLine = undefined;
   HistoryState.clear();
+  AutorouteState.last = undefined;
 }

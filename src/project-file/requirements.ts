@@ -276,7 +276,11 @@ export interface RequiredNetReport {
   // absent when none is named.
   name?: string;
   pins: { pin: RequiredPin; name: string; onBoard: boolean }[];
+  // The board joins all its pins.
   wired: boolean;
+  // How many pieces its pins on the board are in, each joined by the board: 0 with none on it, 1
+  // once the board joins them all (wired, if they're all on it), more while there's wiring to do.
+  islands: number;
 }
 
 export function requiredNetReports(
@@ -309,13 +313,17 @@ export function requiredNetReports(
         onBoard: !!found,
       };
     });
-    const groups = new Set(net.pins.map((pin) => netOf.get(requiredPinKey(pin))));
+    // The board nets its pins on the board are in.
+    const islands = new Set(
+      net.pins.flatMap((pin) => netOf.get(requiredPinKey(pin)) ?? [])
+    ).size;
     const name = net.name ?? netName(onBoard);
     return {
       id: net.id,
       ...(name ? { name } : {}),
       pins,
-      wired: onBoard.length === net.pins.length && groups.size === 1,
+      wired: onBoard.length === net.pins.length && islands === 1,
+      islands,
     };
   });
 }

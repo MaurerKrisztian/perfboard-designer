@@ -1,19 +1,21 @@
 import type {NetlistRead} from "./netlist-format";
 import type {PartImport} from "./match-parts";
 import type {PartChoice} from "./part-choices";
-import type {ProjectFile} from "../project-file/project-file";
+import type {ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent} from "../project-file/project-file";
 import {CircuitRequirements, includeRequiredComponents, RequiredComponent, RequiredNet, RequiredPart, RequiredPin, requiredPinKey} from "../project-file/requirements";
 import {partPins} from "../project-file/pin-positions";
 import {componentId} from "../project-file/component-ids";
 import {BoardRefs, isValidRef} from "../project-file/part-refs";
+import {catalogDefinitionFor} from "../parts/custom-parts";
 import {mapPads, requiredPartPins} from "./part-pins";
 
 // A schematic's netlist as a board's required connections (src/project-file/requirements.ts), with
 // each part matched (match-parts.ts) as picked: each part a required part to place (its
-// RequiredPart, which the editor lists as To place), or the board's own part with its ref, and
-// each net a required net between their pins, which the board is then held to and the ratsnest
-// draws. The parts aren't put on the board. This is all an import gives the editor: requirements,
-// as any board can have, so nothing past here knows where they came from.
+// RequiredPart, which the editor lists as To place), or the board's own part with its ref, its
+// RequiredPart the part as it is, so it goes back to To place if it's taken off, and each net a
+// required net between their pins, which the board is then held to and the ratsnest draws. The
+// parts aren't put on the board. This is all an import gives the editor: requirements, as any
+// board can have, so nothing past here knows where they came from.
 
 export interface NetlistImportResult {
   requirements: CircuitRequirements;
@@ -35,6 +37,39 @@ function requiredName(part: RequiredPart): string {
   return part.custom?.name ?? part.definitionId;
 }
 
+// A part on the board, as its entry in the project file.
+type BoardEntry =
+  | {kind: "ic"; entry: SavedIc}
+  | {kind: "standard-component"; entry: SavedStandardComponent}
+  | {kind: "advanced-component"; entry: SavedAdvancedComponent};
+
+// What to place for a part the board has, should it be taken off: the part as it is (its value,
+// colour, size, pin names), read back as read-project-file.ts reads a plan.
+function boardPartPlan(placed: BoardEntry): RequiredPart {
+  if (placed.kind === "standard-component") {
+    const {definitionId, value, color} = placed.entry;
+    return {kind: "standard-component", definitionId, ...(value ? {value} : {}), ...(color ? {color} : {})};
+  }
+  if (placed.kind === "ic") {
+    const {name, widthPin, heightPin, rotation, pinDescription, category} = placed.entry;
+    // A turned chip's entry has its size as placed; a plan has it unturned.
+    const turned = rotation === 90 || rotation === 270;
+    return {
+      kind: "ic", name, widthPin: turned ? heightPin : widthPin, heightPin: turned ? widthPin : heightPin,
+      pinDescription: {...pinDescription}, ...(category ? {category} : {}),
+    };
+  }
+  const {definitionId, rotation, rows, cols, value, pinDescription, custom} = placed.entry;
+  return {
+    kind: "advanced-component", definitionId,
+    ...(rotation ? {rotation} : {}),
+    ...(catalogDefinitionFor({definitionId, custom})?.gridSizable ? {rows, cols} : {}),
+    ...(value ? {value} : {}),
+    ...(pinDescription ? {pinDescription: {...pinDescription}} : {}),
+    ...(custom ? {custom} : {}),
+  };
+}
+
 // A ref a part here can have: the schematic's, made to fit (a letter first, letters, digits, _ and -).
 function usableRef(ref: string): string {
   if (isValidRef(ref)) return ref;
@@ -48,10 +83,11 @@ export function importRequirements(
   picks: Record<string, PartChoice>,
   project: ProjectFile,
 ): NetlistImportResult {
-  const ids = new Map([...project.placedIcs, ...project.placedStandardComponents, ...project.placedAdvancedComponents]
-    .map(entry => [entry.ref.toUpperCase(), entry.instanceId ?? entry.ref]));
-  const standardIds = new Map(project.placedStandardComponents.map(entry => [entry.ref.toUpperCase(), entry.definitionId]));
-  const advancedIds = new Map(project.placedAdvancedComponents.map(entry => [entry.ref.toUpperCase(), entry.definitionId]));
+  // The board's parts by ref, which is unique on the board ignoring case.
+  const placed = new Map<string, BoardEntry>();
+  for (const entry of project.placedIcs) placed.set(entry.ref.toUpperCase(), {kind: "ic", entry});
+  for (const entry of project.placedStandardComponents) placed.set(entry.ref.toUpperCase(), {kind: "standard-component", entry});
+  for (const entry of project.placedAdvancedComponents) placed.set(entry.ref.toUpperCase(), {kind: "advanced-component", entry});
   const board = new Map(partPins(project).map(part => [part.ref.toUpperCase(), part]));
   const polarizedPads = format.polarizedPads;
 
@@ -60,15 +96,17 @@ export function importRequirements(
   // Refs taken: the board's, and the new parts' as they're given theirs.
   const refs = new BoardRefs([...board.values()].map(part => part.ref));
   const leftOut: string[] = [];
+  let toPlace = 0;
   let onBoard = 0;
   for (const imported of imports) {
     const pick = picks[imported.ref] ?? imported.suggested;
     const boardPart = pick.key === "board" ? board.get(imported.ref.toUpperCase()) : undefined;
-    if (boardPart) {
-      const id = ids.get(imported.ref.toUpperCase()) as string;
+    const boardEntry = boardPart && placed.get(imported.ref.toUpperCase());
+    if (boardPart && boardEntry) {
+      const id = boardEntry.entry.instanceId ?? boardEntry.entry.ref;
       const pins = boardPart.pins.map(({pin, label}) => ({pin, ...(label ? {label} : {})}));
-      const definitionId = standardIds.get(imported.ref.toUpperCase()) ?? advancedIds.get(imported.ref.toUpperCase());
-      components.push({id, ref: boardPart.ref, name: boardPart.part, pins});
+      const definitionId = boardEntry.kind === "ic" ? undefined : boardEntry.entry.definitionId;
+      components.push({id, ref: boardPart.ref, name: boardPart.part, pins, part: boardPartPlan(boardEntry)});
       padMaps.set(imported.ref, {id, map: mapPads(imported.pads, pins, {definitionId, chip: boardPart.kind === "ic", polarizedPads})});
       onBoard++;
       continue;
@@ -87,6 +125,7 @@ export function importRequirements(
     const wanted = usableRef(imported.ref);
     const ref = refs.claim(wanted) ? wanted : refs.claimNext(wanted.match(/^[A-Za-z]+/)?.[0] ?? "X");
     components.push({id, ref, name: requiredName(pick.part).slice(0, 200), pins, part: pick.part});
+    toPlace++;
     padMaps.set(imported.ref, {id, map: pick.pads ?? mapPads(imported.pads, pins, {definitionId, chip: pick.part.kind === "ic", polarizedPads})});
   }
 
@@ -125,7 +164,7 @@ export function importRequirements(
 
   const requirements = includeRequiredComponents({validate: true, components, nets, unused}, project);
   return {
-    requirements, toPlace: components.filter(part => part.part).length, onBoard, leftOut, nets: nets.length,
+    requirements, toPlace, onBoard, leftOut, nets: nets.length,
     lost: [...lost].sort(natural),
   };
 }

@@ -20,6 +20,9 @@ import {boardPinFor, NetsView, netsViewStore} from "./part-info";
 import {PinList} from "./PinList";
 import {ToPlaceList} from "./ToPlaceList";
 import {importExtensions, importNetlistFromFile, importSources} from "../integrations/import-netlist";
+import {AutorouteLocked, AutoroutePanel, routable} from "./AutoroutePanel";
+import {routeRequiredNets} from "../../features/autoroute";
+import {AutorouteState} from "../../state/AutorouteState";
 import "./requirements-card.css";
 
 // Required connections: the nets the circuit should have (the project's requirements), an optional
@@ -78,9 +81,9 @@ function NoRequirements({project, nets, tool, startPicking}: {project: ProjectFi
   return (
     <>
       <p className="reqs-intro">
-        List which pins your circuit should join, from a schematic or a plan. Each net is ticked off
-        once it's wired, and wrong connections show up here.
+        List the pins your circuit should join. Each net is ticked off once wired, or Autoroute wires it for you.
       </p>
+      {!tool && <AutorouteLocked/>}
       {tool ? <PickingNet tool={tool} project={project}/> : (
         <div className="reqs-actions">
           <button className="btn-accent" onClick={() => startPicking()}><Icon name="plus"/>Add a net</button>
@@ -127,10 +130,12 @@ function RequiredNets({project, nets, tool, startPicking}: RequiredNetsProps) {
   const view = useStore(netsViewStore, state => state.view);
   const checking = project.requirements?.validate ?? false;
   const unlisted = result.unspecified.length;
+  const routing = useEditor(() => !!AutorouteState.running);
   return (
     <>
       <RatsnestSwitch/>
       <ToPlaceList project={project}/>
+      {reports.length > 0 ? <AutoroutePanel reports={reports} busy={!!tool}/> : !tool && <AutorouteLocked/>}
       {!checking && (
         <div className="reqs-note">
           Checking is off, so nets aren't ticked off and nothing is compared.
@@ -154,7 +159,7 @@ function RequiredNets({project, nets, tool, startPicking}: RequiredNetsProps) {
         <ul className="reqs-nets">
           {reports.map((report, i) => tool?.netId === report.id
             ? <li key={report.id}><PickingNet tool={tool} project={project}/></li>
-            : <RequiredNetRow key={report.id} report={report} index={i} checking={checking} lit={lit} busy={!!tool}
+            : <RequiredNetRow key={report.id} report={report} index={i} checking={checking} lit={lit} busy={!!tool || routing}
               project={project} view={view} toPlace={toPlace} onEdit={() => startPicking(report.id)}/>)}
         </ul>
       )}
@@ -196,7 +201,7 @@ interface RequiredNetRowProps {
   index: number;
   checking: boolean;
   lit?: string;
-  // Another net's pins are being picked: no editing this one meanwhile.
+  // Another net's pins are being picked, or the autorouter is at work: no editing this one meanwhile.
   busy: boolean;
   project: ProjectFile;
   view: NetsView;
@@ -227,6 +232,11 @@ function RequiredNetRow({report, index, checking, lit, busy, project, view, toPl
         }))}/>
       </button>
       <span className="reqs-net-actions">
+        {routable(report) && (
+          <button title="Route this net" aria-label="Route this net" disabled={busy} onClick={() => void routeRequiredNets([report.id])}>
+            <Icon name="autoroute"/>
+          </button>
+        )}
         <button title="Change its pins" aria-label="Change its pins" disabled={busy} onClick={onEdit}><Icon name="pencil"/></button>
         <button title="Delete this net" aria-label="Delete this net" disabled={busy} onClick={() => deleteRequiredNet(report.id)}><Icon name="trash"/></button>
       </span>

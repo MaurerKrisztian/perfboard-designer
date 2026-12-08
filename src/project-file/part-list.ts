@@ -3,7 +3,8 @@ import {offBoardRefs} from "./off-board";
 import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
 import {PartKind} from "./part-refs";
-import {ComponentUnit, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
+import type {RequiredPart} from "./requirements";
+import {ComponentDefinition, ComponentUnit, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
 import {advancedDefinitionFor} from "../parts/custom-parts";
 import {IC_DEFINITIONS} from "../parts/ic-definitions";
 import {CATALOG_CATEGORIES, CategoryId, getCategoryPath, isCategoryId} from "../parts/catalog-categories";
@@ -64,6 +65,18 @@ function valueOf(text: string | undefined, unit: ComponentUnit | undefined): {va
   return amount === undefined || !unit ? {value: trimmed} : {value: formatComponentValue(amount, unit), amount};
 }
 
+// A two-lead part's value: an LED's is its colour, set or not.
+const twoLeadValue = (def: ComponentDefinition | undefined, part: {value?: string; color?: string}) =>
+  def?.led && !part.value?.trim() && part.color ? {value: ledColorLabel(part.color)} : valueOf(part.value, def?.unit);
+
+// A required part's value while it waits to be placed (requirements.ts's RequiredPart), as this list
+// will write it once it's placed ("470" as "470Ω", an LED's colour); undefined with none.
+export function plannedPartValue(plan: RequiredPart): string | undefined {
+  if (plan.kind === "ic") return undefined;
+  if (plan.kind === "standard-component") return twoLeadValue(getComponentDefinition(plan.definitionId), plan).value;
+  return valueOf(plan.value, advancedDefinitionFor(plan)?.unit).value;
+}
+
 // A chip's category: the one it was placed from, else a built-in chip's by its name, else custom.
 function chipCategory(name: string, category: string | undefined): CategoryId {
   if (isCategoryId(category)) return category;
@@ -86,8 +99,7 @@ export function partList(project: ProjectFile): PartListRow[] {
   }
   for (const entry of project.placedStandardComponents) {
     const def = getComponentDefinition(entry.definitionId);
-    // An LED's value is its colour, set or not.
-    const value = def?.led && !entry.value?.trim() && entry.color ? {value: ledColorLabel(entry.color)} : valueOf(entry.value, def?.unit);
+    const value = twoLeadValue(def, entry);
     rows.push({
       ref: entry.ref, kind: "standard-component", part: def?.name ?? entry.definitionId,
       ...value, ...kindOf(def?.category), ...place(entry.ref),
