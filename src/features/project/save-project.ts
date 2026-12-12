@@ -43,9 +43,10 @@ function savedBoard(): SavedBoard {
   const cols = holesAlong(Canvas.gridWidth);
   const rows = holesAlong(Canvas.gridHeight);
   const space = BoardState.offBoardSpace ? {offBoardSpace: BoardState.offBoardSpace} : {};
-  if (!BoardState.isStripboard) return {type: "perfboard", cols, rows, ...space};
+  const names = BoardState.holeNames ? {holeNames: {...BoardState.holeNames}} : {};
+  if (!BoardState.isStripboard) return {type: "perfboard", cols, rows, ...space, ...names};
   const cuts = DotState.dots.filter(dot => dot.cut).map(toGridPos);
-  return {type: "stripboard", cols, rows, ...space, strips: BoardState.setup.strips, cuts};
+  return {type: "stripboard", cols, rows, ...space, ...names, strips: BoardState.setup.strips, cuts};
 }
 
 // Holes with a note.

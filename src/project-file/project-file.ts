@@ -4,10 +4,12 @@ import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
 import {hasOffBoardItems} from "./off-board";
 
-// The project file format, version 14. Positions are grid [column, row] pairs counted from the
+// The project file format, version 15. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
-// - version 13: the same, minus what to place for a required part not on the board yet (a
+// - version 14: the same, minus the names the board's own printing gives its holes (the board's
+//   `holeNames`).
+// - version 13: the same as 14, minus what to place for a required part not on the board yet (a
 //   requirements component's `part`) and a required net's own name (its `name`), which an
 //   imported schematic's netlist brings (requirements.ts, src/integrations).
 // - version 12: the same as 13, minus parts and wires off the board (in the board's `offBoardSpace`).
@@ -22,7 +24,7 @@ import {hasOffBoardItems} from "./off-board";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 14;
+export const PROJECT_FILE_VERSION = 15;
 
 // A file says the oldest version that holds everything in it: 13 with a part or wire off the
 // board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
@@ -34,7 +36,8 @@ export const PROJECT_FILE_VERSION = 14;
 // Nor does the build order (version 12): older readers build the board in their own order. Nor
 // does an empty space round the board (version 13's `offBoardSpace`): only what's placed in it. Nor
 // do the parts still to place and the nets' names of requirements (version 14): older readers keep
-// the parts required and name the nets after their pins.
+// the parts required and name the nets after their pins. Nor do the board's own hole names (version
+// 15): older readers name the holes their own way.
 export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13;
 
 export function fileVersionFor(
@@ -63,6 +66,7 @@ export interface SavedPerfboard {
   cols: number;
   rows: number;
   offBoardSpace?: number;
+  holeNames?: SavedHoleNames;
 }
 
 export interface SavedStripboard {
@@ -70,6 +74,7 @@ export interface SavedStripboard {
   cols: number;
   rows: number;
   offBoardSpace?: number;
+  holeNames?: SavedHoleNames;
   strips: StripDirection;
   // Holes where the strip is cut (drilled through). A cut splits its strip in two, and the cut
   // hole itself connects to neither side: a lead in it is connected to nothing.
@@ -84,6 +89,27 @@ export interface SavedStripboard {
 // in one place there (a part's pin and the wire ends soldered to it) is joined, and nothing else.
 // A part goes all on the board or all off it. See off-board.ts.
 export type SavedBoard = SavedPerfboard | SavedStripboard;
+
+// `holeNames` (version 15): how the board's own printing names its holes, where that isn't the
+// usual way (a piece cut from a bigger board, a board lettered along the top), so the names the
+// editor gives holes (round the board's edge, in the build guide, the component list and the
+// board's checks) are the ones on the board in hand. Only names for people: positions in the file
+// are still [col, row] from the top-left hole. Absent, or any field left out: the rows are
+// lettered from A at the top, the columns numbered from 1 at the left, so the top-left hole is
+// "A1". A hole's name is its lettered line's label, then its numbered line's ("A14", "C5"). See
+// hole-names.ts.
+export interface SavedHoleNames {
+  // Which lines are lettered (A to Z, then AA, AB…): "rows" or "columns". The others are numbered.
+  letters?: "rows" | "columns";
+  // The edge the columns are counted from: "left" or "right".
+  colsFrom?: "left" | "right";
+  // The edge the rows are counted from: "top" or "bottom".
+  rowsFrom?: "top" | "bottom";
+  // The label of the column (row) at that edge, counted from 1 as a whole number: 1 is "1", or
+  // "A" when lettered; 3 is "3" or "C"; 27 is "27" or "AA". The next one in is one more.
+  firstCol?: number;
+  firstRow?: number;
+}
 
 // A hole with a note on it ("+9V", "GND", "to battery"). Purely a label: it says nothing about
 // what's connected. (Files from before notes were the only mark may give a hole a `color` too;

@@ -179,6 +179,14 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&live=k7qd3mrw9x2hfpzt
 
 ## The project file
 
+Version 15 adds the board's own hole names, `holeNames` on the board entry, for a board printed
+another way than the usual (rows lettered from A at the top, columns numbered from 1 at the left):
+`letters` (`"rows"` or `"columns"`), `colsFrom` (`"left"` or `"right"`), `rowsFrom` (`"top"` or
+`"bottom"`), and `firstCol`/`firstRow`, the label at that edge counted from 1 (3 is "3", or "C" when
+lettered). Every field may be left out. They're names for people only: positions are still
+`[col, row]` from the top-left hole. Older readers skip them and name the holes the usual way, so
+they don't need a newer version on their own.
+
 Version 11 adds a fixed-pin part's own pin names, `pinDescription` (below). Older readers skip
 them and show the part's own pin names, so they don't need a newer version on their own.
 

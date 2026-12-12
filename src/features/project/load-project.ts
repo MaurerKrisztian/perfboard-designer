@@ -10,6 +10,7 @@ import {buildDotIndex, dotPositionKey} from "../dot-lookup";
 import {GridPos, gridToPx} from "../../project-file/grid";
 import {readProjectFile} from "../../project-file/read-project-file";
 import {setBoardSetup} from "../board-type";
+import {BoardState} from "../../state/BoardState";
 import {lineFromWire, partFromEntry} from "./board-entries";
 import {CustomParts} from "../custom-parts";
 import {DescriptionState} from "../../state/DescriptionState";
@@ -29,6 +30,7 @@ export function loadProject(raw: unknown): {skipped: number} {
   BuildState.plan = project.build;
   const {board} = project;
   setBoardSetup({type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal"});
+  BoardState.holeNames = board.holeNames;
   createDotGrid(board.cols, board.rows, undefined, offBoardSpace(board));
 
   // The reader only lets through positions on the board or in the space round it, so every lookup

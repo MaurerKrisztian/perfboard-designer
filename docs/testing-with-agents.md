@@ -109,7 +109,8 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 | `settled(quietMs?)` | See above. |
 
 Holes are `[col, row]` from the top-left hole, counting from 0, as in project files and the MCP
-server. The board's edge labels count rows from A and columns from 1, so `[2, 0]` is A3.
+server. The board's edge labels count rows from A and columns from 1, so `[2, 0]` is A3, unless the
+board names its holes its own way (`board.holeNames`, `src/project-file/hole-names.ts`).
 
 ## Drive it
 

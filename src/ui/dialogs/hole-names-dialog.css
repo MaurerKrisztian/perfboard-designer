@@ -1,0 +1,89 @@
+/* The board's hole names (HoleNamesDialog.tsx): which lines are lettered, where each count starts
+   and from which edge, each with the labels it gives, and the board's four corner holes named. */
+.hole-names-card .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.hole-names-row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+.hole-names-label {
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+}
+
+.hole-names-help {
+  grid-column: 2;
+  margin: 0;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The first label's box, then the edge it's counted from. */
+.hole-names-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hole-names-line input[type="text"] {
+  width: 3.6rem;
+  flex-shrink: 0;
+  text-align: center;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.hole-names-line input.is-invalid {
+  border-color: var(--danger);
+}
+
+.hole-names-line .board-switch {
+  flex: 1;
+}
+
+/* The board in small, soldermask with its corner holes' names in its corners. */
+.hole-names-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.2rem 0;
+  padding: 0.7rem 0.9rem;
+  background-color: var(--ink-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  color: var(--silk);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hole-names-preview span:nth-child(even) {
+  text-align: right;
+}
+
+.hole-names-card .modal-footer button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.hole-names-card .modal-footer .hole-names-usual {
+  margin-right: auto;
+}
+
+@media (max-width: 520px) {
+  .hole-names-row {
+    grid-template-columns: 1fr;
+  }
+
+  .hole-names-help {
+    grid-column: 1;
+  }
+}

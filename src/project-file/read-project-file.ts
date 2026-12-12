@@ -16,6 +16,7 @@ import {getComponentDefinition} from "../parts/component-definitions";
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
+import {keptHoleNames} from "./hole-names";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
 // editor state, so the editor (file and localStorage loads) and the 3D viewer share it.
@@ -263,12 +264,16 @@ class Reader {
     return {type: "perfboard", cols: this.cols, rows: this.rows};
   }
 
-  // Version 3's board entry. Anything but a stripboard reads as a perfboard.
+  // Version 3's board entry. Anything but a stripboard reads as a perfboard. Any version may name
+  // its holes its own way (version 15's `holeNames`): older readers skip them, so the file's
+  // version doesn't say.
   board(entry: Entry): SavedBoard {
     const space = this.space ? {offBoardSpace: this.space} : {};
-    if (entry.type !== "stripboard") return {...this.perfboard(), ...space};
+    const holeNames = keptHoleNames(entry.holeNames);
+    const names = holeNames ? {holeNames} : {};
+    if (entry.type !== "stripboard") return {...this.perfboard(), ...space, ...names};
     return {
-      type: "stripboard", cols: this.cols, rows: this.rows, ...space,
+      type: "stripboard", cols: this.cols, rows: this.rows, ...space, ...names,
       strips: entry.strips === "vertical" ? "vertical" : "horizontal",
       cuts: this.cuts(entry.cuts),
     };
@@ -340,10 +345,10 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 13: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board. A version 2 board
+// Versions 2 to 15: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14): ReadProjectResult {
+function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15): ReadProjectResult {
   const boardEntry = asEntry(data.board);
   const cols = boardEntry && wholeCount(boardEntry.cols);
   const rows = boardEntry && wholeCount(boardEntry.rows);
@@ -508,7 +513,7 @@ export function readProjectFile(raw: unknown): ReadProjectResult {
   // Version 1 never had a `board`, so a file without a version that has one was written by hand
   // (or by a program) to the current format, and only left the version out.
   if (data.version === undefined) return asEntry(data.board) ? readGridFile(data, PROJECT_FILE_VERSION) : readV1(data);
-  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12 || data.version === 13 || data.version === 14) return readGridFile(data, data.version);
+  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12 || data.version === 13 || data.version === 14 || data.version === 15) return readGridFile(data, data.version);
   if (typeof data.version === "number" && data.version > PROJECT_FILE_VERSION) {
     throw new ProjectFileError(
       "This project was saved by a newer version of Perfboard Designer. Reload the page to get the latest version, then open it again."

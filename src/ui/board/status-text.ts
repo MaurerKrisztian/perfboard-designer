@@ -2,7 +2,8 @@ import {isPlacementTool, isRouteTool, ToolState} from "../../state/ToolState";
 import {SelectionState} from "../../state/SelectionState";
 import {ViewState} from "../../state/ViewState";
 import {behaviorOf} from "../../features/tools";
-import {holeName, toGridPos} from "../../project-file/grid";
+import {toGridPos} from "../../project-file/grid";
+import {openHoleName} from "../../features/hole-names";
 import {SOLDER_COLOR} from "../../board-render";
 import {selectionLabel} from "./selection-actions";
 import {BuildState} from "../../state/BuildState";
@@ -66,7 +67,7 @@ export function statusMessage(): StatusMessage {
     return {text: `Wire, ${line.width || 4} px${tips}`, swatch: line.color || "#777676"};
   }
   if (selection?.kind === "dot" && selection.dot.offBoard) return {text: `Off the board${hints("Drag from it to draw a wire")}`};
-  if (selection?.kind === "dot") return {text: `Pad ${holeName(toGridPos(selection.dot))}${hints("D to add a note")}`};
+  if (selection?.kind === "dot") return {text: `Pad ${openHoleName(toGridPos(selection.dot))}${hints("D to add a note")}`};
   return {text: behaviorOf(tool).statusText(tool), armed: isRouteTool(tool)};
 }
 

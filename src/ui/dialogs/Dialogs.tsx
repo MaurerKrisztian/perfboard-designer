@@ -12,6 +12,7 @@ import {CustomModuleDialog} from "./CustomModuleDialog";
 import {CustomShapeDialog} from "./CustomShapeDialog";
 import {CustomPartDialog} from "./CustomPartDialog";
 import {PinNamesDialog} from "./PinNamesDialog";
+import {HoleNamesDialog} from "./HoleNamesDialog";
 import {TourDialog} from "./TourDialog";
 import {DiscordInviteDialog} from "./DiscordInviteDialog";
 import {AccountDialog} from "./AccountDialog";
@@ -37,6 +38,7 @@ export function Dialogs() {
       {open?.kind === "discord" && <DiscordInviteDialog onClose={closeDialog}/>}
       {open?.kind === "custom-part" &&<CustomPartDialog onClose={closeDialog}/>}
       {open?.kind === "pin-names" && <PinNamesDialog part={open.part} onClose={closeDialog}/>}
+      {open?.kind === "hole-names" && <HoleNamesDialog onClose={closeDialog}/>}
       {open?.kind === "ic-editor" && <IcEditorDialog type={open.type} editing={open.editing} onBack={back} onClose={closeDialog}/>}
       {open?.kind === "custom-module" && <CustomModuleDialog editing={open.editing} onBack={back} onClose={closeDialog}/>}
       {open?.kind === "custom-shape" && <CustomShapeDialog editing={open.editing} onBack={back} onClose={closeDialog}/>}

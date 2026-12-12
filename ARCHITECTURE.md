@@ -726,6 +726,27 @@ row or column, cut at chosen holes).
 - How each type is drawn is its *look* in `src/board-render/board-looks/` (section 10).
 - Strip and cut sizes are in `src/project-file/stripboard-geometry.ts`, shared with the 3D viewer.
 
+### Hole names
+
+A hole's name is what's printed round a real board's edge: rows lettered from A at the top, columns
+numbered from 1 at the left, so the top-left hole is "A1". Not every board is printed that way:
+some are lettered along the top, and a piece cut from a bigger board keeps the bigger board's
+printing (starting at K or 23, or counting up from the bottom). So a board may name its holes its
+own way, as the board in hand does (the board entry's `holeNames`, version 15).
+
+- `src/project-file/hole-names.ts` (pure) is the one place a hole gets its name:
+  `holeName(board, at)`, `columnLabel()`/`rowLabel()` for the edge's labels, from the board's size
+  and its `holeNames`: which lines are lettered, which edge each count starts from and the first
+  label there. `keptHoleNames()` is the one rule for what a file keeps (only what differs from the
+  usual names), used by the reader, the editor and the MCP server alike.
+- Everything that names a hole goes through it: the labels round the board (2D,
+  `layers/hole-labels.ts`, and 3D, `board-marks.ts`), the build guide's steps, the component list's
+  holes (`PartListRow.position`), the board's checks for people (`placeName()`), the selected pad.
+  Never name a hole anywhere else. The MCP server's agents count `[col, row]` from 0 as before.
+- In the editor `BoardState.holeNames` holds them, set by the Board section's Hole names
+  (`src/ui/dialogs/HoleNamesDialog.tsx`) through `setHoleNames()` (`src/features/hole-names.ts`,
+  one undoable `set` of `hole-names`); `openHoleName(at)` names a hole of the open board.
+
 ### Parts off the board
 
 Pots, jacks, switches and panel LEDs are often mounted on the case and wired to the board. A board
@@ -804,8 +825,8 @@ Every undoable mutation calls `HistoryState.record(change)` with an `IChange`
   (`lineThrough()` in `line-path.ts`));
 - `add`/`remove`/`move` of a part;
 - `move` of a wire, its points before and after (a wire moved with other selected things);
-- `set` of a strip cut, of the board setup, of the circuit requirements, of the description or of a
-  fixed-pin part's own pin names;
+- `set` of a strip cut, of the board setup, of the board's hole names, of the circuit
+  requirements, of the description or of a fixed-pin part's own pin names;
 - `batch` of several, replayed in order and taken back in reverse: placing a part that joins the
   requirements, and moving, deleting or pasting several things at once.
 
@@ -821,7 +842,8 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 14 (what to place for a required part, and a required net's
+- `project-file.ts` defines version 15 (the board's own hole names, `holeNames`: section 6;
+  version 14 added what to place for a required part, and a required net's
   name: Requirements above; version 13 added parts and wires off the board, in the space the board's
   `offBoardSpace` keeps round it: section 6; version 12 the board's own build order, `build`,
   version 11 a fixed-pin part's own pin names and version 10 an optional `description`), with its shared types
@@ -836,9 +858,9 @@ MCP server.
   board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
   a wire bends, else 3. So a board without them still opens in editors and MCP servers from before.
   The description doesn't raise it (nor do part identities, a part's own pin names, the build
-  order or version 14's parts to place and nets' names): older readers skip the field, and the board
-  is the same without it, its pins going by the part's own names and its build by the automatic
-  order. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
+  order, version 14's parts to place and nets' names or version 15's hole names): older readers skip
+  the field, and the board is the same without it, its pins going by the part's own names, its build
+  by the automatic order and its holes by the usual names. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
   and the Worker are released together for these (and for version 13, which older readers refuse).
 - `description.ts` owns the description: what the board is and how it works, in its maker's words,
   in a small part of Markdown. Its `descriptionHtml()` is the one place that text becomes HTML, for
@@ -1394,8 +1416,8 @@ src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's previ
 
 0. in the editor (`view.offBoardSpace`), the space round the board for parts off it: a mat, a
    point at each place and a caption (`layers/off-board.ts`)
-1. the bare board (its look: fill, a stripboard's strips and cuts), and the column numbers and
-   row letters printed round its edge (when `view.holeLabels`, `layers/hole-labels.ts`)
+1. the bare board (its look: fill, a stripboard's strips and cuts), and the columns' and rows'
+   labels printed round its edge (when `view.holeLabels`, `layers/hole-labels.ts`)
 2. `under-board` parts: chips lie flat, under the holes
 3. holes, except those under a chip's body; rings, notes
 4. solder paths (`drawSolderPaths` in `layers/wires.ts`: a trail of solder with a bead on each
@@ -1455,11 +1477,12 @@ schematic:
   The editor's view picker's Circuit view or <kbd>V</kbd> (`src/features/board-style.ts`,
   remembered as localStorage `board_style`), and downloads show it as shown
 - `partLabels`
-- `holeLabels`: column numbers (from 1) and row letters (from A) round the board's edge, in the
-  strip between the edge and the first holes, as printed on a real board. The editor and its
-  downloads show them (on the solder side too, columns running right to left), and the selection
-  bar names a pad the same way (`holeName()` in `grid.ts`, "G7"); the MCP server's pictures
-  leave them off, since agents count holes from 0
+- `holeLabels`: each column's and row's label round the board's edge, in the strip between the
+  edge and the first holes, as printed on a real board: numbers across and letters down, unless the
+  board's `holeNames` say otherwise (Hole names, section 6). The editor and its downloads show them
+  (on the solder side too, columns running right to left), and the selection bar names a pad the
+  same way (`holeName()` in `hole-names.ts`, "G7"); the MCP server's pictures leave them off, since
+  agents count holes from 0
 - `selected` and `hovered`: lists of `BoardItem`s, i.e. a part by `ref`, a wire by index, a hole by
   `[col, row]`. A selected wire's handles are drawn only when it's all that's selected
   (`soleSelected()`)

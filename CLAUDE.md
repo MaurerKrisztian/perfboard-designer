@@ -87,8 +87,8 @@ edits preserve them. MCP validation checks saved requirements only when enabled 
 are given: `expectNets` given for a kept project are saved as its requirements (every other pin
 required unused), replacing any before, and `[]` takes them out with them. A top-level `schematic` field from older editors is read and ignored. Release the
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
-parts' own pin names (version 11), build orders (version 12) and requirements' parts to place and
-nets' names (version 14): files holding them still open in older readers, which skip them,
+parts' own pin names (version 11), build orders (version 12), requirements' parts to place and
+nets' names (version 14) and boards' own hole names (version 15): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
 would lose them. Version 13 (parts off the board) is refused by older readers, the Worker too.
 
@@ -341,8 +341,8 @@ its whole style). Two painters: `CanvasPainter` (`src/features/board-canvas/canv
 browser only: Path2D, hole sprites cached per zoom, text snapped to device pixels) and
 `SvgPainter` (`painter/svg-painter.ts`, a string, runs anywhere; lets only plain colour syntax
 through, since colours come from files anyone can write). `BoardView` (`board-view.ts`) is what to
-mark beyond the file — part labels, `holeLabels` (column numbers and row letters printed round the
-edge, `layers/hole-labels.ts`; on in the editor and its downloads, off in MCP pictures), `selected`/`hovered` item lists (a part by ref, a wire by index, a
+mark beyond the file — part labels, `holeLabels` (each column's and row's label printed round the
+edge by the board's hole names, `layers/hole-labels.ts`; on in the editor and its downloads, off in MCP pictures), `selected`/`hovered` item lists (a part by ref, a wire by index, a
 hole by position; a wire's handles only when it's the one thing selected), a placement's `startHole`, a net `highlight`, a build
 guide step's `build` (what it still has to do outlined and its holes ringed, `layers/build-marks.ts`, those joints
 left bare and ringed from below, the thing pointed at, `focus`, standing out with the rest faded, and chips not plugged
@@ -418,6 +418,20 @@ the bare board, strips and cuts, a `hole` stamp per plain hole); `boardLookFor(t
 sizes live in `src/project-file/stripboard-geometry.ts`, shared with the 3D viewer so both draw
 cuts the same way. A new board type
 means a new look there plus a `BoardType` in the project file.
+
+**Hole names** (`src/project-file/hole-names.ts`): a hole's name as printed round a real board's
+edge, rows lettered from A at the top and columns numbered from 1 at the left ("A1" top left),
+unless the board names its holes its own way (the board entry's `holeNames`, version 15: which
+lines are lettered, which edge each count starts from and the first label there), for a board
+lettered along the top or cut from a bigger one. `holeName(board, at)`, `columnLabel()` and
+`rowLabel()` are the one place a hole gets its name, for everything that names one (the board's
+edge in 2D and 3D, the build guide, the component list's `PartListRow.position`, the board checks'
+`placeName()`, the selected pad): never name a hole anywhere else. `keptHoleNames()` is the one rule
+for what a file keeps (only what differs from the usual names). In the editor `BoardState.holeNames`
+holds them, set by the Board section's Hole names (`HoleNamesDialog.tsx`) through `setHoleNames()`
+(`src/features/hole-names.ts`, one undoable `set` of `hole-names`; `openHoleName(at)` names a hole
+of the open board). Names for people only: files and the MCP server's agents count `[col, row]`
+from 0 as before, and `set_board` keeps them.
 
 **Parts off the board** (`src/project-file/off-board.ts`): pots, jacks and switches on the case,
 wired to the board. A board may keep space round it for them (the board entry's `offBoardSpace`,
@@ -530,12 +544,12 @@ it continues: `wire-merge.ts`; a solder path joins every hole it covers already,
 selection's Connect to Wire, `connect-wire.ts`, splits the jumpers passing over a hole holding a pin
 or a jumper's end the same way, for a part placed after the wire), `add`/`remove`/`move`
 of a part, `move` of a wire (its points; moved with a selection), `set` of a strip cut, of the
-board setup, of the description or of a part's own pin names, or a `batch` of several as one step. `undo`/`redo` replay these and call `redrawCanvas()`. History is cleared whenever the
+board setup, of its hole names, of the description or of a part's own pin names, or a `batch` of several as one step. `undo`/`redo` replay these and call `redrawCanvas()`. History is cleared whenever the
 board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), which older readers skip, so it never raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with

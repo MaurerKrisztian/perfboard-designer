@@ -113,7 +113,10 @@ function createAndOpen(name: string, project: ProjectFile): boolean {
 export function newProject(name: string, setup?: NewBoard): boolean {
   const current = getSaveJson();
   if (setup) rememberNewBoard(setup);
-  const board = setup ? savedBoardFor(setup) : current.board.type === "stripboard" ? {...current.board, cuts: []} : current.board;
+  // The open board's type and size, but not its own hole names: they're that board's printing.
+  const open = current.board.type === "stripboard" ? {...current.board, cuts: []} : {...current.board};
+  delete open.holeNames;
+  const board = setup ? savedBoardFor(setup) : open;
   return createAndOpen(name, {
     ...current, requirements: undefined, description: undefined, build: undefined, board, pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [],
   });

@@ -634,11 +634,13 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
   });
 
   const spaceEntry = space ? {offBoardSpace: space} : {};
+  // The board's own hole names, for people, go with it.
+  const names = board.holeNames ? {holeNames: board.holeNames} : {};
   if (type === "stripboard") {
     const cuts = board.type === "stripboard" ? board.cuts.filter(([c, r]) => c < cols && r < rows) : [];
-    project.board = {type, cols, rows, ...spaceEntry, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
+    project.board = {type, cols, rows, ...spaceEntry, ...names, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
   } else {
-    project.board = {type, cols, rows, ...spaceEntry};
+    project.board = {type, cols, rows, ...spaceEntry, ...names};
   }
   const dropped = board.type === "stripboard" && type === "perfboard" && board.cuts.length;
   const now = project.board;

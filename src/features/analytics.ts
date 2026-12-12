@@ -64,6 +64,8 @@ export type UsageEvent =
   // The Board section's Off-board parts turned on (space kept round the board for parts off it) or
   // off again.
   | {name: "off_board_space"; off_board: "on" | "off"}
+  // The board's hole names changed to match its own printing (the Board section's Hole names).
+  | {name: "set_hole_names"}
   // A part placed from the catalog: its definition's id ("resistor", "ne555"…), "custom" for a
   // custom module or package part, "custom_ic" for a custom chip or dev board.
   | {name: "place_part"; part_id: string}

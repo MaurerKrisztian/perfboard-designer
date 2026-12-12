@@ -1,4 +1,5 @@
-import {GridPos, holeName} from "./grid";
+import {GridPos} from "./grid";
+import {holeName} from "./hole-names";
 import {offBoardRefs} from "./off-board";
 import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
@@ -34,11 +35,9 @@ export interface PartListRow {
   at: GridPos;
   // Off the board, on the case (off-board.ts): `at` is no hole of the board then.
   offBoard?: boolean;
-}
-
-// Where a part is, for people: pin 1's hole as printed on the board ("B2"), or "Off the board".
-export function partPosition(row: Pick<PartListRow, "at" | "offBoard">): string {
-  return row.offBoard ? "Off the board" : holeName(row.at);
+  // Where it is, for people: pin 1's hole by the board's own names ("B2", hole-names.ts), or "Off
+  // the board".
+  position: string;
 }
 
 // Parts that are the same thing with the same value, for buying them.
@@ -90,7 +89,9 @@ export function partList(project: ProjectFile): PartListRow[] {
   const place = (ref: string) => {
     const pins = pinsByRef.get(ref) ?? [];
     const first = pins.find(pin => pin.pin === 1) ?? pins[0];
-    return {pins: pins.length, at: first?.at ?? [0, 0] as GridPos, ...(offBoard.has(ref) ? {offBoard: true} : {})};
+    const at = first?.at ?? [0, 0] as GridPos;
+    const off = offBoard.has(ref);
+    return {pins: pins.length, at, ...(off ? {offBoard: true} : {}), position: off ? "Off the board" : holeName(project.board, at)};
   };
   const rows: PartListRow[] = [];
 
@@ -164,7 +165,7 @@ function csv(lines: (string | number)[][]): string {
 export function partListCsv(rows: PartListRow[]): string {
   return csv([
     ["Ref", "Part", "Value", "Type", "Pins", "Position"],
-    ...rows.map(row => [row.ref, row.part, row.value ?? "", row.type.join(TYPE_SEPARATOR), row.pins, partPosition(row)]),
+    ...rows.map(row => [row.ref, row.part, row.value ?? "", row.type.join(TYPE_SEPARATOR), row.pins, row.position]),
   ]);
 }
 

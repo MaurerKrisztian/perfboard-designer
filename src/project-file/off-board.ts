@@ -1,4 +1,5 @@
-import {GridPos, holeName} from "./grid";
+import {GridPos} from "./grid";
+import {holeName, NamedBoard} from "./hole-names";
 import type {ProjectFile, SavedBoard} from "./project-file";
 import {partPins} from "./pin-positions";
 import {wirePoints} from "./wire-path";
@@ -72,8 +73,8 @@ export function hasOffBoardItems(
 }
 
 // Where something is, for people: a hole's name ("C12"), or "off the board".
-export function placeName(board: BoardSize, at: GridPos): string {
-  return isOnBoard(board, at) ? holeName(at) : "off the board";
+export function placeName(board: NamedBoard, at: GridPos): string {
+  return isOnBoard(board, at) ? holeName(board, at) : "off the board";
 }
 
 // Where everything goes when the board's size or the space round it changes (the editor's Resize and

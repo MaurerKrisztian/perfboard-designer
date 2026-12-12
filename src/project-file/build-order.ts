@@ -1,4 +1,5 @@
-import {GridPos, holeName} from "./grid";
+import {GridPos} from "./grid";
+import {holeName, NamedBoard} from "./hole-names";
 import {ProjectFile, SavedBuildItem, SavedBuildPlan, SavedBuildStep, SavedWire} from "./project-file";
 import {partPins, PartPins, PlacedPin} from "./pin-positions";
 import {boardPins, computeNets, Netlist, NetPin, pinName} from "./nets";
@@ -568,20 +569,22 @@ export interface BuildItemText {
 
 // The lead or pin a part is oriented by, as a part's art shows it. A part off the board is wired to
 // it, so where it goes on the case is all there is to say.
-function orientation(row: PartListRow | undefined, pins: PlacedPin[], definitionId: string | undefined, offBoard = false): string | undefined {
+function orientation(
+  board: NamedBoard, row: PartListRow | undefined, pins: PlacedPin[], definitionId: string | undefined, offBoard = false,
+): string | undefined {
   if (!pins.length) return undefined;
   if (offBoard) return "off the board, on the case";
   const def = definitionId ? getComponentDefinition(definitionId) : undefined;
   if (def?.leadLabels) {
     const cathode = pins.find(pin => pin.label === "K");
-    if (cathode) return `${def.led ? "flat side" : "band"} (K) at ${holeName(cathode.at)}`;
+    if (cathode) return `${def.led ? "flat side" : "band"} (K) at ${holeName(board, cathode.at)}`;
     const negative = pins.find(pin => pin.label === "-" || pin.label === "−");
-    if (negative) return `stripe (−) at ${holeName(negative.at)}`;
+    if (negative) return `stripe (−) at ${holeName(board, negative.at)}`;
   }
-  if (pins.length === 2) return `${holeName(pins[0].at)} to ${holeName(pins[1].at)}`;
+  if (pins.length === 2) return `${holeName(board, pins[0].at)} to ${holeName(board, pins[1].at)}`;
   const first = pins.find(pin => pin.pin === 1) ?? pins[0];
   // A DIP chip's notch is at pin 1's end; a dev board, placed as a chip, has none.
-  return row?.kind === "ic" && !isModuleRow(row) ? `pin 1 at ${holeName(first.at)}, by the notch` : `pin 1 at ${holeName(first.at)}`;
+  return row?.kind === "ic" && !isModuleRow(row) ? `pin 1 at ${holeName(board, first.at)}, by the notch` : `pin 1 at ${holeName(board, first.at)}`;
 }
 
 // What the board is tested without: the chips, which go into their sockets after the test, and the
@@ -603,7 +606,7 @@ export function describeBuildItem(
   if (item.kind === "test") {
     return {name: "Test the board", what: `Look over every joint, then power it up for the first time ${testedWithout(project, rows)}`};
   }
-  if (item.kind === "cut") return {name: `Cut at ${holeName(item.at)}`, what: "Strip cut"};
+  if (item.kind === "cut") return {name: `Cut at ${holeName(project.board, item.at)}`, what: "Strip cut"};
   if (item.kind === "wire") {
     const wire = project.wires[item.index];
     const what = isBottomWire(wire) ? "Wire link on the copper side"
@@ -623,9 +626,9 @@ export function describeBuildItem(
     const fittings = lead ? wireFittings(project)[item.index] ?? {} : {};
     const pinAt = (at: GridPos) => netlist?.netAt(at)?.pins.find(p => sameHole(p.at, at));
     const endName = (at: GridPos, fitted: boolean) => {
-      if (isOnBoard(project.board, at) && !fitted) return holeName(at);
+      if (isOnBoard(project.board, at) && !fitted) return holeName(project.board, at);
       const pin = pinAt(at);
-      return pin ? pinName(pin) : isOnBoard(project.board, at) ? holeName(at) : "off the board";
+      return pin ? pinName(pin) : isOnBoard(project.board, at) ? holeName(project.board, at) : "off the board";
     };
     // How its ends are fastened, where it isn't soldered: "screwed into J1's terminal 2".
     const fastened = [fittings.from, fittings.to].flatMap(fitting => fitting ? [fittingText(fitting)] : []);
@@ -641,12 +644,12 @@ export function describeBuildItem(
   const entry = partEntry(project, item.ref);
   const definitionId = entry && "definitionId" in entry ? entry.definitionId : undefined;
   if (item.kind === "chip" && item.into) {
-    const where = orientation(row, pins, definitionId);
+    const where = orientation(project.board, row, pins, definitionId);
     return {name: item.ref, what: `${what}, into ${andList(item.into)}`, ...(where ? {where} : {})};
   }
   if (item.kind === "chip") return {name: item.ref, what: `${row?.part ?? "Chip"}, into its socket`, where: "its notch to the socket's notch"};
   const socket = item.stage === "sockets" && row?.kind === "ic";
-  const where = orientation(row, pins, definitionId, item.stage === "offboard");
+  const where = orientation(project.board, row, pins, definitionId, item.stage === "offboard");
   return {name: item.ref, what: socket ? `Socket for ${row?.part ?? "the chip"} (${pins.length} pins)` : what, ...(where ? {where} : {})};
 }
 
@@ -706,7 +709,7 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
         const pin = pinAt.get(holeKey(at));
         const there = pin && partStep.get(pin.ref);
         if (!pin || there === undefined) continue;
-        const hole = holeName(at);
+        const hole = holeName(project.board, at);
         if (!topLink) {
           if (there > here) add(item.key, `solder it after ${pin.ref} (step ${there + 1}): ${pinName(pin)} goes in ${hole}`);
           continue;

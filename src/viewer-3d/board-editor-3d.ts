@@ -125,12 +125,12 @@ export class BoardEditor3d {
    *  by them. */
   show(project: ProjectFile, marks: BoardMarks, labels: BoardLabel[] = [], pins: PinLabel[] = []) {
     const changed = this.model.update(project);
+    this.marks.setHoleLabels(project.board);
     const sizeKey = `${project.board.cols}x${project.board.rows}`;
     if (sizeKey !== this.sizeKey) {
       const first = !this.sizeKey;
       this.sizeKey = sizeKey;
       this.marks.forgetGlows();
-      this.marks.setBoardSize(project.board.cols, project.board.rows);
       this.rig.setBoard(this.model.frame.width, this.model.frame.depth);
       this.stage.fitToBoard(this.boardRadius());
       // A new board is shown whole; the first, once the view knows its size.

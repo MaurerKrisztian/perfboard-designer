@@ -6,7 +6,7 @@ import type {PlacedAdvancedComponent} from "../features/advanced-components/plac
 import type {PinNames} from "../parts/pin-names";
 import type {BoardSetup} from "../state/BoardState";
 import type {CircuitRequirements} from "../project-file/requirements";
-import type {SavedBuildPlan} from "../project-file/project-file";
+import type {SavedBuildPlan, SavedHoleNames} from "../project-file/project-file";
 
 // A drag records the part's anchor dots before and after (see PlacedPart.getAnchorDots), so one
 // from/to shape covers every kind of part.
@@ -33,4 +33,6 @@ export type IChange =
   | { type: "set"; kind: "pin-names"; part: PlacedAdvancedComponent; from?: PinNames; to?: PinNames }
   // `cut` is the hole's state after the change.
   | { type: "set"; kind: "cut"; dot: IDot; cut: boolean }
-  | { type: "set"; kind: "board"; from: BoardSetup; to: BoardSetup };
+  | { type: "set"; kind: "board"; from: BoardSetup; to: BoardSetup }
+  // How the board's own printing names its holes (hole-names.ts); absent: the usual names.
+  | { type: "set"; kind: "hole-names"; from?: SavedHoleNames; to?: SavedHoleNames };

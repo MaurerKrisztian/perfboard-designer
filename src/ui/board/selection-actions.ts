@@ -1,6 +1,7 @@
 import {SelectionState} from "../../state/SelectionState";
 import {isLed} from "../../parts/component-definitions";
-import {holeName, toGridPos} from "../../project-file/grid";
+import {toGridPos} from "../../project-file/grid";
+import {openHoleName} from "../../features/hole-names";
 import {IDot} from "../../interfaces/dot.interface";
 import {redrawCanvas} from "../../features/draw-canvas";
 import {rotateSelectedPart} from "../../features/rotate-part";
@@ -98,7 +99,7 @@ export function selectionLabel(): string {
     return [parts.length ? counted(parts.length, "part") : "", lines.length ? counted(lines.length, "wire") : ""].filter(Boolean).join(", ");
   }
   if (selection.kind === "line") return selection.line.kind === "solder" ? "Solder path" : "Wire";
-  if (selection.kind === "dot") return selection.dot.offBoard ? "Off the board" : `Pad ${holeName(toGridPos(selection.dot))}`;
+  if (selection.kind === "dot") return selection.dot.offBoard ? "Off the board" : `Pad ${openHoleName(toGridPos(selection.dot))}`;
   const {part} = selection;
   const name = part.kind === "ic" ? part.name : part.getDefinition()?.name;
   return name ? `${part.ref} ${name}` : part.ref;

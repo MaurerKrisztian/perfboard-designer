@@ -10,15 +10,21 @@ import {SegmentedControl} from "../components/SegmentedControl";
 import {BOARD_TYPES, STRIP_DIRECTIONS} from "../components/BoardSetupFields";
 import {useEditor} from "../hooks/use-editor";
 import {SidebarSection} from "./SidebarSection";
+import {openHoleName} from "../../features/hole-names";
+import {openDialog} from "../dialogs/dialog-store";
+import {Icon} from "../components/Icon";
 
 // The Board section: perfboard or stripboard (and a stripboard's strip direction), the board's
-// size in holes, typed or picked from the common board sizes, and Off-board parts: room round the
-// board for parts that aren't on it (src/project-file/off-board.ts), and how much, beside it. Kept
-// to a few short rows, so the parts list above has the panel's height.
+// size in holes, typed or picked from the common board sizes, Off-board parts: room round the
+// board for parts that aren't on it (src/project-file/off-board.ts), and how much, beside it, and
+// Hole names: the top-left hole's name, which opens HoleNamesDialog to name the holes as the
+// board in hand prints them. Kept to a few short rows, so the parts list above has the panel's
+// height.
 
 export function BoardSection() {
   const setup = useEditor(() => BoardState.setup);
   const space = useEditor(() => BoardState.offBoardSpace);
+  const topLeft = useEditor(() => openHoleName([0, 0]));
   const cols = useEditor(() => boardSize().cols);
   const rows = useEditor(() => boardSize().rows);
   const [width, setWidth] = useState(String(cols));
@@ -80,6 +86,13 @@ export function BoardSection() {
             <span>holes</span>
           </label>
         )}
+      </div>
+      <div className="board-holes">
+        <span>Hole names</span>
+        <button id="holeNamesBtn" type="button" className="preset-btn" title="Name the holes as your board prints them"
+          onClick={() => openDialog({kind: "hole-names"})}>
+          <Icon name="pencil"/>{topLeft} at top left
+        </button>
       </div>
     </SidebarSection>
   );

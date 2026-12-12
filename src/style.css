@@ -946,6 +946,30 @@ button.preset-btn:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* Hole names: the top-left hole's name, a button opening the dialog that names them. */
+.board-holes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--silk-dim);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.board-holes button.preset-btn {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+}
+
+.board-holes button.preset-btn svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
 /* The board's stage: the toolbar along its top, the board on the bench, and the status's hints and
    the readout along its foot. */
 .canvas-viewport {

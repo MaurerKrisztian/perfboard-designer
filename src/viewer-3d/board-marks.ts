@@ -3,7 +3,8 @@ import {
   MeshBasicMaterial, Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, SphereGeometry, Texture, Vector3,
 } from "three";
 import type {BoardItem, BoardPart} from "../board-render";
-import {GridPos, gridToPx, rowLetters} from "../project-file/grid";
+import {GridPos, gridToPx} from "../project-file/grid";
+import {columnLabel, NamedBoard, rowLabel} from "../project-file/hole-names";
 import {BOARD_BOTTOM_Y, BoardFrame, LABEL_FONT, paintedTexture, PITCH, SceneKit, tubeGeometry} from "./scene-kit";
 import {solderPathHoles} from "../project-file/wire-path";
 import {BoardModel, buildPart, partLook} from "./board-model";
@@ -483,11 +484,13 @@ export class BoardMarksLayer {
     }
   }
 
-  // The holes' names round the board's edge, as the flat board prints them: columns numbered from 1
-  // along the top and bottom, rows lettered from A down the sides. Lying on the bench, readable from
-  // above; built again when the board's size changes.
-  setBoardSize(cols: number, rows: number) {
-    const key = `${cols}x${rows}`;
+  // The holes' names round the board's edge, as the flat board prints them (hole-names.ts): each
+  // column's label along the top and bottom, each row's down the sides. Lying on the bench, readable
+  // from above; built again when the board's size or its names change. No board: none.
+  setHoleLabels(board?: NamedBoard) {
+    const cols = board?.cols ?? 0;
+    const rows = board?.rows ?? 0;
+    const key = board ? `${cols}x${rows} ${JSON.stringify(board.holeNames ?? {})}` : "";
     if (key === this.holeLabelsKey) return;
     this.holeLabelsKey = key;
     if (this.holeLabels) {
@@ -502,7 +505,7 @@ export class BoardMarksLayer {
       });
       this.holeLabels = undefined;
     }
-    if (!cols || !rows) return;
+    if (!board || !cols || !rows) return;
     const {frame} = this;
     const group = new Group();
     const DEPTH = 2.4, GAP = 0.5, TEXT = 1.35;
@@ -529,9 +532,9 @@ export class BoardMarksLayer {
     };
     const columns = Array.from({length: cols}, (_, i) => i);
     const rowsList = Array.from({length: rows}, (_, i) => i);
-    const columnNames = columns.map(i => String(i + 1));
+    const columnNames = columns.map(i => columnLabel(board, i));
     const columnAt = columns.map(i => frame.x(gridToPx(i)));
-    const rowNames = rowsList.map(rowLetters);
+    const rowNames = rowsList.map(i => rowLabel(board, i));
     const rowAt = rowsList.map(i => frame.z(gridToPx(i)));
     for (const side of [-1, 1]) {
       const along = strip(columnNames, columnAt, frame.width, true);
@@ -557,7 +560,7 @@ export class BoardMarksLayer {
   }
 
   dispose() {
-    this.setBoardSize(0, 0);
+    this.setHoleLabels();
     this.forgetGlows();
     this.clearGhosts();
     this.updateRoute(undefined);

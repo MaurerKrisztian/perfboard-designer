@@ -5,6 +5,7 @@ import {IChange} from "../../interfaces/change.interface";
 import {ILine} from "../../interfaces/line.interface";
 import {addToBoard, takeOffBoard} from "../placed-parts";
 import {setBoardSetup} from "../board-type";
+import {BoardState} from "../../state/BoardState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {buildChanged} from "../build-guide";
@@ -52,6 +53,10 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
   }
   if (change.kind === "board") {
     setBoardSetup(direction === "apply" ? change.to : change.from);
+    return;
+  }
+  if (change.kind === "hole-names") {
+    BoardState.holeNames = direction === "apply" ? change.to : change.from;
     return;
   }
 
