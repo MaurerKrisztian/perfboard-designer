@@ -21,7 +21,7 @@ import {buildDotIndex, dotPositionKey} from "./dot-lookup";
 import {redrawCanvas} from "./draw-canvas";
 import {notifyEditorChanged} from "./editor-events";
 import {lineFromWire} from "./project/board-entries";
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot} from "./project/save-project";
 import {undo} from "./project/undo-redo";
 import AutorouteWorker from "./autoroute-worker?worker";
 
@@ -151,7 +151,7 @@ export async function routeRequiredNets(netIds?: string[], fromScratch = false) 
   }
   // From scratch is for every net: one net is routed around what's there.
   const scratch = fromScratch && !netIds;
-  const project = getSaveJson();
+  const project = boardSnapshot();
   const before = boardKey(project);
   const openProject = ProjectState.current;
   const settings = AutorouteState.settings;
@@ -195,7 +195,7 @@ export async function routeRequiredNets(netIds?: string[], fromScratch = false) 
   const outcome: AutorouteOutcome = {
     ...(netIds ? {nets: netIds} : {}), ...(scratch ? {fromScratch: true} : {}), stats: result.stats, reports: result.nets,
   };
-  if (boardKey(getSaveJson()) !== before) {
+  if (boardKey(boardSnapshot()) !== before) {
     AutorouteState.last = {...outcome, stale: true};
     notifyEditorChanged();
     return;
@@ -207,7 +207,7 @@ export async function routeRequiredNets(netIds?: string[], fromScratch = false) 
     name: "autoroute",
     route_scope: netIds ? "net" : scratch ? "scratch" : "all",
     route_result: made >= asked ? "done" : made > 0 ? "partial" : "none",
-    route_wires: BoardState.isStripboard ? "strips" : settings.wires,
+    route_wires: BoardState.isStripboard || BoardState.isBreadboard ? "strips" : settings.wires,
   });
   redrawCanvas();
 }

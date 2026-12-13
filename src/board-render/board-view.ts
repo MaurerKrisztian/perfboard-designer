@@ -19,6 +19,8 @@ export type BoardItem =
 export type BoardStyle = "realistic" | "circuit";
 
 export interface BoardView {
+  // Screen zoom for the density of printed coordinates. Exports keep all marks.
+  zoom?: number;
   // "realistic" unless it says "circuit". Everything below applies to both, but the solder side has
   // a look of its own.
   style?: BoardStyle;

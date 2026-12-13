@@ -262,6 +262,8 @@ export class Router {
   endCost(h: number, face: number, net: number, ignoreOwn = false): number {
     const m = this.model;
     if (!this.elecFixed(h, net) || m.pass[TOP][h] || m.pass[BOTTOM][h]) return Infinity;
+    // A breadboard's hole takes one lead or one wire end: a jumper goes in an empty one.
+    if (m.oneEach && (m.pin[h] || m.ends[h] || this.uses[h].some(use => use.kind & END))) return Infinity;
     let cost = m.ends[h] * 0.5;
     if (face === TOP) cost += this.underCost(m.covered[h], net);
     if (this.stripboard && m.pin[h]) cost += 1.5;
@@ -274,6 +276,9 @@ export class Router {
   passCost(h: number, face: number, line: number, net: number): number {
     const m = this.model;
     if (m.pin[h] || m.ends[h] || (face === BOTTOM && m.solder[h])) return Infinity;
+    // On a breadboard a jumper over a hole of its own net would be taken to end there, beside
+    // whatever's in it: it goes round, or ends in it.
+    if (m.oneEach && m.owner[h] === net) return Infinity;
     let cost = face === TOP ? this.underCost(m.covered[h], net) : 0;
     const there = m.pass[face][h];
     if (there) {
@@ -441,12 +446,14 @@ export class Router {
     };
     const layers = m.layers;
     for (const [holes, split] of [[tree, false], [passes, true]] as const) {
+      // On a breadboard a branch off a wire in mid-air would put two wire ends in one hole.
+      if (split && m.oneEach) continue;
       for (const h of holes) {
         if (this.targetMarks[h] === mark) continue;
         const extra = split ? this.costs.joint : 0;
         for (const layer of layers) {
           if (layer === COPPER) {
-            if (!m.cut[h]) push(stateOf(h, COPPER, NONE), split ? extra + this.endCost(h, TOP, net, true) : 0, -1);
+            if (!m.cut[h] && m.copper[h]) push(stateOf(h, COPPER, NONE), split ? extra + this.endCost(h, TOP, net, true) : 0, -1);
           } else if (layer === SOLDER) {
             push(stateOf(h, layer, NONE), extra + this.costs.solderStart + this.solderCost(h, net, split), -1);
           } else {
@@ -476,6 +483,8 @@ export class Router {
         if (turn > 2) continue;
         const next = m.nbr[h * 8 + d];
         if (next < 0 || (this.marks[next] === mark && this.targetMarks[next] !== mark)) continue;
+        // Along the copper only where there is some, from hole to hole of one strip.
+        if (layer === COPPER && (!m.copper[next] || (m.stripNbr[h * 2] !== next && m.stripNbr[h * 2 + 1] !== next))) continue;
         let cost = (d & 1 ? this.costs.diagonal : 1) * this.factor[layer] + this.bendCost(layer, turn);
         if (isJumper(layer) && dir !== NONE) cost += this.passCost(h, layer, turn ? BEND : lineClass(d), net);
         if (cost === Infinity) continue;

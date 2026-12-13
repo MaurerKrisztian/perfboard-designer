@@ -1,6 +1,6 @@
 import {useEffect} from "react";
 import {Canvas} from "../../state/Canvas";
-import {showWholeBoard} from "../../features/zoom";
+import {fitToScreen} from "../../features/zoom";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {BoardToolbar} from "./BoardToolbar";
@@ -46,14 +46,22 @@ export function BoardWorkspace({hidden = false, focused = false}: {hidden?: bool
   );
 }
 
-// A phone shows the whole board whenever one of a different size is opened (at startup too),
-// rather than the desktop's 100%, which is wider than the screen, and when it comes back from the
-// schematic (fitted while hidden, it had no room).
+// Fit on entry and keep a fitted view current when the screen rotates or the
+// start card changes the space available. A manual zoom stays where it was.
 function useFitWholeBoardOnPhone(phone: boolean, hidden: boolean) {
   const size = useEditor(() => `${Canvas.gridWidth}x${Canvas.gridHeight}`);
   useEffect(() => {
-    if (!phone || hidden) return;
-    const frame = requestAnimationFrame(showWholeBoard);
-    return () => cancelAnimationFrame(frame);
+    if (!phone || hidden || !Canvas.isAttached) return;
+    let frame = requestAnimationFrame(() => fitToScreen(true));
+    const observer = new ResizeObserver(() => {
+      if (!ViewState.fitMode) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fitToScreen(true));
+    });
+    observer.observe(Canvas.viewport);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [phone, size, hidden]);
 }

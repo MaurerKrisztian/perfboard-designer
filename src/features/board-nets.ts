@@ -1,5 +1,5 @@
 import {onRedraw, redrawCanvas} from "./draw-canvas";
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot} from "./project/save-project";
 import {onProjectChange} from "./project/current-project";
 import {computeNets, Net, Netlist, NetPin} from "../project-file/nets";
 import {PolarityWarning} from "../project-file/polarity";
@@ -165,7 +165,7 @@ function followHighlight() {
 
 function refresh() {
   pendingRefresh = undefined;
-  const snapshot = getSaveJson();
+  const snapshot = boardSnapshot();
   const json = JSON.stringify(snapshot);
   const newGrid = netDots !== DotState.dots;
   if (json === lastJson && !newGrid) return;

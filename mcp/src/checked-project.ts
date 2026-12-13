@@ -1,4 +1,5 @@
-import {computeNets, layoutProjectWires} from "./editor";
+import {computeNets, type LayoutKind, layoutProjectWires} from "./editor";
+import {layoutView} from "./layout-source";
 import {HeldProject} from "./project-handles";
 import {boardSummary, partCount} from "./project-summary";
 import {netsReport} from "./nets-report";
@@ -8,8 +9,10 @@ import {plural} from "./text";
 // What new_project, edit_project and autoroute tell the agent after a change: whether the board is
 // valid now and what's wrong, and when it's valid, its nets, so it needn't call get_nets to check
 // them.
-export function checkedProject(held: HeldProject) {
-  const {project, expectNets} = held;
+export function checkedProject(held: HeldProject, layout: LayoutKind = "board") {
+  const {expectNets} = held;
+  // The build changed: the board, or the breadboard.
+  const project = layoutView(held.project, layout);
   const {ok, problems, notes} = validateProject(project, expectNets);
   const checkedAgainst = [
     expectNets ? `expectNets (${plural(expectNets.length, "net")})` : undefined,
@@ -19,6 +22,7 @@ export function checkedProject(held: HeldProject) {
   return {
     projectId: held.id,
     revision: held.revision,
+    ...(layout === "breadboard" ? {layout} : {}),
     board: boardSummary(project.board),
     parts: partCount(project),
     wires: project.wires.length,

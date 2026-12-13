@@ -1,25 +1,17 @@
-import {FormEvent, useEffect, useRef, useState} from "react";
-import {Workspace, WorkspaceState} from "../../state/WorkspaceState";
-import {showWorkspace} from "../../features/schematic/workspace";
-import {startSchematic} from "../../features/schematic/schematic-document";
-import {SegmentedControl} from "../components/SegmentedControl";
+import {useEffect, useState} from "react";
+import {NewProjectDialog} from "./NewProjectDialog";
 import {ProjectState} from "../../state/ProjectState";
-import {listStoredProjects, unusedProjectName} from "../../features/project/project-store";
-import {DEFAULT_PROJECT_NAME, newProject, saveNow} from "../../features/project/current-project";
-import {reportUsage} from "../../features/analytics";
+import {listStoredProjects} from "../../features/project/project-store";
+import {saveNow} from "../../features/project/current-project";
 import {useEditor} from "../hooks/use-editor";
 import {Modal} from "../components/Modal";
 import {importProjectFromFile} from "../header/AppHeader";
 import {openDialog} from "./dialog-store";
 import {ProjectCard} from "./ProjectCard";
-import {emptyProjectOn, lastNewBoard, NewBoard} from "../../features/project/new-board";
-import {drawProjectThumbnail} from "../../features/project/project-thumbnail";
-import {BoardSetupFields, describeBoard} from "../components/BoardSetupFields";
 import {AccountState} from "../../state/AccountState";
 
 // The Projects dialog: a card per project kept in this browser, with a picture of its board, to
-// open, rename, copy, download or delete; and a first card that starts a new one, on the board
-// picked for it. Naming, setting up, renaming and confirming a delete happen in the card itself.
+// open, rename, copy, download or delete. Setup opens on its own, preserving the search.
 
 // The search box appears once there are this many projects to look through.
 const SEARCH_FROM = 7;
@@ -71,6 +63,10 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
     else onClose();
   };
 
+  if (mode.kind === "new") {
+    return <NewProjectDialog onCancel={startNew ? onClose : () => setMode({kind: "list"})} onCreated={onClose}/>;
+  }
+
   return (
     <Modal title={<>Projects <span className="projects-count">{projects.length || ""}</span></>} titleClassName="projects-title"
       className="projects-card" onClose={onClose} onEscape={onEscape}>
@@ -80,14 +76,11 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
             value={query} onChange={e => setQuery(e.target.value)}/>
         )}
         <ul className="projects-grid">
-          <NewProjectCard creating={mode.kind === "new"} onStart={() => setMode({kind: "new"})} onCancel={() => setMode({kind: "list"})}
-            onCreate={(name, board, start) => {
-              if (!newProject(name || unusedProjectName(DEFAULT_PROJECT_NAME), board)) return;
-              showWorkspace(start);
-              if (start === "schematic") void startSchematic();
-              reportUsage({name: "new_project", board_type: board.type});
-              onClose();
-            }}/>
+          <li className="project-card project-new">
+            <button className="project-new-btn" onClick={() => setMode({kind: "new"})}>
+              <span className="project-new-icon">＋</span><span>New project</span>
+            </button>
+          </li>
           {shown.map(project => (
             <ProjectCard key={project.id} project={project} isOpen={project.id === openId} mode={mode} setMode={setMode}
               menuOpen={menuFor === project.id} onToggleMenu={() => setMenuFor(id => id === project.id ? undefined : project.id)}
@@ -105,77 +98,4 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
       </div>
     </Modal>
   );
-}
-
-interface NewProjectCardProps {
-  creating: boolean;
-  onStart: () => void;
-  onCancel: () => void;
-  onCreate: (name: string, board: NewBoard, start: Workspace) => void;
-}
-
-// The first card: starts a new project, then, across the dialog's width, asks for its name and the
-// board it's on, starting from the board picked last time, with a picture of that board.
-function NewProjectCard({creating, onStart, onCancel, onCreate}: NewProjectCardProps) {
-  const [name, setName] = useState(() => unusedProjectName(DEFAULT_PROJECT_NAME));
-  const [start, setStart] = useState<Workspace>(WorkspaceState.focus);
-  const [board, setBoard] = useState(lastNewBoard);
-  // Enter in a size box commits it and submits the form in one go: submit what was just committed.
-  const latest = useRef(board);
-  const changeBoard = (next: NewBoard) => {
-    latest.current = next;
-    setBoard(next);
-  };
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (creating) input.current?.select();
-  }, [creating]);
-
-  if (!creating) {
-    return (
-      <li className="project-card project-new">
-        <button className="project-new-btn" onClick={onStart}>
-          <span className="project-new-icon">＋</span><span>New project</span>
-        </button>
-      </li>
-    );
-  }
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onCreate(name.trim(), latest.current, start);
-  };
-  return (
-    <li className="project-card project-new is-creating">
-      <form className="project-new-form" onSubmit={submit}>
-        <div className="project-new-fields">
-          <label className="project-new-label" htmlFor="newProjectName">Name</label>
-          <input ref={input} id="newProjectName" type="text" className="project-new-input" value={name} onChange={e => setName(e.target.value)}/>
-          <span className="project-new-label">Start in</span>
-          <SegmentedControl<Workspace> id="newProjectWorkspace" value={start} onChange={setStart}
-            options={[{value: "board", label: "Board"}, {value: "schematic", label: "Schematic"}]}/>
-          {start === "board" && <BoardSetupFields board={board} onChange={changeBoard} idPrefix="newProject"/>}
-        </div>
-        <figure className="project-new-preview">
-          {start === "board" ? <>
-            <BoardPreview board={board}/>
-            <figcaption>{describeBoard(board)}</figcaption>
-          </> : <figcaption>Draw the circuit first. Switch to Board when you’re ready to choose a board and place the parts.</figcaption>}
-        </figure>
-        <div className="project-new-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn-primary">Create project</button>
-        </div>
-      </form>
-    </li>
-  );
-}
-
-// The empty board as it will open.
-function BoardPreview({board}: {board: NewBoard}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const {type, strips, cols, rows} = board;
-  useEffect(() => {
-    if (canvas.current) drawProjectThumbnail(canvas.current, emptyProjectOn({type, strips, cols, rows}));
-  }, [type, strips, cols, rows]);
-  return <canvas ref={canvas} className="project-new-board" aria-hidden="true"/>;
 }

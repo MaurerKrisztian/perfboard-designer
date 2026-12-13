@@ -5,7 +5,7 @@ import {SelectionState} from "../state/SelectionState";
 import {ToolState} from "../state/ToolState";
 import {setActiveTool} from "./active-tool";
 import type {PlacedStandardComponent} from "./standard-components/placed-standard-component";
-import {pinsStraddleEdge} from "./off-board";
+import {pinsRefusal} from "./off-board";
 
 // The context menu's Change Length for a two-lead part (a resistor, a diode…): one of its ends
 // moves to another hole while the other stays put, so the part gets longer or shorter (or turns
@@ -29,9 +29,10 @@ export function leadsWithEndAt(part: PlacedStandardComponent, movesStart: boolea
   return movesStart ? [to, end] : [start, to];
 }
 
-// Whether moving the part's end to `to` would put it across the board's edge (off-board.ts).
+// Whether moving the part's end to `to` would put it across the board's edge, or where a breadboard
+// has no hole (off-board.ts).
 export function endAcrossEdge(part: PlacedStandardComponent, movesStart: boolean, to: IDot): boolean {
-  return pinsStraddleEdge(leadsWithEndAt(part, movesStart, to));
+  return !!pinsRefusal(leadsWithEndAt(part, movesStart, to), part);
 }
 
 // Moves the part's end to `to` as one undoable move and selects the part. Nothing changes when

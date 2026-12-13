@@ -1,7 +1,8 @@
+import {mountedPart} from "../../features/layouts";
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {getRecentKeys, recordRecentKey} from "../../features/catalog/recent-components";
 import {armSymbol, selectItems, setSchematicTool} from "../../features/schematic/schematic-tools";
-import {boardPartOf, toggleSchematicHighlight} from "../../features/schematic/schematic-actions";
+import {toggleSchematicHighlight} from "../../features/schematic/schematic-actions";
 import {compatiblePart, replacePart} from "../../features/schematic/schematic-modify";
 import {centreSchematicOn} from "../../features/schematic/schematic-view";
 import {connectionsOf, netKey, netMarks} from "../../features/schematic/schematic-document";
@@ -109,7 +110,7 @@ export function SchematicPicker({find, replace, anchor}: {
   useEffect(() => {
     results.current?.querySelector(".is-current")?.scrollIntoView({block: "nearest"});
   }, [active, query]);
-  const mounted = symbol && boardPartOf(symbol.id);
+  const mounted = symbol && mountedPart(symbol.id);
   const fixed = mounted && mounted.kind !== "standard-component";
   return (
     <Modal title={symbol ? "Replace " + symbol.ref : find ? "Find on schematic" : "Add a part"} className="schematic-picker" onClose={close}>

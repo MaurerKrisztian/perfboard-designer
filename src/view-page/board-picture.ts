@@ -6,6 +6,7 @@ import {ProjectFile, SavedWire} from "../project-file/project-file";
 import {turnedParts} from "../project-file/requirements";
 import {itemKey} from "../project-file/schematic/schematic-edit";
 import {SavedSchematic} from "../project-file/schematic/schematic-file";
+import {breadboardProject, hasLayoutItems, initialLayout} from "../project-file/layouts";
 import {schematicConnections, schematicPinKey} from "../project-file/schematic/schematic-nets";
 
 // The board's picture on the shared board's page, as it looks, in the circuit view or from the solder
@@ -17,10 +18,11 @@ import {schematicConnections, schematicPinKey} from "../project-file/schematic/s
 // <img>s (the page's and the close up's), which all show the same view with the same thing lit. While
 // the page shows the build guide (build-guide.ts), it draws the board as it stands at the step showing.
 
-// How the picture shows the board (view-switch.ts): the schematic only for a board that has one.
-export type PictureView = "top" | "circuit" | "bottom" | "schematic";
+// How the picture shows the board (view-switch.ts): the schematic only for a board that has one,
+// and the breadboard only for one built on a breadboard too.
+export type PictureView = "top" | "circuit" | "bottom" | "schematic" | "breadboard";
 
-const VIEWS: Record<Exclude<PictureView, "schematic">, BoardView> = {
+const VIEWS: Record<Exclude<PictureView, "schematic" | "breadboard">, BoardView> = {
   top: {partLabels: true, holeLabels: true},
   // Every net in a colour of its own and the parts as schematic symbols, to check what's connected.
   circuit: {style: "circuit", partLabels: true, holeLabels: true},
@@ -71,12 +73,17 @@ export class BoardPicture {
   private shownKey = "";
 
   constructor(private readonly project: ProjectFile, private readonly icons: SvgIcons) {
+    if (initialLayout(project) === "breadboard") this.view = "breadboard";
     this.shownKey = this.keyFor(this.view, undefined);
   }
 
   // The views this board can be shown in.
   get views(): PictureView[] {
-    return this.project.schematic ? ["top", "circuit", "bottom", "schematic"] : ["top", "circuit", "bottom"];
+    if (initialLayout(this.project) === "breadboard") return this.project.schematic ? ["breadboard", "schematic"] : ["breadboard"];
+    const breadboard = this.project.breadboard && hasLayoutItems(this.project.breadboard);
+    return [
+      "top", "circuit", "bottom", ...(this.project.schematic ? ["schematic" as const] : []), ...(breadboard ? ["breadboard" as const] : []),
+    ];
   }
 
   // An <img> showing this picture, as it changes, until it's released.
@@ -151,7 +158,8 @@ export class BoardPicture {
     }
     const svg = pictureView === "schematic"
       ? renderSchematicSvg(this.project.schematic as SavedSchematic, {view: schematicView(this.project.schematic as SavedSchematic, lit)})
-      : renderBoardSvg(this.build?.project ?? this.project, {icons: this.icons, view: boardView(pictureView, this.build, lit)});
+      : pictureView === "breadboard" ? this.breadboardSvg(lit)
+        : renderBoardSvg(this.build?.project ?? this.project, {icons: this.icons, view: boardView(pictureView, this.build, lit)});
     const url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
     const image = new Image();
     image.src = url;
@@ -159,6 +167,13 @@ export class BoardPicture {
     this.drawings.set(key, drawing);
     this.forgetOld();
     return drawing;
+  }
+
+  // The page supplies the selected layout's own holes and wires.
+  private breadboardSvg(lit: Lit | undefined): string {
+    const breadboard = breadboardProject(this.project);
+    const view = boardView("top", undefined, lit);
+    return renderBoardSvg(breadboard, {icons: this.icons, view});
   }
 
   private forgetOld() {
@@ -172,7 +187,7 @@ export class BoardPicture {
   }
 }
 
-function boardView(pictureView: Exclude<PictureView, "schematic">, build: BuildPicture | undefined, lit: Lit | undefined): BoardView {
+function boardView(pictureView: Exclude<PictureView, "schematic" | "breadboard">, build: BuildPicture | undefined, lit: Lit | undefined): BoardView {
   const base: BoardView = build ? {...VIEWS[pictureView], build: build.build} : VIEWS[pictureView];
   return lit
     ? {...base, ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
@@ -323,6 +338,7 @@ export function connectLights(options: {
       press(element);
     });
   }
+  return () => window.clearTimeout(timer);
 }
 
 function bringIntoSight(figure: HTMLElement) {

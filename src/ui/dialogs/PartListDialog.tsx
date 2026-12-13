@@ -4,7 +4,7 @@ import {SelectionState} from "../../state/SelectionState";
 import {ProjectState} from "../../state/ProjectState";
 import {groupedPartListCsv, groupPartList, partList, partListCsv, TYPE_SEPARATOR} from "../../project-file/part-list";
 import {redrawCanvas} from "../../features/draw-canvas";
-import {downloadFileName, getSaveJson} from "../../features/project/save-project";
+import {downloadFileName, boardSnapshot} from "../../features/project/save-project";
 import {PartListView, printPartList} from "../../features/project/print-part-list";
 import {reportUsage} from "../../features/analytics";
 import {Modal} from "../components/Modal";
@@ -40,7 +40,7 @@ function downloadCsv(text: string, view: View) {
 }
 
 export function PartListDialog({onClose}: {onClose: () => void}) {
-  const [project] = useState(getSaveJson);
+  const [project] = useState(boardSnapshot);
   const [rows] = useState(() => partList(project));
   const [view, setView] = useState<View>("each");
   const touch = useTouchScreen();

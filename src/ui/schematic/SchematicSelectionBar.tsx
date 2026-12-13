@@ -10,6 +10,7 @@ import {planName} from "../../features/schematic/schematic-parts";
 import {requestRedraw} from "../../features/redraw-request";
 import {Icon, IconName} from "../components/Icon";
 import {shallowEqual, useEditor} from "../hooks/use-editor";
+import {activeLayoutName} from "../../features/layouts";
 
 // What can be done to what's selected on the schematic, as a bar floating over its bottom edge,
 // as the board's selection bar: only what applies, so a finger has every action a key gives.
@@ -90,11 +91,23 @@ function deselect() {
 export function SchematicSelectionBar() {
   const label = useEditor(() => selection().label);
   const actions = useEditor(() => selection().actions, shallowEqual);
+  // Placing and showing are on the build open: the breadboard, or the board.
+  const build = useEditor(activeLayoutName);
+  const words = (action: Action) => {
+    const {label, short, title, icon} = ACTIONS[action];
+    if (action !== "place" && action !== "show") return {icon, label, short, title};
+    const on = build === "breadboard" ? "breadboard" : "board";
+    return {
+      icon: build === "breadboard" ? "breadboard" as IconName : icon,
+      label: label.replace("board", on), short: short?.replace("board", on),
+      title: title.replace(/the board/g, `the ${build}`),
+    };
+  };
   return (
     <div id="schematicSelectionBar" className="selection-bar" role="toolbar" aria-label="Selected on the schematic" hidden={!actions.length}>
       <span className="selection-bar-label">{label}</span>
       {actions.map(action => {
-        const {icon, label, short, title} = ACTIONS[action];
+        const {icon, label, short, title} = words(action);
         return (
           <button key={action} data-action={action} className={action === "delete" ? "is-danger" : action === "place" ? "is-primary" : undefined}
             title={title} aria-label={label} onClick={() => run(action)}>

@@ -2,7 +2,7 @@ import {
   formatsForFile, importRequirements, matchParts, NETLIST_FORMATS, NetlistImportError, NetlistImportResult, NetlistRead,
   PartChoice, PartImport, readNetlist,
 } from "../../integrations";
-import {getSaveJson} from "../project/save-project";
+import {boardSnapshot} from "../project/save-project";
 import {RequirementsState} from "../../state/RequirementsState";
 import {ViewState} from "../../state/ViewState";
 import {askConfirm, tell} from "../ask-dialog";
@@ -45,7 +45,7 @@ export const isNetlistFile = (fileName: string) => formatsForFile(fileName).leng
 export function readNetlistImport(text: string, fileName: string, from: NetlistImport["from"]): NetlistImport | undefined {
   try {
     const read = readNetlist(text, fileName);
-    return {...read, fileName, parts: matchParts(read, getSaveJson()), from};
+    return {...read, fileName, parts: matchParts(read, boardSnapshot()), from};
   } catch (error) {
     if (!(error instanceof NetlistImportError)) console.error(error);
     void tell(`Couldn't import "${fileName}"`, error instanceof NetlistImportError ? error.message : "It couldn't be read as a netlist.");
@@ -55,7 +55,7 @@ export function readNetlistImport(text: string, fileName: string, from: NetlistI
 
 // What importing with these picks would give, for the dialog to sum up.
 export function previewNetlistImport(imported: NetlistImport, picks: Record<string, PartChoice>): NetlistImportResult {
-  return importRequirements(imported, imported.parts, picks, getSaveJson());
+  return importRequirements(imported, imported.parts, picks, boardSnapshot());
 }
 
 // Puts the netlist in as the board's required connections, one undoable step, and shows the

@@ -1,6 +1,7 @@
-import {BoardType, ProjectFile, SavedBoard, StripDirection} from "../../project-file/project-file";
+import {ProjectFile, SavedBoard, SolderedBoardType, StripDirection} from "../../project-file/project-file";
 import {MAX_BOARD_SIDE} from "../../project-file/read-project-file";
-import {BoardState} from "../../state/BoardState";
+import {projectBoardLayout} from "../layouts";
+import {holesAlong} from "../../project-file/grid";
 import {switchBoard} from "../board-type";
 import {boardSize, resizeBoard} from "./resize-grid";
 
@@ -10,7 +11,7 @@ import {boardSize, resizeBoard} from "./resize-grid";
 // changes the open board the same way.
 
 export interface NewBoard {
-  type: BoardType;
+  type: SolderedBoardType;
   // Stripboard only, but kept on a perfboard so switching back restores it.
   strips: StripDirection;
   cols: number;
@@ -40,7 +41,9 @@ function rememberedBoard(): NewBoard | undefined {
 
 // The open board's setup and size.
 export function openBoard(): NewBoard {
-  return {...BoardState.setup, ...boardSize()};
+  const board = projectBoardLayout();
+  const type = board.setup.type === "stripboard" ? "stripboard" : "perfboard";
+  return {type, strips: board.setup.strips, cols: holesAlong(board.gridWidth), rows: holesAlong(board.gridHeight)};
 }
 
 // What the New project card starts with.

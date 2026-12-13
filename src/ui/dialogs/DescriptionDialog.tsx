@@ -1,7 +1,7 @@
 import {KeyboardEvent, useState} from "react";
 import {selectPartByRef} from "../../features/part-polarity";
 import {setDescription} from "../../features/project-description";
-import {getSaveJson} from "../../features/project/save-project";
+import {boardSnapshot} from "../../features/project/save-project";
 import {descriptionHtml, MAX_DESCRIPTION_LENGTH} from "../../project-file/description";
 import {partMentions} from "../../project-file/part-mentions";
 import {DescriptionState} from "../../state/DescriptionState";
@@ -28,7 +28,7 @@ export function DescriptionDialog({onClose}: {onClose: () => void}) {
   const [draft, setDraft] = useState(() => DescriptionState.current ?? "");
   const [mode, setMode] = useState<Mode>(() => DescriptionState.current ? "read" : "write");
   // The board can't change while the dialog is open.
-  const [findMention] = useState(() => partMentions(getSaveJson()));
+  const [findMention] = useState(() => partMentions(boardSnapshot()));
 
   const close = () => {
     setDescription(draft);

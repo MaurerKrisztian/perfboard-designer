@@ -4,7 +4,7 @@ import {ViewState} from "../../state/ViewState";
 import {CanvasPainter} from "../board-canvas/canvas-painter";
 import {browserIcons} from "../board-canvas/browser-icons";
 import {embeddedIcons} from "./embedded-icons";
-import {downloadFileName, getSaveJson} from "./save-project";
+import {downloadFileName, boardSnapshot} from "./save-project";
 import {reportUsage} from "../analytics";
 
 // The board as a picture, drawn by the board renderer from the project file: a PNG, or an SVG
@@ -29,7 +29,7 @@ function download(href: string, extension: string) {
 }
 
 export async function downloadAsImage() {
-  const project = getSaveJson();
+  const project = boardSnapshot();
   await browserIcons.ready(iconsUsedBy(project));
   const {width, height} = boardSizePx(project.board);
   const view = exportView();
@@ -46,7 +46,7 @@ export async function downloadAsImage() {
 }
 
 export async function downloadAsSvg() {
-  const project = getSaveJson();
+  const project = boardSnapshot();
   const svg = renderBoardSvg(project, {icons: await embeddedIcons(project), view: exportView()});
   const url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
   download(url, "svg");

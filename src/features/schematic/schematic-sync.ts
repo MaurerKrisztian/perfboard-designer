@@ -1,5 +1,5 @@
 import {onRedraw} from "../draw-canvas";
-import {getSaveJson} from "../project/save-project";
+import {boardSnapshot} from "../project/save-project";
 import {requestRedraw} from "../redraw-request";
 import {NetHighlightState} from "../../state/NetHighlightState";
 import {SchematicState} from "../../state/SchematicState";
@@ -19,7 +19,7 @@ let pendingSync: number | undefined;
 
 function sync() {
   pendingSync = undefined;
-  if (syncWithBoard(getSaveJson())) requestRedraw();
+  if (syncWithBoard(boardSnapshot())) requestRedraw();
 }
 
 // A picked board net can touch several intended nets when there's a short. Show all of them.

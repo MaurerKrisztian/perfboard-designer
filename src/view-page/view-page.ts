@@ -1,3 +1,5 @@
+import {breadboardShape} from "../project-file/breadboard";
+import {layoutProject, LayoutKind} from "../project-file/layouts";
 import {partIcons, solderJoints} from "../board-render";
 import {embeddedIcons} from "../features/project/embedded-icons";
 import {downloadHostedProject, hostedProjectAddress} from "../features/project/hosted-project";
@@ -37,7 +39,7 @@ import {buildGuide} from "./build-guide";
 const page = document.getElementById("viewPage") as HTMLElement;
 
 // The PDF's sections, as the editor's Export PDF picks them unless told otherwise.
-const PDF_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
+const PDF_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
@@ -108,13 +110,15 @@ function statsList(project: ProjectFile, rows: PartListRow[], nets: Net[]): HTML
   const solderPaths = project.wires.length - jumpers;
   const list = element("ul", "view-stats");
   list.append(
-    stat("board", `${board.cols} × ${board.rows}`, `holes · ${board.type === "stripboard" ? "stripboard" : "perfboard"}`),
-    stat("ruler", `${mm(board.cols)} × ${mm(board.rows)}`, "mm"),
+    ...(board.type === "breadboard"
+      ? [stat("board", breadboardShape(board.size).name, "breadboard"), stat("ruler", String(breadboardShape(board.size).tiePoints), "holes")]
+      : [stat("board", `${board.cols} × ${board.rows}`, `holes · ${board.type}`), stat("ruler", `${mm(board.cols)} × ${mm(board.rows)}`, "mm")]),
     stat("chip", String(rows.length), rows.length === 1 ? "part" : "parts"),
     stat("nets", String(nets.length), nets.length === 1 ? "net" : "nets"),
     stat("wire", String(jumpers), jumpers === 1 ? "wire" : "wires"),
   );
   if (solderPaths) list.append(stat("wire", String(solderPaths), solderPaths === 1 ? "solder path" : "solder paths"));
+  if (board.type === "breadboard") return list;
   const joints = solderJoints(project).length;
   list.append(stat("solder", String(joints), joints === 1 ? "solder joint" : "solder joints"));
   return list;
@@ -220,12 +224,11 @@ function threeDButton(project: ProjectFile): HTMLElement {
 }
 
 // The editor's project PDF, printed through the browser's own dialog, where "Save as PDF" makes it.
-function pdfButton(project: ProjectFile, name: string, icons: Map<string, string>): HTMLElement {
-  const schematic = project.schematic ? "its schematic, " : "";
-  return actionButton("Download PDF", "pdf", `A PDF about this board: ${schematic}the board from both sides and in the circuit view, its parts, shopping list, build steps, nets and checks. Your browser's print dialog opens: choose Save as PDF.`, async button => {
+function pdfButton(project: ProjectFile, name: string, icons: Map<string, string>, layout: LayoutKind): HTMLElement {
+  return actionButton("Download PDF", "pdf", "Print the selected layout, its parts, nets and checks. Choose Save as PDF in the print dialog.", async button => {
     button.disabled = true;
     try {
-      await exportProjectPdf({project, name, sections: PDF_SECTIONS, paper: regionalPaper(), iconFor: ref => icons.get(ref)});
+      await exportProjectPdf({project, layout, name, sections: PDF_SECTIONS, paper: regionalPaper(), iconFor: ref => icons.get(ref)});
     } catch (err) {
       console.error(err);
     } finally {
@@ -264,11 +267,6 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   const svgIcons = await embeddedIcons(project);
   if (!isCurrent()) return;
 
-  const icons = partIcons(project);
-  const rows = partList(project);
-  const netlist = computeNets(project);
-  const nets = netlist.nets.filter(net => net.pins.length > 1);
-
   shownPicture?.dispose();
   const picture = shownPicture = new BoardPicture(project, svgIcons);
   const {figure, caption} = boardFigure(picture, name);
@@ -276,7 +274,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   const main = element("div", "view-main");
   // Building it: the guide in place of the page's other sections, and back.
   const guide = buildGuide({
-    project, picture, icons, tile: src => iconTile(src, true),
+    project, picture, icons: partIcons(project), tile: src => iconTile(src, true),
     onToggle: open => {
       for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = open;
     },
@@ -284,39 +282,59 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   main.append(guide.element);
 
   const head = element("header", "view-head");
-  const actions = element("div", "view-actions");
-  actions.append(
-    linkButton("Open a copy in the editor", editorLink(), "button", "pencil"),
-    actionButton("Build it step by step", "iron", "Its build guide: the parts a step at a time, lowest first, marked on the board, to tick off as you solder them", () => guide.open()),
-    pdfButton(project, name, icons), threeDButton(project),
-  );
-  head.append(element("p", "eyebrow", "Shared board"), element("h1", "", name), statsList(project, rows, nets), actions);
+  const file = project;
+  let shown: LayoutKind | undefined;
+  let stopLights: (() => void) | undefined;
+  // The schematic keeps the details of the last physical layout viewed.
+  function showDetails() {
+    const kind = picture.view === "schematic" ? shown : picture.view === "breadboard" ? "breadboard" : "board";
+    if (!kind || kind === shown) return;
+    shown = kind;
+    stopLights?.();
+    picture.light(undefined);
+    main.replaceChildren(guide.element);
+    const project = layoutProject(file, kind);
+    const icons = partIcons(project);
+    const rows = partList(project);
+    const netlist = computeNets(project);
+    const nets = netlist.nets.filter(net => net.pins.length > 1);
+    const actions = element("div", "view-actions");
+    actions.append(
+      linkButton("Open a copy in the editor", editorLink(), "button", "pencil"),
+      ...(kind === "board" ? [actionButton("Build it step by step", "iron", "Its build guide: the parts a step at a time, lowest first, marked on the board, to tick off as you solder them", () => guide.open())] : []),
+      pdfButton(file, name, icons, kind), threeDButton(project),
+    );
+    head.replaceChildren(element("p", "eyebrow", "Shared board"), element("h1", "", name), statsList(project, rows, nets), actions);
 
-  const lit: HTMLElement[] = [];
-  if (project.description) {
-    const description = element("div", "view-description");
-    // descriptionHtml escapes everything in the text.
-    description.innerHTML = descriptionHtml(project.description, partMentions(project));
-    main.append(section("About this board", "note", description));
-    lit.push(description);
+    const lit: HTMLElement[] = [];
+    if (project.description) {
+      const description = element("div", "view-description");
+      // descriptionHtml escapes everything in the text.
+      description.innerHTML = descriptionHtml(project.description, partMentions(project));
+      main.append(section("About this board", "note", description));
+      lit.push(description);
+    }
+    if (rows.length) {
+      const parts = section("Components", "chip", partsTable(groupPartList(rows), icons));
+      main.append(parts);
+      lit.push(parts);
+    }
+    if (nets.length) {
+      const connections = section("Nets", "nets",
+        element("p", "view-note-line", "Each group of pins the board joins. Point at one, or a pin, to find it on the board."),
+        netsList(nets, netlist, project, icons));
+      main.append(connections);
+      lit.push(connections);
+    }
+    stopLights = connectLights({
+      containers: lit, picture, figure, caption,
+      hint: "Point at or tap a part, pin or net on this page to find it on the board.",
+      lightOf: lightsFor(project, nets),
+    });
+
   }
-  if (rows.length) {
-    const parts = section("Components", "chip", partsTable(groupPartList(rows), icons));
-    main.append(parts);
-    lit.push(parts);
-  }
-  if (nets.length) {
-    const connections = section("Nets", "nets",
-      element("p", "view-note-line", "Each group of pins the board joins. Point at one, or a pin, to find it on the board."),
-      netsList(nets, netlist, project, icons));
-    main.append(connections);
-    lit.push(connections);
-  }
-  connectLights({
-    containers: lit, picture, figure, caption,
-    hint: "Point at or tap a part, pin or net on this page to find it on the board.",
-    lightOf: lightsFor(project, nets),
-  });
+  showDetails();
+  picture.onViewChange(showDetails);
 
   const layout = element("div", "view-layout");
   layout.append(figure, main);
@@ -328,7 +346,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   page.replaceChildren(...content);
   document.title = `${name} | Perfboard Designer`;
   // Being built here last time: carry on.
-  if (guide.resume) guide.open(false);
+  if (guide.resume && picture.view !== "breadboard") guide.open(false);
 }
 
 // A hosted project is downloaded only once the visitor agrees, as that shows the other site the visit.

@@ -8,7 +8,7 @@ import {WireRouter} from "../../project-file/schematic/schematic-routing";
 import {labelRotationFor, PinDirection, symbolPins} from "../../project-file/schematic/schematic-symbols";
 import {componentId} from "../../project-file/component-ids";
 import {SchematicState, SchematicTool, SymbolToPlace} from "../../state/SchematicState";
-import {PartState} from "../../state/PartState";
+import {projectRefsBesides} from "../layouts";
 import {requestRedraw} from "../redraw-request";
 import {recordRecentKey} from "../catalog/recent-components";
 import {askText} from "../ask-dialog";
@@ -161,7 +161,7 @@ function sheet(): SavedSchematic {
 // among the symbols and the board's parts), or those of the board part it's for.
 export function symbolAt(schematic: SavedSchematic, toPlace: SymbolToPlace, at: SchematicPoint): SchematicSymbol {
   const id = toPlace.link?.id ?? componentId();
-  const others = PartState.parts.filter(part => part.instanceId !== id).map(part => part.ref);
+  const others = projectRefsBesides(id);
   const ref = toPlace.link?.ref ?? nextSymbolRef(schematic, others, refPrefixOf(toPlace.part));
   return {
     id, ref, part: toPlace.part, at, rotation: toPlace.rotation,

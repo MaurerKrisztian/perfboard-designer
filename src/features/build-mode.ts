@@ -2,6 +2,8 @@ import {boardSizePx} from "../board-render";
 import {GridPos, toGridPos} from "../project-file/grid";
 import {BuildItem, buildItemHoles} from "../project-file/build-order";
 import {BuildState} from "../state/BuildState";
+import {onLayoutSwitch} from "./layouts";
+import {BoardState} from "../state/BoardState";
 import {Canvas} from "../state/Canvas";
 import {DotState} from "../state/DotState";
 import {GridConfig} from "../state/GridConfig";
@@ -64,6 +66,8 @@ function followStepSide() {
 }
 
 export function setBuildMode(on: boolean) {
+  // The build guide is for soldering the board: not on the breadboard.
+  if (on && BoardState.isBreadboard) return;
   if (BuildState.on === on) return;
   BuildState.on = on;
   BuildState.editing = false;
@@ -292,4 +296,7 @@ export function trackBuildMode() {
     if (wasOn || BuildState.on) requestAnimationFrame(() => redrawCanvas());
   });
   onToolPicked(() => setBuildMode(false));
+  onLayoutSwitch(kind => {
+    if (kind === "breadboard") setBuildMode(false);
+  });
 }

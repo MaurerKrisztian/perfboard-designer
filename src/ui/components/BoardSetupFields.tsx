@@ -1,4 +1,4 @@
-import {BoardType, StripDirection} from "../../project-file/project-file";
+import {SolderedBoardType, StripDirection} from "../../project-file/project-file";
 import {GRID_PRESETS} from "../../features/project/grid-presets";
 import {MAX_BOARD_SIDE, NewBoard} from "../../features/project/new-board";
 import {cx} from "../lib/class-names";
@@ -9,7 +9,7 @@ import {SegmentedControl} from "./SegmentedControl";
 // direction), and its size, from the sizes boards are sold in or typed in holes. Changes go out as
 // they're made; the New project card keeps them for its board, the empty board's card applies them.
 
-export const BOARD_TYPES: {value: BoardType; label: string}[] = [
+export const BOARD_TYPES: {value: SolderedBoardType; label: string}[] = [
   {value: "perfboard", label: "Perfboard"},
   {value: "stripboard", label: "Stripboard"},
 ];
@@ -38,13 +38,14 @@ interface BoardSetupFieldsProps {
   onChange: (board: NewBoard) => void;
   // Gives the size fields ids, so their labels hold even with two of these on the page.
   idPrefix: string;
+  hideType?: boolean;
 }
 
-export function BoardSetupFields({board, onChange, idPrefix}: BoardSetupFieldsProps) {
+export function BoardSetupFields({board, onChange, idPrefix, hideType}: BoardSetupFieldsProps) {
   const set = (change: Partial<NewBoard>) => onChange({...board, ...change});
   return (
     <div className="board-setup">
-      <SegmentedControl options={BOARD_TYPES} value={board.type} onChange={type => set({type})}/>
+      <SegmentedControl hidden={hideType} options={BOARD_TYPES} value={board.type} onChange={type => set({type})}/>
       <SegmentedControl options={STRIP_DIRECTIONS} value={board.strips} hidden={board.type !== "stripboard"}
         onChange={strips => set({strips})}/>
       <div className="board-setup-presets" role="group" aria-label="Common board sizes">

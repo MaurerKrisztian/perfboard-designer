@@ -42,6 +42,7 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `examples/` | Board | Parts | Wires | Nets | Unconnected pins |
 |---|---|---|---|---|---|
 | `perfboard-555-blinker.json` | perfboard 20×15 | 11 | 13 | 8 | 0 |
+| `perfboard-555-blinker.json` | half-size breadboard | 11 | 15 | 8 | 0 |
 | `stripboard-555-blinker.json` | stripboard 20×15 | 11 | 6 | 8 | 0 |
 | `3d-showcase.json` | perfboard 36×24 | 25 | 58 | 14 | 84 |
 | `component-gallery.json` | perfboard 60×46 | 70 | 36 | 1 | 294 |
@@ -76,8 +77,8 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 
 ### Schematic regression checks
 
-On an empty perfboard, choose **Open an example**. Repeat from an empty schematic.
-Both should open the saved 555 drawing without a prompt. After reloading, check that
+Choose **Open an example** from an empty perfboard, breadboard and schematic in turn.
+Each should open the 555 project in the same workspace without a prompt. After reloading, check that
 `schematic()` has 11 symbols, 8 nets, no problems and `outOfStep: false`. All 8 nets
 in `requirements()` should be wired. Compare the pins on each net before and after each
 check below, undoing the edits between checks.
@@ -109,6 +110,51 @@ check below, undoing the edits between checks.
   schematic. Draw from the board explicitly and compare the entire board before and after.
   When opening a file with different saved requirements, check an ordinary geometry edit
   preserves them until a source is chosen.
+
+### Breadboard checks
+
+Open the 555 example and click **Breadboard** in the header (`#showBreadboardBtn`). Check that
+the half-size breadboard has 11 parts and 15 jumpers with U1 spanning columns 14–17. Expect
+all 8 nets wired and no problems. Switch to **Perfboard** and check for the same 11 instance
+IDs and 8 wired nets with 13 wires. Reload and verify both layouts are still complete.
+
+For the placement checks, remove the top-level `breadboard` field from a temporary copy before
+loading it. The empty breadboard should offer to place all 11 parts. Place U1 with pin 8 at
+`[10, 7]` (pins 1–4 in row 10, 5–8 in row 7), then check the following.
+
+- A resistor with both leads in column 15, rows 11 and 13, is shorted out (one strip) and shows as an
+  unexpected connection. Undo it.
+- Drag from U1.8's hole to `[14, 0]` (the top + rail): the wire starts at `[10, 6]`, the strip's
+  nearest empty hole, and `nets()` puts U1.8 on it.
+- Click **Perfboard**, then press Ctrl+Z: the breadboard comes back and the wire goes; Ctrl+Y puts it
+  back there. Reload: `workspace().building` is still `"breadboard"`, the wire still there.
+- Place the rest from To place and press **Autoroute**: all 8 nets wired, jumpers in empty holes,
+  the supply on the rails, no problems. Draw the schematic from it on an empty project's schematic
+  card: its panel shows both builds' progress.
+
+### Cross-layout regression checks
+
+- Use the copy of the 555 example without a breadboard. Change R1 to 22k on the schematic and open
+  Perfboard. Expect 22kΩ on the board, the symbol and the required component. Undo and redo.
+- With a different set of extra resistors on each board, try **Add**, **To schematic** and
+  **Add them all**. Each action should use only the parts on the displayed layout.
+- On a copy with `breadboard`, `schematic` and `requirements` removed, use **Required connections**
+  → **Use current wiring**. Expect 11 parts to place on Breadboard. Edit a value on the first
+  board and place its twin. Both must keep the new value and share an instance ID.
+- On Half, press W and click c3, c6 and c9. The second jumper should start in another hole on
+  c6's strip. Drag its end to the channel and check the saved end stays in a real hole. Try
+  duplicating U1 across the channel. Every lead and jumper end needs its own hole.
+- Enable off-board space and run a jumper to a rail. Change to Mini. Check the removal count,
+  cancel, then confirm and undo. Undo again across a layout switch to an earlier board edit.
+  No breadboard menu should offer soldering. Pasting solder paths must explain the refusal.
+- From a populated project, try all four choices in **File → New Project**. Verify the name,
+  size, strip direction and workspace with Enter and the Create button. Check the saved file
+  contains no previous layout, schematic, description or requirements. Cancel from the project
+  list and check the search is retained.
+- For a breadboard-only file, compare the project card, editor, shared view and print preview.
+  For two builds, switch the shared picture and compare parts, nets and wire counts each time.
+  At 320, 360 and 390 CSS pixels, check Help, the project name and the three workspace labels.
+  Fit a Full board, check column 63 is visible, then select a hole and use **Zoom**.
 
 ### 3D wire junctions
 
@@ -145,7 +191,7 @@ At W26 the two horizontal ends should meet at the same height while the green wi
 | `build()` | Build mode: `on`, `editing` (the order being changed), `step` (the one showing, from 0) and `steps`, each with its `title`, `copperSide` and `items` (`key`, `name` such as `"R1"` or `"E8 to F8"`, `done`). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
 | `requirements()` | The required connections, or `null` without any: `status` (`"match"`, `"incomplete"`, `"mismatch"` or `"disabled"`), the `problems` listed above the nets, each net's `name`, `pins` (as the board names them, `"C1.+"`, `"U1.8 VCC"`) and whether it's `wired`, the parts still `toPlace` (by ref, in the To place list's order) and the one being `placing`. |
-| `workspace()` | Which side shows: `layout` (`"board"`, `"schematic"` or `"split"`, both side by side) and `focus` (the side in front, which takes the keys). |
+| `workspace()` | Which side shows: `layout` (`"board"`, `"schematic"` or `"split"`, both side by side), `focus` (the side in front, which takes the keys) and `building`, the build the board's side shows (`"board"` or `"breadboard"`). `parts()`, `nets()`, `requirements()` and `describe()` read that build; `project()` is the whole file, its breadboard in `breadboard`. |
 | `schematic()` | The schematic, or `null` without one: its `symbols` (`id`, `ref`, `part`, `at`, `rotation`, `mirror`, `pins` with where each ends), `wires`, `labels`, `nets` (pins as `"R1.2"`), its `problems` as the panel lists them, the `tool` armed, what's `selected`, the symbol being `editing` and whether it's `outOfStep` with the requirements. |
 | `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole (on the 3D board, the hole on its face toward the camera). |
 | `partToScreen(ref)` | `{x, y}` in page pixels: where to click or tap to hit that part's body (on the 3D board, its model's middle), or `null`. |

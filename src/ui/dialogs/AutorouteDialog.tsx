@@ -53,6 +53,7 @@ const EFFORTS: {value: RouteEffort; label: string}[] = [
 export function AutorouteDialog({onClose}: {onClose: () => void}) {
   const [settings, setSettings] = useState<AutorouteOptions>(() => AutorouteState.settings);
   const stripboard = useEditor(() => BoardState.isStripboard);
+  const breadboard = useEditor(() => BoardState.isBreadboard);
   const hasNets = useEditor(() => !!RequirementsState.current?.nets.length);
   const again = useEditor(canUndoAutoroute);
   const running = useEditor(() => !!AutorouteState.running);
@@ -73,7 +74,12 @@ export function AutorouteDialog({onClose}: {onClose: () => void}) {
         <p className="share-note">
           How the autorouter wires the required connections. Wires are as wide as the Wire section says.
         </p>
-        {stripboard ? (
+        {breadboard ? (
+          <p className="autoroute-note">
+            On a breadboard it plugs jumper wires in from strip to strip: each into an empty hole, as a
+            hole takes one lead or wire.
+          </p>
+        ) : stripboard ? (
           <>
             <p className="autoroute-note">
               On a stripboard it wires along the strips, cutting them where two nets would meet, and adds
@@ -95,7 +101,7 @@ export function AutorouteDialog({onClose}: {onClose: () => void}) {
           <p className="autoroute-help">{LOOK_TEXT[settings.look]}</p>
         </div>
         <div className="pdf-sections">
-          {!stripboard && (
+          {!stripboard && !breadboard && (
             <Toggle checked={settings.bottomJumpers} onChange={bottomJumpers => set({bottomJumpers})} title="Jumpers on the solder side"
               text="Jumpers may also run under the board, where they never meet the ones on top."/>
           )}

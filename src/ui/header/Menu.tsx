@@ -1,4 +1,4 @@
-import {MouseEvent, ReactNode, useEffect, useRef, useState} from "react";
+import {MouseEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState} from "react";
 import {useClickOutside} from "../hooks/use-click-outside";
 
 // The header's dropdown menus (File, View, Help). One is open at a time; it closes on a click
@@ -34,6 +34,11 @@ export interface MenuControl {
 
 export function Menu({label, control, className = "menu", children}: {label: string; control: MenuControl; className?: string; children: ReactNode}) {
   const open = control.isOpen(label);
+  const panel = useRef<HTMLDivElement>(null);
+  // On short screens a long menu scrolls. Reopen it at the first command.
+  useLayoutEffect(() => {
+    if (open && panel.current) panel.current.scrollTop = 0;
+  }, [open]);
   const closeOnChoice = (e: MouseEvent) => {
     if (!(e.target as HTMLElement).closest('[role="menuitemcheckbox"]')) control.close();
   };
@@ -42,7 +47,7 @@ export function Menu({label, control, className = "menu", children}: {label: str
       <button className="menu-trigger" aria-haspopup="true" aria-expanded={open} onClick={() => control.toggle(label)}>
         {label}
       </button>
-      <div className="menu-panel" role="menu" hidden={!open} onClick={closeOnChoice}>
+      <div ref={panel} className="menu-panel" role="menu" hidden={!open} onClick={closeOnChoice}>
         {children}
       </div>
     </div>

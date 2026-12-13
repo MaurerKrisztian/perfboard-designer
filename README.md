@@ -66,7 +66,8 @@ share them or choose to sign in.
 ### Draw a schematic
 
 Start in **Schematic** or **Board**, or open **Both** to work side by side. The 555 example
-includes the drawing and its wired board. Press **A** to search for a part such as `10k resistor`,
+includes the schematic and fully wired breadboard and perfboard layouts.
+Press **A** to search for a part such as `10k resistor`,
 drag from a pin to connect it, and use **Find** to locate a part or net. **Layout** previews
 routing, grouped placement and locked positions. The board keeps its physical layout as you
 edit the drawing. You can also start from a wired board or import a KiCad netlist.

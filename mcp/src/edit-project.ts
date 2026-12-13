@@ -14,6 +14,10 @@ import {
 } from "./editor";
 import {OpError} from "./edit-error";
 import {editSchematic, syncPlacedSymbols, updatePlannedSymbol} from "./edit-schematic";
+import {
+  breadboardHole, breadboardHoleName, breadboardShape, breadboardStripAt, hasHole, isBreadboardSize, placedEntries, type PlacedEntry,
+  resizedBreadboard,
+} from "./editor";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
 // cut a strip) so an agent never rewrites the whole file to change one thing. They only edit the
@@ -29,20 +33,35 @@ export interface EditResult {
 
 export const isEditError = (err: unknown): err is Error => err instanceof OpError;
 
+// While one of a project's two layouts is edited as a project file of its own (its breadboard, or
+// its board while it has a breadboard: layoutProject()), the other one: its parts are the same
+// parts (add_part by one's ref puts that part here too), and their refs are taken.
+export interface OtherLayout {
+  name: string;
+  parts: Pick<ProjectFile, "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">;
+}
+
+let elsewhere: {name: string; parts: Map<string, PlacedEntry>} | undefined;
+
 // Applies `ops` in order to a copy of `project`. Throws, naming the op, if one can't be done: then
 // nothing is changed.
-export function applyEdits(project: ProjectFile, ops: EditOp[]): EditResult {
+export function applyEdits(project: ProjectFile, ops: EditOp[], other?: OtherLayout): EditResult {
   const draft = structuredClone(project);
   const changes: string[] = [];
   const placed = new Set<string>();
-  ops.forEach((op, i) => {
-    try {
-      changes.push(applyOne(draft, op, placed));
-    } catch (err) {
-      if (err instanceof OpError) throw new OpError(`ops[${i}] (${op.op}): ${err.message} No change was made.`);
-      throw err;
-    }
-  });
+  elsewhere = other && {name: other.name, parts: placedEntries(other.parts)};
+  try {
+    ops.forEach((op, i) => {
+      try {
+        changes.push(applyOne(draft, op, placed));
+      } catch (err) {
+        if (err instanceof OpError) throw new OpError(`ops[${i}] (${op.op}): ${err.message} No change was made.`);
+        throw err;
+      }
+    });
+  } finally {
+    elsewhere = undefined;
+  }
   // The version that holds what the ops made: a bend needs version 4, or reading the file back
   // would straighten the wire.
   ensureComponentIds(draft);
@@ -79,6 +98,7 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
     case "update_wire": return updateWire(project, op);
     case "remove_wires": return removeWires(project, op);
     case "set_board": return setBoard(project, op);
+    case "set_breadboard": return setBreadboard(project, op);
     case "add_cuts": return addCuts(project, op);
     case "remove_cuts": return removeCuts(project, op);
     case "set_pad": return setPad(project, op);
@@ -121,22 +141,32 @@ interface PlannedPart {
   ref: string;
   part: RequiredPart;
   // Where it's planned: in the schematic, or (without one) in the required connections, as an
-  // imported netlist plans its parts.
-  in: "schematic" | "requirements";
+  // imported netlist plans its parts; or placed on the project's other layout.
+  in: "schematic" | "requirements" | "elsewhere";
 }
 
 // The parts the project plans but the board hasn't yet: the schematic's, else the required
-// connections' with what to place.
+// connections' with what to place; and the parts on the project's other layout but not on this
+// one, as they're placed there.
 function plannedParts(project: ProjectFile): PlannedPart[] {
   const onBoard = new Set(allParts(project).map(part => part.entry.instanceId));
-  if (project.schematic) {
-    return project.schematic.symbols.filter(symbol => !onBoard.has(symbol.id))
-      .map(symbol => ({id: symbol.id, ref: symbol.ref, part: symbol.part, in: "schematic"}));
+  const planned: PlannedPart[] = project.schematic
+    ? project.schematic.symbols.filter(symbol => !onBoard.has(symbol.id))
+      .map(symbol => ({id: symbol.id, ref: symbol.ref, part: symbol.part, in: "schematic"}))
+    : (project.requirements?.components ?? []).flatMap(component => component.part && !onBoard.has(component.id)
+      ? [{id: component.id, ref: component.ref, part: component.part, in: "requirements" as const}]
+      : []);
+  if (elsewhere) {
+    const known = new Set(planned.map(part => part.id));
+    for (const [id, entry] of elsewhere.parts) {
+      if (!onBoard.has(id) && !known.has(id)) planned.push({id, ref: entry.entry.ref, part: placedPartPlan(entry), in: "elsewhere"});
+    }
   }
-  return (project.requirements?.components ?? []).flatMap(component => component.part && !onBoard.has(component.id)
-    ? [{id: component.id, ref: component.ref, part: component.part, in: "requirements" as const}]
-    : []);
+  return planned;
 }
+
+const plannedWhere = (part: PlannedPart) =>
+  part.in === "schematic" ? "the schematic" : part.in === "requirements" ? "the required connections" : `the ${elsewhere?.name ?? "other layout"}`;
 
 const plannedPart = (project: ProjectFile, ref: string) =>
   plannedParts(project).find(part => part.ref.toUpperCase() === ref.trim().toUpperCase());
@@ -156,7 +186,7 @@ function addPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>):
     placingPlannedRef = undefined;
   }
   const added = findRef(project, planned.ref);
-  const where = planned.in === "schematic" ? "the schematic" : "the required connections";
+  const where = plannedWhere(planned);
   if (!asPlanned && !samePlan(placedPartPlan(added), plan)) {
     throw new OpError(`${planned.ref} is ${requiredPartName(plan)} in ${where}: leave out \`part\` to place it as planned, or give this part another ref.`);
   }
@@ -525,7 +555,7 @@ function claimRef(project: ProjectFile, wanted: string | undefined, prefix: stri
   const planned = plannedParts(project).filter(part => part.ref !== placingPlannedRef && part.ref.toUpperCase() !== except?.toUpperCase());
   const taken = wanted !== undefined ? planned.find(part => part.ref.toUpperCase() === wanted.trim().toUpperCase()) : undefined;
   if (taken) {
-    throw new OpError(`Ref ${taken.ref} is a part of ${taken.in === "schematic" ? "the schematic" : "the required connections"} not on the board yet: add_part with that ref places it as planned.`);
+    throw new OpError(`Ref ${taken.ref} is a part of ${plannedWhere(taken)} not on ${elsewhere ? "this layout" : "the board"} yet: add_part with that ref places it as planned.`);
   }
   const refs = new BoardRefs([...allParts(project).map(p => p.ref).filter(ref => ref !== except), ...planned.map(part => part.ref)]);
   if (wanted === undefined) return refs.claimNext(prefix);
@@ -586,8 +616,14 @@ type WireEnd = readonly number[] | string;
 // A new jumper's face: only "bottom" is written, as the file leaves the top unsaid.
 const sideOf = (op: {side?: "top" | "bottom"}): Pick<SavedWire, "side"> => op.side === "bottom" ? {side: "bottom"} : {};
 
+// A breadboard has no underside to wire.
+function checkSide(project: ProjectFile, op: {side?: "top" | "bottom"}) {
+  if (op.side === "bottom" && project.board.type === "breadboard") throw new OpError("A breadboard's wires all lie on top: leave out `side`.");
+}
+
 function addWire(project: ProjectFile, op: Op<"add_wire">): string {
   if (op.path && (op.from || op.to)) throw new OpError("Give either `path` or `from` and `to`, not both.");
+  checkSide(project, op);
   if (op.solder) return addSolderPath(project, op);
   if (op.path && op.via) throw new OpError("`via` goes with `from` and `to`; a `path`'s corners are wire ends instead.");
   if (op.via && op.from && op.to) return addBentWire(project, op, op.from, op.to, op.via);
@@ -625,6 +661,7 @@ function addBentWire(project: ProjectFile, op: Op<"add_wire">, fromEnd: WireEnd,
 // One solder path along `path`, or from `from` to `to` bending at `via`. Its bends join like the
 // rest of its holes, so a path's corners are just bends here.
 function addSolderPath(project: ProjectFile, op: Op<"add_wire">): string {
+  if (project.board.type === "breadboard") throw new OpError("Nothing is soldered on a breadboard: join things with jumper wires, or by putting them in one strip.");
   if (op.color !== undefined || op.width !== undefined) throw new OpError("A solder path is bare solder: it takes no `color` or `width`.");
   if (op.side !== undefined) throw new OpError("A solder path is always on the copper side: `side` is for jumper wires.");
   if (op.path && op.via) throw new OpError("Give a solder path's bends as `path` or as `via` with `from` and `to`, not both.");
@@ -653,6 +690,7 @@ function withBends(project: ProjectFile, from: GridPos, to: GridPos, via: number
 const bendsSaid = (wire: SavedWire) => wire.via?.length ? `, bending at ${wire.via.map(showHole).join(", ")}` : "";
 
 function updateWire(project: ProjectFile, op: Op<"update_wire">): string {
+  checkSide(project, op);
   const i = findWire(project, op.wire);
   const solder = isSolderPath(project.wires[i]);
   const from = op.from === undefined ? undefined : wireEndAt(project, op.from, "`from`", solder);
@@ -691,12 +729,51 @@ function wireEndAt(project: ProjectFile, end: readonly number[] | string, what: 
   if (typeof end !== "string") {
     if (onBoardOnly) checkOnBoard(project, end, what, SOLDER_ON_BOARD);
     else checkPlace(project, end, what);
+    if (project.board.type === "breadboard") checkBreadboardEnd(project, toGridPos(end), what);
     return {at: toGridPos(end), said: showHole(end)};
   }
   const pin = findPin(end, pinsByRef(boardPins(project)));
   if (typeof pin === "string") throw new OpError(`${what} ${pin}.`);
   if (onBoardOnly && !isOnBoard(project.board, pin.at)) throw new OpError(`${what} ${pinName(pin)} is off the board. ${SOLDER_ON_BOARD}`);
+  // On a breadboard the pin fills its hole: the wire goes in the nearest empty hole of its strip.
+  if (project.board.type === "breadboard" && isOnBoard(project.board, pin.at)) {
+    const free = emptyHolesOfStrip(project, pin.at)[0];
+    if (!free) throw new OpError(`${what} ${pinName(pin)}'s strip has no empty hole left for a wire: move a part, or wire to another of the net's strips.`);
+    return {at: free, said: `${pinName(pin)}'s strip at ${showHole(free)}`};
+  }
   return {at: pin.at, said: `${pinName(pin)} ${showHole(pin.at)}`};
+}
+
+// The holes on a breadboard where something is already: parts' pins and wires' ends.
+function takenHoles(project: ProjectFile): Set<string> {
+  const taken = new Set<string>();
+  for (const pin of boardPins(project)) taken.add(holeKey(pin.at));
+  for (const wire of project.wires) for (const at of [wire.from, wire.to]) taken.add(holeKey(at));
+  return taken;
+}
+
+const holeKey = ([c, r]: readonly number[]) => `${c},${r}`;
+
+// The empty holes of the breadboard's strip (or rail) through `at`, nearest first.
+function emptyHolesOfStrip(project: ProjectFile, at: GridPos): GridPos[] {
+  const board = project.board;
+  if (board.type !== "breadboard") return [];
+  const taken = takenHoles(project);
+  return (breadboardStripAt(board.size, at) ?? [])
+    .filter(hole => !taken.has(holeKey(hole)))
+    .sort((a, b) => Math.hypot(a[0] - at[0], a[1] - at[1]) - Math.hypot(b[0] - at[0], b[1] - at[1]));
+}
+
+// A wire's end on a breadboard goes into a hole, an empty one.
+function checkBreadboardEnd(project: ProjectFile, at: GridPos, what: string) {
+  const board = project.board;
+  if (board.type !== "breadboard" || !isOnBoard(board, at)) return;
+  if (!breadboardHole(board.size, at)) {
+    throw new OpError(`${what} ${showHole(at)} is ${breadboardHoleName(board.size, at)}, where the breadboard has no hole.`);
+  }
+  if (!takenHoles(project).has(holeKey(at))) return;
+  const free = emptyHolesOfStrip(project, at).slice(0, 3);
+  throw new OpError(`${what} ${showHole(at)} (${breadboardHoleName(board.size, at)}) holds something already, and a breadboard's hole takes one lead or wire end.${free.length ? ` Its strip's empty holes: ${free.map(showHole).join(", ")}.` : " Its strip has no empty hole."} Or name the pin ("U1.8"), and the wire goes beside it.`);
 }
 
 function findWire(project: ProjectFile, selector: number | number[][]): number {
@@ -714,6 +791,7 @@ function findWire(project: ProjectFile, selector: number | number[][]): number {
 
 function setBoard(project: ProjectFile, op: Op<"set_board">): string {
   const {board} = project;
+  if (board.type === "breadboard") throw new OpError("This is the breadboard: change its size with set_breadboard.");
   const cols = op.cols ?? board.cols;
   const rows = op.rows ?? board.rows;
   const type = op.type ?? board.type;
@@ -777,6 +855,32 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
     + `${moved.length ? ` Off the board, ${moved.join(", ")} moved with the edge${moved.length === 1 ? "" : "s"} past ${moved.length === 1 ? "it" : "them"}.` : ""}`;
 }
 
+// The breadboard's size, and the space it keeps round it for parts off it (a battery holder, a
+// pot on its leads): everything stays at the hole of the same name, or the change is refused.
+function setBreadboard(project: ProjectFile, op: Op<"set_breadboard">): string {
+  const board = project.board;
+  if (board.type !== "breadboard") throw new OpError('set_breadboard changes the breadboard: give edit_project layout "breadboard".');
+  const size = op.size ?? board.size;
+  if (!isBreadboardSize(size)) throw new OpError("`size` is \"half\", \"full\" or \"mini\".");
+  const space = op.offBoardSpace ?? offBoardSpace(board);
+  if (space > MAX_OFF_BOARD_SPACE) throw new OpError(`\`offBoardSpace\` is at most ${MAX_OFF_BOARD_SPACE} holes.`);
+  const {entries, dropped} = resizedBreadboard(project, size);
+  const lost = [dropped.parts && plural(dropped.parts, "part"), dropped.wires && plural(dropped.wires, "wire"), dropped.notes && plural(dropped.notes, "note")].filter(Boolean);
+  if (lost.length) throw new OpError(`${lost.join(", ")} wouldn't fit on a ${size} breadboard (its holes are where render_board shows them). Move or remove them first.`);
+  const next = {...entries, board: {...entries.board, ...(space ? {offBoardSpace: space} : {})}};
+  if (!space) delete next.board.offBoardSpace;
+  const fits = (at: readonly number[]) => isInWorkspace(next.board, toGridPos(at));
+  const out = [
+    ...allParts({...project, ...next}).filter(part => partPins({...project, ...next, placedIcs: part.kind === "ic" ? [part.entry] : [], placedStandardComponents: part.kind === "standard-component" ? [part.entry] : [], placedAdvancedComponents: part.kind === "advanced-component" ? [part.entry] : []})
+      .some(p => p.pins.some(pin => !fits(pin.at)))).map(part => part.ref),
+    ...next.wires.flatMap((wire, i) => wirePoints(wire).every(fits) ? [] : [`wires[${i}]`]),
+  ];
+  if (out.length) throw new OpError(`These wouldn't fit in ${space ? `${space} holes of space` : "no space"} round the breadboard: ${out.join(", ")}.`);
+  Object.assign(project, next);
+  const shape = breadboardShape(size);
+  return `The breadboard is now ${shape.name.toLowerCase()} (${shape.tiePoints} holes, a ${shape.cols}×${shape.rows} grid)${space ? ` with ${space} holes of space round it for parts off it` : ""}.`;
+}
+
 // The board, for an op on its strip cuts.
 function stripboard(project: ProjectFile, at: number[][]): Extract<ProjectFile["board"], {type: "stripboard"}> {
   const board = project.board;
@@ -833,6 +937,7 @@ function removeSchematic(project: ProjectFile): string {
 type BuildItemInput = Op<"set_build_order">["steps"][number]["items"][number];
 
 function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string {
+  if (project.board.type === "breadboard") throw new OpError("A build order is for soldering the board: give layout \"board\".");
   if (!op.steps.length) {
     delete project.build;
     return "Back to the automatic build order, the lowest parts first.";
@@ -920,5 +1025,13 @@ function whereItIs(project: ProjectFile, ref: string): string {
     const off = part.pins.filter(pin => !isOnBoard(board, pin.at)).map(pin => `${pin.pin} ${showHole(pin.at)}`);
     throw new OpError(`${ref} would sit across the board's edge, pins ${on.join(", ")} on it and ${off.join(", ")} off it: a part goes all on the board or all off it.`);
   }
+  if (board.type === "breadboard") {
+    const lost = part.pins.filter(pin => isOnBoard(board, pin.at) && !hasHole(board, pin.at));
+    if (lost.length) {
+      throw new OpError(`${ref} would have ${lost.map(pin => `pin ${pin.pin} ${showHole(pin.at)}`).join(", ")} where the breadboard has no hole (${lost.map(pin => breadboardHoleName(board.size, pin.at)).join(", ")}). ${CHANNEL_HINT}`);
+    }
+  }
   return pins.every(at => !isOnBoard(board, at)) ? ", off the board" : "";
 }
+
+const CHANNEL_HINT = "A chip straddles the channel with its pins in the rows either side of it: render_board shows where the holes are.";

@@ -1,3 +1,4 @@
+import {BoardState} from "../state/BoardState";
 import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
 import type {Part} from "../interfaces/placed-part.interface";
@@ -36,6 +37,7 @@ function facesToJoin(dot: IDot): Set<WireSide> {
 
 // The jumpers passing over (or bending over) `dot` that would join what's in it.
 function jumpersOver(dot: IDot): ILine[] {
+  if (BoardState.isBreadboard) return [];
   const faces = facesToJoin(dot);
   return LineState.lines.filter(line => isJumper(line) && faces.has(faceOf(line)) && distanceAlong(line, dot) !== undefined);
 }

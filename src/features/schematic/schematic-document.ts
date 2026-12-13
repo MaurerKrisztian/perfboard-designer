@@ -11,12 +11,14 @@ import {transposedPinNames} from "../../parts/pin-names";
 import {SchematicState} from "../../state/SchematicState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {HistoryState} from "../../state/HistoryState";
-import {PartState} from "../../state/PartState";
+import {placedPartPlan} from "../../project-file/part-plans";
+import {partEntry} from "../project/board-entries";
 import {requestRedraw} from "../redraw-request";
 import {askConfirm, tell} from "../ask-dialog";
 import {reportUsage} from "../analytics";
-import {getSaveJson} from "../project/save-project";
+import {boardSnapshot} from "../project/save-project";
 import {applyPartFacts, factsFromPlan, partFacts, sameFacts} from "../part-facts";
+import {activeLayoutName, mountedPart, syncHeldParts} from "../layouts";
 
 // The open project's schematic as a document: changing it as one undoable step, opening it with a
 // project, and keeping it, its requirements and the board in step.
@@ -96,7 +98,7 @@ function boardFollows(before: SavedSchematic | undefined, next: SavedSchematic):
   for (const symbol of next.symbols) {
     const old = was.get(symbol.id);
     if (old && old.ref === symbol.ref && old.part === symbol.part) continue;
-    const part = PartState.parts.find(item => item.instanceId === symbol.id);
+    const part = mountedPart(symbol.id);
     if (!part) continue;
     const from = partFacts(part);
     const to = factsFromPlan(symbol.ref, symbol.part, part);
@@ -104,6 +106,7 @@ function boardFollows(before: SavedSchematic | undefined, next: SavedSchematic):
     changes.push({type: "set", kind: "part-facts", part, from, to});
   }
   for (const change of changes) if (change.kind === "part-facts") applyPartFacts(change.part, change.to);
+  if (changes.length) syncHeldParts();
   return changes;
 }
 
@@ -197,9 +200,15 @@ export function syncWithBoard(project: ProjectFile): boolean {
 // the edit so Undo restores every bend, even if a wire shrank to nothing.
 export function withSyncedSchematic(change: IChange): IChange {
   const before = SchematicState.current;
-  if (!before) return change;
+  syncHeldParts();
   const requirements = RequirementsState.current;
-  syncWithBoard(getSaveJson());
+  if (before) syncWithBoard(boardSnapshot());
+  else if (requirements && (change.kind === "part-facts" || change.kind === "pin-names")) {
+    const part = change.part;
+    const components = requirements.components.map(component => component.id === part.instanceId
+      ? {...component, ref: part.ref, part: placedPartPlan(partEntry(part))} : component);
+    if (!sameJson(components, requirements.components)) RequirementsState.current = {...requirements, components};
+  }
   const changes = [change];
   if (before !== SchematicState.current) {
     changes.push({type: "set", kind: "schematic", from: before, to: SchematicState.current});
@@ -251,7 +260,7 @@ export async function redrawFromRequirements(ask = true): Promise<boolean> {
 // A new schematic drawn from these requirements (an imported netlist's), in place of the one there
 // is, and the board's required connections with it: one undoable step, nothing asked.
 export function drawSchematicOf(requirements: CircuitRequirements): boolean {
-  const schematic = tryLayout(() => schematicFromRequirements(requirements, getSaveJson()));
+  const schematic = tryLayout(() => schematicFromRequirements(requirements, boardSnapshot()));
   if (!schematic) return false;
   if (schematic.symbols.length !== requirements.components.length) {
     void tell("Missing parts", "Some required parts have no symbol or placement. Place or define them before drawing this circuit.");
@@ -262,15 +271,16 @@ export function drawSchematicOf(requirements: CircuitRequirements): boolean {
   return true;
 }
 
-// A new schematic laid out from the board as it's wired, in place of the one there is (asking first).
-export async function drawFromBoard(): Promise<boolean> {
+// A new schematic laid out from a build as it's wired (the one open, else `from`, the other one's
+// project file, called `name`), in place of the one there is (asking first).
+export async function drawFromBoard(from?: ProjectFile, name = activeLayoutName()): Promise<boolean> {
   const hasPlan = RequirementsState.current;
   if ((SchematicState.current || hasPlan?.nets.length || hasPlan?.components.length) && !await askConfirm(
-    "Draw the schematic from the board?",
-    "This replaces the drawing and required connections with the current board wiring, including any wiring mistakes. Parts still waiting for placement will be omitted. Undo restores the previous circuit.",
-    "Draw from the board",
+    `Draw the schematic from the ${name}?`,
+    `This replaces the drawing and required connections with the ${name}'s wiring as it is, including any wiring mistakes. Parts still waiting for placement will be omitted. Undo restores the previous circuit.`,
+    `Draw from the ${name}`,
   )) return false;
-  const project = getSaveJson();
+  const project = from ?? boardSnapshot();
   const schematic = tryLayout(() => schematicFromBoard(project));
   if (!schematic) return false;
   changeSchematic(schematic, [], true);

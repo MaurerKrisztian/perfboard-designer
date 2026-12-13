@@ -82,3 +82,16 @@ export {schematicChecks} from "../../src/project-file/schematic/schematic-checks
 export {requirementsFollowSchematic, schematicInStep, withSchematic} from "../../src/project-file/schematic/schematic-project";
 export {symbolShape, symbolPins, labelDirection, labelRotationFor} from "../../src/project-file/schematic/schematic-symbols";
 export {renderSchematicSvg, schematicBounds} from "../../src/board-render";
+// The breadboard (format version 16): the circuit built a second way, on a solderless breadboard
+// beside the board, its holes joined in strips of five and along its rails; handed to everything
+// that reads a board as a project file of its own (layoutProject()).
+export {
+  BREADBOARD_SIZES, breadboardHole, breadboardHoleName, breadboardShape, breadboardStripAt, type BreadboardSize, isBreadboardSize,
+  railName,
+} from "../../src/project-file/breadboard";
+export {resizedBreadboard} from "../../src/project-file/breadboard-size";
+export {
+  emptyBreadboard, LAYOUT_KINDS, type LayoutKind, layoutEntries, layoutProject, projectParts, withLayout, withTwinsInStep,
+} from "../../src/project-file/layouts";
+export {hasHole} from "../../src/project-file/board-holes";
+export {placedEntries, type PlacedEntry} from "../../src/project-file/part-plans";

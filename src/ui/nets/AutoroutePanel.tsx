@@ -43,6 +43,7 @@ export function AutoroutePanel({reports, busy, conflict}: {reports: RequiredNetR
   const last = useEditor(shownAutorouteOutcome);
   const fromScratch = useEditor(() => AutorouteState.fromScratch);
   const stripboard = useEditor(() => BoardState.isStripboard);
+  const breadboard = useEditor(() => BoardState.isBreadboard);
   const cuts = useEditor(() => AutorouteState.settings.cuts);
   const left = reports.filter(routable).length;
   const all = reports.filter(wireable).length;
@@ -63,7 +64,7 @@ export function AutoroutePanel({reports, busy, conflict}: {reports: RequiredNetR
     );
   }
   const can = fromScratch ? all > 0 : left > 0;
-  const wiring = stripboard ? cuts ? "link and cut" : "link" : "wire";
+  const wiring = breadboard ? "jumper" : stripboard ? cuts ? "link and cut" : "link" : "wire";
   return (
     <div className="reqs-route">
       <div className="reqs-route-head">

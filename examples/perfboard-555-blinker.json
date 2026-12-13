@@ -1,7 +1,7 @@
 {
   "version": 9,
   "board": {"type": "perfboard", "cols": 20, "rows": 15},
-  "description": "An NE555 timer flashes a red LED about once a second from a 9 V battery, laid out the way the Learn guides suggest: https://perfboarddesigner.com/learn/\n\n**Power in.** The battery's leads go into the screw terminal J1 on the left edge, + at the top. D2 (1N4001) protects the circuit from a battery connected the wrong way round, and C3 (100 µF) steadies the supply right where it comes in.\n\n**Rails.** Bare tinned wire on the solder side carries +9 V along the top and ground along the bottom, and a ground bus runs from J1 past C3 to U1.1.\n\n**The timer.** U1 sits in the middle, in an 8-pin socket, with C4 (100 nF) right across its supply pins U1.8 and U1.1. The red jumper ties U1.4 (reset) to +9 V. A short link under the socket, on the solder side, joins U1.2 to U1.6.\n\n**Timing.** R1 (1 kΩ), R2 (68 kΩ) and C1 (10 µF) set the speed: about 0.48 s on and 0.47 s off. C2 (10 nF) keeps U1.5 quiet.\n\n**Output.** U1.3 lights D1 through R3 (470 Ω), at about 10 mA.\n\n**Mounting.** The four corners are kept clear for M3 screws.",
+  "description": "An NE555 timer flashes a red LED about once a second from a 9 V battery, laid out the way the Learn guides suggest: https://perfboarddesigner.com/learn/\n\n**Breadboard.** U1 straddles the center channel at columns 14–17. Red jumpers carry power, black jumpers connect ground and green jumpers link the timing network to pins 2 and 6. The LED is at the lower right.\n\n**Perfboard.** The battery's leads go into the screw terminal J1 on the left edge, + at the top. D2 (1N4001) protects the circuit from a battery connected the wrong way round, and C3 (100 µF) steadies the supply right where it comes in.\n\n**Rails.** Bare tinned wire on the solder side carries +9 V along the top and ground along the bottom, and a ground bus runs from J1 past C3 to U1.1.\n\n**The timer.** U1 sits in the middle, in an 8-pin socket, with C4 (100 nF) right across its supply pins U1.8 and U1.1. The red jumper ties U1.4 (reset) to +9 V. A short link under the socket, on the solder side, joins U1.2 to U1.6.\n\n**Timing.** R1 (1 kΩ), R2 (68 kΩ) and C1 (10 µF) set the speed: about 0.48 s on and 0.47 s off. C2 (10 nF) keeps U1.5 quiet.\n\n**Output.** U1.3 lights D1 through R3 (470 Ω), at about 10 mA.\n\n**Mounting.** The four corners are kept clear for M3 screws.",
   "pads": [
     {"at": [1, 1], "note": "M3"},
     {"at": [18, 1], "note": "M3"},
@@ -43,6 +43,44 @@
     {"ref": "J1", "instanceId": "j1", "pinDescription": {"1": "+", "2": "−"}, "definitionId": "screw-terminal-2", "at": [1, 4], "rotation": 90, "rows": 1, "cols": 1}
   ],
   "customIcs": [],
+  "breadboard": {
+    "board": {"type": "breadboard", "size": "half", "cols": 32, "rows": 18},
+    "pads": [],
+    "wires": [
+      {"from": [9, 3], "to": [9, 0], "color": "#ef4444", "width": 6},
+      {"from": [14, 3], "to": [14, 0], "color": "#ef4444", "width": 6},
+      {"from": [28, 0], "to": [28, 16], "color": "#ef4444", "width": 6},
+      {"from": [17, 16], "to": [17, 13], "color": "#ef4444", "width": 6},
+      {"from": [3, 3], "to": [3, 1], "color": "#1e293b", "width": 6},
+      {"from": [8, 3], "to": [8, 1], "color": "#1e293b", "width": 6},
+      {"from": [12, 3], "to": [12, 1], "color": "#1e293b", "width": 6},
+      {"from": [3, 7], "to": [3, 17], "color": "#1e293b", "width": 6},
+      {"from": [8, 17], "to": [10, 11], "color": "#1e293b", "width": 6, "via": [[8, 11]]},
+      {"from": [14, 17], "to": [14, 14], "color": "#1e293b", "width": 6},
+      {"from": [26, 17], "to": [23, 11], "color": "#1e293b", "width": 6, "via": [[26, 11]]},
+      {"from": [21, 4], "to": [16, 4], "color": "#10b981", "width": 6},
+      {"from": [16, 6], "to": [11, 6], "color": "#10b981", "width": 6},
+      {"from": [11, 7], "to": [11, 10], "color": "#10b981", "width": 6},
+      {"from": [11, 11], "to": [15, 11], "color": "#10b981", "width": 6}
+    ],
+    "placedIcs": [
+      {"ref": "U1", "instanceId": "u1", "name": "NE555 Timer", "widthPin": 4, "heightPin": 4, "rotation": 270, "pinDescription": {"1": "GND", "2": "TRIG", "3": "OUT", "4": "RESET", "5": "CTRL", "6": "THRESH", "7": "DISCH", "8": "VCC"}, "at": [14, 7], "category": "ics.timers"}
+    ],
+    "placedStandardComponents": [
+      {"ref": "D2", "instanceId": "d2", "definitionId": "diode", "from": [5, 7], "to": [9, 7], "value": "1N4001"},
+      {"ref": "C3", "instanceId": "c3", "definitionId": "electrolytic-capacitor", "from": [8, 5], "to": [9, 5], "value": "100µF"},
+      {"ref": "C4", "instanceId": "c4", "definitionId": "ceramic-capacitor", "from": [12, 4], "to": [14, 4], "value": "100nF"},
+      {"ref": "R1", "instanceId": "r1", "definitionId": "resistor", "from": [15, 0], "to": [15, 4], "value": "1kΩ"},
+      {"ref": "R2", "instanceId": "r2", "definitionId": "resistor", "from": [15, 5], "to": [21, 5], "value": "68kΩ"},
+      {"ref": "C1", "instanceId": "c1", "definitionId": "electrolytic-capacitor", "from": [10, 13], "to": [11, 13], "value": "10µF"},
+      {"ref": "C2", "instanceId": "c2", "definitionId": "ceramic-capacitor", "from": [17, 3], "to": [17, 1], "value": "10nF"},
+      {"ref": "R3", "instanceId": "r3", "definitionId": "resistor", "from": [16, 11], "to": [22, 11], "value": "470Ω"},
+      {"ref": "D1", "instanceId": "d1", "definitionId": "led", "from": [23, 13], "to": [22, 13], "color": "red"}
+    ],
+    "placedAdvancedComponents": [
+      {"ref": "J1", "instanceId": "j1", "pinDescription": {"1": "+", "2": "−"}, "definitionId": "screw-terminal-2", "at": [5, 5], "rotation": 180, "rows": 1, "cols": 1}
+    ]
+  },
   "schematic": {
     "symbols": [
       {"id": "u1", "ref": "U1", "part": {"kind": "ic", "name": "NE555 Timer", "widthPin": 4, "heightPin": 4, "pinDescription": {"1": "GND", "2": "TRIG", "3": "OUT", "4": "RESET", "5": "CTRL", "6": "THRESH", "7": "DISCH", "8": "VCC"}, "category": "ics.timers"}, "at": [24, 16], "rotation": 0},

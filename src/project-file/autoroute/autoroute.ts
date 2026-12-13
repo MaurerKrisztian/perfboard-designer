@@ -1,3 +1,5 @@
+import {singleContact} from "../breadboard";
+import {partPins} from "../pin-positions";
 import {GridPos} from "../grid";
 import {fileVersionFor, ProjectFile, SavedWire} from "../project-file";
 import {computeNets, Net, Netlist} from "../nets";
@@ -94,7 +96,7 @@ const SIGNAL_COLORS = ["#10b981", "#eab308", "#3b82f6", "#f97316", "#a855f7", "#
 // Problems the router's own wires must never have: a wire would be wrong or untidy where it is.
 const ROUTING_FAULTS = new Set<ProblemKind>([
   "zero-length-wire", "duplicate-wire", "wire-end-loose", "wire-end-in-cut", "socket-taken", "pin-plugged-twice",
-  "wire-over-pin", "wire-over-wire-end", "stray-wires",
+  "wire-over-pin", "wire-over-wire-end", "stray-wires", "wire-end-no-hole", "hole-crowded",
 ]);
 
 function seededRandom(seed: number): () => number {
@@ -259,6 +261,23 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
       }
     }
     const cuts = planCuts(model, router).map(h => posOf(model, h));
+    // A suggested supply rail may have only one jumper when the route reached all
+    // pins another way. Trim those dead ends without disturbing existing wiring.
+    if (project.board.type === "breadboard") {
+      const fixed = [...partPins(project).flatMap(part => part.pins.map(pin => pin.at)),
+        ...project.wires.flatMap(wire => [wire.from, wire.to])];
+      let trimmed;
+      do {
+        const alone = singleContact(project.board.size, [...fixed, ...wires.flatMap(wire => [wire.from, wire.to])]);
+        trimmed = false;
+        for (let i = wires.length - 1; i >= 0; i--) {
+          if (!alone(wires[i].from) && !alone(wires[i].to)) continue;
+          wires.splice(i, 1);
+          wireNet.splice(i, 1);
+          trimmed = true;
+        }
+      } while (trimmed);
+    }
     return {wires, wireNet, cuts};
   };
 

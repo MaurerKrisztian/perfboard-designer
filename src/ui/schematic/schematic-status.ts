@@ -2,7 +2,7 @@ import {SchematicState} from "../../state/SchematicState";
 import {plannedPartValue} from "../../project-file/part-list";
 import {planName} from "../../features/schematic/schematic-parts";
 import {nextSymbolRef, refPrefixOf} from "../../project-file/schematic/schematic-edit";
-import {PartState} from "../../state/PartState";
+import {projectRefsBesides} from "../../features/layouts";
 import {schematicPinKey} from "../../project-file/schematic/schematic-nets";
 import {pinEndAt} from "../../features/schematic/schematic-hit";
 import {sheetReach} from "../../features/schematic/schematic-view";
@@ -30,7 +30,7 @@ export function schematicStatus(): StatusMessage {
       return {text: `Place copy${hints("Click to place", "Esc to cancel")}`, armed: true};
     case "symbol": {
       const {part, link} = tool.symbol;
-      const ref = link?.ref ?? nextSymbolRef(schematic, PartState.parts.map(other => other.ref), refPrefixOf(part));
+      const ref = link?.ref ?? nextSymbolRef(schematic, projectRefsBesides(), refPrefixOf(part));
       const value = plannedPartValue(part);
       return {
         text: `Placing ${ref} (${planName(part)}${value ? ` ${value}` : ""})${hints("Click to place", "R to turn", "X to mirror", ...(link ? [] : ["Shift-click to place more"]), "Esc to stop")}`,

@@ -1,8 +1,9 @@
 import {
-  computeNets, fittingText, GridPos, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
+  computeNets, fittingText, GridPos, hasHole, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
   ProjectFile, solderPathHoles, wireFittings, wireLegs, wirePoints,
 } from "./editor";
 import {holeKey, joinList, showHole} from "./text";
+import {boardSummary, breadboardLayoutText} from "./project-summary";
 
 // render_board's text drawing of a board: one cell per hole, so an agent can see where things are,
 // which holes are free and where wires run, without working it out from the file. Only draws:
@@ -106,7 +107,11 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   lines.push(`${" ".repeat(rowLabel)}  ${header.join("")}`.trimEnd());
   for (let r = top; r <= bottom; r++) {
     const row: string[] = [];
-    for (let c = left; c <= right; c++) row.push((cells.get(holeKey([c, r])) ?? (isOnBoard(board, [c, r]) ? "." : "_")).padEnd(width));
+    for (let c = left; c <= right; c++) {
+      // A breadboard's place with no hole (its channel, its margins) is left blank.
+      const empty = !isOnBoard(board, [c, r]) ? "_" : hasHole(board, [c, r]) ? "." : " ";
+      row.push((cells.get(holeKey([c, r])) ?? empty).padEnd(width));
+    }
     lines.push(`${String(r).padStart(rowLabel)}  ${row.join("")}`.trimEnd());
   }
 
@@ -118,9 +123,10 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     ? `, with ${space} holes of space round it for parts off the board (columns ${-space} to ${board.cols + space - 1}, rows ${-space} to ${board.rows + space - 1})`
     : "";
   const reachesOff = left < 0 || top < 0 || right >= board.cols || bottom >= board.rows;
+  const what = board.type === "breadboard" ? `A ${boardSummary(board)}. ${breadboardLayoutText(board.size).replace(/\.$/, "")}` : `${board.cols}×${board.rows} ${board.type}${strips}`;
   const out = [
-    `${board.cols}×${board.rows} ${board.type}${strips}${offSpace}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
-    `Key: ${KEY_TEXT}${reachesOff ? OFF_BOARD_KEY : ""}.`,
+    `${what}${offSpace}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
+    `Key: ${KEY_TEXT}${board.type === "breadboard" ? ", (blank) no hole" : ""}${reachesOff ? OFF_BOARD_KEY : ""}.`,
     "",
     ...lines,
   ];

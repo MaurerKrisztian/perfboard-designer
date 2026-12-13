@@ -1,3 +1,4 @@
+import {projectRefsBesides} from "../layouts";
 import type {RequiredPart} from "../../project-file/requirements";
 import {
   labelKey, SavedSchematic, SchematicLabel, SchematicPoint, SchematicSymbol, SchematicText, SymbolVariant,
@@ -17,7 +18,7 @@ import {SelectionState} from "../../state/SelectionState";
 import {requestRedraw} from "../redraw-request";
 import {askConfirm, askText} from "../ask-dialog";
 import {removePart} from "../placed-parts";
-import {getSaveJson} from "../project/save-project";
+import {boardSnapshot} from "../project/save-project";
 import {placeRequiredParts} from "../parts-to-place";
 import {changeSchematic, tryLayout} from "./schematic-document";
 import {armSymbol, finishWire, mirrorArmed, notifyBlockedMove, notifySchematic, setSchematicTool, turnArmed, wireStepBack} from "./schematic-tools";
@@ -177,7 +178,7 @@ function pasteAt(what: Copied, at: SchematicPoint) {
   if (!schematic) return;
   const [dx, dy] = [at[0] - what.at[0], at[1] - what.at[1]];
   const shift = (p: SchematicPoint): SchematicPoint => [p[0] + dx, p[1] + dy];
-  const boardRefs = PartState.parts.map(part => part.ref);
+  const boardRefs = projectRefsBesides();
   let next = schematic;
   const added: SchematicItem[] = [];
   for (const symbol of what.symbols) {
@@ -292,7 +293,7 @@ export function refFreeFor(id: string, ref: string): boolean {
   const key = ref.trim().toUpperCase();
   const schematic = current();
   return !schematic?.symbols.some(symbol => symbol.id !== id && symbol.ref.toUpperCase() === key)
-    && !PartState.parts.some(part => part.instanceId !== id && part.ref.toUpperCase() === key);
+    && !projectRefsBesides(id).some(ref => ref.toUpperCase() === key);
 }
 
 // The symbol dialog's changes: its ref, its part (value, colour, pin names, a pin block's size)
@@ -358,7 +359,7 @@ export function boardOnlyParts(): Part[] {
 
 // Arms a symbol for a board part the schematic doesn't have, to put down where it's clicked.
 export function addBoardPartToSchematic(part: Part) {
-  const entry = placedEntries(getSaveJson()).get(part.instanceId);
+  const entry = placedEntries(boardSnapshot()).get(part.instanceId);
   if (!entry) return;
   bringForward("schematic");
   void armSymbol(placedPartPlan(entry), {id: part.instanceId, ref: part.ref});
@@ -369,7 +370,7 @@ export function addBoardPartsToSchematic() {
   const schematic = current();
   if (!schematic) return;
   const ids = new Set(schematic.symbols.map(symbol => symbol.id));
-  const parts = boardLayoutParts(getSaveJson()).filter(part => !ids.has(part.id));
+  const parts = boardLayoutParts(boardSnapshot()).filter(part => !ids.has(part.id));
   if (!parts.length) return;
   const bounds = schematicBounds(schematic);
   const laid = tryLayout(() => layoutSchematic(parts, [], [], {origin: bounds ? [Math.floor(bounds.x), Math.ceil(bounds.y + bounds.h) + 3] : [4, 4]}));

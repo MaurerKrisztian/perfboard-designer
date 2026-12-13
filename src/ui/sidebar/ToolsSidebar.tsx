@@ -5,6 +5,8 @@ import {cx} from "../lib/class-names";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {ToolModes} from "./ToolModes";
 import {BoardSection} from "./BoardSection";
+import {BreadboardSection} from "./BreadboardSection";
+import {BoardState} from "../../state/BoardState";
 import {WireSection} from "./wire/WireSection";
 import {ComponentsSection} from "../catalog/ComponentsSection";
 import {BuildModeSheetButton} from "../build/BuildModeSheetButton";
@@ -24,6 +26,7 @@ export function ToolsSidebar() {
   const view = useStore(layoutStore, layout => layout.controlsView);
   const phone = usePhoneLayout();
   const schematic = useEditor(() => WorkspaceState.focus === "schematic");
+  const breadboard = useEditor(() => BoardState.isBreadboard);
   const sheetOpen = sheet === "add" || sheet === "more";
   const titles = schematic ? SCHEMATIC_SHEET_TITLES : SHEET_TITLES;
   const aside = useRef<HTMLElement>(null);
@@ -41,9 +44,9 @@ export function ToolsSidebar() {
         <button className="sheet-close" aria-label="Close" onClick={() => setSheet(undefined)}>✕</button>
       </div>
       {phone && (schematic ? <SchematicToolModes/> : <ToolModes/>)}
-      {phone && !schematic && <BuildModeSheetButton/>}
+      {phone && !schematic && !breadboard && <BuildModeSheetButton/>}
       <ComponentsSection/>
-      {!schematic && <><WireSection/><BoardSection/></>}
+      {!schematic && <><WireSection/>{breadboard ? <BreadboardSection/> : <BoardSection/>}</>}
     </aside>
   );
 }

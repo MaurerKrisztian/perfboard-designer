@@ -1,4 +1,4 @@
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot} from "./project/save-project";
 import {tell} from "./ask-dialog";
 import {reportUsage} from "./analytics";
 
@@ -6,7 +6,7 @@ import {reportUsage} from "./analytics";
 // writes), never live editor state, and is loaded on demand so three.js isn't part of the
 // editor's own bundle.
 export async function open3dView() {
-  const project = JSON.parse(JSON.stringify(getSaveJson()));
+  const project = JSON.parse(JSON.stringify(boardSnapshot()));
   const viewer = await import("../viewer-3d/viewer-3d").catch((err: unknown) => {
     console.error(err);
     return undefined;

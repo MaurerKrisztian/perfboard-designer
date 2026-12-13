@@ -299,6 +299,14 @@ export class BoardModel {
 
   private updateJoints(): boolean {
     const holes = new Map<string, SolderedHole>();
+    // Nothing's soldered on a breadboard: its parts' leads are held by its contacts.
+    if (this.boardKey.includes('"breadboard"')) {
+      if (!this.joints) return false;
+      this.dispose3d(this.joints);
+      this.joints = undefined;
+      this.jointsKey = "";
+      return true;
+    }
     const {width, height} = this.boardPx;
     const add = (hole: SolderedHole) => {
       if (hole.px > 0 && hole.py > 0 && hole.px < width && hole.py < height) holes.set(holeKey(hole.px, hole.py), hole);

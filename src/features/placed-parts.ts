@@ -11,7 +11,9 @@ import {RequirementsState} from "../state/RequirementsState";
 import {SchematicState} from "../state/SchematicState";
 import {includeRequiredComponents} from "../project-file/requirements";
 import {reportUsage} from "./analytics";
-import {straddlesEdge} from "./off-board";
+import {partRefusal} from "./off-board";
+import {heldParts, projectRefsBesides} from "./layouts";
+import {applyPartFacts, partFacts} from "./part-facts";
 
 // Stacking group of each kind within PartState.parts.
 const KIND_ORDER: Record<Part["kind"], number> = {"ic": 0, "standard-component": 1, "advanced-component": 2};
@@ -39,13 +41,16 @@ export function takeOffBoard(part: Part): boolean {
 // symbol's is free for it.
 function giveRef(part: Part, wanted?: string) {
   const symbols = (SchematicState.current?.symbols ?? []).filter(symbol => symbol.id !== part.instanceId);
-  const refs = new BoardRefs([...PartState.parts.map(p => p.ref), ...symbols.map(symbol => symbol.ref)]);
+  // Every part's on both layouts, but the same part's on the other (it shares its ref).
+  const refs = new BoardRefs([...projectRefsBesides(part.instanceId), ...symbols.map(symbol => symbol.ref)]);
   part.ref = wanted && refs.claim(wanted) ? wanted : refs.claimNext(refPrefixFor(part));
 }
 
 // New parts join the circuit requirements' inventory (when there are requirements), as the
 // change that does it; undefined when there's nothing to change. Not while there's a schematic,
 // whose requirements are its own: a part placed that isn't in it is the schematic panel's to add.
+// Each new one is required as placed (its plan), so the other layout lists it to place, and taken
+// off this one it's listed here again until it's forgotten.
 function requireParts(parts: Part[]): IChange | undefined {
   const before = RequirementsState.current;
   if (!before || !parts.length || SchematicState.current) return undefined;
@@ -54,6 +59,7 @@ function requireParts(parts: Part[]): IChange | undefined {
     placedStandardComponents: parts.flatMap(part => part.kind === "standard-component" ? [part.serialize()] : []),
     placedAdvancedComponents: parts.flatMap(part => part.kind === "advanced-component" ? [part.serialize()] : []),
   });
+  if (next === before) return undefined;
   RequirementsState.current = next;
   return {type: "set", kind: "requirements", from: before, to: next};
 }
@@ -62,8 +68,10 @@ function requireParts(parts: Part[]): IChange | undefined {
 // the board's edge, some pins on it and some off (off-board.ts). `ref`: the ref it should have,
 // when it's free (a part from the To place list keeps its schematic's).
 export function placePart(part: Part, ref?: string): boolean {
-  if (straddlesEdge(part)) return false;
-  giveRef(part, ref);
+  if (partRefusal(part)) return false;
+  const twin = heldParts().find(other => other.instanceId === part.instanceId && other.kind === part.kind);
+  if (twin) applyPartFacts(part, partFacts(twin));
+  giveRef(part, twin?.ref ?? ref);
   addToBoard(part);
   SelectionState.current = {kind: "part", part};
   const required = requireParts([part]);

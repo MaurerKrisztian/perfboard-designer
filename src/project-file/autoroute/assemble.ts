@@ -108,7 +108,8 @@ export function chainCost(model: RouteModel, costs: RouteCosts, chain: Chain): n
 // hole between them: under a part's body where there's one (out of the way, as under a chip), else
 // midway. Only between a routed net and anyone else: what isn't being routed is left as it is.
 export function planCuts(model: RouteModel, router: Router): number[] {
-  if (!model.strips) return [];
+  // A breadboard's strips can't be cut.
+  if (!model.strips || model.fixedStrips) return [];
   const horizontal = model.strips === "horizontal";
   const lines = horizontal ? model.rows : model.cols, along = horizontal ? model.cols : model.rows;
   const routed = model.nets.length;

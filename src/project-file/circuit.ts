@@ -1,9 +1,9 @@
 import type {BoardProblem} from "./board-checks";
 import type {ProjectFile} from "./project-file";
 import {computeNets, type Net} from "./nets";
-import {placedEntries, placedPartPlan} from "./part-plans";
+import {placedEntries} from "./part-plans";
 import {
-  type CircuitRequirements, type RequiredPin, requiredComponents, requiredNetReports, requiredPinKey,
+  type CircuitRequirements, type RequiredPin, plannedComponents, requiredNetReports, requiredPinKey,
   turnedParts, validateRequirements,
 } from "./requirements";
 
@@ -49,11 +49,7 @@ export function circuitFromLayout(components: CircuitRequirements["components"],
 }
 
 export function circuitFromBoard(project: ProjectFile): CircuitRequirements {
-  const entries = placedEntries(project);
-  const components = requiredComponents(project).map(component => {
-    const entry = entries.get(component.id);
-    return entry ? {...component, part: placedPartPlan(entry)} : component;
-  });
+  const components = plannedComponents(project);
   // When tracing a physical layout use its actual numbering, even if a different plan exists.
   return circuitFromLayout(components, boardLayout({...project, requirements: undefined}));
 }

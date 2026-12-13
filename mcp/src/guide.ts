@@ -2,7 +2,7 @@
 // the full guide, served as the resource perfboard://docs/guide. Keep the two in step.
 
 // Kept short: clients cut instructions off at about 2 KB. The rest is in the guide below.
-export const INSTRUCTIONS = `Perfboard Designer (https://perfboarddesigner.com) edits schematics, perfboards and stripboards. Give the user a link to open and edit the project.
+export const INSTRUCTIONS = `Perfboard Designer (https://perfboarddesigner.com) edits schematics, breadboards, perfboards and stripboards. Give the user a link to open and edit the project.
 
 1. Find parts with list_parts, then get_part with ids for pins, polarity and dimensions.
 2. Start a schematic with create_circuit, e.g. {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. For a board first, use new_project. Pass the returned projectId to other tools.
@@ -10,13 +10,15 @@ export const INSTRUCTIONS = `Perfboard Designer (https://perfboarddesigner.com) 
 4. For a board, use edit_project with set_board and add_part by ref. Group related parts and put connectors at edges. Then autoroute. Without a schematic or saved nets, supply expectNets (e.g. [["U1.8","R1.1"],...]). Inspect errors, warnings and render_board format "png". Move parts and autoroute fromScratch or edit wires with add_wire from/to and via for bends. Check again.
 5. Give the user the make_share_link result (store: true adds a short link where offered). show_board displays it in chat with MCP Apps.
 
+To build it on a breadboard too, pass layout "breadboard" to edit_project, autoroute, validate_project and the rest: the same parts, placed by ref.
+
 Board holes are [column,row] from 0 at top left, 2.54 mm apart. A hole joins one part pin or lead (except a part in a female header) and any number of wire ends. A jumper joins only its ends, even at bends or crossings. Solder paths join every hole they touch. A strip joins its holes up to a cut (add_cuts).
 
 See perfboard://docs/guide for details and read_share_link for existing work.`;
 
 export const GUIDE = `# Designing a board with Perfboard Designer
 
-Perfboard Designer (https://perfboarddesigner.com) edits schematics and physical perfboard and stripboard layouts. A link opens the project file in the user's browser. Preserve the existing parts, IDs, circuit and drawing when editing. The reader accepts JSON through version 15. Optional fields such as the schematic can appear with an earlier version number so older editors can still load the physical layout.
+Perfboard Designer (https://perfboarddesigner.com) edits schematics and physical breadboard, perfboard and stripboard layouts. A link opens the project file in the user's browser. Preserve the existing parts, IDs, circuit and drawing when editing. The reader accepts JSON through version 16. Optional fields such as the schematic can appear with an earlier version number so older editors can still load the physical layout.
 
 A project with a schematic uses its connections as the intended circuit. On a project without one, expectNets replaces the saved required connections and treats every other pin as intentionally unused. An empty list clears expectNets. With no expectNets, the board check compares the wiring against saved requirements if requirements.validate is true. It reports missing components and pins, missing or unexpected connections and incomplete pin coverage. Pins absent from saved requirements remain unchecked. Board edits never redefine the intended circuit from the wiring alone.
 
@@ -119,6 +121,12 @@ Change an existing schematic with edit_project. Its ops run in order and any rej
 To draw a circuit inside an existing project, use set_schematic with the same fields as create_circuit. Placed parts are included by ref. Alternatively use fromRequirements true for the saved circuit, or fromBoard true for the actual wiring. Only use replace true when intentionally replacing an existing drawing or a different circuit. remove_schematic keeps the required connections.
 
 To build the board, choose its size with set_board. Place symbols by ref, e.g. \`{"op":"add_part","ref":"R1","from":[2,3],"to":[6,3]}\`. The part inherits its value, colour and pin names. Taking a part off the board puts it back in To place. Run autoroute without expectNets. Any explicit expectNets on a project with a schematic apply to board checks and routing only. The schematic remains the saved source of the required connections.
+
+## The breadboard
+
+A project can be built twice: on its board (the perfboard or stripboard it's soldered on) and on a solderless breadboard to try it first (format version 16, the file's \`breadboard\`). Give layout "breadboard" to edit_project, autoroute, validate_project, get_nets, get_pin_positions, and view "breadboard" to render_board and show_board: each works on the breadboard as on a board, with the project's schematic (or required connections) as the circuit, so it's checked against the same nets. The parts are the same parts: \`{"op":"add_part","ref":"R1","from":[4,3],"to":[8,3]}\` with the ref of a part on the schematic or the board places that part on the breadboard too, and a ref, value or pin names changed on one follow on the other.
+
+Its holes are on a 2.54 mm grid like a board's, but not everywhere: render_board says where, for its size (set_breadboard: "half", 400 holes, the default; "full", 830; "mini", 170, no rails). On a half or full one, its numbered columns 1 to 30 (63) each hold two strips of five joined holes, rows 3-7 above the channel and rows 10-14 below it; rows 8-9 are the channel, where a chip straddles with its pins in rows 7 and 10 (at rotation 270, pin 1 bottom left). Rows 0 and 1 are the top + and − rails, rows 16 and 17 the bottom ones, each joined all along. Join things by putting them in one strip; a jumper wire joins two strips. A hole takes one lead or one wire end: a wire to a pin by name ("U1.8") goes in the nearest empty hole of that pin's strip. Two-lead parts go across columns (both leads in one strip shorts them out). No solder paths, cuts or wires underneath. autoroute wires it with jumpers from strip to strip and runs the supply along the rails.
 
 ## Describing the board
 

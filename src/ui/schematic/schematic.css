@@ -41,14 +41,27 @@
   white-space: nowrap;
 }
 
-/* The header's switch: Schematic, Board, or both, one at a time, as one segmented control. */
+/* The header's switch: Schematic, Breadboard, the board, one at a time, as one segmented control,
+   and Side by side after a hairline. */
 .workspace-switch {
   display: flex;
+  align-items: center;
   gap: 2px;
   padding: 2px;
   background-color: var(--ink-0);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
+}
+
+.workspace-steps {
+  display: flex;
+  gap: 2px;
+}
+
+.header-actions button.workspace-split {
+  margin-left: 2px;
+  border-left: 1px solid var(--line);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
 }
 
 .header-actions button.workspace-btn {
@@ -566,7 +579,7 @@ button.symbol-led {
 }
 
 /* The phone layout (the media query usePhoneLayout matches): fingers zoom, so no zoom buttons or
-   focus; the switch is icons alone; and the More sheet's schematic tools aren't in the
+   focus; the switch has its own row; and the More sheet's schematic tools aren't in the
    Add sheet (the parts are). */
 @media (max-width: 768px), (pointer: coarse) and (max-width: 1024px), (pointer: coarse) and (max-height: 500px) {
   #schematicZoomInBtn,
@@ -576,8 +589,35 @@ button.symbol-led {
     display: none;
   }
 
-  .header-actions button.workspace-btn {
-    padding: 0.4rem 0.5rem;
+  .app-header .workspace-switch {
+    position: absolute;
+    bottom: 6px;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  .app-header .workspace-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .app-header .workspace-steps button.workspace-btn {
+    min-width: 0;
+    height: 35px;
+    padding: 0 2px;
+    justify-content: center;
+    gap: 0.32rem;
+    font-size: clamp(0.74rem, 3.4vw, 0.88rem);
+    font-weight: 600;
+  }
+
+  .workspace-steps .btn-label {
+    display: block;
+  }
+
+  @media (max-width: 355px) {
+    .workspace-steps .icon { display: none; }
   }
 
   #controls[data-view="add"] #schematicToolModes {

@@ -1,3 +1,6 @@
+import {heldParts} from "./layouts";
+import {partEntry} from "./project/board-entries";
+import {placedPartPlan} from "../project-file/part-plans";
 import {ActiveTool, PlannedPlacement, ToolState} from "../state/ToolState";
 import {PartState} from "../state/PartState";
 import {RequirementsState} from "../state/RequirementsState";
@@ -5,7 +8,7 @@ import {SelectionState} from "../state/SelectionState";
 import {partsToPlace, RequiredComponent} from "../project-file/requirements";
 import {isCategoryId} from "../parts/catalog-categories";
 import {Ic} from "./ic";
-import {setActiveTool} from "./active-tool";
+import {facingBreadboard, setActiveTool} from "./active-tool";
 import {whenPlannedPartPlaced} from "./tools/planned-part";
 
 // Placing the required parts that aren't on the board yet: any required part with what to place
@@ -22,9 +25,10 @@ export function requiredPartsToPlace(): RequiredComponent[] {
 
 // The placement tool that places `component` as planned.
 function toolFor(component: RequiredComponent): ActiveTool | undefined {
-  const plan = component.part;
+  const twin = heldParts().find(part => part.instanceId === component.id);
+  const plan = twin ? placedPartPlan(partEntry(twin)) : component.part;
   if (!plan) return undefined;
-  const planned: PlannedPlacement = {componentId: component.id, ref: component.ref, part: plan};
+  const planned: PlannedPlacement = {componentId: component.id, ref: twin?.ref ?? component.ref, part: plan};
   if (plan.kind === "standard-component") return {kind: "standard-component", definitionId: plan.definitionId, planned};
   if (plan.kind === "ic") {
     const template = new Ic(plan.widthPin, plan.heightPin, {...plan.pinDescription}, plan.name);
@@ -65,6 +69,6 @@ export function listenForPlannedPlacements() {
       return;
     }
     SelectionState.clear();
-    ToolState.active = tool;
+    ToolState.active = facingBreadboard(tool);
   });
 }

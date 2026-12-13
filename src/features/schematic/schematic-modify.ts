@@ -1,3 +1,4 @@
+import {mountedPart} from "../layouts";
 import type {RequiredPart} from "../../project-file/requirements";
 import {requiredPartPins} from "../../project-file/part-plans";
 import {circuitPinGroups} from "../../project-file/circuit";
@@ -9,7 +10,7 @@ import {formatComponentValue, parseComponentValue} from "../../parts/component-v
 import {VALUE_EXAMPLES} from "../standard-components/standard-component-actions";
 import {SchematicState} from "../../state/SchematicState";
 import {changeSchematic, requirementsOf} from "./schematic-document";
-import {boardPartOf, selectedSymbols} from "./schematic-actions";
+import {selectedSymbols} from "./schematic-actions";
 import {notifyBlockedMove} from "./schematic-tools";
 
 // The unit its value is in, and whether it may be words besides ("B10K" on a pot).
@@ -89,7 +90,7 @@ export function arrangeSelection(axis: 0 | 1, distribute = false) {
 // Never discard an existing pin. A mounted two-lead component can reuse both anchors. Other
 // packages need to be removed from the board first, so that their footprint can be placed anew.
 export function compatiblePart(symbol: SchematicSymbol, part: RequiredPart) {
-  if (boardPartOf(symbol.id) && (symbol.part.kind !== "standard-component" || part.kind !== "standard-component")) return false;
+  if (mountedPart(symbol.id) && (symbol.part.kind !== "standard-component" || part.kind !== "standard-component")) return false;
   const pinNumbers = (plan: RequiredPart) => requiredPartPins(plan).map(p => p.pin).sort().join(",");
   return pinNumbers(part) === pinNumbers(symbol.part);
 }

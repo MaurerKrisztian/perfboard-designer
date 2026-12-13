@@ -1,4 +1,5 @@
 import {BoardType, SavedHoleNames, StripDirection} from "../project-file/project-file";
+import {BreadboardSize, DEFAULT_BREADBOARD_SIZE} from "../project-file/breadboard";
 
 // What kind of board the layout is on. Change it through setBoardSetup (board-type.ts), which
 // also keeps the sidebar switches and the Cut tool in step. Strip cuts live on the dots
@@ -11,6 +12,9 @@ export interface BoardSetup {
 
 export class BoardState {
   static setup: BoardSetup = {type: "perfboard", strips: "horizontal"};
+  // A breadboard's size (breadboard.ts), while the layout open is the breadboard (setup.type
+  // "breadboard"); its grid is that size's. Changed like a resize (src/features/breadboard-size.ts).
+  static breadboardSize: BreadboardSize = DEFAULT_BREADBOARD_SIZE;
   // How many holes of space the board keeps round it for parts off it (SavedBoard.offBoardSpace):
   // 0 for none. The grid's dots reach that far (createDotGrid), so it changes as a resize does.
   static offBoardSpace = 0;
@@ -20,5 +24,11 @@ export class BoardState {
 
   static get isStripboard(): boolean {
     return BoardState.setup.type === "stripboard";
+  }
+
+  // The layout open is the breadboard: nothing soldered, a hole takes one thing, the board's own
+  // strips and rails.
+  static get isBreadboard(): boolean {
+    return BoardState.setup.type === "breadboard";
   }
 }

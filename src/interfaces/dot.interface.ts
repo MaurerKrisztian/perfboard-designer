@@ -7,6 +7,9 @@ export interface IDot {
   // src/project-file/off-board.ts), where a part's pins and wire ends go but no note, cut or solder
   // path does.
   offBoard?: boolean;
+  // A breadboard's place with no hole (its margins, its channel, the rows its numbers are printed in,
+  // a rail's gaps): nothing goes in it, though a wire may bend over it. See breadboard.ts.
+  noHole?: boolean;
   x: number,
   y: number,
 }

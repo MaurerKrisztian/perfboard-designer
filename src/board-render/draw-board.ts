@@ -32,7 +32,8 @@ export function boardSizePx(board: SavedBoard): {width: number; height: number} 
 }
 
 export function drawBoard(painter: Painter, project: ProjectFile, view: BoardView = PLAIN_VIEW) {
-  if (view.solderSide) {
+  // A breadboard has no solder side: it's never turned over.
+  if (view.solderSide && project.board.type !== "breadboard") {
     drawSolderSide(painter, project, !!view.holeLabels, view.highlight, view.build);
     return;
   }
@@ -60,8 +61,9 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // 0. The space round the board for parts off it, where the editor shows it.
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   // 1. The bare board, with a stripboard's strips and cuts, and what's printed round its edge.
-  look.paintBoard(painter, project.board, width, height);
-  if (view.holeLabels) drawHoleLabels(painter, project.board, width, height);
+  look.paintBoard(painter, project.board, width, height, view.zoom);
+  // A breadboard prints its own, on its plastic.
+  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
   // 2. Chips, lying flat under the holes.
   drawLayer("under-board");
   // 3. Holes, except those a chip's body covers.
@@ -190,8 +192,8 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
 
   // 1. The board, its strips tinted with the nets they carry, its holes, what's printed round it.
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
-  paintCircuitBoard(painter, project, coloring, width, height);
-  if (view.holeLabels) drawHoleLabels(painter, project.board, width, height);
+  paintCircuitBoard(painter, project, coloring, width, height, view.zoom);
+  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
   // 2. Chips' boxes, flat under the wires.
   drawLayer("under-board");
   // 3. Solder paths, then jumpers, those on the solder side fainter unless selected or hovered.

@@ -6,7 +6,7 @@ import {placePart} from "../placed-parts";
 import {icKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
 import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
-import {ACROSS_EDGE, pinsStraddleEdge} from "../off-board";
+import {pinsRefusal} from "../off-board";
 import {icPins} from "../../parts/part-geometry";
 import {gridToPx} from "../../project-file/grid";
 import type {SavedIc} from "../../project-file/project-file";
@@ -29,9 +29,10 @@ function ghostAt(tool: IcTool, hoverDot: IDot): BoardPart {
   }};
 }
 
-// Whether the chip would sit across the board's edge there (off-board.ts).
-function acrossEdge(ghost: BoardPart): boolean {
-  return pinsStraddleEdge(icPins(ghost.entry as SavedIc).map(({at: [col, row]}) => ({x: gridToPx(col), y: gridToPx(row)})));
+// Why the chip can't go there (off-board.ts): across the board's edge, or a pin where a breadboard
+// has no hole.
+function refusal(ghost: BoardPart): string | undefined {
+  return pinsRefusal(icPins(ghost.entry as SavedIc).map(({at: [col, row]}) => ({x: gridToPx(col), y: gridToPx(row)})));
 }
 
 // One click places a copy of the armed catalog IC with its top-left pin on the pad, then disarms
@@ -57,12 +58,13 @@ export const icTool: ToolBehavior<IcTool> = {
     // Translucent, where it will land.
     const ghost = ghostAt(tool, hoverDot);
     drawPart(painter, ghost, previewLook());
-    if (acrossEdge(ghost)) drawRefusal(painter, hoverDot, ACROSS_EDGE);
+    const refused = refusal(ghost);
+    if (refused) drawRefusal(painter, hoverDot, refused);
   },
 
   preview(tool, hoverDot) {
     const ghost = ghostAt(tool, hoverDot);
-    return {parts: [ghost], ...(acrossEdge(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
+    return {parts: [ghost], ...(refusal(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
   },
 
   statusText(tool) {

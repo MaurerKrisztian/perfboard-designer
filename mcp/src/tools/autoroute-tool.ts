@@ -10,6 +10,7 @@ import {expectedRequirements, findPin, pinsByRef} from "../expected-nets";
 import {replaceHeldProject, saveHeldProject} from "../project-handles";
 import {expectNetsFor, expectNetsInput, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
 import {checkedProject} from "../checked-project";
+import {layoutInput, layoutView, withLayoutView} from "../layout-source";
 import {failure, reply} from "../reply";
 import {joinList, plural} from "../text";
 
@@ -39,7 +40,7 @@ const settingsInput = z.object({
 export function registerAutorouteTool(server: McpServer) {
   server.registerTool("autoroute", {
     title: "Autoroute",
-    description: "Wires the board for you with the editor's own autorouter (its Autoroute button). It wires the nets in expectNets (given here, or remembered for the projectId), which it saves in the project as its required connections, so the editor shows the user them, ticks each off once it's wired and can autoroute them again; else the project's saved required connections. It adds the jumpers, solder paths, leads to parts off the board and, on a stripboard, the strip cuts they take. Place every part first: it never moves one. It keeps the wires already there and wires only the connections still missing, never joins a net to another or to a pin no net lists, never runs a wire over a pin or another wire's end, and checks what it lays with the board's own checks, leaving a net unwired rather than wiring it wrong. The reply says what it added, each net it couldn't wire and why, and checks the board as edit_project does. To try other settings: fromScratch takes every wire off first (on a stripboard, its cuts too) and wires every net again; dryRun only reports what it would do, so you can compare settings first; `only` wires just the nets holding some pins, to retry one. Then look at it (render_board with format \"png\") and tidy with edit_project what you'd lay differently.",
+    description: "Wires the board for you with the editor's own autorouter (its Autoroute button). It wires the nets in expectNets (given here, or remembered for the projectId), which it saves in the project as its required connections, so the editor shows the user them, ticks each off once it's wired and can autoroute them again; else the project's saved required connections. It adds the jumpers, solder paths, leads to parts off the board and, on a stripboard, the strip cuts they take; with layout \"breadboard\", jumpers from strip to strip, each in an empty hole, and the supply along the rails. Place every part first: it never moves one. It keeps the wires already there and wires only the connections still missing, never joins a net to another or to a pin no net lists, never runs a wire over a pin or another wire's end, and checks what it lays with the board's own checks, leaving a net unwired rather than wiring it wrong. The reply says what it added, each net it couldn't wire and why, and checks the board as edit_project does. To try other settings: fromScratch takes every wire off first (on a stripboard, its cuts too) and wires every net again; dryRun only reports what it would do, so you can compare settings first; `only` wires just the nets holding some pins, to retry one. Then look at it (render_board with format \"png\") and tidy with edit_project what you'd lay differently.",
     inputSchema: {
       projectId: projectIdInput,
       project: projectInput.describe("A whole project file to start from instead of a projectId: it's kept here and the reply gives its new projectId."),
@@ -48,16 +49,19 @@ export function registerAutorouteTool(server: McpServer) {
       fromScratch: z.boolean().optional().describe("Take every wire off the board first, yours too (and on a stripboard every cut, unless settings.cuts is false), then wire every net: to start over, or to try other settings on the whole board."),
       only: z.array(z.string()).min(1).optional().describe('Wire only the nets holding these pins, e.g. ["U1.2", "D1.K"]: to retry a net with other settings after making room for it. Left out: every net. Not with fromScratch.'),
       dryRun: z.boolean().optional().describe("Change nothing: only report what it would add and which nets it couldn't wire, to compare settings before choosing one."),
+      layout: layoutInput,
     },
     annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false},
-  }, async ({projectId, project, expectNets, settings, fromScratch, only, dryRun}) => {
+  }, async ({projectId, project, expectNets, settings, fromScratch, only, dryRun, layout = "board"}) => {
     if (fromScratch && only) return failure("fromScratch wires every net again: leave out `only`, or retry those nets without fromScratch.");
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const kept = await keptProject(from);
     if ("error" in kept) return failure(kept.error, kept.details);
     const {held} = kept;
-    const current = held.project;
+    // The build to wire: the board, or the breadboard (jumpers from strip to strip, the supply along
+    // its rails), as a project file of its own.
+    const current = layoutView(held.project, layout);
 
     // The expectNets given ([] forgets them), else those remembered; only remembered once they've
     // been read and the call goes through.
@@ -98,13 +102,13 @@ export function registerAutorouteTool(server: McpServer) {
       const base = fromScratch ? withoutWiring(routing, options) : routing;
       const added = withAdditions(base, result.wires, result.cuts);
       const kept = current.schematic ? {...added, requirements: current.requirements} : added;
-      const read = readBack(kept, "The autorouter's wires would leave entries the editor can't read, so no change was made:");
+      const read = readBack(withLayoutView(held.project, layout, kept), "The autorouter's wires would leave entries the editor can't read, so no change was made:");
       if ("error" in read) return failure(read.error, read.details);
       replaceHeldProject(held, read.project);
     }
     held.expectNets = taken.expectNets;
     if (wired || saves || expectNets) await saveHeldProject(held);
-    return reply({...report, ...checkedProject(held)});
+    return reply({...report, ...checkedProject(held, layout)});
   });
 }
 

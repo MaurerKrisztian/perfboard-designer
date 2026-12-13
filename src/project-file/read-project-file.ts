@@ -1,7 +1,7 @@
 import {GRID_PITCH_PX, GridPos, holesAlong, pxToGrid} from "./grid";
 import {
-  fileVersionFor, PROJECT_FILE_VERSION, ProjectFile, Rotation, SavedAdvancedComponent, SavedBoard, SavedCustomIc, SavedIc, SavedPad,
-  SavedPerfboard, SavedStandardComponent, SavedWire
+  fileVersionFor, PROJECT_FILE_VERSION, ProjectFile, Rotation, SavedAdvancedComponent, SavedBoard, SavedBreadboardLayout, SavedCustomIc,
+  SavedIc, SavedPad, SavedPerfboard, SavedStandardComponent, SavedWire
 } from "./project-file";
 import {BoardRefs, refPrefixFor} from "./part-refs";
 import {
@@ -18,6 +18,8 @@ import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
 import {keptHoleNames} from "./hole-names";
 import {readSchematic} from "./schematic/read-schematic";
+import {breadboardBoard, breadboardShape, isBreadboardSize} from "./breadboard";
+import {placedEntries} from "./part-plans";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
 // editor state, so the editor (file and localStorage loads) and the 3D viewer share it.
@@ -270,6 +272,7 @@ class Reader {
   // version doesn't say.
   board(entry: Entry): SavedBoard {
     const space = this.space ? {offBoardSpace: this.space} : {};
+    if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return breadboardBoard(entry.size, this.space);
     const holeNames = keptHoleNames(entry.holeNames);
     const names = holeNames ? {holeNames} : {};
     if (entry.type !== "stripboard") return {...this.perfboard(), ...space, ...names};
@@ -346,16 +349,58 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 15: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic. A version 2 board
+// Versions 2 to 16: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15): ReadProjectResult {
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+
+function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
-  const cols = boardEntry && wholeCount(boardEntry.cols);
-  const rows = boardEntry && wholeCount(boardEntry.rows);
-  if (!boardEntry || !cols || !rows) throw new ProjectFileError(NOT_A_PROJECT);
-  const r = new Reader(cols, rows, version >= 3 ? offBoardSpaceOf(boardEntry) : 0);
+  if (!boardEntry) throw new ProjectFileError(NOT_A_PROJECT);
+  const r = readerFor(boardEntry, version);
+  if (!r) throw new ProjectFileError(NOT_A_PROJECT);
   const board = version >= 3 ? r.board(boardEntry) : r.perfboard();
+  const {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = readLayout(r, data, version);
+
+  const customIcs = r.list(data.customIcs, readCustomIc);
+
+  let requirements;
+  try {
+    requirements = readRequirements(data.requirements, readRequiredPart);
+  } catch (error) {
+    throw new ProjectFileError(error instanceof Error ? error.message : "Invalid requirements.");
+  }
+  const description = readDescription(data.description);
+  // Any version may have one: older editors leave it be, and a file without the field is the same.
+  const build = readBuildPlan(data.build, (value: unknown) => r.place(value));
+  // Any version may have one too, as older readers skip it.
+  const {schematic, skipped: schematicSkipped} = readSchematic(data.schematic, readRequiredPart);
+  const result = r.result(board, {
+    pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
+    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
+    ...(schematic ? {schematic} : {}),
+  });
+  // Any version may have one as well (version 16), older readers skipping it.
+  const breadboard = readBreadboard(data.breadboard, result.project);
+  if (breadboard.layout) result.project.breadboard = breadboard.layout;
+  return {...result, skipped: result.skipped + schematicSkipped + breadboard.skipped};
+}
+
+// A reader for a board entry's grid: its size (a breadboard's from what size it is), and the space
+// it keeps round it (version 13). Undefined for an entry with no size.
+function readerFor(boardEntry: Entry, version: GridVersion): Reader | undefined {
+  const space = version >= 3 ? offBoardSpaceOf(boardEntry) : 0;
+  if (version >= 3 && boardEntry.type === "breadboard" && isBreadboardSize(boardEntry.size)) {
+    const shape = breadboardShape(boardEntry.size);
+    return new Reader(shape.cols, shape.rows, space);
+  }
+  const cols = wholeCount(boardEntry.cols);
+  const rows = wholeCount(boardEntry.rows);
+  return cols && rows ? new Reader(cols, rows, space) : undefined;
+}
+
+// A layout's notes, wires and parts (the board's, or the breadboard's), read onto `r`'s grid.
+function readLayout(r: Reader, data: Entry, version: GridVersion) {
   // Where a part or a jumper may go: on the board, or off it in the space round it.
   const place = (value: unknown) => r.place(value);
   const hole = (value: unknown) => r.gridPos(value);
@@ -422,25 +467,77 @@ function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
     };
   });
 
-  const customIcs = r.list(data.customIcs, readCustomIc);
+  return {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents};
+}
 
-  let requirements;
-  try {
-    requirements = readRequirements(data.requirements, readRequiredPart);
-  } catch (error) {
-    throw new ProjectFileError(error instanceof Error ? error.message : "Invalid requirements.");
-  }
-  const description = readDescription(data.description);
-  // Any version may have one: older editors leave it be, and a file without the field is the same.
-  const build = readBuildPlan(data.build, place);
-  // Any version may have one too, as older readers skip it.
-  const {schematic, skipped: schematicSkipped} = readSchematic(data.schematic, readRequiredPart);
-  const result = r.result(board, {
-    pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
-    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
-    ...(schematic ? {schematic} : {}),
+// The project's breadboard (version 16), read as strictly as its board: a breadboard of a size this
+// build knows (else none), its entries on its grid, bad ones left out and counted. Its parts are the
+// project's: one with a board part's identity is that part, so it takes that part's ref and facts
+// (else, a different part, it's given an identity of its own); one only on the breadboard keeps its
+// ref if no other part of the project has it, else gets the lowest free one.
+function readBreadboard(value: unknown, project: ProjectFile): {layout?: SavedBreadboardLayout; skipped: number} {
+  const data = asEntry(value);
+  const boardEntry = data && asEntry(data.board);
+  if (!data || !boardEntry || boardEntry.type !== "breadboard" || !isBreadboardSize(boardEntry.size)) return {skipped: data ? 1 : 0};
+  const r = readerFor(boardEntry, PROJECT_FILE_VERSION) as Reader;
+  const board = breadboardBoard(boardEntry.size, r.space);
+  const read = readLayout(r, data, PROJECT_FILE_VERSION);
+  // Nothing on a breadboard is soldered, and it has no underside to wire: a solder path is left
+  // out, a jumper said to be underneath lies on top.
+  const wires = read.wires.filter(wire => wire.kind !== "solder").map(wire => {
+    const onTop = {...wire};
+    delete onTop.side;
+    return onTop;
   });
-  return {...result, skipped: result.skipped + schematicSkipped};
+  const layout: SavedBreadboardLayout = {board, ...read, wires};
+  matchBoardParts(layout, project);
+  return {layout, skipped: r.skipped + read.wires.length - wires.length};
+}
+
+// The breadboard's parts as the board's: the same part (identity, kind and part) the board's facts,
+// another one an identity and a ref no board part has.
+function matchBoardParts(layout: SavedBreadboardLayout, project: ProjectFile) {
+  const board = placedEntries(project);
+  const ids = new Set(board.keys());
+  const kept = new Map<string, string>();
+  const sameAs = (id: string | undefined) => id ? board.get(id) : undefined;
+  for (const entry of layout.placedIcs) {
+    const twin = sameAs(entry.instanceId);
+    if (twin?.kind === "ic" && twin.entry.name === entry.name && twin.entry.heightPin * twin.entry.widthPin === entry.heightPin * entry.widthPin) {
+      Object.assign(entry, {ref: twin.entry.ref, pinDescription: {...twin.entry.pinDescription}});
+    } else if (entry.instanceId && ids.has(entry.instanceId)) entry.instanceId = undefined;
+  }
+  for (const entry of layout.placedStandardComponents) {
+    const twin = sameAs(entry.instanceId);
+    if (twin?.kind === "standard-component") {
+      const {ref, definitionId, value, color} = twin.entry;
+      Object.assign(entry, {ref, definitionId});
+      if (value) entry.value = value; else delete entry.value;
+      if (color) entry.color = color; else delete entry.color;
+    } else if (entry.instanceId && ids.has(entry.instanceId)) entry.instanceId = undefined;
+  }
+  for (const entry of layout.placedAdvancedComponents) {
+    const twin = sameAs(entry.instanceId);
+    if (twin?.kind === "advanced-component" && twin.entry.definitionId === entry.definitionId) {
+      const {ref, value, pinDescription, custom} = twin.entry;
+      entry.ref = ref;
+      if (value) entry.value = value; else delete entry.value;
+      if (pinDescription) entry.pinDescription = {...pinDescription}; else delete entry.pinDescription;
+      if (custom) entry.custom = custom;
+    } else if (entry.instanceId && ids.has(entry.instanceId)) entry.instanceId = undefined;
+  }
+  for (const [id, entry] of placedEntries(layout)) if (board.has(id)) kept.set(id, entry.entry.ref);
+  // Refs: the board's parts', the shared parts' (theirs too), then each breadboard-only part's own
+  // where it's free, the rest numbered after them.
+  const refs = new BoardRefs([...board.values()].map(part => part.entry.ref));
+  const own = [
+    ...layout.placedIcs.map(entry => ({entry, kind: "ic" as const, definitionId: undefined})),
+    ...layout.placedStandardComponents.map(entry => ({entry, kind: "standard-component" as const, definitionId: entry.definitionId})),
+    ...layout.placedAdvancedComponents.map(entry => ({entry, kind: "advanced-component" as const, definitionId: entry.definitionId, custom: entry.custom})),
+  ].filter(({entry}) => !(entry.instanceId && kept.has(entry.instanceId)));
+  const unnamed = own.filter(({entry}) => !refs.claim(entry.ref));
+  for (const part of unnamed) part.entry.ref = refs.claimNext(refPrefixFor(part));
+  ensureComponentIds(layout, true, ids);
 }
 
 // Version 1: pixel coordinates, every hole listed, and the whole IC catalog (built-ins included).
@@ -518,7 +615,9 @@ export function readProjectFile(raw: unknown): ReadProjectResult {
   // Version 1 never had a `board`, so a file without a version that has one was written by hand
   // (or by a program) to the current format, and only left the version out.
   if (data.version === undefined) return asEntry(data.board) ? readGridFile(data, PROJECT_FILE_VERSION) : readV1(data);
-  if (data.version === 2 || data.version === 3 || data.version === 4 || data.version === 5 || data.version === 6 || data.version === 7 || data.version === 8 || data.version === 9 || data.version === 10 || data.version === 11 || data.version === 12 || data.version === 13 || data.version === 14 || data.version === 15) return readGridFile(data, data.version);
+  if (typeof data.version === "number" && Number.isInteger(data.version) && data.version >= 2 && data.version <= PROJECT_FILE_VERSION) {
+    return readGridFile(data, data.version as GridVersion);
+  }
   if (typeof data.version === "number" && data.version > PROJECT_FILE_VERSION) {
     throw new ProjectFileError(
       "This project was saved by a newer version of Perfboard Designer. Reload the page to get the latest version, then open it again."

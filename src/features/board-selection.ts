@@ -33,10 +33,8 @@ function findLineAt(x: number, y: number): ILine | undefined {
 // dot itself (dotClickPriorityRadius) - otherwise the dot's generous hover/snap radius would
 // swallow clicks on most of a short wire, since wires span only 50px between dots.
 function dotOutranksLineAt(x: number, y: number): boolean {
-  if (!DotState.hoverDot) {
-    return false;
-  }
-  return Math.hypot(x - DotState.hoverDot.x, y - DotState.hoverDot.y) <= GridConfig.dotClickPriorityRadius;
+  const hole = DotState.hoverHole;
+  return !!hole && Math.hypot(x - hole.x, y - hole.y) <= GridConfig.dotClickPriorityRadius;
 }
 
 // Selects the wire at (x, y), if a dot doesn't outrank it; otherwise drops a wire selection.
@@ -59,10 +57,12 @@ export function setSelection(x: number, y: number) {
     }
   }
 
-  if (DotState.hoverDot) {
-    SelectionState.current = {kind: "dot", dot: DotState.hoverDot};
+  const hole = DotState.hoverHole;
+  if (hole) {
+    SelectionState.current = {kind: "dot", dot: hole};
   } else {
     SelectionState.clear("line");
+    SelectionState.clear("dot");
   }
 }
 

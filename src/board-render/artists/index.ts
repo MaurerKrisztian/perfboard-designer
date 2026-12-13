@@ -40,11 +40,13 @@ export function drawPart(painter: Painter, part: BoardPart, look: PartLook) {
 // The icon files a board's parts are drawn with, for painters that have to fetch them first.
 export function iconsUsedBy(project: ProjectFile): string[] {
   const icons = new Set<string>();
-  for (const part of project.placedStandardComponents) {
+  // The breadboard's parts too: a picture of it needs theirs.
+  const layouts = [project, ...(project.breadboard ? [project.breadboard] : [])];
+  for (const part of layouts.flatMap(layout => layout.placedStandardComponents)) {
     const def = getComponentDefinition(part.definitionId);
     if (def) icons.add(getIconFile(def));
   }
-  for (const part of project.placedAdvancedComponents) {
+  for (const part of layouts.flatMap(layout => layout.placedAdvancedComponents)) {
     const def = advancedDefinitionFor(part);
     if (def && !def.noIcon) icons.add(getIconFile(def));
   }

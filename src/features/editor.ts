@@ -23,6 +23,7 @@ import {startProjects} from "./project/current-project";
 import {startOpeningSharedLinks} from "./project/open-shared-link";
 import {startAccount} from "./account/account";
 import {startSchematicEditor} from "./schematic/schematic-editor";
+import {trackLayouts} from "./layouts";
 
 // The editor core's two entry points for the UI (src/ui/). Everything else the UI does goes through
 // the functions of the feature modules, and it hears about changes through editor-events.ts.
@@ -63,6 +64,7 @@ export function startEditor() {
   trackSolderSide();
   trackBoard3d();
   trackBoardNets();
+  trackLayouts();
   trackBuildMode();
   listenForPlannedPlacements();
   // Before the projects, so a first project made then is kept in the signed-in account too.

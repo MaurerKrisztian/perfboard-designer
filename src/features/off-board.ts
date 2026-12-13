@@ -1,7 +1,10 @@
+import {contactCheck} from "./breadboard-holes";
 import type {Part} from "../interfaces/placed-part.interface";
 import {Point} from "../interfaces/point.interface";
 import {BoardState} from "../state/BoardState";
 import {Canvas} from "../state/Canvas";
+import {breadboardHole} from "../project-file/breadboard";
+import {toGridPos} from "../project-file/grid";
 
 // Parts off the board (src/project-file/off-board.ts) as the editor places them: once the board keeps
 // space round it (BoardState.offBoardSpace, the Board section's Off-board parts), its grid reaches
@@ -38,3 +41,25 @@ export function isOffBoardPart(part: Part): boolean {
 
 // What the board says where a placement would sit across its edge.
 export const ACROSS_EDGE = "All on the board or all off it";
+
+// Whether any of these pins would go where the board has no hole: a breadboard's channel, its
+// margins, the rows its numbers are printed in, a rail's gaps (breadboard.ts).
+export function pinsOutsideHoles(pins: Point[]): boolean {
+  if (!BoardState.isBreadboard) return false;
+  return pins.some(pin => isOnBoardPoint(pin) && !breadboardHole(BoardState.breadboardSize, toGridPos(pin)));
+}
+
+// What the board says where a pin would have no hole.
+export const NO_HOLE = "Each pin needs a hole";
+
+// Why pins can't go there, if they can't: across the board's edge, or where there's no hole.
+export function pinsRefusal(pins: Point[], moving?: Part): string | undefined {
+  if (pinsStraddleEdge(pins)) return ACROSS_EDGE;
+  if (pinsOutsideHoles(pins)) return NO_HOLE;
+  if (BoardState.isBreadboard && !contactCheck(moving ? [moving] : [])(pins.map(toGridPos))) return "Each pin needs a free hole";
+  return undefined;
+}
+
+export function partRefusal(part: Part): string | undefined {
+  return pinsRefusal(part.getPinPositions(), part);
+}

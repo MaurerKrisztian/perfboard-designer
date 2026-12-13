@@ -38,6 +38,7 @@ const ICONS = {
   "nets": <><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></>,
   "more": <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>,
   "tools": <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>,
+  "stripboard": <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M6 8h12M6 12h12M6 16h12"/></>,
   "board": <><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="16" cy="12" r="1"/><circle cx="8" cy="16" r="1"/><circle cx="12" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></>,
   "build": <><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></>,
   "chip": <><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></>,
@@ -74,6 +75,8 @@ const ICONS = {
   "autoroute": <><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="12.5" r="2.5"/><path d="M7 19.5h4.5a2 2 0 0 0 2-2v-3a2 2 0 0 1 2-2H17"/><path d="M7.5 2.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1z"/></>,
   // A resistor's zigzag between two leads: the schematic.
   "schematic": <path d="M2 12h3.5l1.5-4 3 8 3-8 3 8 1.5-4H22"/>,
+  // A breadboard: its strips' holes above and below the channel down its middle.
+  "breadboard": <><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 12h20"/><circle cx="6" cy="8.5" r="1"/><circle cx="10" cy="8.5" r="1"/><circle cx="14" cy="8.5" r="1"/><circle cx="18" cy="8.5" r="1"/><circle cx="6" cy="15.5" r="1"/><circle cx="10" cy="15.5" r="1"/><circle cx="14" cy="15.5" r="1"/><circle cx="18" cy="15.5" r="1"/></>,
   // Two panes side by side: the schematic and the board both showing.
   "split": <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></>,
   // A net label's tag on the end of a wire.

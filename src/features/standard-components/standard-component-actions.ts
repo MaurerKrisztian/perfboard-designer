@@ -1,3 +1,7 @@
+import {HistoryState} from "../../state/HistoryState";
+import {partFacts, sameFacts} from "../part-facts";
+import {withSyncedSchematic} from "../schematic/schematic-document";
+import type {Part} from "../../interfaces/placed-part.interface";
 import {redrawCanvas} from "../draw-canvas";
 import {ComponentUnit, isLed, LedColor, ledColorLabel} from "../../parts/component-definitions";
 import {formatComponentValue, parseComponentValue} from "../../parts/component-value";
@@ -18,12 +22,20 @@ export const COMMON_VALUES: Record<ComponentUnit, string[]> = {
 };
 
 
+function recordEdit(part: Part, from: ReturnType<typeof partFacts>) {
+  const to = partFacts(part);
+  if (sameFacts(from, to)) return;
+  HistoryState.record(withSyncedSchematic({type: "set", kind: "part-facts", part, from, to}));
+  redrawCanvas();
+}
+
 export function setSelectedLedColor(color: LedColor | undefined) {
   const component = SelectionState.part;
   if (component?.kind !== "standard-component" || !isLed(component.definitionId)) return;
+  const from = partFacts(component);
   component.color = color;
   component.value = color ? ledColorLabel(color) : undefined;
-  redrawCanvas();
+  recordEdit(component, from);
 }
 
 // Asks for the selected part's value; an empty answer clears it. A part with a unit only takes a
@@ -33,6 +45,7 @@ export async function setSelectedComponentValue() {
   const component = selected?.kind === "ic" ? undefined : selected;
   if (!component) return;
 
+  const from = partFacts(component);
   const definition = component.getDefinition();
   const unit = definition?.unit;
   const name = definition?.name ?? "part";
@@ -41,7 +54,7 @@ export async function setSelectedComponentValue() {
     const value = await askText({title, value: component.value || "", placeholder: "e.g. 220Ω, 10µF, 5V"});
     if (value !== null) {
       component.value = value.trim() ? value.trim() : undefined;
-      redrawCanvas();
+      recordEdit(component, from);
     }
     return;
   }
@@ -59,5 +72,5 @@ export async function setSelectedComponentValue() {
   if (value === null) return;
   const parsed = parseComponentValue(value, unit);
   component.value = !value.trim() ? undefined : parsed !== undefined ? formatComponentValue(parsed, unit) : value.trim();
-  redrawCanvas();
+  recordEdit(component, from);
 }

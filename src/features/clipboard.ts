@@ -1,3 +1,4 @@
+import {contactCheck} from "./breadboard-holes";
 import type {Part} from "../interfaces/placed-part.interface";
 import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
@@ -113,12 +114,14 @@ function boardSize(): {cols: number; rows: number; offBoardSpace: number} {
 
 // Whether the copy fits with its top-left corner at this hole: all of it on the board or in the
 // space round it, and each part all on the board or all off it.
-function fits(copy: Copy, [col, row]: GridPos): boolean {
+function fits(copy: Copy, [col, row]: GridPos, check?: ReturnType<typeof contactCheck>): boolean {
   const board = boardSize();
   const space = board.offBoardSpace;
   const inside = (at: GridPos) => isInWorkspace(board, at);
   if (!inside([col, row]) || !inside([col + copy.cols - 1, row + copy.rows - 1])) return false;
-  return !space || !copy.pins.some(pins => straddlesEdge(board, pins.map(([c, r]): GridPos => [c + col, r + row])));
+  const shift = ([c, r]: GridPos): GridPos => [c + col, r + row];
+  if (space && copy.pins.some(pins => straddlesEdge(board, pins.map(shift)))) return false;
+  return !check || check([...copy.pins.flat(), ...copy.wires.flatMap(wire => [wire.from, wire.to])].map(shift));
 }
 
 // The holes the board's parts and wires use, as the copy's cells count them.
@@ -138,7 +141,8 @@ function placeFor(copy: Copy): GridPos | undefined {
   const {cols, rows} = boardSize();
   const anywhere: GridPos[] = [];
   for (let r = 0; r + copy.rows <= rows; r++) for (let c = 0; c + copy.cols <= cols; c++) anywhere.push([c, r]);
-  const places = [...beside, ...anywhere].filter(place => fits(copy, place));
+  const check = BoardState.isBreadboard ? contactCheck() : undefined;
+  const places = [...beside, ...anywhere].filter(place => fits(copy, place, check));
   const used = usedHoles();
   const isFree = ([c, r]: GridPos) => copy.cells.every(([dc, dr]) => !used.has(holeKey([c + dc, r + dr])));
   return places.find(isFree) ?? places[0];
@@ -153,14 +157,15 @@ function placeAt(copy: Copy, [col, row]: GridPos): GridPos | undefined {
   const corner: GridPos = [
     Math.max(-space, Math.min(col, cols + space - copy.cols)), Math.max(-space, Math.min(row, rows + space - copy.rows)),
   ];
-  if (fits(copy, corner)) return corner;
+  const check = BoardState.isBreadboard ? contactCheck() : undefined;
+  if (fits(copy, corner, check)) return corner;
   const reach = Math.max(copy.cols, copy.rows) + 1;
   const near: GridPos[] = [];
   for (let dc = -reach; dc <= reach; dc++) {
     for (let dr = -reach; dr <= reach; dr++) near.push([corner[0] + dc, corner[1] + dr]);
   }
   const distance = ([c, r]: GridPos) => Math.hypot(c - corner[0], r - corner[1]);
-  return near.filter(place => fits(copy, place)).sort((a, b) => distance(a) - distance(b))[0] ?? placeFor(copy);
+  return near.filter(place => fits(copy, place, check)).sort((a, b) => distance(a) - distance(b))[0] ?? placeFor(copy);
 }
 
 // Puts a copy on the board with its top-left corner at `corner`, which it fits from, as one
@@ -174,6 +179,10 @@ function putDown(copy: Copy, corner: GridPos) {
 }
 
 function tooBig() {
+  if (BoardState.isBreadboard) {
+    void tell("No free holes", "Each pin and jumper end needs its own hole. Try copying fewer items or choose a larger breadboard.");
+    return;
+  }
   void tell("No room on the board", "There's nowhere on the board for what you're pasting. Make the board bigger in the Board section, then paste again.");
 }
 
@@ -205,6 +214,10 @@ export function cutSelection() {
 // onto the board if it would hang off it), or else beside where it was copied from.
 export function pasteClipboard() {
   if (!clipboard) return;
+  if (BoardState.isBreadboard && clipboard.wires.some(wire => wire.kind === "solder" || wire.side === "bottom")) {
+    void tell("Can't paste these wires", "Breadboards only accept top-side jumpers. Copy the parts without solder paths or bottom-side wires.");
+    return;
+  }
   const hole = DotState.hoverDot;
   const corner = hole ? placeAt(clipboard, toGridPos(hole)) : placeFor(clipboard);
   if (!corner) return tooBig();

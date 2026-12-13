@@ -5,7 +5,7 @@ import {drawPart} from "../../board-render";
 import {PlacedStandardComponent} from "../standard-components/placed-standard-component";
 import {endAcrossEdge, finishLeadLength, leadsWithEndAt} from "../lead-length";
 import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
-import {ACROSS_EDGE} from "../off-board";
+import {pinsRefusal} from "../off-board";
 
 type LeadLengthTool = Extract<ActiveTool, {kind: "lead-length"}>;
 
@@ -36,7 +36,8 @@ export const leadLengthTool: ToolBehavior<LeadLengthTool> = {
     const entry = movedEntry(tool, hoverDot);
     if (!entry) return;
     drawPart(painter, {kind: "standard-component", entry}, previewLook());
-    if (endAcrossEdge(tool.part, tool.movesStart, hoverDot)) drawRefusal(painter, hoverDot, ACROSS_EDGE);
+    const refused = pinsRefusal(leadsWithEndAt(tool.part, tool.movesStart, hoverDot), tool.part);
+    if (refused) drawRefusal(painter, hoverDot, refused);
   },
 
   preview(tool, hoverDot) {

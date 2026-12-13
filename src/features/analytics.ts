@@ -85,6 +85,11 @@ export type UsageEvent =
   // switch showing it, the board, or both.
   | {name: "schematic"; schematic_action: "start" | "from_board" | "from_requirements" | "example" | "delete"}
   | {name: "workspace"; workspace_shown: "schematic" | "board" | "split"}
+  // The other layout opened: the project's board, or its breadboard (src/features/layouts.ts).
+  | {name: "layout"; layout_shown: "board" | "breadboard"}
+  // The breadboard: its size changed, or a circuit brought onto it (or onto the board) from the
+  // other layout (src/features/breadboard.ts).
+  | {name: "breadboard"; breadboard_action: "size" | "copy_circuit"}
   // Build mode turned on (the board bar's Build, G), and a build guide followed to its last tick.
   | {name: "build_mode"}
   | {name: "build_finished"}

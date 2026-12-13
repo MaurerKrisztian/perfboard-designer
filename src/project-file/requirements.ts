@@ -1,3 +1,4 @@
+import { placedEntries, placedPartPlan } from "./part-plans";
 import type { ProjectFile, Rotation } from "./project-file";
 import type { CustomPartSpec } from "../parts/custom-parts";
 import type { PinNames } from "../parts/pin-names";
@@ -108,11 +109,20 @@ export function requiredComponents(project: Inventory): RequiredComponent[] {
   }));
 }
 
+// Manual circuits need a placement plan on each layout, even before a schematic exists.
+export function plannedComponents(project: Inventory): RequiredComponent[] {
+  const parts = placedEntries(project);
+  return requiredComponents(project).map(component => {
+    const entry = parts.get(component.id);
+    return entry ? {...component, part: placedPartPlan(entry)} : component;
+  });
+}
+
 export function includeRequiredComponents(
   requirements: CircuitRequirements,
   project: Inventory
 ): CircuitRequirements {
-  const current = requiredComponents(project);
+  const current = plannedComponents(project);
   const byId = new Map(current.map((part) => [part.id, part]));
   const known = new Set(requirements.components.map((part) => part.id));
   const added = current.filter((part) => !known.has(part.id));
@@ -134,7 +144,7 @@ export function createRequirements(
   project: ProjectFile,
   fromBoard = false
 ): CircuitRequirements {
-  const components = requiredComponents(project);
+  const components = plannedComponents(project);
   const byRef = new Map(components.map((part) => [part.ref, part.id]));
   const pins = (net: Net): RequiredPin[] =>
     net.pins.map((pin) => ({

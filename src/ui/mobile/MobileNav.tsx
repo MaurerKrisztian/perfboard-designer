@@ -8,6 +8,7 @@ import {cx} from "../lib/class-names";
 import {layoutStore, setSheet, Sheet, toggleSheet} from "../layout/layout-store";
 import {BuildState} from "../../state/BuildState";
 import {WorkspaceState} from "../../state/WorkspaceState";
+import {BoardState} from "../../state/BoardState";
 import {armedPick, pickSchematic, SchematicPick} from "../schematic/schematic-tool-picks";
 
 // The phone layout's toolbar along the bottom (hidden on wider screens): Select, Wire and Solder
@@ -20,6 +21,7 @@ export function MobileNav() {
   const building = useEditor(() => BuildState.on);
   const schematic = useEditor(() => WorkspaceState.focus === "schematic");
   const schematicTool = useEditor(armedPick);
+  const breadboard = useEditor(() => BoardState.isBreadboard);
 
   const pickTool = (kind: "select" | "wire" | "solder") => {
     setSheet(undefined);
@@ -55,9 +57,11 @@ export function MobileNav() {
             <button className={cx(tool === "wire" && "active-mode")} onClick={() => pickTool("wire")}>
               <Icon name="wire" className="nav-icon"/><span>Wire</span>
             </button>
-            <button className={cx(tool === "solder" && "active-mode")} onClick={() => pickTool("solder")}>
-              <Icon name="solder-path" className="nav-icon"/><span>Solder</span>
-            </button>
+            {!breadboard && (
+              <button className={cx(tool === "solder" && "active-mode")} onClick={() => pickTool("solder")}>
+                <Icon name="solder-path" className="nav-icon"/><span>Solder</span>
+              </button>
+            )}
           </>
         )}
         <button {...sheetButton("add")} className={cx("nav-add", sheet === "add" && "active-mode")} aria-label="Add a part">

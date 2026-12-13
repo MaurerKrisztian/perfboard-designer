@@ -15,6 +15,7 @@ import {planName, planPinNames, withPlanPinNames} from "../../features/schematic
 import {Modal} from "../components/Modal";
 import {SegmentedControl} from "../components/SegmentedControl";
 import {useEditor} from "../hooks/use-editor";
+import {activeLayoutName, mountedPart} from "../../features/layouts";
 import {cx} from "../lib/class-names";
 
 // A symbol's properties (double-click it, or Edit on its bar): its ref, its value (an LED's
@@ -50,10 +51,12 @@ export function SymbolDialogHost() {
 function SymbolDialog({symbol}: {symbol: SchematicSymbol}) {
   const part = symbol.part;
   const onBoard = useEditor(() => !!boardPartOf(symbol.id));
+  const build = useEditor(activeLayoutName);
   const transistor = transistorKind(part);
   const kind = valueKind(part);
   const def = part.kind === "advanced-component" ? catalogDefinitionFor(part) : undefined;
-  const sizable = !!def?.gridSizable && !onBoard;
+  const mounted = useEditor(() => !!mountedPart(symbol.id));
+  const sizable = !!def?.gridSizable && !mounted;
 
   const [ref, setRef] = useState(symbol.ref);
   const [value, setValue] = useState(part.kind === "ic" ? "" : part.value ?? "");
@@ -226,8 +229,8 @@ function SymbolDialog({symbol}: {symbol: SchematicSymbol}) {
         )}
         <p className="share-note">
           {onBoard
-            ? `${symbol.ref} is on the board: what you change here changes it there too.`
-            : `${symbol.ref} isn't on the board yet: it waits in the Nets panel's To place.`}
+            ? `${symbol.ref} is on the ${build}: what you change here changes it there too.`
+            : `${symbol.ref} isn't on the ${build} yet: it waits in the Nets panel's To place.`}
         </p>
         <p className="ask-error" aria-live="polite">{error}</p>
       </div>
@@ -237,8 +240,8 @@ function SymbolDialog({symbol}: {symbol: SchematicSymbol}) {
           deleteSchematicItems([{kind: "symbol", id: symbol.id}]);
         }}>Delete</button>
         {onBoard
-          ? <button type="button" className="btn" onClick={() => goTo(() => showSymbolOnBoard(symbol.id))}>Show on board</button>
-          : <button type="button" className="btn" onClick={() => goTo(() => placeSymbolOnBoard(symbol.id))}>Place on board</button>}
+          ? <button type="button" className="btn" onClick={() => goTo(() => showSymbolOnBoard(symbol.id))}>Show on {build === "breadboard" ? "breadboard" : "board"}</button>
+          : <button type="button" className="btn" onClick={() => goTo(() => placeSymbolOnBoard(symbol.id))}>Place on {build === "breadboard" ? "breadboard" : "board"}</button>}
         <button type="button" className="btn" onClick={stopEditingSymbol}>Cancel</button>
         <button type="submit" className="btn-primary">Save</button>
       </div>

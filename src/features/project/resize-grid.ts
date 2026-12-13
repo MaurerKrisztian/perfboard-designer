@@ -1,5 +1,4 @@
 import {askConfirm} from "../ask-dialog";
-import {LineState} from "../../state/LineState";
 import {DotState} from "../../state/DotState";
 import {GridConfig} from "../../state/GridConfig";
 import {PartState} from "../../state/PartState";
@@ -9,45 +8,55 @@ import {Canvas} from "../../state/Canvas";
 import {applyCanvasResolution} from "../canvas-sizing";
 import {fitToScreen} from "../zoom";
 import {ViewState} from "../../state/ViewState";
-import {buildDotIndex, dotPositionKey} from "../dot-lookup";
-import {resetForNewBoard} from "../reset-interaction";
-import {GridPos, gridToPx, holesAlong, toGridPos} from "../../project-file/grid";
+import {dotPositionKey} from "../dot-lookup";
+import {layoutFromEntries, replaceLayout} from "../layouts";
+import {GridPos, holesAlong, toGridPos} from "../../project-file/grid";
 import {MAX_OFF_BOARD_SPACE, resizedPlaces} from "../../project-file/off-board";
-import {getSaveJson} from "./save-project";
+import {boardSnapshot} from "./save-project";
 import {BoardState} from "../../state/BoardState";
-import {setLinePoints} from "../line-path";
 import {reportUsage} from "../analytics";
+import {breadboardHole, BreadboardSize} from "../../project-file/breadboard";
 
 // The board's size in holes, as the Board section shows it.
 export function boardSize(): {cols: number; rows: number} {
   return {cols: holesAlong(Canvas.gridWidth), rows: holesAlong(Canvas.gridHeight)};
 }
 
-// Lays out a fresh grid: the board's holes and, `space` holes' worth round them, the places for
+// A fresh grid's dots: the board's holes and, `space` holes' worth round them, the places for
 // parts off the board (IDot.offBoard). Dots found in `keep` (by position) are reused as-is rather
 // than recreated, a hole only as a hole and a place off the board only as one, so their color and
-// note survive, and so do the wires and parts anchored to them.
+// note survive, and so do the wires and parts anchored to them. On a breadboard of `breadboard`'s
+// size, the places it has no hole are marked so (IDot.noHole).
+export function makeDotGrid(cols: number, rows: number, keep?: Map<string, IDot>, space = 0, breadboard?: BreadboardSize): IDot[] {
+  const width = cols * GridConfig.dotSpace;
+  const height = rows * GridConfig.dotSpace;
+  const dots: IDot[] = [];
+  for (let x = GridConfig.dotSpace / 2; x < width; x += GridConfig.dotSpace) {
+    for (let y = GridConfig.dotSpace / 2; y < height; y += GridConfig.dotSpace) {
+      const kept = keep?.get(dotPositionKey(x, y));
+      const noHole = breadboard !== undefined && !breadboardHole(breadboard, toGridPos({x, y}));
+      if (kept && !kept.offBoard && !!kept.noHole === noHole) dots.push(kept);
+      else dots.push({x, y, description: null, ...(noHole ? {noHole: true} : {})});
+    }
+  }
+  const reach = space * GridConfig.dotSpace;
+  for (let x = GridConfig.dotSpace / 2 - reach; x < width + reach; x += GridConfig.dotSpace) {
+    for (let y = GridConfig.dotSpace / 2 - reach; y < height + reach; y += GridConfig.dotSpace) {
+      if (x > 0 && x < width && y > 0 && y < height) continue;
+      const kept = keep?.get(dotPositionKey(x, y));
+      dots.push(kept?.offBoard ? kept : {x, y, description: null, offBoard: true});
+    }
+  }
+  return dots;
+}
+
+// Lays out a fresh grid for the board being edited (makeDotGrid), at its size.
 export function createDotGrid(horizontalDotNumbers: number, verticalDotNumbers: number, keep?: Map<string, IDot>, space = 0) {
   Canvas.gridWidth = horizontalDotNumbers * GridConfig.dotSpace;
   Canvas.gridHeight = verticalDotNumbers * GridConfig.dotSpace;
   BoardState.offBoardSpace = space;
   applyCanvasResolution(ViewState.zoom);
-
-  DotState.dots = [];
-  for(let x =  GridConfig.dotSpace / 2; x < Canvas.gridWidth; x +=  GridConfig.dotSpace){
-    for(let y =  GridConfig.dotSpace / 2; y < Canvas.gridHeight; y +=  GridConfig.dotSpace){
-      const kept = keep?.get(dotPositionKey(x, y));
-      DotState.dots.push(kept && !kept.offBoard ? kept : {x: x, y: y, description: null});
-    }
-  }
-  const reach = space * GridConfig.dotSpace;
-  for (let x = GridConfig.dotSpace / 2 - reach; x < Canvas.gridWidth + reach; x += GridConfig.dotSpace) {
-    for (let y = GridConfig.dotSpace / 2 - reach; y < Canvas.gridHeight + reach; y += GridConfig.dotSpace) {
-      if (x > 0 && x < Canvas.gridWidth && y > 0 && y < Canvas.gridHeight) continue;
-      const kept = keep?.get(dotPositionKey(x, y));
-      DotState.dots.push(kept?.offBoard ? kept : {x, y, description: null, offBoard: true});
-    }
-  }
+  DotState.dots = makeDotGrid(horizontalDotNumbers, verticalDotNumbers, keep, space, BoardState.isBreadboard ? BoardState.breadboardSize : undefined);
 }
 
 const plus = ([col, row]: GridPos, [dc, dr]: GridPos): GridPos => [col + dc, row + dr];
@@ -62,19 +71,12 @@ export async function resizeBoard(cols: number, rows: number, space = BoardState
   space = Math.min(Math.round(space), MAX_OFF_BOARD_SPACE);
   const old = boardSize();
   const oldSpace = BoardState.offBoardSpace;
+  if (cols === old.cols && rows === old.rows && space === oldSpace) return true;
+  const project = boardSnapshot();
   // The file lists the wires in LineState's order, and every part by its ref.
-  const places = resizedPlaces(getSaveJson(), cols, rows, space);
-  const partMoves = new Map(PartState.parts.flatMap(part => {
-    const shift = places.parts.get(part.ref);
-    return shift ? [[part, part.getAnchorDots().map(dot => plus(toGridPos(dot), shift))] as const] : [];
-  }));
-  const lineMoves = new Map(LineState.lines.flatMap((line, i) => {
-    const route = places.wires[i];
-    return route ? [[line, route] as const] : [];
-  }));
-
-  const droppedWires = LineState.lines.length - lineMoves.size;
-  const droppedParts = PartState.parts.length - partMoves.size;
+  const places = resizedPlaces(project, cols, rows, space);
+  const droppedWires = places.wires.filter(route => !route).length;
+  const droppedParts = PartState.parts.length - places.parts.size;
   if (droppedWires + droppedParts > 0) {
     const what = [
       droppedWires ? `${droppedWires} wire${droppedWires === 1 ? "" : "s"}` : "",
@@ -82,21 +84,42 @@ export async function resizeBoard(cols: number, rows: number, space = BoardState
     ].filter(Boolean).join(" and ");
     const resized = cols !== old.cols || rows !== old.rows;
     const question = resized
-      ? {title: "Resize the board?", message: `Resizing will remove ${what} that no longer fit on the board. This can't be undone.`, action: "Resize"}
+      ? {title: "Resize the board?", message: `Resizing will remove ${what} that no longer fit on the board. Undo restores them.`, action: "Resize"}
       : space
-        ? {title: "Shrink the space round the board?", message: `This will remove ${what} that no longer fit in the space round the board. This can't be undone.`, action: "Shrink"}
-        : {title: "Remove the off-board parts?", message: `Turning off the space round the board will remove ${what} off the board. This can't be undone.`, action: "Remove"};
+        ? {title: "Shrink the space round the board?", message: `This will remove ${what} that no longer fit in the space round the board. Undo restores them.`, action: "Shrink"}
+        : {title: "Remove the off-board parts?", message: `Turning off the space round the board will remove ${what} off the board. Undo restores them.`, action: "Remove"};
     if (!await askConfirm(question.title, question.message, question.action, true)) return false;
   }
 
-  resetForNewBoard();
-  createDotGrid(cols, rows, buildDotIndex(), space);
-  const dots = buildDotIndex();
-  const dotAt = ([col, row]: GridPos): IDot => dots.get(dotPositionKey(gridToPx(col), gridToPx(row))) as IDot;
-  PartState.parts = PartState.parts.filter(part => partMoves.has(part));
-  for (const part of PartState.parts) part.setAnchorDots((partMoves.get(part) as GridPos[]).map(dotAt));
-  LineState.lines = LineState.lines.filter(line => lineMoves.has(line));
-  for (const line of LineState.lines) setLinePoints(line, (lineMoves.get(line) as GridPos[]).map(dotAt));
+  // Rebuild on an independent grid so earlier edits keep their original anchors.
+  const board = {...project.board, cols, rows, offBoardSpace: space};
+  const inside = ([col, row]: GridPos) => col < cols && row < rows;
+  if (board.type === "stripboard") board.cuts = board.cuts.filter(inside);
+  const moved = <T extends {ref: string; at: GridPos}>(entries: T[]) => entries.flatMap(entry => {
+    const shift = places.parts.get(entry.ref);
+    return shift ? [{...entry, at: plus(entry.at, shift)}] : [];
+  });
+  const layout = layoutFromEntries({
+    board, pads: project.pads.filter(pad => inside(pad.at)),
+    placedIcs: moved(project.placedIcs),
+    placedAdvancedComponents: moved(project.placedAdvancedComponents),
+    placedStandardComponents: project.placedStandardComponents.flatMap(entry => {
+      const shift = places.parts.get(entry.ref);
+      return shift ? [{...entry, from: plus(entry.from, shift), to: plus(entry.to, shift)}] : [];
+    }),
+    wires: project.wires.flatMap((wire, i) => {
+      const route = places.wires[i];
+      return route ? [{...wire, from: route[0], to: route[route.length - 1], via: route.slice(1, -1)}] : [];
+    }),
+  });
+  // Cuts on a board temporarily shown as perfboard are absent from its file.
+  // Keep them and the last strip direction if it is switched back to stripboard.
+  layout.setup = BoardState.setup;
+  if (board.type === "perfboard") {
+    const cuts = new Set(DotState.dots.filter(dot => dot.cut).map(dot => dotPositionKey(dot.x, dot.y)));
+    for (const dot of layout.dots) if (!dot.offBoard && cuts.has(dotPositionKey(dot.x, dot.y))) dot.cut = true;
+  }
+  replaceLayout(layout);
   redrawCanvas();
   fitToScreen(true);
   if ((space > 0) !== (oldSpace > 0)) reportUsage({name: "off_board_space", off_board: space > 0 ? "on" : "off"});

@@ -116,6 +116,30 @@ to overwrite a drawing or change the project's intended connections with `set_sc
 A successful edit can still report board errors for unplaced parts. To build the board, use
 `set_board` and `add_part` by ref, then run `autoroute` with the saved connections.
 
+## Build it on a breadboard too
+
+A project can also be built on a solderless breadboard (format version 16, the file's `breadboard`),
+to try the circuit before it's soldered. Pass `layout: "breadboard"` to `edit_project`, `autoroute`,
+`validate_project`, `get_nets` and `get_pin_positions`, and `view: "breadboard"` to `render_board` and
+`show_board`: each works on the breadboard as on a board, checked against the same schematic or
+required connections. The parts are the same parts, so `add_part` with a ref the schematic (or the
+board) has places that part on the breadboard too, and a ref, value or pin names changed on one follow
+on the other. `set_breadboard` sizes it: `"half"` (400 holes, the default), `"full"` (830) or `"mini"`
+(170, no rails). `render_board` says where its holes are: on a half or full one, columns 1 to 30 (63)
+each hold two strips of five joined holes, rows 3-7 and 10-14, either side of the channel (rows 8-9)
+that a chip straddles, and rows 0, 1, 16 and 17 are the + and − rails. A hole takes one lead or wire
+end: a wire to a pin by name goes in the nearest empty hole of that pin's strip, and a wire into a
+taken hole is refused with the strip's empty ones. `autoroute` wires it with jumpers from strip to
+strip and runs the supply along the rails.
+
+```json
+{"projectId": "p-…", "layout": "breadboard", "ops": [
+  {"op": "add_part", "ref": "U1", "at": [10, 7], "rotation": 270},
+  {"op": "add_part", "ref": "R1", "from": [15, 5], "to": [19, 5]},
+  {"op": "add_wire", "from": "U1.8", "to": [10, 0]}
+]}
+```
+
 ## Tools
 
 | Tool | What it does |
@@ -124,8 +148,8 @@ A successful edit can still report board errors for unplaced parts. To build the
 | `get_part` | Parts in full, as many as you name in `ids`: which list each goes in, its pins and pin labels, polarity, value unit, holes its body covers, the box its body takes (`body`), which way a side that has to face out of the board faces at each rotation (`front`: a socket's opening, a screw terminal's wire openings, a shaft), and an example entry to copy. |
 | `new_project` | Starts a project kept in memory and returns its `projectId`: a blank perfboard or stripboard of the size you give, or a copy of an example (`example: "555-led-blinker"`). |
 | `create_circuit` | Starts a project from a circuit in one call. See [Start with a schematic](#start-with-a-schematic). |
-| `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), [schematic edits](#start-with-a-schematic) including `set_schematic` and `remove_schematic`, `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |
-| `autoroute` | Wires the board with the editor's own autorouter (the one behind its Autoroute button): the nets in `expectNets` (given or remembered), which it saves in the project as its required connections, so the editor shows the user them, ticked off as they're wired, and can autoroute them again; else the project's saved required connections (`requirements.nets`). On a perfboard it adds solder paths and jumpers, on a stripboard links and strip cuts, and leads to parts off the board; it keeps the wires there and wires only what's missing, never joins a net to anything else, and checks what it lays with the board's own checks, leaving a net unwired rather than wired wrong. `settings` are the editor's Autoroute settings (wire kinds, few bends or short wires, crossings, diagonals, jumpers under parts or on the solder side, cuts, colours, effort). `fromScratch` takes every wire (and a stripboard's cuts) off first and wires every net again, `dryRun` only reports what it would do, so settings can be compared, and `only` wires just the nets holding some pins. Returns what it added and took off, each net it couldn't wire with why, and the board checked as `edit_project` does. |
+| `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), [schematic edits](#start-with-a-schematic) including `set_schematic` and `remove_schematic`, `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order), and with `layout: "breadboard"` the same ops on the project's breadboard plus `set_breadboard` (its size). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |
+| `autoroute` | Wires the board (or with `layout: "breadboard"`, the breadboard) with the editor's own autorouter (the one behind its Autoroute button): the nets in `expectNets` (given or remembered), which it saves in the project as its required connections, so the editor shows the user them, ticked off as they're wired, and can autoroute them again; else the project's saved required connections (`requirements.nets`). On a perfboard it adds solder paths and jumpers, on a stripboard links and strip cuts, and leads to parts off the board; it keeps the wires there and wires only what's missing, never joins a net to anything else, and checks what it lays with the board's own checks, leaving a net unwired rather than wired wrong. `settings` are the editor's Autoroute settings (wire kinds, few bends or short wires, crossings, diagonals, jumpers under parts or on the solder side, cuts, colours, effort). `fromScratch` takes every wire (and a stripboard's cuts) off first and wires every net again, `dryRun` only reports what it would do, so settings can be compared, and `only` wires just the nets holding some pins. Returns what it added and took off, each net it couldn't wire with why, and the board checked as `edit_project` does. |
 | `get_project` | The whole project file of a kept project. |
 | `get_pin_positions` | Where every placed part's pins land on the board after rotation, e.g. `U1 pin 8 (VCC) at [9, 3]`, so wires can be routed to the right holes. |
 | `get_build_steps` | The order to build the board in, a step at a time, as the editor's build mode, the shared board's page and the project PDF walk a builder through it: the board's own build order, else the automatic one (the parts first, lowest first, then the wire links and the copper side's wiring, a test before the chips and the parts on female headers go in). Each thing with what it is, where it goes and how `set_build_order` names it. |
@@ -147,7 +171,7 @@ the resource `perfboard://docs/guide` (`src/guide.ts`).
 It also serves the format as **resources**: `perfboard://docs/project-file` (the project file
 format, field by field), `perfboard://docs/share-links` (the link format), `perfboard://parts`
 (the whole parts catalog as JSON), and example projects: `perfboard://examples/555-led-blinker` (a
-555 LED blinker on a perfboard, with bare-wire rails, a jumper and a link on the solder side) and
+555 LED blinker with its schematic, wired perfboard and 400-hole breadboard) and
 `perfboard://examples/555-led-blinker-stripboard` (the same circuit on a stripboard), read from
 `../examples/`.
 

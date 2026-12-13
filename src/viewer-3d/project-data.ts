@@ -11,6 +11,8 @@ import {partList, PartListRow} from "../project-file/part-list";
 import {solderPathHoles, wirePoints} from "../project-file/wire-path";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
+import type {BreadboardSize} from "../project-file/breadboard";
+import {boardHoles} from "../project-file/board-holes";
 
 export type Rotation = 0 | 90 | 180 | 270;
 
@@ -21,7 +23,9 @@ export interface ViewerDot {
 
 export type ViewerBoard =
   | {type: "perfboard"}
-  | {type: "stripboard"; strips: StripDirection; cuts: {x: number; y: number}[]};
+  | {type: "stripboard"; strips: StripDirection; cuts: {x: number; y: number}[]}
+  // A solderless breadboard (src/project-file/breadboard.ts): its holes are only where it has them.
+  | {type: "breadboard"; size: BreadboardSize};
 
 // A solder path on the copper side (SavedWire.kind "solder"): its route, and every hole it covers.
 export interface ViewerSolderPath {
@@ -93,12 +97,8 @@ export function viewerBoard(project: Pick<ProjectFile, "board">): ViewerBoardLay
   const {cols, rows} = project.board;
   const board: ViewerBoard = project.board.type === "stripboard"
     ? {type: "stripboard", strips: project.board.strips, cuts: project.board.cuts.map(px)}
-    : {type: "perfboard"};
-  const dots: ViewerDot[] = [];
-  for (let col = 0; col < cols; col++) {
-    for (let row = 0; row < rows; row++) dots.push(px([col, row]));
-  }
-  return {canvasWidth: cols * GRID_PITCH_PX, canvasHeight: rows * GRID_PITCH_PX, board, dots};
+    : project.board.type === "breadboard" ? {type: "breadboard", size: project.board.size} : {type: "perfboard"};
+  return {canvasWidth: cols * GRID_PITCH_PX, canvasHeight: rows * GRID_PITCH_PX, board, dots: boardHoles(project.board).map(px)};
 }
 
 /** A solder path's route and the holes it covers, in pixels. */

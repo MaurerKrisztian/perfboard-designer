@@ -17,6 +17,9 @@ import {applyPinNames} from "../part-pin-names";
 import {applyRotation} from "../part-rotation";
 import {putSchematic} from "../schematic/schematic-document";
 import {applyPartFacts} from "../part-facts";
+import {LayoutState} from "../../state/LayoutState";
+import {fitToScreen} from "../zoom";
+import {replaceLayout, switchLayout, twinOf} from "../layouts";
 
 // Where `line` is on the board: that very wire, else one running the same way between the same
 // holes (the objects history holds are the ones it put on the board, so this is a fallback).
@@ -36,6 +39,11 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     for (const item of changes) applyChange(item, direction);
     return;
   }
+  if (change.kind === "layout") {
+    replaceLayout(direction === "apply" ? change.to : change.from, false);
+    fitToScreen(true);
+    return;
+  }
   if (change.kind === "requirements") {
     RequirementsState.current = direction === "apply" ? change.to : change.from;
     return;
@@ -45,7 +53,11 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     return;
   }
   if (change.kind === "part-facts") {
-    applyPartFacts(change.part, direction === "apply" ? change.to : change.from);
+    const facts = direction === "apply" ? change.to : change.from;
+    applyPartFacts(change.part, facts);
+    // The same part on the other layout, so both stay one part whichever is open.
+    const twin = twinOf(change.part);
+    if (twin) applyPartFacts(twin, facts);
     return;
   }
   if (change.kind === "description") {
@@ -58,7 +70,10 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     return;
   }
   if (change.kind === "pin-names") {
-    applyPinNames(change.part, direction === "apply" ? change.to : change.from);
+    const names = direction === "apply" ? change.to : change.from;
+    applyPinNames(change.part, names);
+    const twin = twinOf(change.part);
+    if (twin?.kind === "advanced-component") applyPinNames(twin, names);
     return;
   }
   if (change.kind === "board") {
@@ -125,9 +140,17 @@ function dropGoneFromSelection() {
   if (parts.length + lines.length !== SelectionState.parts.length + SelectionState.lines.length) SelectionState.select(parts, lines);
 }
 
+// A change made on the other layout (the board's while the breadboard is open, or the other way
+// round) is undone or redone there: that layout opens first, so what changes is on screen.
+function openLayoutOf(index: number) {
+  const layout = HistoryState.layouts[index];
+  if (layout && layout !== LayoutState.active) switchLayout(layout);
+}
+
 export function undo(){
   if(HistoryState.changeIndex >= 0){
     const change = HistoryState.changes[HistoryState.changeIndex];
+    openLayoutOf(HistoryState.changeIndex);
     applyChange(change, "revert");
     HistoryState.changeIndex--;
     dropGoneFromSelection();
@@ -142,6 +165,7 @@ export function redo(){
     if (change == undefined){
       return;
     }
+    openLayoutOf(HistoryState.changeIndex);
     applyChange(change, "apply");
     dropGoneFromSelection();
     redrawCanvas();

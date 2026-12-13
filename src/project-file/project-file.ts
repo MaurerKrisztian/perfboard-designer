@@ -4,10 +4,12 @@ import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
 import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
+import type {BreadboardSize} from "./breadboard";
 
-// The project file format, version 15. Positions are grid [column, row] pairs counted from the
+// The project file format, version 16. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
+// - version 15: the same, minus the breadboard (`breadboard`), the circuit built a second way.
 // - version 14: the same, minus the names the board's own printing gives its holes (the board's
 //   `holeNames`) and the schematic (`schematic`).
 // - version 13: the same as 14, minus what to place for a required part not on the board yet (a
@@ -25,7 +27,7 @@ import {hasOffBoardItems} from "./off-board";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 15;
+export const PROJECT_FILE_VERSION = 16;
 
 // A file says the oldest version that holds everything in it: 13 with a part or wire off the
 // board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
@@ -40,11 +42,15 @@ export const PROJECT_FILE_VERSION = 15;
 // the parts required and name the nets after their pins. Nor do the board's own hole names (version
 // 15): older readers name the holes their own way.
 // The schematic (version 15) also leaves the version unchanged. Older readers keep its requirements.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13;
+// Nor does the breadboard (version 16, `breadboard`): older readers open the board without it. A
+// file whose own board is a breadboard (one of the breadboard's views, as programs pass it round,
+// breadboardProject() in layouts.ts) is 16: no older reader knows that board.
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16;
 
 export function fileVersionFor(
   project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements">,
 ): FileVersion {
+  if (project.board.type === "breadboard") return 16;
   if (hasOffBoardItems(project)) return 13;
   if (project.wires.some(wire => wire.side === "bottom")) return 9;
   if (project.requirements) return 8;
@@ -56,8 +62,13 @@ export function fileVersionFor(
 export type Rotation = 0 | 90 | 180 | 270;
 
 // A perfboard has a separate copper pad around every hole: nothing is connected until it's wired.
-// A stripboard has long copper strips instead, each connecting a whole line of holes.
-export type BoardType = "perfboard" | "stripboard";
+// A stripboard has long copper strips instead, each connecting a whole line of holes. A breadboard
+// (version 16) is solderless: spring contacts join its holes in fixed strips of five and along its
+// power rails (breadboard.ts). A project's own board is a perfboard or a stripboard; its breadboard
+// is the project's `breadboard`.
+export type BoardType = "perfboard" | "stripboard" | "breadboard";
+// A board parts are soldered on: what a project's own board is.
+export type SolderedBoardType = Exclude<BoardType, "breadboard">;
 
 // Which way a stripboard's strips run. "horizontal": every hole in the same row is on one strip.
 // "vertical": every hole in the same column is.
@@ -83,6 +94,24 @@ export interface SavedStripboard {
   cuts: GridPos[];
 }
 
+// A solderless breadboard (version 16), as the project's `breadboard` has it. Its size says its
+// grid, holes and contacts (breadboard.ts: "half", 400 holes; "full", 830; "mini", 170, no rails),
+// so `cols` and `rows` are always that size's, written for programs that only want the grid.
+// Positions on it count from its grid's top-left corner, like any board's, though there's no hole
+// there: its holes are where breadboard.ts says (column 1 at grid column 1, rows j to f, the
+// channel, e to a, the rails beyond them). It may keep space round it for parts off it, as any
+// board may (a battery holder, a pot on its leads).
+export interface SavedBreadboard {
+  type: "breadboard";
+  size: BreadboardSize;
+  cols: number;
+  rows: number;
+  offBoardSpace?: number;
+  // Never set: a breadboard's holes have the names it prints (breadboard.ts). Here so every board
+  // can be asked.
+  holeNames?: undefined;
+}
+
 // `offBoardSpace` (version 13): how many holes of space the board keeps round it, on every side,
 // for parts that aren't on it (a pot, jack or switch on the case, a battery holder), wired to it.
 // Absent: none. Places there are columns from -offBoardSpace to cols + offBoardSpace - 1 (rows
@@ -90,7 +119,7 @@ export interface SavedStripboard {
 // cuts and solder paths stay on the board. Off the board there are no holes and no copper: what's
 // in one place there (a part's pin and the wire ends soldered to it) is joined, and nothing else.
 // A part goes all on the board or all off it. See off-board.ts.
-export type SavedBoard = SavedPerfboard | SavedStripboard;
+export type SavedBoard = SavedPerfboard | SavedStripboard | SavedBreadboard;
 
 // `holeNames` (version 15): how the board's own printing names its holes, where that isn't the
 // usual way (a piece cut from a bigger board, a board lettered along the top), so the names the
@@ -255,6 +284,24 @@ export type SavedBuildItem =
   | {cut: GridPos}
   | {test: true};
 
+// The circuit built on a solderless breadboard (version 16): its own board, wires and parts, beside
+// the project's board (the perfboard or stripboard it's soldered on) and its schematic. The same
+// parts: a part on both has the same `instanceId` and ref, value, colour and pin names on both, as
+// its symbol in the schematic does, and the requirements check both. Only jumper wires: nothing on
+// a breadboard is soldered, so no solder paths, cuts or wires on its underside, and a hole takes
+// one lead or one wire end (a check warns otherwise, board-checks.ts). Absent: nothing's on one.
+// Older readers skip it, so it never raises a file's version. layouts.ts gives it as a project file
+// of its own (breadboardProject()) for everything that reads boards.
+export interface SavedBreadboardLayout {
+  board: SavedBreadboard;
+  // Holes with a note ("+9V" on a rail).
+  pads: SavedPad[];
+  wires: SavedWire[];
+  placedIcs: SavedIc[];
+  placedStandardComponents: SavedStandardComponent[];
+  placedAdvancedComponents: SavedAdvancedComponent[];
+}
+
 export interface ProjectFile {
   requirements?: CircuitRequirements;
   // The circuit drawn as a schematic, when its maker drew one (version 15): symbols, wires, net
@@ -263,6 +310,8 @@ export interface ProjectFile {
   schematic?: SavedSchematic;
   // The order to build it in, when its maker set one (version 12).
   build?: SavedBuildPlan;
+  // The circuit on a breadboard too, when it's built on one (version 16).
+  breadboard?: SavedBreadboardLayout;
   // What the board is and how it works, in its maker's words, for whoever opens it (version 10). Up
   // to 20,000 characters of a small part of Markdown, no raw HTML: # headings, - and 1. lists,
   // **bold**, *italic*, `code`, [links](https://...). A part's ref in it, with or without a pin (R1,

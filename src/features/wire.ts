@@ -1,3 +1,4 @@
+import {BoardState} from "../state/BoardState";
 import {RouteTool, ToolState} from "../state/ToolState";
 import {SelectionState} from "../state/SelectionState";
 import {Utils} from "../utils/utils";
@@ -38,6 +39,7 @@ export function setWireWidth(width: number) {
 // colour, in its place in the drawing order. One undoable step. A solder path is always on the
 // copper side, so it has no face to change.
 export function moveSelectedWireToSide(side: WireSide) {
+  if (BoardState.isBreadboard) return;
   const line = SelectionState.line;
   if (!line || line.kind === "solder" || (line.side === "bottom") === (side === "bottom")) return;
   const moved: ILine = {...line, side};

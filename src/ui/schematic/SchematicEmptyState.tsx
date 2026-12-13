@@ -3,11 +3,12 @@ import {SchematicState} from "../../state/SchematicState";
 import {PartState} from "../../state/PartState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {drawFromBoard, redrawFromRequirements, startSchematic} from "../../features/schematic/schematic-document";
-import {importSharedProject} from "../../features/project/current-project";
+import {open555Example} from "../../features/project/open-example";
 import {reportUsage} from "../../features/analytics";
-import blinker from "../../../examples/perfboard-555-blinker.json";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
+import {activeLayoutName} from "../../features/layouts";
+import {otherLayoutName, otherLayoutParts, otherLayoutProject} from "../../features/breadboard";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {importExtensions, importNetlistFromFile, importSources} from "../integrations/import-netlist";
 
@@ -18,12 +19,16 @@ import {importExtensions, importNetlistFromFile, importSources} from "../integra
 
 function openExample() {
   reportUsage({name: "schematic", schematic_action: "example"});
-  importSharedProject(blinker, "555 blinker");
+  open555Example();
 }
 
 export function SchematicEmptyState() {
   const has = useEditor(() => !!SchematicState.current);
   const parts = useEditor(() => PartState.parts.length);
+  const build = useEditor(activeLayoutName);
+  // The other build's parts, when there are some: it can be drawn from too.
+  const otherParts = useEditor(otherLayoutParts);
+  const otherName = useEditor(otherLayoutName);
   const required = useEditor(() => {
     const requirements = RequirementsState.current;
     return !!requirements && (requirements.nets.length > 0 || requirements.components.some(component => component.part));
@@ -35,13 +40,19 @@ export function SchematicEmptyState() {
       <div className="empty-board-card" role="note" aria-labelledby="schematicEmptyTitle">
         <h2 id="schematicEmptyTitle">Draw the circuit first</h2>
         <p className="schematic-empty-lead">
-          A schematic shows what connects to what. Once it&apos;s drawn, the board follows it: its parts wait to be placed, dashed
-          lines show what&apos;s left to wire, and the Nets panel checks every connection.
+          A schematic shows what connects to what. Once it&apos;s drawn, the breadboard and the board follow it: their parts wait to
+          be placed, dashed lines show what&apos;s left to wire, and the Nets panel checks every connection.
         </p>
         <div className="empty-board-choices">
           {parts > 0 && (
-            <Choice primary icon="board" title="Draw it from the board" onClick={() => void drawFromBoard()}>
-              The board&apos;s {parts} part{parts === 1 ? "" : "s"} as symbols, connected as it&apos;s wired, to tidy up.
+            <Choice primary icon={build === "breadboard" ? "breadboard" : "board"} title={`Draw it from the ${build}`} onClick={() => void drawFromBoard()}>
+              The {build}&apos;s {parts} part{parts === 1 ? "" : "s"} as symbols, connected as it&apos;s wired, to tidy up.
+            </Choice>
+          )}
+          {otherParts > 0 && (
+            <Choice primary={!parts} icon={otherName === "breadboard" ? "breadboard" : "board"} title={`Draw it from the ${otherName}`}
+              onClick={() => void drawFromBoard(otherLayoutProject(), otherName)}>
+              The {otherName}&apos;s {otherParts} part{otherParts === 1 ? "" : "s"} as symbols, connected as it&apos;s wired, to tidy up.
             </Choice>
           )}
           {required && (
@@ -49,7 +60,7 @@ export function SchematicEmptyState() {
               The parts and nets the Nets panel requires (an imported netlist&apos;s), as symbols.
             </Choice>
           )}
-          <Choice primary={!parts && !required} icon="plus" title="Start drawing" onClick={() => void startSchematic()}>
+          <Choice primary={!parts && !otherParts && !required} icon="plus" title="Start drawing" onClick={() => void startSchematic()}>
             {phone
               ? "Tap Add to pick a part and tap to place it, then pick Wire and tap pin to pin."
               : "Pick a part on the left and click to place it, then drag from a pin's end to wire it."}
@@ -59,7 +70,7 @@ export function SchematicEmptyState() {
           </Choice>
           {!parts && !required && (
             <Choice icon="chip" title="Open an example" onClick={openExample}>
-              A 555 LED blinker, its schematic and its board, to look around in.
+              Explore the 555 LED blinker schematic and its finished breadboard and perfboard layouts.
             </Choice>
           )}
         </div>

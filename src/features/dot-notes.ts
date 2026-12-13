@@ -12,7 +12,7 @@ import {requestRedraw} from "./redraw-request";
 // no pad to write on.
 export async function addDescriptionToDot(targetDot?: IDot): Promise<void> {
   const dot = targetDot || SelectionState.dot || DotState.hoverDot;
-  if (!dot || dot.offBoard) return;
+  if (!dot || dot.offBoard || dot.noHole) return;
   const description = await askText({
     title: "Pad note",
     value: dot.description || "",
@@ -37,7 +37,7 @@ export function removeNoteFromSelectedHole() {
 export function moveNoteToHoveredHole() {
   const from = SelectionState.dot;
   const to = DotState.hoverDot;
-  if (!from || !to || from === to || to.offBoard) return;
+  if (!from || !to || from === to || to.offBoard || to.noHole) return;
   to.description = from.description;
   from.description = undefined;
   SelectionState.clear("dot");

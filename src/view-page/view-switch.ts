@@ -10,6 +10,7 @@ const VIEWS: Record<PictureView, {label: string; title: string}> = {
   circuit: {label: "Circuit view", title: "Every net in its own colour and the parts as schematic symbols, to check what's connected"},
   bottom: {label: "Solder side", title: "The board from below, as you'll hold it to solder, every joint marked"},
   schematic: {label: "Schematic", title: "The circuit as it was drawn, the board built from it"},
+  breadboard: {label: "Breadboard", title: "The circuit built on a solderless breadboard, to try it before soldering"},
 };
 
 export function viewSwitch(picture: BoardPicture): {element: HTMLElement; stop: () => void} {

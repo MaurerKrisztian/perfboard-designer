@@ -225,6 +225,77 @@ required component's id), and its ref, value, colour and pin names are the board
   (`add_part`), reads it (`get_schematic`) and draws it (`render_board`/`show_board` with
   `view: "schematic"`). Section 12.
 
+**The breadboard** (version 16's optional `breadboard`, which never raises a file's version: older
+readers skip it, and the board is the same without it). It's the circuit built a second way, on a
+solderless breadboard, to try it before it's soldered: the same parts, checked against the same
+schematic or required connections, beside the project's own board (the perfboard or stripboard,
+still the file's `board`). So a project goes schematic, breadboard, board in whichever order its
+maker likes.
+- **The pure core**: `src/project-file/breadboard.ts` is the one place a breadboard's shape is worked
+  out: its sizes (half, 400 holes; full, 830; mini, 170 with no rails), laid on the 2.54 mm grid
+  lengthways with column 1 at grid column 1, rows j to f, the channel, e to a, and the rails beyond
+  (+ then − above, + then − below, their holes in groups of five from column 2 on every size); which
+  places have a hole (`breadboardHole()`), the groups its contacts join (`breadboardStrips()`,
+  `breadboardStripAt()`) and its holes' names ("a12", "top +3", "the channel at 7").
+  `breadboard-size.ts`'s `resizedBreadboard()` moves a circuit to another size, each hole to the
+  hole of the same name. `board-holes.ts` (`hasHole()`, `boardHoles()`) says where any board has
+  holes. `src/project-file/layouts.ts` makes a project's two builds layouts: `layoutProject(project,
+  "breadboard")` is the breadboard as a project file of its own (its board a `SavedBreadboard`, its
+  wires and parts in the file's places, the project's circuit with it, no build order), `withLayout()`
+  puts a changed one back, `withTwinsInStep()` gives the other build's twins (the same `instanceId`)
+  the facts one has, and `projectParts()` is every part of the project. Everything that reads a board
+  reads that file: `computeNets()` joins a breadboard's strips and rails and nothing where it has no
+  hole (as a cut hole), `checkBoard()` adds its checks (a pin or wire end with no hole and a hole
+  holding two things, errors; a chip's or block's own pins in one strip, a warning; the supply on the
+  rail marked for the other side, a note) and words `shortedParts()`' strip shorts for it, the
+  autorouter models its strips as fixed copper (`RouteModel.fixedStrips`, `copper`: only the terminal
+  strips; `oneEach`: a jumper ends only in an empty hole and never branches in mid-air) and gives the
+  supply nets the rails (an empty rail is one more island of theirs), and hole names come from it.
+  The reader takes the breadboard's entries as strictly as the board's and matches its parts to the
+  board's by identity (`matchBoardParts()`: a twin takes the board part's ref and facts; any other
+  part gets an identity and a ref no board part has).
+- **Drawing**: `board-looks/breadboard-look.ts` (off-white plastic, square holes, the channel, a red
+  line beside each + rail and a blue beside each −, its print), the circuit view's strips tinted per
+  net, the hole layer's strip glow under the pointer and no solder in its holes, and the 3D board's
+  `buildBreadboard()` (a thick block, no solder joints). The `view/` page has a Breadboard picture
+  and the project PDF a Breadboard section, for a project with something on it.
+- **The editor**: one build is edited at a time, `LayoutState.active`. `src/features/layouts.ts`
+  keeps the other one's live objects in `LayoutState.held` and swaps them in (`switchLayout()`:
+  BoardState, Canvas's grid, DotState, LineState and PartState, the selected parts carried by
+  identity, each build's zoom and scroll kept), so every tool, drag, the nets, the checks, the
+  ratsnest, To place and the autorouter work on whichever it is. `save-project.ts`'s `getSaveJson()`
+  is the whole project (the board's layout, live or held, as the file's own; the breadboard's as
+  `breadboard` when it has anything or isn't the default size) and `boardSnapshot()` the build open,
+  which is what's drawn and checked. `HistoryState` tags each change to a layout's own things with
+  that layout, and undo or redo opens it before applying the change; a part's facts (ref, value,
+  colour, pin names) follow on its twin (`syncHeldParts()` after each redraw; undo of `part-facts`
+  and `pin-names` applies to both). `placePart()`'s refs are unique across both, and a part placed
+  while there are requirements but no schematic is required with its plan, so the other build lists
+  it to place. A breadboard's places without a hole are dots marked `noHole`: `pinsRefusal()`
+  refuses a part's pin there (placing, dragging, turning, Change Length), and wire ends go through
+  `breadboard-holes.ts`'s `wireEndHole()`: none where there's no hole, and on a hole something's in
+  already, the nearest empty hole of its strip. The checker counts local contacts on each strip
+  before merging nets. The router trims dangling branches from proposed jumpers before validation.
+  `replaceLayout()` preserves the old and new grids for undo, including references from earlier
+  edits. `src/features/breadboard.ts` handles size changes with confirmation for lost items, the other
+  build as a file (`otherLayoutProject()`) and its progress, and `buildOtherCircuit()`, the other
+  build's parts and connections as the requirements (`circuitFromBoard()`), for an empty build of a
+  project with no circuit yet. A chip armed on a breadboard comes turned to straddle the channel
+  (`facingBreadboard()` in `active-tool.ts`). No solder path, cut, solder side or build mode there.
+- **The UI**: the header's `WorkspaceSwitch.tsx` (Schematic, Breadboard, Perfboard or Stripboard,
+  and Side by side, the schematic beside the build picked), the View menu's sides,
+  `src/ui/sidebar/BreadboardSection.tsx` in the Board section's place, `EmptyBreadboardHint.tsx`
+  and `BuildOtherCircuitChoice.tsx` (on either build's empty card), the schematic's empty card
+  drawing from either build and its panel showing both builds' progress (`otherLayoutProgress()`).
+  `NewProjectDialog.tsx` creates an empty project in the chosen workspace. `initialLayout()`
+  selects the populated build for the editor, project previews, the share page and PDF summaries.
+- **The MCP server**: `mcp/src/layout-source.ts`'s `layout` input on edit_project, autoroute,
+  validate_project, get_nets and get_pin_positions, and `view: "breadboard"` on render_board and
+  show_board, each working on `layoutProject()` and putting changes back with `withLayoutView()`;
+  `edit-project.ts` treats the other build's parts as planned (add_part by ref places the same part),
+  refuses pins and wire ends with no hole and solder on a breadboard, sends a wire to a pin by name
+  into an empty hole of its strip, and has `set_breadboard`.
+
 Contents:
 
 1. [Overview](#1-overview)
@@ -793,7 +864,8 @@ category tree. It only decides where parts are *listed*.
 ## 6. Board types
 
 A board is a **perfboard** (a separate pad per hole) or a **stripboard** (copper strips along every
-row or column, cut at chosen holes).
+row or column, cut at chosen holes). A project's breadboard is a third type, only ever a layout's own
+board (The breadboard, under Requirements above).
 
 - `BoardState.setup` holds the type and strip direction. Change it through `setBoardSetup()`
   (`src/features/board-type.ts`); the Board section's switches (`src/ui/sidebar/BoardSection.tsx`)

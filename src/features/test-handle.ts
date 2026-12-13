@@ -13,7 +13,8 @@ import {ProjectFile, SavedWire} from "../project-file/project-file";
 import {openQuestion, QuestionKind} from "./ask-dialog";
 import {editorVersion, subscribeEditor} from "./editor-events";
 import {saveNow} from "./project/current-project";
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot, getSaveJson} from "./project/save-project";
+import {LayoutState} from "../state/LayoutState";
 import {board3dHoleToScreen, board3dPartToScreen, current3dView} from "./board-3d/board-3d";
 import {PartState} from "../state/PartState";
 import {currentBuildGuide} from "./build-guide";
@@ -82,7 +83,8 @@ export interface TestHandle {
   describe(): string;
   // Which side shows (the header's switch: "schematic", "board" or "split", both side by side) and
   // which one is in front, taking the keys, the tool rail and the panels.
-  workspace(): {layout: WorkspaceLayout; focus: Workspace};
+  // `building`: the layout the board's side shows, the project's board or its breadboard.
+  workspace(): {layout: WorkspaceLayout; focus: Workspace; building: "board" | "breadboard"};
   // The project's schematic, null without one: each symbol (`ref`, `part`: its catalog id or chip
   // name, where it is and each pin's end, in grid steps), the wires, labels (net labels, power
   // ports, grounds), each net with its pins ("R1.2") and name, the problems the schematic panel
@@ -166,14 +168,14 @@ function wireLine(wire: SavedWire, index: number): string {
 }
 
 function describe(): string {
-  const project = getSaveJson();
+  const project = boardSnapshot();
   const {board} = project;
   const parts = partPins(project);
   const netList = nets(project);
   const connected = netList.filter(net => net.pins.length > 1);
   const unconnected = netList.filter(net => net.pins.length === 1).map(net => net.pins[0]);
   return [
-    `"${ProjectState.current?.name ?? "(not saved)"}": ${board.type} ${board.cols}×${board.rows}` +
+    `"${ProjectState.current?.name ?? "(not saved)"}": ${board.type} ${board.type === "breadboard" ? `${board.size} ` : ""}${board.cols}×${board.rows}` +
       (board.type === "stripboard" ? `, ${board.strips} strips, cuts at ${board.cuts.map(hole).join(" ") || "none"}` : ""),
     `Parts (${parts.length}):`,
     ...parts.map(partLine),
@@ -237,8 +239,8 @@ export function installTestHandle() {
   window.__perfboard = {
     project: getSaveJson,
     projectName: () => ProjectState.current?.name,
-    parts: () => partPins(getSaveJson()).map(({ref, part, pins}) => ({ref, part, pins})),
-    nets: () => nets(getSaveJson()),
+    parts: () => partPins(boardSnapshot()).map(({ref, part, pins}) => ({ref, part, pins})),
+    nets: () => nets(boardSnapshot()),
     selection,
     addingToSelection: () => SelectionState.adding,
     hover: () => {
@@ -266,7 +268,7 @@ export function installTestHandle() {
       return question ? {kind: question.kind, title: question.title, ...(question.message ? {message: question.message} : {})} : null;
     },
     requirements: () => {
-      const project = getSaveJson();
+      const project = boardSnapshot();
       if (!project.requirements) return null;
       const nets = computeNets(project).nets;
       const result = validateRequirements(project, nets);
@@ -284,7 +286,7 @@ export function installTestHandle() {
     },
     holeToScreen,
     partToScreen,
-    workspace: () => ({layout: WorkspaceState.layout, focus: WorkspaceState.focus}),
+    workspace: () => ({layout: WorkspaceState.layout, focus: WorkspaceState.focus, building: LayoutState.active}),
     schematic,
     schematicToScreen: sheetToClient,
     symbolToScreen,

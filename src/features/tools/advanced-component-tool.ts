@@ -8,7 +8,7 @@ import {placePart} from "../placed-parts";
 import {advancedKey, customPartKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
 import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
-import {ACROSS_EDGE, straddlesEdge} from "../off-board";
+import {partRefusal, pinsRefusal} from "../off-board";
 import {applyPlan, commitPlannedTurn, plannedPartPlaced, plannedStatus} from "./planned-part";
 
 type AdvancedComponentTool = Extract<ActiveTool, {kind: "advanced-component"}>;
@@ -59,7 +59,7 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
     const def = advancedDefinitionFor(tool);
     if (tool.planned) {
       const part = partAt(tool, hoverDot, def?.gridSizable ? 0 : tool.rotation);
-      if (straddlesEdge(part)) return true;
+      if (partRefusal(part)) return true;
       commitPlannedTurn(tool.planned);
       if (!placePart(part, tool.planned.ref)) return true;
       plannedPartPlaced(tool.planned);
@@ -72,6 +72,7 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
       return true;
     }
     if (!tool.start) {
+      if (pinsRefusal([hoverDot])) return true;
       tool.start = hoverDot;
       return true;
     }
@@ -90,13 +91,14 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
     const ghost = ghostAt(tool, hoverDot);
     if (!ghost) return;
     drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, previewLook());
-    if (straddlesEdge(ghost)) drawRefusal(painter, hoverDot, ACROSS_EDGE);
+    const refused = partRefusal(ghost);
+    if (refused) drawRefusal(painter, hoverDot, refused);
   },
 
   preview(tool, hoverDot) {
     const ghost = ghostAt(tool, hoverDot);
     if (!ghost) return undefined;
-    return {parts: [{kind: "advanced-component", entry: ghost.serialize()}], ...(straddlesEdge(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
+    return {parts: [{kind: "advanced-component", entry: ghost.serialize()}], ...(partRefusal(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
   },
 
   statusText(tool) {

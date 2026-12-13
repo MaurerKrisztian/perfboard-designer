@@ -1,6 +1,8 @@
 import {netColoring, renderSchematicSvg, solderJoints} from "../../board-render";
 import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
+import {breadboardShape} from "../../project-file/breadboard";
+import {breadboardProject, hasLayoutItems, initialLayout, LayoutKind, layoutProject} from "../../project-file/layouts";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
 import {groupPartList, partList} from "../../project-file/part-list";
 import {BoardProblem, checkBoard} from "../../project-file/board-checks";
@@ -22,13 +24,14 @@ import {reportUsage} from "../analytics";
 // the checks, and the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
 // through the browser's own dialog (print-frame.ts), where "Save as PDF" makes the PDF.
 
-export type PdfSection = "overview" | "description" | "schematic" | "board" | "circuit" | "components" | "shopping" | "build" | "nets" | "checks" | "true-size";
+export type PdfSection = "overview" | "description" | "schematic" | "breadboard" | "board" | "circuit" | "components" | "shopping" | "build" | "nets" | "checks" | "true-size";
 
 // In the order they're printed, with what the dialog says about each.
 export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[] = [
   {id: "overview", label: "Overview", description: "Name, size and figures, the board, and how its checks came out"},
   {id: "description", label: "Description", description: "What you wrote about this board"},
   {id: "schematic", label: "Schematic", description: "The circuit as it's drawn, each part as its symbol"},
+  {id: "breadboard", label: "Breadboard", description: "The circuit built on a breadboard to try it, with each part's ref"},
   {id: "board", label: "Board pictures", description: "The top and the solder side, scaled to the page"},
   {id: "circuit", label: "Circuit view", description: "Every net in its own colour and the parts as symbols, to check the wiring"},
   {id: "components", label: "Components", description: "Every part with its icon, value and hole"},
@@ -41,6 +44,7 @@ export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[
 
 export interface ProjectPdf {
   project: ProjectFile;
+  layout?: LayoutKind;
   name: string;
   sections: PdfSection[];
   paper: Paper;
@@ -213,10 +217,17 @@ function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper): {ht
   };
 }
 
-export function projectDocument({project, name, sections, paper, iconFor}: ProjectPdf, icons: SvgIcons): string {
-  // A board without a description or a schematic has no such section, however it was picked last time.
-  const wanted = new Set(sections.filter(section =>
-    (section !== "description" || project.description) && (section !== "schematic" || project.schematic)));
+// Only the soldered layout has a reverse side and a soldering order.
+export function pdfSections(file: ProjectFile, layout: LayoutKind) {
+  return PDF_SECTIONS.filter(({id}) =>
+    (id !== "description" || file.description) && (id !== "schematic" || file.schematic)
+    && (id !== "breadboard" || (file.breadboard && hasLayoutItems(file.breadboard)))
+    && (layout === "board" || (id !== "board" && id !== "build" && id !== "true-size")));
+}
+
+export function projectDocument({project: file, layout = initialLayout(file), name, sections, paper, iconFor}: ProjectPdf, icons: SvgIcons): string {
+  const project = layoutProject(file, layout);
+  const wanted = new Set(pdfSections(file, layout).map(section => section.id).filter(id => sections.includes(id)));
   const netlist = computeNets(project);
   const checks = runChecks(project, netlist);
   const rows = partList(project);
@@ -228,7 +239,9 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
   const solderPaths = project.wires.length - jumpers;
   const board = project.board;
   const size = boardSizeMm(board);
-  const boardLine = `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm`;
+  const boardLine = board.type === "breadboard"
+    ? `${breadboardShape(board.size).name} breadboard · ${breadboardShape(board.size).tiePoints} holes`
+    : `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm`;
 
   // Numbered as they come, the overview not counted.
   const order = PDF_SECTIONS.filter(section => wanted.has(section.id) && section.id !== "overview" && section.id !== "true-size");
@@ -249,7 +262,7 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
         [String(nets.length), nets.length === 1 ? "net" : "nets"],
         [String(jumpers), jumpers === 1 ? "wire" : "wires"],
         ...(solderPaths ? [[String(solderPaths), solderPaths === 1 ? "solder path" : "solder paths"] as [string, string]] : []),
-        [String(solderJoints(project).length), "joints"],
+        ...(board.type === "breadboard" ? [] : [[String(solderJoints(project).length), "joints"] as [string, string]]),
       ])}
       <figure class="frame hero">${boardPicture(project, TOP_VIEW, icons, "c-")}</figure>
       ${contents ? `<ol class="contents">${contents}</ol>` : ""}
@@ -265,6 +278,12 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
     parts.push(`<section class="section">
       ${sectionHead(numberOf("schematic"), "Schematic", "The circuit as it's drawn: each part as its symbol, joined by wires, and by labels wherever two have one name. The board is built to it.")}
       <figure class="frame schematic">${renderSchematicSvg(project.schematic, {idPrefix: "sch-"})}</figure>
+    </section>`);
+  }
+  if (wanted.has("breadboard")) {
+    parts.push(`<section class="section">
+      ${sectionHead(numberOf("breadboard"), "Breadboard", "Each column has two separate groups of five connected holes, one on each side of the channel.")}
+      <figure class="frame circuit">${boardPicture(breadboardProject(file), TOP_VIEW, icons, "bb-")}</figure>
     </section>`);
   }
   if (wanted.has("board")) {

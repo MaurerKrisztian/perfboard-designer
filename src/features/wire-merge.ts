@@ -57,10 +57,11 @@ export function connectsAt(dot: IDot, side?: WireSide): boolean {
     || (distanceAlong(line, dot) !== undefined && (isSolder(line) || (line.side === "bottom") === (side === "bottom"))));
 }
 
-// On a stripboard every hole but a cut one is on a strip; a place off the board (IDot.offBoard) has
-// no copper at all.
+// On a stripboard every hole but a cut one is on a strip, and on a breadboard every hole is on a
+// strip of five or a rail; a place off the board (IDot.offBoard) has no copper at all.
 function isStripHole(dot: IDot): boolean {
-  return BoardState.isStripboard && !dot.cut && !dot.offBoard;
+  if (dot.offBoard) return false;
+  return (BoardState.isStripboard && !dot.cut) || (BoardState.isBreadboard && !dot.noHole);
 }
 
 const widthOf = (line: ILine) => line.width || DEFAULT_WIRE_WIDTH;

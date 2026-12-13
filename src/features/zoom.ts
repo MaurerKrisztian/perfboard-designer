@@ -1,3 +1,4 @@
+import type {IDot} from "../interfaces/dot.interface";
 import {Canvas} from "../state/Canvas";
 import {ViewState} from "../state/ViewState";
 import {applyCanvasResolution} from "./canvas-sizing";
@@ -14,7 +15,10 @@ const MAX_ZOOM = 3.0;
 const STEP = 0.15;
 
 export function clampZoom(zoom: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+  // A full breadboard is wider than a phone at 20%. Pinching out can always
+  // reach the fitted size, even if it is below the normal manual zoom limit.
+  const minimum = zoom < MIN_ZOOM ? Math.min(MIN_ZOOM, fitZoom() ?? MIN_ZOOM) : MIN_ZOOM;
+  return Math.min(MAX_ZOOM, Math.max(minimum, zoom));
 }
 
 export function setZoom(zoom: number) {
@@ -38,6 +42,16 @@ export function applyZoomAnchored(zoom: number, anchorClientX: number, anchorCli
   const afterRect = Canvas.c.getBoundingClientRect();
   Canvas.viewport.scrollLeft += afterRect.left + fracX * afterRect.width - anchorClientX;
   Canvas.viewport.scrollTop += afterRect.top + fracY * afterRect.height - anchorClientY;
+}
+
+// From a fitted overview to a working view centred on the selected contact.
+export function zoomToHole(dot: IDot) {
+  resetZoom();
+  const viewport = Canvas.viewport;
+  const frame = viewport.getBoundingClientRect();
+  const canvas = Canvas.c.getBoundingClientRect();
+  viewport.scrollLeft += canvas.left + (Canvas.margin.left + dot.x) * canvas.width / Canvas.drawingWidth - frame.left - frame.width / 2;
+  viewport.scrollTop += canvas.top + (Canvas.margin.top + dot.y) * canvas.height / Canvas.drawingHeight - frame.top - frame.height / 2;
 }
 
 // Zooms in or out by a step, about the middle of the board's viewport.
@@ -83,12 +97,6 @@ export function fitToScreen(force?: boolean) {
   if (fitScale === undefined) return;
   ViewState.fitMode = true;
   setZoom(fitScale);
-}
-
-// Zooms to show the whole board, leaving the Fit button as it is (the phone layout's first view).
-export function showWholeBoard() {
-  const fitScale = fitZoom();
-  if (fitScale !== undefined) setZoom(fitScale);
 }
 
 // The zoom at which the whole board fits in its viewport.

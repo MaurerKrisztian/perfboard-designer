@@ -14,7 +14,7 @@ import {setRedraw} from "./redraw-request";
 import {CanvasPainter} from "./board-canvas/canvas-painter";
 import {browserIcons} from "./board-canvas/browser-icons";
 import {editorView} from "./board-canvas/editor-view";
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot} from "./project/save-project";
 import {notifyEditorChanged} from "./editor-events";
 import {selectionBox} from "./box-select";
 import {buildModeDrawing, drawBuildExtras, noteDrawnBoard} from "./build-guide";
@@ -88,7 +88,7 @@ setRedraw(redrawCanvas);
 
 export function redrawCanvas() {
   if (!Canvas.isAttached) return;
-  const project = getSaveJson();
+  const project = boardSnapshot();
   noteDrawnBoard(project);
   // The 3D board draws itself, and the flat one isn't drawn while only the schematic shows.
   if (ViewState.board3d || WorkspaceState.layout === "schematic") {

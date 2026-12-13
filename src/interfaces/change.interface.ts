@@ -1,3 +1,4 @@
+import type {LayoutContents} from "../state/LayoutState";
 import {ILine} from "./line.interface";
 import {IDot} from "./dot.interface";
 import type {Part, RotatablePart} from "./placed-part.interface";
@@ -22,6 +23,7 @@ export interface PartFacts {
 // A drag records the part's anchor dots before and after (see PlacedPart.getAnchorDots), so one
 // from/to shape covers every kind of part.
 export type IChange =
+  | {type: "set"; kind: "layout"; from: LayoutContents; to: LayoutContents}
   | {type: "set"; kind: "requirements"; from?: CircuitRequirements; to?: CircuitRequirements}
   | {type: "set"; kind: "description"; from?: string; to?: string}
   // The board's own build order (build-plan.ts); absent: the automatic order.

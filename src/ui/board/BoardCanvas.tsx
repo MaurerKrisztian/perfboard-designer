@@ -1,7 +1,12 @@
+import {BoardState} from "../../state/BoardState";
+import {DotState} from "../../state/DotState";
+import {SelectionState} from "../../state/SelectionState";
+import {breadboardHoleName} from "../../project-file/breadboard";
+import {toGridPos} from "../../project-file/grid";
 import {useEffect, useRef} from "react";
 import {attachBoard} from "../../features/editor";
 import {Canvas} from "../../state/Canvas";
-import {useEditor} from "../hooks/use-editor";
+import {shallowEqual, useEditor} from "../hooks/use-editor";
 
 // The board itself: a canvas the editor core draws on and takes input from (attachBoard), in a
 // viewport that scrolls when the board is bigger than it. React only puts the elements on the
@@ -14,6 +19,7 @@ export function BoardCanvas({hidden = false}: {hidden?: boolean}) {
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const shadowInset = useEditor(boardInset);
+  const [label, left, top, transform] = useEditor(holeMarker, shallowEqual);
 
   useEffect(() => {
     if (!canvas.current || !viewport.current) return;
@@ -25,6 +31,8 @@ export function BoardCanvas({hidden = false}: {hidden?: boolean}) {
       <div id="canvasZoomWrapper">
         <div className="board-shadow" style={{inset: shadowInset}}/>
         <canvas id="myCanvas" ref={canvas}/>
+        {label && <span className="hole-coordinate" aria-hidden="true"
+          style={{left, top, transform}}>{label}</span>}
       </div>
     </div>
   );
@@ -38,4 +46,15 @@ function boardInset(): string {
     percent(top, Canvas.drawingHeight), percent(right, Canvas.drawingWidth),
     percent(bottom, Canvas.drawingHeight), percent(left, Canvas.drawingWidth),
   ].join(" ");
+}
+
+// Keep the coordinate readable even when the board is fitted to a phone.
+function holeMarker(): string[] {
+  const dot = DotState.hoverDot ?? SelectionState.dot;
+  if (!BoardState.isBreadboard || !dot || dot.noHole || dot.offBoard) return [];
+  const x = (dot.x + Canvas.margin.left) / Canvas.drawingWidth;
+  const y = (dot.y + Canvas.margin.top) / Canvas.drawingHeight;
+  const dx = x < 0.25 ? "0" : x > 0.75 ? "-100%" : "-50%";
+  const dy = y < 0.35 ? "16px" : "calc(-100% - 16px)";
+  return [breadboardHoleName(BoardState.breadboardSize, toGridPos(dot)), `${100 * x}%`, `${100 * y}%`, `translate(${dx}, ${dy})`];
 }

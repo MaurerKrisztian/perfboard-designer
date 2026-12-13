@@ -1,3 +1,6 @@
+import {ProjectState} from "../../state/ProjectState";
+import {LayoutState} from "../../state/LayoutState";
+import type {LayoutKind} from "../../project-file/layouts";
 import {createStore} from "../lib/store";
 import {readStored, writeStored} from "../lib/local-storage";
 import {fitToScreen, resetZoom} from "../../features/zoom";
@@ -13,6 +16,7 @@ interface Layout {
   sidebars: Record<Sidebar, boolean>;
   focusMode: boolean;
   sheet?: Sheet;
+  dismissed?: {project?: string; layouts: Partial<Record<LayoutKind, string>>};
   // Which half of the tools sidebar its sheet shows: the one opened last, kept while it slides away.
   controlsView?: "add" | "more";
 }
@@ -58,4 +62,12 @@ export function setSheet(sheet: Sheet | undefined) {
 // A bottom toolbar button opens its sheet, or closes it when it's open already.
 export function toggleSheet(sheet: Sheet) {
   setSheet(layoutStore.get().sheet === sheet ? undefined : sheet);
+}
+
+// Dismiss just the current start card. A newly available circuit or list of parts is a new choice.
+export function dismissStartCard(choice = "empty") {
+  const project = ProjectState.current?.id;
+  const previous = layoutStore.get().dismissed;
+  const layouts = previous?.project === project ? previous?.layouts : undefined;
+  layoutStore.set({dismissed: {project, layouts: {...layouts, [LayoutState.active]: choice}}});
 }

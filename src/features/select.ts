@@ -333,7 +333,7 @@ function onContextMenu(e: MouseEvent) {
 // Opens the context menu for the part, wire or pad at e, selecting it; nothing there closes it.
 export function openContextMenuAt(e: MouseEvent) {
   const {x, y} = Canvas.toDrawingCoordinates(e);
-  const hole = DotState.hoverDot;
+  const hole = DotState.hoverHole;
   const menu = {kind: "actions" as const, x: e.clientX, y: e.clientY, hole};
 
   const part = findPartAt(x, y);
@@ -353,7 +353,7 @@ export function openContextMenuAt(e: MouseEvent) {
   SelectionState.clear("part");
   selectLine(x, y);
   if (!SelectionState.line) {
-    SelectionState.current = DotState.hoverDot ? {kind: "dot", dot: DotState.hoverDot} : undefined;
+    SelectionState.current = hole ? {kind: "dot", dot: hole} : undefined;
   }
   redrawCanvas();
 

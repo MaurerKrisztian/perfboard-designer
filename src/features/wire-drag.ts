@@ -8,6 +8,7 @@ import {placeWire} from "./tools/wire-tool";
 import {findDotAt} from "./dot-lookup";
 import {findPartAt} from "./placed-parts";
 import {requestRedraw} from "./redraw-request";
+import {wireEndHole, wireEndRefusal} from "./breadboard-holes";
 
 // Drawing a wire by dragging from one hole to another, in Select mode or with the wire tool (or a
 // solder path, with the solder path tool).
@@ -40,8 +41,9 @@ export function wireDragStartDot(x: number, y: number, finger: boolean): IDot | 
   const dot = DotState.hoverDot;
   if (!dot) return undefined;
   if (!finger && Math.hypot(x - dot.x, y - dot.y) > MOUSE_GRAB_RADIUS) return undefined;
-  // A solder path stays on the board.
+  // A solder path stays on the board; a breadboard's wire starts in a hole (where there's room).
   if (tool === "solder" && dot.offBoard) return undefined;
+  if (wireEndRefusal(dot)) return undefined;
   // In Select mode a part's body is picked up to move it; its pins are wired from.
   if (tool === "select" && findPartAt(x, y) && !isPinHole(dot)) return undefined;
   return dot;
@@ -53,7 +55,8 @@ export function axisOf(dx: number, dy: number): WireAxis {
 }
 
 export function startWireDrag(dot: IDot, axis: WireAxis) {
-  from = dot;
+  // On a breadboard, from the nearest empty hole of the strip when something's in this one.
+  from = wireEndHole(dot) ?? dot;
   firstAxis = axis;
   straight = false;
 }
@@ -85,6 +88,7 @@ export function wireDragKind(): RouteTool["kind"] {
 // `to`.
 export function wireDragRoute(to: IDot): IDot[] {
   if (!from) return [];
+  to = wireEndHole(to) ?? to;
   if (straight || from.x === to.x || from.y === to.y) return [from, to];
   const bend = firstAxis === "across" ? findDotAt(to.x, from.y) : findDotAt(from.x, to.y);
   return bend ? [from, bend, to] : [from, to];
@@ -94,6 +98,9 @@ export function wireDragRoute(to: IDot): IDot[] {
 // started from (or none), or a solder path would leave the board. Returns whether a wire was drawn.
 export function finishWireDrag(to: IDot | undefined): boolean {
   const start = from;
+  // On a breadboard, into the nearest empty hole of the strip let go on; none where there's no hole.
+  if (to && wireEndRefusal(to)) to = undefined;
+  to = to && (wireEndHole(to) ?? to);
   const route = to ? wireDragRoute(to) : [];
   if (!start || !to || to === start || (wireDragKind() === "solder" && route.some(dot => dot.offBoard))) {
     from = undefined;

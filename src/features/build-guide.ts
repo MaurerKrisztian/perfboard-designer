@@ -8,7 +8,7 @@ import {
   BuildItem, BuildItemText, BuildMark, BuildStep, buildSteps, buildStepView, buildTickKey, describeBuildSteps,
 } from "../project-file/build-order";
 import {BuildState} from "../state/BuildState";
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot} from "./project/save-project";
 
 // The open board's build guide (src/project-file/build-order.ts), as build mode shows it: its steps,
 // what each thing is in words, what's been ticked off, and the board drawn at the step showing.
@@ -70,7 +70,7 @@ function guideFor(project: ProjectFile): BuildGuide {
 }
 
 export function currentBuildGuide(): BuildGuide {
-  return guideFor(latest ?? getSaveJson());
+  return guideFor(latest ?? boardSnapshot());
 }
 
 // Whether every item of a step is done.

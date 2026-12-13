@@ -7,6 +7,7 @@ import {applyEdits, isEditError, pinsOf} from "../edit-project";
 import {heldProject, holdProject, saveHeldProject, unknownProjectId} from "../project-handles";
 import {expectNetsInput, keepExpectNets, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
 import {checkedProject} from "../checked-project";
+import {layoutInput, layoutView, otherLayout, withLayoutView} from "../layout-source";
 import {failure, reply} from "../reply";
 
 // Making and changing the projects kept here: new_project, edit_project and get_project.
@@ -64,15 +65,16 @@ export function registerProjectTools(server: McpServer) {
 
   server.registerTool("edit_project", {
     title: "Edit project",
-    description: "Apply ops in order, all or none. update_part edits refs and values even before placement. Edit the schematic incrementally with add_symbol, update_symbol (position, rotation, mirror, lock), remove_symbols, connect, disconnect, rename_net, set_unused, set_schematic_text or auto_layout. set_schematic draws a complete circuit or derives one from the board or requirements. Replacing a drawing requires replace: true. remove_schematic keeps the required connections. Board ops include add_part (place a symbol by ref), update_part, remove_parts, add_wire, update_wire, remove_wires, set_board, add_cuts, remove_cuts, set_pad, set_description and set_build_order. Returns changes and the board check as validate_project does. A board with parts still to place can report errors even after the edit succeeds. Use get_project for the file and render_board to see the result.",
+    description: "Apply ops in order, all or none. update_part edits refs and values even before placement. Edit the schematic incrementally with add_symbol, update_symbol (position, rotation, mirror, lock), remove_symbols, connect, disconnect, rename_net, set_unused, set_schematic_text or auto_layout. set_schematic draws a complete circuit or derives one from the board or requirements. Replacing a drawing requires replace: true. remove_schematic keeps the required connections. Board ops include add_part (place a symbol by ref), update_part, remove_parts, add_wire, update_wire, remove_wires, set_board, add_cuts, remove_cuts, set_pad, set_description and set_build_order. With layout \"breadboard\" the board ops build it on the project's breadboard instead (set_breadboard sizes it; no solder paths, cuts or build order; a hole takes one lead or wire end, and a wire to a pin by name goes in an empty hole of its strip). Returns changes and the board check as validate_project does. A board with parts still to place can report errors even after the edit succeeds. Use get_project for the file and render_board to see the result.",
     inputSchema: {
       projectId: projectIdInput,
       project: projectInput.describe("A whole project file to start from instead of a projectId: it's kept here and the reply gives its new projectId."),
       ops: z.array(editOp).min(1),
       expectNets: expectNetsInput,
+      layout: layoutInput,
     },
     annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false},
-  }, async ({projectId, project, ops, expectNets}) => {
+  }, async ({projectId, project, ops, expectNets, layout = "board"}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const kept = await keptProject(from);
@@ -81,20 +83,20 @@ export function registerProjectTools(server: McpServer) {
 
     let result;
     try {
-      result = applyEdits(held.project, ops);
+      result = applyEdits(layoutView(held.project, layout), ops, otherLayout(held.project, layout));
     } catch (err) {
       if (isEditError(err)) return failure(err.message);
       throw err;
     }
-    const read = readBack(result.project, "These ops would leave entries the editor can't read, so no change was made:");
+    const read = readBack(withLayoutView(held.project, layout, result.project), "These ops would leave entries the editor can't read, so no change was made:");
     if ("error" in read) return failure(read.error, read.details);
 
     keepExpectNets(held, expectNets, read.project);
     await saveHeldProject(held);
     return reply({
       changes: result.changes,
-      ...(result.placed.length ? {pins: pinsOf(held.project, result.placed)} : {}),
-      ...checkedProject(held),
+      ...(result.placed.length ? {pins: pinsOf(layoutView(held.project, layout), result.placed)} : {}),
+      ...checkedProject(held, layout),
     });
   });
 

@@ -1,12 +1,14 @@
 import {GridPos, gridToPx} from "../../project-file/grid";
 import {ProjectFile, SavedBoard} from "../../project-file/project-file";
-import {isInWorkspace} from "../../project-file/off-board";
+import {isInWorkspace, isOnBoard} from "../../project-file/off-board";
 import {BoardView, isHovered, isSelected, soleSelected} from "../board-view";
 import {BoardLook} from "../board-looks/board-look";
 import {Painter, Point, Stamp} from "../painter/painter";
 import {HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE} from "../palette";
 import {solderJoints} from "./solder-side";
 import {buildJoints, waitsForSolder} from "./build-marks";
+import {boardHoles, hasHole} from "../../project-file/board-holes";
+import {breadboardStripAt} from "../../project-file/breadboard";
 
 // Every hole of the board: holes stamped, solder in each hole that gets some (a pin, a lead or a wire end, so the board shows where to solder), then the rings
 // that mark the selected, hovered or placement-start hole, then the notes written under holes. Holes
@@ -32,14 +34,16 @@ const SOLDER_FILL: Stamp = {
 };
 
 export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLook, hidden: Set<string>, view: BoardView) {
-  const {cols, rows} = project.board;
-  const holes: Point[] = [];
-  for (let col = 0; col < cols; col++) {
-    for (let row = 0; row < rows; row++) {
-      if (!hidden.has(key([col, row]))) holes.push({x: gridToPx(col), y: gridToPx(row)});
-    }
-  }
+  const holes: Point[] = boardHoles(project.board)
+    .filter(at => !hidden.has(key(at)))
+    .map(([col, row]) => ({x: gridToPx(col), y: gridToPx(row)}));
   painter.stamp(look.hole, holes);
+  // A breadboard's holes are held, not soldered; its strips light up under the pointer.
+  if (project.board.type === "breadboard") {
+    drawBreadboardHover(painter, project, view);
+    drawHoleMarks(painter, project, view);
+    return;
+  }
   // During a build guide's step, the holes it's still to solder have none yet.
   const joints = view.build && buildJoints(project, view.build);
   painter.stamp(SOLDER_FILL, solderJoints(project)
@@ -64,7 +68,8 @@ export function drawHoleMarks(painter: Painter, project: ProjectFile, view: Boar
 // One ring per hole at most: selected wins over a placement's start, which wins over hover. A place
 // in the space round the board for parts off it is ringed as a hole is.
 function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
-  const onBoard = (at: GridPos) => isInWorkspace(board, at);
+  // Not where a breadboard has no hole (its channel, its margins): nothing goes there.
+  const onBoard = (at: GridPos) => isInWorkspace(board, at) && (board.type !== "breadboard" || !isOnBoard(board, at) || hasHole(board, at));
   const sole = soleSelected(view);
   const selected = sole?.kind === "hole" && onBoard(sole.at) ? sole.at : undefined;
   if (selected) {
@@ -82,4 +87,22 @@ function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
     if (start && start[0] === item.at[0] && start[1] === item.at[1]) continue;
     painter.circle(gridToPx(item.at[0]), gridToPx(item.at[1]), PAD_RADIUS + 3, {stroke: {paint: HOVER_RING_COLOR, width: 2}});
   }
+}
+
+// On a breadboard, the hole under the pointer and the rest of its strip (or rail): what a lead put
+// there would be joined to, as the board's contacts join them.
+const STRIP_GLOW = "rgba(34, 197, 94, 0.30)";
+const STRIP_GLOW_EDGE = "rgba(22, 163, 74, 0.85)";
+
+function drawBreadboardHover(painter: Painter, project: ProjectFile, view: BoardView) {
+  const board = project.board;
+  if (board.type !== "breadboard") return;
+  const hole = view.hovered?.find(item => item.kind === "hole");
+  const strip = hole?.kind === "hole" ? breadboardStripAt(board.size, hole.at) : undefined;
+  if (!strip) return;
+  const xs = strip.map(([col]) => gridToPx(col)), ys = strip.map(([, row]) => gridToPx(row));
+  const pad = PAD_RADIUS + 3;
+  const left = Math.min(...xs) - pad, top = Math.min(...ys) - pad;
+  painter.rect(left, top, Math.max(...xs) + pad - left, Math.max(...ys) + pad - top,
+    {fill: STRIP_GLOW, stroke: {paint: STRIP_GLOW_EDGE, width: 1.5}}, pad);
 }

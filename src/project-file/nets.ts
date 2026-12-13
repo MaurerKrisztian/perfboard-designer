@@ -3,6 +3,7 @@ import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
 import {PartKind} from "./part-refs";
 import {isSolderPath, legsMeet, solderPathHoles, wireLegs} from "./wire-path";
+import {breadboardHole, breadboardStrips} from "./breadboard";
 
 // Which pins are connected to which: the board's nets, worked out from a project file and nothing
 // else, so the editor (from its save snapshot) and any program reading the same file always agree.
@@ -11,8 +12,9 @@ import {isSolderPath, legsMeet, solderPathHoles, wireLegs} from "./wire-path";
 // What connects: a jumper wire joins the holes at its two ends, never the holes it passes over or
 // bends over (its `via` corners); a solder path joins every hole it covers, and every solder path
 // it touches; things in the same hole are joined (one pad); on a stripboard every hole along a
-// strip is joined up to the next cut. A cut hole has no copper, so whatever is in it connects to
-// nothing there.
+// strip is joined up to the next cut; on a breadboard every hole of a strip of five, and of a rail,
+// is joined by its contacts (breadboard.ts). A cut hole has no copper, so whatever is in it
+// connects to nothing there, and nor does anything where a breadboard has no hole.
 
 export interface NetPin {
   ref: string;
@@ -113,6 +115,13 @@ export function boardPins(project: ProjectFile): NetPin[] {
 export function computeNets(project: ProjectFile): Netlist {
   const board = project.board;
   const cuts = new Set(board.type === "stripboard" ? board.cuts.map(key) : []);
+  // A breadboard's places with no hole (its channel, its margins…) hold nothing: as a cut hole,
+  // what's put there joins nothing.
+  if (board.type === "breadboard") {
+    for (let col = 0; col < board.cols; col++) {
+      for (let row = 0; row < board.rows; row++) if (!breadboardHole(board.size, [col, row])) cuts.add(key([col, row]));
+    }
+  }
 
   const parent = new Map<string, string>();
   const find = (node: string): string => {
@@ -140,6 +149,13 @@ export function computeNets(project: ProjectFile): Netlist {
         const here: GridPos = horizontal ? [i, line] : [line, i];
         if (!cuts.has(key(prev)) && !cuts.has(key(here))) union(key(prev), key(here));
       }
+    }
+  }
+
+  // A breadboard's contacts: each column's two strips of five holes, and each rail.
+  if (board.type === "breadboard") {
+    for (const strip of breadboardStrips(board.size)) {
+      for (let i = 1; i < strip.length; i++) union(key(strip[i - 1]), key(strip[i]));
     }
   }
 

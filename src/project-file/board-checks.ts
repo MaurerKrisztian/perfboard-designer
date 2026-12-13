@@ -7,7 +7,8 @@ import {isInWorkspace, isOnBoard, offBoardSpace, straddlesEdge} from "./off-boar
 import {isSolderPath, solderPathHoles} from "./wire-path";
 import {wireFittings} from "./wire-fittings";
 import {layoutProjectWires} from "./wire-crossings";
-import {ShortedRails, shortedRails} from "./rails";
+import {RailLevel, ShortedRails, shortedRails, supplyRails} from "./rails";
+import {breadboardHole, breadboardShape, singleContact, railName} from "./breadboard";
 import {ShortedPart, shortedParts} from "./shorted-parts";
 import {PolarityWarning, polarityWarnings} from "./polarity";
 import {isModulePart} from "../parts/ic-package";
@@ -63,6 +64,13 @@ export type BoardProblem = {level: CheckLevel} & (
   | {kind: "pin-in-cut"; ref: string; pin: number; at: GridPos}
   | {kind: "wire-end-in-cut"; wire: number; at: GridPos}
   | {kind: "strip-joins-pins"; ref: string; groups: PlacedPin[][]}
+  // Breadboard: a pin or a wire's end where it has no hole (its channel, its margins…), a hole
+  // holding more than one lead or wire end (its contact takes one), and a supply on the rail its
+  // line marks for the other side (`rail`: "top + rail").
+  | {kind: "pin-no-hole"; ref: string; pin: number; at: GridPos}
+  | {kind: "wire-end-no-hole"; wire: number; at: GridPos}
+  | {kind: "hole-crowded"; at: GridPos; refs: string[]; wires: number[]}
+  | {kind: "rail-marked-other"; rail: string; at: GridPos; supply: string; side: RailLevel}
   // A wire running or bending (`bend`) over a hole it doesn't join: one with pins, or with other
   // wires' ends; and wires crossing.
   | {kind: "wire-over-pin"; wire: number; at: GridPos; pins: NetPin[]; bend: boolean}
@@ -106,6 +114,7 @@ export function checkBoard(project: ProjectFile, netlist: Netlist = computeNets(
   checkWireEnds(board);
   checkPlugs(board);
   if (project.board.type === "stripboard") checkStrips(board);
+  if (project.board.type === "breadboard") checkBreadboard(board);
   checkWiresOverHoles(board);
   // A part with both leads in one hole is shorted out by it, said already.
   const oneHole = new Set(board.problems.flatMap(problem => problem.kind === "leads-in-one-hole" ? [problem.ref] : []));
@@ -132,7 +141,16 @@ export function problemPlaces(problem: BoardProblem, project: ProjectFile): {hol
   case "leads-in-one-hole":
   case "hole-shared":
   case "pin-in-cut":
+  case "pin-no-hole":
     return {holes: [problem.at], wires: []};
+  case "hole-crowded":
+    return {holes: [problem.at], wires: problem.wires};
+  case "wire-end-no-hole":
+    return {holes: [problem.at], wires: [problem.wire]};
+  case "rail-marked-other": {
+    const net = computeNets(project).netAt(problem.at);
+    return {holes: net?.holes ?? [problem.at], wires: net?.wires ?? []};
+  }
   case "parts-overlap":
     return {holes: problem.refs.flatMap(pinsOf), wires: []};
   case "zero-length-wire":
@@ -218,7 +236,8 @@ function checkHoles({project, parts, holes, plugged, problems}: Board) {
     const part = header && others.length === 1 && !told.has(others[0]) ? parts.find(p => p.ref === others[0]) : undefined;
     const outside = part?.pins.filter(pin => !sockets.has(holeKey(pin.at))) ?? [];
     if (part) told.add(part.ref);
-    const leadsOnly = users.every(u => !u.user.body && u.part.kind === "standard-component");
+    // A breadboard's contact holds one lead: two can't share it.
+    const leadsOnly = project.board.type !== "breadboard" && users.every(u => !u.user.body && u.part.kind === "standard-component");
     const [c, r] = hole.split(",").map(Number);
     problems.push({
       level: leadsOnly ? "warning" : "error", kind: "hole-shared", at: [c, r], users: users.map(u => u.user),
@@ -245,6 +264,9 @@ function checkWireEnds({project, parts, problems, badEnds}: Board) {
     const connectedHoles = isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to];
     for (const hole of connectedHoles) wireConnections.set(holeKey(hole), (wireConnections.get(holeKey(hole)) ?? 0) + 1);
   }
+  const alone = project.board.type === "breadboard" && singleContact(project.board.size, [
+    ...parts.flatMap(part => part.pins.map(pin => pin.at)), ...project.wires.flatMap(wire => [wire.from, wire.to]),
+  ]);
   // The first wire between each pair of holes, either way round.
   const runs = new Map<string, number>();
   project.wires.forEach((wire, i) => {
@@ -258,6 +280,14 @@ function checkWireEnds({project, parts, problems, badEnds}: Board) {
     else if (!sameHole(wire.from, wire.to)) problems.push({level: "warning", kind: "duplicate-wire", wire: i, first, from: wire.from, to: wire.to});
     if (isSolderPath(wire)) return;
     for (const end of [wire.from, wire.to]) {
+      // On a breadboard, an end in a strip (or rail) with nothing else on it.
+      if (project.board.type === "breadboard" && isOnBoard(project.board, end)) {
+        if (alone && alone(end)) {
+          problems.push({level: "warning", kind: "wire-end-loose", wire: i, at: end, offBoard: false});
+          badEnds.add(i);
+        }
+        continue;
+      }
       if ((project.board.type === "perfboard" || !isOnBoard(project.board, end)) && !pinHoles.has(holeKey(end)) && (wireConnections.get(holeKey(end)) ?? 0) < 2) {
         problems.push({level: "warning", kind: "wire-end-loose", wire: i, at: end, offBoard: !isOnBoard(project.board, end)});
         badEnds.add(i);
@@ -326,6 +356,63 @@ function checkStrips({project, parts, nets, problems, badEnds}: Board) {
       badEnds.add(i);
     }
   });
+}
+
+// Breadboard: pins and wire ends where it has no hole (errors), a hole holding more than one lead
+// or wire end (an error: its contact takes one), a part's own pins on one strip of five (a warning:
+// a chip not across the channel, a transistor with two legs in one column; a two-lead part's both
+// leads there is shorted out, which the nets say), and a supply on the rail marked for the other
+// side of it (a note: it works, but reads wrong to whoever builds it).
+function checkBreadboard({project, parts, nets, holes, plugged, problems, badEnds}: Board) {
+  const {board} = project;
+  if (board.type !== "breadboard") return;
+  const noHole = (at: GridPos) => isOnBoard(board, at) && !breadboardHole(board.size, at);
+  for (const part of parts) {
+    for (const pin of part.pins) if (noHole(pin.at)) problems.push({level: "error", kind: "pin-no-hole", ref: part.ref, pin: pin.pin, at: pin.at});
+  }
+  const endsIn = new Map<string, number[]>();
+  project.wires.forEach((wire, i) => {
+    for (const end of [wire.from, wire.to]) {
+      if (noHole(end)) {
+        problems.push({level: "error", kind: "wire-end-no-hole", wire: i, at: end});
+        badEnds.add(i);
+      } else if (isOnBoard(board, end)) endsIn.set(holeKey(end), [...(endsIn.get(holeKey(end)) ?? []), i]);
+    }
+  });
+  // A wire end in a hole with a pin, or with another wire's end (two parts' pins are a hole-shared
+  // error already). A header's socket a part is plugged into holds the part's pin, as on any board.
+  for (const [key, wires] of endsIn) {
+    const users = (holes.get(key) ?? []).filter(user => !user.user.body);
+    const refs = [...new Set(users.map(user => user.part.ref))];
+    if (wires.length + Math.min(refs.length, 1) < 2) continue;
+    if (refs.some(ref => plugged.has(ref))) continue;
+    const [c, r] = key.split(",").map(Number);
+    problems.push({level: "error", kind: "hole-crowded", at: [c, r], refs, wires});
+  }
+  // A part's own pins joined by the board's strips alone.
+  const contacts = computeNets({...project, wires: []});
+  for (const part of parts) {
+    if (part.kind === "standard-component" || plugged.has(part.ref)) continue;
+    const byNet = new Map<Net, PlacedPin[]>();
+    const seen = new Set<string>();
+    for (const pin of part.pins) {
+      if (seen.has(holeKey(pin.at))) continue;
+      seen.add(holeKey(pin.at));
+      const net = contacts.netAt(pin.at);
+      if (net) byNet.set(net, [...(byNet.get(net) ?? []), pin]);
+    }
+    const groups = [...byNet.values()].filter(pins => pins.length > 1);
+    if (groups.length) problems.push({level: "warning", kind: "strip-joins-pins", ref: part.ref, groups});
+  }
+  // The supply's sides on the rails marked for them.
+  const supplies = supplyRails(project, nets);
+  for (const rail of breadboardShape(board.size).rails) {
+    const net = rail.cols.map(col => nets.netAt([col, rail.row])).find(Boolean);
+    const supply = net && supplies.get(net);
+    if (!supply?.wired) continue;
+    const wrong = rail.sign === "+" ? supply.level !== "positive" : supply.level === "positive";
+    if (wrong) problems.push({level: "note", kind: "rail-marked-other", rail: railName(rail), at: [rail.cols[0], rail.row], supply: supply.name, side: supply.level});
+  }
 }
 
 // A wire running or bending over a hole it doesn't join: one holding a pin, or other wires' ends;

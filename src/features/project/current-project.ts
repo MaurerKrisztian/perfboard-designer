@@ -1,3 +1,6 @@
+import {emptyBreadboard} from "../../project-file/layouts";
+import type {BreadboardSize} from "../../project-file/breadboard";
+import {Ic} from "../ic";
 import {onRedraw} from "../draw-canvas";
 import {notifyEditorChanged} from "../editor-events";
 import {tell} from "../ask-dialog";
@@ -6,7 +9,7 @@ import {getSaveJson} from "./save-project";
 import {loadProject} from "./load-project";
 import {ProjectState} from "../../state/ProjectState";
 import {ProjectFile} from "../../project-file/project-file";
-import {NewBoard, rememberNewBoard, savedBoardFor} from "./new-board";
+import {emptyProjectOn, NewBoard, openBoard, rememberNewBoard} from "./new-board";
 import {ProjectFileError, readProjectFile, ReadProjectResult} from "../../project-file/read-project-file";
 import {
   createStoredProject, deleteStoredProject, getLastOpenProjectId, getStoredProject, listStoredProjects,
@@ -108,18 +111,13 @@ function createAndOpen(name: string, project: ProjectFile): boolean {
   return openProject(id);
 }
 
-// Starts an empty project and opens it: on `board` when given (the New project card's choice,
-// remembered as the next one's starting point), else on a board of the open one's type and size.
-export function newProject(name: string, setup?: NewBoard): boolean {
-  const current = getSaveJson();
+// Only the reusable IC library carries over. Each layout starts empty.
+export function newProject(name: string, setup?: NewBoard, size?: BreadboardSize): boolean {
   if (setup) rememberNewBoard(setup);
-  // The open board's type and size, but not its own hole names: they're that board's printing.
-  const open = current.board.type === "stripboard" ? {...current.board, cuts: []} : {...current.board};
-  delete open.holeNames;
-  const board = setup ? savedBoardFor(setup) : open;
-  return createAndOpen(name, {
-    ...current, requirements: undefined, description: undefined, build: undefined, schematic: undefined, board, pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [],
-  });
+  const project = emptyProjectOn(setup ?? openBoard());
+  project.customIcs = Ic.customIcEntries();
+  if (size) project.breadboard = emptyBreadboard(size);
+  return createAndOpen(name, project);
 }
 
 // Opens the project file `parse` returns as a new stored project called `name` (or a numbered

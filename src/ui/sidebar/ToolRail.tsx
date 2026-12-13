@@ -48,9 +48,13 @@ export function ToolRail() {
 function BoardToolRail() {
   const active = useEditor(() => ToolState.active.kind);
   const stripboard = useEditor(() => BoardState.isStripboard);
+  const breadboard = useEditor(() => BoardState.isBreadboard);
+  // Nothing's soldered on a breadboard: no solder paths, no strips to cut.
+  const hidden = (tool: RailTool) => (tool === "cut" && !stripboard) || (tool === "solder" && breadboard);
   const button = ({tool, icon, label, title, key}: RailEntry) => (
-    <button key={tool} className={cx("rail-btn", active === tool && "is-active")} title={title} aria-pressed={active === tool}
-      hidden={tool === "cut" && !stripboard} onClick={() => pick(tool)}>
+    <button key={tool} className={cx("rail-btn", active === tool && "is-active")}
+      title={breadboard && tool === "wire" ? "Wire: jumper wires, from hole to hole (W)" : title} aria-pressed={active === tool}
+      hidden={hidden(tool)} onClick={() => pick(tool)}>
       <Icon name={icon}/>
       <span>{label}</span>
       {key && <span className="rail-key" aria-hidden="true">{key}</span>}

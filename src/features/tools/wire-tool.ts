@@ -10,10 +10,16 @@ import {type Painter, roundedWireLine, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDG
 import {connectsAt, mergeNewWire, splitWiresAt} from "../wire-merge";
 import {lineThrough} from "../line-path";
 import {drawRefusal, drawStartMarker, REFUSED_COLOR, START_MARKER_COLOR, ToolBehavior} from "./tool";
+import {wireEndHole, wireEndRefusal} from "../breadboard-holes";
 
 // A solder path is solder on the board's copper: it can't reach a place off the board (IDot.offBoard).
 export const SOLDER_STAYS_ON_BOARD = "Solder paths stay on the board";
 const refusedHere = (tool: RouteTool, dot: IDot) => tool.kind === "solder" && !!dot.offBoard;
+// Why a wire can't end at `dot` (on a breadboard: where there's no hole, or a full strip), if it can't.
+const endRefusal = (tool: RouteTool, dot: IDot) => refusedHere(tool, dot) ? SOLDER_STAYS_ON_BOARD : wireEndRefusal(dot);
+// Where a wire put at `dot` ends: on a breadboard, the nearest empty hole of its strip when
+// something's in it (breadboard-holes.ts).
+const endAt = (dot: IDot) => wireEndHole(dot) ?? dot;
 
 // What a wire is besides its route: a solder path, or a jumper with its colour and thickness.
 export type WireStyle = Pick<ILine, "kind" | "color" | "width" | "side">;
@@ -21,7 +27,7 @@ export type WireStyle = Pick<ILine, "kind" | "color" | "width" | "side">;
 // Whether a jumper drawn now goes on the solder side: drawn on the 3D board seen from below, it
 // goes where it's drawn.
 export function drawsOnSolderSide(): boolean {
-  return ViewState.board3d && ViewState.board3dFromBelow;
+  return !BoardState.isBreadboard && ViewState.board3d && ViewState.board3dFromBelow;
 }
 
 // A new wire from a route tool: a solder path, or a jumper in the active colour and thickness, on
@@ -68,6 +74,8 @@ export function routeWire(points: IDot[], style: WireStyle, replacing?: ILine, n
   const route = points.filter((dot, i) => i === 0 || dot !== points[i - 1]);
   const [start, end] = [route[0], route[route.length - 1]];
   if (route.length < 2 || start === end) return undefined;
+  if (BoardState.isBreadboard && (style.kind === "solder" || style.side === "bottom"
+    || wireEndHole(start, replacing) !== start || wireEndHole(end, replacing) !== end)) return undefined;
 
   const removed: ILine[] = [];
   const added: ILine[] = [];
@@ -78,7 +86,9 @@ export function routeWire(points: IDot[], style: WireStyle, replacing?: ILine, n
     removed.push(replacing);
   }
   for (const [dot, isNew] of [[start, newEnds.start], [end, newEnds.end]] as const) {
-    if (!isNew) continue;
+    // A breadboard's wires are plugged into its holes, not soldered: one passing over a hole is in
+    // the air, joined to nothing there.
+    if (!isNew || BoardState.isBreadboard) continue;
     const split = splitWiresAt(dot, style.side);
     removed.push(...split.removed);
     added.push(...split.added);
@@ -144,15 +154,17 @@ const routeTool: ToolBehavior<RouteTool> = {
     if (!hoverDot) return false;
     if (refusedHere(tool, hoverDot)) return true;
     if (!tool.start) {
-      tool.start = hoverDot;
+      if (endRefusal(tool, hoverDot)) return true;
+      tool.start = endAt(hoverDot);
       tool.via = [];
       return true;
     }
     const sofar = route(tool);
-    if (hoverDot === sofar[sofar.length - 1]) {
+    if (hoverDot === sofar[sofar.length - 1] || (BoardState.isBreadboard && sofar.length === 1 && wireEndHole(hoverDot) === tool.start)) {
       // The same hole again: the wire ends here, or with no bend yet, the run ends.
+      if (tool.via?.length && endRefusal(tool, hoverDot)) return true;
       const end = tool.via?.pop();
-      if (end) placeRun(tool, end);
+      if (end) placeRun(tool, endAt(end));
       tool.start = undefined;
       tool.via = [];
       return true;
@@ -160,10 +172,12 @@ const routeTool: ToolBehavior<RouteTool> = {
     // A hole the wire already runs through can't be one of its holes again.
     if (sofar.includes(hoverDot)) return true;
     if (!bendOnly && connectsHere(tool, hoverDot)) {
-      placeRun(tool, hoverDot);
+      if (endRefusal(tool, hoverDot)) return true;
+      const end = endAt(hoverDot);
+      placeRun(tool, end);
       // Chain the run: the end becomes the next wire's start, so a series of connections costs
       // one click per hole.
-      tool.start = hoverDot;
+      tool.start = wireEndHole(end);
       tool.via = [];
       return true;
     }
@@ -177,8 +191,14 @@ const routeTool: ToolBehavior<RouteTool> = {
       return;
     }
     const sofar = route(tool);
+    const bending = ViewState.shiftHeld || !connectsHere(tool, hoverDot);
+    const refusal = (!sofar.length || !bending) && endRefusal(tool, hoverDot);
+    if (refusal && !sofar.includes(hoverDot)) {
+      drawRefusal(painter, hoverDot, refusal);
+      return;
+    }
     if (!sofar.length) {
-      drawStartMarker(painter, hoverDot, tool.kind === "solder" ? "Start Solder Path" : "Start Wire");
+      drawStartMarker(painter, endAt(hoverDot), tool.kind === "solder" ? "Start Solder Path" : "Start Wire");
       return;
     }
     if (sofar.includes(hoverDot)) {
@@ -187,7 +207,7 @@ const routeTool: ToolBehavior<RouteTool> = {
       return;
     }
     // With Shift held a click there bends the wire, so no ring.
-    drawWirePreview(painter, [...sofar, hoverDot], !ViewState.shiftHeld && connectsHere(tool, hoverDot), tool.kind);
+    drawWirePreview(painter, [...sofar, bending ? hoverDot : endAt(hoverDot)], !bending, tool.kind);
   },
 
   preview(tool, hoverDot) {
@@ -207,9 +227,11 @@ const routeTool: ToolBehavior<RouteTool> = {
       ? {tool: "Wire on the solder side", drawing: "Drawing a wire on the solder side"} : NAMES[tool.kind];
     if (!tool.start) return `${names.tool} [Click a start pad, or drag pad to pad]`;
     const bends = tool.via?.length ?? 0;
-    // On a stripboard every hole but a cut one is on a strip, so a click there connects.
-    const bendHint = BoardState.isStripboard ? "Drag pad to pad for an L" : "Click empty holes to bend";
-    const shiftHint = BoardState.isStripboard ? "Shift-click to bend" : "Shift-click to bend over a pin or wire";
+    // On a stripboard every hole but a cut one is on a strip, so a click there connects; on a
+    // breadboard every hole is on one.
+    const strips = BoardState.isStripboard || BoardState.isBreadboard;
+    const bendHint = strips ? "Drag hole to hole for an L" : "Click empty holes to bend";
+    const shiftHint = strips ? "Shift-click to bend" : "Shift-click to bend over a pin or wire";
     return bends
       ? `${names.drawing}, ${bends} bend${bends === 1 ? "" : "s"} [Click a pin or wire to connect • ${shiftHint} • Click the last hole again or press Enter to end there • Esc takes back a bend]`
       : `${names.drawing} [Click a pin or wire to connect • ${bendHint} • ${shiftHint} • Click the same pad or press Esc to stop]`;
@@ -229,9 +251,10 @@ const routeTool: ToolBehavior<RouteTool> = {
 
   // Enter ends the wire at its last bend, and the run with it.
   finish(tool) {
-    const end = tool.via?.pop();
-    if (!end) return false;
-    placeRun(tool, end);
+    const last = tool.via?.[tool.via.length - 1];
+    if (!last || endRefusal(tool, last)) return false;
+    const end = tool.via?.pop() as IDot;
+    placeRun(tool, endAt(end));
     tool.start = undefined;
     tool.via = [];
     return true;

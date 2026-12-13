@@ -1,3 +1,6 @@
+import {BoardState} from "../state/BoardState";
+import {toGridPos} from "../project-file/grid";
+import {contactCheck} from "./breadboard-holes";
 import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
 import type {Part} from "../interfaces/placed-part.interface";
@@ -77,6 +80,10 @@ export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY
     }
     const pins = part.getPinPositions();
     if (!pinsStraddleEdge(pins) && pinsStraddleEdge(pins.map(moved))) return false;
+  }
+  if (BoardState.isBreadboard) {
+    const contacts = [...parts.flatMap(part => part.getPinPositions()), ...lines.flatMap(line => [line.start, line.end])];
+    if (!contactCheck(parts, lines)(contacts.map(point => toGridPos(moved(point))))) return false;
   }
 
   // Anchors and wire points have to be the shared DotState.dots objects: save/load re-links by

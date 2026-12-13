@@ -54,6 +54,13 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     const plug = not
       ? ` ${not.ref} isn't plugged into ${not.header}: its pin${not.pins.length === 1 ? "" : "s"} ${andList(not.pins.map(String))} ${not.pins.length === 1 ? "isn't" : "aren't"} in a socket.`
       : "";
+    if (project.board.type === "breadboard") {
+      return {
+        title: `Two parts in hole ${hole(problem.at)}`,
+        detail: `${sentence(andList(users))} A breadboard's hole holds one lead: move one to another hole of the same strip, which joins them.${plug}`,
+        refs,
+      };
+    }
     return {
       title: `Two parts in hole ${hole(problem.at)}`,
       detail: `${sentence(andList(users))} A hole takes one part's pin: move one, and join them with a wire.${plug}`,
@@ -67,6 +74,9 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
   case "duplicate-wire":
     return {title: `Two wires run from ${hole(problem.from)} to ${hole(problem.to)}`, detail: "One of them is enough: delete the other.", refs: []};
   case "wire-end-loose":
+    if (project.board.type === "breadboard" && !problem.offBoard) {
+      return {title: "A wire ends in an empty strip", detail: `${Wire(problem.wire)} ends at ${hole(problem.at)}, and nothing else is in that strip, so that end connects to nothing.`, refs: []};
+    }
     return {title: `A wire ends in an empty hole`, detail: `${Wire(problem.wire)} ends at ${hole(problem.at)}, where there's no pin or other wire, so that end connects to nothing.`, refs: []};
   case "socket-taken":
     return {
@@ -86,12 +96,42 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     return {title: `A wire ends in a cut hole`, detail: `${Wire(problem.wire)} ends at ${hole(problem.at)}, which has no copper, so that end connects to nothing.`, refs: []};
   case "strip-joins-pins": {
     const groups = problem.groups.map(pins => `pins ${andList(pins.map(pin => String(pin.pin)))}`);
+    if (project.board.type === "breadboard") {
+      return {
+        title: `${problem.ref}'s ${andList(groups)} share a strip`,
+        detail: "The breadboard's strip of five joins them. Turn the part so each pin has a column of its own: a chip goes across the middle channel, its pins in rows e and f.",
+        refs: [problem.ref],
+      };
+    }
     return {
       title: `${problem.ref}'s ${andList(groups)} share a strip`,
       detail: "The strip joins them. Fine if you meant it; else cut the strip between them.",
       refs: [problem.ref],
     };
   }
+  case "pin-no-hole":
+    return {
+      title: `${problem.ref} pin ${problem.pin} isn't in a hole`,
+      detail: `It's at ${hole(problem.at)}, where the breadboard has no hole, so it connects to nothing. Move the part so each pin goes into a hole.`,
+      refs: [problem.ref],
+    };
+  case "wire-end-no-hole":
+    return {title: "A wire ends where there's no hole", detail: `${Wire(problem.wire)} ends at ${hole(problem.at)}, where the breadboard has no hole, so that end connects to nothing. End it in a hole.`, refs: []};
+  case "hole-crowded": {
+    const what = [...problem.refs, ...problem.wires.map(() => "a wire")];
+    const counted = problem.refs.length + problem.wires.length;
+    return {
+      title: `${counted} things in hole ${hole(problem.at)}`,
+      detail: `${sentence(andList(what.length > 3 ? [...problem.refs, `${problem.wires.length} wires`] : what)).slice(0, -1)} share it, but a breadboard's hole holds one lead or wire. Move the wire to another hole of the same strip: the strip joins them.`,
+      refs: problem.refs,
+    };
+  }
+  case "rail-marked-other":
+    return {
+      title: `${problem.supply} is on the ${problem.rail}`,
+      detail: `The ${problem.rail.includes("+") ? "red line marks that rail +" : "blue line marks that rail −"}, but it carries ${problem.side === "positive" ? "the positive supply" : problem.side === "ground" ? "ground" : "the negative supply"}. It works, but it's easy to misread: swap the supply wires to match the lines.`,
+      refs: [],
+    };
   case "wires-cross":
     return {title: "Two wires cross", detail: `${Wire(problem.wire)} crosses ${wire(problem.under)}. That's fine: wires are insulated and join only at their ends.`, refs: []};
   case "wire-over-pin":
@@ -110,7 +150,9 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     return {
       title: `${problem.ref} is shorted out`,
       detail: problem.byStrip
-        ? "Both leads are on one strip, so it does nothing. Cut the strip between them, or turn it across the strips."
+        ? project.board.type === "breadboard"
+          ? "Both leads are in one strip of five, so it does nothing. Move a lead to another column (or across the channel)."
+          : "Both leads are on one strip, so it does nothing. Cut the strip between them, or turn it across the strips."
         : "Both leads are on one net, so it does nothing. A wire likely ends in the wrong hole.",
       refs: [problem.ref],
     };

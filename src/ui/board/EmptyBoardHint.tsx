@@ -4,21 +4,24 @@ import {DotState} from "../../state/DotState";
 import {LineState} from "../../state/LineState";
 import {PartState} from "../../state/PartState";
 import {ProjectState} from "../../state/ProjectState";
-import {importSharedProject} from "../../features/project/current-project";
 import {changeOpenBoard, NewBoard} from "../../features/project/new-board";
 import {boardSize} from "../../features/project/resize-grid";
-import {fitToScreen} from "../../features/zoom";
 import {reportUsage} from "../../features/analytics";
-import blinker from "../../../examples/perfboard-555-blinker.json";
+import {OpenExampleChoice} from "./OpenExampleChoice";
 import {BoardSetupFields, boardSpan, describeBoard} from "../components/BoardSetupFields";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {Icon} from "../components/Icon";
 import {placeRequiredParts, placingRequiredPart, requiredPartsToPlace} from "../../features/parts-to-place";
 import {importExtensions, importNetlistFromFile, importSources} from "../integrations/import-netlist";
-import {setSheet} from "../layout/layout-store";
+import {LayoutState} from "../../state/LayoutState";
+import {useStore} from "../lib/store";
+import {dismissStartCard, layoutStore, setSheet} from "../layout/layout-store";
 import {SchematicState} from "../../state/SchematicState";
 import {showWorkspace} from "../../features/schematic/workspace";
+import {EmptyBreadboardHint} from "./EmptyBreadboardHint";
+import {BuildOtherCircuitChoice, ShowConnections} from "./BuildOtherCircuitChoice";
+import {canBuildOtherCircuit} from "../../features/breadboard";
 
 // Over an empty board: the board it's on (to change before anything is placed on it), and five
 // ways to start: from scratch (which puts the card away), by drawing the schematic first (the
@@ -30,13 +33,18 @@ import {showWorkspace} from "../../features/schematic/workspace";
 
 const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
 
-function openExample() {
-  reportUsage({name: "empty_board_choice", start_choice: "example"});
-  importSharedProject(blinker, "555 blinker");
-  fitToScreen(true);
+// The breadboard's card, or the board's.
+export function EmptyBoardHint() {
+  const layout = useEditor(() => LayoutState.active);
+  const project = useEditor(() => ProjectState.current?.id);
+  const choice = useEditor(() => requiredPartsToPlace().length ? "place" : canBuildOtherCircuit() ? "build" : "empty");
+  const dismissed = useStore(layoutStore, state => state.dismissed);
+  if (dismissed?.project === project && dismissed?.layouts[layout] === choice) return null;
+  const dismiss = () => dismissStartCard(choice);
+  return layout === "breadboard" ? <EmptyBreadboardHint dismiss={dismiss}/> : <EmptySolderedBoardHint dismiss={dismiss}/>;
 }
 
-export function EmptyBoardHint() {
+function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
   const empty = useEditor(isBoardEmpty);
   const phone = usePhoneLayout();
   const projectId = useEditor(() => ProjectState.current?.id);
@@ -48,25 +56,27 @@ export function EmptyBoardHint() {
   // While those parts are being placed (from the Nets panel's To place too), the board is for that.
   const placing = useEditor(() => !!placingRequiredPart());
   const hasSchematic = useEditor(() => !!SchematicState.current);
+  // The other build's circuit, when it's offered, is the first choice.
+  const buildOther = useEditor(canBuildOtherCircuit);
   // Which project it was dismissed on, or set up on: they last until another one opens.
-  const [dismissedOn, setDismissedOn] = useState<{id?: string}>();
   const [changingOn, setChangingOn] = useState<{id?: string}>();
-  if (!empty || placing || (dismissedOn && dismissedOn.id === projectId)) return null;
+  if (!empty || placing) return null;
   const changing = changingOn?.id === projectId;
-  const board: NewBoard = {type, strips, cols, rows};
+  const board: NewBoard = {type: type === "stripboard" ? "stripboard" : "perfboard", strips, cols, rows};
 
   // Starting from scratch puts the card away and, beside the board, puts the cursor in the parts
   // list's search box (ComponentsSection) to find the first part.
   const startFromScratch = () => {
     reportUsage({name: "empty_board_choice", start_choice: "scratch"});
-    setDismissedOn({id: projectId});
-    if (!phone) document.getElementById("catalogSearch")?.focus();
+    dismiss();
+    if (phone) setSheet("add");
+    else document.getElementById("catalogSearch")?.focus();
   };
 
   // The parts a netlist brought, one after another; the card goes, and on a phone the sheets too.
   const placeParts = () => {
     reportUsage({name: "empty_board_choice", start_choice: "place"});
-    setDismissedOn({id: projectId});
+    dismiss();
     if (phone) setSheet(undefined);
     placeRequiredParts();
   };
@@ -74,7 +84,7 @@ export function EmptyBoardHint() {
   return (
     <div className="empty-board">
       <div className="empty-board-card" role="note" aria-labelledby="emptyBoardTitle">
-        <button className="empty-board-close" aria-label="Dismiss" title="Dismiss" onClick={() => setDismissedOn({id: projectId})}>✕</button>
+        <button className="empty-board-close" aria-label="Dismiss" title="Dismiss" onClick={dismiss}>✕</button>
         <h2 id="emptyBoardTitle">{waiting ? "Place your parts" : "Start your board"}</h2>
         <div className="empty-board-setup">
           <span className="empty-board-setup-text">
@@ -87,17 +97,19 @@ export function EmptyBoardHint() {
         {changing && <BoardSetupFields board={board} onChange={next => void changeOpenBoard(next)} idPrefix="emptyBoard"/>}
         {waiting > 0 ? (
           <div className="empty-board-choices">
+            <ShowConnections/>
             <button className="empty-board-choice is-primary" onClick={placeParts}>
               <Icon name="plus" className="icon empty-board-choice-icon"/>
               <span className="empty-board-choice-text">
-                <strong>Place the {waiting} {hasSchematic ? "" : "imported "}part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
-                <span>{phone ? "Tap" : "Click"} where each one goes and the next one follows. Dashed lines show what to wire.</span>
+                <strong>Place the {waiting} part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
+                <span>{phone ? "Tap" : "Click"} where each one goes and the next one follows.</span>
               </span>
             </button>
           </div>
         ) : (
         <div className="empty-board-choices">
-          <button className="empty-board-choice is-primary" onClick={startFromScratch}>
+          <BuildOtherCircuitChoice onChosen={dismiss}/>
+          <button className={buildOther ? "empty-board-choice" : "empty-board-choice is-primary"} onClick={startFromScratch}>
             <Icon name="plus" className="icon empty-board-choice-icon"/>
             <span className="empty-board-choice-text">
               <strong>Start from scratch</strong>
@@ -118,13 +130,7 @@ export function EmptyBoardHint() {
               </span>
             </button>
           )}
-          <button className="empty-board-choice" onClick={openExample}>
-            <Icon name="chip" className="icon empty-board-choice-icon"/>
-            <span className="empty-board-choice-text">
-              <strong>Open an example</strong>
-              <span>Explore a 555 LED blinker with its schematic and wired board.</span>
-            </span>
-          </button>
+          <OpenExampleChoice/>
           <a className="empty-board-choice" href="../mcp-server/" target="_blank" rel="noopener"
             onClick={() => reportUsage({name: "empty_board_choice", start_choice: "ai"})}>
             <Icon name="sparkle" className="icon empty-board-choice-icon"/>

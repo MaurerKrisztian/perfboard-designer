@@ -1,3 +1,8 @@
+import {renderSchematicSvg} from "../../board-render";
+import {showWorkspace} from "../../features/schematic/workspace";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {breadboardShape} from "../../project-file/breadboard";
+import {hasLayoutItems, initialLayout, LayoutEntries, layoutProject} from "../../project-file/layouts";
 import {useEffect, useRef} from "react";
 import {ProjectFile} from "../../project-file/project-file";
 import {readProjectFile} from "../../project-file/read-project-file";
@@ -48,11 +53,26 @@ function storedFile(project: StoredProject): ProjectFile | undefined {
   return file;
 }
 
-// "26×31 perfboard · 5 parts · 8 wires"
-function describe(file: ProjectFile | undefined): string {
-  if (!file) return "Can't be read by this version";
+function describe(file: LayoutEntries): string {
   const parts = file.placedIcs.length + file.placedStandardComponents.length + file.placedAdvancedComponents.length;
-  return `${file.board.cols}×${file.board.rows} ${file.board.type} · ${plural(parts, "part")} · ${plural(file.wires.length, "wire")}`;
+  const board = file.board.type === "breadboard" ? breadboardShape(file.board.size).name + " breadboard"
+    : `${file.board.cols}×${file.board.rows} ${file.board.type}`;
+  return `${board} · ${plural(parts, "part")} · ${plural(file.wires.length, "wire")}`;
+}
+
+function schematicOnly(file: ProjectFile) {
+  return file.schematic && !hasLayoutItems(file) && !file.breadboard && !(file.board.type === "stripboard" && file.board.cuts.length);
+}
+
+function ProjectSummary({file}: {file?: ProjectFile}) {
+  if (!file) return <span className="project-meta">Can't be read by this version</span>;
+  if (schematicOnly(file)) return <span className="project-meta">Schematic · {plural(file.schematic?.symbols.length ?? 0, "symbol")}</span>;
+  const first = initialLayout(file);
+  return <>
+    <span className="project-meta">{describe(layoutProject(file, first))}</span>
+    {first === "board" && file.breadboard && hasLayoutItems(file.breadboard) &&
+      <span className="project-meta">{describe(file.breadboard)}</span>}
+  </>;
 }
 
 interface ProjectCardProps {
@@ -77,7 +97,12 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
   const shared = useEditor(() => !!liveLinkOf(project.id));
 
   const open = () => {
-    if (isOpen || openProject(project.id)) onOpened();
+    if (!isOpen && !openProject(project.id)) return;
+    if (!isOpen && file && WorkspaceState.layout !== "split") {
+      if (schematicOnly(file)) showWorkspace("schematic");
+      else if (!file.schematic) showWorkspace("board");
+    }
+    onOpened();
   };
   // A menu item closes the menu, then does its thing.
   const fromMenu = (action: () => void) => () => {
@@ -105,7 +130,7 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
           onChanged();
         }} onCancel={() => setMode({kind: "list"})}/>
         : <span className="project-name" title={project.name}>{project.name}</span>}
-      <span className="project-meta">{describe(file)}</span>
+      <ProjectSummary file={file}/>
       <span className="project-edited">
         Edited {editedAgo(project.updatedAt)}
         {kept && <span className="project-cloud" title="Kept in your account too"> · in account{shared ? ", shared" : ""}</span>}
@@ -159,8 +184,12 @@ function CardMenuItem({icon, label, className, onClick}: {icon: string; label: s
 function ProjectThumbnail({file}: {file: ProjectFile}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (canvas.current) drawProjectThumbnail(canvas.current, file);
+    if (canvas.current) drawProjectThumbnail(canvas.current, layoutProject(file, initialLayout(file)));
   }, [file]);
+  if (file.schematic && schematicOnly(file)) {
+    const svg = renderSchematicSvg(file.schematic, {view: {theme: "dark"}});
+    return <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}/>;
+  }
   return <canvas ref={canvas}/>;
 }
 

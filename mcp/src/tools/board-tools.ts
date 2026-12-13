@@ -12,6 +12,7 @@ import {boardPng, MAX_PNG_HOLES, schematicPng} from "../board-png";
 import {validateProject} from "../validate";
 import {failure, pngReply, reply, textReply} from "../reply";
 import {errorMessage, offBoard, outsideSpace, plural, showHole} from "../text";
+import {layoutInput, layoutView} from "../layout-source";
 
 // Looking at a board: validate_project, get_nets, get_pin_positions, get_build_steps and
 // render_board. Each takes a project kept here or a whole file.
@@ -25,13 +26,28 @@ export function registerBoardTools(server: McpServer) {
   server.registerTool("validate_project", {
     title: "Validate project",
     description: "Checks a project file and lists every problem with where it is: entries the editor would leave out, unknown parts, pins off the board, two parts' pins in one hole (an error, but for a part plugged into female headers, every pin in a female-header's socket; two parts' leads, a warning), overlapping parts, wires that connect nothing (a loose end, or no pins on their net), duplicate wires, a two-lead part with both leads on one net or strip (shorted out), IC pins and two-lead parts' leads connected to nothing, supply rails shorted together (a positive supply and ground, two different voltages, a battery's two terminals; VCC with 5V or GND with AGND is one rail), polarized parts in backwards (an LED, an electrolytic capacitor or + and − pins the wrong way round on the supply rails, or a diode conducting straight across the supply), and on a stripboard, pins or wire ends in a cut hole. The rails are pins named like VCC, GND or 5V, battery holders' terminals, and holes noted with a rail's name (\"+9V\"). With expectNets, every connection missing from the board or extra on it is an error (and a kept project saves them as its required connections). Without them, enabled saved requirements check intended connections, missing components/pins and unused pins; unspecified pins produce an incomplete-coverage warning, not a full match. Notes list what's worth a look but often meant: a wire passing over a pin or lead without ending there (so not joined to it), a strip joining a chip's own pins, and wires crossing each other (fine: insulated jumpers). The editor shows people the same problems at the same levels. Fix all errors before making a link. A project sent whole is kept here: the reply's projectId stands for it in every other tool.",
-    inputSchema: {project: projectInput, projectId: projectIdInput, expectNets: expectNetsInput},
+    inputSchema: {project: projectInput, projectId: projectIdInput, expectNets: expectNetsInput, layout: layoutInput},
     annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false},
-  }, async ({project, projectId, expectNets}) => {
+  }, async ({project, projectId, expectNets, layout}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const revision = from.held?.revision;
     const nets = from.held ? keepExpectNets(from.held, expectNets) : expectNetsFor(expectNets).expectNets;
+    // The breadboard is checked as a project file of its own, as the editor reads it.
+    if (layout === "breadboard") {
+      const whole = readSource(from.held?.project ?? from.raw);
+      if ("error" in whole) return failure(whole.error);
+      const checked = validateProject(layoutView(whole.project, "breadboard"), nets);
+      const held = from.held ?? await holdProject(withExpectedNets(whole.project, nets), {...(nets ? {expectNets: nets} : {})});
+      if (from.held && (expectNets || from.held.revision !== revision)) await saveHeldProject(from.held);
+      const view = checked.project;
+      return reply({
+        ok: checked.ok, projectId: held.id, layout,
+        ...(view ? {board: boardSummary(view.board), parts: partCount(view), wires: view.wires.length} : {}),
+        problems: checked.problems,
+        ...(checked.notes.length ? {notes: checked.notes} : {}),
+      });
+    }
     const {ok, project: read, leftOut, problems, notes} = validateProject(from.held?.project ?? from.raw, nets);
     if (from.held && (expectNets || from.held.revision !== revision)) await saveHeldProject(from.held);
     // A file sent whole is kept as the editor reads it, with expectNets saved in it.
@@ -50,12 +66,14 @@ export function registerBoardTools(server: McpServer) {
   server.registerTool("get_nets", {
     title: "Get nets",
     description: "Which pins the board connects: every net with its name (from its pins, e.g. GND), its pins (\"U1.8 VCC\" for a chip's pin, \"D1.K\" or \"C1.+\" for a polarized lead, \"R1.1\" otherwise) and the wires on it (indexes into wires). Also pins connected to nothing, wires that connect no pins, junctions (holes where three or more things are joined) and crossings (where a wire goes over another wire or over a hole without joining it). Wires are insulated jumpers: a wire joins only the holes at its two ends, so crossings are information, not connections or shorts. On a stripboard the strips connect too.",
-    inputSchema: {project: projectInput, projectId: projectIdInput},
+    inputSchema: {project: projectInput, projectId: projectIdInput, layout: layoutInput},
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
-  }, async ({project, projectId}) => {
+  }, async ({project, projectId, layout}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
-    const {project: read, wireIndex, problems} = validateProject(from.raw);
+    const whole = layout === "breadboard" ? readSource(from.raw) : undefined;
+    if (whole && "error" in whole) return failure(whole.error);
+    const {project: read, wireIndex, problems} = validateProject(whole ? layoutView(whole.project, "breadboard") : from.raw);
     if (!read) return failure("The project couldn't be read.", problems);
     const errors = problems.filter(p => p.severity === "error").length;
     return reply({
@@ -72,13 +90,15 @@ export function registerBoardTools(server: McpServer) {
       project: projectInput,
       projectId: projectIdInput,
       refs: z.array(z.string()).optional().describe('Only these parts, e.g. ["U1", "R2"]. All parts when omitted.'),
+      layout: layoutInput,
     },
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
-  }, async ({project, projectId, refs}) => {
+  }, async ({project, projectId, refs, layout}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
-    const read = readSource(from.raw);
-    if ("error" in read) return failure(read.error);
+    const whole = readSource(from.raw);
+    if ("error" in whole) return failure(whole.error);
+    const read = {project: layoutView(whole.project, layout)};
     const wanted = refs?.map(ref => ref.toUpperCase());
     const parts = partPins(read.project)
       .filter(part => !wanted || wanted.includes(part.ref.toUpperCase()))
@@ -126,15 +146,16 @@ export function registerBoardTools(server: McpServer) {
         .describe("Only this part of the board: two opposite corner holes. The whole board when left out."),
       format: z.enum(["text", "png"]).optional()
         .describe('"text" (default): the board as text. "png": a picture of it, 50 px per hole, scaled down to fit 1000 px.'),
-      view: z.enum(["board", "schematic"]).optional()
-        .describe('"board" (default), or "schematic": the project\'s schematic as a PNG picture, as the editor draws it on paper (`area` and `format` don\'t apply).'),
+      view: z.enum(["board", "schematic", "breadboard"]).optional()
+        .describe('"board" (default), "breadboard" (the project\'s breadboard, as layout "breadboard" builds it) or "schematic": the project\'s schematic as a PNG picture, as the editor draws it on paper (`area` and `format` don\'t apply).'),
     },
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
   }, async ({project, projectId, area, format, view}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
-    const read = readSource(from.raw);
-    if ("error" in read) return failure(read.error);
+    const whole = readSource(from.raw);
+    if ("error" in whole) return failure(whole.error);
+    const read = {project: layoutView(whole.project, view === "breadboard" ? "breadboard" : "board")};
     if (view === "schematic") return pngSchematic(read.project);
     const {cols, rows} = read.project.board;
     const pick = area && {from: [area.from[0], area.from[1]] as GridPos, to: [area.to[0], area.to[1]] as GridPos};

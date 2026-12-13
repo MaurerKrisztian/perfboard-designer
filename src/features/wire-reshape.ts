@@ -1,3 +1,4 @@
+import {wireEndHole} from "./breadboard-holes";
 import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
 import {Canvas} from "../state/Canvas";
@@ -93,8 +94,9 @@ export function reshapeTo(dot: IDot | undefined): boolean {
   if (!reshape || !dot) return false;
   const {line, grip} = reshape;
   if (grip.kind === "end") {
-    if (line[grip.at] === dot) return false;
-    line[grip.at] = dot;
+    const hole = wireEndHole(dot, line);
+    if (!hole || hole === line.start || hole === line.end) return false;
+    line[grip.at] = hole;
     return true;
   }
   const via = line.via ?? [];

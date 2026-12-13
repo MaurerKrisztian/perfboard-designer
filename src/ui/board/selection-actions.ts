@@ -1,3 +1,7 @@
+import {ViewState} from "../../state/ViewState";
+import {zoomToHole} from "../../features/zoom";
+import {BoardState} from "../../state/BoardState";
+import {wireEndHole} from "../../features/breadboard-holes";
 import {SelectionState} from "../../state/SelectionState";
 import {isLed} from "../../parts/component-definitions";
 import {toGridPos} from "../../project-file/grid";
@@ -27,11 +31,12 @@ import {addBoardPartToSchematic, showPartsInSchematic} from "../../features/sche
 // What can be done to the selected part, wire or pad, or to several parts and wires. The selection
 // bar over the board and the context menu offer the same actions, each only where it applies.
 
-export type SelectionAction = "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "note"
+export type SelectionAction = "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "note"
   | "in-schematic" | "to-schematic" | "duplicate" | "select-more" | "delete";
 
 // How each action shows: its icon, and its labels in the selection bar and the context menu.
 export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; title: string; menuLabel: string; key?: string}> = {
+  zoom: {icon: "zoom-in", label: "Zoom", title: "Zoom in on this hole", menuLabel: "Zoom to Hole"},
   wire: {icon: "wire", label: "Wire", title: "Start a wire from this pad", menuLabel: "Start Wire Here"},
   solder: {icon: "solder-path", label: "Solder", title: "Start a solder path from this pad", menuLabel: "Start Solder Path Here"},
   connect: {icon: "connect", label: "Connect to wire", title: "Join the wire running over this hole to what's in it", menuLabel: "Connect to Wire"},
@@ -56,6 +61,11 @@ export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; ti
 export const MENU_ONLY: readonly SelectionAction[] = ["length"];
 
 // The actions that apply to the selection, in the selection bar's order.
+export function routeActions(dot: IDot): SelectionAction[] {
+  if (BoardState.isBreadboard) return wireEndHole(dot) ? ["wire"] : [];
+  return dot.offBoard ? ["wire"] : ["wire", "solder"];
+}
+
 export function availableActions(): SelectionAction[] {
   const selection = SelectionState.current;
   if (!selection) return SelectionState.adding ? ["select-more"] : [];
@@ -64,14 +74,17 @@ export function availableActions(): SelectionAction[] {
     // A solder path has no colour.
     const jumper = selection.line.kind !== "solder";
     const color: SelectionAction[] = jumper ? ["color"] : [];
-    const side: SelectionAction[] = jumper ? [selection.line.side === "bottom" ? "to-top" : "to-bottom"] : [];
+    const side: SelectionAction[] = jumper && !BoardState.isBreadboard ? [selection.line.side === "bottom" ? "to-top" : "to-bottom"] : [];
     const straighten: SelectionAction[] = selection.line.via?.length ? ["straighten"] : [];
     return [...color, ...straighten, ...side, "select-more", "delete"];
   }
   const connect: SelectionAction[] = holeToConnect() ? ["connect"] : [];
   // Off the board, a place takes a wire's end but no solder path or note.
   if (selection.kind === "dot" && selection.dot.offBoard) return [...connect, "wire"];
-  if (selection.kind === "dot") return [...connect, "wire", "solder", "note", ...(selection.dot.description ? ["delete" as const] : [])];
+  if (selection.kind === "dot") {
+    const zoom: SelectionAction[] = BoardState.isBreadboard && !ViewState.board3d && ViewState.zoom < 0.8 ? ["zoom"] : [];
+    return [...zoom, ...connect, ...routeActions(selection.dot), "note", ...(selection.dot.description ? ["delete" as const] : [])];
+  }
   const {part} = selection;
   const actions: SelectionAction[] = [...connect, "rotate"];
   if (canTurnRound(part)) actions.push("turn-round");
@@ -126,13 +139,16 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
   }
   hideBoardMenus();
   switch (action) {
+    case "zoom":
+      if (SelectionState.dot) zoomToHole(SelectionState.dot);
+      return;
     case "wire":
     case "solder": {
       // The tool, with its first hole already picked.
       const hole = startHole ?? SelectionState.dot;
-      if (!hole) return;
+      if (!hole || !routeActions(hole).includes(action)) return;
       SelectionState.clear();
-      setActiveTool({kind: action, start: hole});
+      setActiveTool({kind: action, start: wireEndHole(hole)});
       return;
     }
     case "connect": {

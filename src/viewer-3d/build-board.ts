@@ -6,6 +6,8 @@ import {BOARD_BOTTOM_Y, BOARD_THICKNESS, BoardFrame, PITCH, SceneKit, SolderedHo
 import type {StackedWire} from "./wire-stack";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../project-file/stripboard-geometry";
 import {ViewerBoard, ViewerBoardLayout, ViewerDot, ViewerSolderPath} from "./project-data";
+import {breadboardShape, BreadboardSize} from "../project-file/breadboard";
+import {gridToPx} from "../project-file/grid";
 
 const PERFBOARD_COLOR = "#0e5a27";
 // Stripboards are usually SRBP (paper-based), a warm brown.
@@ -121,13 +123,62 @@ export function buildBoard(kit: SceneKit, project: Pick<ViewerBoardLayout, "boar
   const {frame} = kit;
   const {board, dots} = project;
   const group = new Group();
-  if (board.type === "stripboard") {
+  if (board.type === "breadboard") {
+    group.add(buildBreadboard(frame, board.size, dots));
+  } else if (board.type === "stripboard") {
     group.add(buildSlab(frame, STRIPBOARD_COLOR));
     group.add(buildStrips(frame, board, dots));
     group.add(buildPadsAndHoles(frame, dots, false));
   } else {
     group.add(buildSlab(frame, PERFBOARD_COLOR));
     group.add(buildPadsAndHoles(frame, dots, true));
+  }
+  return group;
+}
+
+// A solderless breadboard: a thick off-white block, its top at the board's top face so the parts
+// stand on it as on any board, with a square opening at each hole, the channel down its middle, and
+// a red line beside each + rail and a blue one beside each − rail. Nothing on it is soldered.
+const BREADBOARD_THICKNESS = 8.5;
+const BREADBOARD_COLOR = "#eeebe2";
+const HOLE_SIDE = 1.05;
+
+function buildBreadboard(frame: BoardFrame, size: BreadboardSize, dots: ViewerDot[]): Group {
+  const group = new Group();
+  const geometry = new ExtrudeGeometry(roundedRect(frame.width, frame.depth, CORNER_RADIUS), {depth: BREADBOARD_THICKNESS, bevelEnabled: false, curveSegments: 6});
+  geometry.rotateX(Math.PI / 2);
+  const block = new Mesh(geometry, new MeshStandardMaterial({color: BREADBOARD_COLOR, roughness: 0.62}));
+  block.receiveShadow = true;
+  group.add(block);
+  const y = SURFACE_LIFT;
+  // The holes: dark squares on the top face.
+  const holeGeometry = new PlaneGeometry(HOLE_SIDE, HOLE_SIDE).rotateX(-Math.PI / 2);
+  const holeMaterial = new MeshBasicMaterial({color: "#2a2926"});
+  const holes = new InstancedMesh(holeGeometry, holeMaterial, dots.length);
+  const matrix = new Matrix4();
+  dots.forEach((dot, i) => {
+    const at = frame.point(dot.x, dot.y, y + 0.002);
+    holes.setMatrixAt(i, matrix.makeTranslation(at.x, at.y, at.z));
+  });
+  group.add(holes);
+  const shape = breadboardShape(size);
+  const pxOf = (grid: number) => gridToPx(grid);
+  // The channel: a shaded groove between rows e and f, the length of the strips.
+  const [first, second] = shape.channel;
+  const top = frame.z(pxOf(first) - 9), bottom = frame.z(pxOf(second) + 9);
+  const left = frame.x(pxOf(0) + 25), right = frame.x(pxOf(shape.columns + 1) - 25);
+  const channel = new Mesh(new PlaneGeometry(right - left, bottom - top).rotateX(-Math.PI / 2), new MeshStandardMaterial({color: "#d8d4c8", roughness: 0.8}));
+  channel.position.set((left + right) / 2, y, (top + bottom) / 2);
+  group.add(channel);
+  // The rails' lines, on the side of each rail away from its partner.
+  for (const rail of shape.rails) {
+    const partner = shape.rails.find(other => other.side === rail.side && other !== rail);
+    const outward = partner && partner.row > rail.row ? -1 : 1;
+    const z = frame.z(pxOf(rail.row) + outward * 18);
+    const from = frame.x(pxOf(rail.cols[0]) - 20), to = frame.x(pxOf(rail.cols[rail.cols.length - 1]) + 20);
+    const line = new Mesh(new PlaneGeometry(to - from, 0.35).rotateX(-Math.PI / 2), new MeshBasicMaterial({color: rail.sign === "+" ? "#d63a3a" : "#2f62c9"}));
+    line.position.set((from + to) / 2, y, z);
+    group.add(line);
   }
   return group;
 }

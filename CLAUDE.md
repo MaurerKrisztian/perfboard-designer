@@ -88,7 +88,7 @@ are given: `expectNets` given for a kept project are saved as its requirements (
 required unused), replacing any before, and `[]` takes them out with them. Release the
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
 parts' own pin names (version 11), build orders (version 12), requirements' parts to place and
-nets' names (version 14) and both schematics and boards' own hole names (version 15): files holding them still open in older readers, which skip them,
+nets' names (version 14), both schematics and boards' own hole names (version 15) and breadboards (version 16): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
 would lose them. Version 13 (parts off the board) is refused by older readers, the Worker too.
 
@@ -105,13 +105,40 @@ recorded with the requirements it makes; `schematic-sync.ts` follows board chang
 and body are worked out, `schematic-nets.ts` the one place its connections are, layout, checks,
 `schematic-project.ts` for programs editing files) and `src/board-render/schematic/` (drawing,
 `renderSchematicSvg()`); the editor in `src/features/schematic/` with `SchematicState`, the UI in
-`src/ui/schematic/`. The header's `WorkspaceSwitch.tsx` shows the schematic, the board or both side by
-side (`WorkspaceState`: `layout`, and `focus`, the side in front, which takes the keys, the tool
-rail, the parts list and the right panel; a part selected on one is selected on the other); a
+`src/ui/schematic/`. The header's `WorkspaceSwitch.tsx` shows the schematic, the breadboard or the
+board, or Side by side the schematic beside whichever build is picked (`WorkspaceState`: `layout`,
+and `focus`, the side in front, which takes the keys, the tool rail, the parts list and the right
+panel; a part selected on one is selected on the other; the build is `LayoutState.active`); a
 phone shows one at a time. A two-lead part whose leads are alike may go in either way round, so the
 board's pins map to the schematic's through `turnedParts()` (requirements.ts), as the `view/` page
 does to light nets. The MCP server draws one (`set_schematic`), places its parts by ref and reads it
 (`get_schematic`).
+
+**Breadboard** (version 16's optional `breadboard`, never raising a file's version): the circuit
+built a second way, on a solderless breadboard, beside the project's own board (still the file's
+`board`). `src/project-file/breadboard.ts` is the one place its sizes (half, full, mini), holes,
+strips of five, rails and hole names ("a12", "top +3") are worked out. Each build is a layout
+(`src/project-file/layouts.ts`): `layoutProject(project, "breadboard")` gives the breadboard as a
+project file of its own (its board a `SavedBreadboard`, the project's circuit with it), so the nets
+(`computeNets()` joins its strips and rails, nothing where it has no hole), the board checks (its own:
+no hole, a crowded hole, a chip not across the channel, the supply on the other rail), the ratsnest,
+To place, the autorouter (`fixedStrips`, `oneEach`: jumpers strip to strip, each in an empty hole, the
+supply along the rails) and the renderer (`board-looks/breadboard-look.ts`, the 3D board's
+`buildBreadboard()`, the `view/` page's Breadboard picture, the PDF's section) read it unchanged:
+never give them breadboard code beyond what breadboard.ts says. A part on both is one part (one
+`instanceId`), its ref, value, colour and pin names the same on both (`withTwinsInStep()`; the
+editor's `syncHeldParts()`, undo applying facts to twins), refs unique across both. The editor edits
+one at a time (`LayoutState.active`): `src/features/layouts.ts` swaps their live objects in and out
+of BoardState, Canvas, DotState, LineState and PartState (`switchLayout()`, each keeping its zoom), so
+every tool works on it; `getSaveJson()` is the whole project, `boardSnapshot()` the layout open
+(drawn, netted, checked); history entries carry their layout and undo opens it first. A breadboard's
+places without a hole are `IDot.noHole`: pins refuse them (`pinsRefusal()`), and a wire put on a
+taken hole goes into the nearest empty hole of its strip (`breadboard-holes.ts`). UI:
+`BreadboardSection.tsx` (size: `setBreadboardSize()`, `resizedBreadboard()`), `EmptyBreadboardHint.tsx`,
+`BuildOtherCircuitChoice.tsx` (`buildOtherCircuit()`: the other build's circuit as the requirements,
+so you can start on either). No solder paths, cuts, solder side or build mode on it; a chip armed on
+it comes turned to straddle the channel. The MCP server's board tools take `layout: "breadboard"`
+(`mcp/src/layout-source.ts`), and `edit_project` has `set_breadboard`.
 
 `ARCHITECTURE.md` (repo root) is the developer guide to all of this, for people: how each part
 works and how to extend it. Keep it in step with this file: a change that makes a section of
@@ -186,7 +213,7 @@ after them on the dev server, so a rule there changing a shared class names that
   `project-storage.ts`, and for the PDF `project-document.ts` and `print-style.ts`); the 3D viewer
   loads when asked for. What a link says goes in as text, its picture is an `<img>`, in which an SVG
   can't run anything. The picture shows the top, the circuit view, the solder side or, for a
-  project that has one, its schematic (`view-switch.ts`, `BoardPicture.views`) and opens full screen to zoom and pan (`board-zoom.ts`: the `<img>` sized, not
+  project that has one, its schematic or its breadboard (`view-switch.ts`, `BoardPicture.views`) and opens full screen to zoom and pan (`board-zoom.ts`: the `<img>` sized, not
   scaled, so it stays sharp). Part names in the
   description, the parts list's refs and the nets and their pins light up on that picture
   (`board-picture.ts`: the board drawn again with `view.selected` and `view.highlight`, which the
@@ -434,7 +461,8 @@ switches, `src/ui/sidebar/BoardSection.tsx`, call its `switchBoard()`, and the C
 on a stripboard). Strip cuts live on the
 dots (`IDot.cut`), so they survive a resize and are kept, hidden, while the board is a
 perfboard. How each type is drawn is its *look*, one file each in `src/board-render/board-looks/`
-(`perfboard-look.ts`, `stripboard-look.ts`) behind the `BoardLook` interface (`paintBoard` for
+(`perfboard-look.ts`, `stripboard-look.ts`, and `breadboard-look.ts` for a project's breadboard, a
+layout of its own: Breadboard above) behind the `BoardLook` interface (`paintBoard` for
 the bare board, strips and cuts, a `hole` stamp per plain hole); `boardLookFor(type)` picks one. Strip and cut
 sizes live in `src/project-file/stripboard-geometry.ts`, shared with the 3D viewer so both draw
 cuts the same way. A new board type
@@ -570,7 +598,7 @@ board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), and the optional `schematic` (Schematic above), both skipped by older readers so neither raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 16 adds the breadboard, `breadboard` (Breadboard above), skipped by older readers so it never raises a file's version, though a file whose own board is a breadboard, a layout's project file, is 16; version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), and the optional `schematic` (Schematic above), both skipped by older readers so neither raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with

@@ -13,6 +13,7 @@ import {open3dView} from "../../features/open-3d-view";
 import {saveProjectToFile} from "../../features/project/save-project";
 import {downloadAsImage, downloadAsSvg} from "../../features/project/save-image";
 import {importProjectFile} from "../../features/project/current-project";
+import {open555Example} from "../../features/project/open-example";
 import {exportCustomParts, importCustomParts} from "../../features/project/custom-parts-library";
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
@@ -29,6 +30,9 @@ import {SchematicState} from "../../state/SchematicState";
 import {WorkspaceState} from "../../state/WorkspaceState";
 import {downloadSchematicPng, downloadSchematicSvg} from "../../features/schematic/schematic-export";
 import {showWorkspace} from "../../features/schematic/workspace";
+import {switchLayout} from "../../features/layouts";
+import {LayoutState} from "../../state/LayoutState";
+import type {LayoutKind} from "../../project-file/layouts";
 
 // Picks a project file and opens it as a new project, named after the file.
 export async function importProjectFromFile() {
@@ -62,6 +66,7 @@ export function AppHeader() {
             <Menu label="File" control={menu}>
               <MenuItem onClick={() => openProjectsDialog(true)}>New Project...</MenuItem>
               <MenuItem onClick={() => openProjectsDialog(false)}>Open Project...</MenuItem>
+              <MenuItem onClick={open555Example}>Open 555 Example</MenuItem>
               <MenuItem onClick={() => void importProjectFromFile()}>Import Project from File...</MenuItem>
               <MenuItem onClick={() => void importNetlistFromFile()}>Import {importSources()} Netlist...</MenuItem>
               <MenuDivider/>
@@ -151,14 +156,22 @@ function SchematicDownloads() {
   );
 }
 
-// The project's sides: the schematic, the board, or both.
+// The project's sides: the schematic, the breadboard, the board, or the schematic beside one of them.
 function WorkspaceMenuItems() {
   const layout = useEditor(() => WorkspaceState.layout);
+  const built = useEditor(() => LayoutState.active);
+  const showBuild = (kind: LayoutKind) => {
+    switchLayout(kind);
+    showWorkspace("board");
+  };
   return (
     <>
       <MenuCheckbox id="showSchematicMenuBtn" checked={layout === "schematic"} onClick={() => showWorkspace("schematic")}>Schematic</MenuCheckbox>
-      <MenuCheckbox id="showBoardMenuBtn" checked={layout === "board"} onClick={() => showWorkspace("board")}>Board</MenuCheckbox>
-      <MenuCheckbox id="showSplitMenuBtn" checked={layout === "split"} onClick={() => showWorkspace("split")}>Schematic and Board Side by Side</MenuCheckbox>
+      <MenuCheckbox id="showBreadboardMenuBtn" checked={layout === "board" && built === "breadboard"} onClick={() => showBuild("breadboard")}>Breadboard</MenuCheckbox>
+      <MenuCheckbox id="showBoardMenuBtn" checked={layout === "board" && built === "board"} onClick={() => showBuild("board")}>Board</MenuCheckbox>
+      <MenuCheckbox id="showSplitMenuBtn" checked={layout === "split"} onClick={() => showWorkspace("split")}>
+        Schematic and {built === "breadboard" ? "Breadboard" : "Board"} Side by Side
+      </MenuCheckbox>
     </>
   );
 }

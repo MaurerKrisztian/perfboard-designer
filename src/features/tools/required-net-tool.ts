@@ -9,7 +9,7 @@ import {HistoryState} from "../../state/HistoryState";
 import {PartState} from "../../state/PartState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {ActiveTool, PickedPin, ToolState} from "../../state/ToolState";
-import {getSaveJson} from "../project/save-project";
+import {boardSnapshot} from "../project/save-project";
 import {ToolBehavior} from "./tool";
 
 // Picks a required net's pins by clicking them on the board (armed from the Nets panel's Required
@@ -61,7 +61,7 @@ export function requiredPinAt(dot: IDot): PickedPin | undefined {
 // A saved net's pins, ready to pick from: named and placed as the board has them now.
 export function pickedPinsFor(pins: RequiredPin[]): PickedPin[] {
   const onBoard = boardPinsByKey();
-  const project = getSaveJson();
+  const project = boardSnapshot();
   return pins.map(pin => onBoard.get(requiredPinKey(pin)) ?? {...pin, name: requirementPinName(project, pin)});
 }
 
@@ -71,7 +71,7 @@ export function saveRequiredNet(tool: RequiredNetTool) {
   const pins = tool.picked.map(({componentId, pin}) => ({componentId, pin}));
   const before = RequirementsState.current;
   if (!before && pins.length < 2) return;
-  const project = getSaveJson();
+  const project = boardSnapshot();
   const base = before ? includeRequiredComponents(before, project) : createRequirements(project);
   const next = setRequiredNet(base, tool.netId, pins);
   if (before && JSON.stringify(next) === JSON.stringify(before)) return;

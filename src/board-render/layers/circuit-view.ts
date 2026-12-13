@@ -1,6 +1,9 @@
 import {GridPos, gridToPx, GRID_PITCH_PX} from "../../project-file/grid";
 import {Net} from "../../project-file/nets";
-import {ProjectFile, SavedStripboard} from "../../project-file/project-file";
+import {ProjectFile, SavedBreadboard, SavedStripboard} from "../../project-file/project-file";
+import {boardHoles} from "../../project-file/board-holes";
+import {breadboardShape, breadboardStrips} from "../../project-file/breadboard";
+import {paintBreadboardPrint} from "../board-looks/breadboard-look";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../../project-file/stripboard-geometry";
 import {NetColoring} from "../net-colors";
 import {Painter, Point, Stamp} from "../painter/painter";
@@ -26,6 +29,8 @@ const DOT_EDGE = {paint: "#0b1411", width: 1.5};
 // A pin joined to nothing: a hollow ring.
 const LONE_PIN_RADIUS = 6.5;
 const LONE_PIN_COLOR = "#94a3b8";
+// What a breadboard prints (its column numbers, its rows' letters), faint on the dark board.
+const BREADBOARD_PRINT_COLOR = "#6f8a80";
 
 const STRIP_WIDTH = STRIP_WIDTH_PITCH * GRID_PITCH_PX;
 const CUT_GAP = CUT_GAP_PITCH * GRID_PITCH_PX;
@@ -41,14 +46,29 @@ const HOLE_DOT: Stamp = {
 const px = ([col, row]: GridPos): Point => ({x: gridToPx(col), y: gridToPx(row)});
 const key = ([col, row]: GridPos) => `${col},${row}`;
 
-export function paintCircuitBoard(painter: Painter, project: ProjectFile, coloring: NetColoring, width: number, height: number) {
+export function paintCircuitBoard(painter: Painter, project: ProjectFile, coloring: NetColoring, width: number, height: number, zoom?: number) {
   painter.rect(0, 0, width, height, {fill: CIRCUIT_BOARD_COLOR, stroke: {paint: BOARD_EDGE, width: 1}});
   if (project.board.type === "stripboard") paintStrips(painter, project.board, coloring, width, height);
-  const holes: Point[] = [];
-  for (let col = 0; col < project.board.cols; col++) {
-    for (let row = 0; row < project.board.rows; row++) holes.push(px([col, row]));
-  }
-  painter.stamp(HOLE_DOT, holes);
+  if (project.board.type === "breadboard") paintBreadboardStrips(painter, project.board, coloring, zoom);
+  painter.stamp(HOLE_DOT, boardHoles(project.board).map(px));
+}
+
+// A breadboard's strips and rails, each a bar under its holes tinted with the net it carries, if
+// that net joins anything, and what the board prints, to find one's way round it.
+function paintBreadboardStrips(painter: Painter, board: SavedBreadboard, coloring: NetColoring, zoom?: number) {
+  const pad = STRIP_WIDTH / 2;
+  const bars = breadboardStrips(board.size).map(strip => {
+    const xs = strip.map(([col]) => gridToPx(col)), ys = strip.map(([, row]) => gridToPx(row));
+    const left = Math.min(...xs) - pad, top = Math.min(...ys) - pad;
+    return {left, top, width: Math.max(...xs) + pad - left, height: Math.max(...ys) + pad - top, net: coloring.netlist.netAt(strip[0])};
+  });
+  for (const bar of bars) painter.rect(bar.left, bar.top, bar.width, bar.height, {fill: STRIP_COLOR}, pad);
+  painter.group({opacity: STRIP_TINT_OPACITY}, () => {
+    for (const bar of bars) {
+      if (bar.net && coloring.joins(bar.net)) painter.rect(bar.left, bar.top, bar.width, bar.height, {fill: coloring.colorOf(bar.net)}, pad);
+    }
+  });
+  paintBreadboardPrint(painter, breadboardShape(board.size), BREADBOARD_PRINT_COLOR, zoom);
 }
 
 interface StripPiece {

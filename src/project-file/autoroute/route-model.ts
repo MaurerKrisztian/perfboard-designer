@@ -1,6 +1,6 @@
 import {GRID_PITCH_PX, GridPos} from "../grid";
 import {ProjectFile} from "../project-file";
-import {boardPins, computeNets, NetPin, netName} from "../nets";
+import {boardPins, computeNets, Net, NetPin, netName} from "../nets";
 import {partPins} from "../pin-positions";
 import {isOnBoard} from "../off-board";
 import {connectorPins, isLead, wireFittings} from "../wire-fittings";
@@ -9,6 +9,8 @@ import {holesAlong, isBottomWire, isSolderPath, legsMeet, solderPathHoles, WireL
 import {alignedRequirements, requiredPinKey} from "../requirements";
 import {getComponentBodyAcross, getComponentBodySize, getComponentDefinition} from "../../parts/component-definitions";
 import {AutorouteOptions} from "./options";
+import {breadboardHole, breadboardShape, breadboardStrips} from "../breadboard";
+import {supplyRails} from "../rails";
 
 // The board as the autorouter sees it: a grid of holes, what's in each already (pins, wire ends,
 // solder, strips' copper, cuts, parts' bodies), whose each hole is (which net it's joined to), and
@@ -72,6 +74,14 @@ export interface RouteModel {
   rows: number;
   n: number;
   strips?: "horizontal" | "vertical";
+  // A breadboard's strips: fixed, never cut, and only its terminal strips' holes carry copper a
+  // route may run along (its rails join their holes too, but sideways, so they're only ever a net's
+  // own); each hole takes one lead or one wire end (`oneEach`).
+  fixedStrips?: boolean;
+  oneEach?: boolean;
+  // The hole has strip copper a route may run along (on a stripboard every hole; on a breadboard its
+  // terminal strips').
+  copper: Uint8Array;
   layers: Layer[];
   // The hole one step away in each direction (n*8), -1 off the board.
   nbr: Int32Array;
@@ -186,6 +196,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   const n = cols * rows;
   const holeAt = ([c, r]: GridPos) => isOnBoard(board, [c, r]) ? r * cols + c : -1;
   const stripboard = board.type === "stripboard";
+  const breadboard = board.type === "breadboard";
   const withCuts = stripboard && options.cuts;
 
   const nbr = new Int32Array(n * 8).fill(-1);
@@ -199,7 +210,9 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   }
   const horizontal = board.type === "stripboard" && board.strips === "horizontal";
   const stripNbr = new Int32Array(n * 2).fill(-1);
+  const copper = new Uint8Array(n);
   if (stripboard) {
+    copper.fill(1);
     for (let h = 0; h < n; h++) {
       stripNbr[h * 2] = nbr[h * 8 + (horizontal ? 4 : 6)];
       stripNbr[h * 2 + 1] = nbr[h * 8 + (horizontal ? 0 : 2)];
@@ -207,6 +220,20 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   }
   const cut = new Uint8Array(n);
   if (board.type === "stripboard") for (const at of board.cuts) if (holeAt(at) >= 0) cut[holeAt(at)] = 1;
+  // A breadboard: where it has no hole nothing joins (as a cut hole); its terminal strips run down
+  // its columns, five holes each.
+  if (board.type === "breadboard") {
+    for (let h = 0; h < n; h++) if (!breadboardHole(board.size, [h % cols, Math.floor(h / cols)])) cut[h] = 1;
+    for (const strip of breadboardStrips(board.size)) {
+      if (strip.length !== 5 || strip[0][0] !== strip[4][0]) continue;
+      const holes = strip.map(holeAt);
+      holes.forEach((h, i) => {
+        copper[h] = 1;
+        stripNbr[h * 2] = holes[i - 1] ?? -1;
+        stripNbr[h * 2 + 1] = holes[i + 1] ?? -1;
+      });
+    }
+  }
 
   // Owners: each net routed (0…), then each other required net, then each pin required unused. The
   // requirements as the checks take them (alignedRequirements()): a part whose two leads are alike
@@ -511,12 +538,38 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     }
   }
 
+  // On a breadboard the supply runs along its rails, as it's built by hand: the positive supply on
+  // the + rails, ground on the − rails, the rail beside each half of the board a net has pins in, so
+  // its pins there reach it with a short jumper. An empty rail given to a net is one more island
+  // of it to join, and no one else's.
+  if (breadboard) {
+    const shape = breadboardShape(board.size);
+    const asNets: Net[] = nets.map(net => ({pins: net.pins, wires: [], holes: [], ...(net.name ? {name: net.name} : {})}));
+    const supplies = supplyRails(project, {nets: asNets, netAt: () => undefined});
+    const given = new Set<string>();
+    asNets.forEach((asNet, i) => {
+      const supply = supplies.get(asNet);
+      const net = nets[i];
+      if (!supply || supply.level === "negative" || net.blocked || given.has(supply.level)) return;
+      given.add(supply.level);
+      const sign = supply.level === "positive" ? "+" : "-";
+      const halves = new Set(net.pins.flatMap(pin => shape.upper.includes(pin.at[1]) ? ["top"] : shape.lower.includes(pin.at[1]) ? ["bottom"] : []));
+      for (const rail of shape.rails) {
+        if (rail.sign !== sign || !halves.has(rail.side)) continue;
+        const holes = rail.cols.map(col => holeAt([col, rail.row]));
+        if (holes.some(h => owner[h] >= 0)) continue;
+        for (const h of holes) owner[h] = net.owner;
+        net.islands.push({holes, offBoard: [], pins: 0});
+      }
+    });
+  }
+
   // The parts each net has a pin of: a wire may reach under their bodies to their pins.
   for (const net of nets) {
     net.parts = parts.flatMap((part, index) => part.pins.some(p => holeAt(p.at) >= 0 && owner[holeAt(p.at)] === net.owner) ? [index] : []);
   }
 
-  const layers: Layer[] = stripboard
+  const layers: Layer[] = stripboard || breadboard
     ? [COPPER, TOP]
     : [
       ...(options.wires !== "solder" ? [TOP] : []),
@@ -525,8 +578,8 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     ] as Layer[];
 
   return {
-    cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : {}), layers,
-    nbr, stripNbr, cut, pin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
+    cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : breadboard ? {strips: "vertical" as const, fixedStrips: true, oneEach: true} : {}),
+    copper, layers, nbr, stripNbr, cut, pin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
   };
 }
 

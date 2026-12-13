@@ -5,7 +5,7 @@ import type {LedColor} from "../../parts/component-definitions";
 import {Icon} from "../components/Icon";
 import {shallowEqual, useEditor} from "../hooks/use-editor";
 import {useClickOutside} from "../hooks/use-click-outside";
-import {ACTIONS, availableActions, holeToConnect, runSelectionAction, SelectionAction} from "./selection-actions";
+import {ACTIONS, availableActions, holeToConnect, routeActions, runSelectionAction, SelectionAction} from "./selection-actions";
 
 // The board's popup menus (src/features/board-menus.ts opens them): the context menu, with what
 // can be done to what it was opened on, and the LED colour menu. A click anywhere else closes them.
@@ -17,13 +17,13 @@ export function BoardMenus() {
 
 // The context menu's order: Start Wire/Solder Path Here only when it was opened on a hole, then
 // Connect to Wire when a wire passes over that hole (or the selection's pad or pin) unjoined.
-const MENU_ORDER: SelectionAction[] = ["rotate", "turn-round", "length", "color", "straighten", "to-bottom", "to-top", "note", "value", "pin-names", "in-schematic", "to-schematic", "duplicate", "delete"];
+const MENU_ORDER: SelectionAction[] = ["zoom", "rotate", "turn-round", "length", "color", "straighten", "to-bottom", "to-top", "note", "value", "pin-names", "in-schematic", "to-schematic", "duplicate", "delete"];
 
 function ContextMenu({menu}: {menu: Extract<BoardMenu, {kind: "actions"}>}) {
   const available = useEditor(availableActions, shallowEqual);
   const connect = useEditor(() => !!holeToConnect(menu.hole));
   const actions: SelectionAction[] = [
-    ...(menu.hole ? ["wire", "solder"] as const : []),
+    ...(menu.hole ? routeActions(menu.hole) : []),
     ...(connect ? ["connect"] as const : []),
     ...MENU_ORDER.filter(a => available.includes(a)),
   ];

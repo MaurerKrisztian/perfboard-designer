@@ -19,6 +19,8 @@ import {
 } from "../../features/schematic/schematic-actions";
 import {downloadSchematicPng, downloadSchematicSvg} from "../../features/schematic/schematic-export";
 import {bringForward} from "../../features/schematic/workspace";
+import {activeLayoutName, switchLayout} from "../../features/layouts";
+import {otherLayout, otherLayoutName, otherLayoutProgress} from "../../features/breadboard";
 import type {Part} from "../../interfaces/placed-part.interface";
 import {Icon} from "../components/Icon";
 import {shallowEqual, useEditor} from "../hooks/use-editor";
@@ -191,20 +193,23 @@ function ProblemGroup({label, items, render, critical, quiet}: {
   );
 }
 
-// How far the board has got: its parts placed, and the schematic's connections wired, with the
-// parts still to place (placed from here, on the board).
+// How far each build has got: the one open (the breadboard or the board) with its parts placed and
+// the schematic's connections wired, and the parts still to place (placed from here, on it); and
+// the other one, once it has parts on it, in brief.
 function BoardProgress() {
   const current = useEditor(boardNets);
   const progress = useMemo(() => current && boardProgress(current.project, current.nets, current.problems), [current]);
   const schematic = useEditor(() => SchematicState.current);
   const conflict = useEditor(() => SchematicState.outOfStep);
+  const name = useEditor(activeLayoutName);
   if (!schematic?.symbols.length || !current || !progress || conflict) return null;
-  const problem = progress.conflicts[0]?.message ?? (progress.boardError ? "Check the board for wiring or placement problems." : undefined);
+  const problem = progress.conflicts[0]?.message ?? (progress.boardError ? `Check the ${name} for wiring or placement problems.` : undefined);
   return (
-    <section className="schematic-progress" aria-label="On the board">
+    <>
+    <section className="schematic-progress" aria-label={`On the ${name}`}>
       <div className="schematic-progress-head">
-        <span className="schematic-progress-title">On the board</span>
-        <button className="reqs-link" title="Go to the board" onClick={() => bringForward("board")}>Go to the board</button>
+        <span className="schematic-progress-title">{name[0].toUpperCase() + name.slice(1)}</span>
+        <button className="reqs-link" aria-label={`Open ${name}`} title={`Go to the ${name}`} onClick={() => bringForward("board")}>Open</button>
       </div>
       <div className="schematic-progress-rows">
         <ProgressRow label="Parts placed" done={progress.placed} of={progress.total}/>
@@ -217,8 +222,34 @@ function BoardProgress() {
       }}>{problem}</button>}
       {progress.status === "disabled" && <span>Connection checks are off</span>}
       {progress.status === "incomplete" && <span>Some pins are still unspecified</span>}
-      {progress.complete && <p className="schematic-all-good"><Icon name="check"/>The board is built as drawn</p>}
+      {progress.complete && <p className="schematic-all-good"><Icon name="check"/>The {name} is built as drawn</p>}
       <ToPlaceList project={current.project}/>
+    </section>
+    <OtherBuildProgress/>
+    </>
+  );
+}
+
+// The build not open, in brief: how far it's got, and a way to it.
+function OtherBuildProgress() {
+  const progress = useEditor(otherLayoutProgress);
+  const name = useEditor(otherLayoutName);
+  if (!progress || !progress.placed) return null;
+  const goThere = () => {
+    switchLayout(otherLayout());
+    bringForward("board");
+  };
+  return (
+    <section className="schematic-progress is-other" aria-label={`On the ${name}`}>
+      <div className="schematic-progress-head">
+        <span className="schematic-progress-title">{name[0].toUpperCase() + name.slice(1)}</span>
+        <button className="reqs-link" aria-label={`Open ${name}`} title={`Go to the ${name}`} onClick={goThere}>Open</button>
+      </div>
+      <div className="schematic-progress-rows">
+        <ProgressRow label="Parts placed" done={progress.placed} of={progress.total}/>
+        {progress.nets > 0 && <ProgressRow label="Connections wired" done={progress.wired} of={progress.nets}/>}
+      </div>
+      {progress.complete && <p className="schematic-all-good"><Icon name="check"/>The {name} is built as drawn</p>}
     </section>
   );
 }
@@ -236,10 +267,11 @@ function ProgressRow({label, done, of}: {label: string; done: number; of: number
 // The board's parts the schematic doesn't have: to draw in, or to take off the board.
 function BoardOnly() {
   const parts = useEditor(boardOnlyParts, shallowEqual);
+  const name = useEditor(activeLayoutName);
   if (!parts.length) return null;
   return (
     <details className="nets-fold schematic-board-only" open>
-      <summary>{plural(parts.length, "part")} on the board, not in the schematic</summary>
+      <summary>{plural(parts.length, "part")} on the {name}, not in the schematic</summary>
       <ul className="schematic-part-list">
         {parts.map(part => <BoardOnlyRow key={part.instanceId} part={part}/>)}
       </ul>
@@ -252,12 +284,13 @@ function BoardOnly() {
 
 function BoardOnlyRow({part}: {part: Part}) {
   const name = part.kind === "ic" ? part.name : part.getDefinition()?.name ?? "Part";
+  const where = useEditor(activeLayoutName);
   return (
     <li className="schematic-part-row">
       <span className="schematic-part-ref">{part.ref}</span>
       <span className="schematic-part-name">{name}</span>
       <button title="Place its symbol on the schematic: click where it goes" onClick={() => addBoardPartToSchematic(part)}>Add</button>
-      <button className="is-danger" title="Delete it from the board" aria-label={`Delete ${part.ref} from the board`}
+      <button className="is-danger" title={`Delete it from the ${where}`} aria-label={`Delete ${part.ref} from the ${where}`}
         onClick={() => void deleteBoardOnlyPart(part)}><Icon name="trash"/></button>
     </li>
   );
@@ -308,6 +341,7 @@ function Nets({schematic, lit}: {schematic: SavedSchematic; lit?: string}) {
 
 function Actions() {
   const parts = useEditor(() => PartState.parts.length);
+  const name = useEditor(activeLayoutName);
   return (
     <div className="schematic-actions">
       <div className="schematic-subtitle">Schematic</div>
@@ -317,8 +351,8 @@ function Actions() {
         <button title={`Draw it again from a ${importSources()} schematic's netlist (${importExtensions()})`}
           onClick={() => void importNetlistFromFile()}>Import from {importSources()}…</button>
         {parts > 0 && (
-          <button title="Draw it again from the board's parts and wiring: what's drawn now goes" onClick={() => void drawFromBoard()}>
-            Draw again from the board
+          <button title={`Draw it again from the ${name}'s parts and wiring: what's drawn now goes`} onClick={() => void drawFromBoard()}>
+            Draw again from the {name}
           </button>
         )}
         <button className="reqs-link reqs-remove" onClick={() => void removeSchematic()}>Delete schematic</button>

@@ -50,7 +50,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
     : NetHighlightState.current;
   const ratsnest = ratsnestView(project);
   return {
-    style: ViewState.boardStyle,
+    zoom: ViewState.zoom, style: ViewState.boardStyle,
     partLabels: ViewState.showPartLabels,
     holeLabels: true,
     ...(BoardState.offBoardSpace ? {offBoardSpace: true} : {}),

@@ -3,7 +3,7 @@ import {reportUsage} from "./analytics";
 import {setActiveTool} from "./active-tool";
 import {redrawCanvas} from "./draw-canvas";
 import {cancelPlacement, finishActiveTool} from "./select";
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot} from "./project/save-project";
 import {pickedPinsFor} from "./tools/required-net-tool";
 import {CircuitRequirements, createRequirements, forgetRequiredComponent} from "../project-file/requirements";
 import {HistoryState} from "../state/HistoryState";
@@ -49,7 +49,7 @@ export function replaceRequirements(next: CircuitRequirements) {
 
 // Starts the required connections from the board's wiring as it is: every net it has now.
 export function requireCurrentWiring() {
-  change(createRequirements(getSaveJson(), true));
+  change(createRequirements(boardSnapshot(), true));
   reportUsage({name: "edit_required_nets", required_action: "copy_wiring"});
 }
 

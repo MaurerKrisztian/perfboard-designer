@@ -1,9 +1,9 @@
 import {useState} from "react";
-import {DescriptionState} from "../../state/DescriptionState";
-import {SchematicState} from "../../state/SchematicState";
+import {LayoutState} from "../../state/LayoutState";
+import {initialLayout, layoutProject} from "../../project-file/layouts";
 import {ProjectState} from "../../state/ProjectState";
 import {getSaveJson} from "../../features/project/save-project";
-import {exportProjectPdf, PDF_SECTIONS, PdfSection} from "../../features/project/project-document";
+import {exportProjectPdf, PDF_SECTIONS, pdfSections, PdfSection} from "../../features/project/project-document";
 import {Paper, PAPERS, regionalPaper} from "../../features/project/print-style";
 import {SegmentedControl} from "../components/SegmentedControl";
 import {Modal} from "../components/Modal";
@@ -23,7 +23,7 @@ function storedPaper(): Paper {
   const stored = readStored<unknown>(PAPER_KEY, regionalPaper());
   return stored === "a4" || stored === "letter" ? stored : regionalPaper();
 }
-const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
+const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
 // The sections there were before KNOWN_KEY was kept.
 const FIRST_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks", "true-size"];
 
@@ -41,10 +41,9 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
   const [chosen, setChosen] = useState(() => new Set(storedSections()));
   const [paper, setPaper] = useState(storedPaper);
   const [busy, setBusy] = useState(false);
-  // The description's and the schematic's sections are offered only on a board that has one. Their
-  // ticks are still remembered.
-  const offered = PDF_SECTIONS.filter(section =>
-    (section.id !== "description" || DescriptionState.current) && (section.id !== "schematic" || SchematicState.current));
+  const [project] = useState(getSaveJson);
+  const layout = initialLayout(project, LayoutState.active);
+  const offered = pdfSections(project, layout);
 
   const toggle = (id: PdfSection) => setChosen(current => {
     const next = new Set(current);
@@ -58,15 +57,15 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
     writeStored(STORAGE_KEY, sections);
     writeStored(KNOWN_KEY, PDF_SECTIONS.map(section => section.id));
     writeStored(PAPER_KEY, paper);
-    const project = getSaveJson();
+    const icons = partInfo(layoutProject(project, layout));
     setBusy(true);
     try {
       await exportProjectPdf({
-        project,
+        project, layout,
         name: ProjectState.current?.name?.trim() || "Perfboard project",
         sections,
         paper,
-        iconFor: ref => partInfo(project).get(ref)?.icon,
+        iconFor: ref => icons.get(ref)?.icon,
       });
       onClose();
     } finally {
@@ -77,7 +76,7 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
   return (
     <Modal title="Export PDF" className="pdf-card" onClose={onClose}>
       <div className="modal-body">
-        <p className="share-note">One document about the project, for the bench, a friend or your notes. Pick what goes in it:</p>
+        <p className="share-note">Parts, nets and checks are for the <strong>{layout === "breadboard" ? "breadboard" : project.board.type}</strong>. Choose what to include.</p>
         <div className="pdf-sections" role="group" aria-label="What the PDF holds">
           {offered.map(section => (
             <label key={section.id} className={chosen.has(section.id) ? "pdf-section is-on" : "pdf-section"}>

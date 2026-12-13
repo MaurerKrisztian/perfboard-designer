@@ -1,3 +1,5 @@
+import {breadboardHoleName} from "../project-file/breadboard";
+import {BoardState} from "../state/BoardState";
 import {toGridPos} from "../project-file/grid";
 import {Net, pinRole} from "../project-file/nets";
 import {connectionsAt} from "./board-nets";
@@ -75,15 +77,16 @@ export function hoverReadout(): string {
   const dot = DotState.hoverDot;
   const detail = dot?.description || ViewState.hoverValue;
   if (!dot) return detail ?? "";
+  const hole = BoardState.isBreadboard && !dot.offBoard && !dot.noHole ? breadboardHoleName(BoardState.breadboardSize, toGridPos(dot)) : "";
   const connections = connectionsAt(toGridPos(dot));
   // A place off the board says so, till something there says more.
-  if (!connections) return detail ?? (dot.offBoard ? "Off the board" : "");
+  if (!connections) return [hole, detail ?? (dot.offBoard ? "Off the board" : "")].filter(Boolean).join(" · ");
   const pinDetails = connections.pins.map(({pin, net}) => {
     const connection = net.pins.length > 1 ? netText(net) : "not connected";
     return `${pin.ref} ${pinRole(pin)} · ${connection}`;
   });
   if (!pinDetails.length && connections.net) pinDetails.push(netText(connections.net));
-  return [...pinDetails, detail].filter(Boolean).join(" | ");
+  return [hole, ...pinDetails, detail].filter(Boolean).join(" | ");
 }
 
 // Works out the pad and wire under the pointer at e (and moves a dragged part along). Runs on

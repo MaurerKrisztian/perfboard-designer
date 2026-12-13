@@ -201,6 +201,13 @@ button.menu-trigger[aria-expanded="true"] {
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
 }
 
+/* Keep the last command above the phone's raised Add button. */
+.menu-bar .menu-panel {
+  max-height: calc(100dvh - var(--header-height) - var(--mobile-nav-height, 0px) - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .menu-panel[hidden] {
   display: none;
 }
@@ -240,6 +247,7 @@ button.menu-trigger[aria-expanded="true"] {
 }
 
 .menu-divider {
+  flex-shrink: 0;
   height: 1px;
   margin: 0.3rem 0.2rem;
   background-color: var(--line-strong);
@@ -1011,6 +1019,22 @@ button.preset-btn:hover {
   scrollbar-color: #3b5249 transparent;
 }
 
+.hole-coordinate {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  padding: 3px 7px;
+  border: 1px solid var(--copper);
+  border-radius: var(--radius-s);
+  background: var(--ink-1);
+  color: var(--silk);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px #0005;
+}
+
 #canvasZoomWrapper {
   position: relative;
   display: inline-block;
@@ -1471,6 +1495,34 @@ button.bar-btn[hidden] {
 }
 
 /* The board it's on, with Change to set it up there before anything is placed. */
+.start-connections {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--silk-dim);
+  font-size: 0.84rem;
+  padding: 0 0 0.8rem;
+  cursor: pointer;
+}
+
+.start-connections input {
+  flex: none;
+  accent-color: var(--copper);
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.empty-breadboard .empty-board-lead {
+  margin: 0 0 0.8rem;
+  color: var(--silk-dim);
+  font-size: 0.87rem;
+  line-height: 1.45;
+}
+
+.empty-breadboard .board-switch {
+  margin-bottom: 0.85rem;
+}
+
 .empty-board-setup {
   display: flex;
   align-items: center;
@@ -3472,7 +3524,9 @@ button.project-open:focus-visible {
     linear-gradient(160deg, #182821, #0b1411);
 }
 
+.project-thumb img,
 .project-thumb canvas {
+  object-fit: contain;
   display: block;
   width: 100%;
   height: 100%;
@@ -3636,20 +3690,18 @@ button.project-menu-btn[aria-expanded="true"] {
   font-size: 0.75rem;
 }
 
-.project-confirm-actions,
-.project-new-actions {
+.project-confirm-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.4rem;
   margin-top: 0.4rem;
 }
 
-.project-confirm-actions button,
-.project-new-actions button {
+.project-confirm-actions button {
   padding: 0.4rem 0.8rem;
 }
 
-/* The first card: starts a new project, then asks for its name in place. */
+/* The first card opens the project setup dialog. */
 .project-card.project-new,
 .project-card.project-new:hover {
   border: none;
@@ -3693,82 +3745,180 @@ button.project-new-btn:hover .project-new-icon {
   transform: scale(1.08);
 }
 
-/* Setting the new project up: the name and board on the left, a picture of the board on the right
-   (under them on a narrow screen), across the dialog's width. */
-.project-card.project-new.is-creating {
-  grid-column: 1 / -1;
-}
-
-.project-new-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
-  grid-template-areas: "fields preview" "actions actions";
-  gap: 1rem 1.25rem;
-  box-sizing: border-box;
-  padding: 1.1rem 1.15rem 1rem;
-  border: 1.5px solid var(--copper);
-  border-radius: 12px;
-  background-color: rgba(208, 140, 76, 0.07);
-}
-
-@media (max-width: 640px) {
-  .project-new-form {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "fields" "preview" "actions";
-  }
-
-  .project-new-preview canvas.project-new-board {
-    width: min(100%, 12rem);
-    margin: 0 auto;
-  }
-}
-
-.project-new-fields {
-  grid-area: fields;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  min-width: 0;
+/* The project setup dialog keeps its actions in reach while the options scroll. */
+.new-project-dialog {
+  max-width: 40rem;
+  max-height: min(94dvh, 100%);
 }
 
 .project-new-label {
+  display: grid;
+  gap: 0.45rem;
   color: var(--silk-dim);
-  font-size: 0.78rem;
+  font-size: 0.83rem;
   font-weight: 600;
 }
 
-.project-new-fields .project-new-label + .board-setup,
-.project-new-fields input + .project-new-label {
-  margin-top: 0.35rem;
+.new-project-dialog input.project-new-input {
+  font-size: 1rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.project-starts,
+.project-breadboard-sizes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.project-starts button,
+.project-breadboard-sizes button {
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem 0.2rem;
+  color: var(--silk-dim);
+  border: 1px solid var(--line-strong);
+  background: var(--ink-0);
+  font-size: 0.9rem;
+}
+
+.project-starts button:hover,
+.project-breadboard-sizes button:hover {
+  background: var(--ink-2);
+  color: var(--silk);
+}
+
+.project-starts button[aria-pressed="true"],
+.project-breadboard-sizes button[aria-pressed="true"] {
+  border-color: var(--copper);
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+}
+
+.project-starts .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.project-new-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14rem;
+  align-items: center;
+  gap: 1rem;
+}
+
+.project-breadboard-sizes {
+  grid-template-columns: 1fr;
+}
+
+.project-breadboard-sizes button {
+  flex-direction: row;
+  justify-content: space-between;
+  padding: 0.85rem;
+}
+
+.project-breadboard-sizes span {
+  font-size: 0.82rem;
 }
 
 .project-new-preview {
-  grid-area: preview;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.5rem;
   margin: 0;
+  background: var(--ink-0);
+  border-radius: var(--radius-m);
 }
 
 canvas.project-new-board {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
-  border-radius: var(--radius-m);
-  background-color: var(--ink-0);
 }
 
 .project-new-preview figcaption {
-  color: var(--silk-faint);
-  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem 0.7rem;
+  color: var(--silk-dim);
+  font-size: 0.8rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.project-new-form .project-new-actions {
-  grid-area: actions;
-  margin-top: 0;
+.project-new-intro {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  padding: 1.25rem;
+  background: var(--ink-0);
+  border-radius: var(--radius-m);
+}
+
+.project-new-intro .icon {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  color: var(--copper);
+}
+
+.project-new-intro p {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--silk-dim);
+}
+
+@media (max-width: 580px) {
+  .new-project-dialog .modal-body {
+    gap: 0.85rem;
+    padding: 0.9rem;
+  }
+
+  .new-project-dialog .modal-header,
+  .new-project-dialog .modal-footer {
+    padding: 0.75rem 0.9rem;
+  }
+
+  .project-starts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .project-starts button {
+    flex-direction: row;
+    padding: 0.7rem 0.1rem;
+    font-size: 0.84rem;
+  }
+
+  .project-starts .icon {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  .project-new-setup {
+    grid-template-columns: 1fr;
+    gap: 0.7rem;
+  }
+
+  .project-breadboard-sizes,
+  .new-project-dialog .board-setup-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .new-project-dialog .size-preset,
+  .project-breadboard-sizes button {
+    flex-direction: column;
+    padding: 0.55rem 0.18rem;
+    align-items: center;
+    font-size: 0.8rem;
+    gap: 0.2rem;
+  }
+
+  .new-project-dialog .size-preset-name,
+  .project-breadboard-sizes span {
+    font-size: 0.75rem;
+  }
+
+  canvas.project-new-board {
+    max-width: 11rem;
+    margin: auto;
+  }
 }
 
 /* A board to start on (BoardSetupFields): type, strips, and size from the sizes boards are sold in
@@ -4618,9 +4768,10 @@ button.ask-chip:hover {
   }
 
   .app-header {
-    height: 3rem;
+    height: 94px;
+    box-sizing: border-box;
     gap: 0.35rem;
-    padding: 0 max(0.5rem, env(safe-area-inset-right, 0px)) 0 max(0.5rem, env(safe-area-inset-left, 0px));
+    padding: 0 max(0.5rem, env(safe-area-inset-right, 0px)) 46px max(0.5rem, env(safe-area-inset-left, 0px));
   }
 
   .brand-title,
@@ -4651,6 +4802,10 @@ button.ask-chip:hover {
   }
 
   button.project-name-btn {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     min-width: 0;
     margin-left: 0.2rem;
     padding: 0.25rem 0.6rem;
@@ -4864,6 +5019,62 @@ button.ask-chip:hover {
   .empty-board-card {
     width: 100%;
     max-width: none;
+  }
+
+  .empty-board-card {
+    max-height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+
+  .empty-breadboard {
+    position: relative;
+    flex: none;
+    max-height: calc(100% - 60px);
+    box-sizing: border-box;
+    padding: 0.75rem;
+  }
+
+  .empty-breadboard .empty-board-card {
+    padding: 1rem;
+    background: var(--ink-1);
+    border-top-width: 2px;
+  }
+
+  .empty-breadboard h2 {
+    margin-bottom: 0.4rem;
+    font-size: 1.15rem;
+  }
+
+  .empty-breadboard .empty-board-setup,
+  .empty-breadboard .empty-board-choice-text > span {
+    display: none;
+  }
+
+  .empty-breadboard .board-switch button {
+    min-height: 36px;
+    font-size: 0.8rem;
+  }
+
+  .empty-breadboard .empty-board-choice {
+    align-items: center;
+    padding: 0.7rem;
+  }
+
+  .empty-breadboard button.empty-board-choice.is-primary {
+    background: var(--copper);
+    color: var(--ink-0);
+  }
+
+  .empty-breadboard button.is-primary :is(.icon, strong) {
+    color: inherit;
+  }
+
+  .empty-breadboard button.empty-board-close {
+    width: 36px;
+    height: 36px;
+    top: 0.55rem;
+    right: 0.55rem;
   }
 
   /* The panels as sheets. Shown even if hidden from the View menu on a wider screen. */
@@ -5095,5 +5306,36 @@ button.ask-chip:hover {
     .nav-add-disc {
       transition: none;
     }
+  }
+}
+
+@media (max-width: 355px) {
+  .app-header .brand-logo { display: none; }
+  .board-stage .bar-groups { gap: 3px; }
+  .board-stage .bar-groups button.bar-btn { min-width: 36px; padding-inline: 5px; }
+  .app-header .header-actions button { padding-inline: 0.35rem; }
+  .empty-breadboard .board-switch button { padding-inline: 0.25rem; }
+}
+
+/* Keep a live preview and the first action in reach even on short screens. */
+@media (max-width: 768px) and (max-height: 710px) {
+  .empty-breadboard { padding: 0.5rem; }
+  .empty-breadboard .empty-board-card { padding: 0.7rem 0.85rem; }
+  .empty-breadboard .empty-board-lead { display: none; }
+  .empty-breadboard h2 { font-size: 1.05rem; margin-bottom: 0.6rem; }
+  .empty-breadboard .board-switch { margin-bottom: 0.5rem; }
+  .empty-breadboard .empty-board-choice { padding: 0.55rem; }
+  .empty-breadboard .empty-board-choices { gap: 0.35rem; }
+  .empty-breadboard button.empty-board-close { top: 0.18rem; }
+  .empty-breadboard .start-connections { padding-bottom: 0.5rem; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .board-stage .empty-breadboard {
+    align-self: flex-end;
+    max-width: 55%;
+    position: absolute;
+    top: 54px;
+    left: auto;
   }
 }

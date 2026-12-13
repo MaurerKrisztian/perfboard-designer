@@ -9,6 +9,7 @@ import {BoardViewName, showBoardView, shownBoardView} from "../../features/board
 import {togglePartLabels} from "../../features/part-labels";
 import {toggleBuildMode} from "../../features/build-mode";
 import {BuildState} from "../../state/BuildState";
+import {BoardState} from "../../state/BoardState";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
@@ -39,6 +40,8 @@ export function BoardToolbar() {
   const fitMode = useEditor(() => ViewState.fitMode);
   const labels = useEditor(() => ViewState.showPartLabels);
   const building = useEditor(() => BuildState.on);
+  // A breadboard has no solder side, and no build guide.
+  const breadboard = useEditor(() => BoardState.isBreadboard);
   const undoable = useEditor(canUndo);
   const redoable = useEditor(canRedo);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
@@ -68,7 +71,7 @@ export function BoardToolbar() {
             on={fitMode && !board3d} onClick={() => fitBoard()}/>
         </div>
         <div className="bar-group view-picker" role="radiogroup" aria-label="View">
-          {VIEWS.map(({view, id, icon, label, title, badge}) => (
+          {VIEWS.filter(({view}) => !breadboard || view !== "solder").map(({view, id, icon, label, title, badge}) => (
             <BarButton key={view} id={id} icon={icon} title={title} label={label} badge={badge} radio on={shownView === view}
               // The view showing, clicked again: back to the layout.
               onClick={() => showBoardView(shownView === view ? "layout" : view)}/>
@@ -76,7 +79,7 @@ export function BoardToolbar() {
         </div>
         <div className="bar-group view-switches">
           <BarButton id="buildModeBtn" icon="iron" title="Build mode: the board a step at a time as you build it, ticking off each part (G)"
-            label={building ? "Building" : "Build"} on={building} onClick={toggleBuildMode}/>
+            label={building ? "Building" : "Build"} on={building} hidden={breadboard} onClick={toggleBuildMode}/>
           <BarButton id="toggleValuesBtn" icon="tag" title="Show part names and values" label="Labels" on={labels} onClick={togglePartLabels}/>
           <BarButton id="canvasFullscreenTrigger" icon="focus" title="Focus on the board (F)" label={focusMode ? "Exit Focus" : "Focus"}
             on={focusMode} onClick={toggleFocusMode}/>

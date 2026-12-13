@@ -11,7 +11,7 @@ import type {Part} from "../interfaces/placed-part.interface";
 import type {PlacedStandardComponent} from "./standard-components/placed-standard-component";
 import {GridPos, gridToPx, holesAlong, toGridPos} from "../project-file/grid";
 import {applyRotation} from "./part-rotation";
-import {isOffBoardPart, pinsStraddleEdge, straddlesEdge} from "./off-board";
+import {isOffBoardPart, partRefusal, pinsRefusal} from "./off-board";
 
 // R and the selection's Rotate: the selected part turns a quarter turn clockwise, else the part
 // being placed (whose rotation goes with the placement), else the part under the pointer.
@@ -60,9 +60,9 @@ export function rotateSelectedPart() {
 function rotatePart(part: Part): boolean {
   if (part.kind === "standard-component") return rotateTwoLeadPart(part);
   const from = captureRotation(part);
-  const across = straddlesEdge(part);
+  const across = partRefusal(part);
   part.rotate();
-  if (!across && straddlesEdge(part)) {
+  if (!across && partRefusal(part)) {
     applyRotation(part, from);
     return false;
   }
@@ -95,7 +95,7 @@ function rotateTwoLeadPart(part: PlacedStandardComponent): boolean {
   const slideRows = offBoard ? 0 : intoRange(turned.map(([, row]) => row), holesAlong(Canvas.gridHeight));
   const to = turned.map(([col, row]) => findDotAt(gridToPx(col + slideCols), gridToPx(row + slideRows)));
   if (!to.every(dot => dot !== undefined)) return false;
-  if (offBoard && pinsStraddleEdge(to)) return false;
+  if ((offBoard || !pinsRefusal(from, part)) && pinsRefusal(to, part)) return false;
 
   part.setAnchorDots(to);
   HistoryState.record({type: "move", kind: "part", part, from, to: part.getAnchorDots()});

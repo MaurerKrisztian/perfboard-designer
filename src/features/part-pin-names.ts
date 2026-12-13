@@ -2,7 +2,7 @@ import {redrawCanvas} from "./draw-canvas";
 import {HistoryState} from "../state/HistoryState";
 import {SchematicState} from "../state/SchematicState";
 import {withBoardParts} from "../project-file/schematic/schematic-edit";
-import {getSaveJson} from "./project/save-project";
+import {boardSnapshot} from "./project/save-project";
 import {PlacedAdvancedComponent} from "./advanced-components/placed-advanced-component";
 import {catalogDefinitionFor} from "../parts/custom-parts";
 import {advancedPinCount} from "../parts/part-geometry";
@@ -39,7 +39,7 @@ export function setPartPinNames(part: PlacedAdvancedComponent, names: readonly s
   const sheet = SchematicState.current;
   const linked = sheet?.symbols.find(symbol => symbol.id === part.instanceId);
   if (sheet && linked?.part.kind === "advanced-component" && JSON.stringify(linked.part.pinDescription) !== JSON.stringify(to)) {
-    const project = getSaveJson();
+    const project = boardSnapshot();
     const entry = project.placedAdvancedComponents.find(item => item.instanceId === part.instanceId);
     if (entry) {
       if (to) entry.pinDescription = to;

@@ -59,6 +59,10 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
     return `${wire(problem.wire)} ends in cut hole ${showHole(problem.at)}, so that end connects to nothing.`;
   case "strip-joins-pins": {
     const board = project.board;
+    if (board.type === "breadboard") {
+      const groups = problem.groups.map(pins => `pins ${pins.map(pin => pin.pin).join(" & ")} (column ${pins[0].at[0]})`);
+      return `${problem.ref}: ${groups.join(", ")} are in one strip of five, so the breadboard joins them. Turn or move the part so each pin has a column of its own: a chip straddles the channel, its pins in the rows either side of it.`;
+    }
     const strip = ([c, r]: GridPos) => board.type === "stripboard" && board.strips === "vertical" ? `column ${c}` : `row ${r}`;
     const groups = problem.groups.map(pins => `pins ${pins.map(pin => pin.pin).join(" & ")} (${strip(pins[0].at)})`);
     return `${problem.ref}: ${groups.join(", ")} share a strip with no cut between, so they're joined. Unless that's meant, add cuts between them (board.cuts) or turn the part across the strips.`;
@@ -75,6 +79,9 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
     return `${wire(problem.wire)} ${problem.bend ? "bends over" : "passes over"} the end of ${problem.wires.map(wire).join(" and ")} at ${showHole(problem.at)} without joining ${problem.wires.length === 1 ? "it" : "them"}.`;
   case "part-shorted": {
     const leads = joinList(problem.pins.map(pinName));
+    if (problem.byStrip && project.board.type === "breadboard") {
+      return `${problem.ref}: both leads (${leads}) are in one strip of five, so ${problem.ref} is shorted out and does nothing in the circuit. Put its leads in different columns (or either side of the channel).`;
+    }
     return problem.byStrip
       ? `${problem.ref}: both leads (${leads}) are on one strip with no cut between, so ${problem.ref} is shorted out and does nothing in the circuit. Add a cut between them (board.cuts) or turn it across the strips.`
       : `${problem.ref}: both leads (${leads}) are on one net, so ${problem.ref} is shorted out and does nothing in the circuit. A wire likely ends in the wrong hole: check the wires on that net.`;
@@ -102,5 +109,15 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
   }
   case "backwards":
     return problem.warning.message;
+  case "pin-no-hole":
+    return `${problem.ref} pin ${problem.pin} is at ${showHole(problem.at)}, where the breadboard has no hole (its channel, margin or numbers' row), so it connects to nothing. render_board shows where the holes are.`;
+  case "wire-end-no-hole":
+    return `${wire(problem.wire)} ends at ${showHole(problem.at)}, where the breadboard has no hole, so that end connects to nothing.`;
+  case "hole-crowded": {
+    const what = [...problem.refs, ...problem.wires.map(wire)];
+    return `Hole ${showHole(problem.at)} holds ${joinList(what)}, but a breadboard's hole takes one lead or wire end: move the wire${problem.wires.length === 1 ? "" : "s"} to empty holes of the same strip, which joins them.`;
+  }
+  case "rail-marked-other":
+    return `${problem.supply} is on the ${problem.rail}, whose line marks it for ${problem.rail.includes("+") ? "the positive supply" : "ground"}. It works, but swap the supply's wires so the rails match their lines.`;
   }
 }

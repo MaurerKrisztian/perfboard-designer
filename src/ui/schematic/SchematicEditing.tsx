@@ -1,3 +1,4 @@
+import {LayoutState} from "../../state/LayoutState";
 import {useEffect, useLayoutEffect, useRef} from "react";
 import {createPortal} from "react-dom";
 import {SchematicState} from "../../state/SchematicState";
@@ -119,6 +120,8 @@ function ContextMenu({pick}: {pick: ContextPick}) {
   const net = sheet && connectionsOf(sheet).nets.find(n => item?.kind === "wire" ? n.wires.includes(item.index)
     : item?.kind === "label" && n.labels.includes(item.index));
   const key = net && netKey(net);
+  // The build a part's placed on or shown on: the one open.
+  const onBuild = LayoutState.active === "breadboard" ? "breadboard" : "board";
   const action = (label: string, run: () => void) => <button type="button" onClick={() => {close(); run();}}>{label}</button>;
   return (
     <>
@@ -133,8 +136,8 @@ function ContextMenu({pick}: {pick: ContextPick}) {
       {single && item && ["symbol", "label", "text"].includes(item.kind) &&
         action(item.kind === "label" ? "Rename…" : "Edit…", () => void editSchematicItem(item))}
       {id && action("Replace part…", () => open({kind: "replace", id}))}
-      {id && (boardPartOf(id) ? action("Show on board", () => showSymbolOnBoard(id))
-        : action("Place on board", () => placeSymbolOnBoard(id)))}
+      {id && (boardPartOf(id) ? action(`Show on ${onBuild}`, () => showSymbolOnBoard(id))
+        : action(`Place on ${onBuild}`, () => placeSymbolOnBoard(id)))}
       {(!item || item.kind === "wire") && <>
         {action("Start wire here", () => {pickSchematicTool("wire"); wireClick(at, false);})}
         {action("Label here…", async () => {

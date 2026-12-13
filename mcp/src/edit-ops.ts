@@ -162,6 +162,13 @@ export const editOp = z.discriminatedUnion("op", [
     offBoardSpace: z.number().int().min(0).optional()
       .describe("Holes of space kept round the board, on every side, for parts that aren't on it (pots, jacks, switches, LEDs on the case, a battery holder), wired to it with jumper wires: places with columns from -offBoardSpace to cols+offBoardSpace-1 (rows likewise) outside the board. A part there goes all off the board; off it there are no holes or copper, so a wire end joins only the pin it's on. 0 for none (the default)."),
   }),
+  z.object({
+    op: z.literal("set_breadboard"),
+    size: z.enum(["half", "full", "mini"]).optional()
+      .describe('With edit_project layout "breadboard": "half" (400 holes, 30 columns, the default), "full" (830 holes, 63 columns) or "mini" (170 holes, 17 columns, no power rails). Everything keeps the hole of the same name, or the change is refused.'),
+    offBoardSpace: z.number().int().min(0).optional()
+      .describe("Holes of space round the breadboard for parts off it (a battery holder, a pot on its leads), wired to it, as set_board's. 0 for none."),
+  }),
   z.object({op: z.literal("add_cuts"), at: z.array(hole).min(1).describe("Stripboard holes to cut the strip at.")}),
   z.object({op: z.literal("remove_cuts"), at: z.array(hole).min(1)}),
   z.object({
