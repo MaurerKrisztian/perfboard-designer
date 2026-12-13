@@ -20,13 +20,15 @@ import {selectionBox} from "./box-select";
 import {buildModeDrawing, drawBuildExtras, noteDrawnBoard} from "./build-guide";
 import {GRID_PITCH_PX} from "../project-file/grid";
 import {offBoardSpace} from "../project-file/off-board";
+import {WorkspaceState} from "../state/WorkspaceState";
 
 // The board on the page. The board renderer (src/board-render/) draws it from a snapshot of the
 // editor's state as a project file, with what the editor marks on it (editorView); the active
 // tool's placement preview (or a wire being dragged out) and a selection box go on top. Redrawn
 // from scratch on every change, which then tells the UI (notifyEditorChanged). While the 3D board
 // shows instead (src/features/board-3d/), the flat one isn't drawn: the 3D board hears of the
-// change, with the same snapshot, through onRedraw, and catches up with it there.
+// change, with the same snapshot, through onRedraw, and catches up with it there. Nor is it while
+// only the schematic shows (src/features/schematic/), which redraws through onRedraw too.
 
 // One painter per canvas context, so its hole sprites are kept between redraws.
 let painter: CanvasPainter | undefined;
@@ -88,7 +90,8 @@ export function redrawCanvas() {
   if (!Canvas.isAttached) return;
   const project = getSaveJson();
   noteDrawnBoard(project);
-  if (ViewState.board3d) {
+  // The 3D board draws itself, and the flat one isn't drawn while only the schematic shows.
+  if (ViewState.board3d || WorkspaceState.layout === "schematic") {
     for (const listener of redrawListeners) listener(project);
     notifyEditorChanged();
     return;

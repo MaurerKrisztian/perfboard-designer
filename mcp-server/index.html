@@ -6,7 +6,7 @@
     <script src="../consent.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MCP Server: Design Perfboards with AI Agents | Perfboard Designer</title>
-    <meta name="description" content="Connect Claude, ChatGPT, Cursor, VS Code or any MCP client to the free Perfboard Designer MCP server, and let your AI assistant lay out perfboard and stripboard circuits for you." />
+    <meta name="description" content="Connect Claude, ChatGPT, Cursor, VS Code or any MCP client to Perfboard Designer to draw schematics and lay out perfboard or stripboard circuits." />
     <link rel="canonical" href="https://perfboarddesigner.com/mcp-server/" />
     <meta name="theme-color" content="#0b1220" />
     <link rel="icon" type="image/png" href="../favicon.png" />
@@ -61,9 +61,9 @@
       <h1>Design perfboards with your AI assistant</h1>
       <p class="lead">
         Connect Claude, ChatGPT, Cursor or any other <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener">MCP</a>
-        client to Perfboard Designer and describe the circuit you want. The assistant looks up the
-        parts, places them on a perfboard or stripboard, routes the wires, checks every connection,
-        and gives you a link that opens the finished board in the designer.
+        client to Perfboard Designer and describe the circuit you want. Start with a schematic
+        or go straight to a perfboard or stripboard. The assistant can draw the circuit, place
+        parts, route the wires and check the wiring. Open the project in the designer with a link.
       </p>
       <div class="server-url">
         <span class="server-url-label">Server address</span>
@@ -78,7 +78,7 @@
       <h2>What you can ask</h2>
       <p class="section-lead">Once it's connected, just ask in your own words.</p>
       <div class="prompt-grid">
-        <blockquote class="prompt">"Lay out a 555 LED blinker on a small perfboard and send me the link."</blockquote>
+        <blockquote class="prompt">"Draw a 555 LED blinker schematic. Show me the timing and output sections before laying out the board."</blockquote>
         <blockquote class="prompt">"Put this circuit on a 30 × 20 stripboard and cut the strips under the chip."</blockquote>
         <blockquote class="prompt">"Here's my board link. Add a power LED with a resistor and check nothing is left unconnected."</blockquote>
       </div>
@@ -257,13 +257,13 @@ url = "https://mcp.perfboarddesigner.com/mcp"</code></pre></div>
         </article>
         <article class="feature">
           <span class="feature-icon" aria-hidden="true">✏️</span>
-          <h3>Edits your boards</h3>
-          <p>Share a board link with the assistant and it can read the board, change it and give you a new link.</p>
+          <h3>Edits your projects</h3>
+          <p>Share a project link and ask for a change. The assistant can adjust values, rename nets and add parts while keeping the rest of your drawing in place. You get a new link for the edited project.</p>
         </article>
         <article class="feature">
           <span class="feature-icon" aria-hidden="true">🗺️</span>
-          <h3>Shows its work</h3>
-          <p>It can draw the board as text and list where every pin lands, so it sees free space and plans the routing before it places anything.</p>
+          <h3>Draws schematics</h3>
+          <p>Describe the parts and connections. The assistant can group related symbols, label the power rails and show you a preview. When you move to the board, the parts keep their names and values.</p>
         </article>
       </div>
     </section>

@@ -488,6 +488,30 @@ export function alignedRequirements(
 ): CircuitRequirements | undefined {
   const requirements = project.requirements;
   if (!requirements) return undefined;
+  const turned = turnedParts(project, actual);
+  if (!turned.size) return requirements;
+  const turn = (pin: RequiredPin): RequiredPin => {
+    const pair = turned.get(pin.componentId);
+    if (!pair) return pin;
+    return { ...pin, pin: pin.pin === pair[0] ? pair[1] : pin.pin === pair[1] ? pair[0] : pin.pin };
+  };
+  return {
+    ...requirements,
+    nets: requirements.nets.map((net) => ({ ...net, pins: net.pins.map(turn) })),
+    unused: requirements.unused.map(turn),
+  };
+}
+
+// The parts alignedRequirements() takes the other way round from their requirements (and so from
+// a schematic's symbols), by identity, each with its two pins: on the board, pin 1 is where the
+// requirements' pin 2 goes.
+export function turnedParts(
+  project: ProjectFile,
+  actual: Net[]
+): Map<string, [number, number]> {
+  const turned = new Map<string, [number, number]>();
+  const requirements = project.requirements;
+  if (!requirements) return turned;
   const ids = new Map(
     entries(project).map((part) => [part.ref, part.instanceId ?? part.ref])
   );
@@ -510,7 +534,6 @@ export function alignedRequirements(
         requiredPinKey({ componentId: ids.get(part.ref) as string, pin: pin.pin }),
         pin.at
       );
-  const turned = new Map<string, [number, number]>();
   for (const part of parts) {
     if (part.pins.length !== 2 || part.pins.some((pin) => pin.label)) continue;
     const componentId = ids.get(part.ref) as string;
@@ -547,17 +570,7 @@ export function alignedRequirements(
     }
     if (swap) turned.set(componentId, [part.pins[0].pin, part.pins[1].pin]);
   }
-  if (!turned.size) return requirements;
-  const turn = (pin: RequiredPin): RequiredPin => {
-    const pair = turned.get(pin.componentId);
-    if (!pair) return pin;
-    return { ...pin, pin: pin.pin === pair[0] ? pair[1] : pin.pin === pair[1] ? pair[0] : pin.pin };
-  };
-  return {
-    ...requirements,
-    nets: requirements.nets.map((net) => ({ ...net, pins: net.pins.map(turn) })),
-    unused: requirements.unused.map(turn),
-  };
+  return turned;
 }
 
 export function validateRequirements(

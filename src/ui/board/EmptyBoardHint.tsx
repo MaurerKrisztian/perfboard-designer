@@ -17,11 +17,14 @@ import {Icon} from "../components/Icon";
 import {placeRequiredParts, placingRequiredPart, requiredPartsToPlace} from "../../features/parts-to-place";
 import {importExtensions, importNetlistFromFile, importSources} from "../integrations/import-netlist";
 import {setSheet} from "../layout/layout-store";
+import {SchematicState} from "../../state/SchematicState";
+import {showWorkspace} from "../../features/schematic/workspace";
 
-// Over an empty board: the board it's on (to change before anything is placed on it), and four
-// ways to start: from scratch (which puts the card away), from the 555 blinker example, by having
-// an AI agent design it through the MCP server (its page, in a new tab), or from a schematic's
-// netlist (src/ui/integrations/). Once a netlist has brought parts to place, it offers to place
+// Over an empty board: the board it's on (to change before anything is placed on it), and five
+// ways to start: from scratch (which puts the card away), by drawing the schematic first (the
+// schematic's side, src/ui/schematic/), from the 555 blinker example, by having an AI agent design
+// it through the MCP server (its page, in a new tab), or from a schematic's netlist
+// (src/ui/integrations/). Once a netlist has brought parts to place, it offers to place
 // them instead, and steps aside while they're placed. It goes once the board has anything on it (a part, a wire or a note),
 // or when put away, until another project is opened.
 
@@ -44,6 +47,7 @@ export function EmptyBoardHint() {
   const waiting = useEditor(() => requiredPartsToPlace().length);
   // While those parts are being placed (from the Nets panel's To place too), the board is for that.
   const placing = useEditor(() => !!placingRequiredPart());
+  const hasSchematic = useEditor(() => !!SchematicState.current);
   // Which project it was dismissed on, or set up on: they last until another one opens.
   const [dismissedOn, setDismissedOn] = useState<{id?: string}>();
   const [changingOn, setChangingOn] = useState<{id?: string}>();
@@ -86,7 +90,7 @@ export function EmptyBoardHint() {
             <button className="empty-board-choice is-primary" onClick={placeParts}>
               <Icon name="plus" className="icon empty-board-choice-icon"/>
               <span className="empty-board-choice-text">
-                <strong>Place the {waiting} imported part{waiting === 1 ? "" : "s"}</strong>
+                <strong>Place the {waiting} {hasSchematic ? "" : "imported "}part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
                 <span>{phone ? "Tap" : "Click"} where each one goes and the next one follows. Dashed lines show what to wire.</span>
               </span>
             </button>
@@ -102,11 +106,23 @@ export function EmptyBoardHint() {
                 : "Pick a part on the left, click a hole to place it, and drag between pads to wire."}</span>
             </span>
           </button>
+          {!hasSchematic && (
+            <button className="empty-board-choice" onClick={() => {
+              reportUsage({name: "empty_board_choice", start_choice: "schematic"});
+              showWorkspace("schematic");
+            }}>
+              <Icon name="schematic" className="icon empty-board-choice-icon"/>
+              <span className="empty-board-choice-text">
+                <strong>Draw the schematic first</strong>
+                <span>Plan what connects to what; the board then lists the parts to place and checks your wiring.</span>
+              </span>
+            </button>
+          )}
           <button className="empty-board-choice" onClick={openExample}>
             <Icon name="chip" className="icon empty-board-choice-icon"/>
             <span className="empty-board-choice-text">
               <strong>Open an example</strong>
-              <span>A 555 LED blinker, finished and wired, to look around in.</span>
+              <span>Explore a 555 LED blinker with its schematic and wired board.</span>
             </span>
           </button>
           <a className="empty-board-choice" href="../mcp-server/" target="_blank" rel="noopener"

@@ -24,6 +24,11 @@ import {useEditor} from "../hooks/use-editor";
 import {toggleBuildMode} from "../../features/build-mode";
 import {BuildState} from "../../state/BuildState";
 import {importNetlistFromFile, importSources} from "../integrations/import-netlist";
+import {WorkspaceSwitch} from "./WorkspaceSwitch";
+import {SchematicState} from "../../state/SchematicState";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {downloadSchematicPng, downloadSchematicSvg} from "../../features/schematic/schematic-export";
+import {showWorkspace} from "../../features/schematic/workspace";
 
 // Picks a project file and opens it as a new project, named after the file.
 export async function importProjectFromFile() {
@@ -66,6 +71,7 @@ export function AppHeader() {
               <MenuDivider/>
               <MenuItem onClick={() => void downloadAsImage()}>Download Image</MenuItem>
               <MenuItem onClick={() => void downloadAsSvg()}>Download SVG</MenuItem>
+              <SchematicDownloads/>
               <MenuItem onClick={() => openDialog({kind: "export-pdf"})}>Export PDF...</MenuItem>
               <MenuDivider/>
               <MenuItem onClick={() => openDialog({kind: "part-list"})}>Component List...</MenuItem>
@@ -95,6 +101,7 @@ export function AppHeader() {
       </MenuBar>
 
       <div className="header-actions">
+        <WorkspaceSwitch/>
         <DescriptionButton/>
         <button className="btn btn-quiet" title="Copy a link that opens a copy of this board" onClick={() => openDialog({kind: "share"})}>
           <Icon name="link"/><span className="btn-label">Share</span>
@@ -132,6 +139,30 @@ function DescriptionButton() {
   );
 }
 
+// The schematic as a picture, when the project has one.
+function SchematicDownloads() {
+  const has = useEditor(() => !!SchematicState.current);
+  if (!has) return null;
+  return (
+    <>
+      <MenuItem onClick={downloadSchematicPng}>Download Schematic Image</MenuItem>
+      <MenuItem onClick={downloadSchematicSvg}>Download Schematic SVG</MenuItem>
+    </>
+  );
+}
+
+// The project's sides: the schematic, the board, or both.
+function WorkspaceMenuItems() {
+  const layout = useEditor(() => WorkspaceState.layout);
+  return (
+    <>
+      <MenuCheckbox id="showSchematicMenuBtn" checked={layout === "schematic"} onClick={() => showWorkspace("schematic")}>Schematic</MenuCheckbox>
+      <MenuCheckbox id="showBoardMenuBtn" checked={layout === "board"} onClick={() => showWorkspace("board")}>Board</MenuCheckbox>
+      <MenuCheckbox id="showSplitMenuBtn" checked={layout === "split"} onClick={() => showWorkspace("split")}>Schematic and Board Side by Side</MenuCheckbox>
+    </>
+  );
+}
+
 function Board3dMenuItem() {
   const board3d = useEditor(() => ViewState.board3d);
   return <MenuCheckbox id="toggleBoard3dBtn" checked={board3d} onClick={toggleBoard3d}>3D Board</MenuCheckbox>;
@@ -146,6 +177,8 @@ function ViewMenu({control}: {control: MenuControl}) {
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
   return (
     <Menu label="View" control={control} className="menu view-menu">
+      <WorkspaceMenuItems/>
+      <MenuDivider/>
       <MenuItem id="toggleFullscreenBtn" onClick={toggleFocusMode}>{focusMode ? "Exit Fullscreen" : "Fullscreen"}</MenuItem>
       <Board3dMenuItem/>
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>

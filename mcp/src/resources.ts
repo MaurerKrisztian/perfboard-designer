@@ -9,13 +9,13 @@ import {json} from "./reply";
 export function registerResources(server: McpServer) {
   server.registerResource("guide", "perfboard://docs/guide", {
     title: "Guide",
-    description: "How to design a board with these tools, step by step, and the rules: what can share a hole, how wires and strips connect.",
+    description: "Create and edit a schematic, lay out the board and learn what can share a hole and how wires and strips connect.",
     mimeType: "text/markdown",
   }, async uri => ({contents: [{uri: uri.href, mimeType: "text/markdown", text: GUIDE}]}));
 
   server.registerResource("project-file-format", "perfboard://docs/project-file", {
     title: "Project file format",
-    description: "The project file format (version 8), including component identities and optional circuit requirements, as TypeScript types.",
+    description: "Project files through version 15, including component identities, circuit requirements and schematics, as TypeScript types.",
     mimeType: "text/plain",
   }, async uri => ({contents: [{uri: uri.href, mimeType: "text/plain", text: PROJECT_FILE_SOURCE}]}));
 

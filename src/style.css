@@ -2247,6 +2247,26 @@ button.catalog-row.catalog-flash {
   min-width: 0;
 }
 
+button.catalog-star {
+  flex: none;
+  padding: 0.25rem 0.42rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  background: transparent;
+  border: none;
+  color: var(--silk-dim);
+}
+
+button.catalog-star[aria-pressed="true"], button.catalog-star:hover {
+  color: var(--copper-hi);
+}
+
+@media (hover: hover) {
+  .catalog-item:not(:hover, :focus-within) button.catalog-star[aria-pressed="false"] {
+    opacity: 0;
+  }
+}
+
 button.catalog-edit-btn {
   padding: 0.2rem 0.45rem;
   font-size: 0.75rem;
@@ -4371,6 +4391,8 @@ button.has-badge {
   display: flex;
   align-items: center;
   gap: 2px;
+  /* As wide as its buttons need, not the half of a narrow pane left of its middle (side by side). */
+  width: max-content;
   max-width: calc(100% - 24px);
   padding: 4px;
   background: rgba(16, 27, 23, 0.94);

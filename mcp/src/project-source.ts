@@ -9,14 +9,14 @@ import {errorMessage} from "./text";
 // (`project`), plus the inputs that go with it.
 
 export const projectInput = z.union([z.record(z.string(), z.unknown()), z.string()]).optional()
-  .describe("The whole project file (through version 8), or its JSON text (see perfboard://docs/project-file). Give this or projectId. Preserve instanceId and optional requirements fields.");
+  .describe("The whole project file (any version), or its JSON text (see perfboard://docs/project-file). Give this or projectId. Preserve instanceId and optional requirements fields.");
 
 export const projectIdInput = z.string().optional()
-  .describe("The id of a project kept here (from new_project, validate_project, edit_project or read_share_link), instead of sending the whole project.");
+  .describe("The id of a project kept here (from create_circuit, new_project, validate_project, edit_project or read_share_link), instead of sending the whole project.");
 
 export const holeInput = z.array(z.number().int()).length(2).describe("A hole, [column, row].");
 
-export const expectNetsInput = z.array(z.array(z.string())).optional().describe('The nets the board should make: each a list of pins written REF.pin, e.g. [["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]. A pin can also be named by its label ("U1.VCC", "D1.K") or as get_nets writes it ("U1.8 VCC"). List every net of two or more pins: a pin in none of them should connect to nothing. With a projectId it\'s remembered for that project, so later checks use it too, and saved in it as its required connections, which the editor shows the user (replacing any saved before); [] forgets it and takes them out.');
+export const expectNetsInput = z.array(z.array(z.string())).optional().describe('The nets the board should make: each a list of pins written REF.pin, e.g. [["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]. A pin can also be named by its label ("U1.VCC", "D1.K") or as get_nets writes it ("U1.8 VCC"). List every net of two or more pins: a pin in none of them should connect to nothing. With a projectId it\'s remembered for that project, so later checks use it too, and saved in it as its required connections, which the editor shows the user (replacing any saved before; not in a project with a schematic, whose connections are its required ones); [] forgets it and takes them out.');
 
 // The project a tool was given, not yet read: the raw file, and the copy kept here if it's one.
 export type ProjectSource = {raw: unknown; held?: HeldProject} | {error: string};
@@ -87,6 +87,9 @@ export function expectNetsFor(given: string[][] | undefined, held?: HeldProject)
 // each off once it's wired and can autoroute them; taken out when they're forgotten. Unchanged when
 // that changes nothing, or while they name a pin the board hasn't got (the check says so).
 export function withExpectedNets(project: ProjectFile, expectNets: string[][] | undefined, forgets = false): ProjectFile {
+  // A project with a schematic keeps its connections as its required ones (set_schematic changes
+  // them): expectNets only check the board.
+  if (project.schematic) return project;
   let requirements = project.requirements;
   if (expectNets) {
     const made = expectedRequirements(project, expectNets);

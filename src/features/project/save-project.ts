@@ -12,6 +12,7 @@ import {ProjectState} from "../../state/ProjectState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {RequirementsState} from "../../state/RequirementsState";
+import {SchematicState} from "../../state/SchematicState";
 import type {ILine} from "../../interfaces/line.interface";
 import {reportUsage} from "../analytics";
 
@@ -85,12 +86,14 @@ export function getSaveJson(): ProjectFile {
   const requirements = RequirementsState.current;
   const description = DescriptionState.current;
   const build = BuildState.plan;
+  const schematic = SchematicState.current;
   const board = savedBoard();
   return {
     version: fileVersionFor({board, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, requirements}),
     ...(requirements ? {requirements} : {}),
     ...(description ? {description} : {}),
     ...(build ? {build} : {}),
+    ...(schematic ? {schematic} : {}),
     board,
     pads: savedPads(),
     wires,

@@ -1,4 +1,4 @@
-import {ProjectFile, renderBoardSvg} from "./editor";
+import {ProjectFile, renderBoardSvg, renderSchematicSvg, schematicBounds, SCHEMATIC_GRID_PX} from "./editor";
 
 // Pictures of a board as SVG, drawn by the editor's own board renderer (src/board-render/) with
 // the part icons build.mjs baked in, so they look like the editor. The hosted server serves them
@@ -10,6 +10,22 @@ export const PUBLIC_IMAGE_URL = "https://mcp.perfboarddesigner.com/render.svg";
 // `boardOnly`: without what parts reach past the board's edges, for a picture of part of the board.
 export function boardSvg(project: ProjectFile, boardOnly = false): string {
   return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true}, boardOnly});
+}
+
+// Grid steps of paper round a schematic's picture.
+const SCHEMATIC_MARGIN = 2;
+
+// The project's schematic as SVG, as on paper (the editor's light theme, its download), with its
+// size; undefined without a schematic.
+export function schematicSvg(project: ProjectFile): {svg: string; width: number; height: number} | undefined {
+  const schematic = project.schematic;
+  if (!schematic) return undefined;
+  const bounds = schematicBounds(schematic) ?? {x: 0, y: 0, w: 20, h: 12};
+  return {
+    svg: renderSchematicSvg(schematic, {view: {theme: "light", pinNumbers: true}, margin: SCHEMATIC_MARGIN}),
+    width: (bounds.w + 2 * SCHEMATIC_MARGIN) * SCHEMATIC_GRID_PX,
+    height: (bounds.h + 2 * SCHEMATIC_MARGIN) * SCHEMATIC_GRID_PX,
+  };
 }
 
 // The picture of the board a share fragment (without its #) carries, at `base`.

@@ -8,7 +8,12 @@ import {findPart, icEntry, noSuchPart} from "./parts";
 import {findPin, pinsByRef} from "./expected-nets";
 import {EditOp, Op} from "./edit-ops";
 import {offBoard, outsideSpace, plural, sameHole, showHole, toGridPos} from "./text";
-import {ensureComponentIds, includeRequiredComponents, type SavedBuildItem} from "./editor";
+import {
+  ensureComponentIds, includeRequiredComponents, placedPartPlan, type RequiredPart, requiredPartName, type SavedBuildItem, schematicInStep,
+  withSchematic,
+} from "./editor";
+import {OpError} from "./edit-error";
+import {editSchematic, syncPlacedSymbols, updatePlannedSymbol} from "./edit-schematic";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
 // cut a strip) so an agent never rewrites the whole file to change one thing. They only edit the
@@ -21,8 +26,6 @@ export interface EditResult {
   // Parts added or moved, for reporting where their pins landed.
   placed: string[];
 }
-
-class OpError extends Error {}
 
 export const isEditError = (err: unknown): err is Error => err instanceof OpError;
 
@@ -43,7 +46,15 @@ export function applyEdits(project: ProjectFile, ops: EditOp[]): EditResult {
   // The version that holds what the ops made: a bend needs version 4, or reading the file back
   // would straighten the wire.
   ensureComponentIds(draft);
-  if (draft.requirements) draft.requirements = includeRequiredComponents(draft.requirements, draft);
+  if (draft.schematic) {
+    // The schematic's symbols follow their parts' refs and values, and its connections stay the
+    // requirements, as in the editor (which leaves the board's other parts out of them).
+    const synced = schematicInStep(draft);
+    draft.schematic = synced.schematic;
+    if (synced.requirements) draft.requirements = synced.requirements;
+  } else if (draft.requirements) {
+    draft.requirements = includeRequiredComponents(draft.requirements, draft);
+  }
   draft.version = fileVersionFor(draft);
   // Parts removed after being placed have nothing to report.
   const refs = new Set(allParts(draft).map(part => part.ref));
@@ -54,7 +65,15 @@ export function applyEdits(project: ProjectFile, ops: EditOp[]): EditResult {
 function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string {
   switch (op.op) {
     case "add_part": return addPart(project, op, placed);
-    case "update_part": return updatePart(project, op, placed);
+    case "update_part": {
+      if (project.schematic && plannedPart(project, op.ref)) {
+        const newRef = op.newRef === undefined ? undefined : claimRef(project, op.newRef, "", op.ref.trim());
+        return updatePlannedSymbol(project, op, newRef);
+      }
+      const said = updatePart(project, op, placed);
+      syncPlacedSymbols(project, op.newRef ?? op.ref);
+      return said;
+    }
     case "remove_parts": return removeParts(project, op);
     case "add_wire": return addWire(project, op);
     case "update_wire": return updateWire(project, op);
@@ -64,6 +83,19 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
     case "remove_cuts": return removeCuts(project, op);
     case "set_pad": return setPad(project, op);
     case "set_description": return setDescription(project, op);
+    case "set_schematic":
+    case "add_symbol":
+    case "update_symbol":
+    case "remove_symbols":
+    case "connect":
+    case "disconnect":
+    case "rename_net":
+    case "set_unused":
+    case "set_schematic_text":
+    case "auto_layout":
+      ensureComponentIds(project);
+      return editSchematic(project, op);
+    case "remove_schematic": return removeSchematic(project);
     case "set_build_order": return setBuildOrder(project, op);
   }
 }
@@ -81,7 +113,96 @@ export function pinsOf(project: ProjectFile, refs: string[]): Record<string, Rec
 
 // --- Parts ---
 
+// A planned part while it's being placed: its ref, which claimRef otherwise keeps for it.
+let placingPlannedRef: string | undefined;
+
+interface PlannedPart {
+  id: string;
+  ref: string;
+  part: RequiredPart;
+  // Where it's planned: in the schematic, or (without one) in the required connections, as an
+  // imported netlist plans its parts.
+  in: "schematic" | "requirements";
+}
+
+// The parts the project plans but the board hasn't yet: the schematic's, else the required
+// connections' with what to place.
+function plannedParts(project: ProjectFile): PlannedPart[] {
+  const onBoard = new Set(allParts(project).map(part => part.entry.instanceId));
+  if (project.schematic) {
+    return project.schematic.symbols.filter(symbol => !onBoard.has(symbol.id))
+      .map(symbol => ({id: symbol.id, ref: symbol.ref, part: symbol.part, in: "schematic"}));
+  }
+  return (project.requirements?.components ?? []).flatMap(component => component.part && !onBoard.has(component.id)
+    ? [{id: component.id, ref: component.ref, part: component.part, in: "requirements" as const}]
+    : []);
+}
+
+const plannedPart = (project: ProjectFile, ref: string) =>
+  plannedParts(project).find(part => part.ref.toUpperCase() === ref.trim().toUpperCase());
+
+// Places a part: given by `part`, `custom` or `chip`, or, for a ref the project plans but the board
+// hasn't yet, as it's planned (then it's that part: they share its identity).
 function addPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
+  const planned = op.ref !== undefined ? plannedPart(project, op.ref) : undefined;
+  if (!planned) return addGivenPart(project, op, placed);
+  const plan = planned.part;
+  const asPlanned = op.part === undefined && op.custom === undefined && op.chip === undefined;
+  placingPlannedRef = planned.ref;
+  let said: string;
+  try {
+    said = asPlanned ? placePlanned(project, {...op, ref: planned.ref}, plan, placed) : addGivenPart(project, {...op, ref: planned.ref}, placed);
+  } finally {
+    placingPlannedRef = undefined;
+  }
+  const added = findRef(project, planned.ref);
+  const where = planned.in === "schematic" ? "the schematic" : "the required connections";
+  if (!asPlanned && !samePlan(placedPartPlan(added), plan)) {
+    throw new OpError(`${planned.ref} is ${requiredPartName(plan)} in ${where}: leave out \`part\` to place it as planned, or give this part another ref.`);
+  }
+  added.entry.instanceId = planned.id;
+  syncPlacedSymbols(project, planned.ref);
+  return `${said} It's ${planned.ref} of ${where}.`;
+}
+
+// Whether two plans are the same part (a catalog part, chip or custom part), whatever its value.
+function samePlan(a: RequiredPart, b: RequiredPart): boolean {
+  if (a.kind === "ic" || b.kind === "ic") return a.kind === "ic" && b.kind === "ic" && a.name === b.name;
+  if (a.kind !== b.kind || a.definitionId !== b.definitionId) return false;
+  return a.kind !== "advanced-component" || b.kind !== "advanced-component" || a.custom?.name === b.custom?.name;
+}
+
+// A planned part placed as it's planned: its part, value, colour, size and pin names.
+function placePlanned(project: ProjectFile, op: Op<"add_part">, plan: RequiredPart, placed: Set<string>): string {
+  if (plan.kind === "standard-component") {
+    return addGivenPart(project, {...op, part: plan.definitionId, value: op.value ?? plan.value, color: op.color ?? plan.color}, placed);
+  }
+  if (plan.kind === "ic") {
+    const chip = findCustomChip(project, plan.name);
+    if (chip || !findPart(plan.name)) {
+      const entry: SavedCustomIc = chip ?? {
+        name: plan.name, widthPin: plan.widthPin, heightPin: plan.heightPin, pinDescription: {...plan.pinDescription},
+        ...(plan.category ? {category: plan.category} : {}),
+      };
+      if (!chip) project.customIcs.push(entry);
+      return placeChip(project, op, entry, false, placed);
+    }
+    return addGivenPart(project, {...op, part: plan.name}, placed);
+  }
+  const said = plan.custom
+    ? placeCustomPart(project, {...op, value: op.value ?? plan.value}, structuredClone(plan.custom), false, placed)
+    : addGivenPart(project, {
+      ...op, part: plan.definitionId, rotation: op.rotation ?? plan.rotation, value: op.value ?? plan.value,
+      ...(plan.rows ? {rows: op.rows ?? plan.rows, cols: op.cols ?? plan.cols} : {}),
+    }, placed);
+  if (plan.pinDescription) {
+    const entry = findRef(project, op.ref as string).entry as SavedAdvancedComponent;
+    entry.pinDescription = {...plan.pinDescription};
+  }
+  return said;
+}
+
+function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
   const given = [op.part, op.custom, op.chip].filter(field => field !== undefined).length;
   if (given !== 1) {
     throw new OpError("Give one of `part` (a catalog id, or the name of a custom part or chip the project has), `custom` (a new part of your own) or `chip` (a new chip or dev board of your own).");
@@ -400,7 +521,13 @@ function findRef(project: ProjectFile, ref: string) {
 // The ref a part gets: `wanted`, if it's valid and free, else the next free one for `prefix`.
 // `except` is the part's own ref when renaming it.
 function claimRef(project: ProjectFile, wanted: string | undefined, prefix: string, except?: string): string {
-  const refs = new BoardRefs(allParts(project).map(p => p.ref).filter(ref => ref !== except));
+  // The refs of the planned parts not on the board yet are theirs (but for the one being placed).
+  const planned = plannedParts(project).filter(part => part.ref !== placingPlannedRef && part.ref.toUpperCase() !== except?.toUpperCase());
+  const taken = wanted !== undefined ? planned.find(part => part.ref.toUpperCase() === wanted.trim().toUpperCase()) : undefined;
+  if (taken) {
+    throw new OpError(`Ref ${taken.ref} is a part of ${taken.in === "schematic" ? "the schematic" : "the required connections"} not on the board yet: add_part with that ref places it as planned.`);
+  }
+  const refs = new BoardRefs([...allParts(project).map(p => p.ref).filter(ref => ref !== except), ...planned.map(part => part.ref)]);
   if (wanted === undefined) return refs.claimNext(prefix);
   const ref = wanted.trim();
   if (!refs.claim(ref)) {
@@ -689,6 +816,16 @@ function setDescription(project: ProjectFile, op: Op<"set_description">): string
   }
   project.description = description;
   return `Set the description (${plural(description.length, "character")}).`;
+}
+
+// --- The schematic ---
+
+function removeSchematic(project: ProjectFile): string {
+  if (!project.schematic) throw new OpError("The project has no schematic.");
+  const next = withSchematic(project, undefined);
+  delete project.schematic;
+  project.requirements = next.requirements;
+  return "Removed the schematic. What it connected stays as the project's required connections.";
 }
 
 // --- The build order ---

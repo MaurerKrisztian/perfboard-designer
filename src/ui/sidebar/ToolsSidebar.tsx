@@ -8,20 +8,24 @@ import {BoardSection} from "./BoardSection";
 import {WireSection} from "./wire/WireSection";
 import {ComponentsSection} from "../catalog/ComponentsSection";
 import {BuildModeSheetButton} from "../build/BuildModeSheetButton";
+import {useEditor} from "../hooks/use-editor";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {SchematicToolModes} from "../schematic/SchematicToolRail";
 
-// The left panel: the parts to add, then how new wires look, then the board itself. On a phone
-// it's a sheet over the board, opened by Add (the parts alone) or More (the tool modes, build mode,
-// wires and board, as the bottom toolbar has no room for them); the stylesheet shows the right part
-// by its data-view.
+// The schematic uses the whole panel for parts. The board also has wire and board settings.
+// On a phone Add and More open the parts and tools separately, selected by data-view.
 
 const SHEET_TITLES = {add: "Add a part", more: "Tools and board"};
+const SCHEMATIC_SHEET_TITLES = {add: "Add a part", more: "Schematic tools"};
 
 export function ToolsSidebar() {
   const shown = useStore(layoutStore, layout => layout.sidebars.tools);
   const sheet = useStore(layoutStore, layout => layout.sheet);
   const view = useStore(layoutStore, layout => layout.controlsView);
   const phone = usePhoneLayout();
+  const schematic = useEditor(() => WorkspaceState.focus === "schematic");
   const sheetOpen = sheet === "add" || sheet === "more";
+  const titles = schematic ? SCHEMATIC_SHEET_TITLES : SHEET_TITLES;
   const aside = useRef<HTMLElement>(null);
 
   // Each sheet opens at its top.
@@ -33,14 +37,13 @@ export function ToolsSidebar() {
     <aside id="controls" ref={aside} data-view={view}
       className={cx("tool-panel", !shown && "sidebar-collapsed", sheetOpen && "sheet-open")}>
       <div className="sheet-header">
-        <span id="controlsSheetTitle">{view ? SHEET_TITLES[view] : "Tools and board"}</span>
+        <span id="controlsSheetTitle">{titles[view ?? "more"]}</span>
         <button className="sheet-close" aria-label="Close" onClick={() => setSheet(undefined)}>✕</button>
       </div>
-      {phone && <ToolModes/>}
-      {phone && <BuildModeSheetButton/>}
+      {phone && (schematic ? <SchematicToolModes/> : <ToolModes/>)}
+      {phone && !schematic && <BuildModeSheetButton/>}
       <ComponentsSection/>
-      <WireSection/>
-      <BoardSection/>
+      {!schematic && <><WireSection/><BoardSection/></>}
     </aside>
   );
 }

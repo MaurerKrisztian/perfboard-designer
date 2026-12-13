@@ -46,6 +46,13 @@ function QuestionCard({question}: {question: Question}) {
           <input ref={input} type="text" className="ask-input" autoComplete="off" spellCheck={false} aria-label={title}
             value={text} placeholder={placeholder} onChange={e => setText(e.target.value)}/>
         )}
+        {question.option && (
+          <label className="schematic-option">
+            <input type="checkbox" defaultChecked={question.option.checked}
+              onChange={event => question.option?.onChange(event.currentTarget.checked)}/>
+            {question.option.label}
+          </label>
+        )}
         {suggestions && suggestions.length > 0 && (
           <div className="ask-chips">
             {suggestions.map(suggestion => (

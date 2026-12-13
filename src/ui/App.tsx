@@ -20,10 +20,16 @@ import {usePhoneLayout} from "./hooks/use-media-query";
 import {useShortcut} from "./hooks/use-shortcut";
 import {cx} from "./lib/class-names";
 import {fitToScreen} from "../features/zoom";
+import {WorkspaceState} from "../state/WorkspaceState";
+import {SchematicState} from "../state/SchematicState";
+import {SchematicWorkspace} from "./schematic/SchematicWorkspace";
 
-// The editor's page: the header, the tool rail, the left panel (parts, wire, board), the board, the
-// nets panel, and on a phone the bottom toolbar; the board's menus and the dialogs float over them. The editor core starts once
-// the board's canvas is on the page (BoardCanvas attaches it first: children's effects run first).
+// The editor's page: the header, the tool rail, the left panel (parts, wire, board), the board or
+// the schematic or both side by side (the header's switch), the nets panel, and on a phone the
+// bottom toolbar; the board's menus and the dialogs float over them. The rail and the panels are
+// the side's in front. The editor core starts once the board's canvas is on the page (BoardCanvas
+// attaches it first: children's effects run first). The board's pane is never taken off the page,
+// as the core keeps its canvas: it's hidden while the schematic shows alone.
 export function App() {
   useEffect(startEditor, []);
   useEffect(showTourOnFirstVisit, []);
@@ -31,15 +37,19 @@ export function App() {
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
   useFocusMode(focusMode);
   usePhoneSheets();
+  const layout = useShownLayout();
+  const focus = useEditor(() => WorkspaceState.focus);
 
   return (
     <>
       <IconSprite/>
       <AppHeader/>
-      <main className={cx("app-layout", focusMode && "fullscreen-mode")} id="mainAppLayout">
+      <main className={cx("app-layout", focusMode && "fullscreen-mode", layout === "split" && "is-split")} id="mainAppLayout"
+        data-workspace={layout}>
         <ToolRail/>
         <ToolsSidebar/>
-        <BoardWorkspace/>
+        {layout !== "board" && <SchematicWorkspace focused={layout === "split" && focus === "schematic"}/>}
+        <BoardWorkspace hidden={layout === "schematic"} focused={layout === "split" && focus === "board"}/>
         <NetsSidebar/>
       </main>
       <MobileNav/>
@@ -71,10 +81,22 @@ function useFocusMode(on: boolean) {
 }
 
 // On a phone, picking a tool or a part closes the sheet it was picked in, so the next tap lands on
-// the board; so does a part armed from elsewhere (saving a new custom module arms it). Turning the
-// phone layout on or off closes it too. (Only a phone opens sheets.)
+// the board (or the schematic); so does a part armed from elsewhere (saving a new custom module arms
+// it), and switching sides. Turning the phone layout on or off closes it too. (Only a phone opens
+// sheets.)
 function usePhoneSheets() {
   const phone = usePhoneLayout();
   const tool = useEditor(() => ToolState.active);
-  useEffect(() => setSheet(undefined), [phone, tool]);
+  const schematicTool = useEditor(() => SchematicState.tool.kind === "select" ? "select" : SchematicState.tool);
+  const layout = useEditor(() => WorkspaceState.layout);
+  useEffect(() => setSheet(undefined), [phone, tool, schematicTool, layout]);
+}
+
+// What's shown: the schematic, the board, or both side by side, which a phone hasn't room for: it
+// shows the one in front.
+function useShownLayout() {
+  const layout = useEditor(() => WorkspaceState.layout);
+  const focus = useEditor(() => WorkspaceState.focus);
+  const phone = usePhoneLayout();
+  return phone && layout === "split" ? focus : layout;
 }

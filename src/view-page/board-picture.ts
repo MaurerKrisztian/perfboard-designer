@@ -1,21 +1,26 @@
-import {BoardView, renderBoardSvg, SvgIcons} from "../board-render";
+import {BoardView, renderBoardSvg, renderSchematicSvg, SchematicHighlight, SchematicView, SvgIcons} from "../board-render";
 import {GridPos} from "../project-file/grid";
 import {Net} from "../project-file/nets";
 import {partPins} from "../project-file/pin-positions";
 import {ProjectFile, SavedWire} from "../project-file/project-file";
+import {turnedParts} from "../project-file/requirements";
+import {itemKey} from "../project-file/schematic/schematic-edit";
+import {SavedSchematic} from "../project-file/schematic/schematic-file";
+import {schematicConnections, schematicPinKey} from "../project-file/schematic/schematic-nets";
 
 // The board's picture on the shared board's page, as it looks, in the circuit view or from the solder
-// side, and lighting up on it whatever the page names: a part, one of its pins or a net (the part-ref
+// side, or its schematic when it has one, and lighting up on it whatever the page names: a part, one
+// of its pins or a net (the part-ref
 // and net-ref elements). The picture is an <img>, in which an SVG can't run anything, whatever a link
 // put in it. So a part lights up by drawing the board again with that part marked, as the editor
 // marks a selected part and a picked net, and changing the picture. One BoardPicture can feed several
 // <img>s (the page's and the close up's), which all show the same view with the same thing lit. While
 // the page shows the build guide (build-guide.ts), it draws the board as it stands at the step showing.
 
-// How the picture shows the board (view-switch.ts).
-export type PictureView = "top" | "circuit" | "bottom";
+// How the picture shows the board (view-switch.ts): the schematic only for a board that has one.
+export type PictureView = "top" | "circuit" | "bottom" | "schematic";
 
-const VIEWS: Record<PictureView, BoardView> = {
+const VIEWS: Record<Exclude<PictureView, "schematic">, BoardView> = {
   top: {partLabels: true, holeLabels: true},
   // Every net in a colour of its own and the parts as schematic symbols, to check what's connected.
   circuit: {style: "circuit", partLabels: true, holeLabels: true},
@@ -32,6 +37,9 @@ export interface Lit {
   // Holes ringed and wires glowing, from either side.
   holes: GridPos[];
   wires: SavedWire[];
+  // The pins it is, as the schematic numbers them: a net's, or the one pin of a part named (none:
+  // the whole part).
+  pins?: {ref: string; pin: number}[];
 }
 
 // A build guide's step, drawn instead of the whole board: the board as it stands then, and what the
@@ -64,6 +72,11 @@ export class BoardPicture {
 
   constructor(private readonly project: ProjectFile, private readonly icons: SvgIcons) {
     this.shownKey = this.keyFor(this.view, undefined);
+  }
+
+  // The views this board can be shown in.
+  get views(): PictureView[] {
+    return this.project.schematic ? ["top", "circuit", "bottom", "schematic"] : ["top", "circuit", "bottom"];
   }
 
   // An <img> showing this picture, as it changes, until it's released.
@@ -136,11 +149,9 @@ export class BoardPicture {
       this.drawings.set(key, known);
       return known;
     }
-    const base: BoardView = this.build ? {...VIEWS[pictureView], build: this.build.build} : VIEWS[pictureView];
-    const view: BoardView = lit
-      ? {...base, ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
-      : base;
-    const svg = renderBoardSvg(this.build?.project ?? this.project, {icons: this.icons, view});
+    const svg = pictureView === "schematic"
+      ? renderSchematicSvg(this.project.schematic as SavedSchematic, {view: schematicView(this.project.schematic as SavedSchematic, lit)})
+      : renderBoardSvg(this.build?.project ?? this.project, {icons: this.icons, view: boardView(pictureView, this.build, lit)});
     const url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
     const image = new Image();
     image.src = url;
@@ -161,19 +172,69 @@ export class BoardPicture {
   }
 }
 
+function boardView(pictureView: Exclude<PictureView, "schematic">, build: BuildPicture | undefined, lit: Lit | undefined): BoardView {
+  const base: BoardView = build ? {...VIEWS[pictureView], build: build.build} : VIEWS[pictureView];
+  return lit
+    ? {...base, ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
+    : base;
+}
+
+// What's lit, on the schematic: a part's symbol selected, a pin ringed, or a net's wires, labels and
+// pins (each schematic net the board's net has pins on, so a board joining two lights both).
+function schematicView(schematic: SavedSchematic, lit: Lit | undefined): SchematicView {
+  if (!lit) return {};
+  const ids = new Map(schematic.symbols.map(symbol => [symbol.ref, symbol.id]));
+  const part = lit.ref ? ids.get(lit.ref) : undefined;
+  const selected = part ? {selected: new Set([itemKey({kind: "symbol", id: part})])} : {};
+  if (!lit.pins) return selected;
+  const connections = schematicConnections(schematic);
+  const marks: Required<SchematicHighlight> = {wires: [], labels: [], points: [], pins: [], symbols: []};
+  const shown = new Set<number>();
+  for (const {ref, pin} of lit.pins) {
+    const id = ids.get(ref);
+    if (!id) continue;
+    const key = schematicPinKey(id, pin);
+    marks.pins.push(key);
+    // A part's pin is only itself.
+    const index = lit.ref ? undefined : connections.netOfPin.get(key);
+    if (index === undefined || shown.has(index)) continue;
+    shown.add(index);
+    const net = connections.nets[index];
+    marks.wires.push(...net.wires);
+    marks.labels.push(...net.labels);
+    marks.points.push(...net.points);
+    marks.pins.push(...net.pins.map(item => schematicPinKey(item.symbolId, item.pin)));
+  }
+  return {...selected, highlight: marks};
+}
+
 // What the page's part-ref and net-ref elements light up, for this board.
 export function lightsFor(project: ProjectFile, nets: Net[]): (element: HTMLElement) => Lit | undefined {
-  const pinsOf = new Map(partPins(project).map(part => [part.ref, part.pins.map(pin => pin.at)]));
+  const pinsOf = new Map(partPins(project).map(part => [part.ref, part.pins]));
+  // A board pin as the schematic numbers it: a resistor the board has the other way round, as the
+  // checks take it (turnedParts), has its pin 1 where the schematic's pin 2 goes.
+  const ids = new Map([...project.placedIcs, ...project.placedStandardComponents, ...project.placedAdvancedComponents]
+    .map(part => [part.ref, part.instanceId ?? part.ref]));
+  const turned = project.schematic ? turnedParts(project, nets) : new Map<string, [number, number]>();
+  const drawn = (ref: string, pin: number) => {
+    const pair = turned.get(ids.get(ref) ?? "");
+    return {ref, pin: pair ? (pin === pair[0] ? pair[1] : pin === pair[1] ? pair[0] : pin) : pin};
+  };
   return element => {
     const {ref, hole, net} = element.dataset;
     if (net !== undefined) {
       const found = nets[Number(net)];
-      return found && {key: `net ${net}`, holes: found.holes, wires: found.wires.flatMap(index => project.wires[index] ?? [])};
+      return found && {
+        key: `net ${net}`, holes: found.holes, wires: found.wires.flatMap(index => project.wires[index] ?? []),
+        pins: found.pins.map(pin => drawn(pin.ref, pin.pin)),
+      };
     }
     if (!ref) return undefined;
     const at = hole?.split(",").map(Number);
-    const holes = at?.length === 2 ? [at as GridPos] : pinsOf.get(ref) ?? [];
-    return {key: `part ${ref} ${hole ?? ""}`, ref, holes, wires: []};
+    const pins = pinsOf.get(ref) ?? [];
+    const pin = at?.length === 2 ? pins.find(item => item.at[0] === at[0] && item.at[1] === at[1]) : undefined;
+    const holes = at?.length === 2 ? [at as GridPos] : pins.map(item => item.at);
+    return {key: `part ${ref} ${hole ?? ""}`, ref, holes, wires: [], ...(pin ? {pins: [drawn(ref, pin.pin)]} : {})};
   };
 }
 

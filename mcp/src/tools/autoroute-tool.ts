@@ -91,10 +91,14 @@ export function registerAutorouteTool(server: McpServer) {
       return reply({projectId: held.id, dryRun: "Nothing was changed: call autoroute again without dryRun to wire it so.", ...report});
     }
     const wired = result.wires.length > 0 || result.cuts.length > 0 || (removed && (removed.wires > 0 || removed.cuts > 0));
-    const saves = JSON.stringify(routing.requirements) !== JSON.stringify(current.requirements);
+    // A project with a schematic keeps the schematic's connections as its required ones: expectNets
+    // only say what this run wires.
+    const saves = !current.schematic && JSON.stringify(routing.requirements) !== JSON.stringify(current.requirements);
     if (wired || saves) {
       const base = fromScratch ? withoutWiring(routing, options) : routing;
-      const read = readBack(withAdditions(base, result.wires, result.cuts), "The autorouter's wires would leave entries the editor can't read, so no change was made:");
+      const added = withAdditions(base, result.wires, result.cuts);
+      const kept = current.schematic ? {...added, requirements: current.requirements} : added;
+      const read = readBack(kept, "The autorouter's wires would leave entries the editor can't read, so no change was made:");
       if ("error" in read) return failure(read.error, read.details);
       replaceHeldProject(held, read.project);
     }

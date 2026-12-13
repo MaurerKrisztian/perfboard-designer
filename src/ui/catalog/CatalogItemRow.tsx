@@ -3,6 +3,7 @@ import {askConfirm} from "../../features/ask-dialog";
 import {cx} from "../lib/class-names";
 import type {CatalogItem} from "./catalog-items";
 import {CatalogIcon} from "./CatalogIcon";
+import {FavouriteButton} from "./Favourites";
 
 // Indents a catalog row by its depth in the tree (style.css reads --depth).
 export const depthStyle = (depth: number) => ({"--depth": depth}) as CSSProperties;
@@ -21,6 +22,7 @@ export function CatalogItemRow({item, depth}: {item: CatalogItem; depth: number}
         <CatalogIcon item={item}/>
         <span className="catalog-name">{item.name}</span>
       </button>
+      {!item.isAction && <FavouriteButton item={item}/>}
       {edit && <button type="button" className="catalog-edit-btn" title="Edit custom part" onClick={() => edit()}>✎</button>}
       {remove && <button type="button" className="catalog-delete-btn" title="Delete custom part" onClick={() => void confirmRemove()}>✕</button>}
     </div>

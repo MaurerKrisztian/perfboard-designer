@@ -4,6 +4,7 @@ import {getRecentKeys} from "../../features/catalog/recent-components";
 import {cx} from "../lib/class-names";
 import type {CatalogItem} from "./catalog-items";
 import {CatalogItemRow, depthStyle} from "./CatalogItemRow";
+import {favouriteKeys} from "./Favourites";
 
 // The catalog as a tree: the top-level actions (Custom…), the parts placed most recently, then each
 // category with its subcategories first and its own parts after. Empty categories are left out.
@@ -19,6 +20,7 @@ interface CatalogTreeProps {
 
 export function CatalogTree({items, collapsed, onToggleCategory}: CatalogTreeProps) {
   const byKey = new Map(items.map(item => [item.key, item]));
+  const favourites = items.filter(item => favouriteKeys.has(item.key));
   const recent = getRecentKeys().map(key => byKey.get(key)).filter((item): item is CatalogItem => item !== undefined);
 
   const categoryNode = (category: CatalogCategory, depth: number): {node: ReactNode; count: number} | undefined => {
@@ -43,6 +45,12 @@ export function CatalogTree({items, collapsed, onToggleCategory}: CatalogTreePro
   return (
     <>
       {items.filter(item => !item.categoryId).map(item => <CatalogItemRow key={item.key} item={item} depth={0}/>)}
+      {favourites.length > 0 && (
+        <CategoryNode id="favourites" depth={0} icon="★" name="Favourites" count={favourites.length}
+          collapsed={collapsed.has("favourites")} onToggle={onToggleCategory}>
+          {favourites.map(item => <CatalogItemRow key={item.key} item={item} depth={1}/>)}
+        </CategoryNode>
+      )}
       {recent.length > 0 && (
         <CategoryNode id={RECENT_NODE_ID} depth={0} icon="🕘" name="Recently used…" count={recent.length}
           collapsed={collapsed.has(RECENT_NODE_ID)} onToggle={onToggleCategory}>

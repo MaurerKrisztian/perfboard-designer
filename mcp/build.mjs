@@ -51,7 +51,11 @@ const shared = {
   format: "esm",
   define: {
     SHARE_LINKS_DOC: JSON.stringify(read("../docs/share-links.md")),
-    PROJECT_FILE_SOURCE: JSON.stringify(read("../src/project-file/project-file.ts") + "\n" + read("../src/project-file/requirements.ts").split("type Inventory")[0]),
+    PROJECT_FILE_SOURCE: JSON.stringify([
+      read("../src/project-file/project-file.ts"),
+      read("../src/project-file/requirements.ts").split("type Inventory")[0],
+      read("../src/project-file/schematic/schematic-file.ts").split("// The sheet's grid step")[0],
+    ].join("\n")),
     SERVER_VERSION: JSON.stringify(version),
     EXAMPLE_PROJECTS: JSON.stringify(Object.fromEntries(Object.entries(EXAMPLES).map(([id, file]) => [id, read(`../examples/${file}`)]))),
     COMPONENT_ICONS: JSON.stringify(COMPONENT_ICONS),

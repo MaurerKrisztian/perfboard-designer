@@ -1,4 +1,8 @@
 import {FormEvent, useEffect, useRef, useState} from "react";
+import {Workspace, WorkspaceState} from "../../state/WorkspaceState";
+import {showWorkspace} from "../../features/schematic/workspace";
+import {startSchematic} from "../../features/schematic/schematic-document";
+import {SegmentedControl} from "../components/SegmentedControl";
 import {ProjectState} from "../../state/ProjectState";
 import {listStoredProjects, unusedProjectName} from "../../features/project/project-store";
 import {DEFAULT_PROJECT_NAME, newProject, saveNow} from "../../features/project/current-project";
@@ -77,8 +81,10 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
         )}
         <ul className="projects-grid">
           <NewProjectCard creating={mode.kind === "new"} onStart={() => setMode({kind: "new"})} onCancel={() => setMode({kind: "list"})}
-            onCreate={(name, board) => {
-              newProject(name || unusedProjectName(DEFAULT_PROJECT_NAME), board);
+            onCreate={(name, board, start) => {
+              if (!newProject(name || unusedProjectName(DEFAULT_PROJECT_NAME), board)) return;
+              showWorkspace(start);
+              if (start === "schematic") void startSchematic();
               reportUsage({name: "new_project", board_type: board.type});
               onClose();
             }}/>
@@ -105,13 +111,14 @@ interface NewProjectCardProps {
   creating: boolean;
   onStart: () => void;
   onCancel: () => void;
-  onCreate: (name: string, board: NewBoard) => void;
+  onCreate: (name: string, board: NewBoard, start: Workspace) => void;
 }
 
 // The first card: starts a new project, then, across the dialog's width, asks for its name and the
 // board it's on, starting from the board picked last time, with a picture of that board.
 function NewProjectCard({creating, onStart, onCancel, onCreate}: NewProjectCardProps) {
   const [name, setName] = useState(() => unusedProjectName(DEFAULT_PROJECT_NAME));
+  const [start, setStart] = useState<Workspace>(WorkspaceState.focus);
   const [board, setBoard] = useState(lastNewBoard);
   // Enter in a size box commits it and submits the form in one go: submit what was just committed.
   const latest = useRef(board);
@@ -135,7 +142,7 @@ function NewProjectCard({creating, onStart, onCancel, onCreate}: NewProjectCardP
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onCreate(name.trim(), latest.current);
+    onCreate(name.trim(), latest.current, start);
   };
   return (
     <li className="project-card project-new is-creating">
@@ -143,12 +150,16 @@ function NewProjectCard({creating, onStart, onCancel, onCreate}: NewProjectCardP
         <div className="project-new-fields">
           <label className="project-new-label" htmlFor="newProjectName">Name</label>
           <input ref={input} id="newProjectName" type="text" className="project-new-input" value={name} onChange={e => setName(e.target.value)}/>
-          <span className="project-new-label">Board</span>
-          <BoardSetupFields board={board} onChange={changeBoard} idPrefix="newProject"/>
+          <span className="project-new-label">Start in</span>
+          <SegmentedControl<Workspace> id="newProjectWorkspace" value={start} onChange={setStart}
+            options={[{value: "board", label: "Board"}, {value: "schematic", label: "Schematic"}]}/>
+          {start === "board" && <BoardSetupFields board={board} onChange={changeBoard} idPrefix="newProject"/>}
         </div>
         <figure className="project-new-preview">
-          <BoardPreview board={board}/>
-          <figcaption>{describeBoard(board)}</figcaption>
+          {start === "board" ? <>
+            <BoardPreview board={board}/>
+            <figcaption>{describeBoard(board)}</figcaption>
+          </> : <figcaption>Draw the circuit first. Switch to Board when you’re ready to choose a board and place the parts.</figcaption>}
         </figure>
         <div className="project-new-actions">
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>

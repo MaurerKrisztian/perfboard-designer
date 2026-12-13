@@ -20,12 +20,15 @@ import {canRenamePins} from "../../features/part-pin-names";
 import {startLeadLength} from "../../features/lead-length";
 import {openDialog} from "../dialogs/dialog-store";
 import type {IconName} from "../components/Icon";
+import {SchematicState} from "../../state/SchematicState";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {addBoardPartToSchematic, showPartsInSchematic} from "../../features/schematic/schematic-actions";
 
 // What can be done to the selected part, wire or pad, or to several parts and wires. The selection
 // bar over the board and the context menu offer the same actions, each only where it applies.
 
 export type SelectionAction = "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "note"
-  | "duplicate" | "select-more" | "delete";
+  | "in-schematic" | "to-schematic" | "duplicate" | "select-more" | "delete";
 
 // How each action shows: its icon, and its labels in the selection bar and the context menu.
 export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; title: string; menuLabel: string; key?: string}> = {
@@ -42,6 +45,8 @@ export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; ti
   value: {icon: "value", label: "Value", title: "Set value", menuLabel: "Set Value"},
   "pin-names": {icon: "tag", label: "Pin names", title: "Name this part's pins", menuLabel: "Pin Names…"},
   note: {icon: "note", label: "Note", title: "Add or edit a note", menuLabel: "Add/Edit Note"},
+  "in-schematic": {icon: "schematic", label: "In schematic", title: "Show it in the schematic", menuLabel: "Show in Schematic"},
+  "to-schematic": {icon: "schematic", label: "To schematic", title: "It isn't in the schematic: place its symbol there", menuLabel: "Add to Schematic"},
   duplicate: {icon: "duplicate", label: "Duplicate", title: "Duplicate (Ctrl+D)", menuLabel: "Duplicate", key: "Ctrl+D"},
   "select-more": {icon: "select-more", label: "Select more", title: "Click or tap more parts and wires to add them (or Shift-click)", menuLabel: "Select More"},
   delete: {icon: "trash", label: "Delete", title: "Delete (Del)", menuLabel: "Delete", key: "Del"},
@@ -74,6 +79,10 @@ export function availableActions(): SelectionAction[] {
   if (part.kind === "standard-component" && isLed(part.definitionId)) actions.push("color");
   if (part.kind !== "ic") actions.push("value");
   if (canRenamePins(part)) actions.push("pin-names");
+  const schematic = SchematicState.current;
+  if (schematic && WorkspaceState.layout !== "split") {
+    actions.push(schematic.symbols.some(symbol => symbol.id === part.instanceId) ? "in-schematic" : "to-schematic");
+  }
   actions.push("duplicate", "select-more", "delete");
   return actions;
 }
@@ -153,6 +162,12 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
       return void setSelectedComponentValue();
     case "pin-names":
       if (part && canRenamePins(part)) openDialog({kind: "pin-names", part});
+      return;
+    case "in-schematic":
+      if (part) showPartsInSchematic([part]);
+      return;
+    case "to-schematic":
+      if (part) addBoardPartToSchematic(part);
       return;
     case "duplicate":
       return duplicateSelection();

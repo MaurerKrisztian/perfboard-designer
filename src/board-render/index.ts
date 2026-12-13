@@ -41,3 +41,11 @@ export {DEFAULT_WIRE_WIDTH, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_P
 export {roundedWireLine} from "./layers/wires";
 export {PERFBOARD_COLOR} from "./board-looks/perfboard-look";
 export {STRIPBOARD_COLOR} from "./board-looks/stripboard-look";
+
+// The schematic (src/project-file/schematic/), drawn like the board onto any Painter.
+export {
+  drawSchematic, drawLabel, drawNoConnect, drawSchematicGhost, schematicBounds, schematicPalette, px as schematicPx,
+  symbolBox, labelBox, textBox, type SheetBox, type SchematicHighlight, type SchematicView,
+} from "./schematic/draw-schematic";
+export {renderSchematicSvg, type SchematicSvgOptions} from "./schematic/render-schematic-svg";
+export {SCHEMATIC_FONTS, type SchematicPalette, type SchematicTheme} from "./schematic/schematic-palette";

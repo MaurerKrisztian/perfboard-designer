@@ -37,7 +37,7 @@ import {buildGuide} from "./build-guide";
 const page = document.getElementById("viewPage") as HTMLElement;
 
 // The PDF's sections, as the editor's Export PDF picks them unless told otherwise.
-const PDF_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
+const PDF_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
@@ -221,7 +221,8 @@ function threeDButton(project: ProjectFile): HTMLElement {
 
 // The editor's project PDF, printed through the browser's own dialog, where "Save as PDF" makes it.
 function pdfButton(project: ProjectFile, name: string, icons: Map<string, string>): HTMLElement {
-  return actionButton("Download PDF", "pdf", "A PDF about this board: the board from both sides and in the circuit view, its parts, shopping list, build steps, nets and checks. Your browser's print dialog opens: choose Save as PDF.", async button => {
+  const schematic = project.schematic ? "its schematic, " : "";
+  return actionButton("Download PDF", "pdf", `A PDF about this board: ${schematic}the board from both sides and in the circuit view, its parts, shopping list, build steps, nets and checks. Your browser's print dialog opens: choose Save as PDF.`, async button => {
     button.disabled = true;
     try {
       await exportProjectPdf({project, name, sections: PDF_SECTIONS, paper: regionalPaper(), iconFor: ref => icons.get(ref)});

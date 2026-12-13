@@ -2,13 +2,14 @@ import {GridPos} from "./grid";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
+import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
 
 // The project file format, version 15. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
 // - version 14: the same, minus the names the board's own printing gives its holes (the board's
-//   `holeNames`).
+//   `holeNames`) and the schematic (`schematic`).
 // - version 13: the same as 14, minus what to place for a required part not on the board yet (a
 //   requirements component's `part`) and a required net's own name (its `name`), which an
 //   imported schematic's netlist brings (requirements.ts, src/integrations).
@@ -38,6 +39,7 @@ export const PROJECT_FILE_VERSION = 15;
 // do the parts still to place and the nets' names of requirements (version 14): older readers keep
 // the parts required and name the nets after their pins. Nor do the board's own hole names (version
 // 15): older readers name the holes their own way.
+// The schematic (version 15) also leaves the version unchanged. Older readers keep its requirements.
 export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13;
 
 export function fileVersionFor(
@@ -255,6 +257,10 @@ export type SavedBuildItem =
 
 export interface ProjectFile {
   requirements?: CircuitRequirements;
+  // The circuit drawn as a schematic, when its maker drew one (version 15): symbols, wires, net
+  // labels and power ports on a sheet of its own (schematic/schematic-file.ts). While there is one,
+  // `requirements` are its connections (schematic/schematic-requirements.ts).
+  schematic?: SavedSchematic;
   // The order to build it in, when its maker set one (version 12).
   build?: SavedBuildPlan;
   // What the board is and how it works, in its maker's words, for whoever opens it (version 10). Up

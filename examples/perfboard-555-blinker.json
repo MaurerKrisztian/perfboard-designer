@@ -26,21 +26,110 @@
     {"from": [13, 9], "to": [13, 10], "kind": "solder"}
   ],
   "placedIcs": [
-    {"ref": "U1", "name": "NE555 Timer", "widthPin": 4, "heightPin": 4, "rotation": 0, "pinDescription": {"1": "GND", "2": "TRIG", "3": "OUT", "4": "RESET", "5": "CTRL", "6": "THRESH", "7": "DISCH", "8": "VCC"}, "at": [10, 6], "category": "ics.timers"}
+    {"ref": "U1", "instanceId": "u1", "name": "NE555 Timer", "widthPin": 4, "heightPin": 4, "rotation": 0, "pinDescription": {"1": "GND", "2": "TRIG", "3": "OUT", "4": "RESET", "5": "CTRL", "6": "THRESH", "7": "DISCH", "8": "VCC"}, "at": [10, 6], "category": "ics.timers"}
   ],
   "placedStandardComponents": [
-    {"ref": "D2", "definitionId": "diode", "from": [3, 4], "to": [7, 4], "value": "1N4001"},
-    {"ref": "C3", "definitionId": "electrolytic-capacitor", "from": [7, 6], "to": [7, 5], "value": "100u"},
-    {"ref": "C4", "definitionId": "ceramic-capacitor", "from": [10, 5], "to": [13, 5], "value": "100n"},
-    {"ref": "R1", "definitionId": "resistor", "from": [15, 2], "to": [15, 6], "value": "1k"},
-    {"ref": "R2", "definitionId": "resistor", "from": [15, 7], "to": [15, 11], "value": "68k"},
-    {"ref": "C1", "definitionId": "electrolytic-capacitor", "from": [16, 12], "to": [16, 11], "value": "10u"},
-    {"ref": "C2", "definitionId": "ceramic-capacitor", "from": [13, 10], "to": [13, 12], "value": "10n"},
-    {"ref": "R3", "definitionId": "resistor", "from": [8, 10], "to": [4, 10], "value": "470"},
-    {"ref": "D1", "definitionId": "led", "from": [4, 12], "to": [4, 11], "color": "red"}
+    {"ref": "D2", "instanceId": "d2", "definitionId": "diode", "from": [3, 4], "to": [7, 4], "value": "1N4001"},
+    {"ref": "C3", "instanceId": "c3", "definitionId": "electrolytic-capacitor", "from": [7, 6], "to": [7, 5], "value": "100µF"},
+    {"ref": "C4", "instanceId": "c4", "definitionId": "ceramic-capacitor", "from": [10, 5], "to": [13, 5], "value": "100nF"},
+    {"ref": "R1", "instanceId": "r1", "definitionId": "resistor", "from": [15, 2], "to": [15, 6], "value": "1kΩ"},
+    {"ref": "R2", "instanceId": "r2", "definitionId": "resistor", "from": [15, 7], "to": [15, 11], "value": "68kΩ"},
+    {"ref": "C1", "instanceId": "c1", "definitionId": "electrolytic-capacitor", "from": [16, 12], "to": [16, 11], "value": "10µF"},
+    {"ref": "C2", "instanceId": "c2", "definitionId": "ceramic-capacitor", "from": [13, 10], "to": [13, 12], "value": "10nF"},
+    {"ref": "R3", "instanceId": "r3", "definitionId": "resistor", "from": [8, 10], "to": [4, 10], "value": "470Ω"},
+    {"ref": "D1", "instanceId": "d1", "definitionId": "led", "from": [4, 12], "to": [4, 11], "color": "red"}
   ],
   "placedAdvancedComponents": [
-    {"ref": "J1", "definitionId": "screw-terminal-2", "at": [1, 4], "rotation": 90, "rows": 1, "cols": 1}
+    {"ref": "J1", "instanceId": "j1", "pinDescription": {"1": "+", "2": "−"}, "definitionId": "screw-terminal-2", "at": [1, 4], "rotation": 90, "rows": 1, "cols": 1}
   ],
-  "customIcs": []
+  "customIcs": [],
+  "schematic": {
+    "symbols": [
+      {"id": "u1", "ref": "U1", "part": {"kind": "ic", "name": "NE555 Timer", "widthPin": 4, "heightPin": 4, "pinDescription": {"1": "GND", "2": "TRIG", "3": "OUT", "4": "RESET", "5": "CTRL", "6": "THRESH", "7": "DISCH", "8": "VCC"}, "category": "ics.timers"}, "at": [24, 16], "rotation": 0},
+      {"id": "d2", "ref": "D2", "part": {"kind": "standard-component", "definitionId": "diode", "value": "1N4001"}, "at": [11, 4], "rotation": 0},
+      {"id": "c3", "ref": "C3", "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "100µF"}, "at": [16, 8], "rotation": 90},
+      {"id": "c4", "ref": "C4", "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "100nF"}, "at": [22, 8], "rotation": 270},
+      {"id": "r1", "ref": "R1", "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"}, "at": [37, 10], "rotation": 90},
+      {"id": "r2", "ref": "R2", "part": {"kind": "standard-component", "definitionId": "resistor", "value": "68kΩ"}, "at": [37, 20], "rotation": 90},
+      {"id": "c1", "ref": "C1", "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"}, "at": [37, 26], "rotation": 90},
+      {"id": "c2", "ref": "C2", "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "10nF"}, "at": [30, 26], "rotation": 90},
+      {"id": "r3", "ref": "R3", "part": {"kind": "standard-component", "definitionId": "resistor", "value": "470Ω"}, "at": [10, 17], "rotation": 180},
+      {"id": "d1", "ref": "D1", "part": {"kind": "standard-component", "definitionId": "led", "color": "red"}, "at": [6, 25], "rotation": 90},
+      {"id": "j1", "ref": "J1", "part": {"kind": "advanced-component", "definitionId": "screw-terminal-2", "rotation": 90, "pinDescription": {"1": "+", "2": "−"}}, "at": [4, 4], "rotation": 0, "mirror": true}
+    ],
+    "wires": [
+      {"from": [7, 4], "to": [9, 4]},
+      {"from": [13, 4], "to": [37, 4]},
+      {"from": [16, 4], "to": [16, 6]},
+      {"from": [22, 4], "to": [22, 6]},
+      {"from": [30, 4], "to": [30, 15]},
+      {"from": [30, 15], "to": [28, 15]},
+      {"from": [37, 4], "to": [37, 8]},
+      {"from": [7, 5], "to": [7, 12]},
+      {"from": [7, 12], "to": [22, 12]},
+      {"from": [16, 10], "to": [16, 12]},
+      {"from": [18, 12], "to": [18, 15]},
+      {"from": [22, 10], "to": [22, 12]},
+      {"from": [18, 15], "to": [20, 15]},
+      {"from": [20, 16], "to": [19, 16]},
+      {"from": [20, 17], "to": [12, 17]},
+      {"from": [8, 17], "to": [6, 17]},
+      {"from": [6, 17], "to": [6, 23]},
+      {"from": [6, 27], "to": [6, 30]},
+      {"from": [20, 18], "to": [18, 18]},
+      {"from": [18, 18], "to": [18, 21]},
+      {"from": [37, 12], "to": [37, 18]},
+      {"from": [28, 16], "to": [37, 16]},
+      {"from": [28, 17], "to": [34, 17]},
+      {"from": [34, 17], "to": [34, 23]},
+      {"from": [34, 23], "to": [37, 23]},
+      {"from": [37, 22], "to": [37, 24]},
+      {"from": [37, 23], "to": [38, 23]},
+      {"from": [28, 18], "to": [30, 18]},
+      {"from": [30, 18], "to": [30, 24]},
+      {"from": [30, 28], "to": [30, 30]},
+      {"from": [37, 28], "to": [37, 30]},
+      {"from": [6, 30], "to": [37, 30]}
+    ],
+    "labels": [
+      {"kind": "power", "name": "VCC", "at": [30, 4], "rotation": 0},
+      {"kind": "power", "name": "VCC", "at": [18, 21], "rotation": 270},
+      {"kind": "ground", "name": "GND", "at": [11, 12], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [24, 30], "rotation": 0},
+      {"kind": "net", "name": "TIMING", "at": [19, 16], "rotation": 180},
+      {"kind": "net", "name": "TIMING", "at": [38, 23], "rotation": 0}
+    ],
+    "noConnects": [],
+    "texts": [
+      {"at": [2, 1], "text": "9 V DC input"},
+      {"at": [14, 26], "text": "About one flash per second"}
+    ]
+  },
+  "requirements": {
+    "validate": true,
+    "components": [
+      {"id": "u1", "ref": "U1", "name": "NE555 Timer", "pins": [{"pin": 1, "label": "GND"}, {"pin": 2, "label": "TRIG"}, {"pin": 3, "label": "OUT"}, {"pin": 4, "label": "RESET"}, {"pin": 5, "label": "CTRL"}, {"pin": 6, "label": "THRESH"}, {"pin": 7, "label": "DISCH"}, {"pin": 8, "label": "VCC"}], "part": {"kind": "ic", "name": "NE555 Timer", "widthPin": 4, "heightPin": 4, "pinDescription": {"1": "GND", "2": "TRIG", "3": "OUT", "4": "RESET", "5": "CTRL", "6": "THRESH", "7": "DISCH", "8": "VCC"}, "category": "ics.timers"}},
+      {"id": "d2", "ref": "D2", "name": "diode", "pins": [{"pin": 1, "label": "A"}, {"pin": 2, "label": "K"}], "part": {"kind": "standard-component", "definitionId": "diode", "value": "1N4001"}},
+      {"id": "c3", "ref": "C3", "name": "electrolytic-capacitor", "pins": [{"pin": 1, "label": "-"}, {"pin": 2, "label": "+"}], "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "100µF"}},
+      {"id": "c4", "ref": "C4", "name": "ceramic-capacitor", "pins": [{"pin": 1}, {"pin": 2}], "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "100nF"}},
+      {"id": "r1", "ref": "R1", "name": "resistor", "pins": [{"pin": 1}, {"pin": 2}], "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"}},
+      {"id": "r2", "ref": "R2", "name": "resistor", "pins": [{"pin": 1}, {"pin": 2}], "part": {"kind": "standard-component", "definitionId": "resistor", "value": "68kΩ"}},
+      {"id": "c1", "ref": "C1", "name": "electrolytic-capacitor", "pins": [{"pin": 1, "label": "-"}, {"pin": 2, "label": "+"}], "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"}},
+      {"id": "c2", "ref": "C2", "name": "ceramic-capacitor", "pins": [{"pin": 1}, {"pin": 2}], "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "10nF"}},
+      {"id": "r3", "ref": "R3", "name": "resistor", "pins": [{"pin": 1}, {"pin": 2}], "part": {"kind": "standard-component", "definitionId": "resistor", "value": "470Ω"}},
+      {"id": "d1", "ref": "D1", "name": "led", "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}], "part": {"kind": "standard-component", "definitionId": "led", "color": "red"}},
+      {"id": "j1", "ref": "J1", "name": "screw-terminal-2", "pins": [{"pin": 1, "label": "+"}, {"pin": 2, "label": "−"}], "part": {"kind": "advanced-component", "definitionId": "screw-terminal-2", "rotation": 90, "pinDescription": {"1": "+", "2": "−"}}}
+    ],
+    "nets": [
+      {"id": "net-1", "name": "GND", "pins": [{"componentId": "u1", "pin": 1}, {"componentId": "c3", "pin": 1}, {"componentId": "c4", "pin": 1}, {"componentId": "c1", "pin": 1}, {"componentId": "c2", "pin": 2}, {"componentId": "d1", "pin": 1}, {"componentId": "j1", "pin": 2}]},
+      {"id": "net-2", "name": "TIMING", "pins": [{"componentId": "u1", "pin": 2}, {"componentId": "u1", "pin": 6}, {"componentId": "r2", "pin": 2}, {"componentId": "c1", "pin": 2}]},
+      {"id": "net-3", "pins": [{"componentId": "u1", "pin": 3}, {"componentId": "r3", "pin": 1}]},
+      {"id": "net-4", "name": "VCC", "pins": [{"componentId": "u1", "pin": 4}, {"componentId": "u1", "pin": 8}, {"componentId": "d2", "pin": 2}, {"componentId": "c3", "pin": 2}, {"componentId": "c4", "pin": 2}, {"componentId": "r1", "pin": 1}]},
+      {"id": "net-5", "pins": [{"componentId": "u1", "pin": 7}, {"componentId": "r1", "pin": 2}, {"componentId": "r2", "pin": 1}]},
+      {"id": "net-6", "pins": [{"componentId": "u1", "pin": 5}, {"componentId": "c2", "pin": 1}]},
+      {"id": "net-7", "pins": [{"componentId": "d2", "pin": 1}, {"componentId": "j1", "pin": 1}]},
+      {"id": "net-8", "pins": [{"componentId": "r3", "pin": 2}, {"componentId": "d1", "pin": 2}]}
+    ],
+    "unused": []
+  }
 }

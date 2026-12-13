@@ -6,11 +6,15 @@ import {ShortcutsLegend} from "./ShortcutsLegend";
 import {BuildPanel} from "../build/BuildPanel";
 import {useEditor} from "../hooks/use-editor";
 import {BuildState} from "../../state/BuildState";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {SchematicPanel} from "../schematic/SchematicPanel";
 
-// The right panel: the board's nets (in build mode, its build guide), then the keyboard shortcuts,
-// folded away until opened. On a phone it's the Nets sheet.
+// The right panel: the board's nets (in build mode, its build guide), or while the schematic is in
+// front its panel, then the keyboard shortcuts, folded away until opened. On a phone it's the Nets
+// sheet.
 export function NetsSidebar() {
   const building = useEditor(() => BuildState.on);
+  const schematic = useEditor(() => WorkspaceState.focus === "schematic");
   const shown = useStore(layoutStore, layout => layout.sidebars.nets);
   const sheetOpen = useStore(layoutStore, layout => layout.sheet === "nets");
   return (
@@ -19,7 +23,7 @@ export function NetsSidebar() {
         <span/>
         <button className="sheet-close" aria-label="Close" onClick={() => setSheet(undefined)}>✕</button>
       </div>
-      {building ? <BuildPanel/> : <NetsPanel/>}
+      {schematic ? <SchematicPanel/> : building ? <BuildPanel/> : <NetsPanel/>}
       <details className="shortcuts-section">
         <summary className="section-title">Keyboard shortcuts</summary>
         <ShortcutsLegend/>

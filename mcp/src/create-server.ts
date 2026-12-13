@@ -6,6 +6,7 @@ import {registerAutorouteTool} from "./tools/autoroute-tool";
 import {registerBoardTools} from "./tools/board-tools";
 import {PUBLIC_EDITOR_URL, registerShareLinkTools} from "./tools/share-link-tools";
 import {registerShowBoardTool} from "./tools/show-board-tool";
+import {registerSchematicTools} from "./tools/schematic-tools";
 import {registerResources} from "./resources";
 import {ProjectStorage} from "./stored-projects";
 
@@ -19,6 +20,7 @@ export function createServer({editorUrl, imageUrl, storage}: {editorUrl?: string
   registerProjectTools(server);
   registerAutorouteTool(server);
   registerBoardTools(server);
+  registerSchematicTools(server);
   const editor = editorUrl?.trim() || PUBLIC_EDITOR_URL;
   registerShareLinkTools(server, editor, imageUrl, storage);
   registerShowBoardTool(server, editor);

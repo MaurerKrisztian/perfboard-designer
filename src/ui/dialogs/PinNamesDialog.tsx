@@ -12,13 +12,15 @@ export function PinNamesDialog({part, onClose}: {part: PlacedAdvancedComponent; 
   const def = part.getDefinition();
   // One box per pin, in pin order; the pin's own name or the definition's, as it reads now.
   const [names, setNames] = useState(() => partPinNames(part) ?? []);
+  const [error, setError] = useState("");
   const firstInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => firstInput.current?.focus(), []);
 
   const save = () => {
+    const reason = setPartPinNames(part, names);
+    if (reason) return setError(reason);
     onClose();
-    setPartPinNames(part, names);
   };
 
   if (!def) return null;
@@ -38,10 +40,15 @@ export function PinNamesDialog({part, onClose}: {part: PlacedAdvancedComponent; 
             <label key={i}>
               <span className="pin-num">{i + 1}</span>
               <input ref={i === 0 ? firstInput : undefined} type="text" maxLength={MAX_PIN_NAME_LENGTH} placeholder={`Pin ${i + 1}`}
-                value={name} onChange={e => setNames(current => current.map((value, index) => index === i ? e.target.value : value))}/>
+                value={name} onChange={e => {
+                  const next = e.target.value;
+                  setError("");
+                  setNames(current => current.map((value, index) => index === i ? next : value));
+                }}/>
             </label>
           ))}
         </div>
+        {error && <p className="ask-error" role="alert">{error}</p>}
       </div>
 
       <div className="modal-footer">

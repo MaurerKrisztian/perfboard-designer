@@ -19,7 +19,9 @@ export type ExportFormat =
   | "parts_print" // File › Component List › PDF / Print
   | "custom_parts" // File › Export Custom Parts
   | "3d_model" // the 3D view's Export 3D (.glb)
-  | "3d_png"; // the 3D view's Screenshot
+  | "3d_png" // the 3D view's Screenshot
+  | "schematic_svg" // the schematic's Download SVG
+  | "schematic_png"; // the schematic's Download PNG
 
 // What kind of part of their own the user made: an IC or a dual-row dev board (the IC editor), a
 // module with pins anywhere, or a built-in part's package with its own pinout.
@@ -50,9 +52,9 @@ export type UsageEvent =
   | {name: "import_custom_parts"}
   // A new project from the Projects dialog (not the empty one made when there are none).
   | {name: "new_project"; board_type: BoardType}
-  // The empty board's card: start from scratch, open the example, design it with AI, import a
-  // schematic's netlist, or place the parts one imported.
-  | {name: "empty_board_choice"; start_choice: "scratch" | "example" | "ai" | "import" | "place"}
+  // The empty board's card: start from scratch, draw the schematic first, open the example, design
+  // it with AI, import a schematic's netlist, or place the parts one imported.
+  | {name: "empty_board_choice"; start_choice: "scratch" | "schematic" | "example" | "ai" | "import" | "place"}
   | {name: "open_3d_view"}
   // The board bar's 3D turned on: the board shown, and edited, in 3D.
   | {name: "view_3d"}
@@ -78,6 +80,11 @@ export type UsageEvent =
   // every one with the wiring taken off first ("scratch") or one, by how much of what it was asked
   // it wired and which wires it was let use (a stripboard's strips and links).
   | {name: "autoroute"; route_scope: "all" | "scratch" | "net"; route_result: "done" | "partial" | "none"; route_wires: "jumpers" | "solder" | "both" | "strips"}
+  // The schematic (src/features/schematic/): one started empty, drawn from the board or from the
+  // required connections, the example opened from its empty card, or deleted; and the header's
+  // switch showing it, the board, or both.
+  | {name: "schematic"; schematic_action: "start" | "from_board" | "from_requirements" | "example" | "delete"}
+  | {name: "workspace"; workspace_shown: "schematic" | "board" | "split"}
   // Build mode turned on (the board bar's Build, G), and a build guide followed to its last tick.
   | {name: "build_mode"}
   | {name: "build_finished"}

@@ -2,7 +2,7 @@ import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import {fileVersionFor, ProjectFile} from "../editor";
 import {EXAMPLE_IDS, EXAMPLES, exampleProject} from "../examples";
-import {editOp} from "../edit-ops";
+import {circuitFields, editOp} from "../edit-ops";
 import {applyEdits, isEditError, pinsOf} from "../edit-project";
 import {heldProject, holdProject, saveHeldProject, unknownProjectId} from "../project-handles";
 import {expectNetsInput, keepExpectNets, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
@@ -17,7 +17,7 @@ const DEFAULT_ROWS = 20;
 export function registerProjectTools(server: McpServer) {
   server.registerTool("new_project", {
     title: "New project",
-    description: "Starts a project kept here under a projectId: a blank board, or one of the example projects (perfboard://examples/...) to copy from. Returns the projectId and the project file. Then add parts and wires with edit_project, and pass the projectId to every other tool instead of the whole file.",
+    description: "Start a blank board or copy an example project. Returns the projectId and project file. For a schematic from parts and nets, use create_circuit instead.",
     inputSchema: {
       cols: z.number().int().min(1).max(500).optional().describe(`Holes across. ${DEFAULT_COLS} when left out.`),
       rows: z.number().int().min(1).max(500).optional().describe(`Holes down. ${DEFAULT_ROWS} when left out.`),
@@ -40,9 +40,31 @@ export function registerProjectTools(server: McpServer) {
     return reply({...checkedProject(held), project: held.project});
   });
 
+  server.registerTool("create_circuit", {
+    title: "Create a circuit and draw its schematic",
+    description: 'Start a project from a circuit in one call. Give components or parts, and the nets between them. No coordinates required. Example {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. Returns a projectId. Use edit_project for incremental changes and render_board with view "schematic" for a PNG.',
+    inputSchema: {name: z.string().optional(), ...circuitFields},
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false},
+  }, async ({name, ...circuit}) => {
+    let result;
+    try {
+      result = applyEdits(blankProject(DEFAULT_COLS, DEFAULT_ROWS), [{op: "set_schematic", ...circuit}]);
+    } catch (error) {
+      if (isEditError(error)) return failure(error.message);
+      throw error;
+    }
+    const read = readBack(result.project, "The editor cannot read these entries. No project was created.");
+    if ("error" in read) return failure(read.error, read.details);
+    const held = await holdProject(read.project, {name});
+    return reply({
+      projectId: held.id, revision: held.revision, changes: result.changes,
+      next: 'Inspect with get_schematic or render_board (view "schematic"). To lay out a board, use edit_project with set_board and add_part by ref.',
+    });
+  });
+
   server.registerTool("edit_project", {
     title: "Edit project",
-    description: "Changes a project kept here, by a list of ops applied in order: add_part, update_part (move, turn, change value or ref), remove_parts, add_wire (from/to, or a `path` of holes made into one wire per leg), update_wire, remove_wires, set_board, add_cuts / remove_cuts (stripboard), set_pad (a note on a hole), set_description (what the board is and how it works, for whoever opens it), set_build_order (the steps to build it in, when the automatic order isn't the one). If any op can't be done, none are. Returns what changed, where the pins of added or moved parts landed, and the board checked as validate_project does (with any expectNets remembered for it, which stay saved as the project's required connections); when it has no errors, also its nets. get_project returns the whole file. The goal is a board that's right, looks neat and is easy to solder, not just the shortest wires: parts in tidy rows near what they connect to, connectors at the edges, straight wires with few corners and no crossing you can avoid, none over a part's body. Before giving the user the link, look at it (render_board with format \"png\"), rework what's messy and check it again.",
+    description: "Apply ops in order, all or none. update_part edits refs and values even before placement. Edit the schematic incrementally with add_symbol, update_symbol (position, rotation, mirror, lock), remove_symbols, connect, disconnect, rename_net, set_unused, set_schematic_text or auto_layout. set_schematic draws a complete circuit or derives one from the board or requirements. Replacing a drawing requires replace: true. remove_schematic keeps the required connections. Board ops include add_part (place a symbol by ref), update_part, remove_parts, add_wire, update_wire, remove_wires, set_board, add_cuts, remove_cuts, set_pad, set_description and set_build_order. Returns changes and the board check as validate_project does. A board with parts still to place can report errors even after the edit succeeds. Use get_project for the file and render_board to see the result.",
     inputSchema: {
       projectId: projectIdInput,
       project: projectInput.describe("A whole project file to start from instead of a projectId: it's kept here and the reply gives its new projectId."),
@@ -78,7 +100,7 @@ export function registerProjectTools(server: McpServer) {
 
   server.registerTool("get_project", {
     title: "Get project",
-    description: "The whole project file of a project kept here, as the editor would save it (through version 8, preserving component identities and optional requirements), one entry per line.",
+    description: "The whole project file of a project kept here, as the editor would save it (preserving component identities, optional requirements and the schematic), one entry per line.",
     inputSchema: {projectId: z.string()},
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
   }, async ({projectId}) => {

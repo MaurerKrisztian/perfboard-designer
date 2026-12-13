@@ -17,6 +17,7 @@ import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {offBoardSpace} from "../../project-file/off-board";
+import {schematicOpened} from "../schematic/schematic-document";
 
 // Replaces the board with a project file's (any version). The file is read and checked in full
 // first, so a file that isn't a project throws ProjectFileError with the board untouched.
@@ -28,6 +29,7 @@ export function loadProject(raw: unknown): {skipped: number} {
   RequirementsState.current = project.requirements;
   DescriptionState.current = project.description;
   BuildState.plan = project.build;
+  schematicOpened(project.schematic);
   const {board} = project;
   setBoardSetup({type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal"});
   BoardState.holeNames = board.holeNames;

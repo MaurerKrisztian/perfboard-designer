@@ -38,7 +38,7 @@ const SCOPES: {value: Scope; label: string}[] = [
   {value: "all", label: "All"},
 ];
 
-export function AutoroutePanel({reports, busy}: {reports: RequiredNetReport[]; busy: boolean}) {
+export function AutoroutePanel({reports, busy, conflict}: {reports: RequiredNetReport[]; busy: boolean; conflict: boolean}) {
   const running = useEditor(() => AutorouteState.running);
   const last = useEditor(shownAutorouteOutcome);
   const fromScratch = useEditor(() => AutorouteState.fromScratch);
@@ -71,7 +71,7 @@ export function AutoroutePanel({reports, busy}: {reports: RequiredNetReport[]; b
           title={fromScratch
             ? `Take every ${wiring} off the board and wire every required net again`
             : left ? "Wire every required net the board doesn't wire yet"
-              : waiting ? "The nets left need their parts on the board first" : "Every net is wired"}
+              : waiting ? "The nets left need their parts on the board first" : conflict ? "Check conflicting connections" : "Every net is wired"}
           onClick={() => void routeRequiredNets(undefined, fromScratch)}>
           <Icon name="autoroute"/>Autoroute
         </button>
@@ -89,7 +89,7 @@ export function AutoroutePanel({reports, busy}: {reports: RequiredNetReport[]; b
           ? all ? `Every ${wiring} comes off, then all ${plural(all, "net")} are wired again` : "No net has two pins on the board"
           : left ? `${plural(left, "net")} to wire`
             : waiting ? `${plural(waiting, "net")} to wire once ${waiting === 1 ? "its" : "their"} parts are placed`
-              : "Every net is wired"}
+              : conflict ? "Check conflicting connections" : "Every net is wired"}
       </span>
       {last && <AutorouteResult last={last}/>}
     </div>

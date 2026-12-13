@@ -4,7 +4,7 @@ import {RESOURCE_MIME_TYPE, registerAppResource, registerAppTool} from "@modelco
 import {makeShareFragment} from "../editor";
 import {projectIdInput, projectInput, projectSource, readSource} from "../project-source";
 import {boardSummary} from "../project-summary";
-import {boardSvg} from "../board-image";
+import {boardSvg, schematicSvg} from "../board-image";
 import {failure} from "../reply";
 import {editorBase} from "./share-link-tools";
 import type {BoardViewData} from "../board-view/board-view-data";
@@ -31,22 +31,26 @@ export function registerShowBoardTool(server: McpServer, DEFAULT_EDITOR_URL: str
       project: projectInput,
       projectId: projectIdInput,
       name: z.string().optional().describe("The project's name, shown under the picture and in the editor. Defaults to the name it was given in new_project or came with from read_share_link."),
+      view: z.enum(["board", "schematic"]).optional().describe('"board" (default), or "schematic": the project\'s schematic, as the editor draws it on paper.'),
     },
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
     _meta: {ui: {resourceUri: VIEW_URI}, "openai/outputTemplate": VIEW_URI},
-  }, async ({project, projectId, name}) => {
+  }, async ({project, projectId, name, view: shown}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const read = readSource(from.raw);
     if ("error" in read) return failure(read.error);
+    const schematic = shown === "schematic" ? schematicSvg(read.project) : undefined;
+    if (shown === "schematic" && !schematic) return failure("The project has no schematic: edit_project's set_schematic draws one.");
     const linkName = name ?? from.held?.name;
     const board = boardSummary(read.project.board);
-    const caption = linkName ? `${linkName}: a ${board}` : `A ${board}`;
+    const what = schematic ? "schematic" : board;
+    const caption = linkName ? `${linkName}: ${schematic ? "the schematic" : `a ${board}`}` : schematic ? "The schematic" : `A ${board}`;
     const base = editorBase(DEFAULT_EDITOR_URL);
     const link = base && `${base.href}#${await makeShareFragment(read.project, linkName)}`;
-    const view: BoardViewData = {svg: boardSvg(read.project), caption, ...(link ? {link} : {})};
+    const view: BoardViewData = {svg: schematic?.svg ?? boardSvg(read.project), caption, ...(link ? {link} : {})};
     return {
-      content: [{type: "text" as const, text: `Shown to the user, where the client shows MCP Apps: a picture of the ${board}, with a button that opens it in the editor.`}],
+      content: [{type: "text" as const, text: `Shown to the user, where the client shows MCP Apps: a picture of the ${what}, with a button that opens it in the editor.`}],
       _meta: {board: view},
     };
   });

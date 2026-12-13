@@ -8,7 +8,7 @@ import {
 import {boardSummary, partCount} from "../project-summary";
 import {netsReport} from "../nets-report";
 import {renderBoard} from "../render-board";
-import {boardPng, MAX_PNG_HOLES} from "../board-png";
+import {boardPng, MAX_PNG_HOLES, schematicPng} from "../board-png";
 import {validateProject} from "../validate";
 import {failure, pngReply, reply, textReply} from "../reply";
 import {errorMessage, offBoard, outsideSpace, plural, showHole} from "../text";
@@ -118,7 +118,7 @@ export function registerBoardTools(server: McpServer) {
 
   server.registerTool("render_board", {
     title: "Render board",
-    description: "Draws the board as text, one cell per hole with column and row numbers: each part's pins by a key letter and pin number (a1, a2...), holes under a part's body, wire ends, the holes a wire runs over without joining them, strip cuts and holes with notes. Below it, which part each key is and every wire with its ends and net. Use it to see where there's free space and how wires run before placing parts or routing more. With format \"png\", a picture of the board as the editor draws it instead, to see how it looks: parts' bodies and where they reach, labels, wire colours. To show the user the board, use show_board.",
+    description: "Draws the board as text, one cell per hole with column and row numbers: each part's pins by a key letter and pin number (a1, a2...), holes under a part's body, wire ends, the holes a wire runs over without joining them, strip cuts and holes with notes. Below it, which part each key is and every wire with its ends and net. Use it to see where there's free space and how wires run before placing parts or routing more. With format \"png\", a picture of the board as the editor draws it instead, to see how it looks: parts' bodies and where they reach, labels, wire colours. With view \"schematic\", a picture of the project's schematic (set_schematic draws one). To show the user the board, use show_board.",
     inputSchema: {
       project: projectInput,
       projectId: projectIdInput,
@@ -126,13 +126,16 @@ export function registerBoardTools(server: McpServer) {
         .describe("Only this part of the board: two opposite corner holes. The whole board when left out."),
       format: z.enum(["text", "png"]).optional()
         .describe('"text" (default): the board as text. "png": a picture of it, 50 px per hole, scaled down to fit 1000 px.'),
+      view: z.enum(["board", "schematic"]).optional()
+        .describe('"board" (default), or "schematic": the project\'s schematic as a PNG picture, as the editor draws it on paper (`area` and `format` don\'t apply).'),
     },
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
-  }, async ({project, projectId, area, format}) => {
+  }, async ({project, projectId, area, format, view}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const read = readSource(from.raw);
     if ("error" in read) return failure(read.error);
+    if (view === "schematic") return pngSchematic(read.project);
     const {cols, rows} = read.project.board;
     const pick = area && {from: [area.from[0], area.from[1]] as GridPos, to: [area.to[0], area.to[1]] as GridPos};
     if (format === "png") return pngBoard(read.project, pick);
@@ -152,6 +155,19 @@ type Area = {from: GridPos; to: GridPos};
 function areaOffBoard({from, to}: Area, cols: number, rows: number, space = 0): boolean {
   const misses = (a: number, b: number, length: number) => Math.max(a, b) < -space || Math.min(a, b) >= length + space;
   return misses(from[0], to[0], cols) || misses(from[1], to[1], rows);
+}
+
+// render_board with view "schematic".
+async function pngSchematic(project: ProjectFile) {
+  if (!project.schematic) return failure("The project has no schematic: edit_project's set_schematic draws one.");
+  try {
+    const drawn = await schematicPng(project);
+    if (!drawn) return failure("The project has no schematic.");
+    const {symbols} = project.schematic;
+    return pngReply(drawn.png, `${drawn.width}×${drawn.height} px picture of the schematic: ${plural(symbols.length, "part")}.`);
+  } catch (err) {
+    return failure(`The picture couldn't be drawn: ${errorMessage(err)}`);
+  }
 }
 
 // render_board with format "png".

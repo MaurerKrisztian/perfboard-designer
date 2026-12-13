@@ -1,0 +1,111 @@
+import {SchematicState} from "../../state/SchematicState";
+import {PartState} from "../../state/PartState";
+import {plannedPartValue} from "../../project-file/part-list";
+import {
+  deleteSchematicSelection, duplicateSchematic, editSchematicItem, mirrorSchematic, placeSymbolOnBoard, rotateSchematic,
+  showSymbolOnBoard,
+} from "../../features/schematic/schematic-actions";
+import {toggleLocks} from "../../features/schematic/schematic-modify";
+import {planName} from "../../features/schematic/schematic-parts";
+import {requestRedraw} from "../../features/redraw-request";
+import {Icon, IconName} from "../components/Icon";
+import {shallowEqual, useEditor} from "../hooks/use-editor";
+
+// What can be done to what's selected on the schematic, as a bar floating over its bottom edge,
+// as the board's selection bar: only what applies, so a finger has every action a key gives.
+
+type Action = "edit" | "unlock" | "turn" | "mirror" | "place" | "show" | "duplicate" | "delete";
+
+// `short`: the label under the icon on a phone, where the bar is narrow.
+const ACTIONS: Record<Action, {icon: IconName; label: string; short?: string; title: string}> = {
+  edit: {icon: "pencil", label: "Edit", title: "Its value, ref and pins (double-click)"},
+  unlock: {icon: "unlock", label: "Unlock", title: "Unlock this part to move it"},
+  turn: {icon: "rotate", label: "Turn", title: "A quarter turn (R)"},
+  mirror: {icon: "flip", label: "Mirror", title: "Mirror left to right (X)"},
+  place: {icon: "board", label: "Place on board", short: "Place", title: "Go to the board and place this part there"},
+  show: {icon: "board", label: "Show on board", short: "On board", title: "Go to the board with this part selected"},
+  duplicate: {icon: "duplicate", label: "Duplicate", title: "Duplicate (Ctrl+D)"},
+  delete: {icon: "trash", label: "Delete", title: "Delete (Del)"},
+};
+
+// What's selected, in a few words, and what applies to it.
+function selection(): {label: string; actions: Action[]} {
+  const schematic = SchematicState.current;
+  const selected = SchematicState.selected;
+  if (!schematic || !selected.length || SchematicState.tool.kind !== "select") return {label: "", actions: []};
+  if (selected.length > 1) {
+    const turnable = selected.some(item => item.kind === "symbol" || item.kind === "label");
+    return {label: `${selected.length} selected`, actions: [...(turnable ? ["turn", "mirror"] as Action[] : []), "duplicate", "delete"]};
+  }
+  const [item] = selected;
+  if (item.kind === "symbol") {
+    const symbol = schematic.symbols.find(other => other.id === item.id);
+    if (!symbol) return {label: "", actions: []};
+    const value = plannedPartValue(symbol.part);
+    const onBoard = PartState.parts.some(part => part.instanceId === symbol.id);
+    return {
+      label: `${symbol.ref} ${value ?? planName(symbol.part)}`,
+      actions: ["edit", ...(symbol.locked ? ["unlock"] : ["turn", "mirror"]) as Action[], onBoard ? "show" : "place", "duplicate", "delete"],
+    };
+  }
+  if (item.kind === "label") {
+    const label = schematic.labels[item.index];
+    return {label: label?.name ?? "Label", actions: ["edit", "turn", "duplicate", "delete"]};
+  }
+  if (item.kind === "text") return {label: "Text", actions: ["edit", "duplicate", "delete"]};
+  if (item.kind === "wire") return {label: "Wire", actions: ["duplicate", "delete"]};
+  return {label: "Unused pin mark", actions: ["delete"]};
+}
+
+function run(action: Action) {
+  const [item] = SchematicState.selected;
+  switch (action) {
+    case "edit":
+      if (item) void editSchematicItem(item);
+      return;
+    case "unlock":
+      return toggleLocks();
+    case "turn":
+      return rotateSchematic(true);
+    case "mirror":
+      return mirrorSchematic();
+    case "place":
+      if (item?.kind === "symbol") placeSymbolOnBoard(item.id);
+      return;
+    case "show":
+      if (item?.kind === "symbol") showSymbolOnBoard(item.id);
+      return;
+    case "duplicate":
+      return duplicateSchematic();
+    case "delete":
+      return deleteSchematicSelection();
+  }
+}
+
+function deselect() {
+  SchematicState.selected = [];
+  requestRedraw();
+}
+
+export function SchematicSelectionBar() {
+  const label = useEditor(() => selection().label);
+  const actions = useEditor(() => selection().actions, shallowEqual);
+  return (
+    <div id="schematicSelectionBar" className="selection-bar" role="toolbar" aria-label="Selected on the schematic" hidden={!actions.length}>
+      <span className="selection-bar-label">{label}</span>
+      {actions.map(action => {
+        const {icon, label, short, title} = ACTIONS[action];
+        return (
+          <button key={action} data-action={action} className={action === "delete" ? "is-danger" : action === "place" ? "is-primary" : undefined}
+            title={title} aria-label={label} onClick={() => run(action)}>
+            <Icon name={icon}/>
+            {short ? <><span className="label-long">{label}</span><span className="label-short">{short}</span></> : <span>{label}</span>}
+          </button>
+        );
+      })}
+      <button className="selection-bar-close" title="Deselect (Esc)" aria-label="Deselect" onClick={deselect}>
+        <Icon name="x"/>
+      </button>
+    </div>
+  );
+}

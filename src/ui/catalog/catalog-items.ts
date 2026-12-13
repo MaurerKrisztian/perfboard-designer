@@ -11,6 +11,10 @@ import {CUSTOM_PART_ID, customPartShape} from "../../parts/custom-parts";
 import {CustomParts, isArmed as isCustomPartArmed} from "../../features/custom-parts";
 import {openDialog} from "../dialogs/dialog-store";
 import {catalogVersion} from "../../features/catalog/catalog-events";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import type {RequiredPart} from "../../project-file/requirements";
+import {advancedPlan, icPlan, schematicArmedWith, standardPlan} from "../../features/schematic/schematic-parts";
+import {armSymbol, setSchematicTool} from "../../features/schematic/schematic-tools";
 
 // One entry in the Components panel, whichever placement system backs it. The panel and search
 // only ever deal with these - activate/isArmed/remove hide which system a part belongs to.
@@ -27,6 +31,7 @@ export interface CatalogItem {
   iconPath?: string;
   emoji: string;
   activate: () => void;
+  plan?: () => RequiredPart;
   // Whether this is the part currently armed for placement.
   isArmed: () => boolean;
   // Only on user-created parts.
@@ -37,6 +42,24 @@ export interface CatalogItem {
 function isArmed(kind: "standard-component" | "advanced-component", definitionId: string): boolean {
   const active = ToolState.active;
   return active.kind === kind && active.definitionId === definitionId;
+}
+
+// While the schematic is in front, a part picked arms its symbol instead, to place on the schematic
+// (src/features/schematic/), and the parts list's highlight follows that: `plan` is what's placed
+// for it, `matches` says whether a symbol being placed is one of it.
+function onSchematicToo(item: CatalogItem, plan: () => RequiredPart, matches: (part: RequiredPart) => boolean): CatalogItem {
+  const {activate, isArmed: armedOnBoard} = item;
+  const forSchematic = () => WorkspaceState.focus === "schematic";
+  return {
+    ...item,
+    plan,
+    activate: () => {
+      if (!forSchematic()) activate();
+      else if (schematicArmedWith(matches)) setSchematicTool({kind: "select"});
+      else void armSymbol(plan(), undefined, item.key);
+    },
+    isArmed: () => forSchematic() ? schematicArmedWith(matches) : armedOnBoard(),
+  };
 }
 
 // Every kind the custom part chooser makes, so a search for any of them finds it.
@@ -62,7 +85,7 @@ export function buildCatalog(): CatalogItem[] {
   ];
 
   for (const def of COMPONENT_DEFINITIONS) {
-    items.push({
+    items.push(onSchematicToo({
       key: standardKey(def.id), isAction: false, name: def.name, categoryId: def.category,
       keywords: def.keywords ?? [], iconPath: getIconPath(def), emoji: "🧩",
       // Clicking the already-armed part again disarms it
@@ -70,23 +93,23 @@ export function buildCatalog(): CatalogItem[] {
         ? {kind: "select"}
         : {kind: "standard-component", definitionId: def.id}),
       isArmed: () => isArmed("standard-component", def.id)
-    });
+    }, () => standardPlan(def.id), part => part.kind === "standard-component" && part.definitionId === def.id));
   }
 
   for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
-    items.push({
+    items.push(onSchematicToo({
       key: advancedKey(def.id), isAction: false, name: def.name, categoryId: def.category,
       keywords: def.keywords ?? [], iconPath: getAdvancedIconPath(def), emoji: "🧩",
       activate: () => setActiveTool(isArmed("advanced-component", def.id)
         ? {kind: "select"}
         : {kind: "advanced-component", definitionId: def.id, rotation: 0}),
       isArmed: () => isArmed("advanced-component", def.id)
-    });
+    }, () => advancedPlan(def.id), part => part.kind === "advanced-component" && part.definitionId === def.id && !part.custom));
   }
 
   for (const ic of Ic.IC_CONTAINER) {
     const def = ic.definitionId ? getIcDefinition(ic.definitionId) : undefined;
-    items.push({
+    items.push(onSchematicToo({
       key: icKey(ic), isAction: false, name: ic.name, categoryId: ic.category,
       keywords: def?.keywords ?? [], iconPath: svgDataUri(ic.isModule ? moduleIconSvg() : dipIconSvg()), emoji: ic.category.indexOf("modules") === 0 ? "📟" : "📦",
       activate: () => selectIc(ic.id),
@@ -96,14 +119,14 @@ export function buildCatalog(): CatalogItem[] {
       },
       edit: ic.isCustom ? () => openDialog({kind: "ic-editor", type: ic.isModule ? "module" : "ic", editing: ic}) : undefined,
       remove: ic.isCustom ? () => deleteCustomIc(ic.id) : undefined
-    });
+    }, () => icPlan(ic), part => part.kind === "ic" && part.name === ic.name && part.widthPin === ic.widthPin && part.heightPin === ic.heightPin));
   }
 
   // The user's own parts, each placed with its own spec: modules with pins anywhere, and parts in a
   // built-in part's package, listed beside it.
   for (const part of CustomParts.parts) {
     const shape = customPartShape(part.shape);
-    items.push({
+    items.push(onSchematicToo({
       key: customPartKey(part.id), isAction: false, name: part.name, categoryId: shape?.category ?? "modules.custom",
       keywords: shape ? ["custom", ...(shape.keywords ?? [])] : ["custom", "module"],
       iconPath: shape ? getAdvancedIconPath(shape) : svgDataUri(customPartIconSvg(part)), emoji: shape ? "🧩" : "📟",
@@ -113,7 +136,8 @@ export function buildCatalog(): CatalogItem[] {
       isArmed: () => isCustomPartArmed(part.id),
       edit: () => openDialog(shape ? {kind: "custom-shape", editing: part} : {kind: "custom-module", editing: part}),
       remove: () => part.id && CustomParts.remove(part.id),
-    });
+    }, () => advancedPlan(CUSTOM_PART_ID, part),
+    plan => plan.kind === "advanced-component" && !!plan.custom && (plan.custom === part || (!!part.id && plan.custom.id === part.id))));
   }
 
   return items;

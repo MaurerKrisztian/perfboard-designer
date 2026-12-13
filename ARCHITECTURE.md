@@ -10,8 +10,8 @@ Version 7 adds an optional `instanceId` to each placed part
 (`src/project-file/component-ids.ts`). It never raises a file's version: older readers skip it,
 and identities only matter to requirements, which are version 8. The reader gives legacy parts deterministic IDs; new
 browser/MCP parts receive UUIDs. Constructors give duplicates fresh IDs, loading restores IDs,
-and serialization preserves them. IDs are project-scoped. A top-level `schematic` field written
-by older editors is ignored on load and not saved again.
+and serialization preserves them. IDs are project-scoped. A top-level `schematic` field of another
+shape, written by editors from before version 15, is dropped on load (The schematic, below).
 
 Version 9 adds a jumper's optional `side: "bottom"` (the solder side; absent is the top), the
 only thing that raises a file to 9 on its own. Version 8 adds optional independent `requirements`, defined and checked by
@@ -150,6 +150,81 @@ side in `src/features/integrations/`, its UI in `src/ui/integrations/`.
   problem: `validateRequirements()` reports it as `unplaced-component`, which the panel leaves to
   To place, and the empty board's card offers to place them, stepping aside while they're placed.
 
+**Shared circuit and physical layouts.** `CircuitRequirements` carries logical component IDs,
+pin numbers, nets and unused pins. `src/project-file/circuit.ts` defines the `CircuitLayout`
+interface. A physical layout supplies its placed IDs, groups of connected pins and pin mapping.
+`boardLayout()` adapts perfboard and stripboard geometry, including passives mounted in reverse.
+A breadboard adapter can supply groups that include the board's built-in conductors.
+`circuitFromLayout()` traces actual connections only on explicit import. `boardProgress()`
+counts correctly connected nets, excluding any involved in conflicts. The saved project still
+uses the original board fields, optional requirements and optional schematic.
+
+**The schematic** (version 15's optional `schematic`, which never raises a file's version: older
+readers skip it, and the board and its requirements are the same without it). It's the circuit
+drawn as symbols, wires, net labels, power ports and grounds, beside the board that builds it, and
+it's the board's intended connectivity in the form people draw: while a project has one, its
+requirements are the schematic's connections. So the board is checked against what's drawn, its
+parts wait in To place until they're on the board, and the ratsnest and the autorouter wire what
+it says; nothing in the checks, the ratsnest or the autorouter knows schematics exist. A symbol and
+the part placed for it are one part: the symbol's `id` is the board part's `instanceId` (and its
+required component's id), and its ref, value, colour and pin names are the board part's.
+- **The pure core, `src/project-file/schematic/`**: `schematic-file.ts` the format (symbols with a
+  `RequiredPart`, the same plan an imported netlist's parts have; straight wires; labels; marks of
+  pins not connected; words), every field documented there; `read-schematic.ts` reads it as
+  strictly as the board (a `schematic` of another shape has none of its entries and is dropped);
+  `schematic-symbols.ts` is the one place a symbol's pins and body are worked out (two-lead parts
+  by their definition's `symbol`, a pot, a changeover switch, transistors and MOSFETs by `variant`,
+  regulators, push buttons, else a box with the pins' names), as `part-geometry.ts` is for the
+  board; `schematic-nets.ts` what it connects (ends meeting join, an end on a wire joins it,
+  crossings don't, labels of one name are one net), which everything reads connections from;
+  `schematic-requirements.ts` the connections as requirements (`schematicRequirements()`,
+  `sameConnections()`); `schematic-checks.ts` its likely mistakes, for the editor's panel and the
+  MCP server; `schematic-edit.ts` pure changes (moving a symbol drags the wires on its pins);
+  `schematic-routing.ts` routes around bodies and existing contacts. Geometry edits compare the
+  resulting pin and label groups with the originals before accepting a move. `schematic-layout.ts`
+  uses `layout-parts.ts` and `layout-wires.ts` for guided placement, routing and label placement.
+  The editor and MCP both use this code. Position locks persist on symbols. Layout groups
+  are input to a layout operation and their headings become ordinary text. `schematic-sources.ts` supplies the
+  things it lays out (the board as wired, the requirements); `schematic-project.ts` keeps a project
+  file and its schematic in step for a program that edits files (`withSchematic()`,
+  `schematicInStep()`). `src/project-file/part-plans.ts` is what to place for a part and the plan of
+  a placed one (`placedPartPlan()`), shared with To place.
+- **Drawing**: `src/board-render/schematic/` (`drawSchematic()` on any Painter, a dark or paper
+  palette, `symbol-art.ts` for the bodies; `renderSchematicSvg()` for pictures). The editor draws it
+  on a canvas of its own; downloads, the project PDF's Schematic section, the shared board's page
+  (its picture's Schematic view, which lights what the page names: a part's symbol, a net's wires
+  and labels, the board's pins taken through `turnedParts()`, so a resistor in the other way round
+  lights the right net) and the MCP server's pictures draw the same.
+- **The editor**: `SchematicState` (the schematic, its tool, selection, view) and `WorkspaceState`
+  (which side shows: schematic, board, or both side by side, and which is in front, taking the keys,
+  the tool rail, the parts list and the right panel). `src/features/schematic/`:
+  `schematic-document.ts` changes it as one undoable `set` of `schematic` that records the
+  requirements it makes in the same `batch`, opens it with a project and notices when a file's
+  requirements say otherwise (`outOfStep`, which the panel offers to settle either way);
+  `schematic-sync.ts` follows every redraw: the schematic drawn again, its selection mirrored on the
+  board while both show, and shortly after a board change the symbols in step with their parts
+  (`part-facts.ts`: a ref, value, colour or pin names changed on either side change on both, in one
+  step); `schematic-view.ts` the canvas, zoom and pan (an endless sheet, fitted again as its pane
+  changes size while it was fitted); `schematic-input.ts` the pointer (a drag from a pin's end
+  wires, a drag on bare sheet pans, Shift a box); `schematic-tools.ts` the tools and
+  `schematic-preview.ts` what they'd put down; `schematic-hit.ts` what's where;
+  `schematic-actions.ts` what's done to the selection and going between a symbol and its part
+  (`Place on board` arms that part's placement on the board); `schematic-parts.ts` the parts list's
+  parts as the schematic places them; `schematic-shortcuts.ts` its keys (`ShortcutRegistry`'s
+  `scope: "schematic"`, live while it's in front); `schematic-export.ts` its SVG and PNG;
+  `workspace.ts` switching sides. The UI is `src/ui/schematic/` (`SchematicWorkspace.tsx`, its
+  canvas, toolbar, tool rail, selection bar and status; `SymbolPalette.tsx`, the toolbar's supplies,
+  net labels and marks; `SchematicPanel.tsx`, the right panel: its problems, how far the board has got with To
+  place, the board's parts it lacks, its nets; `SymbolDialog.tsx`, a symbol's value, ref, type and
+  pinout; `SchematicEmptyState.tsx`, the ways to start one) and the header's `WorkspaceSwitch.tsx`.
+- **The MCP server** starts a circuit with `create_circuit`. `mcp/src/edit-schematic.ts` changes the
+  drawing incrementally by part identity or reference in an `edit_project` batch. An agent can
+  also supply a whole drawing (`set_schematic`, `mcp/src/schematic-spec.ts`:
+  parts not on the board, nets of pins by name, unused pins, laid out by `layoutSchematic()`), or
+  from the board, keeps it in step after every edit, places a drawn part by its ref alone
+  (`add_part`), reads it (`get_schematic`) and draws it (`render_board`/`show_board` with
+  `view: "schematic"`). Section 12.
+
 Contents:
 
 1. [Overview](#1-overview)
@@ -184,7 +259,7 @@ at https://perfboarddesigner.com.
 | `/learn/` | `learn/index.html`, `learn/*/index.html`, `src/learn/` | Static articles (SEO), JS-free but for the consent banner: a series of beginner guides to the craft, not the editor (choosing a board, layout, wiring, stripboard, soldering tools and safety, soldering technique, testing), with an index page. Reuses the landing's and the guide's styles; `learn.css` adds callouts and the series' cards. The diagrams are SVG files in `assets/images/learn/diagrams/`, each with its own patterns and dark background, shown with `<img>` and alt text so search engines index them (Google Images skips inline SVG). Each article has a visible byline and update date to match its structured data. Each article links into the editor where it helps, and its example boards open on `/view/` by share link. The series is a build-along: the 555 blinker is planned, wired, soldered and tested (with the readings to expect) across the articles, its parts list on the index, and all of it on one project page (`learn/555-led-blinker/`: the schematic, how it works, every part's job, both layouts, the build, the test and troubleshooting). Beside the series are a glossary (`learn/glossary/`) and a one-page bench card to print (`learn/bench-card/`, kept to one A4 or Letter page by `learn.css`'s print styles). Each page has its own link-preview picture in `assets/images/learn/og/`. A new article is a new folder, a `vite.config.ts` input, a sitemap entry, and a card on the index and in the pager of its neighbors. Linked from the editor's Help menu. |
 | `/contributors/` | `contributors/index.html`, `src/contributors/` | Contributors, live from the GitHub API. Imports nothing from the editor. |
 | `/mcp-server/` | `mcp-server/index.html`, `src/mcp-page/` | How to connect AI agents to the hosted MCP server. Keep its steps in step with `mcp/README.md`. |
-| `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board with its description, parts and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
+| `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board (and its schematic, if it has one) with its description, parts and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
 | `/watch/` | `watch/index.html`, `src/watch/` | The demo video's own page (SEO): the video is its main content, so search can show it as a video, with its chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web` writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
 | `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
@@ -241,11 +316,13 @@ src/
     header/, sidebar/, catalog/, board/, nets/, dialogs/, mobile/   components by area
     components/, hooks/, lib/   shared components (Modal, Icon…), hooks (useEditor…), helpers
     integrations/      the schematic import's dialog and its ways in, for the rest of the UI
+    schematic/         the schematic editor's UI: its workspace, panel, palette and dialogs
   state/               the editor core's state, as static fields on plain classes (the "stores")
   interfaces/          shared editor types: dots, lines, placed parts, undo changes
   features/            the editor core: one concern per module, as plain functions
     editor.ts          the core's entry points: attachBoard(), startEditor()
     integrations/      the editor's side of importing schematics (not the core: nothing in it imports this)
+    schematic/         the schematic editor: its document, canvas, input, tools, sync with the board
     test-handle.ts     window.__perfboard on the dev server: the board's state, for testing in a browser
     tools/             what a click on the board does, one behaviour per tool
     standard-components/, advanced-components/   the placed-part classes of the two part systems
@@ -255,8 +332,8 @@ src/
     board-3d/          the 3D board: showing it, aiming its input at the board, what to mark on it
   parts/               PURE: part definitions, categories, values, and where a placed part's pins and body are
   project-file/        PURE: the project file format, its reader, pins, nets, rails and polarity, crossings, share links,
-                       the autorouter (autoroute/)
-  board-render/        PURE: draws a board from a project file onto any Painter
+                       the autorouter (autoroute/), the schematic (schematic/: format, symbols, connections, layout)
+  board-render/        PURE: draws a board (and a schematic, schematic/) from a project file onto any Painter
   integrations/        PURE: schematics from other programs (kicad/…) as a board's requirements
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
   landing/, contributors/, mcp-page/, view-page/   the other pages' own code
@@ -842,7 +919,8 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 15 (the board's own hole names, `holeNames`: section 6;
+- `project-file.ts` defines version 15 (the board's own hole names, `holeNames`: section 6, and
+  the schematic described under Requirements above;
   version 14 added what to place for a required part, and a required net's
   name: Requirements above; version 13 added parts and wires off the board, in the space the board's
   `offBoardSpace` keeps round it: section 6; version 12 the board's own build order, `build`,
@@ -858,7 +936,7 @@ MCP server.
   board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
   a wire bends, else 3. So a board without them still opens in editors and MCP servers from before.
   The description doesn't raise it (nor do part identities, a part's own pin names, the build
-  order, version 14's parts to place and nets' names or version 15's hole names): older readers skip
+  order, version 14's parts to place and nets' names or version 15's hole names or schematic): older readers skip
   the field, and the board is the same without it, its pins going by the part's own names, its build
   by the automatic order and its holes by the usual names. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
   and the Worker are released together for these (and for version 13, which older readers refuse).
@@ -950,8 +1028,9 @@ names a copy stored on Perfboard Designer's project storage instead.
   `hosted-project.ts`, `project-storage.ts`, `project-document.ts` and `print-style.ts`), and the 3D
   viewer loads when it's asked for. What a link says goes in as text; the picture is an `<img>`, in
   which an SVG can't run anything, and the description comes from `descriptionHtml()`.
-  `board-picture.ts`'s `BoardPicture` shows the board as it looks, in the circuit view or from the
-  solder side (`view-switch.ts`, a `PictureView` each) and lights
+  `board-picture.ts`'s `BoardPicture` shows the board as it looks, in the circuit view, from the
+  solder side or, for a project that has one, as its schematic (`view-switch.ts`, a `PictureView`
+  each, `BoardPicture.views` the ones this board has) and lights
   up whatever the page names (a part or pin in the text or the parts list, a net or a pin in the
   nets) by drawing the board again with `view.selected` and a `view.highlight` (drawn from below too,
   mirrored, on the solder side) and changing every `<img>` it feeds once the new picture is decoded,
@@ -1548,7 +1627,8 @@ definition's `iconFile`, else `<id>.svg`). Painters ask for icons by file name:
 | PNG export | `src/features/project/save-image.ts` (`downloadAsImage`) | `CanvasPainter` on an offscreen canvas at 2× | labels and the circuit view as shown |
 | SVG export | `save-image.ts` (`downloadAsSvg`) | `renderBoardSvg` with fetched icons | labels and the circuit view as shown |
 | Project PDF | `src/features/project/project-document.ts` (`exportProjectPdf`), its board pictures from `print-board.ts` | `renderBoardSvg`, scaled to the page, or sized in mm (2.54 mm a hole) for the true-size pages, which show the board's own area only (`boardOnly`) | top with labels, the solder side, and the circuit view |
-| Shared board's page | `src/view-page/board-picture.ts` | `renderBoardSvg` with fetched icons, shown as an `<img>` (and full screen, `board-zoom.ts`) | labels and hole labels on, the circuit view or the solder side; what the page lights up as `selected` and `highlight` |
+| Shared board's page | `src/view-page/board-picture.ts` | `renderBoardSvg` with fetched icons, shown as an `<img>` (and full screen, `board-zoom.ts`); its Schematic view `renderSchematicSvg` | labels and hole labels on, the circuit view or the solder side; what the page lights up as `selected` and `highlight` |
+| Schematic | `src/features/schematic/schematic-view.ts` (the editor), `schematic-export.ts` (SVG, PNG), the project PDF's Schematic section, `mcp/src/board-image.ts`'s `schematicSvg` | `drawSchematic` on a `CanvasPainter`, or `renderSchematicSvg` | dark or paper, pin numbers or not; the editor's selection and lit nets |
 | Thumbnails | `src/features/project/project-thumbnail.ts` | `CanvasPainter`, scaled to fit | `PLAIN_VIEW` |
 | Catalog chip icons | `dipIconSvg()` / `moduleIconSvg()` in `artists/ic-package/` | `SvgPainter` | n/a |
 | MCP pictures | `mcp/src/board-image.ts`, Worker `GET /render.svg` | `renderBoardSvg`, icons baked in | labels on |
@@ -1763,9 +1843,10 @@ dependency is listed in one place.
 | `checked-project.ts` | the board checked, and its nets, as `new_project`, `edit_project` and `autoroute` reply with it |
 | `tools/board-tools.ts` | `validate_project`, `get_nets`, `get_pin_positions`, `get_build_steps` (the build guide's steps, with how `set_build_order` names each thing), `render_board` (text or PNG) |
 | `tools/share-link-tools.ts` | `make_share_link` (link + `image` URL, `page` for a project with a description, optionally stored too), `read_share_link` |
-| `tools/show-board-tool.ts`, `board-view/` | `show_board`: an MCP App (`ui://perfboard/board-view.html`) showing the user the board in the chat; the picture goes in the result's `_meta`, for the page only, and `view.ts` (bundled for the browser into `view.html`) speaks the MCP Apps messages itself |
-| `board-image.ts` | SVG pictures via the board renderer |
-| `board-png.ts` | PNG pictures: that SVG rasterized by resvg-wasm, which each entry point hands over (`setResvgWasm`) |
+| `tools/show-board-tool.ts`, `board-view/` | `show_board`: an MCP App (`ui://perfboard/board-view.html`) showing the user the board (or, `view: "schematic"`, its schematic) in the chat; the picture goes in the result's `_meta`, for the page only, and `view.ts` (bundled for the browser into `view.html`) speaks the MCP Apps messages itself |
+| `tools/schematic-tools.ts`, `schematic-spec.ts` | `get_schematic` (its parts, nets, unused and unconnected pins, problems from `schematicChecks()`, and how far the board has got); `edit_project`'s `set_schematic` (`schematicFromSpec()`: the circuit an agent gives, pins read as `expectNets` reads them and by their symbol's names, a transistor's B, C and E, laid out by `layoutSchematic()`; or `fromBoard`) and `remove_schematic`. While a project has one, `applyEdits()` keeps it and the requirements in step (`schematicInStep()`), `add_part` with the ref of a part drawn but not placed places it as drawn (its identity the symbol's), and `expectNets` are never saved over its connections |
+| `board-image.ts` | SVG pictures via the board renderer (`schematicSvg()` the schematic's) |
+| `board-png.ts` | PNG pictures: that SVG rasterized by resvg-wasm, which each entry point hands over (`setResvgWasm`); `schematicPng()` for `render_board`'s `view: "schematic"` |
 | `image-requests.ts` | the Worker's `GET /render.svg` and `/render.png`, a board from a share link's parameters |
 | `project-handles.ts` | projects kept under a `projectId` (memory on stdio, a Durable Object each on the Worker) |
 | `stored-projects.ts` | stored projects: a frozen copy under a short id from a name, a hash added when it's taken; `ProjectStorage` is a Durable Object each on the Worker (`StoredProjectHolder`, deleted after a year unopened), the hosted server's HTTP API on stdio |

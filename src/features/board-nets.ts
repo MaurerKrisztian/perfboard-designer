@@ -103,10 +103,15 @@ export function toggleNetHighlight(net: Net) {
 
 // Lights up the board nets that hold these pins (a requirements report's).
 export function highlightRequiredPins(pins: RequiredPin[]) {
-  if (!current) return;
+  markRequiredPins(pins);
+  redrawCanvas();
+}
+
+// The split workspace mirrors the selection within a redraw. Don't recursively redraw here.
+export function markRequiredPins(pins: RequiredPin[]) {
+  if (!current || !pins.length) return setPicked(undefined);
   highlightRequirements(current.project, pins, current.nets);
   picked = undefined;
-  redrawCanvas();
 }
 
 const pinsKey = (pins: RequiredPin[]) => pins.map(requiredPinKey).sort().join(" ");

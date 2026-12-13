@@ -4,6 +4,8 @@ import type {ReactNode} from "react";
 // one sprite on the page (<IconSprite/>, rendered once by App), used by <Icon name="…"/>.
 
 const ICONS = {
+  "unlock": <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0M12 14v3"/></>,
+  "search": <><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></>,
   "select": <><path d="M4 3l6.5 17 2.4-7.1 7.1-2.4z"/><path d="M13.5 13.5l6 6"/></>,
   "wire": <><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="5" r="2.5"/><path d="M6.8 17.2 17.2 6.8"/></>,
   "solder-path": <><path d="M5 5v14h14" strokeWidth="4" opacity=".5"/><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/></>,
@@ -70,6 +72,17 @@ const ICONS = {
   "settings": <><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5"/><path d="M18.5 12H21M16.6 16.6l1.8 1.8M12 18.5V21M7.4 16.6l-1.8 1.8M5.5 12H3M7.4 7.4 5.6 5.6M12 5.5V3M16.6 7.4l1.8-1.8" strokeWidth="2.6"/></>,
   // Two pins and the route between them, with a spark: the autorouter.
   "autoroute": <><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="12.5" r="2.5"/><path d="M7 19.5h4.5a2 2 0 0 0 2-2v-3a2 2 0 0 1 2-2H17"/><path d="M7.5 2.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1z"/></>,
+  // A resistor's zigzag between two leads: the schematic.
+  "schematic": <path d="M2 12h3.5l1.5-4 3 8 3-8 3 8 1.5-4H22"/>,
+  // Two panes side by side: the schematic and the board both showing.
+  "split": <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></>,
+  // A net label's tag on the end of a wire.
+  "net-label": <><path d="M2 12h4"/><path d="M6 8h10l5 4-5 4H6z"/></>,
+  // A supply port: a bar on a stem, an arrow over it.
+  "power-port": <><path d="M12 22v-9M6 13h12"/><path d="M9 6l3-3 3 3M12 3v6"/></>,
+  // A pin's end marked not connected.
+  "no-connect": <><path d="M2 12h9"/><path d="m13 7 8 10M21 7l-8 10"/></>,
+  "text": <path d="M5 6V4h14v2M12 4v16M9 20h6"/>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

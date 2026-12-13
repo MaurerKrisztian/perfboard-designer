@@ -4,6 +4,8 @@ import {PartState} from "../../state/PartState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {partsToPlace, transposePlannedBlock} from "../../project-file/requirements";
 import {plannedPartValue} from "../../project-file/part-list";
+import {SchematicState} from "../../state/SchematicState";
+import {turnPlannedSymbol} from "../schematic/schematic-document";
 
 // What the placement tools do for a part placed from the Nets panel's To place list (an imported
 // netlist's parts, parts-to-place.ts): the new part is the required one, with its identity, ref,
@@ -28,11 +30,16 @@ export function applyPlan(part: Part, planned: PlannedPlacement) {
 }
 
 // A pin block turned before it's placed: the plan, and its required pins, are turned with it, so
-// the pins it's to join are still the same pins of the block.
+// the pins it's to join are still the same pins of the block. With a schematic, its symbol is
+// turned, and the requirements follow it.
 export function commitPlannedTurn(planned: PlannedPlacement) {
   const plan = planned.part;
   if (plan.kind !== "advanced-component" || !plan.rows || !plan.cols || !planned.rows || !planned.cols) return;
   if (planned.rows === plan.rows && planned.cols === plan.cols) return;
+  if (SchematicState.current) {
+    if (turnPlannedSymbol(planned.componentId)) planned.part = {...plan, rows: plan.cols, cols: plan.rows};
+    return;
+  }
   const current = RequirementsState.current;
   if (!current) return;
   RequirementsState.current = transposePlannedBlock(current, planned.componentId);

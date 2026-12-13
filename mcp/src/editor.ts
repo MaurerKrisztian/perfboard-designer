@@ -59,3 +59,26 @@ export {
 } from "../../src/project-file/autoroute/options";
 export {buildSteps, describeBuildSteps} from "../../src/project-file/build-order";
 export {type SavedBuildItem} from "../../src/project-file/project-file";
+export {
+  partsToPlace, placedIds, requiredNetReports, type RequiredPart, type RequiredPin,
+} from "../../src/project-file/requirements";
+export {componentId} from "../../src/project-file/component-ids";
+export {placedPartPlan, requiredPartName, requiredPartPins} from "../../src/project-file/part-plans";
+// The schematic (format version 15): the circuit as it's drawn, optional, whose connections are the
+// project's requirements while it has one. Laid out from a list of parts and nets, or from the
+// board; read for what it connects and its problems; drawn as a picture.
+export {
+  labelKey, samePoint, type SchematicSymbol, type SavedSchematic, SCHEMATIC_GRID_PX, type SymbolVariant,
+} from "../../src/project-file/schematic/schematic-file";
+export {type SchematicNet, schematicConnections, schematicPinKey} from "../../src/project-file/schematic/schematic-nets";
+export {
+  addLayoutNet, labelKindFor, layoutSchematic, relayoutSchematic, type LayoutNet, type LayoutOptions, type LayoutPart,
+} from "../../src/project-file/schematic/schematic-layout";
+export {boardProgress} from "../../src/project-file/circuit";
+export {boardLayoutParts, schematicFromBoard, schematicFromRequirements} from "../../src/project-file/schematic/schematic-sources";
+export {updateSymbols, withBoardParts} from "../../src/project-file/schematic/schematic-edit";
+export {sameConnections} from "../../src/project-file/schematic/schematic-requirements";
+export {schematicChecks} from "../../src/project-file/schematic/schematic-checks";
+export {requirementsFollowSchematic, schematicInStep, withSchematic} from "../../src/project-file/schematic/schematic-project";
+export {symbolShape, symbolPins, labelDirection, labelRotationFor} from "../../src/project-file/schematic/schematic-symbols";
+export {renderSchematicSvg, schematicBounds} from "../../src/board-render";

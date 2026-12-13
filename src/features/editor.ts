@@ -22,6 +22,7 @@ import {createDotGrid} from "./project/resize-grid";
 import {startProjects} from "./project/current-project";
 import {startOpeningSharedLinks} from "./project/open-shared-link";
 import {startAccount} from "./account/account";
+import {startSchematicEditor} from "./schematic/schematic-editor";
 
 // The editor core's two entry points for the UI (src/ui/). Everything else the UI does goes through
 // the functions of the feature modules, and it hears about changes through editor-events.ts.
@@ -48,6 +49,7 @@ export function startEditor() {
   if (started) return;
   started = true;
   registerEditorShortcuts();
+  startSchematicEditor();
   listenForShortcuts();
   listenForWireDragKeys();
   restorePartLabels();

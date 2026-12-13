@@ -1,7 +1,7 @@
 # Perfboard Designer MCP server
 
 An [MCP](https://modelcontextprotocol.io) server that lets an AI agent (Claude, or any MCP
-client) design perfboard and stripboard layouts for
+client) draw schematics and design perfboard and stripboard layouts for
 [Perfboard Designer](https://perfboarddesigner.com). The agent looks up parts, writes the board
 as a project file, checks it, and gives you a **share link**. Clicking the link opens the board in
 the editor, where you can look at it and change it.
@@ -74,23 +74,67 @@ public unless set, and `off` to do without (agents are then not offered it):
 
 Point them at a local Worker with `http://localhost:8787/render.svg` and `http://localhost:8787`.
 
+## Start with a schematic
+
+Call `create_circuit` with parts and nets. The editor places the symbols and draws connections.
+This example creates a project with an LED, a current-limiting resistor and a power connector.
+
+```json
+{
+  "components": {"J1": "screw-terminal-2", "R1": "resistor 1k", "D1": "red LED"},
+  "nets": {"VCC": ["J1.1", "R1.1"], "OUT": ["R1.2", "D1.A"], "GND": ["D1.K", "J1.2"]}
+}
+```
+
+Pass its `projectId` to `get_schematic` and to `render_board` with `view: "schematic"`. Use
+`format: "spec"` on `get_schematic` for the circuit with numbered pins or `format: "drawing"`
+for positions, locks, pin ends, wires, labels and notes. Keep the original project for custom
+part definitions and manual layout. To change it, send an `edit_project` batch with that
+`projectId` and an `ops` list like this one. If any op fails the entire batch rolls back.
+
+```json
+[
+  {"op": "update_part", "ref": "R1", "value": "470Ω"},
+  {"op": "add_symbol", "ref": "C1", "part": "ceramic-capacitor", "value": "100n"},
+  {"op": "connect", "name": "VCC", "pins": ["C1.1"]},
+  {"op": "connect", "name": "GND", "pins": ["C1.2"]},
+  {"op": "update_symbol", "ref": "J1", "locked": true},
+  {"op": "auto_layout", "layout": {"groups": {"Input": ["J1", "C1"], "Indicator": ["R1", "D1"]}}}
+]
+```
+
+Incremental edits keep the rest of the drawing. `disconnect` detaches pins, `rename_net`
+changes matching labels, `set_unused` toggles unused pins and `remove_symbols` removes
+symbols from the drawing only. Use `update_symbol` for position, rotation, mirroring or a lock
+and `set_schematic_text` for notes. `auto_layout` keeps locked parts fixed and accepts
+`layout.preservePositions` to rewire in place. The same layout settings on `create_circuit`
+allow groups, direction (`left-to-right` or `top-to-bottom`) and connection style (`auto`,
+`prefer-wires` or `labels`). To draw inside an existing project, use `set_schematic` with the
+circuit, `fromRequirements: true` or `fromBoard: true`. Explicit `replace: true` is required
+to overwrite a drawing or change the project's intended connections with `set_schematic`.
+
+A successful edit can still report board errors for unplaced parts. To build the board, use
+`set_board` and `add_part` by ref, then run `autoroute` with the saved connections.
+
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
-| `list_parts` | Lists the parts a project can place (175 today). Without a query, every part by category, one line each (its id, name and pin count). With words such as `"capacitor"` or `"555"`, the parts matching all of them, or the closest ones when none do. |
+| `list_parts` | Lists every part a project can place. Without a query, every part by category, one line each (its id, name and pin count). With words such as `"capacitor"` or `"555"`, the parts matching all of them, or the closest ones when none do. |
 | `get_part` | Parts in full, as many as you name in `ids`: which list each goes in, its pins and pin labels, polarity, value unit, holes its body covers, the box its body takes (`body`), which way a side that has to face out of the board faces at each rotation (`front`: a socket's opening, a screw terminal's wire openings, a shaft), and an example entry to copy. |
 | `new_project` | Starts a project kept in memory and returns its `projectId`: a blank perfboard or stripboard of the size you give, or a copy of an example (`example: "555-led-blinker"`). |
-| `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |
+| `create_circuit` | Starts a project from a circuit in one call. See [Start with a schematic](#start-with-a-schematic). |
+| `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), [schematic edits](#start-with-a-schematic) including `set_schematic` and `remove_schematic`, `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |
 | `autoroute` | Wires the board with the editor's own autorouter (the one behind its Autoroute button): the nets in `expectNets` (given or remembered), which it saves in the project as its required connections, so the editor shows the user them, ticked off as they're wired, and can autoroute them again; else the project's saved required connections (`requirements.nets`). On a perfboard it adds solder paths and jumpers, on a stripboard links and strip cuts, and leads to parts off the board; it keeps the wires there and wires only what's missing, never joins a net to anything else, and checks what it lays with the board's own checks, leaving a net unwired rather than wired wrong. `settings` are the editor's Autoroute settings (wire kinds, few bends or short wires, crossings, diagonals, jumpers under parts or on the solder side, cuts, colours, effort). `fromScratch` takes every wire (and a stripboard's cuts) off first and wires every net again, `dryRun` only reports what it would do, so settings can be compared, and `only` wires just the nets holding some pins. Returns what it added and took off, each net it couldn't wire with why, and the board checked as `edit_project` does. |
 | `get_project` | The whole project file of a kept project. |
 | `get_pin_positions` | Where every placed part's pins land on the board after rotation, e.g. `U1 pin 8 (VCC) at [9, 3]`, so wires can be routed to the right holes. |
 | `get_build_steps` | The order to build the board in, a step at a time, as the editor's build mode, the shared board's page and the project PDF walk a builder through it: the board's own build order, else the automatic one (the parts first, lowest first, then the wire links and the copper side's wiring, a test before the chips and the parts on female headers go in). Each thing with what it is, where it goes and how `set_build_order` names it. |
-| `render_board` | Draws the board as text, one cell per hole with column and row numbers: pins by part key and number (`a1`), holes under a body, wire ends, holes a wire runs over without joining them, strip cuts and holes with notes, then which part each key is and every wire with its net. `area` draws only part of the board (needed above 6000 holes). `format: "png"` draws a picture instead, as the editor draws it (holes 50 px apart, scaled down to fit 1000 px; `area` crops it), for an agent to look at. |
+| `render_board` | Draws the board as text, one cell per hole with column and row numbers: pins by part key and number (`a1`), holes under a body, wire ends, holes a wire runs over without joining them, strip cuts and holes with notes, then which part each key is and every wire with its net. `area` draws only part of the board (needed above 6000 holes). `format: "png"` draws a picture instead, as the editor draws it (holes 50 px apart, scaled down to fit 1000 px; `area` crops it), for an agent to look at; `view: "schematic"` draws the project's schematic instead. |
+| `get_schematic` | Reports the parts, IDs, nets, unused or unconnected pins, problems and board progress. Use `format: "spec"` to get reusable circuit inputs or `format: "drawing"` for geometry. |
 | `get_nets` | Which pins the board connects: each net with its name (e.g. `GND`), its pins (`U1.8 VCC` for a chip pin, `D1.K` or `C1.+` for a polarized lead, `R1.1` otherwise) and its wires, plus pins connected to nothing, junctions (holes where three or more things join) and crossings (where a wire goes over another wire or a hole without joining it). |
 | `validate_project` | Lists every problem, with where it is: unreadable entries, unknown parts, pins off the board, two parts' pins in one hole (but a part plugged into female headers, every pin in a socket; two parts' leads are only a warning), overlapping parts, wires that connect nothing (a loose end, or no pins on their net), a two-lead part shorted out (both leads on one net or strip), IC pins and two-lead parts' leads connected to nothing, supply rails shorted together (VCC with 5V is one rail, VCC with GND a short), LEDs, electrolytic capacitors and + and − pins in backwards or a diode conducting straight across the supply (judged by the rails: pins named like VCC, GND or 5V, battery holders' terminals and holes noted `+9V`), and on a stripboard, pins or wire ends in a cut hole. Notes list what's worth a look but often meant: a wire passing over a pin without ending there, a strip joining a chip's own pins, wires crossing. The editor's Nets panel shows the same problems at the same levels: both use the editor's shared checker. Pass `expectNets` (the netlist you meant, e.g. `[["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]`) and every missing or extra connection is an error; for a kept project it's remembered, so `edit_project` and `make_share_link` check against it too, and saved in it as its required connections (`requirements`, which the editor shows the user), replacing any saved before (`[]` forgets it and takes them out). A whole project sent here is kept, and the reply gives its `projectId`. |
 | `make_share_link` | Validates the project (with `expectNets`, given or remembered, which the link carries as the project's required connections) and returns the link that opens it, and `image`: the address of an SVG picture of the board, drawn as the editor draws it (served by the hosted Worker, below). A project with a description also gets `page`: the same link opening a page to read, with the board, its description, parts and nets. It refuses a project with errors unless `allowErrors` is set. `editorUrl` points it at another copy of the editor, e.g. `http://localhost:3000/app/`; it defaults to `PERFBOARD_EDITOR_URL`. With `store: true` (or `storeAs: "led-blinker"`, the id it'd like), it also stores the project (below) and returns `stored`: its id, a short link and its file and pictures. The self-contained link is made either way, and if storing fails, `storeError` says why. |
-| `show_board` | Shows the user a picture of the board right in the chat, as the editor draws it, with a button that opens it in the editor: an [MCP App](https://modelcontextprotocol.io/docs/extensions/apps), for clients that show them (e.g. Claude, ChatGPT), which don't load Markdown images from links. The picture travels in the result's `_meta`, to the page and not to the agent; the page is the `ui://perfboard/board-view.html` resource. Clients without MCP Apps show nothing. |
+| `show_board` | Shows the user a picture of the board (or, with `view: "schematic"`, its schematic) right in the chat, as the editor draws it, with a button that opens it in the editor: an [MCP App](https://modelcontextprotocol.io/docs/extensions/apps), for clients that show them (e.g. Claude, ChatGPT), which don't load Markdown images from links. The picture travels in the result's `_meta`, to the page and not to the agent; the page is the `ui://perfboard/board-view.html` resource. Clients without MCP Apps show nothing. |
 | `read_share_link` | Reads the project out of a link you share with the agent (`z=`, `json=` or `src=`, a stored project's short link too) and keeps it under a `projectId`, so the agent can change an existing board. |
 
 Every tool that reads a project takes either `projectId` or the whole file as `project`. Kept
@@ -307,11 +351,24 @@ says how to remake them).
 
 ### Requirements and component identities
 
-The shared reader supports format 8, including optional independent `requirements`; format 7
-adds project-scoped component `instanceId` fields. `edit_project` preserves all intended nets,
+The shared reader supports files through format 15. Format 8 added optional `requirements`
+and format 7 added project-scoped component `instanceId` fields. `edit_project` preserves all intended nets,
 gives new parts fresh identities, and includes them in the requirement inventory without
 assigning connections. Removed required parts remain reportable by identity, even if another
-part reuses their reference name. A `schematic` field from older editors is ignored.
+part reuses their reference name. The reader skips unrelated legacy `schematic` shapes.
+
+The optional `schematic` introduced in format 15 does not raise a project's minimum format
+version. It holds symbols, wires and net labels, each symbol sharing its part's `instanceId` (`src/project-file/schematic/`). While a project has one,
+its connections are the project's requirements (`schematicRequirements()`), and `edit_project`
+keeps the two in step after every change (`schematicInStep()`: symbols follow their parts' refs and
+values); `expectNets` then only say what a call checks or routes, never replacing them.
+`set_schematic` (`schematic-spec.ts`) reads the circuit an agent gives into the editor's own layout
+(`layoutSchematic()`), so it needs no coordinates; pins are read as `expectNets` reads them, and by
+the names a symbol gives them (a transistor's B, C and E). Its parts not on the board wait to be
+placed: `add_part` with one's ref (and no `part`) places it as drawn, and the refs of parts still to
+place are kept for them. Without a schematic, the same goes for the parts an imported netlist's
+requirements plan. `get_schematic` reports it, `render_board`/`show_board` with `view: "schematic"`
+draw it with the editor's schematic renderer.
 
 When `requirements.validate` is true, checks also compare the board with the saved requirements:
 missing components/pins, missing connections and unexpected joins are errors; incomplete coverage
@@ -322,7 +379,7 @@ is a warning and never described as a full requirement match. Unspecified pins r
 user's editor lists the nets the agent meant, ticks them off and can autoroute them; `[]` forgets
 them and takes them out. While `expectNets` are given, checks go by them alone: the requirements
 made from them would say the same again.
-The project-format resource includes the requirement types.
+The project-format resource includes the requirement and schematic types.
 
 Deploy this shared reader with the frontend before sharing version-8 files through hosted
 storage. Embedded links remain usable without hosted storage.

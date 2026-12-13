@@ -20,6 +20,15 @@ import {currentBuildGuide} from "./build-guide";
 import {BuildState} from "../state/BuildState";
 import {partsToPlace, placedIds, requiredNetReports, validateRequirements} from "../project-file/requirements";
 import {placingRequiredPart} from "./parts-to-place";
+import {SchematicState} from "../state/SchematicState";
+import {WorkspaceState} from "../state/WorkspaceState";
+import type {WorkspaceLayout, Workspace} from "../state/WorkspaceState";
+import {symbolBounds, symbolPins} from "../project-file/schematic/schematic-symbols";
+import {schematicChecks} from "../project-file/schematic/schematic-checks";
+import type {SchematicPoint} from "../project-file/schematic/schematic-file";
+import {itemKey} from "../project-file/schematic/schematic-edit";
+import {connectionsOf} from "./schematic/schematic-document";
+import {sheetToClient} from "./schematic/schematic-view";
 
 // window.__perfboard: what the editor holds, for a person or a coding agent driving it in a
 // browser, without reading pixels or digging through localStorage. On the dev server only
@@ -71,6 +80,27 @@ export interface TestHandle {
   partToScreen(ref: string): {x: number; y: number} | null;
   // The whole board in a few lines of text: its size, parts, wires and nets.
   describe(): string;
+  // Which side shows (the header's switch: "schematic", "board" or "split", both side by side) and
+  // which one is in front, taking the keys, the tool rail and the panels.
+  workspace(): {layout: WorkspaceLayout; focus: Workspace};
+  // The project's schematic, null without one: each symbol (`ref`, `part`: its catalog id or chip
+  // name, where it is and each pin's end, in grid steps), the wires, labels (net labels, power
+  // ports, grounds), each net with its pins ("R1.2") and name, the problems the schematic panel
+  // lists, the tool ("select", "wire", "symbol", "label", "no-connect", "text", "erase"), what's
+  // selected ("symbol:<id>", "wire:3", "label:0"…), the symbol whose properties are open, and
+  // whether its required connections say otherwise (`outOfStep`).
+  schematic(): {
+    symbols: {id: string; ref: string; part: string; at: SchematicPoint; rotation: number; mirror: boolean; pins: {pin: number; name?: string; at: SchematicPoint}[]}[];
+    wires: {from: SchematicPoint; to: SchematicPoint}[];
+    labels: {kind: string; name: string; at: SchematicPoint}[];
+    nets: {name?: string; pins: string[]}[];
+    problems: {level: string; message: string}[];
+    tool: string; selected: string[]; editing?: string; outOfStep: boolean;
+  } | null;
+  // Where to click or tap to hit the schematic's point (x, y), in grid steps, in page pixels.
+  schematicToScreen(x: number, y: number): {x: number; y: number};
+  // Where to click or tap to hit a symbol's body (the middle of its box), in page pixels.
+  symbolToScreen(ref: string): {x: number; y: number} | null;
   // Counts the editor's changes: compare two readings to tell whether anything happened.
   version(): number;
   // Waits until the editor has been quiet for `quietMs` and the UI has caught up, then writes the
@@ -156,6 +186,37 @@ function describe(): string {
   ].join("\n");
 }
 
+function schematic(): ReturnType<TestHandle["schematic"]> {
+  const current = SchematicState.current;
+  if (!current) return null;
+  const connections = connectionsOf(current);
+  return {
+    symbols: current.symbols.map(symbol => ({
+      id: symbol.id, ref: symbol.ref, part: symbol.part.kind === "ic" ? symbol.part.name : symbol.part.definitionId,
+      at: symbol.at, rotation: symbol.rotation, mirror: !!symbol.mirror,
+      pins: symbolPins(symbol).map(({pin, name, at}) => ({pin, ...(name ? {name} : {}), at})),
+    })),
+    wires: current.wires.map(({from, to}) => ({from, to})),
+    labels: current.labels.map(({kind, name, at}) => ({kind, name, at})),
+    nets: connections.nets.filter(net => net.pins.length).map(net => ({
+      ...(net.name ? {name: net.name} : {}), pins: net.pins.map(pin => `${pin.ref}.${pin.pin}`),
+    })),
+    problems: schematicChecks(current, PartState.parts.map(part => ({id: part.instanceId, ref: part.ref})), connections)
+      .map(({level, message}) => ({level, message})),
+    tool: SchematicState.tool.kind,
+    selected: SchematicState.selected.map(itemKey),
+    ...(SchematicState.editing ? {editing: SchematicState.editing} : {}),
+    outOfStep: SchematicState.outOfStep,
+  };
+}
+
+function symbolToScreen(ref: string) {
+  const symbol = SchematicState.current?.symbols.find(s => s.ref === ref);
+  if (!symbol) return null;
+  const box = symbolBounds(symbol);
+  return sheetToClient(box.x + box.w / 2, box.y + box.h / 2);
+}
+
 function settled(quietMs = 150): Promise<void> {
   return new Promise(resolve => {
     let timer = window.setTimeout(done, quietMs);
@@ -223,6 +284,10 @@ export function installTestHandle() {
     },
     holeToScreen,
     partToScreen,
+    workspace: () => ({layout: WorkspaceState.layout, focus: WorkspaceState.focus}),
+    schematic,
+    schematicToScreen: sheetToClient,
+    symbolToScreen,
     describe,
     version: editorVersion,
     settled,

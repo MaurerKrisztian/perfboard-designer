@@ -12,10 +12,15 @@ import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {setSheet} from "../layout/layout-store";
 import {cx} from "../lib/class-names";
+import {SchematicState} from "../../state/SchematicState";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {bringForward} from "../../features/schematic/workspace";
 
 // To place: the required parts not on the board yet that come with what to place (an imported
 // schematic's, features/parts-to-place.ts), at the top of Required connections. Place them arms the
-// first, and each one placed arms the next; a part picked here goes first. Its ✕ leaves it out.
+// first, and each one placed arms the next; a part picked here goes first. Its ✕ leaves it out
+// (with a schematic, whose symbols these are, a part is left out by deleting it there). Shown in
+// the schematic's panel too, whose Place goes to the board.
 
 // What a plan is called, as the catalog names it, with its value as the parts list will write it:
 // "Resistor 10kΩ", "LED Red", "Header Pins 1×4".
@@ -46,11 +51,13 @@ function planIcon(ref: string, plan: RequiredPart): string | undefined {
 export function ToPlaceList({project}: {project: ProjectFile}) {
   const parts = useMemo(() => partsToPlace(project.requirements, placedIds(project)), [project]);
   const placing = useEditor(placingRequiredPart);
+  const fromSchematic = useEditor(() => !!SchematicState.current);
   const phone = usePhoneLayout();
   if (!parts.length) return null;
 
   // On a phone the Nets sheet covers the board: put it away so the part can be tapped into place.
   const place = (componentId?: string) => {
+    if (WorkspaceState.focus !== "board") bringForward("board");
     placeRequiredParts(componentId);
     if (phone) setSheet(undefined);
   };
@@ -75,11 +82,13 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
                 <span className="reqs-to-place-ref">{part.ref}</span>
                 <span className="reqs-to-place-name">{planName(plan)}</span>
               </button>
-              <button className="reqs-to-place-drop" aria-label={`Leave ${part.ref} out`}
-                title="Leave it out: don't place it, and stop requiring its connections"
-                onClick={() => forgetRequiredPart(part.id)}>
-                <Icon name="x"/>
-              </button>
+              {!fromSchematic && (
+                <button className="reqs-to-place-drop" aria-label={`Leave ${part.ref} out`}
+                  title="Leave it out: don't place it, and stop requiring its connections"
+                  onClick={() => forgetRequiredPart(part.id)}>
+                  <Icon name="x"/>
+                </button>
+              )}
             </li>
           );
         })}

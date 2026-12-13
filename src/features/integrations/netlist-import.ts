@@ -9,6 +9,9 @@ import {askConfirm, tell} from "../ask-dialog";
 import {reportUsage} from "../analytics";
 import {replaceRequirements} from "../required-nets";
 import {toggleRatsnest} from "../ratsnest-view";
+import {SchematicState} from "../../state/SchematicState";
+import {drawSchematicOf} from "../schematic/schematic-document";
+import {schematicShown} from "../schematic/workspace";
 
 // The editor's side of importing a schematic from another program (src/integrations): its netlist
 // read in whichever format it is, each part matched to one here, and, once the import dialog
@@ -56,11 +59,21 @@ export function previewNetlistImport(imported: NetlistImport, picks: Record<stri
 }
 
 // Puts the netlist in as the board's required connections, one undoable step, and shows the
-// ratsnest, which draws what's still to wire. Asks first when that replaces required connections
-// the board has. Returns whether it did.
+// ratsnest, which draws what's still to wire. With a schematic (or the schematic showing), it's
+// drawn as the schematic, whose connections the requirements then are. Asks first when that
+// replaces required connections the board has, or the schematic. Returns whether it did.
 export async function applyNetlistImport(imported: NetlistImport, picks: Record<string, PartChoice>): Promise<boolean> {
   const current = RequirementsState.current;
-  if (current && (current.nets.length || current.components.some(part => part.part))) {
+  const schematic = SchematicState.current;
+  const drawn = !!schematic || schematicShown();
+  if (schematic && (schematic.symbols.length || schematic.labels.length)) {
+    const replace = await askConfirm(
+      "Replace the schematic?",
+      "This replaces the schematic with the imported parts and connections. The board keeps its layout. Undo restores the previous schematic.",
+      "Replace",
+    );
+    if (!replace) return false;
+  } else if (!schematic && current && (current.nets.length || current.components.some(part => part.part))) {
     const replace = await askConfirm(
       "Replace the required connections?",
       "The board already has a list of required connections. The netlist's take its place; the board itself stays as it is, and Undo brings the old list back.",
@@ -70,7 +83,9 @@ export async function applyNetlistImport(imported: NetlistImport, picks: Record<
   }
   // Worked out now, against the board as it is when the import goes in.
   const {requirements} = previewNetlistImport(imported, picks);
-  replaceRequirements(requirements);
+  if (drawn) {
+    if (!drawSchematicOf(requirements)) return false;
+  } else replaceRequirements(requirements);
   if (!ViewState.showRatsnest) toggleRatsnest();
   reportUsage({name: "import_netlist", import_from: imported.from, netlist_format: imported.format.id});
   return true;

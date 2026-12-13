@@ -74,6 +74,42 @@ The perfboard blinker's nets: GND (C1.- C2.2 C3.- C4.1 D1.K J1.2 U1.1), VCC (C3.
 U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.1 U1.7), OUT
 (R3.1 U1.3), D1.A–R3.2 and D2.A–J1.1; the stripboard blinker has the same ones. If one of these numbers changes, something changed how boards are read or connected.
 
+### Schematic regression checks
+
+On an empty perfboard, choose **Open an example**. Repeat from an empty schematic.
+Both should open the saved 555 drawing without a prompt. After reloading, check that
+`schematic()` has 11 symbols, 8 nets, no problems and `outOfStep: false`. All 8 nets
+in `requirements()` should be wired. Compare the pins on each net before and after each
+check below, undoing the edits between checks.
+
+- Select D2 and press Down twice. The supply wire should still join C3, C4 and U1.8
+  along its length. Undo should restore the original wire geometry.
+- Select D2 and Shift-click the bottom ground wire near its middle. Press Down twice.
+  Both D2 and that wire should move two grid steps and stay selected as new bends appear.
+- On the board, change J1's first pin name from `+` to `VIN`. Check the symbol, then
+  double-click it and change the name to `BATTERY_INPUT`. The wider symbol should
+  keep both wires attached. Check the names on both sides after Undo and Redo.
+
+- Drag U1 from (24,16) to (26,18), then try turning and mirroring each symbol separately.
+  Confirm the pin groups stay identical. Move the OUT segment down two steps. Look for
+  missing connections and lines hidden under the chip. Try inserting a resistor in a
+  straight wire and at a T-junction. Only the clear stretch should accept it.
+- Right-click R3 to lock it. Try moving it, reload, unlock, then double-click its value
+  and enter `1k`. Check the part on the board keeps its identity and anchors. Undo. Replace
+  it with `100nF`, undo, duplicate it and press Escape before placing. Compare the saved geometry.
+- Press A and try `10k resistor`, `red LED` and `100nF`. Star a part, reopen the picker and
+  place it. Shift-select two resistors and set their values together. Check one undo restores both.
+- In Both, select TIMING in the schematic and VCC on the board. Check that the corresponding
+  pins light on the other side. Double-click TIMING and rename it with and without the checkbox.
+  Short U1.1 to U1.2 on the board. Expect a conflict and six of eight correctly wired nets.
+- Try both layout modes and a group such as `Output: D1, R3`. Verify locked parts, annotations
+  and board coordinates survive. Compare the drawing after Undo with the original. Repeat at
+  320 and 390 CSS pixels wide and check the selection bar and the More sheet.
+- Start a project in either workspace. Test older JSON and compressed share links without a
+  schematic. Draw from the board explicitly and compare the entire board before and after.
+  When opening a file with different saved requirements, check an ordinary geometry edit
+  preserves them until a source is chosen.
+
 ## Wait for it
 
 - **Started**: `document.documentElement.dataset.editorReady === "true"`, once the editor has opened
@@ -102,8 +138,12 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 | `build()` | Build mode: `on`, `editing` (the order being changed), `step` (the one showing, from 0) and `steps`, each with its `title`, `copperSide` and `items` (`key`, `name` such as `"R1"` or `"E8 to F8"`, `done`). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
 | `requirements()` | The required connections, or `null` without any: `status` (`"match"`, `"incomplete"`, `"mismatch"` or `"disabled"`), the `problems` listed above the nets, each net's `name`, `pins` (as the board names them, `"C1.+"`, `"U1.8 VCC"`) and whether it's `wired`, the parts still `toPlace` (by ref, in the To place list's order) and the one being `placing`. |
+| `workspace()` | Which side shows: `layout` (`"board"`, `"schematic"` or `"split"`, both side by side) and `focus` (the side in front, which takes the keys). |
+| `schematic()` | The schematic, or `null` without one: its `symbols` (`id`, `ref`, `part`, `at`, `rotation`, `mirror`, `pins` with where each ends), `wires`, `labels`, `nets` (pins as `"R1.2"`), its `problems` as the panel lists them, the `tool` armed, what's `selected`, the symbol being `editing` and whether it's `outOfStep` with the requirements. |
 | `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole (on the 3D board, the hole on its face toward the camera). |
 | `partToScreen(ref)` | `{x, y}` in page pixels: where to click or tap to hit that part's body (on the 3D board, its model's middle), or `null`. |
+| `schematicToScreen(x, y)` | `{x, y}` in page pixels: a point on the schematic's sheet (its grid, as `schematic()` gives points), while it shows. |
+| `symbolToScreen(ref)` | `{x, y}` in page pixels: the middle of that part's symbol on the schematic, or `null`. |
 | `describe()` | The whole board as text: size, parts and their pins, wires, nets, notes. Read this instead of a screenshot. |
 | `version()` | A count of the editor's changes: two equal readings mean nothing happened in between. |
 | `settled(quietMs?)` | See above. |
@@ -124,6 +164,10 @@ on the canvas: the board listens to pointer events.
   `src/features/keyboard-shortcuts.ts`): `w` wire tool, `s` solder path, `r` rotate, `Delete`, `/`
   search parts, `ctrl+z`/`ctrl+y`. While a dialog is open, they're off. If typing `/` through a
   browser tool does nothing, send a keydown event for it instead.
+- **The schematic**: the header's `#showSchematicBtn`, `#showBoardBtn` and `#showSplitBtn` switch
+  sides. Its keys (`w` wire, `l` net label, `p` power, `g` ground, `r` turn…) work while it's in
+  front, the board's while the board is. Aim with `schematicToScreen` and `symbolToScreen`: a drag
+  from a pin's end draws a wire, a drag on bare sheet pans it.
 - **Phone layout**: emulate a phone, e.g. 390×844, mobile, with touch (CDP
   `Emulation.setDeviceMetricsOverride` and `Emulation.setTouchEmulationEnabled`), and use touch
   events (`Input.dispatchTouchEvent`). A long press is 500 ms (`board-touch.ts`): long press and drag

@@ -5,6 +5,7 @@ import {
 import {WireIndex} from "./nets-report";
 import {problemMessage} from "./problem-messages";
 import {checkExpectedNets} from "./expected-nets";
+import {partTitleOf} from "./schematic-spec";
 import {joinList, offBoard, outsideSpace, showHole, wireName} from "./text";
 
 // Checks a project file the way a person looking at the board would: beyond what the reader
@@ -108,8 +109,18 @@ export function validateProject(raw: unknown, expectNets?: string[][]): Validati
   // (project-source.ts's withExpectedNets), so they'd only say the same again.
   else if (project.requirements?.validate) {
     const required = validateRequirements(project, nets.nets);
-    for (const issue of required.issues) report.error(`Requirements: ${issue.message}`);
-    if (required.unspecified.length || !required.total) report.warn(`Requirements incomplete: ${required.checked}/${required.total} pins specified; unspecified pins are unchecked.`);
+    // Parts still to place are said once, together: a schematic's are all of them at first.
+    const unplaced = required.issues.filter(issue => issue.kind === "unplaced-component");
+    for (const issue of required.issues) if (issue.kind !== "unplaced-component") report.error(`Requirements: ${issue.message}`);
+    if (unplaced.length) {
+      const components = new Map(project.requirements.components.map(part => [part.id, part]));
+      const names = unplaced.map(issue => {
+        const part = components.get(issue.pins[0]?.componentId ?? "");
+        return part ? `${part.ref} (${part.part ? partTitleOf(part.part) : part.name})` : issue.message;
+      });
+      report.error(`Requirements: not placed yet: ${names.join(", ")}. add_part with ${unplaced.length === 1 ? "its ref places it" : "a part's ref places it"} as planned.`);
+    }
+    if (required.unspecified.length || (!required.total && !unplaced.length)) report.warn(`Requirements incomplete: ${required.checked}/${required.total} pins specified; unspecified pins are unchecked.`);
     else if (required.status === "match") report.note(`Requirements match: all ${required.total} board pins checked.`);
   }
 

@@ -35,8 +35,11 @@ function selectAll() {
 // The editor's keyboard shortcuts, in the order the legend lists them. The UI adds the few that
 // belong to a control of its own (/ for the components search, F for focus mode).
 export function registerEditorShortcuts() {
-  const add = (key: string, description: string, event: () => void, modifiers: {ctrl?: boolean; shift?: boolean; when?: () => boolean} = {}) =>
-    ShortcutRegistry.add({key, description, event, ...modifiers});
+  // The board's own, but for Undo and Redo, which take back changes to either side.
+  const add = (key: string, description: string, event: () => void, modifiers: {ctrl?: boolean; shift?: boolean; when?: () => boolean; global?: boolean} = {}) => {
+    const {global, ...rest} = modifiers;
+    return ShortcutRegistry.add({key, description, event, ...rest, ...(global ? {} : {scope: "board" as const})});
+  };
   const onBoard = () => !ViewState.solderSide && !BuildState.on;
   const building = () => BuildState.on && !BuildState.editing;
 
@@ -69,9 +72,9 @@ export function registerEditorShortcuts() {
   add("ArrowRight", "In build mode, the step before or after.", nextBuildStep, {when: building});
   add("Enter", "End the wire being drawn at its last bend, or save the required net being picked.", finishActiveTool);
   add("Escape", "Step back: unselect, or cancel what's being placed.", stepBack);
-  add("z", "Undo the last change.", undo, {ctrl: true});
-  add("y", "Redo the last undo.", redo, {ctrl: true});
-  add("z", "Redo the last undo.", redo, {ctrl: true, shift: true});
+  add("z", "Undo the last change.", undo, {ctrl: true, global: true});
+  add("y", "Redo the last undo.", redo, {ctrl: true, global: true});
+  add("z", "Redo the last undo.", redo, {ctrl: true, shift: true, global: true});
   add("a", "Select every part and wire.", selectAll, {ctrl: true});
   add("c", "Copy the selected parts and wires.", copySelection, {ctrl: true, when: () => canCopy() && !pageTextSelected()});
   add("x", "Cut the selected parts and wires.", cutSelection, {ctrl: true, when: () => canCopy() && onBoard() && !pageTextSelected()});

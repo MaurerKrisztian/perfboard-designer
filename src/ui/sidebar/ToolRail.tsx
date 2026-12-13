@@ -5,6 +5,8 @@ import {toggleRouteTool} from "../../features/wire";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {SchematicToolRail} from "../schematic/SchematicToolRail";
 
 // The tool rail along the left edge (wider screens; a phone has its bottom toolbar): what a click
 // on the board does. The modes first, then the two that draw: wires and solder paths. Cut exists
@@ -37,7 +39,13 @@ function pick(tool: RailTool) {
   else setActiveTool({kind: tool} as ActiveTool);
 }
 
+// The board's, or while the schematic is in front, the schematic's.
 export function ToolRail() {
+  const schematic = useEditor(() => WorkspaceState.focus === "schematic");
+  return schematic ? <SchematicToolRail/> : <BoardToolRail/>;
+}
+
+function BoardToolRail() {
   const active = useEditor(() => ToolState.active.kind);
   const stripboard = useEditor(() => BoardState.isStripboard);
   const button = ({tool, icon, label, title, key}: RailEntry) => (

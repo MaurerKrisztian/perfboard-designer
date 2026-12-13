@@ -25,8 +25,8 @@ There is no test suite/framework in this repo (no test script, no test runner in
 devDependencies). **Do not introduce Playwright or any other automated test tooling** — the user
 tests changes manually in the browser. To check a change yourself in a browser, follow
 **docs/testing-with-agents.md**: boards opened by link, `data-editor-ready`, and on the dev server
-`window.__perfboard` (`src/features/test-handle.ts`) to read the board, selection, nets and hole
-positions, with `settled()` to wait for a change. The one exception is `tools/demo-video/`, which
+`window.__perfboard` (`src/features/test-handle.ts`) to read the board, selection, nets, hole
+positions and the schematic, with `settled()` to wait for a change. The one exception is `tools/demo-video/`, which
 films the editor for demo and tutorial videos (not tests): scripted scenes played with a Playwright
 already on the machine (never added to `package.json`) and saved as MP4s (`tools/demo-video/README.md`);
 the narrated demo video in `demo/` is filmed with it, voiced by a local text-to-speech model (`demo/README.md`).
@@ -85,12 +85,33 @@ part's required inventory entry and the physical part in one history batch. Dele
 required until explicitly forgotten. New projects clear requirements; resizing/copying and MCP
 edits preserve them. MCP validation checks saved requirements only when enabled and no `expectNets`
 are given: `expectNets` given for a kept project are saved as its requirements (every other pin
-required unused), replacing any before, and `[]` takes them out with them. A top-level `schematic` field from older editors is read and ignored. Release the
+required unused), replacing any before, and `[]` takes them out with them. Release the
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
 parts' own pin names (version 11), build orders (version 12), requirements' parts to place and
-nets' names (version 14) and boards' own hole names (version 15): files holding them still open in older readers, which skip them,
+nets' names (version 14) and both schematics and boards' own hole names (version 15): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
 would lose them. Version 13 (parts off the board) is refused by older readers, the Worker too.
+
+**Schematic** (version 15's optional `schematic`, never raising a file's version; a `schematic` of
+another shape, from editors before it, is dropped by `read-schematic.ts`): the circuit drawn as
+symbols, wires, net labels, power ports and grounds, beside the board. While a project has one, its
+requirements are the schematic's connections (`schematicRequirements()`), so To place, the ratsnest,
+the autorouter and every check work from it unchanged; never give those code of their own for
+schematics. A symbol and its part are one part: the symbol's `id` is the part's `instanceId`, and a
+ref, value, colour or pin names changed on either side change on both in one undoable step
+(`part-facts.ts`, `schematic-document.ts`: a change to the schematic is a `set` of `schematic`
+recorded with the requirements it makes; `schematic-sync.ts` follows board changes). Pure code in
+`src/project-file/schematic/` (format, reader, `schematic-symbols.ts` the one place a symbol's pins
+and body are worked out, `schematic-nets.ts` the one place its connections are, layout, checks,
+`schematic-project.ts` for programs editing files) and `src/board-render/schematic/` (drawing,
+`renderSchematicSvg()`); the editor in `src/features/schematic/` with `SchematicState`, the UI in
+`src/ui/schematic/`. The header's `WorkspaceSwitch.tsx` shows the schematic, the board or both side by
+side (`WorkspaceState`: `layout`, and `focus`, the side in front, which takes the keys, the tool
+rail, the parts list and the right panel; a part selected on one is selected on the other); a
+phone shows one at a time. A two-lead part whose leads are alike may go in either way round, so the
+board's pins map to the schematic's through `turnedParts()` (requirements.ts), as the `view/` page
+does to light nets. The MCP server draws one (`set_schematic`), places its parts by ref and reads it
+(`get_schematic`).
 
 `ARCHITECTURE.md` (repo root) is the developer guide to all of this, for people: how each part
 works and how to extend it. Keep it in step with this file: a change that makes a section of
@@ -164,8 +185,8 @@ after them on the dev server, so a rule there changing a shared class names that
   lets it import only pure code and five leaf modules (`embedded-icons.ts`, `hosted-project.ts`,
   `project-storage.ts`, and for the PDF `project-document.ts` and `print-style.ts`); the 3D viewer
   loads when asked for. What a link says goes in as text, its picture is an `<img>`, in which an SVG
-  can't run anything. The picture shows the top, the circuit view or the solder side
-  (`view-switch.ts`) and opens full screen to zoom and pan (`board-zoom.ts`: the `<img>` sized, not
+  can't run anything. The picture shows the top, the circuit view, the solder side or, for a
+  project that has one, its schematic (`view-switch.ts`, `BoardPicture.views`) and opens full screen to zoom and pan (`board-zoom.ts`: the `<img>` sized, not
   scaled, so it stays sharp). Part names in the
   description, the parts list's refs and the nets and their pins light up on that picture
   (`board-picture.ts`: the board drawn again with `view.selected` and `view.highlight`, which the
@@ -549,7 +570,7 @@ board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), which older readers skip, so it never raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), and the optional `schematic` (Schematic above), both skipped by older readers so neither raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with
@@ -616,6 +637,10 @@ It can: list parts, start a project (`new_project`, blank or
 from an example), change it with small ops (`edit_project`, whose wire ends can be pins by name and
 whose wires bend at `via` holes; a `path`'s corners are wire ends instead; `solder: true` makes a solder path;
 `set_description` saves the project's description, and `make_share_link` then also returns `page`, the link to the `view/` page;
+`set_schematic` draws the project's schematic from the parts and nets an agent gives (`mcp/src/schematic-spec.ts`, pins read as
+`expectNets` reads them and by their symbol's names, laid out by the editor's `layoutSchematic()`) or `fromBoard`, `remove_schematic`
+takes it out, `add_part` with the ref of a part drawn but not placed places it as drawn, and every edit keeps the schematic in step
+(`schematicInStep()`); `get_schematic` reads it, `render_board`/`show_board` with `view: "schematic"` draw it;
 `set_build_order` sets the board's own build order, which `get_build_steps` lists, or else the automatic one;
 `set_board`'s `offBoardSpace` keeps space round the board for parts off it, where `add_part` and jumpers may go;
 `add_part` can also make a part of the agent's own, `custom` (a custom module, or with `shape` a part in a
@@ -939,8 +964,10 @@ clipboard count holes from; `Canvas.drawingWidth`/`drawingHeight` are the whole 
 **Shortcuts**: keyboard shortcuts go into `ShortcutRegistry` (`src/features/shortcut-keys.ts`)
 rather than ad hoc `keydown` listeners: the editor's are listed in
 `src/features/keyboard-shortcuts.ts`, and a UI control adds its own while it's on screen with
-`useShortcut()` (`src/ui/hooks/use-shortcut.ts`). The shortcuts legend
-(`src/ui/nets/ShortcutsLegend.tsx`) lists the registry. Typing in a field never runs one (`isTextEntry()`; a
+`useShortcut()` (`src/ui/hooks/use-shortcut.ts`). A shortcut with a `scope` works only while that
+side is in front (the schematic's, `src/features/schematic/schematic-shortcuts.ts`, take the board's
+keys while it is). The shortcuts legend
+(`src/ui/nets/ShortcutsLegend.tsx`) lists the registry's shortcuts in scope. Typing in a field never runs one (`isTextEntry()`; a
 checkbox isn't a field). While a dialog is open no key reaches them
 (`Modal` stops them), so the board's keys never act behind a dialog.
 

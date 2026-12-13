@@ -1,4 +1,4 @@
-import {netColoring, solderJoints} from "../../board-render";
+import {netColoring, renderSchematicSvg, solderJoints} from "../../board-render";
 import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
@@ -17,17 +17,18 @@ import {embeddedIcons} from "./embedded-icons";
 import {reportUsage} from "../analytics";
 
 // File › Export PDF: one document about the project, its sections picked in the Export PDF dialog.
-// An overview (the board, its figures and how its checks came out), its description, the board from
-// both sides and in the circuit view, the components and the shopping list, its build steps, the nets,
+// An overview (the board, its figures and how its checks came out), its description, its schematic,
+// the board from both sides and in the circuit view, the components and the shopping list, its build steps, the nets,
 // the checks, and the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
 // through the browser's own dialog (print-frame.ts), where "Save as PDF" makes the PDF.
 
-export type PdfSection = "overview" | "description" | "board" | "circuit" | "components" | "shopping" | "build" | "nets" | "checks" | "true-size";
+export type PdfSection = "overview" | "description" | "schematic" | "board" | "circuit" | "components" | "shopping" | "build" | "nets" | "checks" | "true-size";
 
 // In the order they're printed, with what the dialog says about each.
 export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[] = [
   {id: "overview", label: "Overview", description: "Name, size and figures, the board, and how its checks came out"},
   {id: "description", label: "Description", description: "What you wrote about this board"},
+  {id: "schematic", label: "Schematic", description: "The circuit as it's drawn, each part as its symbol"},
   {id: "board", label: "Board pictures", description: "The top and the solder side, scaled to the page"},
   {id: "circuit", label: "Circuit view", description: "Every net in its own colour and the parts as symbols, to check the wiring"},
   {id: "components", label: "Components", description: "Every part with its icon, value and hole"},
@@ -213,8 +214,9 @@ function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper): {ht
 }
 
 export function projectDocument({project, name, sections, paper, iconFor}: ProjectPdf, icons: SvgIcons): string {
-  // A board without a description has no such section, however it was picked last time.
-  const wanted = new Set(sections.filter(section => section !== "description" || project.description));
+  // A board without a description or a schematic has no such section, however it was picked last time.
+  const wanted = new Set(sections.filter(section =>
+    (section !== "description" || project.description) && (section !== "schematic" || project.schematic)));
   const netlist = computeNets(project);
   const checks = runChecks(project, netlist);
   const rows = partList(project);
@@ -257,6 +259,12 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
     parts.push(`<section class="section">
       ${sectionHead(numberOf("description"), "Description", "What this board is and how it works.")}
       <div class="description">${descriptionHtml(project.description ?? "")}</div>
+    </section>`);
+  }
+  if (wanted.has("schematic") && project.schematic) {
+    parts.push(`<section class="section">
+      ${sectionHead(numberOf("schematic"), "Schematic", "The circuit as it's drawn: each part as its symbol, joined by wires, and by labels wherever two have one name. The board is built to it.")}
+      <figure class="frame schematic">${renderSchematicSvg(project.schematic, {idPrefix: "sch-"})}</figure>
     </section>`);
   }
   if (wanted.has("board")) {
@@ -340,8 +348,8 @@ export function projectDocument({project, name, sections, paper, iconFor}: Proje
   .hero svg { max-height: ${mm(area.height - COVER_EXTRAS)}mm; }
   /* Both sides fit on one page, under the section's heading. */
   .side svg { max-height: ${mm((area.height - BOARD_SECTION_EXTRAS) / 2)}mm; }
-  /* The circuit view fills a page of its own. */
-  .circuit svg { max-height: ${mm(area.height - CIRCUIT_SECTION_EXTRAS)}mm; }
+  /* The circuit view and the schematic each fill a page of their own. */
+  .circuit svg, .schematic svg { max-height: ${mm(area.height - CIRCUIT_SECTION_EXTRAS)}mm; }
   .frame figcaption { margin-bottom: 3mm; color: #5d6b64; font-size: 10.5pt; font-weight: 600; text-align: left; }
 
   .contents { display: flex; flex-wrap: wrap; gap: 2.5mm 7mm; margin: 8mm 0 0; font-size: 12pt; padding: 0; list-style: none; color: #5d6b64; }

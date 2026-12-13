@@ -1,0 +1,46 @@
+.modal-card.schematic-layout-card {
+  max-width: 66rem;
+}
+
+.schematic-layout-card .modal-body {
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+}
+
+.schematic-layout-options,
+.schematic-layout-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.schematic-layout-card textarea.description-input {
+  min-height: 5rem;
+  font-size: 0.85rem;
+}
+
+.schematic-layout-preview {
+  min-height: min(28rem, 55vh);
+  justify-content: center;
+  text-align: center;
+}
+
+.schematic-layout-preview img {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 0;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+@media (max-width: 700px) {
+  .schematic-layout-card .modal-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .schematic-layout-preview {
+    min-height: 13rem;
+  }
+}

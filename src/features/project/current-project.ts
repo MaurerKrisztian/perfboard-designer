@@ -118,7 +118,7 @@ export function newProject(name: string, setup?: NewBoard): boolean {
   delete open.holeNames;
   const board = setup ? savedBoardFor(setup) : open;
   return createAndOpen(name, {
-    ...current, requirements: undefined, description: undefined, build: undefined, board, pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [],
+    ...current, requirements: undefined, description: undefined, build: undefined, schematic: undefined, board, pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [],
   });
 }
 

@@ -8,6 +8,7 @@ import {HistoryState} from "../state/HistoryState";
 import {SelectionState} from "../state/SelectionState";
 import {BoardRefs, refPrefixFor} from "../project-file/part-refs";
 import {RequirementsState} from "../state/RequirementsState";
+import {SchematicState} from "../state/SchematicState";
 import {includeRequiredComponents} from "../project-file/requirements";
 import {reportUsage} from "./analytics";
 import {straddlesEdge} from "./off-board";
@@ -34,17 +35,20 @@ export function takeOffBoard(part: Part): boolean {
 }
 
 // The lowest free ref for its kind, or `wanted` (a required part's own, from a schematic) when
-// it's free.
+// it's free. The schematic's symbols keep theirs for the parts they'll place: only a part's own
+// symbol's is free for it.
 function giveRef(part: Part, wanted?: string) {
-  const refs = new BoardRefs(PartState.parts.map(p => p.ref));
+  const symbols = (SchematicState.current?.symbols ?? []).filter(symbol => symbol.id !== part.instanceId);
+  const refs = new BoardRefs([...PartState.parts.map(p => p.ref), ...symbols.map(symbol => symbol.ref)]);
   part.ref = wanted && refs.claim(wanted) ? wanted : refs.claimNext(refPrefixFor(part));
 }
 
 // New parts join the circuit requirements' inventory (when there are requirements), as the
-// change that does it; undefined when there's nothing to change.
+// change that does it; undefined when there's nothing to change. Not while there's a schematic,
+// whose requirements are its own: a part placed that isn't in it is the schematic panel's to add.
 function requireParts(parts: Part[]): IChange | undefined {
   const before = RequirementsState.current;
-  if (!before || !parts.length) return undefined;
+  if (!before || !parts.length || SchematicState.current) return undefined;
   const next = includeRequiredComponents(before, {
     placedIcs: parts.flatMap(part => part.kind === "ic" ? [part.serialize()] : []),
     placedStandardComponents: parts.flatMap(part => part.kind === "standard-component" ? [part.serialize()] : []),

@@ -15,6 +15,8 @@ import {PartState} from "../../state/PartState";
 import {setLinePoints} from "../line-path";
 import {applyPinNames} from "../part-pin-names";
 import {applyRotation} from "../part-rotation";
+import {putSchematic} from "../schematic/schematic-document";
+import {applyPartFacts} from "../part-facts";
 
 // Where `line` is on the board: that very wire, else one running the same way between the same
 // holes (the objects history holds are the ones it put on the board, so this is a fallback).
@@ -36,6 +38,14 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
   }
   if (change.kind === "requirements") {
     RequirementsState.current = direction === "apply" ? change.to : change.from;
+    return;
+  }
+  if (change.kind === "schematic") {
+    putSchematic(direction === "apply" ? change.to : change.from);
+    return;
+  }
+  if (change.kind === "part-facts") {
+    applyPartFacts(change.part, direction === "apply" ? change.to : change.from);
     return;
   }
   if (change.kind === "description") {

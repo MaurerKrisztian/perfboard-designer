@@ -1,38 +1,14 @@
-import type {RequiredPart} from "../project-file/requirements";
 import type {ImportedPad} from "./part-choices";
-import {getComponentDefinition} from "../parts/component-definitions";
-import {advancedDefinitionFor} from "../parts/custom-parts";
-import {advancedPinCount} from "../parts/part-geometry";
+import {PlanPin, requiredPartPins} from "../project-file/part-plans";
 
 // Which of a part's pins each of a schematic's pads is. A schematic numbers a footprint's pads and
 // a part here numbers its pins, so pads are matched to pins by name where the names agree (a
 // transistor's C/B/E, a buzzer's + and −), by the program's own rule for a polarized two-lead part
 // without names (KiCad's: an electrolytic's pad 1 is +), and else by number.
 
-export interface PinInfo {
-  pin: number;
-  label?: string;
-}
-
-// A RequiredPart's pins, numbered as the placed part's will be, with their names.
-export function requiredPartPins(part: RequiredPart): PinInfo[] {
-  if (part.kind === "standard-component") {
-    const labels = getComponentDefinition(part.definitionId)?.leadLabels;
-    return [1, 2].map(pin => ({pin, ...(labels ? {label: labels[pin - 1]} : {})}));
-  }
-  if (part.kind === "ic") {
-    return Array.from({length: part.heightPin * 2}, (_, i) => {
-      const label = part.pinDescription[i + 1];
-      return {pin: i + 1, ...(label ? {label} : {})};
-    });
-  }
-  const def = advancedDefinitionFor(part);
-  if (!def) return [];
-  return Array.from({length: advancedPinCount(def, part.rows ?? 1, part.cols ?? 1)}, (_, i) => {
-    const label = def.pinLabels?.[i];
-    return {pin: i + 1, ...(label ? {label} : {})};
-  });
-}
+// A part's pins with their names (src/project-file/part-plans.ts gives a plan's).
+export type PinInfo = PlanPin;
+export {requiredPartPins};
 
 // A pin name compared loosely: "−" and "-" alike, case and spaces aside; an RGB LED's RK reads R.
 function nameKey(name: string): string {

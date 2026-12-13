@@ -4,14 +4,14 @@ import {formatComponentValue, parseComponentValue} from "../../parts/component-v
 import {SelectionState} from "../../state/SelectionState";
 import {askText} from "../ask-dialog";
 
-const VALUE_EXAMPLES: Record<ComponentUnit, string> = {
+export const VALUE_EXAMPLES: Record<ComponentUnit, string> = {
   "Ω": "e.g. 220, 4.7k, 1M",
   "F": "e.g. 100pF, 10uF, 0.1uF",
   "H": "e.g. 100nH, 10uH, 1mH",
 };
 
 // One-tap values offered under the box: the ones most hobby boards use.
-const COMMON_VALUES: Record<ComponentUnit, string[]> = {
+export const COMMON_VALUES: Record<ComponentUnit, string[]> = {
   "Ω": ["100Ω", "220Ω", "330Ω", "470Ω", "1kΩ", "4.7kΩ", "10kΩ", "47kΩ", "100kΩ", "1MΩ"],
   "F": ["22pF", "100pF", "10nF", "100nF", "1µF", "10µF", "100µF", "470µF"],
   "H": ["10µH", "100µH", "1mH", "10mH"],

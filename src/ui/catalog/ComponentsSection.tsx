@@ -2,6 +2,9 @@ import {KeyboardEvent, useEffect, useMemo, useRef, useState} from "react";
 import {CATALOG_CATEGORIES, CatalogCategory, getCategoryPath} from "../../parts/catalog-categories";
 import {Icon} from "../components/Icon";
 import {ToolState} from "../../state/ToolState";
+import {SchematicState} from "../../state/SchematicState";
+import {WorkspaceState} from "../../state/WorkspaceState";
+import {searchSchematicParts} from "./schematic-search";
 import {useEditor} from "../hooks/use-editor";
 import {useShortcut} from "../hooks/use-shortcut";
 import {SidebarSection} from "../sidebar/SidebarSection";
@@ -20,6 +23,8 @@ export function ComponentsSection() {
   // knows whether it's armed: re-rendering when the active tool changes keeps that highlighted.
   const items = useEditor(catalogItems);
   useEditor(() => ToolState.active);
+  useEditor(() => SchematicState.tool);
+  const schematic = useEditor(() => WorkspaceState.focus === "schematic");
 
   const [sectionCollapsed, setSectionCollapsed] = useState(false);
   const [collapsed, setCollapsed] = useState(loadCollapsedCategories);
@@ -30,7 +35,8 @@ export function ComponentsSection() {
   const tree = useRef<HTMLDivElement>(null);
 
   const searching = query.trim() !== "";
-  const results = useMemo(() => searching ? searchCatalog(query, items) : [], [searching, query, items]);
+  const results = useMemo(() => !searching ? [] : schematic ? searchSchematicParts(query, items) : searchCatalog(query, items),
+    [searching, schematic, query, items]);
 
   const updateCollapsed = (change: (set: Set<string>) => void) => {
     setCollapsed(previous => {
@@ -45,6 +51,7 @@ export function ComponentsSection() {
   const collapseAll = () => updateCollapsed(set => {
     CATALOG_CATEGORIES.forEach(category => set.add(category.id));
     set.add(RECENT_NODE_ID);
+    set.add("favourites");
   });
 
   const changeQuery =(text: string) => {

@@ -87,7 +87,7 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
 
   server.registerTool("read_share_link", {
     title: "Read share link",
-    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, a stored short link p=, or a live link live=). Returns a project file through version 8, preserving component identities and optional requirements, kept under the returned projectId: change it with edit_project.",
+    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, a stored short link p=, or a live link live=). Returns its project file, preserving component identities, optional requirements and the schematic, kept under the returned projectId: change it with edit_project.",
     inputSchema: {
       link: z.string().describe("The whole link, or just the part after #."),
     },

@@ -105,7 +105,7 @@ interface BarButtonProps {
   radio?: boolean;
 }
 
-function BarButton({id, icon, title, onClick, label, ariaLabel, on, className, hidden, disabled, badge, radio}: BarButtonProps) {
+export function BarButton({id, icon, title, onClick, label, ariaLabel, on, className, hidden, disabled, badge, radio}: BarButtonProps) {
   return (
     <button id={id} className={cx("bar-btn", className, on && "is-on", badge && "has-badge")} title={title} aria-label={ariaLabel}
       role={radio ? "radio" : undefined} aria-checked={radio ? !!on : undefined} aria-pressed={radio ? undefined : on}

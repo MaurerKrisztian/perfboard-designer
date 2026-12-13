@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {DescriptionState} from "../../state/DescriptionState";
+import {SchematicState} from "../../state/SchematicState";
 import {ProjectState} from "../../state/ProjectState";
 import {getSaveJson} from "../../features/project/save-project";
 import {exportProjectPdf, PDF_SECTIONS, PdfSection} from "../../features/project/project-document";
@@ -13,6 +14,8 @@ import {partInfo} from "../nets/part-info";
 // then print it, where the browser's "Save as PDF" saves it. Both are remembered for next time.
 
 const STORAGE_KEY = "pdf_sections";
+// Every section there was when they were picked, so one added since is in by default.
+const KNOWN_KEY = "pdf_sections_known";
 const PAPER_KEY = "pdf_paper";
 const PAPER_OPTIONS = (Object.keys(PAPERS) as Paper[]).map(paper => ({value: paper, label: PAPERS[paper].label}));
 
@@ -20,21 +23,28 @@ function storedPaper(): Paper {
   const stored = readStored<unknown>(PAPER_KEY, regionalPaper());
   return stored === "a4" || stored === "letter" ? stored : regionalPaper();
 }
-const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
+const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
+// The sections there were before KNOWN_KEY was kept.
+const FIRST_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks", "true-size"];
 
 const isSection = (value: unknown): value is PdfSection => PDF_SECTIONS.some(section => section.id === value);
 
 function storedSections(): PdfSection[] {
   const stored = readStored<unknown>(STORAGE_KEY, DEFAULT_SECTIONS);
-  return Array.isArray(stored) ? stored.filter(isSection) : DEFAULT_SECTIONS;
+  if (!Array.isArray(stored)) return DEFAULT_SECTIONS;
+  const known = readStored<unknown>(KNOWN_KEY, FIRST_SECTIONS);
+  const seen = new Set(Array.isArray(known) ? known : FIRST_SECTIONS);
+  return [...stored.filter(isSection), ...DEFAULT_SECTIONS.filter(id => !seen.has(id))];
 }
 
 export function ExportPdfDialog({onClose}: {onClose: () => void}) {
   const [chosen, setChosen] = useState(() => new Set(storedSections()));
   const [paper, setPaper] = useState(storedPaper);
   const [busy, setBusy] = useState(false);
-  // The description's section is offered only on a board that has one. Its tick is still remembered.
-  const offered = PDF_SECTIONS.filter(section => section.id !== "description" || DescriptionState.current);
+  // The description's and the schematic's sections are offered only on a board that has one. Their
+  // ticks are still remembered.
+  const offered = PDF_SECTIONS.filter(section =>
+    (section.id !== "description" || DescriptionState.current) && (section.id !== "schematic" || SchematicState.current));
 
   const toggle = (id: PdfSection) => setChosen(current => {
     const next = new Set(current);
@@ -46,6 +56,7 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
   const exportPdf = async () => {
     const sections = PDF_SECTIONS.map(section => section.id).filter(id => chosen.has(id));
     writeStored(STORAGE_KEY, sections);
+    writeStored(KNOWN_KEY, PDF_SECTIONS.map(section => section.id));
     writeStored(PAPER_KEY, paper);
     const project = getSaveJson();
     setBusy(true);

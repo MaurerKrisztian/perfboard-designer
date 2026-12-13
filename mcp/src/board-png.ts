@@ -1,6 +1,6 @@
 import {initWasm, Resvg} from "@resvg/resvg-wasm";
 import {boardOverhang, GRID_PITCH_PX, GridPos, ProjectFile} from "./editor";
-import {boardSvg} from "./board-image";
+import {boardSvg, schematicSvg} from "./board-image";
 
 // Pictures of a board as PNG, for agents to look at: an agent reads an SVG as markup, but sees a
 // PNG. Drawn from the same SVG as /render.svg (board-image.ts) by resvg, an SVG renderer compiled
@@ -62,6 +62,20 @@ export async function boardPng(project: ProjectFile, area?: {from: GridPos; to: 
   // The SVG seen through a window onto the area, or whole.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${width} ${height}" width="${width}" height="${height}">${boardSvg(project, !!area)}</svg>`;
   const scale = Math.min(1, MAX_SIDE_PX / Math.max(width, height));
+  return {...rasterize(svg, scale), holePx: GRID_PITCH_PX * scale, shown: {from: [c0, r0], to: [c1, r1]}};
+}
+
+// The project's schematic as a PNG, on paper, scaled down to fit MAX_SIDE_PX (and up a little,
+// for one so small its words would be hard to read). Undefined without a schematic.
+export async function schematicPng(project: ProjectFile): Promise<{png: Uint8Array<ArrayBuffer>; width: number; height: number} | undefined> {
+  const drawn = schematicSvg(project);
+  if (!drawn) return undefined;
+  await resvgReady();
+  return rasterize(drawn.svg, Math.min(1.5, MAX_SIDE_PX / Math.max(drawn.width, drawn.height)));
+}
+
+// An SVG drawn at `scale` by resvg.
+function rasterize(svg: string, scale: number): {png: Uint8Array<ArrayBuffer>; width: number; height: number} {
   const resvg = new Resvg(svg, {
     fitTo: {mode: "zoom", value: scale},
     font: {fontBuffers: fontBuffers(), defaultFontFamily: "Noto Sans", sansSerifFamily: "Noto Sans", monospaceFamily: "Noto Sans Mono"},
@@ -69,11 +83,8 @@ export async function boardPng(project: ProjectFile, area?: {from: GridPos; to: 
   try {
     const image = resvg.render();
     try {
-      return {
-        // asPng copies the picture out of resvg's memory into a buffer of its own.
-        png: image.asPng() as Uint8Array<ArrayBuffer>, width: image.width, height: image.height, holePx: GRID_PITCH_PX * scale,
-        shown: {from: [c0, r0], to: [c1, r1]},
-      };
+      // asPng copies the picture out of resvg's memory into a buffer of its own.
+      return {png: image.asPng() as Uint8Array<ArrayBuffer>, width: image.width, height: image.height};
     } finally {
       image.free();
     }

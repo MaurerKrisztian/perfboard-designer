@@ -1,8 +1,9 @@
 import {Fragment} from "react";
-import {IShortcut, primaryModifierLabel, ShortcutRegistry} from "../../features/shortcut-keys";
-import {useEditor} from "../hooks/use-editor";
+import {inScope, IShortcut, primaryModifierLabel, ShortcutRegistry} from "../../features/shortcut-keys";
+import {shallowEqual, useEditor} from "../hooks/use-editor";
 
-// Every keyboard shortcut and what it does, as registered (src/features/keyboard-shortcuts.ts).
+// Every keyboard shortcut and what it does, as registered (src/features/keyboard-shortcuts.ts):
+// those of the side in front (the board's, or the schematic's) and those that work on both.
 
 const KEY_NAMES: Record<string, string> = {ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→"};
 
@@ -29,7 +30,7 @@ function legendRows(shortcuts: IShortcut[]): IShortcut[][] {
 }
 
 export function ShortcutsLegend() {
-  const shortcuts = useEditor(() => ShortcutRegistry.shortcuts);
+  const shortcuts = useEditor(() => ShortcutRegistry.shortcuts.filter(inScope), shallowEqual);
   return (
     <div id="shortcuts">
       {legendRows(shortcuts).map((row, i) => (

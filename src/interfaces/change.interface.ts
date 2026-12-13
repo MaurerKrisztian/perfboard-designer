@@ -7,6 +7,17 @@ import type {PinNames} from "../parts/pin-names";
 import type {BoardSetup} from "../state/BoardState";
 import type {CircuitRequirements} from "../project-file/requirements";
 import type {SavedBuildPlan, SavedHoleNames} from "../project-file/project-file";
+import type {SavedSchematic} from "../project-file/schematic/schematic-file";
+
+// What the schematic edits of a part on the board too (src/features/part-facts.ts): its ref, value,
+// an LED's colour and a fixed-pin part's own pin names.
+export interface PartFacts {
+  definitionId?: string;
+  ref: string;
+  value?: string;
+  color?: string;
+  pinDescription?: PinNames;
+}
 
 // A drag records the part's anchor dots before and after (see PlacedPart.getAnchorDots), so one
 // from/to shape covers every kind of part.
@@ -15,6 +26,11 @@ export type IChange =
   | {type: "set"; kind: "description"; from?: string; to?: string}
   // The board's own build order (build-plan.ts); absent: the automatic order.
   | {type: "set"; kind: "build"; from?: SavedBuildPlan; to?: SavedBuildPlan}
+  // The project's schematic (src/features/schematic/schematic-document.ts), recorded with the
+  // requirements it makes in one batch; absent: none.
+  | {type: "set"; kind: "schematic"; from?: SavedSchematic; to?: SavedSchematic}
+  // A part's facts changed from its symbol in the schematic, in the schematic's batch.
+  | {type: "set"; kind: "part-facts"; part: Part; from: PartFacts; to: PartFacts}
   | {type: "batch"; kind: "batch"; changes: IChange[]}
   | { type: "add" | "remove"; kind: "line"; line: ILine }
   // Placing a wire changed others too: it split the wires it ends on (so it joins them), or folded

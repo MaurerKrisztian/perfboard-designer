@@ -17,6 +17,7 @@ export interface AskTextOptions {
   cancelLabel?: string;
   // One-tap answers shown under the box.
   suggestions?: string[];
+  option?: {label: string; checked: boolean; onChange: (checked: boolean) => void};
   // Says what's wrong with an answer, which keeps the dialog open; undefined accepts it.
   check?: (text: string) => string | undefined;
 }

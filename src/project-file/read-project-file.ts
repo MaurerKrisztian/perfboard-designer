@@ -17,6 +17,7 @@ import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
 import {keptHoleNames} from "./hole-names";
+import {readSchematic} from "./schematic/read-schematic";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
 // editor state, so the editor (file and localStorage loads) and the 3D viewer share it.
@@ -144,7 +145,7 @@ const MAX_PLANNED_PINS_A_SIDE = 100;
 // What to place for a required part not on the board yet (requirements.ts's RequiredPart), read as
 // strictly as a placed part's entry, so placing it can't put anything on the board a file couldn't.
 // Undefined, and so dropped, when it isn't one this build can place.
-function readRequiredPart(value: unknown): RequiredPart | undefined {
+export function readRequiredPart(value: unknown): RequiredPart | undefined {
   const entry = asEntry(value);
   if (!entry) return undefined;
   const definitionId = text(entry.definitionId);
@@ -346,7 +347,7 @@ function offBoardSpaceOf(entry: Entry): number {
 }
 
 // Versions 2 to 15: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names. A version 2 board
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
 function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15): ReadProjectResult {
   const boardEntry = asEntry(data.board);
@@ -432,10 +433,14 @@ function readGridFile(data: Entry, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
   const description = readDescription(data.description);
   // Any version may have one: older editors leave it be, and a file without the field is the same.
   const build = readBuildPlan(data.build, place);
-  return r.result(board, {
+  // Any version may have one too, as older readers skip it.
+  const {schematic, skipped: schematicSkipped} = readSchematic(data.schematic, readRequiredPart);
+  const result = r.result(board, {
     pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
     ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
+    ...(schematic ? {schematic} : {}),
   });
+  return {...result, skipped: result.skipped + schematicSkipped};
 }
 
 // Version 1: pixel coordinates, every hole listed, and the whole IC catalog (built-ins included).

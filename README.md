@@ -63,6 +63,17 @@ share them or choose to sign in.
 
 ## Features
 
+### Draw a schematic
+
+Start in **Schematic** or **Board**, or open **Both** to work side by side. The 555 example
+includes the drawing and its wired board. Press **A** to search for a part such as `10k resistor`,
+drag from a pin to connect it, and use **Find** to locate a part or net. **Layout** previews
+routing, grouped placement and locked positions. The board keeps its physical layout as you
+edit the drawing. You can also start from a wired board or import a KiCad netlist.
+
+The [MCP server](mcp/README.md) can create a circuit from a list of parts and nets, edit an
+existing drawing, and return a reusable circuit description or an image.
+
 ### Lay out the board
 
 - 📐 **Perfboard or stripboard, any size**: start from a common size (2×8 cm up to 8×12 cm) or

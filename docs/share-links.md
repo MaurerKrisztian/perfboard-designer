@@ -32,8 +32,9 @@ https://perfboarddesigner.com/view/#<fragment>
 ```
 
 It shows the project's name, a picture of the board (from the top, in the circuit view or from the
-solder side, and full screen to zoom into), its description, its parts and its nets, with buttons that open a copy in the editor, print
-the project PDF and show it in 3D. Part names in the description, and the parts and nets listed,
+solder side, or the project's schematic if it has one, and full screen to zoom into), its
+description, its parts and its nets, with buttons that open a copy in the editor, print the
+project PDF and show it in 3D. Part names in the description, and the parts and nets listed,
 light up on the picture. It takes every form of the fragment below. It keeps
 nothing and changes nothing: the receiver's projects stay as they are, and the link stays in the
 address bar. A `src` project is downloaded only once the reader agrees, as in the editor.
@@ -187,6 +188,20 @@ lettered). Every field may be left out. They're names for people only: positions
 `[col, row]` from the top-left hole. Older readers skip them and name the holes the usual way, so
 they don't need a newer version on their own.
 
+Version 15 also adds an optional `schematic`: the circuit drawn as symbols, wires, net labels, power
+ports and grounds, which the editor shows beside the board. Each symbol is a part, with its `ref`:
+one on the board (its `id` is that part's `instanceId`) or one still to place, its `part` saying
+what to place. Positions are points on the sheet's grid, wires join at their ends, and every label
+of one name is one net. While a project has a schematic, its required connections are the
+schematic's: write the schematic alone and the editor makes the `requirements` from it
+(requirements that say otherwise are kept, and the editor offers to bring them in step). The page
+to read shows it as its Schematic picture. Older readers skip it, so it doesn't need a newer
+version on its own. It's documented field by field in
+[`src/project-file/schematic/schematic-file.ts`](../src/project-file/schematic/schematic-file.ts);
+the optional `locked: true` on a symbol keeps its position during layout. Older editors may
+discard fields they don't understand when saving. The [MCP server](../mcp/README.md) can start
+one with `create_circuit` or change the existing drawing with `edit_project`.
+
 Version 11 adds a fixed-pin part's own pin names, `pinDescription` (below). Older readers skip
 them and show the part's own pin names, so they don't need a newer version on their own.
 
@@ -208,8 +223,8 @@ constraints. Board edits must preserve intended nets; adding a component extends
 inventory without assigning new connections.
 
 Version 7 adds a project-scoped `instanceId` to each placed part. Older readers skip it, so it
-doesn't need a newer version on its own. A top-level `schematic` field, written by older editors,
-is ignored.
+doesn't need a newer version on its own. A top-level `schematic` of another shape, written by
+older editors, is ignored.
 
 A share link carries the same project file as **File → Save Project to File**. Every version
 opens, but write the oldest one that holds your board: version 9 with a wire on the solder side,
