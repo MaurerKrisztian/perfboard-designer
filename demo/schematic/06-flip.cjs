@@ -1,0 +1,34 @@
+const { narrator } = require("../lib/narrator.cjs");
+const { openViewer, cleanViewer, canvasMiddle, slowDrag } = require("../lib/moves.cjs");
+const ov = require("../lib/overlays.cjs");
+const { load, options } = require("./project.cjs");
+
+module.exports = async (d) => {
+  const { page } = d;
+  await d.open("555 LED blinker", load("edited"));
+  await openViewer(d);
+  await cleanViewer(page, true);
+  await ov.cursor(page, false);
+  const { x, y } = await canvasMiddle(page);
+  await d.wait(900);
+  d.rollCamera();
+  const n = narrator(d, "06-flip");
+  await n.chapter("Inspect the solder side", { num: 5, atEdge: true, showFor: 3200 });
+  await d.wait(450);
+  await n.line("inspect");
+  await slowDrag(page, { x, y }, { x: x + 47, y: y + 32 }, 3200);
+  await page.locator(".viewer3d-view", { hasText: "Bottom" }).click();
+  await d.wait(1300);
+  await slowDrag(page, { x, y }, { x: x + 16, y: y - 32 }, 1700);
+  await n.done(450);
+  await page.locator(".viewer3d-view", { hasText: "Angled" }).click();
+  await d.wait(950);
+  const turn = slowDrag(page, { x, y }, { x: x - 72, y: y + 15 }, 5600);
+  await ov.shade(page, "full");
+  await ov.title(page, { place: "center", title: "Perfboard Designer", url: "perfboarddesigner.com" });
+  await d.wait(550);
+  await n.line("end");
+  await turn;
+  await n.finish(2050);
+};
+module.exports.options = options;

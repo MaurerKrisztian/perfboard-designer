@@ -334,19 +334,26 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
       for (const end of lead ? [] : ["from", "to"] as const) {
         const hole = wire[end];
         const leg = endLeg(wire, end);
+        const next = end === "from" ? leg[1] : leg[0];
+        const dx = next[0] - hole[0], dy = next[1] - hole[1];
         for (const other of jumpers) {
           if (other.index >= index || isBottomWire(other.wire) !== bottom) continue;
           const passing = legsOver(other.wire, hole);
           const ending = (["from", "to"] as const).filter(e => sameHole(other.wire[e], hole)).map(e => endLeg(other.wire, e));
           const crossing = [...passing, ...ending];
-          if (!crossing.length || crossing.some(l => parallel(l, leg))) continue;
-          // As far along this wire as it stays within reach of the other's line.
-          const legDir = [leg[1][0] - leg[0][0], leg[1][1] - leg[0][1]];
-          const sines = crossing.map(([a, b]) => {
-            const d = [b[0] - a[0], b[1] - a[1]];
-            return Math.abs(legDir[0] * d[1] - legDir[1] * d[0]) / (Math.hypot(...legDir) * Math.hypot(...d));
+          if (!crossing.length) continue;
+          // How quickly the legs separate per mm from this hole. When two ends leave in
+          // opposite directions (e.g. across a T), the nearest point stays at the hole.
+          const separation = crossing.map(([a, b]) => {
+            if (ending.length) {
+              const far = sameHole(a, hole) ? b : a;
+              if (dx * (far[0] - hole[0]) + dy * (far[1] - hole[1]) <= 0) return 1;
+            }
+            const x = b[0] - a[0], y = b[1] - a[1];
+            return Math.abs(dx * y - dy * x) / (Math.hypot(dx, dy) * Math.hypot(x, y));
           });
-          const reach = Math.min(6, (radius + wireRadius(other.wire.width ?? DEFAULT_WIRE_WIDTH) + GAP + 0.3) / Math.max(0.25, Math.min(...sines)));
+          if (separation.includes(0)) continue; // The legs run together: stack them.
+          const reach = Math.min(6, (radius + wireRadius(other.wire.width ?? DEFAULT_WIRE_WIDTH) + GAP + 0.3) / Math.max(0.25, Math.min(...separation)));
           underNear.push(end === "from" ? {wire: other.index, from: 0, to: reach} : {wire: other.index, from: total - reach, to: total});
         }
       }

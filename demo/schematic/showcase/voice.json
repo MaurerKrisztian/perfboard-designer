@@ -1,0 +1,150 @@
+{
+  "defaults": {
+    "mode": "clone",
+    "ref_audio": "demo/schematic/showcase/voice-reference.wav",
+    "ref_text": "Now the drawing doubles as a checklist. Eleven parts to place, and eight nets to wire.",
+    "language": "English",
+    "temperature": 0.75
+  },
+  "lines": [
+    {
+      "id": "intro",
+      "text": "Let me show you the new schematic editor in Perfboard Designer."
+    },
+    {
+      "id": "open",
+      "text": "We're going to make a little L E D blinker. Up at the top, I'll click Schematic, and then Start drawing.",
+      "subtitle": "We’re going to make a little LED blinker. Up at the top, I’ll click Schematic, and then Start drawing."
+    },
+    {
+      "id": "add",
+      "text": "See the plus sign on the left? That's where I can add a part. I'll search for a five five five timer, pick the first result, and click here to place it.",
+      "subtitle": "See the plus sign on the left? That’s where I can add a part. I’ll search for a 555 timer, pick the first result, and click here to place it."
+    },
+    {
+      "id": "led",
+      "text": "For the L E D, I'll use the keyboard shortcut. A opens the same search box. And if I tap R before I click, the symbol turns.",
+      "subtitle": "For the LED, I’ll use the keyboard shortcut. A opens the same search box. And if I tap R before I click, the symbol turns."
+    },
+    {
+      "id": "timing",
+      "text": "I'll put the resistors and capacitors over on the right. To connect two pins, just drag from one little circle to the other."
+    },
+    {
+      "id": "output",
+      "text": "Now, let's run a wire from the L E D back to pin three on the timer.",
+      "subtitle": "Now, let’s run a wire from the LED back to pin 3 on the timer."
+    },
+    {
+      "id": "insert",
+      "text": "I still need a resistor in there. I could redraw that wire, but watch what happens if I put the resistor right on top of it."
+    },
+    {
+      "id": "drag",
+      "text": "There we go. Both ends are connected, and they stay that way when I move it."
+    },
+    {
+      "id": "labels",
+      "text": "I've filled in the rest of the circuit, except for one connection. I'd like to join these two points without running a wire across the timer."
+    },
+    {
+      "id": "name",
+      "text": "So I'll press L, type timing, and hit Enter. Now I can click each end to give it the same label, then press Escape.",
+      "subtitle": "So I’ll press L, type TIMING, and hit Enter. Now I can click each end to give it the same label, then press Escape."
+    },
+    {
+      "id": "highlight",
+      "text": "Click either label and choose Highlight net. See how all four pins light up? They're connected."
+    },
+    {
+      "id": "layout",
+      "text": "If things get a bit crowded, try Layout on the left. Choose Arrange unlocked parts, and you can preview a few different ways of drawing the circuit."
+    },
+    {
+      "id": "paper",
+      "text": "I'll stick with my layout for now. And here's what it'll look like on paper."
+    },
+    {
+      "id": "transfer",
+      "text": "Ready to build it? On the right, under On the board, there's a list of everything we just drew."
+    },
+    {
+      "id": "timer",
+      "text": "Click Place them, and the timer comes along with the cursor. I'll click the hole where I want pin one."
+    },
+    {
+      "id": "capacitor",
+      "text": "For a capacitor, I click once for each lead. Its value's already there, straight from the schematic."
+    },
+    {
+      "id": "rats",
+      "text": "With all the parts in place, I'll turn on Ratsnest. Those dashed lines show me what still needs wiring."
+    },
+    {
+      "id": "route",
+      "text": "I could wire it by hand. This time, I'll click Auto Route and let the editor work out the paths.",
+      "subtitle": "I could wire it by hand. This time, I’ll click Autoroute and let the editor work out the paths."
+    },
+    {
+      "id": "complete",
+      "text": "Eight out of eight. That's every connection accounted for."
+    },
+    {
+      "id": "break",
+      "text": "But what if we miss one? I'll select this jumper and hit Delete."
+    },
+    {
+      "id": "seven",
+      "text": "Back on the schematic, look at that count. We're down to seven."
+    },
+    {
+      "id": "undo",
+      "text": "Control Z brings the wire back, and the drawing and the board agree again.",
+      "subtitle": "Ctrl+Z brings the wire back, and the drawing and the board agree again."
+    },
+    {
+      "id": "linked",
+      "text": "This is where I like to use Both. It puts the drawing right next to the board."
+    },
+    {
+      "id": "trace",
+      "text": "Remember that label we made? Click Find, type timing, and choose the result. Now you can follow the same connection in both views.",
+      "subtitle": "Remember that label we made? Click Find, type TIMING, and choose the result. Now you can follow the same connection in both views."
+    },
+    {
+      "id": "pick",
+      "text": "It works for parts, too. When I click this resistor, the board shows me exactly where it is."
+    },
+    {
+      "id": "bands",
+      "text": "I'll double click the value, type one K, and press Enter. Did you catch the color bands changing over here?",
+      "subtitle": "I’ll double-click the value, type 1k, and press Enter. Did you catch the color bands changing over here?"
+    },
+    {
+      "id": "slide",
+      "text": "Moving the symbol, though, just tidies up the drawing. The resistor stays in the same holes."
+    },
+    {
+      "id": "existing",
+      "text": "What if you've already laid out your board? You can start there, too."
+    },
+    {
+      "id": "generate",
+      "text": "Open Schematic and choose Draw it from the board. The editor reads the parts and wiring you've already got, and draws a schematic you can edit.",
+      "subtitle": "Open Schematic and choose “Draw it from the board”. The editor reads the parts and wiring you’ve already got, and draws a schematic you can edit."
+    },
+    {
+      "id": "inspect",
+      "text": "Before I build anything, I like to take one last look. Click three D view up here, then drag the board to turn it around.",
+      "subtitle": "Before I build anything, I like to take one last look. Click 3D view up here, then drag the board to turn it around."
+    },
+    {
+      "id": "flip",
+      "text": "And there's the bottom view, so I can check the solder paths underneath."
+    },
+    {
+      "id": "end",
+      "text": "If you'd like to try it yourself, the same blinker is in the examples."
+    }
+  ]
+}

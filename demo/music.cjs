@@ -13,19 +13,19 @@
 const fs = require("fs");
 const { writeWav } = require("./lib/wav.cjs");
 
-const SR = 44100;
-const BPM = 112;
-const BEAT = 60 / BPM;
-const BAR = 4 * BEAT;
-const DUCK_DB = -10; // under the narration
-const LEVEL_DB = -21; // the bed's loudness (RMS) between lines
-
 const [cuesFile, outFile] = process.argv.slice(2);
 if (!cuesFile || !outFile) {
   console.error("Usage: music.cjs cues.json music.wav");
   process.exit(1);
 }
 const cues = JSON.parse(fs.readFileSync(cuesFile, "utf8"));
+const SR = 44100;
+const BPM = cues.bpm ?? 112;
+const BEAT = 60 / BPM;
+const BAR = 4 * BEAT;
+const DUCK_DB = -10; // under the narration
+const LEVEL_DB = -21; // the bed's loudness (RMS) between lines
+
 const seconds = cues.seconds;
 const N = Math.ceil(seconds * SR);
 const L = new Float32Array(N);

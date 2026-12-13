@@ -444,6 +444,12 @@ h1, h2, h3 {
   padding-bottom: 4.5rem;
 }
 
+/* A linked preview stands alone, without the overlapping inset. */
+a.showcase-media {
+  padding-bottom: 0;
+  text-decoration: none;
+}
+
 .showcase-inset {
   position: absolute;
   bottom: 0;

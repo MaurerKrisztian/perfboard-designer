@@ -1,0 +1,163 @@
+1
+00:00:00,561 --> 00:00:05,301
+Let's finish this LED blinker in Perfboard Designer’s new schematic editor.
+
+2
+00:00:06,272 --> 00:00:07,185
+Start in Schematic.
+
+3
+00:00:07,195 --> 00:00:11,182
+You can draw the whole circuit here before you pick a single hole on the board.
+
+4
+00:00:11,383 --> 00:00:13,787
+The symbols are your parts.
+
+5
+00:00:13,797 --> 00:00:19,493
+Each group of pins that needs to be connected is called a net.
+
+6
+00:00:19,696 --> 00:00:21,399
+See those two timing labels?
+
+7
+00:00:21,409 --> 00:00:25,966
+They join these four pins, without drawing a wire right across the chip.
+
+8
+00:00:26,203 --> 00:00:30,463
+The editor flags two loose ends. Let's take a closer look.
+
+9
+00:00:30,734 --> 00:00:34,204
+The timer needs a resistor between its output and the LED.
+
+10
+00:00:34,405 --> 00:00:40,035
+Press A, search for a 470 Ω resistor, and click to place it.
+
+11
+00:00:40,236 --> 00:00:42,361
+Drag from pin 3 to the resistor.
+
+12
+00:00:42,371 --> 00:00:45,056
+Then connect the other end to the LED.
+
+13
+00:00:45,257 --> 00:00:47,047
+Need a little more room?
+
+14
+00:00:47,057 --> 00:00:50,807
+Move the resistor, and the wires stay connected.
+
+15
+00:00:52,024 --> 00:00:55,037
+Now the drawing doubles as a checklist.
+
+16
+00:00:55,047 --> 00:00:58,764
+Eleven parts to place, and eight nets to wire.
+
+17
+00:00:58,967 --> 00:01:02,711
+Click Place them, and the timer follows your cursor.
+
+18
+00:01:02,721 --> 00:01:04,677
+Click a hole for pin one.
+
+19
+00:01:04,878 --> 00:01:08,478
+Next up, a capacitor. Pick a hole for each lead.
+
+20
+00:01:08,488 --> 00:01:11,948
+Its value comes straight from the schematic.
+
+21
+00:01:17,039 --> 00:01:18,307
+Turn on Ratsnest.
+
+22
+00:01:18,317 --> 00:01:22,829
+Each dashed line shows a connection the board still needs.
+
+23
+00:01:23,031 --> 00:01:28,101
+You can wire it by hand, or let Autoroute plan the solder paths and jumpers.
+
+24
+00:01:28,302 --> 00:01:32,252
+Eight out of eight. Every net on the board matches the drawing.
+
+25
+00:01:33,045 --> 00:01:34,720
+But what if we miss a wire?
+
+26
+00:01:34,730 --> 00:01:37,875
+Watch the count when I take out this red jumper.
+
+27
+00:01:38,076 --> 00:01:42,346
+Even back on the schematic, you can see we're one connection short.
+
+28
+00:01:42,709 --> 00:01:49,139
+One undo brings it back. Now the board is built as drawn.
+
+29
+00:01:49,978 --> 00:01:53,529
+Now click Both. On the left, the schematic.
+
+30
+00:01:53,539 --> 00:01:56,008
+On the right, the perfboard.
+
+31
+00:01:56,209 --> 00:01:57,708
+Remember that timing net?
+
+32
+00:01:57,718 --> 00:02:02,639
+Search for it with Find, and you can trace the same four pins on the perfboard.
+
+33
+00:02:03,685 --> 00:02:05,245
+Here's my favorite part.
+
+34
+00:02:05,255 --> 00:02:09,395
+Select the resistor we added, and the board picks it out too.
+
+35
+00:02:09,595 --> 00:02:12,395
+Double-click the value, type 1k, and hit Enter.
+
+36
+00:02:12,405 --> 00:02:15,065
+Watch the color bands change on the right.
+
+37
+00:02:15,266 --> 00:02:18,049
+Slide the symbol over to tidy up the drawing.
+
+38
+00:02:18,059 --> 00:02:20,816
+The real resistor stays in the same holes.
+
+39
+00:02:21,694 --> 00:02:24,757
+And here's the board we just laid out, in 3D.
+
+40
+00:02:24,767 --> 00:02:28,194
+Flip it over to see the solder paths underneath.
+
+41
+00:02:30,403 --> 00:02:33,313
+Try it yourself with the 555 blinker example.

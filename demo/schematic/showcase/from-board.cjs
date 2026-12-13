@@ -1,0 +1,41 @@
+const assert = require("node:assert/strict");
+const { load, save, options } = require("../project.cjs");
+const { narrator } = require("../../lib/narrator.cjs");
+
+module.exports = async (d) => {
+  const { page } = d;
+  // A board-only copy. The editor must derive the whole sheet from physical wiring.
+  const board = load("edited");
+  delete board.schematic;
+  delete board.requirements;
+  await d.open("555 LED blinker", board);
+  await d.glideTo(704, 423, 1);
+  await d.wait(450);
+  d.rollCamera();
+  const n = narrator(d, "from-board");
+  await n.chapter("Draw a schematic from an existing board", {num: 5, atEdge: true});
+  await d.wait(550);
+  await n.line("existing");
+  await d.wait(2250);
+  await d.glideToElement(page.locator("#showSchematicBtn"), 35);
+  await n.line("generate");
+  await d.click("#showSchematicBtn");
+  const button = page.getByRole("button", { name: /Draw it from the board/ });
+  await d.glideToElement(button, 36);
+  await d.wait(1400);
+  await button.click();
+  await page.locator(".schematic-empty").waitFor({state: "hidden"});
+  await d.wait(650);
+  const sheet = await page.evaluate(() => window.__perfboard.schematic());
+  assert.equal(sheet.symbols.length, 11);
+  assert.equal(sheet.nets.length, 8);
+  assert.equal(await page.evaluate(() => window.__perfboard.requirements().status), "match");
+  await d.glideTo(963, 537, 28);
+  await n.leaving(1800);
+  await d.click("#showSplitBtn");
+  await n.done(1450);
+  await d.click("#showBoardBtn");
+  await save(d, "generated");
+  await n.finish(550);
+};
+module.exports.options = options;

@@ -1,0 +1,31 @@
+1
+00:00:00,561 --> 00:00:05,301
+Let's finish this LED blinker in Perfboard Designer’s new schematic editor.
+
+2
+00:00:06,269 --> 00:00:09,739
+The timer needs a resistor between its output and the LED.
+
+3
+00:00:09,940 --> 00:00:15,570
+Press A, search for a 470 Ω resistor, and click to place it.
+
+4
+00:00:15,771 --> 00:00:20,591
+Drag from pin 3 to the resistor. Then connect the other end to the LED.
+
+5
+00:00:20,792 --> 00:00:26,342
+Need a little more room? Move the resistor, and the wires stay connected.
+
+6
+00:00:27,568 --> 00:00:32,958
+Here's the finished example. Choose Both to see the schematic alongside the wired board.
+
+7
+00:00:33,161 --> 00:00:38,701
+Open Find and search for the timing net. The same four pins light up in both views.
+
+8
+00:00:39,935 --> 00:00:42,845
+Try it yourself with the 555 blinker example.

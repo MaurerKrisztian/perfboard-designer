@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const ov = require("./overlays.cjs");
 
-const BUILD = path.join(__dirname, "..", "build");
+const BUILD = process.env.DEMO_BUILD_DIR || path.join(__dirname, "..", "build");
 
 // Each line's length in seconds, as make.cjs's voice step measured it.
 function lineLengths() {
@@ -74,6 +74,7 @@ function narrator(d, name) {
      * (with `sub` under it) for `showFor` ms of video, at the page's edge with `atEdge`.
      */
     async chapter(title, { num, sub, showFor = 4200, atEdge } = {}) {
+      if (process.env.DEMO_CLICK_HINTS && !chapters.length) await ov.clickHints(d.page);
       chapters.push({ title, at: d.elapsed() });
       if (num === undefined) return;
       clearTimeout(chapterLabel);

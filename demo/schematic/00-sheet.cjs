@@ -1,0 +1,43 @@
+const { narrator } = require("../lib/narrator.cjs");
+const { unfinished, options } = require("./project.cjs");
+const { closeUp } = require("./camera.cjs");
+
+module.exports = async (d) => {
+  const { page } = d;
+  await d.open("555 LED blinker", unfinished());
+  await d.glideTo(645, 345, 1);
+  await d.wait(400);
+  const point = async (x, y) => {
+    const at = await page.evaluate(([x, y]) => window.__perfboard.schematicToScreen(x, y), [x, y]);
+    await d.glideTo(at.x, at.y, 23);
+  };
+  d.rollCamera();
+  const n = narrator(d, "00-sheet");
+  await n.chapter("Read the schematic", { num: 1, atEdge: true });
+  await d.wait(400);
+  await n.line("sheet");
+  await d.click("#showSchematicBtn");
+  await d.wait(500);
+  await point(24, 16);
+  await d.wait(900);
+  await point(37, 10);
+  await n.line("nets");
+  await point(37, 20);
+  await d.wait(750);
+  await point(37, 23);
+  await d.wait(850);
+  await point(17.6, 16);
+  await page.mouse.down();
+  await page.mouse.up();
+  await n.line("labels");
+  await d.wait(600);
+  await d.click(page.getByText("Highlight net", { exact: true }));
+  await closeUp(d, 784, 435, 1.95, n.left() - 1660);
+  await page.getByText("Clear highlight", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await n.line("open");
+  await d.click(page.locator(".schematic-panel summary", { hasText: "Unfinished" }));
+  await closeUp(d, 1060, 190, 1.7, n.left() - 900, true);
+  await n.finish(330);
+};
+module.exports.options = options;

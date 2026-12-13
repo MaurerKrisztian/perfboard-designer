@@ -1,0 +1,13 @@
+0:00 Schematic editor
+0:05 Start a schematic
+0:35 Connect the pins
+0:48 Insert and move a resistor
+1:02 Connect pins with net labels
+1:28 Preview a layout and paper view
+1:44 Place the parts
+2:16 Route the connections
+2:27 Catch a missing wire
+2:41 Compare schematic and board
+2:56 Change a value in both views
+3:16 Draw a schematic from an existing board
+3:32 Inspect the board in 3D

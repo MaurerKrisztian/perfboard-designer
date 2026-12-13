@@ -1,0 +1,5 @@
+0:00 Schematic editor
+0:06 Place a resistor
+0:15 Wire the LED
+0:27 Compare schematic and board
+0:39 555 LED blinker in 3D

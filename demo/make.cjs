@@ -4,6 +4,9 @@
 // chapters.
 //
 //   node demo/make.cjs all                 everything (voice lines already made are kept)
+//   node demo/make.cjs all --schematic     standalone schematic short, without changing the site
+//   node demo/make.cjs all --schematic-tour   from schematic to wired perfboard
+//   node demo/make.cjs all --showcase       guided schematic showcase and watch page
 //   node demo/make.cjs voice [id...]       the narration lines missing, or these ones again
 //   node demo/make.cjs record [scene...]   film every scene, or these ("03" or "03-check")
 //   node demo/make.cjs cut                 the music and the final video, from what's filmed
@@ -19,16 +22,27 @@ const { videoTime } = require("./lib/narrator.cjs");
 
 const DEMO = __dirname;
 const REPO = path.resolve(DEMO, "..");
-const BUILD = path.join(DEMO, "build");
+const { cmd, opts, names } = parseArgs();
+const showcase = opts.schematic === "showcase";
+const BUILD = path.join(DEMO, "build", opts.schematic ? "schematic" : "", showcase ? "show" : "");
 const VO = path.join(BUILD, "vo");
-const CLIPS = path.join(BUILD, "clips");
-const SCENES = path.join(DEMO, "scenes");
-const OUT = path.join(DEMO, "perfboard-designer-demo");
+const CLIPS = showcase ? BUILD : path.join(BUILD, "clips");
+const SCENES = path.join(DEMO, opts.schematic ? "schematic" : "scenes", showcase ? "showcase" : "");
+const videos = {
+  showcase: { file: "schematic-showcase", title: "Perfboard Designer | Schematic editor showcase",
+    scenes: ["../00-intro", "build", "looks", "../02-place", "../03-check", "../04-trace", "../05-edit", "from-board", "inspect"] },
+  short: { file: "schematic-editor-demo", title: "Perfboard Designer | Schematic editor",
+    scenes: ["00-intro", "01-draw", "02-both", "03-outro"] },
+  tour: { file: "schematic-to-perfboard", title: "Perfboard Designer | From schematic to perfboard",
+    scenes: ["00-intro", "00-sheet", "01-draw", "02-place", "03-check", "04-trace", "05-edit", "06-flip"] },
+};
+const video = videos[opts.schematic] ?? { file: "perfboard-designer-demo", title: "Perfboard Designer demo" };
+const OUT = path.join(DEMO, video.file);
 
 // The cut: a crossfade between scenes, a fade in from black and out to it.
 const CROSSFADE = 0.5;
-const FADE_IN = 0.8;
-const FADE_OUT = 1.6;
+const FADE_IN = showcase ? 0.5 : 0.8;
+const FADE_OUT = showcase ? 1.2 : 1.6;
 const FPS = 30;
 
 function parseArgs() {
@@ -37,6 +51,9 @@ function parseArgs() {
   const names = [];
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--no-music") opts.noMusic = true;
+    else if (rest[i] === "--showcase") opts.schematic = "showcase";
+    else if (rest[i] === "--schematic") opts.schematic = "short";
+    else if (rest[i] === "--schematic-tour") opts.schematic = "tour";
     else if (rest[i].startsWith("--")) opts[rest[i].slice(2)] = rest[++i];
     else names.push(rest[i]);
   }
@@ -61,7 +78,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 // ---- Voice -------------------------------------------------------------------------------------
 
 function narration() {
-  return JSON.parse(fs.readFileSync(path.join(DEMO, "narration.json"), "utf8"));
+  return JSON.parse(fs.readFileSync(path.join(opts.schematic ? SCENES : DEMO, showcase ? "voice.json" : "narration.json"), "utf8"));
 }
 
 // Makes the lines asked for (or those not made yet) with `tts batch`, trims the quiet off both ends of
@@ -74,7 +91,9 @@ function voice(ids) {
   fs.mkdirSync(VO, { recursive: true });
   if (todo.length) {
     const batch = path.join(BUILD, "tts-batch.json");
-    fs.writeFileSync(batch, JSON.stringify({ defaults: script.defaults, lines: todo }, null, 2));
+    const defaults = { ...script.defaults };
+    if (defaults.ref_audio) defaults.ref_audio = path.resolve(REPO, defaults.ref_audio);
+    fs.writeFileSync(batch, JSON.stringify({ defaults, lines: todo }, null, 2));
     console.log(`Voicing ${todo.length} line(s): ${todo.map((l) => l.id).join(", ")}`);
     const result = spawnSync("tts", ["batch", batch, "--out-dir", VO], {
       stdio: ["ignore", "inherit", "pipe"],
@@ -102,11 +121,13 @@ function voice(ids) {
 
 // ---- Record ------------------------------------------------------------------------------------
 
-const sceneFiles = () =>
-  fs
+function sceneFiles() {
+  if (video.scenes) return video.scenes.map((name) => name + ".cjs");
+  return fs
     .readdirSync(SCENES)
     .filter((f) => /^\d\d-.*\.cjs$/.test(f))
     .sort();
+}
 
 function tmpDir() {
   const dir = path.join(BUILD, "tmp");
@@ -115,13 +136,14 @@ function tmpDir() {
 }
 
 function record(names, opts) {
-  const files = sceneFiles().filter((f) => !names.length || names.some((n) => f.startsWith(n)));
+  const files = sceneFiles().filter((f) => !names.length || names.some((n) => path.basename(f).startsWith(n)));
   if (!files.length) throw new Error(`No scene matches ${names.join(" ")}`);
   if (!fs.existsSync(path.join(VO, "durations.json"))) voice([]);
   fs.mkdirSync(CLIPS, { recursive: true });
   const gl = opts.gl ?? "gpu";
   // Not TMPDIR, whose path Chromium's own socket must fit in: only the raw videos go to the build folder.
-  const env = { DEMO_VIDEO_TMP: tmpDir() };
+  const env = { DEMO_VIDEO_TMP: tmpDir(), DEMO_BUILD_DIR: BUILD };
+  if (showcase) env.DEMO_CLICK_HINTS = "1";
   // On Linux, an NVIDIA card's GL (README.md in tools/demo-video).
   if (gl === "gpu" && process.platform === "linux" && spawnSync("nvidia-smi", ["-L"]).status === 0)
     Object.assign(env, { __NV_PRIME_RENDER_OFFLOAD: "1", __GLX_VENDOR_LIBRARY_NAME: "nvidia" });
@@ -223,7 +245,7 @@ const srtTime = (s) => {
 function subtitles(lines) {
   const cues = [];
   for (const { start, end, text } of lines) {
-    const parts = text.length <= 90 ? [text] : splitText(text);
+    const parts = splitText(text, showcase ? 62 : opts.schematic === "tour" ? 70 : 90);
     const chars = parts.reduce((n, p) => n + p.length, 0);
     let t = start;
     for (const part of parts) {
@@ -237,16 +259,17 @@ function subtitles(lines) {
   return cues.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(end(c, i))}\n${c.text}\n`).join("\n");
 }
 
-function splitText(text) {
+function splitText(text, limit) {
+  if (text.length <= limit) return [text];
   const sentences = text.match(/[^.!?:]+[.!?:]+["']?\s*|[^.!?:]+$/g).map((s) => s.trim());
   const out = [];
   for (const s of sentences) {
     const last = out[out.length - 1];
-    if (last && last.length + s.length < 70) out[out.length - 1] = `${last} ${s}`;
+    if (last && last.length + s.length < Math.min(limit, 70)) out[out.length - 1] = `${last} ${s}`;
     else out.push(s);
   }
   return out.flatMap((s) => {
-    if (s.length <= 90) return [s];
+    if (s.length <= (showcase ? limit : 90)) return [s];
     const mid = s.length / 2;
     const commas = [...s.matchAll(/, /g)].map((m) => m.index);
     if (!commas.length) return [s];
@@ -286,7 +309,7 @@ function cut(opts) {
   const meta = path.join(BUILD, "chapters.ffmeta");
   fs.writeFileSync(
     meta,
-    ";FFMETADATA1\ntitle=Perfboard Designer demo\n" +
+    `;FFMETADATA1\ntitle=${video.title}\n` +
       chapters
         .map((c, i) => {
           const end = i + 1 < chapters.length ? chapters[i + 1].at : total;
@@ -300,7 +323,12 @@ function cut(opts) {
   if (!opts.noMusic) {
     fs.writeFileSync(
       path.join(BUILD, "music-cues.json"),
-      JSON.stringify({ seconds: total, speech: lines.map((l) => [l.start, l.end]), chapters: chapters.slice(1) }, null, 2)
+      JSON.stringify({
+        seconds: total,
+        bpm: showcase ? 102 : undefined,
+        speech: lines.map((l) => [l.start, l.end]),
+        chapters: showcase ? [...chapters.slice(1), { at: total - 6, title: "Outro" }] : chapters.slice(1),
+      }, null, 2)
     );
     run(process.execPath, [path.join(DEMO, "music.cjs"), path.join(BUILD, "music-cues.json"), musicWav]);
   }
@@ -360,7 +388,8 @@ function cut(opts) {
 // ---- Web copy ----------------------------------------------------------------------------------
 
 const SITE = "https://perfboarddesigner.com";
-const WATCH_PAGE = path.join(REPO, "watch", "index.html");
+const watchRoute = showcase ? "/watch/schematic-editor/" : "/watch/";
+const WATCH_PAGE = path.join(REPO, watchRoute, "index.html");
 const LANDING_PAGE = path.join(REPO, "index.html");
 const SITEMAP = path.join(REPO, "assets", "sitemap.xml");
 
@@ -373,26 +402,39 @@ function web() {
   if (!fs.existsSync(`${OUT}.mp4`)) throw new Error("No video yet: make.cjs cut");
   const dir = path.join(REPO, "assets", "video");
   fs.mkdirSync(dir, { recursive: true });
-  const base = path.join(dir, "perfboard-designer-demo");
+  const base = path.join(dir, video.file);
   const current = fs.existsSync(`${base}.mp4`) && fs.statSync(`${base}.mp4`).mtimeMs > fs.statSync(`${OUT}.mp4`).mtimeMs;
-  if (!current)
+  if (!current) {
+    // Keep the previous video playable on the dev server until the new MP4 is complete.
+    const staged = path.join(tmpDir(), video.file + ".mp4");
     execFileSync("ffmpeg", [
       ...["-loglevel", "error", "-y", "-i", `${OUT}.mp4`, "-map", "0:v", "-map", "0:a"],
       ...["-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p"],
-      ...["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", `${base}.mp4`],
+      ...["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", staged],
     ]);
+    fs.renameSync(staged, `${base}.mp4`);
+  }
   const srt = fs.readFileSync(`${OUT}.srt`, "utf8");
   fs.writeFileSync(`${base}.vtt`, "WEBVTT\n\n" + srt.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, "$1.$2"));
   const intro = path.join(BUILD, "timeline", "00-intro.json");
   const tags = fs.existsSync(intro) && JSON.parse(fs.readFileSync(intro, "utf8")).lines.find((l) => l.id === "intro_3");
-  const at = tags ? tags.at / 1000 + 1.6 : 10;
+  const at = showcase ? 1.8 : tags ? tags.at / 1000 + 1.6 : 10;
   for (const [ext, codec] of [["webp", ["-c:v", "libwebp", "-quality", "80"]], ["jpg", ["-q:v", "3"]]])
     execFileSync("ffmpeg", [
       ...["-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", `${OUT}.mp4`, "-frames:v", "1"],
       ...["-vf", "scale=1280:-2", ...codec, `${base}.${ext}`],
     ]);
+  const plan = videoPlan();
+  if (showcase) {
+    const trace = plan.scenes.find((scene) => scene.name === "04-trace");
+    const preview = trace.start + trace.duration - 1.6;
+    execFileSync("ffmpeg", [
+      "-loglevel", "error", "-y", "-ss", preview.toFixed(2), "-i", `${OUT}.mp4`, "-frames:v", "1",
+      "-vf", "scale=1440:-2", "-c:v", "libwebp", "-quality", "90", path.join(REPO, "assets/images/schematic-and-board.webp"),
+    ]);
+  }
   const size = `${Math.round(fs.statSync(`${base}.mp4`).size / 1e6)} MB`;
-  pages(videoPlan(), size);
+  pages(plan, size);
   console.log(`Wrote ${path.relative(REPO, base)}.mp4 (${size}), its posters and captions, and brought the watch page, landing page and sitemap up to date`);
 }
 
@@ -453,13 +495,13 @@ function pages({ total, lines, chapters }, size) {
   const name = textOf(page.match(/<h1>([\s\S]*?)<\/h1>/)[1]);
   const description = textOf(page.match(/<p class="lead">([\s\S]*?)<\/p>/)[1]);
   const uploadDate = page.match(/"uploadDate": "([^"]+)"/)?.[1] ?? new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
-  const video = {
+  const schema = {
     "@context": "https://schema.org",
     "@type": "VideoObject",
     name,
     description,
-    thumbnailUrl: [`${SITE}/video/perfboard-designer-demo.jpg`, `${SITE}/video/perfboard-designer-demo.webp`],
-    contentUrl: `${SITE}/video/perfboard-designer-demo.mp4`,
+    thumbnailUrl: [`${SITE}/video/${video.file}.jpg`, `${SITE}/video/${video.file}.webp`],
+    contentUrl: `${SITE}/video/${video.file}.mp4`,
     uploadDate,
     duration: `PT${Math.floor(length / 60)}M${length % 60}S`,
     inLanguage: "en",
@@ -470,13 +512,13 @@ function pages({ total, lines, chapters }, size) {
       name: c.title,
       startOffset: seconds(c.at),
       endOffset: seconds(ends[i]),
-      url: `${SITE}/watch/?t=${seconds(c.at)}`,
+      url: `${SITE}${watchRoute}?t=${seconds(c.at)}`,
     })),
   };
-  const json = JSON.stringify(video, null, 2).replace(/<\//g, "<\\/");
+  const json = JSON.stringify(schema, null, 2).replace(/<\//g, "<\\/");
   writeBetween(WATCH_PAGE, "jsonld", [`<script type="application/ld+json">`, ...json.split("\n"), `</script>`]);
 
-  for (const file of [WATCH_PAGE, LANDING_PAGE]) {
+  for (const file of showcase ? [WATCH_PAGE] : [WATCH_PAGE, LANDING_PAGE]) {
     writeBetween(file, "length", mmss(length));
     writeBetween(file, "size", size);
   }
@@ -484,7 +526,7 @@ function pages({ total, lines, chapters }, size) {
   // The sitemap's entry for the watch page: the video's title, description and length as the page has
   // them, and the page's date, today's if this changed it.
   const sitemap = fs.readFileSync(SITEMAP, "utf8");
-  const entry = sitemap.match(/<url>\s*<loc>[^<]*\/watch\/<\/loc>[\s\S]*?<\/url>/)?.[0];
+  const entry = sitemap.match(/<url>[\s\S]*?<\/url>/g)?.find((item) => item.includes(`<loc>${SITE}${watchRoute}</loc>`));
   if (!entry) throw new Error("The sitemap has no entry for the watch page");
   const set = (xml, tag, value) => {
     const re = new RegExp(`<${tag}>[^<]*</${tag}>`);
@@ -501,7 +543,7 @@ function pages({ total, lines, chapters }, size) {
 // ---- Main --------------------------------------------------------------------------------------
 
 try {
-  const { cmd, opts, names } = parseArgs();
+  if (cmd === "web" && opts.schematic && !showcase) throw new Error("Use --showcase for the schematic editor watch page.");
   if (cmd === "voice") voice(names);
   else if (cmd === "record") record(names, opts);
   else if (cmd === "cut") cut(opts);
@@ -510,7 +552,7 @@ try {
     voice([]);
     record([], opts);
     cut(opts);
-    web();
+    if (!opts.schematic || showcase) web();
   } else throw new Error(`Unknown step "${cmd}": all, voice, record, cut or web`);
 } catch (e) {
   console.error(e.message);

@@ -1,0 +1,125 @@
+{
+  "defaults": {
+    "speaker": "Ryan",
+    "language": "English",
+    "instruct": "Calm, natural and conversational, like a friendly engineer showing a colleague around; warm, clear, relaxed medium pace",
+    "temperature": 0.6
+  },
+  "lines": [
+    {
+      "id": "intro",
+      "text": "Let's finish this L E D blinker in Perfboard Designer's new schematic editor.",
+      "subtitle": "Let's finish this LED blinker in Perfboard Designer’s new schematic editor."
+    },
+    {
+      "id": "gap",
+      "text": "The timer needs a resistor between its output and the L E D.",
+      "subtitle": "The timer needs a resistor between its output and the LED."
+    },
+    {
+      "id": "add",
+      "text": "Press A, search for a four hundred and seventy ohm resistor, and click to place it.",
+      "subtitle": "Press A, search for a 470 Ω resistor, and click to place it."
+    },
+    {
+      "id": "wire",
+      "text": "Drag from pin three to the resistor. Then connect the other end to the L E D.",
+      "subtitle": "Drag from pin 3 to the resistor. Then connect the other end to the LED."
+    },
+    {
+      "id": "move",
+      "text": "Need a little more room? Move the resistor, and the wires stay connected."
+    },
+    {
+      "id": "both",
+      "text": "Here's the finished example. Choose Both to see the schematic alongside the wired board."
+    },
+    {
+      "id": "find",
+      "text": "Open Find and search for the timing net. The same four pins light up in both views."
+    },
+    {
+      "id": "end",
+      "text": "Try it yourself with the five five five blinker example.",
+      "subtitle": "Try it yourself with the 555 blinker example."
+    },
+    {
+      "id": "sheet",
+      "text": "Start in Schematic. You can draw the whole circuit here before you pick a single hole on the board."
+    },
+    {
+      "id": "nets",
+      "text": "The symbols are your parts. Each group of pins that needs to be connected is called a net."
+    },
+    {
+      "id": "labels",
+      "text": "See those two timing labels? They join these four pins, without drawing a wire right across the chip."
+    },
+    {
+      "id": "open",
+      "text": "The editor flags two loose ends. Let's take a closer look."
+    },
+    {
+      "id": "transfer",
+      "text": "Now the drawing doubles as a checklist. Eleven parts to place, and eight nets to wire."
+    },
+    {
+      "id": "timer",
+      "text": "Click Place them, and the timer follows your cursor. Click a hole for pin one."
+    },
+    {
+      "id": "capacitor",
+      "text": "Next up, a capacitor. Pick a hole for each lead. Its value comes straight from the schematic."
+    },
+    {
+      "id": "rats",
+      "text": "Turn on Ratsnest. Each dashed line shows a connection the board still needs."
+    },
+    {
+      "id": "route",
+      "text": "You can wire it by hand, or let Autoroute plan the solder paths and jumpers."
+    },
+    {
+      "id": "complete",
+      "text": "Eight out of eight. Every net on the board matches the drawing."
+    },
+    {
+      "id": "break",
+      "text": "But what if we miss a wire? Watch the count when I take out this red jumper."
+    },
+    {
+      "id": "seven",
+      "text": "Even back on the schematic, you can see we're one connection short."
+    },
+    {
+      "id": "undo",
+      "text": "One undo brings it back. Now the board is built as drawn."
+    },
+    {
+      "id": "linked",
+      "text": "Now click Both. On the left, the schematic. On the right, the perfboard."
+    },
+    {
+      "id": "trace",
+      "text": "Remember that timing net? Search for it with Find, and you can trace the same four pins on the perfboard."
+    },
+    {
+      "id": "pick",
+      "text": "Here's my favorite part. Select the resistor we added, and the board picks it out too."
+    },
+    {
+      "id": "bands",
+      "text": "Double click the value, type one K, and hit Enter. Watch the color bands change on the right.",
+      "subtitle": "Double-click the value, type 1k, and hit Enter. Watch the color bands change on the right."
+    },
+    {
+      "id": "slide",
+      "text": "Slide the symbol over to tidy up the drawing. The real resistor stays in the same holes."
+    },
+    {
+      "id": "inspect",
+      "text": "And here's the board we just laid out, in three D. Flip it over to see the solder paths underneath.",
+      "subtitle": "And here's the board we just laid out, in 3D. Flip it over to see the solder paths underneath."
+    }
+  ]
+}

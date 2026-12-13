@@ -58,6 +58,7 @@ const config = ({command}: ConfigEnv): UserConfig => ({
         view: "view/index.html",
         privacy: "privacy/index.html",
         watch: "watch/index.html",
+        schematicShowcase: "watch/schematic-editor/index.html",
       },
     },
   },

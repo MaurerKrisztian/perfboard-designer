@@ -110,6 +110,13 @@ check below, undoing the edits between checks.
   When opening a file with different saved requirements, check an ordinary geometry edit
   preserves them until a source is chosen.
 
+### 3D wire junctions
+
+On an empty perfboard, load three normal jumpers from E14 to E10, E10 to E8 and E10 to J10.
+In 3D, look along the board at E10. All three ends should lie flat at the junction. Reverse the
+wire order and repeat on the solder side. As a separate check, open `board-checks-perfboard.json`.
+At W26 the two horizontal ends should meet at the same height while the green wire passes over them.
+
 ## Wait for it
 
 - **Started**: `document.documentElement.dataset.editorReady === "true"`, once the editor has opened

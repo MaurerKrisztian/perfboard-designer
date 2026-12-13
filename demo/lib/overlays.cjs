@@ -207,6 +207,28 @@ module.exports = {
     ),
   unfile: (page) => hide(page, "demoFile"),
 
+  // Keep the controls readable underneath the cursor. Mark each mouse press
+  // with a short expanding ring, including the beginning of a drag.
+  clickHints: (page) => page.evaluate(() => {
+    const cursor = document.getElementById("demoCursor");
+    cursor.style.cssText += ";width:14px;height:14px;background:#ffbc4366;box-shadow:0 0 0 3px #ffb13e55";
+    const style = document.createElement("style");
+    style.textContent = `
+      button:hover:not(:disabled) { outline: 2px solid #ffc16b; outline-offset: 2px; }
+      #demoKeys { left: 178px; bottom: 88px; }
+    `;
+    document.head.appendChild(style);
+    addEventListener("mousedown", ({clientX, clientY}) => {
+      const ring = document.createElement("div");
+      ring.style.cssText = "position:fixed;pointer-events:none;z-index:100000;border-radius:50%;" +
+        "width:22px;height:22px;border:2px solid #ffc16b;box-shadow:0 0 6px #0006;" +
+        `left:${clientX - 11}px;top:${clientY - 11}px`;
+      document.body.appendChild(ring);
+      ring.animate([{transform:"scale(.6)", opacity:1}, {transform:"scale(2.4)", opacity:0}],
+        {duration:550, easing:"ease-out"}).onfinish = () => ring.remove();
+    }, true);
+  }),
+
   /** Hides the cursor dot the recorder draws, for shots nobody is pointing in. */
   cursor: (page, on) =>
     page.evaluate((on) => {
