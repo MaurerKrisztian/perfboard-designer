@@ -142,6 +142,7 @@
           <li><a href="#nets">Check connections</a></li>
           <li><a href="#solder-side">Solder side view</a></li>
           <li><a href="#build-mode">Build it step by step</a></li>
+          <li><a href="#schematic">Draw the schematic</a></li>
           <li><a href="#requirements">Required connections</a> and <a href="#kicad">importing from KiCad</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
@@ -856,6 +857,87 @@
           </p>
         </section>
 
+        <section id="schematic">
+          <h2>Draw the schematic, then build the board from it</h2>
+          <p>A schematic shows what connects to what, without minding where the parts sit on the board.
+            If you like, draw your circuit as one first, and the board follows it: its parts wait to be
+            placed, dashed lines show what's left to wire, and every connection is checked as you wire it.
+            It's optional, and it's saved in the project with the board.</p>
+          <p>Switch between them at the top of the editor: <strong>Schematic</strong>,
+            <strong>Board</strong>, or <strong>Both</strong> side by side on a wide screen, where a part
+            you pick on one is picked on the other too.</p>
+          <h3 id="schematic-start">Start one</h3>
+          <ul>
+            <li><strong>Start drawing</strong>: pick a part in the parts list on the left and click to
+              place it (<kbd>R</kbd> turns it, <kbd>X</kbd> mirrors it), then wire it.</li>
+            <li><strong>Draw it from the board</strong>: the board's parts as symbols, connected as
+              they're wired, laid out for you to tidy up.</li>
+            <li><strong>Draw it from the required connections</strong>, or <strong>Import from
+              KiCad…</strong>: a netlist's parts and nets drawn as a schematic.</li>
+            <li><strong>Open an example</strong>: the 555 blinker, with its schematic and its board.</li>
+          </ul>
+          <h3 id="schematic-draw">Draw and wire it</h3>
+          <p>In <strong>File → New Project</strong>, choose <strong>Schematic</strong> to start with a blank
+            sheet, or <strong>Board</strong> to start with a perfboard or stripboard. You can switch views any time.</p>
+          <ul>
+            <li>Press <kbd>A</kbd> or choose <strong>Part</strong> to search. Try <em>10k resistor</em>,
+              <em>100nF</em> or <em>red LED</em>. Use the arrow keys and Enter, then click to place the
+              part. Star a part to keep it in Favourites. Hold Shift while placing to add more copies.</li>
+            <li>Use <strong>Find</strong> or <kbd>Ctrl</kbd>+<kbd>F</kbd> to jump to a reference, value,
+              pin or net. On a phone, Find and Layout are under <strong>More</strong>.</li>
+            <li>Drag from the end of a pin to another pin to wire them. Or pick <strong>Wire</strong>
+              (<kbd>W</kbd>): click to start, click to bend, and end on a pin or a wire.
+              <kbd>B</kbd> bends it the other way, <kbd>Enter</kbd> ends it, <kbd>Esc</kbd> takes back a bend.</li>
+            <li>Pick a supply or <strong>GND</strong> on the schematic toolbar. Use <strong>Power</strong>
+              (<kbd>P</kbd>) for another supply or <kbd>G</kbd> for ground. Ports with the same name
+              share a supply, and all grounds are joined.</li>
+            <li>Open <strong>Net label</strong> to reuse a label or create one (<kbd>L</kbd>).
+              Labels with the same name join wires anywhere on the sheet.</li>
+            <li>On a narrow screen, open <strong>Power and labels</strong> from the power symbol
+              with the down arrow on the toolbar.</li>
+            <li>Mark a pin you mean to leave free as <strong>unused</strong> (<kbd>Q</kbd>), and add a
+              title or a note with <strong>Text</strong> (<kbd>T</kbd>).</li>
+            <li>Drag a wire segment to move it. Select a wire, then drag an end to reconnect it.
+              Drop a two-lead part along a clear straight wire to insert it in series.
+              When a move would change the circuit, the editor keeps the previous position.</li>
+            <li>Double-click a value and press Enter to save. Double-click the part itself to change
+              its properties. A transistor can be NPN or PNP (a MOSFET
+              N- or P-channel), with the pinout its datasheet gives.</li>
+            <li>Right-click for actions at the pointer. To rename every matching label together,
+              double-click a label and keep <strong>Rename the entire net</strong> checked.
+              Clear it to change just that label.</li>
+            <li>Shift-click or Shift-drag a box to select several parts. The right panel can align,
+              space, lock or set a common value on compatible parts. <strong>Replace</strong> keeps the
+              reference and pin numbers. Check polarity when switching parts. For a fixed footprint,
+              take the part off the board before changing its package.</li>
+            <li>Paste or duplicate, move the preview and click to place it. Esc cancels the preview.
+              <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes changes in either view.</li>
+          </ul>
+          <p>Choose <strong>Layout</strong> to preview new wiring while keeping parts in place, or
+            arrange the unlocked parts together. Choose a direction and optionally list related parts,
+            one group per line, such as <code>Output: R3, D1</code>. Groups add headings to the sheet.
+            Applying the preview is one undoable change. It keeps the board layout intact.</p>
+          <p>Click an issue to see where it is. Expand <strong>Unfinished</strong> to continue a wire or
+            mark a pin unused. Hover over a wire to follow a net. Click a net in either panel to see
+            its connections in both views. <strong>Paper</strong> shows the schematic as it prints.</p>
+          <h3 id="schematic-board">Build the board from it</h3>
+          <ul>
+            <li>Every part you draw waits in <strong>To place</strong>, in the schematic's panel and in
+              the board's Nets panel. Click one, or <strong>Place on board</strong> on a selected
+              symbol, and click where it goes on the board. It keeps its ref and value.</li>
+            <li>The schematic's connections are the board's <a href="#requirements">required
+              connections</a>: the ratsnest shows what's left to wire, <a href="#autoroute">Autoroute</a>
+              wires it for you, and each net is ticked off once the board joins its pins.
+              <strong>On the board</strong> counts the parts placed and the connections wired.</li>
+            <li>A part changed on the board (its value or its ref) changes on the schematic too, and one
+              deleted from the board goes back to To place. Parts on the board that the schematic
+              doesn't have are listed, to add to it or to delete.</li>
+            <li>A resistor, or any part whose two leads are alike, can go in either way round.</li>
+          </ul>
+          <p>Download the schematic as an SVG or PNG picture from its panel, or print it in the
+            <a href="#export-pdf">project PDF</a>; whoever you share the board with sees it on its page
+            too. An <a href="#ai">AI assistant</a> can draw one for you as well.</p>
+        </section>
         <section id="requirements">
           <h2>Required connections: check the board against your schematic</h2>
           <p>Optionally, list the nets your circuit should have, and the editor ticks each one off
@@ -883,6 +965,8 @@
           </ul>
           <p>The list is saved in the project file and share links, editing the board never changes
             it, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes changes to it. An AI agent can write one too.
+            While the project has a <a href="#schematic">schematic</a>, the list is the schematic's
+            connections, changed by changing the schematic.
             Pins left out of every net aren't checked, and this checks connectivity, not whether the
             circuit will operate. <strong>Remove list</strong> takes it away.</p>
           <figure class="hero-shot tour-clip">
@@ -1115,8 +1199,9 @@
             walk through <a href="#build-mode">building it step by step</a>, download the project PDF and
             show it in 3D. The preview button beside the link
             opens that page in a new tab, as the people you send it to will see it. The picture
-            switches between the top, the <a href="#circuit-view">Circuit view</a> and the
-            <strong>Solder side</strong>, and <strong>Full screen</strong> (or a click on it) shows it
+            switches between the top, the <a href="#circuit-view">Circuit view</a>, the
+            <strong>Solder side</strong> and, when the project has one, its <a href="#schematic">Schematic</a>,
+            and <strong>Full screen</strong> (or a click on it) shows it
             up close, to zoom with the wheel or a pinch and drag around. Pointing at a part's name in
             your text, a part in the list, a net or a pin lights it up on the picture, and clicking
             or tapping it keeps it lit and brings the picture into view if it has scrolled away. On a
@@ -1140,6 +1225,7 @@
           <ul>
             <li><strong>Overview:</strong> the name, the board's size, its figures (parts, nets, wires, joints), the board itself, and whether its checks found anything.</li>
             <li><strong>Description:</strong> what you wrote about the board, when it has a <a href="#description">description</a>.</li>
+            <li><strong>Schematic:</strong> the circuit as it's drawn, a page of its own, when the project has a <a href="#schematic">schematic</a>.</li>
             <li><strong>Board pictures:</strong> the top with each part's ref, and the solder side as you'll hold it to solder.</li>
             <li><strong>Circuit view:</strong> the board as the <a href="#circuit-view">circuit view</a> draws it, a page of its own, to check the wiring against. The Nets section then shows each net's colour.</li>
             <li><strong>Components</strong> and the <strong>Shopping list</strong>, each part with its icon, the shopping list with a box to tick for each.</li>
@@ -1182,7 +1268,8 @@
             The board comes with the connections it was meant to make, under
             <a href="#requirements">Required connections</a> in the Nets panel: each is ticked off once
             it's wired, and <strong>Autoroute</strong> wires them again after you move a part.
-            It can also read a board you share with it and edit it.
+            It can also read a board you share with it and edit it, and draw the circuit as a
+            <a href="#schematic">schematic</a> first, which you then see beside the board.
           </p>
           <p><a class="button button-ghost" href="../mcp-server/">Set up the MCP server →</a></p>
         </section>
@@ -1233,7 +1320,29 @@
               </tbody>
             </table>
           </div>
-          <p>The same list is always in the editor's right sidebar.</p>
+          <p>While the <a href="#schematic">schematic</a> is in front, these keys draw it instead:</p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th scope="col">Keys</th><th scope="col">What it does on the schematic</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><kbd>W</kbd></td><td>Draw wires: click to start, click to bend, end on a pin or a wire</td></tr>
+                <tr><td><kbd>B</kbd></td><td>Bend the wire you're drawing the other way</td></tr>
+                <tr><td><kbd>L</kbd></td><td>Place a net label: every label of one name is joined</td></tr>
+                <tr><td><kbd>P</kbd> / <kbd>G</kbd></td><td>Place a power port (+5V, VCC…) or a ground</td></tr>
+                <tr><td><kbd>Q</kbd></td><td>Mark a pin unused</td></tr>
+                <tr><td><kbd>T</kbd></td><td>Add words: a title or a note</td></tr>
+                <tr><td><kbd>E</kbd></td><td>Pick the eraser</td></tr>
+                <tr><td><kbd>R</kbd> / <kbd>Shift</kbd>+<kbd>R</kbd></td><td>Turn the selection, or what you're placing, a quarter turn and back</td></tr>
+                <tr><td><kbd>X</kbd></td><td>Mirror the selection, or what you're placing</td></tr>
+                <tr><td><kbd>0</kbd></td><td>Show the whole schematic</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Undo and redo, copy, cut, paste, duplicate, select all, <kbd>Delete</kbd>, the arrow keys,
+            <kbd>Enter</kbd>, <kbd>Esc</kbd> and zooming work on the schematic as on the board. The same
+            lists are always in the editor's right sidebar.</p>
         </section>
 
         <section id="tips">
