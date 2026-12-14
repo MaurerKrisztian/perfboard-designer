@@ -72,6 +72,24 @@ Run `node demo/make.cjs cut --showcase` to recut existing footage, then
 `node demo/make.cjs web --showcase` to refresh the web video, posters, captions, landing page
 preview, transcript, chapters and sitemap entry.
 
+## The tutorial series
+
+[`series/`](series/README.md) plans Hole by Hole, four narrated tutorials, and a complete tour of
+about ten minutes that has taken this video's place: a file for each video with its chapters, what it
+shows and says, its title, description and tags, and what making it needs. The complete tour is
+made (`series/00-complete-tour.mp4`, from `series/00-complete-tour/`); the four tutorials aren't
+filmed yet.
+
+```bash
+node demo/make.cjs all --series 00
+```
+
+**The complete tour is the site's demo**: `node demo/make.cjs web --series 00` (also the last step
+of `all --series 00`) writes its copy to `assets/video/perfboard-designer-demo.*` and brings the
+landing page, `watch/` and the sitemap up to date with it; the editor's first-visit dialog
+(`src/ui/dialogs/DemoVideoDialog.tsx`) plays the same file. The first demo below is still made
+with `all`, but stays off the site: its `web` refuses, so it can't put the old video back.
+
 ## Make the full tour
 
 ```bash

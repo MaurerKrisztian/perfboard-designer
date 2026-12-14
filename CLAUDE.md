@@ -53,7 +53,7 @@ nets. The ratsnest draws each connection still missing as a dashed line from pin
 (`src/project-file/ratsnest.ts`: per required net a minimum spanning tree, pins the board already
 joins counting as one; `src/features/ratsnest-view.ts` at every redraw, so it follows a part as it
 moves, the selected parts' and lit net's lines bold; the Ratsnest switch atop Required connections
-(`RatsnestSwitch` in `RequirementsCard.tsx`) or L, remembered as
+(`RatsnestSwitch` in `RequirementsCard.tsx`) or L, on by default and remembered as
 `show_ratsnest`; `view.ratsnest`, `layers/ratsnest.ts`, left out of downloads). Autoroute, under
 that switch, wires what's still missing in one click (or, with All beside it, every net again from
 scratch), or one net from its row (Autorouter below). A two-lead part whose leads are alike (two
@@ -163,11 +163,11 @@ Keep all in-site URLs relative — never `/...` — so it also works under the g
 stylesheet (one no other page uses) is linked before the shared ones (`landing.css`) in the build but
 after them on the dev server, so a rule there changing a shared class names that class too.
 - `index.html` — static SEO landing page, JS-free but for the consent banner (styles in `src/landing/`).
-  Its Demo section (`#demo`) plays the demo video from `assets/video/` and links to `watch/`.
+  Its Demo section (`#demo`) plays the demo video (the series' complete tour) from `assets/video/` and links to `watch/`.
 - `watch/index.html` — the demo video's own page, where it's the main content so search can show it
   as a video: the video, its chapters, its transcript and its `VideoObject` (each chapter a `Clip`
   whose `?t=` link `src/watch/watch.ts`, the page's one script beside the consent banner, plays
-  from). `node demo/make.cjs web` makes the site's copy of the video (`assets/video/`, with posters
+  from). `node demo/make.cjs web --series 00` makes the site's copy of the video (`assets/video/`, with posters
   and captions) and writes what follows from it: between the `<!-- demo:… -->` markers the chapters,
   transcript, structured data, length and size (the landing's too), and the sitemap's video entry.
   The page's title, heading and lead are written by hand; the video's name and description come from them.
@@ -269,9 +269,15 @@ which holds the open question; `src/ui/dialogs/AskDialog.tsx` shows it), never
 `prompt()`/`confirm()`/`alert()` (embedding pages may block them, and they freeze the page). Placing a part returns to Select with it selected; Shift-click
 keeps the tool armed (`BoardClick.keepArmed`).
 
+**Demo video**: a first visit opens `src/ui/dialogs/DemoVideoDialog.tsx` (localStorage
+`demo_video_seen`; the slide tour's old `tour_seen` is no longer read, so earlier visitors get it
+once too), the site's demo video (`assets/video/perfboard-designer-demo.*`, the series' complete tour,
+`node demo/make.cjs web --series 00`, which also writes the landing's and `watch/`'s copy of it), with
+Take the quick tour beside it; Help › Demo Video opens it again.
+
 **Tour**: `src/ui/dialogs/TourDialog.tsx`, a dialog of slides (a looping clip and a line or two of
-text each, with a phone wording where it's taps) in three chapters: "The basics", opened by itself
-on the first visit (localStorage `tour_seen`), "How boards work" (wires vs solder paths, the solder
+text each, with a phone wording where it's taps) in three chapters: "The basics" (Help, or the demo
+video's Take the quick tour), "How boards work" (wires vs solder paths, the solder
 side, strips and cuts, editing) and "More features" (a slide each); Help opens any. Its clips are
 `assets/tour/*.mp4` with a `.webp` poster (the last frame) each, recorded from the scenes of the
 same names in `tools/demo-video/scenes/tour/`; the user guide shows them too, in the sections about
@@ -279,8 +285,8 @@ what they show. When a change alters what a clip shows, or how a feature a slide
 update the slide (and the guide) and record its clip again.
 
 **Discord invitation**: `src/ui/dialogs/DiscordInviteDialog.tsx` invites the visitor to the
-community's Discord server once (localStorage `discord_invite_seen`): never on the first visit (the
-tour's), and only once no other dialog or question is open; Help › Join the Discord stays. Its
+community's Discord server once (localStorage `discord_invite_seen`): six minutes after the editor
+opens, on any visit, once no other dialog or question is open; Help › Join the Discord stays. Its
 `DISCORD_INVITE_URL` is the same invite every page links in its header and footer (and the
 landing's and guide's FAQ): a new invite changes them all.
 

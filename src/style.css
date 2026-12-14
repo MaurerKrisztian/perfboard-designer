@@ -2695,6 +2695,62 @@ button.tour-dot.is-active::before {
   background-color: var(--copper);
 }
 
+/* The demo video (DemoVideoDialog.tsx): the 16:9 video, a line about it and the buttons. Narrower on
+   a short window, so all of it fits without scrolling (about 13rem of the 90vh card isn't the video). */
+.demo-video-card {
+  max-width: min(960px, calc((90vh - 13rem) * 16 / 9));
+}
+
+.demo-video {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.demo-video-media {
+  aspect-ratio: 16 / 9;
+  background-color: var(--ink-0);
+  border-bottom: 1px solid var(--line);
+}
+
+.demo-video-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.demo-video-body {
+  gap: 0.4rem;
+  overflow: visible;
+}
+
+.demo-video-text,
+.demo-video-note {
+  margin: 0;
+  color: var(--silk-dim);
+  line-height: 1.5;
+}
+
+.demo-video-note {
+  color: var(--silk-faint);
+  font-size: 0.85rem;
+}
+
+.demo-video-note a {
+  color: var(--copper);
+}
+
+.demo-video-note a:hover {
+  color: var(--copper-hi);
+  text-decoration: underline;
+}
+
+.demo-video-footer {
+  align-items: center;
+}
+
 /* Share Link dialog */
 .custom-part-card {
   max-width: 720px;

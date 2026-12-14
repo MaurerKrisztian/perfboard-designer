@@ -14,6 +14,7 @@ import {CustomPartDialog} from "./CustomPartDialog";
 import {PinNamesDialog} from "./PinNamesDialog";
 import {HoleNamesDialog} from "./HoleNamesDialog";
 import {TourDialog} from "./TourDialog";
+import {DemoVideoDialog} from "./DemoVideoDialog";
 import {DiscordInviteDialog} from "./DiscordInviteDialog";
 import {AccountDialog} from "./AccountDialog";
 import {UsersDialog} from "./UsersDialog";
@@ -34,7 +35,8 @@ export function Dialogs() {
       {open?.kind === "autoroute" && <AutorouteDialog onClose={closeDialog}/>}
       {open?.kind === "account" && <AccountDialog onClose={closeDialog}/>}
       {open?.kind === "users" && <UsersDialog onClose={() => openDialog({kind: "account"})}/>}
-      {open?.kind === "tour" && <TourDialog chapter={open.chapter} firstVisit={open.firstVisit} onClose={closeDialog}/>}
+      {open?.kind === "tour" && <TourDialog chapter={open.chapter} openedBy={open.openedBy} onClose={closeDialog}/>}
+      {open?.kind === "demo-video" && <DemoVideoDialog firstVisit={open.firstVisit} onClose={closeDialog}/>}
       {open?.kind === "discord" && <DiscordInviteDialog onClose={closeDialog}/>}
       {open?.kind === "custom-part" &&<CustomPartDialog onClose={closeDialog}/>}
       {open?.kind === "pin-names" && <PinNamesDialog part={open.part} onClose={closeDialog}/>}

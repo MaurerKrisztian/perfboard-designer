@@ -277,11 +277,11 @@ https://projects.perfboarddesigner.com/mcp; a local one is `cd mcp && npm run bu
 ## Pitfalls
 
 - The editor is at `/app/`, not `/`.
-- A first visit (a fresh browser profile) opens the tour, a dialog over the editor
-  that takes the keyboard while it's open. Skip it by setting localStorage `tour_seen` to `"true"`
+- A first visit (a fresh browser profile) opens the demo video, a dialog over the editor
+  that takes the keyboard while it's open. Skip it by setting localStorage `demo_video_seen` to `"true"`
   before the page loads (Playwright: `context.addInitScript`), or close it with Escape.
-- Any later visit (`tour_seen` set) opens the Discord invitation, another dialog, 20 seconds after the
-  editor opens. Set localStorage `discord_invite_seen` to `"true"` with `tour_seen` to skip it too.
+- Six minutes after the editor opens (any visit), the Discord invitation opens, another dialog, once
+  nothing else is open. Set localStorage `discord_invite_seen` to `"true"` with `demo_video_seen` to skip it too.
 - An empty board shows a start card over its middle (`.empty-board-card`), which takes clicks there:
   open a board by link first, or dismiss it with its ✕.
 - A git worktree whose `node_modules` links to this repo's shares Vite's dependency cache

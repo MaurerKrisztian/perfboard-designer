@@ -1,21 +1,17 @@
 import {KeyboardEvent, useEffect, useRef, useState} from "react";
 import {Modal} from "../components/Modal";
 import {usePhoneLayout} from "../hooks/use-media-query";
-import {readStored, writeStored} from "../lib/local-storage";
 import {cx} from "../lib/class-names";
-import {openDialog} from "./dialog-store";
 import {reportUsage} from "../../features/analytics";
 
 // The tour: three chapters of slides, each a short looping clip of the editor and a line or two on
-// what it shows, stepped through with Next. "The basics" opens by itself on a visitor's first visit
-// (showTourOnFirstVisit) and ends by offering "How boards work": what joins what (wires, solder
-// paths, strips), the board's two sides and editing. That ends by offering "More features", one
-// slide each. Help opens any chapter.
+// what it shows, stepped through with Next. "The basics" ends by offering "How boards work": what
+// joins what (wires, solder paths, strips), the board's two sides and editing. That ends by offering
+// "More features", one slide each. Help opens any chapter, and the demo video (DemoVideoDialog.tsx),
+// which a first visit opens in its place, offers "The basics" as the short version.
 //
 // The clips are assets/tour/*.mp4, recorded from scenes in tools/demo-video/scenes/tour/ of the
 // same names: after a change to what one shows, record it again (tools/demo-video/README.md).
-
-const SEEN_KEY = "tour_seen";
 
 interface Slide {
   title: string;
@@ -226,23 +222,16 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-// Whether the tour has been shown, by itself or from Help.
-export function hasSeenTour(): boolean {
-  return readStored(SEEN_KEY, false);
-}
-
-// Opens the tour once, on the first visit to the editor.
-export function showTourOnFirstVisit() {
-  if (!hasSeenTour()) openDialog({kind: "tour", chapter: "basics", firstVisit: true});
-}
+// Where the tour was opened from: Help, or the demo video's Take the quick tour.
+export type TourOpenedBy = "help" | "demo_video";
 
 interface TourProps {
   chapter: TourChapterId;
-  firstVisit?: boolean;
+  openedBy?: TourOpenedBy;
   onClose: () => void;
 }
 
-export function TourDialog({chapter: firstChapter, firstVisit = false, onClose}: TourProps) {
+export function TourDialog({chapter: firstChapter, openedBy = "help", onClose}: TourProps) {
   const [place, setPlace] = useState({chapter: Math.max(0, CHAPTERS.findIndex(c => c.id === firstChapter)), index: 0});
   const phone = usePhoneLayout();
   const next = useRef<HTMLButtonElement>(null);
@@ -252,16 +241,14 @@ export function TourDialog({chapter: firstChapter, firstVisit = false, onClose}:
   const nextChapter = CHAPTERS[place.chapter + 1];
   const still = reducedMotion();
 
-  // Shown once is seen: it doesn't open by itself again, however it's closed.
-  useEffect(() => writeStored(SEEN_KEY, true), []);
   useEffect(() => next.current?.focus(), [place]);
   // Counted once each time it's opened, and each chapter watched to its last slide as finished.
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    reportUsage({name: "tour_open", tour_chapter: firstChapter, opened_by: firstVisit ? "first_visit" : "help"});
-  }, [firstChapter, firstVisit]);
+    reportUsage({name: "tour_open", tour_chapter: firstChapter, opened_by: openedBy});
+  }, [firstChapter, openedBy]);
   const finished = useRef(new Set<TourChapterId>());
   useEffect(() => {
     if (!lastSlide || finished.current.has(chapter.id)) return;

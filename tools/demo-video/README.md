@@ -52,10 +52,15 @@ A scene is `scenes/<name>.cjs` exporting `async d => { ... }`. `d` (`director.cj
 | `clickHole(col, row)` / `dragHoles(a, b)` | Clicks a hole; drags between two.                                                                                                        |
 | `click(selectorOrLocator)`                | Glides the cursor to an element and clicks it.                                                                                           |
 | `key(k)`                                  | Presses a key, e.g. `"r"` rotates, `"Escape"`.                                                                                           |
-| `rollCamera()`                            | Starts the video here: everything before it (opening and setting up a board) is cut.                                                     |
+| `rollCamera()`                            | Starts the video here: everything before it (opening and setting up a board) is cut, to the frame (below).                               |
 | `elapsed()`                               | How far into the video this moment is, in ms: to time something else (a voice-over) to the video.                                        |
 | `wait(ms)`, `settled()`, `glideTo(x, y)`  | Pacing.                                                                                                                                  |
 | `page`                                    | The Playwright page, for anything else.                                                                                                  |
+
+The video starts when the page's first frame comes, a moment after the page, so a clock can't say
+where the camera rolled: `rollCamera()` flashes a mark, a magenta square in the page's top-left
+corner for a tenth of a second, and the recorder cuts the video where the mark goes (by the clock if
+it finds none). Keep that corner free of magenta.
 
 Holes are `[col, row]` from the top-left, from 0 (A1 is `[0, 0]`). The cursor is drawn as a yellow
 dot so viewers can follow it. Keep captions short, one per step, and give viewers ~2 s to read.

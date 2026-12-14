@@ -10,7 +10,7 @@ import {BoardMenus} from "./board/BoardMenus";
 import {NetsSidebar} from "./nets/NetsSidebar";
 import {MobileNav} from "./mobile/MobileNav";
 import {Dialogs} from "./dialogs/Dialogs";
-import {showTourOnFirstVisit} from "./dialogs/TourDialog";
+import {showDemoVideoOnFirstVisit} from "./dialogs/DemoVideoDialog";
 import {offerDiscordInvite} from "./dialogs/DiscordInviteDialog";
 import {layoutStore, setFocusMode, setSheet, toggleFocusMode} from "./layout/layout-store";
 import {ProjectFileDrop} from "./layout/ProjectFileDrop";
@@ -32,7 +32,7 @@ import {SchematicWorkspace} from "./schematic/SchematicWorkspace";
 // as the core keeps its canvas: it's hidden while the schematic shows alone.
 export function App() {
   useEffect(startEditor, []);
-  useEffect(showTourOnFirstVisit, []);
+  useEffect(showDemoVideoOnFirstVisit, []);
   useEffect(offerDiscordInvite, []);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
   useFocusMode(focusMode);

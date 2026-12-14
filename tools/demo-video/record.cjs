@@ -104,6 +104,39 @@ function launch(chromium, opts, scale = 1, size) {
   });
 }
 
+// When, in seconds into the raw video, the mark director.cjs's rollCamera() flashes in the page's
+// top-left corner goes: the frame the camera rolled at (a moment after it, the mark's length). The
+// video starts after the page does, when its first frame comes, so the clock alone can be a second
+// or two ahead of it. Looked for round where the clock puts it (`about`); undefined if it isn't there.
+function syncTime(webm, scale, about) {
+  const FPS = 60;
+  const from = Math.max(0, about - 6);
+  // The middle of the mark (16 page px square), as one pixel.
+  const [size, at] = [Math.max(2, Math.round(8 * scale)), Math.round(4 * scale)];
+  let raw;
+  try {
+    raw = execFileSync(
+      "ffmpeg",
+      [
+        ...["-loglevel", "error", "-ss", from.toFixed(3), "-t", "12", "-i", webm],
+        ...["-vf", `fps=${FPS},crop=${size}:${size}:${at}:${at},scale=1:1:flags=area,format=rgb24`],
+        ...["-f", "rawvideo", "pipe:1"],
+      ],
+      { maxBuffer: 1 << 24 }
+    );
+  } catch {
+    return undefined;
+  }
+  let shown = -1;
+  for (let frame = 0; frame * 3 + 2 < raw.length; frame++) {
+    const [r, g, b] = raw.subarray(frame * 3, frame * 3 + 3);
+    const mark = r > 180 && g < 100 && b > 180;
+    if (mark && shown < 0) shown = frame;
+    else if (!mark && shown >= 0) return from + frame / FPS;
+  }
+  return undefined;
+}
+
 // Resizes the window round a page until the page is `width` x `height` CSS pixels.
 async function fitWindow(page, width, height) {
   const cdp = await page.context().newCDPSession(page);
@@ -170,9 +203,17 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
     }
     if (speed !== 1) filters.push(`setpts=PTS/${speed}`);
     if (outWidth) filters.push(`scale=${outWidth}:-2:flags=lanczos`);
+    // Where the camera rolled: where its mark goes in the video, else (no mark found) by the clock.
+    const synced = syncTime(webm, scale, clock.rolledAt / 1000);
+    const start = synced ?? clock.rolledAt / 1000;
+    console.log(
+      synced === undefined
+        ? `${path.basename(out)}: no roll mark found, cut by the clock at ${start.toFixed(2)} s`
+        : `${path.basename(out)}: cut at the roll mark, ${start.toFixed(2)} s (the clock said ${(clock.rolledAt / 1000).toFixed(2)} s)`
+    );
     execFileSync("ffmpeg", [
       ...["-loglevel", "error", "-y"],
-      ...["-ss", (clock.rolledAt / 1000).toFixed(2), "-i", webm],
+      ...["-ss", start.toFixed(3), "-i", webm],
       ...(filters.length ? ["-vf", filters.join(",")] : []),
       ...["-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", crf],
       ...["-movflags", "+faststart", out],

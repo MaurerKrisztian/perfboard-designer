@@ -11,14 +11,15 @@ import {requestRedraw} from "./redraw-request";
 // project's required connections still want and the board doesn't make yet, worked out at every
 // redraw from the same snapshot the board is drawn from, so the lines follow a part while it's
 // dragged, nudged or turned. The selected parts' lines and the lit net's are bold, the rest faint.
-// Off until turned on, and remembered between visits like the labels. It redraws through
+// On unless turned off (so a board with required connections shows what's still to wire), and
+// remembered between visits like the labels: only a "false" kept by the switch turns it off. It redraws through
 // requestRedraw, since draw-canvas reaches this module itself (editor-view.ts).
 
 const STORAGE_KEY = "show_ratsnest";
 
 export function restoreRatsnest() {
   try {
-    ViewState.showRatsnest = localStorage.getItem(STORAGE_KEY) === "true";
+    ViewState.showRatsnest = localStorage.getItem(STORAGE_KEY) !== "false";
   } catch (e) {
     console.error("Failed to load ratsnest visibility from localStorage", e);
   }

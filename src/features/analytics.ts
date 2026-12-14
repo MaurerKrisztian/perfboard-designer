@@ -96,11 +96,16 @@ export type UsageEvent =
   // The build order changed in the Build panel's Edit order: a part or wire moved to another step,
   // a step added, moved, removed or renamed, or the order put back to the automatic one.
   | {name: "edit_build_order"; build_action: "move_item" | "add_step" | "move_step" | "remove_step" | "rename_step" | "reset"}
-  // The tour, opened at a chapter by itself on the first visit or from Help, and each chapter
-  // watched to its last slide.
-  | {name: "tour_open"; tour_chapter: string; opened_by: "first_visit" | "help"}
+  // The demo video, opened by itself on the first visit or from Help › Demo Video, and played (once
+  // each time it's opened).
+  | {name: "demo_video_open"; opened_by: "first_visit" | "help"}
+  | {name: "demo_video_play"; opened_by: "first_visit" | "help"}
+  // The slide tour, opened at a chapter from Help or the demo video's Take the quick tour (by
+  // itself on a first visit before the demo video took its place), and each chapter watched to its
+  // last slide.
+  | {name: "tour_open"; tour_chapter: string; opened_by: "help" | "demo_video"}
   | {name: "tour_finish"; tour_chapter: string}
-  // The invitation to the Discord server shown (once per browser, on a later visit), and its
+  // The invitation to the Discord server shown (once per browser, after a while in the editor), and its
   // link followed, from the invitation or from Help › Join the Discord.
   | {name: "discord_invite"}
   | {name: "discord_join"; opened_by: "popup" | "help"};

@@ -1,0 +1,95 @@
+{
+  "defaults": {
+    "speaker": "Ryan",
+    "language": "English",
+    "instruct": "Calm, natural and conversational, like a friendly engineer showing a colleague around; warm, clear, relaxed medium pace",
+    "temperature": 0.6
+  },
+  "lines": [
+    {"id": "intro_1", "text": "This is Perfboard Designer."},
+    {"id": "intro_2", "text": "Draw a circuit, try it on a breadboard, then lay it out on perfboard or stripboard, ready to solder, right in your browser."},
+    {"id": "intro_3", "text": "It's free, it's open source, and there's nothing to install."},
+
+    {"id": "draw_1", "text": "A project can start as a schematic, a breadboard, a perfboard or a stripboard, and one project holds all of them."},
+    {"id": "draw_2", "text": "We'll draw the circuit first: a five-five-five timer that flashes an LED.", "subtitle": "We'll draw the circuit first: a 555 timer that flashes an LED."},
+    {"id": "draw_3", "text": "Press A to search for a part, and click to place it. R turns it before you click."},
+    {"id": "draw_4", "text": "To wire two pins, just drag from one to the other."},
+    {"id": "draw_5", "text": "Drop a resistor on a wire, and it's wired in, both ends connected. Move it, and it stays connected."},
+
+    {"id": "label_1", "text": "Here's the rest of it. Power ports and grounds join across the sheet, so not every wire has to be drawn. G places a ground."},
+    {"id": "label_2", "text": "A net label joins any two points the same way. Press L, give it a name, and click each end."},
+    {"id": "label_3", "text": "Find takes you to any part or net, and lights it up."},
+    {"id": "label_4", "text": "Layout offers tidier arrangements to preview, and Paper shows the drawing as it will print."},
+
+    {"id": "bb_1", "text": "Most circuits get tried on a breadboard first. Switch to Breadboard, and every part you drew is waiting to be placed."},
+    {"id": "bb_2", "text": "Point at a hole, and its strip lights up: the holes a lead there connects to."},
+    {"id": "bb_3", "text": "Click where each part goes, and the next one follows. Chips come turned to straddle the channel."},
+    {"id": "bb_4", "text": "Dashed lines show what's still to connect. Autoroute lays the jumpers, strip to strip, with the supply along the rails."},
+    {"id": "bb_5", "text": "And it's checked like any board. Move the chip off the channel, and it's flagged straight away."},
+
+    {"id": "pb_1", "text": "Then the board you'll solder. On the perfboard, the same parts wait to be placed, with the values you gave them."},
+    {"id": "pb_2", "text": "A resistor takes two clicks, one for each lead, and its colour bands already match its value."},
+    {"id": "pb_3", "text": "Wires are clicks too. Drag from a pin for an L-shaped wire, or press W and click your own route, bending at empty holes."},
+    {"id": "pb_4", "text": "Press S for a solder path. It joins every hole it covers, like a trail of solder on the copper side."},
+    {"id": "pb_5", "text": "Side by side puts the drawing next to the board. Pick a part on one, and it's picked on the other."},
+    {"id": "pb_6", "text": "Change a value on either side, and both follow."},
+
+    {"id": "route_start", "text": "Whatever's still dashed, Autoroute can wire."},
+    {"id": "route_2", "text": "Press it, and it wires only what's missing, keeping every wire you've already laid."},
+    {"id": "route_3", "text": "Choose All, and it lays out the whole board again from scratch, with straight runs, few bends, and nothing over a pin."},
+    {"id": "route_4", "text": "Its settings change what it lays, and how. Only jumpers, say: save, and it routes again, so you can compare."},
+    {"id": "route_5", "text": "Every run is a single step, so one undo takes you straight back to your own wiring."},
+
+    {"id": "check_1", "text": "Every connection is listed live in the Nets panel. Click a net, and it lights up on the board."},
+    {"id": "check_2", "text": "Circuit view redraws the board like a schematic: every net in its own colour, every part as its symbol."},
+    {"id": "check_4", "text": "It also catches mistakes before your iron does. Put an LED in backwards, and it's flagged right away. One click turns it round."},
+    {"id": "check_missing", "text": "Miss a wire, and the connection it should make shows up as missing, with a dashed line where it goes."},
+    {"id": "check_rules", "text": "And the board checks catch the rest: two pins in one hole, a part shorted out, a loose wire end, or the supply shorted to ground."},
+    {"id": "check_3", "text": "Solder side flips it over, mirrored, exactly the way you'll hold it under the iron."},
+
+    {"id": "view3d_1", "text": "With one click, the same board is in 3D."},
+    {"id": "view3d_2", "text": "Turn it round, zoom in, and pick parts right on the model, with their pins named as you go."},
+    {"id": "view3d_edit_1", "text": "And it isn't just a viewer: you can keep editing the board right here."},
+    {"id": "view3d_edit_2", "text": "Place a part, drag it where you want it, and wire it up, with the same tools as the flat board."},
+    {"id": "view3d_3", "text": "Flip it over to check every solder joint, or download the board as a 3D model for Blender or CAD."},
+
+    {"id": "build_1", "text": "When it's time to solder, Build mode walks you through it, step by step."},
+    {"id": "build_2", "text": "Lowest parts first, so the board sits flat while you work. Tick each one off as it goes in."},
+
+    {"id": "strip_1", "text": "Prefer stripboard? Switch the board type with one click, and cut the strips exactly where you need them."},
+    {"id": "strip_2", "text": "And in 3D, turn it over to see the copper strips, and every cut."},
+
+    {"id": "fromboard_1", "text": "Built a board without drawing it first? Draw its schematic from the board: every part as its symbol, connected the way it's wired."},
+    {"id": "fromboard_2", "text": "From then on, the drawing and the board are checked against each other."},
+
+    {"id": "kicad_1", "text": "Already have the schematic in Key-cad? Export its netlist, and drop it on the page.", "subtitle": "Already have the schematic in KiCad? Export its netlist, and drop it on the page."},
+    {"id": "kicad_2", "text": "Each part is matched to one from the library, by its footprint and value. Change any that aren't right, then import."},
+    {"id": "kicad_3", "text": "The parts wait in a list. Click where each one goes, and the next one follows."},
+    {"id": "kicad_4", "text": "The schematic's connections come along too, each one a dashed line still to wire."},
+    {"id": "kicad_5", "text": "Then, just as before, one click on Autoroute wires the whole board."},
+
+    {"id": "big_2", "text": "Knobs, jacks, switches and speakers can sit off the board, on the case, wired in with real plugs and screw terminals."},
+
+    {"id": "big_1", "text": "It scales up, too: sensors, displays, relays and microcontroller boards, all on one layout."},
+    {"id": "big_dup", "text": "Select a whole channel with a box, duplicate it, and nudge it into place. The copies get names of their own."},
+    {"id": "big_holes", "text": "And if your board prints its hole names differently, name them the same way here."},
+
+    {"id": "custom_1", "text": "The library has hundreds of parts, but sometimes you need one it doesn't have. Making your own takes a moment."},
+    {"id": "custom_2", "text": "Give it a name and a size, click where its pins go, and name them if you like."},
+    {"id": "custom_3", "text": "Save it, and it's in your parts list, ready to place on any board."},
+    {"id": "custom_4", "text": "Any part on the board can have its own pin names, too. A plain header becomes five volts, ground, S D A and S C L.", "subtitle": "Any part on the board can have its own pin names, too. A plain header becomes 5V, GND, SDA and SCL."},
+    {"id": "custom_5", "text": "And those names follow the pins everywhere: on the board, and in the nets."},
+
+    {"id": "desc_1", "text": "Write down what the board is and how it works. Name a part, like R three, and it becomes a link to it.", "subtitle": "Write down what the board is and how it works. Name a part, like R3, and it becomes a link to it."},
+    {"id": "share_3", "text": "And any board can be shared with a single link."},
+    {"id": "share_page", "text": "Whoever opens it gets a page to read: the board, its schematic and breadboard, the parts and the nets, and a guide to build it step by step."},
+    {"id": "share_1", "text": "Your projects save themselves as you work."},
+    {"id": "share_2", "text": "You can print a complete project PDF, or export the parts list, ready for ordering."},
+
+    {"id": "phone_1", "text": "And it works on a phone too, for a quick change on the go, or the build guide at the bench."},
+
+    {"id": "ai_2", "text": "You can even ask an AI assistant, like Claude or ChatGPT, for a circuit. Through the Perfboard Designer M C P server, it draws the schematic, lays out the board and checks every connection, then hands you a link to open here.", "subtitle": "You can even ask an AI assistant, like Claude or ChatGPT, for a circuit. Through the Perfboard Designer MCP server, it draws the schematic, lays out the board and checks every connection, then hands you a link to open here."},
+
+    {"id": "outro_1", "text": "Perfboard Designer. Free, open source, and ready in your browser right now, at perfboard designer dot com.", "subtitle": "Perfboard Designer. Free, open source, and ready in your browser right now, at perfboarddesigner.com."}
+  ]
+}

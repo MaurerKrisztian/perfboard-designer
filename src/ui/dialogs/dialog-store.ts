@@ -2,7 +2,7 @@ import {createStore} from "../lib/store";
 import type {Ic} from "../../features/ic";
 import type {CustomPartSpec} from "../../parts/custom-parts";
 import type {PlacedAdvancedComponent} from "../../features/advanced-components/placed-advanced-component";
-import type {TourChapterId} from "./TourDialog";
+import type {TourChapterId, TourOpenedBy} from "./TourDialog";
 import type {NetlistImport} from "../integrations/import-netlist";
 
 // Which of the editor's dialogs is open: one at a time (the editor's questions, AskDialog, can show
@@ -23,8 +23,10 @@ export type OpenDialog =
   | {kind: "account"}
   // The users list, for the site's maintainers (UsersDialog.tsx).
   | {kind: "users"}
-  // The tour (TourDialog.tsx), open at a chapter; `firstVisit`: opened by itself, not from Help.
-  | {kind: "tour"; chapter: TourChapterId; firstVisit?: boolean}
+  // The slide tour (TourDialog.tsx), open at a chapter, from Help or the demo video.
+  | {kind: "tour"; chapter: TourChapterId; openedBy?: TourOpenedBy}
+  // The demo video (DemoVideoDialog.tsx); `firstVisit`: opened by itself, not from Help.
+  | {kind: "demo-video"; firstVisit?: boolean}
   // The invitation to the Discord server, asked once (DiscordInviteDialog.tsx).
   | {kind: "discord"}
   // The board's hole names, to match its own printing (HoleNamesDialog.tsx).

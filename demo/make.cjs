@@ -7,10 +7,12 @@
 //   node demo/make.cjs all --schematic     standalone schematic short, without changing the site
 //   node demo/make.cjs all --schematic-tour   from schematic to wired perfboard
 //   node demo/make.cjs all --showcase       guided schematic showcase and watch page
+//   node demo/make.cjs all --series 00      a video of the tutorial series (series/README.md); 00, the
+//                                          complete tour, is the site's demo (web --series 00)
 //   node demo/make.cjs voice [id...]       the narration lines missing, or these ones again
 //   node demo/make.cjs record [scene...]   film every scene, or these ("03" or "03-check")
 //   node demo/make.cjs cut                 the music and the final video, from what's filmed
-//   node demo/make.cjs web                 the site's copy of it (assets/video/), and the pages showing it
+//   node demo/make.cjs web --series 00     the site's copy of the demo (assets/video/), and the pages showing it
 //
 // Options: --browser <chromium>  --url <editor url, else a dev server of its own>
 //          --gl gpu|swiftshader (gpu)  --no-music
@@ -24,10 +26,17 @@ const DEMO = __dirname;
 const REPO = path.resolve(DEMO, "..");
 const { cmd, opts, names } = parseArgs();
 const showcase = opts.schematic === "showcase";
-const BUILD = path.join(DEMO, "build", opts.schematic ? "schematic" : "", showcase ? "show" : "");
+// A video of the tutorial series (series/README.md), `--series 00`: its folder series/<id>-<name>/ holds
+// its narration.json and scenes/, and the video is written beside its plan, series/<id>-<name>.mp4.
+const SERIES = opts.series && seriesFolder(opts.series);
+const BUILD = SERIES
+  ? path.join(DEMO, "build", "series", opts.series)
+  : path.join(DEMO, "build", opts.schematic ? "schematic" : "", showcase ? "show" : "");
 const VO = path.join(BUILD, "vo");
 const CLIPS = showcase ? BUILD : path.join(BUILD, "clips");
-const SCENES = path.join(DEMO, opts.schematic ? "schematic" : "scenes", showcase ? "showcase" : "");
+const SCENES = SERIES
+  ? path.join(DEMO, "series", SERIES, "scenes")
+  : path.join(DEMO, opts.schematic ? "schematic" : "scenes", showcase ? "showcase" : "");
 const videos = {
   showcase: { file: "schematic-showcase", title: "Perfboard Designer | Schematic editor showcase",
     scenes: ["../00-intro", "build", "looks", "../02-place", "../03-check", "../04-trace", "../05-edit", "from-board", "inspect"] },
@@ -36,8 +45,30 @@ const videos = {
   tour: { file: "schematic-to-perfboard", title: "Perfboard Designer | From schematic to perfboard",
     scenes: ["00-intro", "00-sheet", "01-draw", "02-place", "03-check", "04-trace", "05-edit", "06-flip"] },
 };
-const video = videos[opts.schematic] ?? { file: "perfboard-designer-demo", title: "Perfboard Designer demo" };
-const OUT = path.join(DEMO, video.file);
+// The video the site plays as its demo (assets/video/perfboard-designer-demo.*, on the landing page,
+// watch/ and the editor's welcome): the series' complete tour. The first demo (no flags) is made as
+// before, but stays off the site. `web` is the name the site's copy goes by.
+const SITE_DEMO = "00-complete-tour";
+const video = SERIES
+  ? { file: SERIES, title: seriesTitle(SERIES), web: SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
+  : videos[opts.schematic] ?? { file: "perfboard-designer-demo", title: "Perfboard Designer demo" };
+if (showcase) video.web = video.file;
+const OUT = SERIES ? path.join(DEMO, "series", SERIES) : path.join(DEMO, video.file);
+
+// The series' folder for an id ("00" → "00-complete-tour").
+function seriesFolder(id) {
+  const dir = path.join(DEMO, "series");
+  const folder = fs.readdirSync(dir).find((f) => f.startsWith(`${id}-`) && fs.statSync(path.join(dir, f)).isDirectory());
+  if (!folder) throw new Error(`No folder series/${id}-… for --series ${id}`);
+  return folder;
+}
+
+// The video's title, for its file's metadata: the plan's heading ("# 00 · The complete tour").
+function seriesTitle(folder) {
+  const plan = path.join(DEMO, "series", `${folder}.md`);
+  const heading = fs.existsSync(plan) && fs.readFileSync(plan, "utf8").match(/^# .*?·\s*(.+)$/m)?.[1];
+  return `Perfboard Designer | ${heading || folder}`;
+}
 
 // The cut: a crossfade between scenes, a fade in from black and out to it.
 const CROSSFADE = 0.5;
@@ -78,7 +109,8 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 // ---- Voice -------------------------------------------------------------------------------------
 
 function narration() {
-  return JSON.parse(fs.readFileSync(path.join(opts.schematic ? SCENES : DEMO, showcase ? "voice.json" : "narration.json"), "utf8"));
+  const dir = SERIES ? path.join(DEMO, "series", SERIES) : opts.schematic ? SCENES : DEMO;
+  return JSON.parse(fs.readFileSync(path.join(dir, showcase ? "voice.json" : "narration.json"), "utf8"));
 }
 
 // Makes the lines asked for (or those not made yet) with `tts batch`, trims the quiet off both ends of
@@ -402,11 +434,11 @@ function web() {
   if (!fs.existsSync(`${OUT}.mp4`)) throw new Error("No video yet: make.cjs cut");
   const dir = path.join(REPO, "assets", "video");
   fs.mkdirSync(dir, { recursive: true });
-  const base = path.join(dir, video.file);
+  const base = path.join(dir, video.web);
   const current = fs.existsSync(`${base}.mp4`) && fs.statSync(`${base}.mp4`).mtimeMs > fs.statSync(`${OUT}.mp4`).mtimeMs;
   if (!current) {
     // Keep the previous video playable on the dev server until the new MP4 is complete.
-    const staged = path.join(tmpDir(), video.file + ".mp4");
+    const staged = path.join(tmpDir(), video.web + ".mp4");
     execFileSync("ffmpeg", [
       ...["-loglevel", "error", "-y", "-i", `${OUT}.mp4`, "-map", "0:v", "-map", "0:a"],
       ...["-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p"],
@@ -500,8 +532,8 @@ function pages({ total, lines, chapters }, size) {
     "@type": "VideoObject",
     name,
     description,
-    thumbnailUrl: [`${SITE}/video/${video.file}.jpg`, `${SITE}/video/${video.file}.webp`],
-    contentUrl: `${SITE}/video/${video.file}.mp4`,
+    thumbnailUrl: [`${SITE}/video/${video.web}.jpg`, `${SITE}/video/${video.web}.webp`],
+    contentUrl: `${SITE}/video/${video.web}.mp4`,
     uploadDate,
     duration: `PT${Math.floor(length / 60)}M${length % 60}S`,
     inLanguage: "en",
@@ -544,6 +576,12 @@ function pages({ total, lines, chapters }, size) {
 
 try {
   if (cmd === "web" && opts.schematic && !showcase) throw new Error("Use --showcase for the schematic editor watch page.");
+  if (cmd === "web" && !video.web)
+    throw new Error(
+      SERIES
+        ? "Only the complete tour (--series 00) is on the site."
+        : "The site's demo is the complete tour now: make.cjs web --series 00 (the first demo stays off the site)."
+    );
   if (cmd === "voice") voice(names);
   else if (cmd === "record") record(names, opts);
   else if (cmd === "cut") cut(opts);
@@ -552,7 +590,7 @@ try {
     voice([]);
     record([], opts);
     cut(opts);
-    if (!opts.schematic || showcase) web();
+    if (video.web) web();
   } else throw new Error(`Unknown step "${cmd}": all, voice, record, cut or web`);
 } catch (e) {
   console.error(e.message);

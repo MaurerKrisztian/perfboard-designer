@@ -2,28 +2,26 @@ import {useEffect, useRef} from "react";
 import {Modal} from "../components/Modal";
 import {readStored, writeStored} from "../lib/local-storage";
 import {dialogStore, openDialog} from "./dialog-store";
-import {hasSeenTour} from "./TourDialog";
 import {openQuestion} from "../../features/ask-dialog";
 import {reportUsage} from "../../features/analytics";
 
 // An invitation to the Perfboard Designer Discord server, asked once (localStorage
-// `discord_invite_seen`). Never on a visitor's first visit, which is the tour's, and never over
-// another dialog or question: a little while after the editor opens on a later visit, or as soon
-// after that as nothing else is open. Shown once is seen, however it's closed; Help › Join the
-// Discord is always there.
+// `discord_invite_seen`): after six minutes in the editor, on any visit (the first one too), or as
+// soon after that as nothing else is open, never over another dialog (the demo video a first visit
+// opens) or question. A visit cut shorter starts the wait again next time. Shown once is seen,
+// however it's closed; Help › Join the Discord is always there.
 
 export const DISCORD_INVITE_URL = "https://discord.gg/tYYMgDhYC2";
 
 const SEEN_KEY = "discord_invite_seen";
-// Long enough that a board opened from a link is seen first.
-const DELAY_MS = 20_000;
+// Long enough to have tried the editor first.
+const DELAY_MS = 6 * 60_000;
 // How often to look again while something else is open.
 const RETRY_MS = 5_000;
 
 // Starts the wait for the invitation, if it's still to be shown; the returned function stops it.
-// Call it after showTourOnFirstVisit(), which marks the tour seen only once it opens.
 export function offerDiscordInvite(): (() => void) | undefined {
-  if (readStored(SEEN_KEY, false) || !hasSeenTour()) return;
+  if (readStored(SEEN_KEY, false)) return;
   let timer: ReturnType<typeof setTimeout>;
   const offer = () => {
     if (readStored(SEEN_KEY, false)) return;

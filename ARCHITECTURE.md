@@ -331,7 +331,7 @@ at https://perfboarddesigner.com.
 | `/contributors/` | `contributors/index.html`, `src/contributors/` | Contributors, live from the GitHub API. Imports nothing from the editor. |
 | `/mcp-server/` | `mcp-server/index.html`, `src/mcp-page/` | How to connect AI agents to the hosted MCP server. Keep its steps in step with `mcp/README.md`. |
 | `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board (and its schematic, if it has one) with its description, parts and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
-| `/watch/` | `watch/index.html`, `src/watch/` | The demo video's own page (SEO): the video is its main content, so search can show it as a video, with its chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web` writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
+| `/watch/` | `watch/index.html`, `src/watch/` | The demo video's own page (SEO): the video is its main content, so search can show it as a video, with its chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web --series 00` (the series' complete tour, `demo/series/`) writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
 | `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
 
@@ -1056,9 +1056,14 @@ MCP server.
   board and changes it with the same fields, through `changeOpenBoard()`, then offers three ways
   to start: from scratch (puts the card away), the 555 blinker example, or Design it with AI (the
   `mcp-server/` page, in a new tab).
-- A first visit opens the tour (`src/ui/dialogs/TourDialog.tsx`, localStorage `tour_seen`): slides
+- A first visit opens the demo video (`src/ui/dialogs/DemoVideoDialog.tsx`, localStorage
+  `demo_video_seen`, a key of its own so visitors who saw the slide tour before get it once too):
+  the narrated complete tour the landing page and `watch/` play (`assets/video/perfboard-designer-demo.*`,
+  made by `node demo/make.cjs web --series 00`), waiting to be played, with Take the quick tour beside
+  it. Help › Demo Video opens it again.
+- The slide tour (`src/ui/dialogs/TourDialog.tsx`, from Help or the demo video): slides
   of a short looping clip and a line or two of text, worded for taps on a phone, in three
-  chapters. "The basics" opens first and ends by offering "How boards work" (wires join only their
+  chapters. "The basics" ends by offering "How boards work" (wires join only their
   ends, solder paths every hole they cover, the solder side, wires on the back, strips and cuts,
   editing), which offers "More features" (bending wires, selecting several, values and colours,
   notes, parts in backwards, required connections, custom parts, the component list and PDF); Help
@@ -1066,10 +1071,10 @@ MCP server.
   recorded from the scenes in `tools/demo-video/scenes/tour/` (`tools/demo-video/README.md`). The
   user guide shows the same clips in the sections about what they show. When a change alters what
   one shows, record it again rather than leaving the tour and the guide out of date.
-- A later visit invites the visitor to the Discord server, once (`src/ui/dialogs/DiscordInviteDialog.tsx`,
-  localStorage `discord_invite_seen`): `offerDiscordInvite()`, called by `App` after the tour's
-  first-visit check, waits a while after the editor opens and then for no other dialog or question
-  to be open, so it never covers the tour or something opened on purpose. Help › Join the Discord
+- Six minutes into a visit (the first one too), the editor invites the visitor to the Discord server,
+  once (`src/ui/dialogs/DiscordInviteDialog.tsx`, localStorage `discord_invite_seen`):
+  `offerDiscordInvite()`, called by `App`, waits that long after the editor opens and then for no
+  other dialog or question to be open, so it never covers the demo video or something opened on purpose. Help › Join the Discord
   is always there. The invite link is `DISCORD_INVITE_URL` there; the site's pages link the same
   invite in their header and footer, so a new invite means changing them all.
 
@@ -1642,7 +1647,7 @@ schematic:
 - `ratsnest`: straight dashed lines from pin to pin (`layers/ratsnest.ts`), each maybe `strong`;
   while any is, those are bold and the rest faint. The editor fills it from the requirements
   (below), and only while the Ratsnest switch atop Required connections or <kbd>L</kbd> has it on
-  (`src/features/ratsnest-view.ts`, remembered as localStorage `show_ratsnest`, off by default);
+  (`src/features/ratsnest-view.ts`, remembered as localStorage `show_ratsnest`, on by default);
   downloads leave it out
 - `solderSide`: the board from below instead, for soldering. `drawBoard` then draws something else
   entirely: the board look and holes mirrored left to right (a `flipX` group, which both painters

@@ -7,12 +7,15 @@ const REPO = path.resolve(__dirname, "../..");
 
 // A visible cursor (headless recordings have none) and a caption bar, added to every page.
 function overlays() {
-  // Answer the analytics consent banner and mark the tour and the Discord invitation seen up front, so
-  // none of them covers the video (a scene can still open the tour from the Help menu).
+  // Answer the analytics consent banner and mark the first visit's demo video and the Discord invitation
+  // seen up front, so none of them covers the video (a scene can still open the tour from the Help menu).
   try {
     localStorage.setItem("analytics_consent", "denied");
-    localStorage.setItem("tour_seen", "true");
+    localStorage.setItem("demo_video_seen", "true");
     localStorage.setItem("discord_invite_seen", "true");
+    // The ratsnest starts off, as it did before it was on by default: the scenes turn it on where it's
+    // shown. Only until a scene chooses, so its choice outlives a reload.
+    if (localStorage.getItem("show_ratsnest") === null) localStorage.setItem("show_ratsnest", "false");
   } catch {}
   addEventListener("DOMContentLoaded", () => {
     // The dialogs' blurred backdrop is drawn so slowly in a headless browser that the recording
@@ -42,6 +45,17 @@ function overlays() {
       true
     );
   });
+}
+
+// The mark rollCamera() flashes for the recorder (record.cjs's syncTime()): a magenta square in the
+// top-left corner, over everything, for a few frames.
+const SYNC_MARK_MS = 100;
+function syncMark(ms) {
+  const mark = document.createElement("div");
+  mark.style.cssText =
+    "position:fixed;left:0;top:0;width:16px;height:16px;background:#ff00ff;z-index:2147483647;pointer-events:none";
+  document.documentElement.appendChild(mark);
+  setTimeout(() => mark.remove(), ms);
 }
 
 function createDirector(page, { baseUrl, clock }) {
@@ -251,9 +265,14 @@ function createDirector(page, { baseUrl, clock }) {
       await wait(ms);
     },
 
-    /** Starts the video here: everything before (opening a board, setting it up) is cut. */
+    /**
+     * Starts the video here: everything before (opening a board, setting it up) is cut. A mark flashed in
+     * the page's top-left corner says where, to the frame: the recorder finds it in the video and cuts
+     * where it goes (the clock alone can be a second or two out, as the video starts after the page).
+     */
     rollCamera() {
       clock.rolledAt = Date.now() - clock.start;
+      page.evaluate(syncMark, SYNC_MARK_MS).catch(() => {});
     },
 
     /** How far into the video this moment is, in ms (before any `speed` is applied). */
