@@ -13,6 +13,7 @@ import {BUILD_STAGES, BuildStage, buildStageFor, buildStageInfo, buildStageRank}
 import {isOnBoard, offBoardRefs} from "./off-board";
 import {fittingText, wireFittings} from "./wire-fittings";
 import {pluggedParts} from "./plugged-parts";
+import {WireLength, wireLengths, wireLengthText} from "./wire-lengths";
 
 // A board's build guide: the steps to build it in, each a few things to put on the board, worked out
 // from a project file alone (like the nets), so the editor's build mode, the view page, the project
@@ -102,7 +103,7 @@ function isCopperSide(item: BuildItem, project: ProjectFile): boolean {
 const isModuleRow = (row: PartListRow | undefined) => !!row?.category?.startsWith("modules");
 
 // A wire running off the board, to a part there (off-board.ts): wired once that part's on the case.
-const runsOffBoard = (wire: SavedWire, project: ProjectFile) =>
+const runsOffBoard = (wire: SavedWire, project: Pick<ProjectFile, "board">) =>
   [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(project.board, at));
 
 // Everything to do to build the board, each in its automatic stage, in the automatic order. Parts
@@ -562,6 +563,8 @@ export interface BuildItemText {
   what: string;
   // Where it goes or which way round: "band (K) at E8", "pin 1 at F11", "joins U1.4 and R1.1".
   where?: string;
+  // A wire's piece to cut (wire-lengths.ts): "cut 33 mm, strip 4 mm at each end".
+  length?: string;
   // How to manage a hole it shares with something put in at another step, or the same one: "fit
   // both through J11, then solder them as one joint".
   tip?: string;
@@ -597,47 +600,70 @@ function testedWithout(project: ProjectFile, rows: Map<string, PartListRow>): st
   return plugged.size ? "with nothing in its female headers" : "with the chips out";
 }
 
+// What a wire is, as its line in the build guide and the wire lengths call it.
+export function wireWhat(wire: SavedWire, project: Pick<ProjectFile, "board">): string {
+  if (runsOffBoard(wire, project)) return "Wire off the board";
+  if (isBottomWire(wire)) return "Wire link on the copper side";
+  return !isSolderPath(wire) ? "Wire link" : solderPathHoles(wire).length <= 2 ? "Solder bridge" : "Bare wire";
+}
+
+// A wire in words, as its line in the build guide says it, with its two ends' names (its `from` end
+// first): the name is the one to the other.
+export interface WireText extends BuildItemText {
+  ends: [string, string];
+}
+
+// A wire in words, by its index in the project's wires, as describeBuildItem() says it: its ends by
+// hole name, what it is, the pins it joins and how long a piece to cut (`length`, from wireLengths():
+// none for a solder bridge).
+export function describeWire(
+  project: ProjectFile, index: number, netlist?: Netlist, plugged: Set<string> = new Set(), length?: WireLength,
+): WireText {
+  const wire = project.wires[index];
+  // The pins in the holes it's soldered to: a jumper's ends, every hole of a solder path. Where a
+  // part is plugged into a female header, it's that part's pin the wire is for.
+  const pins = netlist ? (isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to]).flatMap(at => {
+    const there = netlist.netAt(at)?.pins.filter(p => sameHole(p.at, at)) ?? [];
+    const pin = there.find(p => plugged.has(p.ref)) ?? there[0];
+    return pin ? [pinName(pin)] : [];
+  }) : [];
+  const shown = pins.length > 4 ? [...pins.slice(0, 3), `${pins.length - 3} more`] : pins;
+  const joins = andList(shown);
+  // An end off the board is on a part's pin there (or in the air), and a lead's end fastened to a
+  // connector is on its pin: named by the pin.
+  const lead = runsOffBoard(wire, project);
+  const fittings = lead ? wireFittings(project)[index] ?? {} : {};
+  const pinAt = (at: GridPos) => netlist?.netAt(at)?.pins.find(p => sameHole(p.at, at));
+  const endName = (at: GridPos, fitted: boolean) => {
+    if (isOnBoard(project.board, at) && !fitted) return holeName(project.board, at);
+    const pin = pinAt(at);
+    return pin ? pinName(pin) : isOnBoard(project.board, at) ? holeName(project.board, at) : "off the board";
+  };
+  // How its ends are fastened, where it isn't soldered: "screwed into J1's terminal 2".
+  const fastened = [fittings.from, fittings.to].flatMap(fitting => fitting ? [fittingText(fitting)] : []);
+  const where = [...fastened, ...(joins ? [`${shown.length > 1 ? "joins" : "to"} ${joins}`] : [])].join("; ");
+  const ends: [string, string] = [endName(wire.from, !!fittings.from), endName(wire.to, !!fittings.to)];
+  return {
+    name: `${ends[0]} to ${ends[1]}`, what: wireWhat(wire, project),
+    ...(where ? {where} : {}),
+    ...(length ? {length: wireLengthText(length, ends)} : {}),
+    ends,
+  };
+}
+
 // An item in words, for the step lists of the editor, the view page and the PDF. `netlist` names the
 // pins a wire joins (in a hole a part is plugged into, one of `plugged`, that part's pin rather than
-// its header's); both worked out once by the caller for a whole list.
+// its header's), and `lengths` says how long to cut each wire; all worked out once by the caller for
+// a whole list.
 export function describeBuildItem(
   item: BuildItem, project: ProjectFile, rows: Map<string, PartListRow>, netlist?: Netlist, plugged: Set<string> = new Set(),
+  lengths: (WireLength | undefined)[] = item.kind === "wire" ? wireLengths(project) : [],
 ): BuildItemText {
   if (item.kind === "test") {
     return {name: "Test the board", what: `Look over every joint, then power it up for the first time ${testedWithout(project, rows)}`};
   }
   if (item.kind === "cut") return {name: `Cut at ${holeName(project.board, item.at)}`, what: "Strip cut"};
-  if (item.kind === "wire") {
-    const wire = project.wires[item.index];
-    const what = isBottomWire(wire) ? "Wire link on the copper side"
-      : !isSolderPath(wire) ? "Wire link" : solderPathHoles(wire).length <= 2 ? "Solder bridge" : "Bare wire";
-    // The pins in the holes it's soldered to: a jumper's ends, every hole of a solder path. Where a
-    // part is plugged into a female header, it's that part's pin the wire is for.
-    const pins = netlist ? (isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to]).flatMap(at => {
-      const there = netlist.netAt(at)?.pins.filter(p => sameHole(p.at, at)) ?? [];
-      const pin = there.find(p => plugged.has(p.ref)) ?? there[0];
-      return pin ? [pinName(pin)] : [];
-    }) : [];
-    const shown = pins.length > 4 ? [...pins.slice(0, 3), `${pins.length - 3} more`] : pins;
-    const joins = andList(shown);
-    // An end off the board is on a part's pin there (or in the air), and a lead's end fastened to a
-    // connector is on its pin: named by the pin.
-    const lead = runsOffBoard(wire, project);
-    const fittings = lead ? wireFittings(project)[item.index] ?? {} : {};
-    const pinAt = (at: GridPos) => netlist?.netAt(at)?.pins.find(p => sameHole(p.at, at));
-    const endName = (at: GridPos, fitted: boolean) => {
-      if (isOnBoard(project.board, at) && !fitted) return holeName(project.board, at);
-      const pin = pinAt(at);
-      return pin ? pinName(pin) : isOnBoard(project.board, at) ? holeName(project.board, at) : "off the board";
-    };
-    // How its ends are fastened, where it isn't soldered: "screwed into J1's terminal 2".
-    const fastened = [fittings.from, fittings.to].flatMap(fitting => fitting ? [fittingText(fitting)] : []);
-    const where = [...fastened, ...(joins ? [`${shown.length > 1 ? "joins" : "to"} ${joins}`] : [])].join("; ");
-    return {
-      name: `${endName(wire.from, !!fittings.from)} to ${endName(wire.to, !!fittings.to)}`, what: lead ? "Wire off the board" : what,
-      ...(where ? {where} : {}),
-    };
-  }
+  if (item.kind === "wire") return describeWire(project, item.index, netlist, plugged, lengths[item.index]);
   const row = rows.get(item.ref);
   const what = [row?.part ?? "Part", row?.value].filter(Boolean).join(" ");
   const pins = partPins(project).find(part => part.ref === item.ref)?.pins ?? [];
@@ -659,7 +685,8 @@ export function describeBuildSteps(steps: BuildStep[], project: ProjectFile): Ma
   const netlist = steps.some(step => step.items.some(item => item.kind === "wire")) ? computeNets(project) : undefined;
   const items = steps.flatMap(step => step.items);
   const plugged = pluggedRefs(items);
-  const texts = new Map(items.map(item => [item.key, describeBuildItem(item, project, rows, netlist, plugged)]));
+  const lengths = netlist ? wireLengths(project) : [];
+  const texts = new Map(items.map(item => [item.key, describeBuildItem(item, project, rows, netlist, plugged, lengths)]));
   for (const [key, tip] of wireTips(steps, project)) {
     const text = texts.get(key);
     if (text) text.tip = tip;

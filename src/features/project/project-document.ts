@@ -11,20 +11,21 @@ import type {ProjectFile} from "../../project-file/project-file";
 import {requiredNetReports} from "../../project-file/requirements";
 import {isSolderPath} from "../../project-file/wire-path";
 import {BuildItem, buildSteps, buildStepView, describeBuildSteps} from "../../project-file/build-order";
+import {wireList, wireListSum, wireTotalLength} from "../../project-file/wire-list";
 import {BOARD_PRINT_STYLE, boardPicture, boardSizeMm, checkBar, mm, CIRCUIT_VIEW, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
 import {escapeHtml, printInFrame} from "./print-frame";
-import {componentTable, IconFor, shoppingTable} from "./print-part-list";
+import {componentTable, IconFor, shoppingTable, wireLengthsHtml} from "./print-part-list";
 import {facts, iconTile, Paper, PAPERS, plural, PRINT_STYLE, tag, today} from "./print-style";
 import {embeddedIcons} from "./embedded-icons";
 import {reportUsage} from "../analytics";
 
 // File › Export PDF: one document about the project, its sections picked in the Export PDF dialog.
 // An overview (the board, its figures and how its checks came out), its description, its schematic,
-// the board from both sides and in the circuit view, the components and the shopping list, its build steps, the nets,
+// the board from both sides and in the circuit view, the components and the shopping list, the wire lengths, its build steps, the nets,
 // the checks, and the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
 // through the browser's own dialog (print-frame.ts), where "Save as PDF" makes the PDF.
 
-export type PdfSection = "overview" | "description" | "schematic" | "breadboard" | "board" | "circuit" | "components" | "shopping" | "build" | "nets" | "checks" | "true-size";
+export type PdfSection = "overview" | "description" | "schematic" | "breadboard" | "board" | "circuit" | "components" | "shopping" | "wires" | "build" | "nets" | "checks" | "true-size";
 
 // In the order they're printed, with what the dialog says about each.
 export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[] = [
@@ -36,6 +37,7 @@ export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[
   {id: "circuit", label: "Circuit view", description: "Every net in its own colour and the parts as symbols, to check the wiring"},
   {id: "components", label: "Components", description: "Every part with its icon, value and hole"},
   {id: "shopping", label: "Shopping list", description: "Parts grouped by value, with a box to tick for each"},
+  {id: "wires", label: "Wire lengths", description: "Every wire's length to cut and how much to strip, with a box to tick as each is cut"},
   {id: "build", label: "Build steps", description: "The order to solder it in, lowest parts first: a picture and a box to tick for each step"},
   {id: "nets", label: "Nets", description: "Which pins each net joins, to check the build with a meter"},
   {id: "checks", label: "Checks", description: "Short circuits, parts in backwards, missing connections"},
@@ -147,6 +149,7 @@ function buildSection(project: ProjectFile, icons: SvgIcons, iconFor: IconFor): 
     const icon = item.kind === "part" || item.kind === "chip" ? iconTile(iconFor(item.ref), true) : `<span class="icon small"></span>`;
     return `<li><span class="tick"></span>${icon}<span><strong>${escapeHtml(text?.name ?? "")}</strong> ${escapeHtml(text?.what ?? "")}${
       text?.where ? `<span class="where">${escapeHtml(text.where)}</span>` : ""}${
+      text?.length ? `<span class="length">${escapeHtml(text.length)}</span>` : ""}${
       text?.tip ? `<span class="tip">${escapeHtml(text.tip)}</span>` : ""}</span></li>`;
   };
   return steps.map((step, index) => {
@@ -311,6 +314,15 @@ export function projectDocument({project: file, layout = initialLayout(file), na
       ${groups.length ? shoppingTable(groups, iconFor) : `<p class="muted">No parts yet.</p>`}
     </section>`);
   }
+  if (wanted.has("wires")) {
+    const wires = wireList(project);
+    parts.push(`<section class="section">
+      ${sectionHead(numberOf("wires"), "Wire lengths", wires.length
+        ? `${plural(wires.length, "piece")} of wire to cut, ${wireTotalLength(wireListSum(wires))} in all, so they're ready before you start. Tick each one as it's cut.`
+        : "Every piece of wire to cut, with how much to strip.")}
+      ${wires.length ? wireLengthsHtml(wires, project.board) : `<p class="muted">No wires to cut.</p>`}
+    </section>`);
+  }
   if (wanted.has("build")) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("build"), "Build steps", "The order to solder it in, lowest parts first, so the board rests on what you're soldering when you turn it over. Each picture shows the board as it stands at that step, what goes in marked. Tick each line as it's soldered.")}
@@ -422,6 +434,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   .build-list .tick { flex: none; width: 3.6mm; height: 3.6mm; margin-top: 0.4mm; border: 1.4px solid #5d6b64; border-radius: 0.8mm; }
   .build-list .icon.small { flex: none; }
   .build-list .where { display: block; color: #5d6b64; font-size: 9pt; }
+  .build-list .length { display: block; color: #16201c; font-size: 9pt; font-weight: 600; }
   .build-list .tip { display: block; margin-top: 0.6mm; padding-left: 1.6mm; border-left: 0.6mm solid #d08c4c; color: #7a4518; font-size: 9pt; }
 
   .true-page.landscape { page: wide; }

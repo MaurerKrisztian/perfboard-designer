@@ -3,6 +3,7 @@ import {GridPos} from "../project-file/grid";
 import {Net} from "../project-file/nets";
 import {partPins} from "../project-file/pin-positions";
 import {ProjectFile, SavedWire} from "../project-file/project-file";
+import {isSolderPath, solderPathHoles} from "../project-file/wire-path";
 import {turnedParts} from "../project-file/requirements";
 import {itemKey} from "../project-file/schematic/schematic-edit";
 import {SavedSchematic} from "../project-file/schematic/schematic-file";
@@ -11,7 +12,7 @@ import {schematicConnections, schematicPinKey} from "../project-file/schematic/s
 
 // The board's picture on the shared board's page, as it looks, in the circuit view or from the solder
 // side, or its schematic when it has one, and lighting up on it whatever the page names: a part, one
-// of its pins or a net (the part-ref
+// of its pins, a wire or a net (the part-ref
 // and net-ref elements). The picture is an <img>, in which an SVG can't run anything, whatever a link
 // put in it. So a part lights up by drawing the board again with that part marked, as the editor
 // marks a selected part and a picked net, and changing the picture. One BoardPicture can feed several
@@ -223,7 +224,8 @@ function schematicView(schematic: SavedSchematic, lit: Lit | undefined): Schemat
   return {...selected, highlight: marks};
 }
 
-// What the page's part-ref and net-ref elements light up, for this board.
+// What the page's part-ref and net-ref elements light up, for this board: a part (or one of its pins),
+// a net, or a wire (by its index in the project's wires).
 export function lightsFor(project: ProjectFile, nets: Net[]): (element: HTMLElement) => Lit | undefined {
   const pinsOf = new Map(partPins(project).map(part => [part.ref, part.pins]));
   // A board pin as the schematic numbers it: a resistor the board has the other way round, as the
@@ -236,7 +238,11 @@ export function lightsFor(project: ProjectFile, nets: Net[]): (element: HTMLElem
     return {ref, pin: pair ? (pin === pair[0] ? pair[1] : pin === pair[1] ? pair[0] : pin) : pin};
   };
   return element => {
-    const {ref, hole, net} = element.dataset;
+    const {ref, hole, net, wire} = element.dataset;
+    if (wire !== undefined) {
+      const found = project.wires[Number(wire)];
+      return found && {key: `wire ${wire}`, holes: isSolderPath(found) ? solderPathHoles(found) : [found.from, found.to], wires: [found]};
+    }
     if (net !== undefined) {
       const found = nets[Number(net)];
       return found && {

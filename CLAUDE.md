@@ -203,8 +203,8 @@ after them on the dev server, so a rule there changing a shared class names that
   the editor). Named `mcp-server/` because `mcp/` is the server's package. Keep its setup steps in
   step with `mcp/README.md`.
 - `view/index.html` — a shared board for reading, `noindex`: the same share link fragment as the
-  editor, shown by `src/view-page/` (on the landing's styles) as the board, its description, parts
-  and nets (with their catalog icons, `partIcons()`), with buttons that open a copy in the editor,
+  editor, shown by `src/view-page/` (on the landing's styles) as the board, its description, parts,
+  wire lengths and nets (with their catalog icons, `partIcons()`), with buttons that open a copy in the editor,
   walk through building it (its Build it step by step, `build-guide.ts`: the board's build guide in
   place of its other sections, the picture drawn at each step), print the project PDF and open the
   3D view. It stores nothing but those build ticks (localStorage `view-build:<board fingerprint>`,
@@ -883,6 +883,22 @@ type and pin 1's hole ("Off the board" for a part off it, `partPosition()`), or 
 File → Component List (`src/ui/dialogs/PartListDialog.tsx`, a click selects the part) and
 downloads what it shows as CSV, or prints it, icons and all (`project/print-part-list.ts`, through
 `print-frame.ts`'s hidden frame, where the browser's Save as PDF makes a PDF).
+
+**Wire lengths** (`src/project-file/wire-lengths.ts`, `wire-list.ts`): the piece of wire to cut for
+each wire and how much to strip off each end, from a project file alone like the nets, so it's cut
+before it goes on. `wireLengths()` measures a wire along its route, hole to hole (2.54 mm, each bend
+a corner), adds `HUMP_MM` for each rise over what it crosses (`layoutProjectWires()`'s hops and runs,
+those close together once) and what each end takes by how it's fastened (`END_ALLOWANCES`: down
+through the board to solder below, tacked onto a joint on the copper side, bare wire onto its joint,
+a part's pin on the case, a screw terminal, a plug, a breadboard's contact): a solder bridge is only
+solder, and a lead off the board is as drawn (`asDrawn`: cut longer, to reach the case). The build
+guide's line for a wire says it (`describeWire()` in `build-order.ts`, `BuildItemText.length`), so
+build mode, the `view/` page, the project PDF's Build steps and the MCP server's `get_build_steps`
+all give it; `wireList()` is the cut list (each reel, a kind of wire in one colour, together, in
+build order; totals, CSV, `wireListNote()` saying how they're measured): the Component List's Wire
+lengths (a click selects the wire), the project PDF's Wire lengths section and the `view/` page's
+(a wire's name lights it up); a selected wire's status gives its length too
+(`src/features/board-wire-lengths.ts`). Never measure a wire anywhere else.
 
 **Wire crossings** (`src/project-file/wire-crossings.ts`): jumper wires are insulated, so where
 one runs across another wire, or over a hole holding a pin, a lead or another wire's end, it goes

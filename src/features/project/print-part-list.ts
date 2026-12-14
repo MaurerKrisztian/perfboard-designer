@@ -1,15 +1,20 @@
+import {DEFAULT_WIRE_COLOR, SOLDER_COLOR} from "../../board-render";
 import {PartListGroup, PartListRow, TYPE_SEPARATOR} from "../../project-file/part-list";
 import type {SavedBoard} from "../../project-file/project-file";
+import {
+  stripCell, wireColorText, WireListRow, wireListNote, wireListSum, wireListTotals, wireTotalLength, wireTotalName,
+} from "../../project-file/wire-list";
+import type {WireKind} from "../../project-file/wire-lengths";
 import {escapeHtml, printInFrame} from "./print-frame";
 import {facts, iconTile, PAPERS, plural, PRINT_STYLE, regionalPaper, tag, today} from "./print-style";
 import {reportUsage} from "../analytics";
 
 // The Component List's tables for paper: each part, or grouped by part and value as a shopping list
 // with a box to tick for each, every part with its catalog icon (`iconFor`, which the editor's UI
-// looks up). The Component List prints the one it shows; the project PDF (project-document.ts)
-// uses both.
+// looks up), or the wire lengths, a box to tick for each piece as it's cut. The Component List
+// prints the one it shows; the project PDF (project-document.ts) uses them all.
 
-export type PartListView = "each" | "grouped";
+export type PartListView = "each" | "grouped" | "wires";
 
 // A part's icon by ref, as an image source; undefined leaves its tile empty.
 export type IconFor = (ref: string) => string | undefined;
@@ -51,19 +56,61 @@ export function shoppingTable(groups: PartListGroup[], iconFor: IconFor): string
   </table>`;
 }
 
+// A wire's colour as a dot: an SVG, since printing leaves CSS backgrounds out, ringed so a pale one
+// still shows on paper. Bare wire is tinned copper.
+function wireSwatch(kind: WireKind, color: string | undefined): string {
+  const paint = kind === "bare" ? SOLDER_COLOR : color ?? DEFAULT_WIRE_COLOR;
+  return `<svg class="wire-swatch" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.3" fill="${escapeHtml(paint)}" stroke="#5d6b64" stroke-width="1.2"/></svg>`;
+}
+
+// The pieces, each with a box to tick as it's cut, its colour, the piece to cut and how much to
+// strip off each end (its `from` end first), its run from hole to hole and what kind of wire it is,
+// in the Component List's order.
+export function wireTable(rows: WireListRow[]): string {
+  const body = rows.map(row => `<tr>
+      <td class="tick"><span class="box"></span></td>
+      <td>${tag(row.name)}</td>
+      <td class="wire-color">${wireSwatch(row.length.kind, row.color)}${escapeHtml(wireColorText(row))}</td>
+      <td class="number value">${row.length.asDrawn ? "≥ " : ""}${row.length.cut} mm</td>
+      <td class="number">${row.length.strip ? `${escapeHtml(stripCell(row.length))} mm` : "—"}</td>
+      <td class="number">${row.length.span} mm</td>
+      <td class="part"><span class="name">${escapeHtml(row.what)}</span>${row.where ? `<span class="type">${escapeHtml(row.where)}</span>` : ""}${
+        row.stripText && stripCell(row.length).includes("/") ? `<span class="type">${escapeHtml(row.stripText)}</span>` : ""}</td>
+    </tr>`).join("");
+  return `<table class="wires">
+    <thead><tr><th></th><th>Wire</th><th>Colour</th><th class="number">Cut</th><th class="number">Strip</th><th class="number">Hole to hole</th><th>Kind</th></tr></thead>
+    <tbody>${body}</tbody>
+  </table>`;
+}
+
+// How much of each kind and colour of wire the pieces take, then the pieces, then how they're
+// measured: the wire lengths as the Component List prints them and the project PDF's section.
+export function wireLengthsHtml(rows: WireListRow[], board: Pick<SavedBoard, "type">): string {
+  const totals = wireListTotals(rows).map(total => `<li>${wireSwatch(total.kind, total.color)}${
+    escapeHtml(wireTotalName(total))}: <strong>${escapeHtml(wireTotalLength(total))}</strong></li>`).join("");
+  return `<ul class="wire-totals">${totals}</ul>${wireTable(rows)}<p class="muted wire-note">${escapeHtml(wireListNote(rows, board))}</p>`;
+}
+
 export interface PartListPrint {
   projectName: string;
   view: PartListView;
   rows: PartListRow[];
   groups: PartListGroup[];
+  wires: WireListRow[];
   board: SavedBoard;
   iconFor: IconFor;
 }
 
 // The table the Component List shows, on its own page, through the browser's print dialog
 // (print-frame.ts), where "Save as PDF" makes a PDF, named as the CSV download is.
-export function printPartList({projectName, view, rows, groups, board, iconFor}: PartListPrint) {
-  const what = view === "each" ? "Components" : "Parts to buy";
+export function printPartList({projectName, view, rows, groups, wires, board, iconFor}: PartListPrint) {
+  const what = view === "each" ? "Components" : view === "grouped" ? "Parts to buy" : "Wire lengths";
+  const total = wireListSum(wires);
+  const figures: [string, string][] = view === "wires"
+    ? [[String(wires.length), wires.length === 1 ? "piece" : "pieces"], [`${total.atLeast ? "≥ " : ""}${total.length}`, "mm in all"]]
+    : [[String(rows.length), rows.length === 1 ? "part" : "parts"], [String(groups.length), groups.length === 1 ? "kind" : "kinds"]];
+  const table = view === "each" ? componentTable(rows, iconFor) : view === "grouped" ? shoppingTable(groups, iconFor) : wireLengthsHtml(wires, board);
+  const counted = view === "wires" ? `${plural(wires.length, "piece")} of wire, ${wireTotalLength(total)} in all` : `${plural(rows.length, "part")} in ${plural(groups.length, "kind")}`;
   printInFrame(`<!doctype html>
 <html lang="en">
 <head>
@@ -87,14 +134,13 @@ export function printPartList({projectName, view, rows, groups, board, iconFor}:
       <p class="subtitle muted">${what} · ${escapeHtml(today())}</p>
     </div>
     ${facts([
-      [String(rows.length), rows.length === 1 ? "part" : "parts"],
-      [String(groups.length), groups.length === 1 ? "kind" : "kinds"],
-      [`${board.cols} × ${board.rows}`, board.type === "stripboard" ? "stripboard" : "perfboard"],
+      ...figures,
+      [`${board.cols} × ${board.rows}`, board.type === "stripboard" ? "stripboard" : board.type === "breadboard" ? "breadboard" : "perfboard"],
     ])}
   </header>
-  ${view === "each" ? componentTable(rows, iconFor) : shoppingTable(groups, iconFor)}
-  <footer><span>${plural(rows.length, "part")} in ${plural(groups.length, "kind")}</span><span>Made with Perfboard Designer · perfboarddesigner.com</span></footer>
+  ${table}
+  <footer><span>${counted}</span><span>Made with Perfboard Designer · perfboarddesigner.com</span></footer>
 </body>
 </html>`);
-  reportUsage({name: "export", export_format: "parts_print"});
+  reportUsage({name: "export", export_format: view === "wires" ? "wires_print" : "parts_print"});
 }

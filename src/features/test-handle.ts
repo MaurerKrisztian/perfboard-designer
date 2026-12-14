@@ -60,8 +60,9 @@ export interface TestHandle {
   // or the 3D board is). board3d: the 3D board shows, from `camera` when it's at a preset view.
   view(): {zoom: number; fit: boolean; solderSide: boolean; labels: boolean; style: BoardStyle; board3d: boolean; camera?: string};
   // Build mode (build-mode.ts): whether it's on (and the order being edited), the step showing, and
-  // each step's title with its items ("R1", "E8 to F8", "Cut at H7") and whether each is ticked off.
-  build(): {on: boolean; editing: boolean; step: number; steps: {title: string; copperSide: boolean; items: {key: string; name: string; done: boolean}[]}[]};
+  // each step's title with its items ("R1", "E8 to F8", "Cut at H7"), a wire's piece to cut
+  // ("cut 28 mm, strip 4 mm at each end", wire-lengths.ts) and whether each is ticked off.
+  build(): {on: boolean; editing: boolean; step: number; steps: {title: string; copperSide: boolean; items: {key: string; name: string; length?: string; done: boolean}[]}[]};
   // The editor's question or notice on screen (src/features/ask-dialog.ts), if any.
   dialog(): {kind: QuestionKind; title: string; message?: string} | null;
   // The required connections (the Nets panel's Required connections), null without any: how they
@@ -259,7 +260,10 @@ export function installTestHandle() {
         on: BuildState.on, editing: BuildState.editing, step: guide.step,
         steps: guide.steps.map(step => ({
           title: step.title, copperSide: step.copperSide,
-          items: step.items.map(item => ({key: item.key, name: guide.texts.get(item.key)?.name ?? item.key, done: guide.isDone(item)})),
+          items: step.items.map(item => {
+            const text = guide.texts.get(item.key);
+            return {key: item.key, name: text?.name ?? item.key, ...(text?.length ? {length: text.length} : {}), done: guide.isDone(item)};
+          }),
         })),
       };
     },

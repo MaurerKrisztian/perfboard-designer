@@ -547,6 +547,27 @@
   font-size: 0.74rem;
 }
 
+/* --- Wire lengths --- */
+
+.view-wire-color {
+  white-space: nowrap;
+}
+
+.view-wire-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  vertical-align: -0.05rem;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.view-table .view-wire-cut {
+  color: var(--text);
+  font-weight: 700;
+}
+
 /* --- Nets --- */
 
 .view-note-line {
@@ -1016,6 +1037,26 @@
   display: block;
   color: var(--text-faint);
   font-size: 0.82rem;
+}
+
+/* A wire's piece to cut and how much to strip. */
+.view-build-item-text small.view-build-length {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-build-length .view-icon {
+  width: 0.95em;
+  height: 0.95em;
+  color: var(--copper);
+}
+
+.view-build-item.is-done .view-build-item-text small.view-build-length,
+.view-build-item.is-done .view-build-length .view-icon {
+  color: var(--text-faint);
 }
 
 .view-build-item-text small.view-build-tip {

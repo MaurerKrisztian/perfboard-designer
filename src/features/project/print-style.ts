@@ -45,6 +45,13 @@ export const PRINT_STYLE = `
   .qty { width: 13mm; font-size: 13pt; font-weight: 700; text-align: right; white-space: nowrap; }
   .qty span { margin-left: 0.5mm; color: #b5713a; font-size: 10pt; }
   .refs { max-width: 55mm; }
+
+  /* The wire lengths: each kind and colour of wire with how much of it, then the pieces. */
+  .wire-swatch { display: inline-block; width: 3mm; height: 3mm; margin-right: 1.6mm; vertical-align: -0.2mm; }
+  .wire-totals { display: flex; flex-wrap: wrap; gap: 1.5mm 6mm; margin: 0 0 4mm; padding: 0; list-style: none; font-size: 10.5pt; }
+  .wire-color, .wires th, .wires td.number { white-space: nowrap; }
+  .wires td.part { min-width: 50mm; }
+  .wire-note { margin: 3mm 0 0; font-size: 9.5pt; }
 `;
 
 // The paper a printed page is laid out for, set on the page itself (@page size), so "Save as PDF"

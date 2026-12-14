@@ -17,6 +17,8 @@ export type ExportFormat =
   | "pdf" // File › Export PDF
   | "parts_csv" // File › Component List › Download CSV
   | "parts_print" // File › Component List › PDF / Print
+  | "wires_csv" // File › Component List › Wire lengths › Download CSV
+  | "wires_print" // File › Component List › Wire lengths › PDF / Print
   | "custom_parts" // File › Export Custom Parts
   | "3d_model" // the 3D view's Export 3D (.glb)
   | "3d_png" // the 3D view's Screenshot

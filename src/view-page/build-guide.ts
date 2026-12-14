@@ -165,6 +165,11 @@ export function buildGuide(options: BuildGuideOptions): {element: HTMLElement; o
     line.append(element("strong", "", text?.name ?? ""), element("span", "", text?.what ?? ""));
     words.append(line);
     if (text?.where) words.append(element("small", "", text.where));
+    if (text?.length) {
+      const length = element("small", "view-build-length");
+      length.append(icon("ruler"), text.length);
+      words.append(length);
+    }
     if (text?.tip) words.append(element("small", "view-build-tip", text.tip));
     label.append(box, art, words);
     row.append(label);

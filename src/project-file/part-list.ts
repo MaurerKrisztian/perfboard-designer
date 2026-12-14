@@ -157,13 +157,14 @@ function csvField(value: string | number): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function csv(lines: (string | number)[][]): string {
+// Lines of fields as CSV text, quoted where they have to be. The wire lengths' CSV too.
+export function csvText(lines: (string | number)[][]): string {
   return lines.map(line => line.map(csvField).join(",")).join("\r\n") + "\r\n";
 }
 
 // One line per part, holes named as printed on the board ("B2"), or "Off the board".
 export function partListCsv(rows: PartListRow[]): string {
-  return csv([
+  return csvText([
     ["Ref", "Part", "Value", "Type", "Pins", "Position"],
     ...rows.map(row => [row.ref, row.part, row.value ?? "", row.type.join(TYPE_SEPARATOR), row.pins, row.position]),
   ]);
@@ -171,7 +172,7 @@ export function partListCsv(rows: PartListRow[]): string {
 
 // One line per group, with how many and which.
 export function groupedPartListCsv(groups: PartListGroup[]): string {
-  return csv([
+  return csvText([
     ["Qty", "Part", "Value", "Type", "Refs"],
     ...groups.map(group => [group.refs.length, group.part, group.value ?? "", group.type.join(TYPE_SEPARATOR), group.refs.join(" ")]),
   ]);

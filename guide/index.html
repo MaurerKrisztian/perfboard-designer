@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-07",
+          "dateModified": "2026-12-14",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -828,7 +828,9 @@
             already full of solder takes no second lead), and one that a part sits over, under a chip say,
             is laid just before that part. Each
             line says what the part is and which way round it goes: a diode's band, an LED's flat side, an
-            electrolytic capacitor's stripe or a chip's pin 1, by the hole.
+            electrolytic capacitor's stripe or a chip's pin 1, by the hole. A wire's line says how long a
+            piece to cut and how much insulation to strip off each end, so it's ready before it goes on
+            (see <a href="#wire-lengths">Wire lengths</a>).
           </p>
           <ul>
             <li>The views follow the step: steps done on the copper side (cuts, solder paths, links under the board) show the <a href="#solder-side">solder side</a>, where the joints still to solder are blue rings and the ones done are solder. You can switch views yourself any time, and the <a href="#3d-view">3D board</a> shows the parts going in too.</li>
@@ -1282,6 +1284,7 @@
             <li><strong>Board pictures:</strong> the top with each part's ref, and the solder side as you'll hold it to solder.</li>
             <li><strong>Circuit view:</strong> the board as the <a href="#circuit-view">circuit view</a> draws it, a page of its own, to check the wiring against. The Nets section then shows each net's colour.</li>
             <li><strong>Components</strong> and the <strong>Shopping list</strong>, each part with its icon, the shopping list with a box to tick for each.</li>
+            <li><strong>Wire lengths:</strong> every piece of wire to cut, with how much to strip off each end and a box to tick as it's cut (<a href="#wire-lengths">how they're measured</a>).</li>
             <li><strong>Build steps:</strong> the <a href="#build-mode">order to solder it in</a>, each step with a picture of the board as it stands then, what goes in marked, and a box to tick for each part.</li>
             <li><strong>Nets:</strong> which pins each net joins, to check the finished board with a meter.</li>
             <li><strong>Checks:</strong> short circuits, parts in backwards, required connections not yet wired, and pins left unconnected.</li>
@@ -1309,6 +1312,22 @@
             part with its icon, and the shopping list with a box to tick for each part; choose
             <strong>Save as PDF</strong> as the printer for a PDF.
           </p>
+          <h3 id="wire-lengths">Wire lengths</h3>
+          <p>
+            <strong>Wire lengths</strong>, the Component List's third view, lists every piece of wire to
+            cut, so you can cut them all before you start: which wire it is (by its end holes, as the
+            build guide names it), its colour, the length to cut, how much insulation to strip off each
+            end, and its length from hole to hole. Above the table, how much wire of each colour the board
+            takes. Click a wire to find it on the board; selecting a wire on the board shows its length
+            beside it, above the board, too.
+          </p>
+          <ul>
+            <li>A wire is measured along its route, hole to hole (2.54 mm apart), with about 1 mm more for each wire or pin it has to rise over.</li>
+            <li>A wire link on the component side gets 4 mm more at each end, stripped, to go down through its hole and be soldered underneath, so its insulation runs from hole to hole. A link on the copper side is tacked onto the joints: strip 2 mm. Bare wire runs 1 mm on past its end holes, onto their joints. Solder bridges are only solder, so they aren't listed.</li>
+            <li>On a breadboard, each end goes 7 mm down into its contact.</li>
+            <li>A wire off the board, to a part on the case, is measured as drawn: cut it longer, to reach the part where it really sits. Strip 5 mm for a part's pin, 5 mm for a screw terminal and 2 mm to crimp into a plug.</li>
+            <li><strong>Download CSV</strong> and <strong>PDF / Print</strong> work here too, the printout with a box to tick as each piece is cut. The <a href="#export-pdf">project PDF</a> and the page a <a href="#saving">view link</a> opens have the same list.</li>
+          </ul>
         </section>
 
         <section id="ai">
