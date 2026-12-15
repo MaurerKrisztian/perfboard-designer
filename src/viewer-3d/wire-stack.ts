@@ -280,7 +280,11 @@ function legsOver(wire: SavedWire, at: GridPos): [GridPos, GridPos][] {
 
 /** Lays out every jumper wire of `project` in the scene (see the top). */
 export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire[] {
-  const pins = new Set(partPins(project).flatMap(part => part.pins.map(pin => keyOf(pin.at))));
+  const parts = partPins(project);
+  const holesOf = (of: typeof parts) => new Set(of.flatMap(part => part.pins.map(pin => keyOf(pin.at))));
+  const pins = holesOf(parts);
+  // A surface-mount part's pads are on the copper side: a wire on top has nothing to clear there.
+  const through = holesOf(parts.filter(part => part.side !== "bottom"));
   const fittings = wireFittings(project);
   const jumpers = project.wires.map((wire, index) => ({wire, index})).filter(({wire}) => !isSolderPath(wire));
   // The holes holding a wire's end: which wire, and which end.
@@ -379,7 +383,7 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
           if (!Number.isInteger(at[0]) || !Number.isInteger(at[1]) || sameHole(at, wire.from) || sameHole(at, wire.to)) continue;
           const key = keyOf(at);
           const ends = (endsAt.get(key) ?? []).filter(e => e.index !== index);
-          const holds = pins.has(key) || ends.some(e => {
+          const holds = (bottom ? pins : through).has(key) || ends.some(e => {
             const other = project.wires[e.index];
             const ridesOnTop = e.index > index && isBottomWire(other) === bottom && parallel(endLeg(other, e.end), leg);
             return !ridesOnTop;

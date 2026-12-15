@@ -11,7 +11,7 @@ import {transposedPinNames} from "../../parts/pin-names";
 import {SchematicState} from "../../state/SchematicState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {HistoryState} from "../../state/HistoryState";
-import {placedPartPlan} from "../../project-file/part-plans";
+import {placedPartPlan, planInPackage} from "../../project-file/part-plans";
 import {partEntry} from "../project/board-entries";
 import {requestRedraw} from "../redraw-request";
 import {askConfirm, tell} from "../ask-dialog";
@@ -206,7 +206,7 @@ export function withSyncedSchematic(change: IChange): IChange {
   else if (requirements && (change.kind === "part-facts" || change.kind === "pin-names")) {
     const part = change.part;
     const components = requirements.components.map(component => component.id === part.instanceId
-      ? {...component, ref: part.ref, part: placedPartPlan(partEntry(part))} : component);
+      ? {...component, ref: part.ref, part: planInPackage(placedPartPlan(partEntry(part)), component.part)} : component);
     if (!sameJson(components, requirements.components)) RequirementsState.current = {...requirements, components};
   }
   const changes = [change];

@@ -93,3 +93,33 @@ export function getCeramicCapacitorCode(farads: number): string | undefined {
   if (!code) return undefined;
   return `${code.digit1}${code.digit2}${code.exponent}`;
 }
+
+// --- Chip resistor code ---
+
+// What a surface-mount resistor has printed on it: three digits, two significant and then the power
+// of ten ("103" is 10 kΩ, "100" is 10 Ω), or four for a value with a third significant digit ("4991"
+// is 4.99 kΩ); a value with a fraction or under 10 Ω has an R where the decimal point goes ("49R9",
+// "4R7", "R47"), and "0" is a zero-ohm link. Undefined for a value it can't print (more significant
+// digits, or out of range).
+export function getSmdResistorCode(ohms: number): string | undefined {
+  if (!isFinite(ohms) || ohms < 0) return undefined;
+  if (ohms === 0) return "0";
+  let exponent = Math.floor(Math.log10(ohms));
+  let digits = Math.round(ohms / Math.pow(10, exponent - 2));
+  if (digits >= 1000) {
+    digits = Math.round(digits / 10);
+    exponent += 1;
+  }
+  // A value with more than three significant digits has no code.
+  if (Math.abs(digits * Math.pow(10, exponent - 2) - ohms) > ohms * 1e-6) return undefined;
+  const twoDigits = digits % 10 === 0;
+  const power = twoDigits ? exponent - 1 : exponent - 2;
+  // No power of ten makes it whole.
+  if (power < 0) {
+    const text = String(Number(ohms.toPrecision(3)));
+    const [whole, fraction = "0"] = text.split(".");
+    return `${whole === "0" ? "" : whole}R${fraction}`;
+  }
+  if (power > 9) return undefined;
+  return twoDigits ? `${digits / 10}${power}` : `${digits}${power}`;
+}

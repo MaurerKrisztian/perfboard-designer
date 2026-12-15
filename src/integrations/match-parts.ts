@@ -3,7 +3,7 @@ import type {NetlistFormat, NetlistRead} from "./netlist-format";
 import type {RequiredPart} from "../project-file/requirements";
 import type {ProjectFile} from "../project-file/project-file";
 import {PartPins, partPins} from "../project-file/pin-positions";
-import {COMPONENT_DEFINITIONS, getComponentDefinition} from "../parts/component-definitions";
+import {COMPONENT_DEFINITIONS, sameSortOfPart} from "../parts/component-definitions";
 import {ADVANCED_COMPONENT_DEFINITIONS} from "../parts/advanced-component-definitions";
 import {IC_DEFINITIONS} from "../parts/ic-definitions";
 import {
@@ -85,7 +85,8 @@ export function matchParts({format, netlist}: NetlistRead, project?: ProjectFile
     const {sure} = suggestion;
     const note = sameRef && !boardPart
       ? `The board's ${sameRef.ref} is another part, so this one is placed as a new part.`
-      : suggestion.note;
+      // What's said of the match is about the part it would place, not a surface-mount one here already.
+      : boardPart?.side === "bottom" ? undefined : suggestion.note;
     const choice = boardPart && suggestion.choice.part ? ON_BOARD : suggestion.choice;
     const footprint = joined(part.footprintLibrary, part.footprint);
     const symbol = part.symbolLibrary || part.symbol ? `${part.symbolLibrary ?? ""}:${part.symbol ?? ""}` : undefined;
@@ -109,7 +110,7 @@ export function matchParts({format, netlist}: NetlistRead, project?: ProjectFile
 function couldBe(boardPart: PartPins, part: RequiredPart | undefined): boolean {
   if (!part || boardPart.kind !== part.kind || boardPart.pins.length !== requiredPartPins(part).length) return false;
   if (part.kind !== "standard-component") return true;
-  return getComponentDefinition(boardPart.part)?.category === getComponentDefinition(part.definitionId)?.category;
+  return sameSortOfPart(boardPart.part, part.definitionId);
 }
 
 // Every choice offered for a part: what it was matched to first, then parts made from its pads,

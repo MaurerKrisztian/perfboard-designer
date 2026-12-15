@@ -364,7 +364,8 @@ export class BoardLabelsLayer {
       if (tags) at = {x: (tags.left + tags.right) / 2, y: tags.top - NAME_GAP_PX};
       else if (bounds && !bounds.isEmpty()) {
         bounds.getCenter(middle);
-        at = toView(middle.x, fromBelow ? BOARD_BOTTOM_Y - 2 : bounds.max.y + 0.6, middle.z);
+        // A part under the board (a surface-mount one) is named on the top face over it.
+        at = toView(middle.x, fromBelow ? BOARD_BOTTOM_Y - 2 : Math.max(bounds.max.y, 0) + 0.6, middle.z);
       }
       if (!at || !size) {
         name.element.classList.remove("is-shown");

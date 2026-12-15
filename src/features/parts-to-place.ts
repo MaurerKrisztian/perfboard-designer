@@ -1,6 +1,6 @@
 import {heldParts} from "./layouts";
 import {partEntry} from "./project/board-entries";
-import {placedPartPlan} from "../project-file/part-plans";
+import {placedPartPlan, planForLayout, planInPackage} from "../project-file/part-plans";
 import {ActiveTool, PlannedPlacement, ToolState} from "../state/ToolState";
 import {PartState} from "../state/PartState";
 import {RequirementsState} from "../state/RequirementsState";
@@ -10,6 +10,7 @@ import {isCategoryId} from "../parts/catalog-categories";
 import {Ic} from "./ic";
 import {facingBreadboard, setActiveTool} from "./active-tool";
 import {whenPlannedPartPlaced} from "./tools/planned-part";
+import {BoardState} from "../state/BoardState";
 
 // Placing the required parts that aren't on the board yet: any required part with what to place
 // (requirements.ts's RequiredPart), as an imported schematic's parts are (src/integrations). The Nets panel lists them as To place; one
@@ -23,11 +24,13 @@ export function requiredPartsToPlace(): RequiredComponent[] {
   return partsToPlace(RequirementsState.current, placedIds());
 }
 
-// The placement tool that places `component` as planned.
+// The placement tool that places `component` as planned: with what its twin on the other layout says
+// now (its value), in the package it's planned in, or what goes in its place on this board.
 function toolFor(component: RequiredComponent): ActiveTool | undefined {
   const twin = heldParts().find(part => part.instanceId === component.id);
-  const plan = twin ? placedPartPlan(partEntry(twin)) : component.part;
-  if (!plan) return undefined;
+  const wanted = twin ? planInPackage(placedPartPlan(partEntry(twin)), component.part) : component.part;
+  if (!wanted) return undefined;
+  const plan = planForLayout(wanted, BoardState.isBreadboard);
   const planned: PlannedPlacement = {componentId: component.id, ref: twin?.ref ?? component.ref, part: plan};
   if (plan.kind === "standard-component") return {kind: "standard-component", definitionId: plan.definitionId, planned};
   if (plan.kind === "ic") {

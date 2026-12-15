@@ -1,7 +1,7 @@
 import type {ProjectFile, Rotation} from "../project-file";
 import type {RequiredPart} from "../requirements";
 import {BoardRefs} from "../part-refs";
-import {placedEntries, placedPartPlan, requiredPartRefPrefix} from "../part-plans";
+import {placedEntries, placedPartPlan, planInPackage, requiredPartRefPrefix} from "../part-plans";
 import {pointKey, samePoint, SavedSchematic, SchematicPoint, SchematicSymbol, SchematicWire} from "./schematic-file";
 import {Box, labelRotationFor, PinDirection, pinVector, symbolPins, symbolShape} from "./schematic-symbols";
 import {onWireInside, schematicConnections, schematicPinKey, WireIndex} from "./schematic-nets";
@@ -615,15 +615,16 @@ const samePart = (a: RequiredPart, b: RequiredPart) =>
   a.kind === b.kind && (a.kind === "ic" ? b.kind === "ic" && a.name === b.name : b.kind !== "ic" && a.definitionId === b.definitionId);
 
 // The schematic with each symbol whose part is on the board in step with it: the board part's
-// ref, value, colour and pin names, which are edited on either side. The same schematic when
-// nothing differs.
+// ref, value, colour and pin names, which are edited on either side. A symbol keeps its own package
+// where the part is the same one in another (planInPackage()). The same schematic when nothing
+// differs.
 export function withBoardParts(schematic: SavedSchematic, project: Pick<ProjectFile, "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">): SavedSchematic {
   const board = placedEntries(project);
   let changed = false;
   const symbols = schematic.symbols.map(symbol => {
     const entry = board.get(symbol.id);
     if (!entry) return symbol;
-    const plan = placedPartPlan(entry);
+    const plan = planInPackage(placedPartPlan(entry), symbol.part);
     const ref = entry.entry.ref;
     const keepPart = !samePart(symbol.part, plan) || partLook(symbol.part) === partLook(plan);
     if (symbol.ref === ref && keepPart) return symbol;

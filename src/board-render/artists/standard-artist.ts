@@ -11,9 +11,13 @@ import {decorationsFor} from "./standard-decorations";
 import {standardPartSpan} from "./standard-geometry";
 import {symbolPaint, withGhost} from "./symbols/symbol-style";
 import {drawTwoTerminal} from "./symbols/two-terminal";
+import {drawSmdChip} from "./smd-chip";
+import {SMD_PACKAGES} from "../../parts/smd-packages";
 
 // Flexible-lead parts (resistors, capacitors, LEDs…): two leads from hole to hole and the part's
-// icon as a square body between them, turned along the span.
+// icon as a square body between them, turned along the span. A surface-mount one has no leads: it's
+// drawn at its real size between its pads (smd-chip.ts), and it lies on the copper side, which the
+// board draws it on (draw-board.ts).
 
 const LEAD_COLOR = "#cbd5e1";
 // Lead weight tracks the body so bigger parts don't end up with hairline leads: 4px at the
@@ -89,6 +93,13 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
 
     painter.group({translate: [from.x, from.y], rotate: angle, ...(look.ghost ? {opacity: GHOST_OPACITY} : {})}, () => {
       if (look.selected) drawSelectionFrame(painter, def, bodyAcross, bodyStart, bodyEnd);
+      if (def.smd) {
+        // Its printing reads left to right, or bottom to top on a part standing up and down.
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const upsideDown = cos < -1e-6 || (Math.abs(cos) <= 1e-6 && sin > 0);
+        drawSmdChip(painter, part, def, SMD_PACKAGES[def.smd], length, {ghost: look.ghost, fromBelow: look.fromBelow, upsideDown});
+        return;
+      }
       const lead = {
         paint: look.selected ? SELECTION_COLOR : LEAD_COLOR, width: Math.min(bodySize * LEAD_WIDTH_RATIO, LEAD_WIDTH_MAX), cap: "round" as const,
         ...(look.ghost ? {dash: GHOST_DASH} : {}),
@@ -122,7 +133,8 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
   // fixed-pin part's pins are, so where it goes in, and the wires that end there, still show.
   drawPinMarks(painter, part) {
     const def = getComponentDefinition(part.definitionId);
-    if (!def) return;
+    // A surface-mount part's pads are on the copper side, where it's drawn faded over the holes.
+    if (!def || def.smd) return;
     const {from, to} = ends(part);
     const {length, bodyStart} = standardPartSpan(from, to, def);
     if (length === 0 || bodyStart >= PAD_RADIUS) return;
@@ -135,7 +147,8 @@ export const standardArtist: PartArtist<SavedStandardComponent> = {
   // lead it covers.
   covers(part) {
     const def = getComponentDefinition(part.definitionId);
-    if (!def) return () => false;
+    // A surface-mount part lies on the copper side, under nothing on top.
+    if (!def || def.smd) return () => false;
     const {from, to} = ends(part);
     const {length, angle, bodyAcross, bodyStart, bodyEnd} = standardPartSpan(from, to, def);
     if (length === 0) return () => false;

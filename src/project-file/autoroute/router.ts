@@ -272,10 +272,16 @@ export class Router {
     return cost === Infinity ? cost : cost + this.elecAround(h, net);
   }
 
+  // A pad on the underside blocks a bottom jumper only. Wire ends pass through both faces.
+  private blocksJumper(h: number, face: number): boolean {
+    const m = this.model;
+    return !!(m.ends[h] || (face === TOP ? m.throughPin[h] : m.pin[h]));
+  }
+
   // A jumper passing or bending over the hole without joining it.
   passCost(h: number, face: number, line: number, net: number): number {
     const m = this.model;
-    if (m.pin[h] || m.ends[h] || (face === BOTTOM && m.solder[h])) return Infinity;
+    if (this.blocksJumper(h, face) || (face === BOTTOM && m.solder[h])) return Infinity;
     // On a breadboard a jumper over a hole of its own net would be taken to end there, beside
     // whatever's in it: it goes round, or ends in it.
     if (m.oneEach && m.owner[h] === net) return Infinity;
@@ -494,7 +500,7 @@ export class Router {
           cost += layer === SOLDER ? this.solderCost(next, net) : layer === COPPER ? 0 : this.endCost(next, layer, net);
         } else if (isJumper(layer)) {
           // It must be able to go on over the hole, or end there to change layer.
-          if (m.pin[next] || m.ends[next]) continue;
+          if (this.blocksJumper(next, layer)) continue;
         } else if (layer === SOLDER) {
           cost += this.solderCost(next, net);
         } else {

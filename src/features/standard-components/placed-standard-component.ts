@@ -29,7 +29,8 @@ export class PlacedStandardComponent implements PlacedPart {
   ) {}
 
   get kind(): "standard-component" { return "standard-component"; }
-  get layer(): "over-wires" { return "over-wires"; }
+  // A surface-mount part lies on the copper side.
+  get layer(): "over-wires" | "solder-side" { return this.getDefinition()?.smd ? "solder-side" : "over-wires"; }
 
   getDefinition(): ComponentDefinition | undefined {
     return getComponentDefinition(this.definitionId);

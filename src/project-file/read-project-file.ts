@@ -12,7 +12,7 @@ import {advancedPinCount} from "../parts/part-geometry";
 import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
 import {readRequirements, RequiredPart} from "./requirements";
-import {getComponentDefinition} from "../parts/component-definitions";
+import {getComponentDefinition, samePartAnyPackage} from "../parts/component-definitions";
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
@@ -495,7 +495,9 @@ function readBreadboard(value: unknown, project: ProjectFile): {layout?: SavedBr
 }
 
 // The breadboard's parts as the board's: the same part (identity, kind and part) the board's facts,
-// another one an identity and a ref no board part has.
+// another one an identity and a ref no board part has. A two-lead part keeps its own definition where
+// the board's is the same part in another package: a surface-mount one on the board is mounted
+// through the holes on the breadboard (samePartAnyPackage()).
 function matchBoardParts(layout: SavedBreadboardLayout, project: ProjectFile) {
   const board = placedEntries(project);
   const ids = new Set(board.keys());
@@ -511,7 +513,7 @@ function matchBoardParts(layout: SavedBreadboardLayout, project: ProjectFile) {
     const twin = sameAs(entry.instanceId);
     if (twin?.kind === "standard-component") {
       const {ref, definitionId, value, color} = twin.entry;
-      Object.assign(entry, {ref, definitionId});
+      Object.assign(entry, {ref, definitionId: samePartAnyPackage(entry.definitionId, definitionId) ? entry.definitionId : definitionId});
       if (value) entry.value = value; else delete entry.value;
       if (color) entry.color = color; else delete entry.color;
     } else if (entry.instanceId && ids.has(entry.instanceId)) entry.instanceId = undefined;

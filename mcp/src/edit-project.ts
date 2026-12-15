@@ -9,8 +9,8 @@ import {findPin, pinsByRef} from "./expected-nets";
 import {EditOp, Op} from "./edit-ops";
 import {offBoard, outsideSpace, plural, sameHole, showHole, toGridPos} from "./text";
 import {
-  ensureComponentIds, includeRequiredComponents, placedPartPlan, type RequiredPart, requiredPartName, type SavedBuildItem, schematicInStep,
-  withSchematic,
+  ensureComponentIds, includeRequiredComponents, placedPartPlan, planForLayout, type RequiredPart, requiredPartName, type SavedBuildItem, schematicInStep,
+  getComponentDefinition, SMD_PACKAGES, smdPadsFit, withSchematic,
 } from "./editor";
 import {OpError} from "./edit-error";
 import {editSchematic, syncPlacedSymbols, updatePlannedSymbol} from "./edit-schematic";
@@ -176,7 +176,7 @@ const plannedPart = (project: ProjectFile, ref: string) =>
 function addPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
   const planned = op.ref !== undefined ? plannedPart(project, op.ref) : undefined;
   if (!planned) return addGivenPart(project, op, placed);
-  const plan = planned.part;
+  const plan = planForLayout(planned.part, project.board.type === "breadboard");
   const asPlanned = op.part === undefined && op.custom === undefined && op.chip === undefined;
   placingPlannedRef = planned.ref;
   let said: string;
@@ -232,6 +232,24 @@ function placePlanned(project: ProjectFile, op: Op<"add_part">, plan: RequiredPa
   return said;
 }
 
+// A surface-mount part's pads: the board's own holes (not off it, nor on a breadboard, which has
+// none), as far apart as its package says, in a row or a column.
+function checkSmdPads(project: ProjectFile, id: string, from: GridPos, to: GridPos) {
+  const def = getComponentDefinition(id);
+  if (!def?.smd) return;
+  const pkg = SMD_PACKAGES[def.smd];
+  if (project.board.type === "breadboard") {
+    throw new OpError(`${id} is a surface-mount part, which can't go on a breadboard${def.throughHole ? `: add "${def.throughHole}" here instead, with the same ref` : ""}.`);
+  }
+  if (!isOnBoard(project.board, from) || !isOnBoard(project.board, to)) {
+    throw new OpError(`${id} is a surface-mount part, soldered to the board's own pads: put \`from\` and \`to\` on the board.`);
+  }
+  if (!smdPadsFit(pkg, from, to)) {
+    const apart = pkg.span === 1 ? "neighbouring holes" : `holes ${pkg.span} apart`;
+    throw new OpError(`${id} is a surface-mount part: \`from\` and \`to\` are the holes whose pads it bridges, ${apart} in a row or a column.`);
+  }
+}
+
 function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
   const given = [op.part, op.custom, op.chip].filter(field => field !== undefined).length;
   if (given !== 1) {
@@ -255,6 +273,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
     if (!op.from || !op.to) throw new OpError(`${part.id} is a two-lead part: give \`from\` and \`to\`, the holes of its two leads.`);
     checkPlace(project, op.from, "`from`");
     checkPlace(project, op.to, "`to`");
+    checkSmdPads(project, part.id, toGridPos(op.from), toGridPos(op.to));
     const ref = claimRef(project, op.ref, part.refPrefix);
     project.placedStandardComponents.push({
       ref, definitionId: part.id, from: toGridPos(op.from), to: toGridPos(op.to),
@@ -464,6 +483,7 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     const to = op.to ?? moved(e.to);
     checkPlace(project, from, "`from`");
     checkPlace(project, to, "`to`");
+    if (op.by || op.from || op.to) checkSmdPads(project, e.definitionId, toGridPos(from), toGridPos(to));
     if (!sameHole(from, e.from) || !sameHole(to, e.to)) said.push(`now runs from ${showHole(from)} to ${showHole(to)}`);
     e.from = toGridPos(from);
     e.to = toGridPos(to);

@@ -1,6 +1,6 @@
 import type {RequiredPart} from "./requirements";
 import type {SavedAdvancedComponent, SavedIc, SavedStandardComponent} from "./project-file";
-import {getComponentDefinition} from "../parts/component-definitions";
+import {getComponentDefinition, samePartAnyPackage} from "../parts/component-definitions";
 import {advancedDefinitionFor, catalogDefinitionFor} from "../parts/custom-parts";
 import {advancedPinCount} from "../parts/part-geometry";
 import {refPrefixFor} from "./part-refs";
@@ -78,6 +78,22 @@ export function placedPartPlan(placed: PlacedEntry): RequiredPart {
     ...(pinDescription ? {pinDescription: {...pinDescription}} : {}),
     ...(custom ? {custom} : {}),
   };
+}
+
+// What's placed for a plan on a layout: the plan as it is, but on a breadboard, which has no pads to
+// solder to, a surface-mount part's through-hole part in its place.
+export function planForLayout(plan: RequiredPart, breadboard: boolean): RequiredPart {
+  if (!breadboard || plan.kind !== "standard-component") return plan;
+  const throughHole = getComponentDefinition(plan.definitionId)?.throughHole;
+  return throughHole ? {...plan, definitionId: throughHole} : plan;
+}
+
+// The plan of a part as placed on one layout, in the package it's `planned` in (its symbol's, its
+// requirement's): a resistor plugged into the breadboard for a surface-mount one stands in for it, so
+// its value is the circuit's and its package isn't. Any other part is as it's placed.
+export function planInPackage(placed: RequiredPart, planned: RequiredPart | undefined): RequiredPart {
+  if (placed.kind !== "standard-component" || planned?.kind !== "standard-component") return placed;
+  return samePartAnyPackage(placed.definitionId, planned.definitionId) ? {...placed, definitionId: planned.definitionId} : placed;
 }
 
 // Every part on a board as a PlacedEntry, by identity (its instanceId, else its ref).

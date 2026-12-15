@@ -12,7 +12,8 @@ import {isLead, wireFittings} from "./wire-fittings";
 // them in. Solder paths are on the other side of the board, and join what they touch: they play
 // no part here (no hops on or under them, and their holes count for nothing). Jumpers on the
 // solder side are on the other face from the top ones: they cross only each other, though a pin
-// or a wire end in a hole stands through the board, so it counts for both faces. A lead (a wire
+// or a wire end in a hole stands through the board, so it counts for both faces; a surface-mount
+// part's pad (src/parts/smd-packages.ts) is on the copper side, so it counts only there. A lead (a wire
 // running off the board, to a part on the case: wire-fittings.ts) hangs in the air over the board:
 // it goes over nothing and nothing goes over it, and only its ends soldered into a hole count there
 // (not one fastened to a connector).
@@ -73,8 +74,11 @@ export interface LeadsInAir {
   inHole: (index: number, end: "from" | "to") => boolean;
 }
 
-export function layoutWires(wires: WireEnds[], pinHoles: GridPos[], leads?: LeadsInAir): WireLayout {
+// `pinHoles`: holes with a pin or lead through the board; `padHoles`: holes with a surface-mount
+// part's pad on the copper side, which only a wire there passes over.
+export function layoutWires(wires: WireEnds[], pinHoles: GridPos[], leads?: LeadsInAir, padHoles: GridPos[] = []): WireLayout {
   const pins = new Set(pinHoles.map(key));
+  const pads = new Set(padHoles.map(key));
   const ends = new Map<string, number>();
   const jumper = (i: number) => !isSolderPath(wires[i]);
   wires.forEach((wire, i) => {
@@ -84,18 +88,19 @@ export function layoutWires(wires: WireEnds[], pinHoles: GridPos[], leads?: Lead
       ends.set(key(wire[end]), (ends.get(key(wire[end])) ?? 0) + 1);
     }
   });
-  const holds = (at: readonly number[]) => pins.has(key(at)) || ends.has(key(at));
+  const holds = (at: readonly number[], bottom: boolean) => pins.has(key(at)) || ends.has(key(at)) || (bottom && pads.has(key(at)));
   // A solder path has no legs as far as crossings go, nor has a lead in the air.
   const legs = wires.map((wire, i) => jumper(i) && !leads?.inAir(i) ? measuredLegs(wire) : []);
 
   // `along`: how far along the whole wire, to put each wire's hops in order.
   const hops: (WireHop & {along: number})[] = [];
   legs.forEach((legsOfWire, i) => {
+    const bottom = isBottomWire(wires[i]);
     legsOfWire.forEach(({leg, start, length}, l) => {
       // A corner (every leg's start but the first) over a hole that holds something.
-      if (l > 0 && holds(leg.from)) hops.push({wire: i, leg: l, at: leg.from, over: "hole", along: start});
+      if (l > 0 && holds(leg.from, bottom)) hops.push({wire: i, leg: l, at: leg.from, over: "hole", along: start});
       for (const {at, along} of holesAlong(leg)) {
-        if (holds(at)) hops.push({wire: i, leg: l, at, over: "hole", along: start + along * length});
+        if (holds(at, bottom)) hops.push({wire: i, leg: l, at, over: "hole", along: start + along * length});
       }
     });
   });
@@ -145,7 +150,7 @@ export function layoutWires(wires: WireEnds[], pinHoles: GridPos[], leads?: Lead
   }
 
   const junctions = [...ends.entries()]
-    .filter(([hole, count]) => count + (pins.has(hole) ? 1 : 0) >= 3)
+    .filter(([hole, count]) => count + (pins.has(hole) || pads.has(hole) ? 1 : 0) >= 3)
     .map(([hole]) => hole.split(",").map(Number) as GridPos);
   return {
     runs,
@@ -155,11 +160,13 @@ export function layoutWires(wires: WireEnds[], pinHoles: GridPos[], leads?: Lead
 }
 
 export function layoutProjectWires(project: ProjectFile): WireLayout {
-  const pinHoles = partPins(project).flatMap(part => part.pins.map(pin => pin.at));
-  if (!project.wires.some(wire => isLead(wire, project.board))) return layoutWires(project.wires, pinHoles);
+  const parts = partPins(project);
+  const holesOf = (bottom: boolean) => parts.flatMap(part => (part.side === "bottom") === bottom ? part.pins.map(pin => pin.at) : []);
+  const [pinHoles, padHoles] = [holesOf(false), holesOf(true)];
+  if (!project.wires.some(wire => isLead(wire, project.board))) return layoutWires(project.wires, pinHoles, undefined, padHoles);
   const fittings = wireFittings(project);
   return layoutWires(project.wires, pinHoles, {
     inAir: index => isLead(project.wires[index], project.board),
     inHole: (index, end) => !fittings[index][end],
-  });
+  }, padHoles);
 }
