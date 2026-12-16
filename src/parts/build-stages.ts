@@ -14,6 +14,8 @@ export type BuildStage =
   | "low"
   // IC sockets and pin headers.
   | "sockets"
+  // ICs soldered directly to the board.
+  | "chips"
   // Small ceramic and film capacitors, TO-92 transistors, crystals.
   | "small"
   // LEDs, electrolytic capacitors, TO-220 regulators and transistors, trimmers.
@@ -53,7 +55,9 @@ export const BUILD_STAGES: readonly BuildStageInfo[] = [
   {id: "low", title: "Resistors and diodes",
     note: "Lowest parts first, lying flat. A diode's band is its cathode."},
   {id: "sockets", title: "Sockets and headers",
-    note: "Tack two opposite corner pins, check it sits flat, then solder the rest. Leave the chips out."},
+    note: "Tack two opposite corner pins, check it sits flat, then solder the rest. Leave sockets and female headers empty."},
+  {id: "chips", title: "Directly soldered ICs",
+    note: "Check pin 1 against the drawing before soldering the chip directly to the board."},
   {id: "small", title: "Small capacitors and transistors",
     note: "Ceramic capacitors go either way round. Line up each transistor's flat face as drawn."},
   {id: "medium", title: "LEDs, electrolytics and regulators",

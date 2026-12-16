@@ -46,6 +46,10 @@ export function drawPart(painter: Painter, part: BoardPart, look: PartLook) {
 // The icon files a board's parts are drawn with, for painters that have to fetch them first.
 export function iconsUsedBy(project: ProjectFile): string[] {
   const icons = new Set<string>();
+  // Removable modules show empty sockets in the build guide before insertion.
+  if ([...project.placedIcs, ...project.placedAdvancedComponents].some(part => part.mounting === "removable")) {
+    icons.add(getIconFile({id: "female-header"}));
+  }
   // The breadboard's parts too: a picture of it needs theirs.
   const layouts = [project, ...(project.breadboard ? [project.breadboard] : [])];
   for (const part of layouts.flatMap(layout => layout.placedStandardComponents)) {

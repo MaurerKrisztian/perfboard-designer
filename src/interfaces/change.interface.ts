@@ -48,6 +48,7 @@ export type IChange =
   // linePoints) before and after. Same shape, so the wire stays the same object.
   | { type: "move"; kind: "line"; line: ILine; from: IDot[]; to: IDot[] }
   // A fixed-pin part's own pin names, as SavedAdvancedComponent.pinDescription holds them.
+  | { type: "set"; kind: "mounting"; part: RotatablePart; from?: RotatablePart["mounting"]; to?: RotatablePart["mounting"] }
   | { type: "set"; kind: "pin-names"; part: PlacedAdvancedComponent; from?: PinNames; to?: PinNames }
   // `cut` is the hole's state after the change.
   | { type: "set"; kind: "cut"; dot: IDot; cut: boolean }

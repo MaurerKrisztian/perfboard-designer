@@ -25,7 +25,7 @@ const WIRES: {value: RouteWireKind; label: string}[] = [
 const WIRES_TEXT: Record<RouteWireKind, string> = {
   both: "Solder paths on the copper side where they fit, insulated jumpers on top to get across them.",
   solder: "Only solder paths on the copper side: bridges and trails, no wires to cut and strip.",
-  jumpers: "Only insulated jumpers on the component side, which may cross one another.",
+  jumpers: "Insulated jumpers with short solder bridges at the pins where needed.",
 };
 
 const LOOKS: {value: RouteLook; label: string}[] = [
@@ -103,13 +103,17 @@ export function AutorouteDialog({onClose}: {onClose: () => void}) {
         <div className="pdf-sections">
           {!stripboard && !breadboard && (
             <Toggle checked={settings.bottomJumpers} onChange={bottomJumpers => set({bottomJumpers})} title="Jumpers on the solder side"
-              text="Jumpers may also run under the board, where they never meet the ones on top."/>
+              text="Run jumpers underneath and solder their ends directly to pins or pads."/>
+          )}
+          {!breadboard && (stripboard || settings.wires !== "solder") && (
+            <Toggle checked={settings.separateHoles} onChange={separateHoles => set({separateHoles})} title="Use separate holes for jumpers"
+              text="Give each top jumper its own hole. Turn off to allow sharing with thin, exposed leads. Headers and sockets always need a separate hole."/>
           )}
           <Toggle checked={settings.diagonals} onChange={diagonals => set({diagonals})} title="Diagonal wires"
             text="Wires may also run at 45° from hole to hole."/>
           {(stripboard || settings.wires !== "solder") && (
             <Toggle checked={settings.underParts} onChange={underParts => set({underParts})} title="Jumpers under parts"
-              text="Jumpers on top may pass under other parts, which then go in after them. A wire may always reach under a part to its own pin."/>
+              text="Jumpers on top may pass under other parts, which then go in after them. This never frees a hole occupied by a header or socket."/>
           )}
           {(stripboard || settings.wires !== "solder" || settings.bottomJumpers) && (
             <Toggle checked={settings.crossings === "never"} onChange={never => set({crossings: never ? "never" : "avoid"})} title="No crossings"

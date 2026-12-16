@@ -296,7 +296,7 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   ];
   const isOnPin = (i: number) => ends[i].hole === points[0] ? onPin.from : onPin.to;
   const bare = ends.map(({hole, stripped}, i) => isOnPin(i)
-    ? [stripped, new Vector3(hole.x, stripped.y, hole.z)]
+    ? [stripped, new Vector3(hole.x, wire.bottom ? BOARD_BOTTOM_Y - CONDUCTOR_RADIUS : stripped.y, hole.z)]
     : [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]);
   // Into a screw terminal: the bare end on into the clamp.
   for (const end of [fitted.from, fitted.to]) {

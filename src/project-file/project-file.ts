@@ -184,7 +184,11 @@ export type WireSide = "top" | "bottom";
 // Every placed part has a `ref`: its reference designator (R1, C2, U1...), unique on the board
 // ignoring case. See part-refs.ts.
 
+// Optional board-only assembly detail. Older readers ignore it, as with pin names.
+export type Mounting = "socket" | "direct" | "headers" | "removable" | "wire-legs";
+
 export interface SavedIc {
+  mounting?: Mounting;
   instanceId?: string;
   ref: string;
   name: string;
@@ -211,6 +215,7 @@ export interface SavedStandardComponent {
 }
 
 export interface SavedAdvancedComponent {
+  mounting?: Mounting;
   instanceId?: string;
   ref: string;
   definitionId: string;

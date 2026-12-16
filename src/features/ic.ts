@@ -5,7 +5,7 @@ import {findNearestDot} from "./dot-lookup";
 import {GridConfig} from "../state/GridConfig";
 import {PlacedPart} from "../interfaces/placed-part.interface";
 import {Point} from "../interfaces/point.interface";
-import {SavedCustomIc, SavedIc} from "../project-file/project-file";
+import {Mounting, SavedCustomIc, SavedIc} from "../project-file/project-file";
 import {gridToPx, toGridPos} from "../project-file/grid";
 import {readCustomIcs} from "../project-file/read-project-file";
 import {isModuleCategory} from "../parts/ic-package";
@@ -24,6 +24,7 @@ export class Ic implements PlacedPart {
 
   public id = Math.random() * 100;
   public ref = "";
+  public mounting?: Mounting;
   public instanceId: string = crypto.randomUUID();
   public isCustom?: boolean = false;
   // Where a catalog template is listed in the Components panel tree.
@@ -158,6 +159,7 @@ export class Ic implements PlacedPart {
     return {
       ref: this.ref,
       instanceId: this.instanceId,
+      ...(this.mounting ? {mounting: this.mounting} : {}),
       name: this.name,
       widthPin: this.widthPin,
       heightPin: this.heightPin,
@@ -188,6 +190,7 @@ export class Ic implements PlacedPart {
     const copy = new Ic(this.widthPin, this.heightPin, { ...this.pinDescription }, this.name, this.isCustom);
     copy.rotationAngle = this.rotationAngle;
     copy.category = this.category;
+    copy.mounting = this.mounting;
     copy.definitionId = this.definitionId;
     return copy;
   }

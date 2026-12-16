@@ -1,8 +1,8 @@
 import {
-  advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
+  mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
   pinName, type PinNames, pluggedParts, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
-  shapedPartSpec, isModulePart, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
+  shapedPartSpec, boardMountings, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
 } from "./editor";
 import {findPart, icEntry, noSuchPart} from "./parts";
 import {findPin, pinsByRef} from "./expected-nets";
@@ -86,6 +86,7 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
     case "add_part": return addPart(project, op, placed);
     case "update_part": {
       if (project.schematic && plannedPart(project, op.ref)) {
+        if (op.mounting) throw new OpError("Set mounting when placing the part on the board.");
         const newRef = op.newRef === undefined ? undefined : claimRef(project, op.newRef, "", op.ref.trim());
         return updatePlannedSymbol(project, op, newRef);
       }
@@ -170,6 +171,16 @@ const plannedWhere = (part: PlannedPart) =>
 
 const plannedPart = (project: ProjectFile, ref: string) =>
   plannedParts(project).find(part => part.ref.toUpperCase() === ref.trim().toUpperCase());
+
+function setMounting(project: ProjectFile, ref: string, mounting: Op<"add_part">["mounting"]) {
+  if (!mounting) return;
+  const found = findRef(project, ref);
+  if (project.board.type === "breadboard" || found.kind === "standard-component" || !isOnBoard(project.board, found.entry.at)
+      || !mountingChoices(found.entry).includes(mounting)) {
+    throw new OpError(`Mounting "${mounting}" doesn't apply to ${ref} here. Use socket or direct for a DIP, headers, removable or wire-legs for a module on the board.`);
+  }
+  found.entry.mounting = mounting;
+}
 
 // Places a part: given by `part`, `custom` or `chip`, or, for a ref the project plans but the board
 // hasn't yet, as it's planned (then it's that part: they share its identity).
@@ -279,6 +290,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
       ref, definitionId: part.id, from: toGridPos(op.from), to: toGridPos(op.to),
       ...(op.value ? {value: op.value} : {}), ...(op.color ? {color: op.color} : {}),
     });
+    setMounting(project, ref, op.mounting);
     placed.add(ref);
     return `Added ${ref} (${part.name}${op.value ? ` ${op.value}` : ""}) from ${showHole(op.from)} to ${showHole(op.to)}${whereItIs(project, ref)}.`;
   }
@@ -291,6 +303,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
       ref, definitionId: part.id, at, rotation: op.rotation ?? 0, rows: op.rows ?? 1, cols: op.cols ?? 1,
       ...(op.value ? {value: op.value} : {}),
     });
+    setMounting(project, ref, op.mounting);
     placed.add(ref);
     return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
   }
@@ -298,6 +311,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
   notFor("a chip", op, ["rows", "cols", "value"]);
   const ref = claimRef(project, op.ref, "U");
   project.placedIcs.push(icEntry(part, at, op.rotation ?? 0, ref));
+  setMounting(project, ref, op.mounting);
   placed.add(ref);
   return `Added ${ref} (${part.name}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
 }
@@ -412,6 +426,7 @@ function placeCustomPart(project: ProjectFile, op: Op<"add_part">, spec: CustomP
     ref, definitionId: CUSTOM_PART_ID, at, rotation: op.rotation ?? 0, rows: 1, cols: 1,
     ...(op.value ? {value: op.value} : {}), custom: spec,
   });
+  setMounting(project, ref, op.mounting);
   placed.add(ref);
   const shape = customPartShape(spec.shape);
   const what = shape ? `in the ${shape.name} package` : `${spec.cols}×${spec.rows} holes, ${plural(spec.pins.length, "pin")}`;
@@ -458,6 +473,7 @@ function placeChip(project: ProjectFile, op: Op<"add_part">, chip: SavedCustomIc
     widthPin: sideways ? chip.heightPin : chip.widthPin, heightPin: sideways ? chip.widthPin : chip.heightPin,
     pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}),
   });
+  setMounting(project, ref, op.mounting);
   placed.add(ref);
   return `Added ${ref} (${chip.name}${isNew ? ", a new custom chip" : ""}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
 }
@@ -521,6 +537,10 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     }
   }
 
+  if (op.mounting) {
+    setMounting(project, found.ref, op.mounting);
+    said.push(`mounting ${op.mounting}`);
+  }
   if (op.value !== undefined && found.kind !== "ic") {
     if (op.value) found.entry.value = op.value;
     else delete found.entry.value;
@@ -964,11 +984,12 @@ function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string 
   }
   const named = new Set<string>();
   const plugged = pluggedParts(project);
+  const mounts = boardMountings(project, plugged);
   const steps = op.steps.map((step, s) => ({
     ...(step.title?.trim() ? {title: step.title.trim().slice(0, 120)} : {}),
     ...(step.note?.trim() ? {note: step.note.trim().slice(0, 2000)} : {}),
     items: step.items.map((item, i) => {
-      const saved = savedBuildItem(project, plugged, item, `steps[${s}].items[${i}]`);
+      const saved = savedBuildItem(project, plugged, mounts, item, `steps[${s}].items[${i}]`);
       const key = JSON.stringify("part" in saved || "chip" in saved ? {...saved, ref: undefined} : saved);
       if (named.has(key)) throw new OpError(`steps[${s}].items[${i}] is already in a step: name each thing once.`);
       named.add(key);
@@ -982,7 +1003,7 @@ function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string 
 
 // A part plugged into female headers (`plugged`, by ref) goes in by being plugged in: by its ref
 // alone or as a chip, it's that.
-function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, item: BuildItemInput, where: string): SavedBuildItem {
+function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, mounts: ReturnType<typeof boardMountings>, item: BuildItemInput, where: string): SavedBuildItem {
   if (typeof item === "string") {
     if (item.trim().toLowerCase() === "test") return {test: true};
     const {entry} = findRef(project, item);
@@ -990,10 +1011,9 @@ function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, it
     return plugged.has(entry.ref) ? {chip: id, ref: entry.ref} : {part: id, ref: entry.ref};
   }
   if ("chip" in item) {
-    const found = findRef(project, item.chip);
-    const {entry} = found;
-    const socketed = found.kind === "ic" && !isModulePart(found.entry.category, found.entry.name);
-    if (!socketed && !plugged.has(entry.ref)) {
+    const {entry} = findRef(project, item.chip);
+    const mount = mounts.get(entry.ref);
+    if (mount !== "socket" && mount !== "removable" && !plugged.has(entry.ref)) {
       throw new OpError(`${where}: ${entry.ref} isn't a chip that plugs into a socket, nor a part plugged into female headers; name it by its ref alone.`);
     }
     return {chip: entry.instanceId ?? entry.ref, ref: entry.ref};

@@ -43,8 +43,7 @@ export interface StackedWire {
   // A lead's end fastened to a connector (wire-fittings.ts) rather than soldered: its line ends
   // there, coming down into a plug's top or in at a screw terminal's opening.
   fitted: {from?: FittedEnd; to?: FittedEnd};
-  // A lead's end soldered to the pin of a part off the board, which stands lifted (OFF_BOARD_LIFT):
-  // its bare end wraps the pin there, in the air, rather than going down into a hole.
+  // The bare wire stops at a pin or pad on the underside, or at a lifted pin off the board.
   onPin: {from: boolean; to: boolean};
 }
 
@@ -411,7 +410,8 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
       const laidLine = simplified(path.map((p, k) => new Vector3(p.x, bottom ? BOARD_BOTTOM_Y - height[k] : height[k], p.z)));
       const joined = {from: plainBend(keyOf(wire.from)), to: plainBend(keyOf(wire.to))};
       const line = lead ? outOfPlugs(laidLine, fitted) : laidLine;
-      const onPin = {from: lead && onLiftedPin("from"), to: lead && onLiftedPin("to")};
+      const atPin = (end: "from" | "to") => bottom ? pins.has(keyOf(wire[end])) : lead && onLiftedPin(end);
+      const onPin = {from: atPin("from"), to: atPin("to")};
       out.push({index, line, radius, color: wire.color ?? DEFAULT_WIRE_COLOR, width, bottom, joined, fitted, onPin});
     }
   }

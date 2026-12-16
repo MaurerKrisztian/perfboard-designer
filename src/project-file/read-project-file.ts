@@ -1,3 +1,4 @@
+import {readMounting} from "./mounting";
 import {GRID_PITCH_PX, GridPos, holesAlong, pxToGrid} from "./grid";
 import {
   fileVersionFor, PROJECT_FILE_VERSION, ProjectFile, Rotation, SavedAdvancedComponent, SavedBoard, SavedBreadboardLayout, SavedCustomIc,
@@ -436,6 +437,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion) {
     return {
       instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", name: text(entry.name) ?? "Component", widthPin, heightPin,
       rotation: rotation(entry.rotation), pinDescription: pinLabels(entry.pinDescription), at,
+      ...optional("mounting", readMounting({name: text(entry.name) ?? "Component", category: text(entry.category)}, entry.mounting)),
       ...(typeof entry.category === "string" ? {category: entry.category} : {}),
     };
   });
@@ -462,6 +464,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion) {
     return {
       instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", definitionId: custom ? CUSTOM_PART_ID : definitionId, at, rotation: rotation(entry.rotation),
       rows, cols,
+      ...optional("mounting", readMounting({definitionId, custom}, entry.mounting)),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
     };

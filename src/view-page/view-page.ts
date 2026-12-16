@@ -8,7 +8,7 @@ import {regionalPaper} from "../features/project/print-style";
 import {fetchLiveProject, fetchStoredProject} from "../features/project/project-storage";
 import {descriptionHtml} from "../project-file/description";
 import {computeNets, Net, Netlist, pinName} from "../project-file/nets";
-import {groupPartList, partList, PartListGroup, PartListRow} from "../project-file/part-list";
+import {billOfMaterials, groupPartList, partList, PartListGroup, PartListRow} from "../project-file/part-list";
 import {partMentions} from "../project-file/part-mentions";
 import {ProjectFile} from "../project-file/project-file";
 import {Rail, supplyRails} from "../project-file/rails";
@@ -145,7 +145,7 @@ function partsTable(groups: PartListGroup[], icons: Map<string, string>): HTMLEl
     // One line a part: what kind it is goes in its tooltip.
     const name = element("span", "view-part-name", group.part);
     if (group.type.length) name.title = group.type.join(" › ");
-    part.append(iconTile(icons.get(group.refs[0]), true), name);
+    part.append(iconTile(group.hardwareIcon ?? icons.get(group.refs[0]), true), name);
     row.insertCell().textContent = group.value ?? "";
     const quantity = row.insertCell();
     quantity.className = "view-col-qty";
@@ -315,7 +315,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
       lit.push(description);
     }
     if (rows.length) {
-      const parts = section("Components", "chip", partsTable(groupPartList(rows), icons));
+      const parts = section("Components", "chip", partsTable(groupPartList(billOfMaterials(project)), icons));
       main.append(parts);
       lit.push(parts);
     }

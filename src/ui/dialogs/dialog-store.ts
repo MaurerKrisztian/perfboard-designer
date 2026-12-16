@@ -32,6 +32,7 @@ export type OpenDialog =
   // The board's hole names, to match its own printing (HoleNamesDialog.tsx).
   | {kind: "hole-names"}
   // One placed fixed-pin part's own pin names (a JST's +5V and GND).
+  | {kind: "mounting"; part: Ic | PlacedAdvancedComponent}
   | {kind: "pin-names"; part: PlacedAdvancedComponent}
   // The parts list's one way to make a part of your own: pick what kind, then its editor below.
   | {kind: "custom-part"}

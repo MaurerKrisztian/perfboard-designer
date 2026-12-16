@@ -20,6 +20,7 @@ export const SOLDERED = 2;
 export const COPPERED = 4;
 export const PASS_TOP = 8;
 export const PASS_BOTTOM = 16;
+export const TOP_END = 32;
 export const ELEC = END | SOLDERED | COPPERED;
 const PASSES = PASS_TOP | PASS_BOTTOM;
 
@@ -264,6 +265,7 @@ export class Router {
     if (!this.elecFixed(h, net) || m.pass[TOP][h] || m.pass[BOTTOM][h]) return Infinity;
     // A breadboard's hole takes one lead or one wire end: a jumper goes in an empty one.
     if (m.oneEach && (m.pin[h] || m.ends[h] || this.uses[h].some(use => use.kind & END))) return Infinity;
+    if (face === TOP && (m.topBlocked[h] || this.uses[h].some(use => use.kind & TOP_END))) return Infinity;
     let cost = m.ends[h] * 0.5;
     if (face === TOP) cost += this.underCost(m.covered[h], net);
     if (this.stripboard && m.pin[h]) cost += 1.5;
@@ -338,6 +340,9 @@ export class Router {
       return cost;
     }
     if (layer === SOLDER) {
+      // Jumpers mode permits only orthogonal bridges touching a pin. Count SMD pads
+      // too, since an underside pad may need a bridge around a top-side obstacle.
+      if (m.bridgesOnly && ((dir & 1) || (!m.pin[h] && !m.pin[m.nbr[h * 8 + dir]]))) return Infinity;
       if (m.solderEdge[e] !== -1 && m.solderEdge[e] !== net) return Infinity;
       if (m.run[BOTTOM][e] || m.cross[BOTTOM][e]) return Infinity;
       let cost = 0;
@@ -375,9 +380,19 @@ export class Router {
     return layer === TOP || layer === BOTTOM ? this.costs.jumperStart : layer === SOLDER ? this.costs.solderStart : 0;
   }
 
+  // A short bridge is part of terminating the jumper, cheaper than a general splice.
+  jointCost(h: number, net: number): number {
+    if (this.stripboard) return 0;
+    for (let d = 0; d < 8; d += 2) {
+      const next = this.model.nbr[h * 8 + d];
+      if (next >= 0 && this.model.pin[next] && this.model.owner[next] === net) return this.costs.bridgeJoint;
+    }
+    return this.costs.joint;
+  }
+
   // Changing from `from` to `to` at hole `h`: the wire coming in ends there and another starts.
   private junctionCost(h: number, from: number, to: number, net: number): number {
-    let cost = (this.stripboard ? 0 : this.costs.joint) + this.startCost(to);
+    let cost = this.jointCost(h, net) + this.startCost(to);
     if (isJumper(from) || isJumper(to)) cost += this.endCost(h, from === TOP || to === TOP ? TOP : BOTTOM, net);
     if (to === SOLDER) cost += this.solderCost(h, net);
     return cost;
@@ -452,10 +467,12 @@ export class Router {
     };
     const layers = m.layers;
     for (const [holes, split] of [[tree, false], [passes, true]] as const) {
-      // On a breadboard a branch off a wire in mid-air would put two wire ends in one hole.
-      if (split && m.oneEach) continue;
+      // Splitting a top jumper creates two ends in one hole. Branch on the
+      // copper side instead, or at a bridge already reaching this net.
+      if (split && !this.hasLayer[BOTTOM]) continue;
       for (const h of holes) {
         if (this.targetMarks[h] === mark) continue;
+        if (split && this.uses[h].some(use => use.net === net && (use.kind & PASS_TOP))) continue;
         const extra = split ? this.costs.joint : 0;
         for (const layer of layers) {
           if (layer === COPPER) {
@@ -587,7 +604,7 @@ export class Router {
             kind |= PASS_BOTTOM;
             bottom = line;
           }
-        } else kind |= END;
+        } else kind |= END | (face === TOP ? TOP_END : 0);
       }
       if (soldered.has(h)) kind |= SOLDERED;
       if (coppered.has(h) || (this.stripboard && (kind & END))) kind |= COPPERED;

@@ -91,6 +91,18 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     return {title: `A wire starts and ends in ${hole(problem.at)}`, detail: "It joins nothing: delete it.", refs: []};
   case "duplicate-wire":
     return {title: `Two wires run from ${hole(problem.from)} to ${hole(problem.to)}`, detail: "One of them is enough: delete the other.", refs: []};
+  case "wire-end-on-pin": {
+    const pin = `${problem.ref} pin ${problem.pin}`;
+    return {
+      title: problem.level === "note" ? `A wire shares ${hole(problem.at)} with ${pin}` : `${pin} blocks a top wire at ${hole(problem.at)}`,
+      detail: problem.level === "note"
+        ? "Check that the bare wire and the lead fit through the same hole."
+        : project.board.type === "stripboard"
+          ? "Move the wire end to a free hole on the same uncut strip."
+          : "Use a free hole next to the pin and bridge the pads, or solder the wire to the pin from underneath.",
+      refs: [problem.ref],
+    };
+  }
   case "wire-end-loose":
     if (project.board.type === "breadboard" && !problem.offBoard) {
       return {title: "A wire ends in an empty strip", detail: `${Wire(problem.wire)} ends at ${hole(problem.at)}, and nothing else is in that strip, so that end connects to nothing.`, refs: []};
