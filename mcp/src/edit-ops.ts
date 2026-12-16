@@ -48,7 +48,10 @@ const buildItem = z.union([
 // A pin in a schematic's net, by its part's ref.
 const schematicPin = z.string().describe('A pin written REF.pin: "U1.8", "U1.VCC", "D1.K", "C1.+", "R1.1".');
 const netName = z.string().trim().min(1).max(40);
-const point = z.tuple([z.int().min(-100000).max(100000), z.int().min(-100000).max(100000)])
+// Keep a single items schema for clients using JSON Schema 2020-12. The SDK
+// emits draft-07 array-valued items for z.tuple, even when both axes are identical.
+const point = z.array(z.int().min(-100000).max(100000)).length(2)
+  .transform(([x, y]): [number, number] => [x, y])
   .describe("Schematic grid [x, y], x right and y down.");
 const orientation = {
   at: point.optional(),
