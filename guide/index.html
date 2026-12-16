@@ -172,7 +172,7 @@
             </li>
             <li>
               <h3>Place the parts</h3>
-              <p>Search the <strong>Components</strong> list (press <kbd>/</kbd>), click a part, then click the board where it goes. A resistor or LED takes two clicks: one hole for each lead.</p>
+              <p>Choose <strong>Part</strong> or press <kbd>A</kbd> to search, click a part, then click the board where it goes. A resistor or LED takes two clicks: one hole for each lead.</p>
             </li>
             <li>
               <h3>Wire it up</h3>
@@ -194,12 +194,12 @@
           <p>The editor has four areas:</p>
           <ul>
             <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download), the <strong>View</strong> menu (fullscreen, the 3D board and the full-window 3D viewer, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D view</strong> buttons.</li>
-            <li><strong>Left sidebar:</strong> <strong>Tools</strong> (Select, Eraser, Note, and Cut on a stripboard), <strong>Board</strong> type and size, the <strong>Wire</strong> and <strong>Solder Path</strong> tools with the wire colors and thicknesses, and the <strong>Components</strong> library.</li>
-            <li><strong>Board:</strong> the hole grid you design on. The toolbar above it starts with a badge that tells you what the next click will do; while you are placing a part it also has a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, the views (<strong>Layout</strong>, the normal view you design in, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>3D</strong>: one at a time, so <strong>Layout</strong> always takes you back), <strong>Labels</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
+            <li>The <strong>tool rail</strong> on the left has Select, Erase, Note, Wire, Solder and, on stripboard, Cut. Choose <strong>Part</strong> or press <kbd>A</kbd> to add a part. <strong>Setup</strong> opens the wire and board settings. To keep the panel open, choose <strong>View → Pin Tools Sidebar</strong>.</li>
+            <li><strong>Board:</strong> the hole grid you design on. The toolbar shows icons alone when space is tight. Hover over one for its name. While placing a part, the toolbar shows a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, the views (<strong>Layout</strong>, the normal view you design in, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>3D</strong>: one at a time, so <strong>Layout</strong> always takes you back), <strong>Labels</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
             <li><strong>Right sidebar:</strong> the live <strong>Nets</strong> panel and the list of keyboard shortcuts.</li>
           </ul>
           <div class="tip">
-            <p><strong>Tip:</strong> the badge above the board always says what the current tool expects, such as "Click start pad" or "Click end pad". If you're unsure what a click will do, read it, and press <kbd>Esc</kbd> to back out.</p>
+            <p><strong>Tip:</strong> the badge above the board shows what the current tool expects, such as "Click start pad" or "Click end pad". If you're unsure what a click will do, read it, and press <kbd>Esc</kbd> to back out.</p>
           </div>
         </section>
 
@@ -209,7 +209,7 @@
             A <strong>perfboard</strong> has a separate copper pad around every hole, so nothing is
             connected until you wire it. A <strong>stripboard</strong> (often sold as Veroboard) has
             copper strips running along every row or column, so every hole on a strip is already
-            connected. Pick the type in the <strong>Board</strong> panel; you can switch at any time
+            connected. Choose <strong>Setup → Board</strong> to pick the type. You can switch at any time
             and your parts and wires stay where they are.
           </p>
           <h3>Board size</h3>
@@ -306,9 +306,10 @@
             <figcaption>Search the parts list, pick a part, and click where its leads go.</figcaption>
           </figure>
           <p>
-            Press <kbd>/</kbd> to jump to the search box and type a name, a value or a part number,
-            such as "555", "header" or "electrolytic". Parts you've placed recently are listed under
-            <strong>Recently used…</strong> at the top, so you can grab them again quickly.
+            Choose <strong>Part</strong> or press <kbd>A</kbd> or <kbd>/</kbd> to search by name, value or part number,
+            such as "555", "header" or "electrolytic". In the popup, narrow the list by category,
+            choose <strong>Recent</strong> to reuse a part or star a part to keep it in <strong>Favourites</strong>.
+            Use the arrow keys and <kbd>Enter</kbd> to pick a result. The pinned sidebar lists recently used parts above the categories.
           </p>
           <p>Click a part to pick it up. How you put it on the board depends on the part:</p>
           <div class="place-grid">
@@ -527,7 +528,7 @@
             hold <kbd>Shift</kbd> there's no ring: a click bends the wire.
           </p>
           <ul>
-            <li>Pick a <strong>color</strong> before you draw (red for power and black for ground keeps a board readable), or add your own with the <strong>+</strong> button. Every color a wire on the board already has shows up there too, so it's easy to match.</li>
+            <li>Open <strong>Setup → Wire</strong> and pick a <strong>color</strong> before you draw (red for power and black for ground keeps a board readable), or add your own with the <strong>+</strong> button. Every color a wire on the board already has shows up there too, so it's easy to match.</li>
             <li>Choose <strong>Thin</strong>, <strong>Normal</strong> or <strong>Thick</strong> wire.</li>
             <li>Start or end a wire at another wire's free end (a hole with nothing else in it), in the same color and thickness, and it carries that wire on: the two become one wire, bending where they met.</li>
             <li>End a wire on another wire and the two are joined: the wire running past is split at that hole, and a solder dot marks the joint. A wire only joins at its own ends, though: drawn over another wire's end, or across another wire, it passes over and they stay apart.</li>
@@ -658,7 +659,7 @@
           <h2>Zoom and pan</h2>
           <ul>
             <li>Scroll the mouse wheel over the board to zoom in and out around the pointer, or use the <strong>+</strong> and <strong>−</strong> buttons.</li>
-            <li>Click <strong>Fit</strong> to fit the whole board on screen; it then reads <strong>100%</strong>, which takes you back to full size. Zoom in or out yourself and it reads <strong>Fit</strong> again.</li>
+            <li>Click <strong>Fit</strong> to show the whole board. Click it again to return to 100%.</li>
             <li>Drag from between the holes, or from around the board, to pan (a drag from a hole draws a wire). Hold <kbd>Space</kbd> and drag, or drag with the middle mouse button, to pan with any tool and from anywhere.</li>
             <li><strong>Focus</strong> (or <kbd>F</kbd>) gives the board the whole screen, and the View menu hides either sidebar.</li>
           </ul>
@@ -913,7 +914,7 @@
             breadboard or the board, where a part you pick on one is picked on the other too.</p>
           <h3 id="schematic-start">Start one</h3>
           <ul>
-            <li><strong>Start drawing</strong>: pick a part in the parts list on the left and click to
+            <li><strong>Start drawing</strong>: press <kbd>A</kbd> to pick a part and click to
               place it (<kbd>R</kbd> turns it, <kbd>X</kbd> mirrors it), then wire it.</li>
             <li><strong>Draw it from the board</strong>: the board's parts as symbols, connected as
               they're wired, laid out for you to tidy up.</li>
@@ -996,7 +997,7 @@
               light up its strip. Select a hole on a small board overview and choose
               <strong>Zoom</strong> to see it up close.</li>
             <li><strong>Its size</strong>: Half (400 holes), Full (830) or Mini (170, no rails), in the
-              <strong>Breadboard</strong> section on the left. What's on it keeps its hole when you
+              <strong>Breadboard</strong> section under <strong>Setup</strong>. What's on it keeps its hole when you
               change size, where it fits. The editor asks before removing anything, including rail connections. Undo restores the previous size and contents.</li>
             <li><strong>Place parts</strong> as on a board: pick one and click a hole. A chip comes in
               turned to straddle the middle channel, pin 1 at the bottom left in row e. Leads and pins
@@ -1385,7 +1386,8 @@
                 <tr><th scope="col">Keys</th><th scope="col">What it does</th></tr>
               </thead>
               <tbody>
-                <tr><td><kbd>/</kbd></td><td>Search components</td></tr>
+                <tr><td><kbd>A</kbd></td><td>Add a part to the active drawing</td></tr>
+                <tr><td><kbd>/</kbd></td><td>Search the parts catalog</td></tr>
                 <tr><td><kbd>W</kbd></td><td>Turn the wire tool on or off</td></tr>
                 <tr><td><kbd>S</kbd></td><td>Turn the solder path tool on or off</td></tr>
                 <tr><td><kbd>E</kbd></td><td>Pick the eraser tool</td></tr>

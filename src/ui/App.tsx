@@ -36,7 +36,7 @@ export function App() {
   useEffect(offerDiscordInvite, []);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
   useFocusMode(focusMode);
-  usePhoneSheets();
+  useToolSheets();
   const layout = useShownLayout();
   const focus = useEditor(() => WorkspaceState.focus);
 
@@ -80,16 +80,15 @@ function useFocusMode(on: boolean) {
   }, [on]);
 }
 
-// On a phone, picking a tool or a part closes the sheet it was picked in, so the next tap lands on
-// the board (or the schematic); so does a part armed from elsewhere (saving a new custom module arms
-// it), and switching sides. Turning the phone layout on or off closes it too. (Only a phone opens
-// sheets.)
-function usePhoneSheets() {
+// Clear temporary panels when a tool is picked, the other drawing takes focus or the
+// layout changes. The next click or tap should land on the drawing.
+function useToolSheets() {
   const phone = usePhoneLayout();
   const tool = useEditor(() => ToolState.active);
   const schematicTool = useEditor(() => SchematicState.tool.kind === "select" ? "select" : SchematicState.tool);
   const layout = useEditor(() => WorkspaceState.layout);
-  useEffect(() => setSheet(undefined), [phone, tool, schematicTool, layout]);
+  const focus = useEditor(() => WorkspaceState.focus);
+  useEffect(() => setSheet(undefined), [phone, tool, schematicTool, layout, focus]);
 }
 
 // What's shown: the schematic, the board, or both side by side, which a phone hasn't room for: it

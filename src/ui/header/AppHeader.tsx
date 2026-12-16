@@ -198,7 +198,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
       <BuildModeMenuItem/>
       <MenuDivider/>
-      <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Tools Sidebar</MenuCheckbox>
+      <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>
       <MenuCheckbox id="toggleShortcutsBtn" checked={sidebars.nets} onClick={() => toggleSidebar("nets")}>Nets &amp; Shortcuts</MenuCheckbox>
     </Menu>
   );

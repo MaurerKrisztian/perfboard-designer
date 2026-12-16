@@ -7,7 +7,7 @@ import {fitToScreen, resetZoom} from "../../features/zoom";
 
 // How the editor's page is laid out, beyond the board itself: whether the tools sidebar (left) and
 // the nets sidebar (right) show (View menu, remembered between visits), focus mode (the board
-// alone, filling the window), and on a phone which sheet is slid up over the board.
+// alone, filling the window), and which panel is open over the drawing.
 
 export type Sheet = "add" | "more" | "nets";
 export type Sidebar = "tools" | "nets";
@@ -25,7 +25,7 @@ const STORAGE_KEYS: Record<Sidebar, string> = {tools: "show_tools_sidebar", nets
 
 export const layoutStore = createStore<Layout>({
   sidebars: {
-    tools: readStored(STORAGE_KEYS.tools, true, raw => raw !== "false"),
+    tools: readStored(STORAGE_KEYS.tools, false, raw => raw !== "false"),
     nets: readStored(STORAGE_KEYS.nets, true, raw => raw !== "false"),
   },
   focusMode: false,
@@ -37,6 +37,7 @@ function refitSoon(delay: number) {
 }
 
 export function toggleSidebar(sidebar: Sidebar) {
+  if (sidebar === "tools") setSheet(undefined);
   const show = !layoutStore.get().sidebars[sidebar];
   layoutStore.set(state => ({sidebars: {...state.sidebars, [sidebar]: show}}));
   writeStored(STORAGE_KEYS[sidebar], String(show));

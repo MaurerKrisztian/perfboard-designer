@@ -1,0 +1,170 @@
+/* One compact catalog for the board popover and the schematic dialog. The search
+   and filters stay put as results change, including when there are no matches. */
+#controls.tools-popover[data-view="add"],
+.modal-card.schematic-picker.add-part-dialog {
+  width: min(27rem, 100vw - 2rem);
+}
+
+#controls.tools-popover[data-view="add"] .sheet-header,
+.add-part-dialog .modal-header {
+  padding: 0.75rem 1rem 0.55rem;
+  font-size: 1rem;
+  border-bottom: none;
+}
+
+.part-dialog-body,
+.part-browser {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.part-search {
+  position: relative;
+  margin: 0 1rem;
+}
+
+.part-search .icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--silk-dim);
+}
+
+.part-search input {
+  color-scheme: dark;
+  width: 100%;
+  padding: 0.6rem 0.75rem 0.6rem 2.25rem;
+  font-size: 0.95rem;
+}
+
+.part-filters,
+.part-browser-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.8rem;
+  color: var(--silk-dim);
+}
+
+.part-filters {
+  border-bottom: 1px solid var(--line);
+}
+
+.part-filters button,
+.part-browser-foot button {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: inherit;
+  padding: 0.38rem 0.55rem;
+}
+
+.part-filters button:hover,
+.part-browser-foot button:hover,
+.part-matches > :where(div:not(.part-empty)):hover {
+  background: var(--ink-2);
+  color: var(--silk);
+}
+
+.part-filters button[aria-pressed="true"] {
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+}
+
+.part-filters select {
+  min-width: 0;
+  max-width: 42%;
+  margin-left: auto;
+  padding: 0.32rem 0.45rem;
+  background: var(--ink-0);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  color: var(--silk);
+  font-size: inherit;
+  text-overflow: ellipsis;
+}
+
+.part-matches {
+  max-height: 21rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.35rem 0.55rem;
+  scroll-padding: 0.35rem;
+}
+
+.part-matches > div {
+  display: flex;
+  align-items: center;
+  padding-right: 0.35rem;
+  border-radius: var(--radius-m);
+}
+
+.part-matches > .is-current,
+.part-matches > .is-current:hover {
+  background: var(--copper-wash);
+  box-shadow: inset 3px 0 var(--copper);
+}
+
+.part-matches button.part-choice {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  text-align: left;
+  background: none;
+  border: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.part-choice .catalog-icon {
+  width: 2.7rem;
+  height: 1.8rem;
+  line-height: 1.8rem;
+}
+
+.part-choice small {
+  display: block;
+  color: var(--silk-dim);
+  font-size: 0.76rem;
+  font-weight: 400;
+}
+
+.part-matches .part-empty {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 7rem;
+  color: var(--silk-dim);
+}
+
+.part-browser-foot {
+  border-top: 1px solid var(--line);
+  gap: 0.75rem;
+  font-size: 0.76rem;
+}
+
+.part-browser-foot button {
+  margin-left: -0.3rem;
+  color: var(--copper-hi);
+  font-size: 0.84rem;
+}
+
+.part-keys {
+  margin-left: auto;
+}
+
+.part-keys kbd + kbd {
+  margin-left: 2px;
+}
+
+@media (max-width: 440px) {
+  .part-keys { display: none; }
+  .part-filters { flex-wrap: wrap; }
+  .part-filters select { flex: 1 1 6rem; }
+}

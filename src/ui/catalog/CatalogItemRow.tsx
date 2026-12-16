@@ -11,10 +11,6 @@ export const depthStyle = (depth: number) => ({"--depth": depth}) as CSSProperti
 // A part in the tree: its button arms it for placing (or runs the action), plus edit and delete for
 // the user's own parts. Highlighted while it's the part armed.
 export function CatalogItemRow({item, depth}: {item: CatalogItem; depth: number}) {
-  const {edit, remove} = item;
-  const confirmRemove = async () => {
-    if (await askConfirm("Delete custom part?", `"${item.name}" will be removed from your parts.`, "Delete", true)) remove?.();
-  };
   return (
     <div className="catalog-item">
       <button type="button" style={depthStyle(depth)} onClick={() => item.activate()}
@@ -22,9 +18,21 @@ export function CatalogItemRow({item, depth}: {item: CatalogItem; depth: number}
         <CatalogIcon item={item}/>
         <span className="catalog-name">{item.name}</span>
       </button>
+      <CatalogItemActions item={item}/>
+    </div>
+  );
+}
+
+export function CatalogItemActions({item}: {item: CatalogItem}) {
+  const {edit, remove} = item;
+  const confirmRemove = async () => {
+    if (await askConfirm("Delete custom part?", `"${item.name}" will be removed from your parts.`, "Delete", true)) remove?.();
+  };
+  return (
+    <>
       {!item.isAction && <FavouriteButton item={item}/>}
       {edit && <button type="button" className="catalog-edit-btn" title="Edit custom part" onClick={() => edit()}>✎</button>}
       {remove && <button type="button" className="catalog-delete-btn" title="Delete custom part" onClick={() => void confirmRemove()}>✕</button>}
-    </div>
+    </>
   );
 }

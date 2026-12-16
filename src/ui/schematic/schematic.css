@@ -176,54 +176,55 @@
     display: none;
   }
 
-  .schematic-viewport > .schematic-bar .bar-groups button.bar-btn {
-    min-width: 1.9rem;
-    padding-inline: 0.4rem;
+  /* Give the part name the space left by Turn, Mirror and Cancel. */
+  .schematic-viewport > .schematic-bar .status-lead:not(.is-quiet) {
+    flex-grow: 1;
+  }
+}
+
+@container (width < 41rem) {
+  .schematic-viewport > .schematic-bar .status-lead:not(.is-quiet) + .symbol-palette {
+    flex-grow: 0;
+  }
+
+  .schematic-viewport > .schematic-bar .status-lead {
+    flex-basis: 9rem;
+  }
+
+  .schematic-viewport > .schematic-bar .status-lead.is-quiet {
+    flex-basis: 4.5rem;
+  }
+
+  .schematic-viewport > .schematic-bar .symbol-palette {
+    padding-left: 0;
+    border-left: none;
   }
 }
 
 /* Two rows on narrow panes. Keep the menu over the drawing even at the window's right edge. */
-@container (width < 36rem) {
+@container (width < 26.5rem) {
   .schematic-viewport > .schematic-bar .status-lead {
     flex: 1 1 0;
   }
 
   .schematic-viewport > .schematic-bar .symbol-palette {
-    flex: 0 0 10rem;
-    padding-left: 0;
-    border-left: none;
+    flex: 0 0 2.85rem;
     justify-content: flex-end;
   }
 
+  .schematic-viewport > .schematic-bar .status-lead:not(.is-quiet) ~ .bar-groups {
+    width: 100%;
+  }
+}
+
+@container (width < 21.25rem) {
   .schematic-viewport > .schematic-bar .palette-compact .menu-panel {
     right: 0;
     left: auto;
   }
 
-  .schematic-bar .bar-groups {
-    justify-content: center;
-    width: 100%;
-  }
-}
-
-@container (width < 23rem) {
-  .schematic-viewport > .schematic-bar .symbol-palette {
-    flex-basis: 3rem;
-  }
-}
-
-@container (width < 16rem) {
-  .schematic-viewport > .schematic-bar .status-lead {
-    display: contents;
-  }
-
-  .schematic-viewport > .schematic-bar .status-badge {
-    flex-basis: calc(100% - 3.75rem);
-  }
-
-  .schematic-viewport > .schematic-bar .status-lead button,
   .schematic-viewport > .schematic-bar .bar-groups {
-    order: 1;
+    width: 100%;
   }
 }
 

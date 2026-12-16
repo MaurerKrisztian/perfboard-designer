@@ -38,8 +38,7 @@ export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
   const startFromScratch = () => {
     reportUsage({name: "empty_board_choice", start_choice: "scratch"});
     dismiss();
-    if (phone) setSheet("add");
-    else document.getElementById("catalogSearch")?.focus();
+    setSheet("add");
   };
   const placeParts = () => {
     reportUsage({name: "empty_board_choice", start_choice: "place"});
@@ -81,7 +80,7 @@ export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
               <strong>Add your first part</strong>
               <span>{phone
                 ? "Pick a part, then tap a hole to place it."
-                : "Pick a part on the left and click a hole to place it. Drag between holes to add a jumper."}</span>
+                : "Pick a part and click a hole to place it. Drag between holes to add a jumper."}</span>
             </span>
           </button>
           {!hasSchematic && (
