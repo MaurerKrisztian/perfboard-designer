@@ -1,6 +1,7 @@
+import {boardMountings, topPinAccess} from "./mounting";
 import {GridPos} from "./grid";
 import {holeName, NamedBoard} from "./hole-names";
-import {ProjectFile, SavedBuildItem, SavedBuildPlan, SavedBuildStep, SavedWire} from "./project-file";
+import {Mounting, ProjectFile, SavedBuildItem, SavedBuildPlan, SavedBuildStep, SavedWire} from "./project-file";
 import {partPins, PartPins, PlacedPin} from "./pin-positions";
 import {boardPins, computeNets, Netlist, NetPin, pinName} from "./nets";
 import {supplyRails} from "./rails";
@@ -31,10 +32,10 @@ import {pluggedParts} from "./plugged-parts";
 // board to the next as long as it's the same thing: a part's identity, a wire's ends.
 export type BuildItem =
   // A placed part put in: for a chip, its socket.
-  | {kind: "part"; key: string; ref: string; id: string; stage: BuildStage}
+  | {kind: "part"; key: string; ref: string; id: string; stage: BuildStage; mounting?: Mounting}
   // A part plugged in: a chip into its socket, or (`into`) a part into the female headers it stands
   // on, which are soldered in instead of it.
-  | {kind: "chip"; key: string; ref: string; id: string; stage: "finish"; into?: string[]}
+  | {kind: "chip"; key: string; ref: string; id: string; stage: "finish"; into?: string[]; removable?: boolean}
   // A wire or solder path, by its index in the project's wires. `with`: a link on the component side
   // that goes in with this part, as it shares a hole with one of its pins, or, `under`, as the part
   // sits over it, so it goes in just before the part.
@@ -117,6 +118,7 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
   const items: BuildItem[] = [];
   const offBoard = offBoardRefs(project);
   const plugged = pluggedParts(project);
+  const mounts = boardMountings(project, plugged);
 
   if (project.board.type === "stripboard") {
     for (const at of [...project.board.cuts].sort(byPosition)) items.push({kind: "cut", key: `cut:${holeKey(at)}`, at, stage: "cuts"});
@@ -138,15 +140,19 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
     if (into) chips.push({kind: "chip", key: `chip:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "finish", into});
     return !!into;
   };
+  const mounted = (entry: PartEntry) => {
+    const mounting = mounts.get(entry.ref);
+    if (!mounting) return false;
+    const socket = mounting === "socket" || mounting === "removable";
+    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), mounting,
+      stage: socket ? "sockets" : mounting === "direct" ? "chips" : "modules"});
+    if (socket) chips.push({kind: "chip", key: `chip:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "finish",
+      ...(mounting === "removable" ? {removable: true} : {})});
+    return true;
+  };
   for (const entry of project.placedIcs) {
-    if (plugsIn(entry)) continue;
-    if (offBoard.has(entry.ref)) {
-      items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "offboard"});
-      continue;
-    }
-    const module = isModuleRow(rows.get(entry.ref));
-    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: module ? "modules" : "sockets"});
-    if (!module) chips.push({kind: "chip", key: `chip:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "finish"});
+    if (plugsIn(entry) || mounted(entry)) continue;
+    items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: offBoard.has(entry.ref) ? "offboard" : "modules"});
   }
   const partStage = (ref: string, def: Parameters<typeof buildStageFor>[0] | undefined): BuildStage =>
     offBoard.has(ref) ? "offboard" : def ? buildStageFor(def) : "tall";
@@ -155,7 +161,7 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
     items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: partStage(entry.ref, getComponentDefinition(entry.definitionId))});
   }
   for (const entry of project.placedAdvancedComponents) {
-    if (plugsIn(entry)) continue;
+    if (plugsIn(entry) || mounted(entry)) continue;
     items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), stage: partStage(entry.ref, advancedDefinitionFor(entry))});
   }
   // The test comes before the chips go in, once there's anything on the board to test.
@@ -322,17 +328,18 @@ function sortItems(items: BuildItem[], project: ProjectFile, rows: Map<string, P
 // What a step's note says for the last stage, which depends on what there is to plug in: chips into
 // their sockets, parts into their female headers.
 function stageNote(stage: BuildStage, items: BuildItem[]): string {
-  const chips = stage === "finish" && items.some(item => item.kind === "chip" && !item.into);
-  const headers = stage === "finish" && items.some(item => item.kind === "chip" && !!item.into);
+  const chips = stage === "finish" && items.some(item => item.kind === "chip" && !item.into && !item.removable);
+  const headers = stage === "finish" && items.some(item => item.kind === "chip" && (item.into || item.removable));
   if (chips && headers) {
-    return "Look over every joint and test the board with the chips out and nothing in its female headers. Then switch off and plug each chip in, its notch to the socket's, and each part into its headers, pin 1 where it's marked.";
+    return "Look over every joint and test the board with the socketed chips out and nothing in its female headers. Then switch off and plug each chip in, its notch to the socket's, and each part into its headers, pin 1 where it's marked.";
   }
   if (headers) {
     return "Look over every joint and test the board with nothing in its female headers. Then switch off and plug each part into its headers, pin 1 where it's marked.";
   }
   if (chips) {
-    return "Look over every joint and test the board with the chips out. Then switch off and plug each chip in, its notch to the socket's.";
+    return "Look over every joint and test the board with the socketed chips out. Then switch off and plug each chip in, its notch to the socket's.";
   }
+  if (stage === "finish") return "Look over every joint and check the wiring before testing the board.";
   return buildStageInfo(stage).note;
 }
 
@@ -346,7 +353,8 @@ function stepOf(items: BuildItem[], project: ProjectFile, own: {title?: string; 
   const main = [...counts.entries()].sort((a, b) => b[1] - a[1] || buildStageRank(a[0]) - buildStageRank(b[0]))[0]?.[0];
   const note = own.note ?? (stage ? stageNote(stage, items) : undefined);
   return {
-    title: own.title ?? (main ? buildStageInfo(main).title : "New step"),
+    title: own.title ?? (stage === "finish" && !items.some(item => item.kind === "chip") ? "Test the board"
+      : main ? buildStageInfo(main).title : "New step"),
     ...(note ? {note} : {}),
     ...(own.title ? {ownTitle: own.title} : {}),
     ...(own.note ? {ownNote: own.note} : {}),
@@ -554,9 +562,9 @@ export function buildStepView(project: ProjectFile, steps: BuildStep[], index: n
     else if (item.kind === "wire") todo.push({kind: "wire", index: newIndex.get(item.index) as number});
     else if (item.kind === "cut") todo.push({kind: "hole", at: item.at});
   }
-  // A chip goes into its socket at its own step; till then its socket stands empty.
-  const sockets = project.placedIcs.filter(ic => partRefs.has(ic.ref) && !plugged.has(ic.ref)
-    && steps.some(step => step.items.some(item => item.kind === "chip" && item.ref === ic.ref))).map(ic => ic.ref);
+  // Show the empty sockets or headers until the chip or module goes in.
+  const sockets = steps.flatMap(step => step.items.flatMap(item =>
+    item.kind === "chip" && !item.into && partRefs.has(item.ref) && !plugged.has(item.ref) ? [item.ref] : []));
   return {project: built, todo, sockets};
 }
 
@@ -598,12 +606,14 @@ function orientation(
 
 // What the board is tested without: the chips, which go into their sockets after the test, and the
 // parts plugged into female headers, which go into those.
-function testedWithout(project: ProjectFile, rows: Map<string, PartListRow>): string {
+function testedWithout(project: ProjectFile): string {
   const plugged = pluggedParts(project);
-  const offBoard = offBoardRefs(project);
-  const chips = project.placedIcs.some(ic => !plugged.has(ic.ref) && !offBoard.has(ic.ref) && !isModuleRow(rows.get(ic.ref)));
-  if (plugged.size && chips) return "with the chips out and nothing in its female headers";
-  return plugged.size ? "with nothing in its female headers" : "with the chips out";
+  const mounts = [...boardMountings(project, plugged).values()];
+  const chips = mounts.includes("socket");
+  const headers = plugged.size > 0 || mounts.includes("removable");
+  if (headers && chips) return " with socketed chips out and nothing in the female headers";
+  if (headers) return " with nothing in the female headers";
+  return chips ? " with socketed chips out" : "";
 }
 
 // An item in words, for the step lists of the editor, the view page and the PDF. `netlist` names the
@@ -613,7 +623,7 @@ export function describeBuildItem(
   item: BuildItem, project: ProjectFile, rows: Map<string, PartListRow>, netlist?: Netlist, plugged: Set<string> = new Set(),
 ): BuildItemText {
   if (item.kind === "test") {
-    return {name: "Test the board", what: `Look over every joint, then power it up for the first time ${testedWithout(project, rows)}`};
+    return {name: "Test the board", what: `Look over every joint, then power it up for the first time${testedWithout(project)}`};
   }
   if (item.kind === "cut") return {name: `Cut at ${holeName(project.board, item.at)}`, what: "Strip cut"};
   if (item.kind === "wire") {
@@ -656,10 +666,17 @@ export function describeBuildItem(
     const where = orientation(project.board, row, pins, definitionId);
     return {name: item.ref, what: `${what}, into ${andList(item.into)}`, ...(where ? {where} : {})};
   }
+  if (item.kind === "chip" && item.removable) {
+    return {name: item.ref, what: `Plug ${what} into its female headers`, where: orientation(project.board, row, pins, definitionId)};
+  }
   if (item.kind === "chip") return {name: item.ref, what: `${row?.part ?? "Chip"}, into its socket`, where: "its notch to the socket's notch"};
-  const socket = item.stage === "sockets" && row?.kind === "ic";
   const where = orientation(project.board, row, pins, definitionId, item.stage === "offboard");
-  return {name: item.ref, what: socket ? `Socket for ${row?.part ?? "the chip"} (${pins.length} pins)` : what, ...(where ? {where} : {})};
+  const description = item.mounting === "removable" ? `Female headers for ${what}. Fit male pins to the module`
+    : item.mounting === "socket" ? `Socket for ${what} (${pins.length} pins)`
+    : item.mounting === "direct" ? `${what}, solder directly`
+    : item.mounting === "wire-legs" ? `${what}, on wire legs`
+    : item.mounting === "headers" ? `${what}, on male headers` : what;
+  return {name: item.ref, what: description, ...(where ? {where} : {})};
 }
 
 // Every item's words at once, keyed by item key, with a tip on each wire that goes in with a part.
@@ -695,6 +712,7 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
   // surface-mount part's pad is soldered onto the joint, whatever went through the hole first.
   const plugged = pluggedRefs(steps.flatMap(step => step.items));
   const parts = partPins(project);
+  const access = topPinAccess(project, parts);
   const onCopper = new Set(parts.flatMap(part => part.side === "bottom" ? [part.ref] : []));
   const pinAt = new Map<string, NetPin>(boardPins(project).filter(pin => !plugged.has(pin.ref) && !onCopper.has(pin.ref)).map(pin => [holeKey(pin.at), pin]));
   const tips = new Map<string, string[]>();
@@ -725,7 +743,13 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
           if (there > here) add(item.key, `solder it after ${pin.ref} (step ${there + 1}): ${pinName(pin)} goes in ${hole}`);
           continue;
         }
-        if (there === here) add(item.key, `fit its end through ${hole} with ${pinName(pin)}, then solder them as one joint`);
+        if (!access.get(holeKey(at))?.thin) {
+          const fix = project.board.type === "stripboard" ? "use a free hole on the same uncut strip"
+            : "bridge from a free adjacent hole or run the jumper underneath";
+          add(item.key, `${pinName(pin)} blocks ${hole}. Before building, ${fix}`);
+          continue;
+        }
+        if (there === here) add(item.key, `check that its end fits through ${hole} with ${pinName(pin)} before soldering them together`);
         else if (there > here) {
           add(item.key, `leave its end in ${hole} unsoldered: ${pinName(pin)} goes in beside it in step ${there + 1}`);
           const part = steps[there].items.find(other => other.kind === "part" && other.ref === pin.ref);

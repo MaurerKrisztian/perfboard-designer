@@ -333,6 +333,14 @@
             automatically: R1, R2 for resistors, C1 for capacitors, D1 for diodes and LEDs, U1 for
             chips, J1 for connectors, and so on.
           </p>
+          <h3 id="mounting">Mounting ICs and modules</h3>
+          <p>
+            Select a chip or module on the board and choose <strong>Mounting</strong>. ICs start in a
+            socket and modules on male headers. You can solder an IC directly, fit a removable module
+            with female headers on the board, or give a module short wire legs. The 3D view, component
+            list and build guide follow your choice. If you already placed female headers under the
+            part, the editor uses those and counts them only once.
+          </p>
           <h3 id="smd">SMD parts on the solder side</h3>
           <p>
             Surface-mount parts sit flat on the copper side, soldered across the pads of two
@@ -551,6 +559,12 @@
             <figcaption>To solder side moves the selected wire under the board; the solder side view shows it in full.</figcaption>
           </figure>
           <h3>How wires connect</h3>
+          <p>
+            Give a top jumper its own hole next to a header or socket, then bridge the two pads with
+            solder underneath. You can also run the jumper on the solder side and solder it directly
+            to the pin. The board checks flag top wires ending in occupied holes. A thin exposed lead
+            may fit alongside a wire, depending on the drill size and the wire you use.
+          </p>
           <p>
             Wires are insulated jumpers, like the ones you solder on the back of a board.
             <strong>A wire only connects the holes at its ends.</strong> Where it runs across another
@@ -839,14 +853,14 @@
           </ol>
           <p>
             The order is worked out from the parts: strip cuts, then the parts, lowest first: resistors
-            and diodes, sockets and headers, small capacitors and transistors, then LEDs, electrolytics
+            and diodes, sockets and headers, directly soldered ICs, small capacitors and transistors, then LEDs, electrolytics
             and regulators, connectors, switches and tall parts, and modules. Parts with the same value
             come together, so you work from one bag at a time. The wires come once every part is in: the
             wire links, then from the copper side the <a href="#smd">SMD parts</a>, then its solder bridges
             and wiring, soldered onto the parts' joints,
-            and last, a test with the chips out before they go into their sockets, and the parts on
+            and last, a test with the socketed chips out before they go into their sockets, and the parts on
             female headers into theirs. A link goes in earlier
-            only when it has to, and its line says so: one that shares a hole with a part's pin goes in
+            only when it has to, and its line says so: one that fits beside a thin exposed lead goes in
             with that part, as the two go through the hole together and are soldered as one joint (a hole
             already full of solder takes no second lead), and one that a part sits over, under a chip say,
             is laid just before that part. Each
@@ -1099,6 +1113,11 @@
               all, colours by net or the Wire section's colour, and a quick or a thorough search. Wires are
               as wide as the Wire section says. <strong>Save and route again</strong> takes back what it
               just added and tries the new settings, so you can compare.</li>
+            <li><strong>Use separate holes for jumpers</strong> is on by default. Even in
+              <strong>Jumpers</strong> mode the router can bridge neighboring pads at a pin. On
+              stripboard it uses the strip. Turn the setting off to allow sharing with thin, exposed
+              leads. Headers and sockets still get separate holes. Enable <strong>Jumpers on the
+              solder side</strong> to allow a direct connection underneath.</li>
             <li>It works in the background, so the editor stays usable; <strong>Stop</strong> ends it
               without adding anything. If you change the board meanwhile, it adds nothing and offers
               to try again.</li>

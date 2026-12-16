@@ -1,6 +1,6 @@
 import {IDot} from "../../interfaces/dot.interface";
 import {PlacedPart} from "../../interfaces/placed-part.interface";
-import {SavedAdvancedComponent} from "../../project-file/project-file";
+import {Mounting, SavedAdvancedComponent} from "../../project-file/project-file";
 import {toGridPos} from "../../project-file/grid";
 import {GridConfig} from "../../state/GridConfig";
 import {Point} from "../../interfaces/point.interface";
@@ -11,6 +11,7 @@ import {PinNames, transposedPinNames} from "../../parts/pin-names";
 
 export class PlacedAdvancedComponent implements PlacedPart {
   public ref = "";
+  public mounting?: Mounting;
   public instanceId: string = crypto.randomUUID();
   public value?: string;
   public rotationAngle: 0 | 90 | 180 | 270 = 0;
@@ -100,6 +101,7 @@ export class PlacedAdvancedComponent implements PlacedPart {
     return {
       ref: this.ref,
       instanceId: this.instanceId,
+      ...(this.mounting ? {mounting: this.mounting} : {}),
       definitionId: this.definitionId,
       at: toGridPos(this.anchorDot),
       rotation: this.rotationAngle,

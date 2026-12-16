@@ -1,3 +1,4 @@
+import {boardMountings} from "../project-file/mounting";
 import {Box3, Group, Material, Mesh, Object3D, Vector3} from "three";
 import type {BoardPart} from "../board-render";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
@@ -194,11 +195,16 @@ export class BoardModel {
   }
 
   private updateParts(project: ProjectFile): boolean {
-    const wanted = boardParts(project).map(part => ({part, ...partLook(part), identity: identityOf(part)}));
     const offBoard = offBoardRefs(project);
     const pins = partPins(project);
     this.sockets = headerSockets(project, pins);
     const plugged = pluggedParts(project, pins);
+    const mounts = boardMountings(project, plugged);
+    const wanted = boardParts(project).map(part => {
+      // Include the effective mounting in the cache key when a part moves onto or off headers.
+      if (part.kind !== "standard-component") part.entry = {...part.entry, mounting: mounts.get(part.entry.ref)};
+      return {part, ...partLook(part), identity: identityOf(part)};
+    });
     const unused = new Set(this.parts);
     const placed = new Map<(typeof wanted)[number], PlacedPartModel>();
     // The same part as before, then any part that looks the same (undo puts back a copy).
@@ -292,7 +298,7 @@ export class BoardModel {
       const build: (() => Object3D) | undefined = solder ? () => buildSolderPath(this.kit, solder) : jumper ? () => buildWire(this.kit, jumper) : undefined;
       if (!build) return;
       const key = solder ? `solder:${JSON.stringify(solder.points)}`
-        : `jumper:${jumper?.color}:${jumper?.radius}:${jumper?.joined.from}:${jumper?.joined.to}:${JSON.stringify(jumper?.fitted ?? {})}:`
+        : `jumper:${jumper?.color}:${jumper?.radius}:${jumper?.joined.from}:${jumper?.joined.to}:${JSON.stringify(jumper?.onPin)}:${JSON.stringify(jumper?.fitted ?? {})}:`
           + (jumper?.line.map(p => `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)}`).join(" ") ?? "");
       let model = pool.get(key)?.shift();
       if (!model) {

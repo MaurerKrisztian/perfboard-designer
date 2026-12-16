@@ -4,7 +4,7 @@ import {descriptionHtml} from "../../project-file/description";
 import {breadboardShape} from "../../project-file/breadboard";
 import {breadboardProject, hasLayoutItems, initialLayout, LayoutKind, layoutProject} from "../../project-file/layouts";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
-import {groupPartList, partList} from "../../project-file/part-list";
+import {groupPartList, billOfMaterials} from "../../project-file/part-list";
 import {BoardProblem, checkBoard} from "../../project-file/board-checks";
 import {problemText} from "../../project-file/problem-text";
 import type {ProjectFile} from "../../project-file/project-file";
@@ -75,14 +75,17 @@ const CIRCUIT_SECTION_EXTRAS = 60;
 // and wires connected to nothing are listed from the nets, as the Nets panel lists them.
 interface Checks {
   problems: BoardProblem[];
+  sharedLeads: BoardProblem[];
   required: ReturnType<typeof requiredNetReports>;
   unconnected: Net[];
   stray: Net[];
 }
 
 function runChecks(project: ProjectFile, netlist: Netlist): Checks {
+  const checks = checkBoard(project, netlist);
   return {
-    problems: checkBoard(project, netlist).filter(problem => problem.level !== "note" && problem.kind !== "loose-pins" && problem.kind !== "stray-wires")
+    sharedLeads: checks.filter(problem => problem.level === "note" && problem.kind === "wire-end-on-pin"),
+    problems: checks.filter(problem => problem.level !== "note" && problem.kind !== "loose-pins" && problem.kind !== "stray-wires")
       .sort((a, b) => Number(b.level === "error") - Number(a.level === "error")),
     required: requiredNetReports(project, netlist.nets),
     unconnected: netlist.nets.filter(net => net.pins.length === 1),
@@ -92,7 +95,7 @@ function runChecks(project: ProjectFile, netlist: Netlist): Checks {
 
 const problemCount = (checks: Checks) =>
   checks.problems.length + checks.required.filter(report => !report.wired).length;
-const noteCount = (checks: Checks) => (checks.unconnected.length ? 1 : 0) + (checks.stray.length ? 1 : 0);
+const noteCount = (checks: Checks) => checks.sharedLeads.length + (checks.unconnected.length ? 1 : 0) + (checks.stray.length ? 1 : 0);
 
 function verdict(checks: Checks, linked: boolean): string {
   const see = linked ? ": see Checks" : "";
@@ -173,6 +176,10 @@ function checksSection(checks: Checks, project: ProjectFile, iconFor: IconFor): 
       ? `<div class="chips">${problem.pins.map(pin => pinChip(pin, iconFor)).join("")}</div>` : "";
     cards.push(checkCard("bad", escapeHtml(text.title), `<p>${icon}${escapeHtml(text.detail)}</p>${pins}`));
   }
+  for (const problem of checks.sharedLeads) {
+    const text = problemText(problem, project);
+    cards.push(checkCard("note", escapeHtml(text.title), `<p>${escapeHtml(text.detail)}</p>`));
+  }
   const required = checks.required;
   if (required.length) {
     const missing = required.filter(report => !report.wired);
@@ -230,7 +237,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   const wanted = new Set(pdfSections(file, layout).map(section => section.id).filter(id => sections.includes(id)));
   const netlist = computeNets(project);
   const checks = runChecks(project, netlist);
-  const rows = partList(project);
+  const rows = billOfMaterials(project);
   const groups = groupPartList(rows);
   const nets = netlist.nets.filter(net => net.pins.length > 1);
   // The circuit view's colours, for its picture's nets to be found in the nets table.

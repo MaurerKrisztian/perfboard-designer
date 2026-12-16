@@ -1,3 +1,4 @@
+import {topPinAccess} from "../mounting";
 import {GRID_PITCH_PX, GridPos} from "../grid";
 import {ProjectFile} from "../project-file";
 import {boardPins, computeNets, Net, NetPin, netName} from "../nets";
@@ -91,6 +92,10 @@ export interface RouteModel {
   // All electrical pins, including SMD pads, and the subset protruding through the top face.
   pin: Uint8Array;
   throughPin: Uint8Array;
+  // Holes unavailable to a new top jumper (pin access or an existing top wire end).
+  topBlocked: Uint8Array;
+  // In Jumpers mode only short bridges to occupied pins are allowed.
+  bridgesOnly: boolean;
   // Who the hole is joined to already: a routed net (0…), another owner, or -1 for nobody.
   owner: Int32Array;
   // Jumper ends in the hole.
@@ -380,6 +385,12 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     }
   }
 
+  const plugged = pluggedParts(project, parts);
+  const topBlocked = new Uint8Array(n);
+  for (const {at, thin} of topPinAccess(project, parts, plugged).values()) {
+    if (options.separateHoles || !thin) topBlocked[holeAt(at)] = 1;
+  }
+
   // The nets to route, each as its islands.
   const pinsOfRoot = new Map<number, NetPin[]>();
   netlist.nets.forEach((net, g) => {
@@ -463,7 +474,12 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
       for (const leg of wireLegs(wire)) markLeg(leg, SOLDER, wireOwner);
       return;
     }
-    for (const at of [wire.from, wire.to]) if (holeAt(at) >= 0) ends[holeAt(at)] = Math.min(255, ends[holeAt(at)] + 1);
+    for (const at of [wire.from, wire.to]) {
+      const h = holeAt(at);
+      if (h < 0) continue;
+      ends[h] = Math.min(255, ends[h] + 1);
+      if (!isBottomWire(wire)) topBlocked[h] = 1;
+    }
     // A lead hangs in the air: only its ends count.
     if (isLead(wire, board)) return;
     const face = isBottomWire(wire) ? BOTTOM : TOP;
@@ -536,7 +552,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   const plugRoom = new Map<string, number>();
   const placeKey = ([c, r]: GridPos) => `${c},${r}`;
   const socketsTaken = new Set<string>();
-  for (const ref of pluggedParts(project, parts).keys()) {
+  for (const ref of plugged.keys()) {
     for (const pin of parts.find(part => part.ref === ref)?.pins ?? []) socketsTaken.add(placeKey(pin.at));
   }
   const connector = new Uint8Array(n);
@@ -585,12 +601,13 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     ? [COPPER, TOP]
     : [
       ...(options.wires !== "solder" ? [TOP] : []),
-      ...(options.wires !== "jumpers" ? [SOLDER] : []),
+      SOLDER,
       ...(options.bottomJumpers ? [BOTTOM] : []),
     ] as Layer[];
 
   return {
     cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : breadboard ? {strips: "vertical" as const, fixedStrips: true, oneEach: true} : {}),
+    topBlocked, bridgesOnly: options.wires === "jumpers" && !stripboard && !breadboard,
     copper, layers, nbr, stripNbr, cut, pin, throughPin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
   };
 }

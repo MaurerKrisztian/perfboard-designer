@@ -1,3 +1,4 @@
+import {mountingChoices} from "../../project-file/mounting";
 import {ViewState} from "../../state/ViewState";
 import {zoomToHole} from "../../features/zoom";
 import {BoardState} from "../../state/BoardState";
@@ -31,7 +32,7 @@ import {addBoardPartToSchematic, showPartsInSchematic} from "../../features/sche
 // What can be done to the selected part, wire or pad, or to several parts and wires. The selection
 // bar over the board and the context menu offer the same actions, each only where it applies.
 
-export type SelectionAction = "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "note"
+export type SelectionAction = "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "mounting" | "note"
   | "in-schematic" | "to-schematic" | "duplicate" | "select-more" | "delete";
 
 // How each action shows: its icon, and its labels in the selection bar and the context menu.
@@ -48,6 +49,7 @@ export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; ti
   "to-bottom": {icon: "to-bottom", label: "To solder side", title: "Move this wire to the solder side", menuLabel: "Move to Solder Side"},
   "to-top": {icon: "to-top", label: "To top", title: "Move this wire to the top", menuLabel: "Move to Top"},
   value: {icon: "value", label: "Value", title: "Set value", menuLabel: "Set Value"},
+  mounting: {icon: "chip", label: "Mounting", title: "Choose how this part is mounted", menuLabel: "Mounting…"},
   "pin-names": {icon: "tag", label: "Pin names", title: "Name this part's pins", menuLabel: "Pin Names…"},
   note: {icon: "note", label: "Note", title: "Add or edit a note", menuLabel: "Add/Edit Note"},
   "in-schematic": {icon: "schematic", label: "In schematic", title: "Show it in the schematic", menuLabel: "Show in Schematic"},
@@ -93,6 +95,8 @@ export function availableActions(): SelectionAction[] {
   if (part.kind === "standard-component" && isLed(part.definitionId)) actions.push("color");
   if (part.kind !== "ic") actions.push("value");
   if (canRenamePins(part)) actions.push("pin-names");
+  if (!BoardState.isBreadboard && part.kind !== "standard-component" && mountingChoices(part).length
+      && !part.getAnchorDots().some(dot => dot.offBoard)) actions.push("mounting");
   const schematic = SchematicState.current;
   if (schematic && WorkspaceState.layout !== "split") {
     actions.push(schematic.symbols.some(symbol => symbol.id === part.instanceId) ? "in-schematic" : "to-schematic");
@@ -177,6 +181,9 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
       return;
     case "value":
       return void setSelectedComponentValue();
+    case "mounting":
+      if (part && part.kind !== "standard-component") openDialog({kind: "mounting", part});
+      return;
     case "pin-names":
       if (part && canRenamePins(part)) openDialog({kind: "pin-names", part});
       return;

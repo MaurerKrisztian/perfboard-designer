@@ -1,5 +1,6 @@
+import {buildFemaleHeader} from "./parts/female-header";
 import {Group, Object3D} from "three";
-import {SceneKit} from "./scene-kit";
+import {FEMALE_HEADER_HEIGHT, SceneKit} from "./scene-kit";
 import {ViewerAdvancedPart} from "./project-data";
 import {advancedDefinitionFor, CUSTOM_PART_ID, modelIdFor} from "../parts/custom-parts";
 import {advancedPartShape, advancedPinOffsets} from "../parts/part-geometry";
@@ -52,8 +53,14 @@ export function buildAdvancedPart(kit: SceneKit, part: ViewerAdvancedPart): Obje
     case "potentiometer": group = buildPotentiometer(kit, part.value); break;
     case "header-pins": group = buildHeaderPins(kit, part.rows, part.cols); break;
     default: group = modelId === CUSTOM_PART_ID && def
-      ? buildCustomModule(kit, def)
+      ? buildCustomModule(kit, def, def.name, part.mounting === "wire-legs")
       : buildCatalogPart(kit, {...part, definitionId: modelId}, def, offsets) ?? buildUnknown(kit, offsets);
+  }
+  if (part.mounting === "removable") {
+    const headers = buildFemaleHeader(kit, offsets);
+    group.position.y = FEMALE_HEADER_HEIGHT;
+    headers.add(group);
+    group = headers;
   }
   group.position.copy(kit.frame.point(part.anchorX, part.anchorY));
   // A rotation turns (1, 0) into (0, 1) at 90° (see rotateOffset) - clockwise on the y-down

@@ -1,3 +1,4 @@
+import {boardMountings} from "./mounting";
 import {GridPos} from "./grid";
 import {holeName} from "./hole-names";
 import {offBoardRefs} from "./off-board";
@@ -5,7 +6,7 @@ import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
 import {PartKind} from "./part-refs";
 import type {RequiredPart} from "./requirements";
-import {ComponentDefinition, ComponentUnit, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
+import {COMPONENT_ICON_DIR, ComponentDefinition, ComponentUnit, getIconFile, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
 import {advancedDefinitionFor} from "../parts/custom-parts";
 import {IC_DEFINITIONS} from "../parts/ic-definitions";
 import {CATALOG_CATEGORIES, CategoryId, getCategoryPath, isCategoryId} from "../parts/catalog-categories";
@@ -17,6 +18,8 @@ import {formatComponentValue, parseComponentValue} from "../parts/component-valu
 // file alone, like the nets, so the editor's Component List and any program reading the file agree.
 
 export interface PartListRow {
+  // A socket or header shares its parent's ref but has its own icon.
+  hardwareIcon?: string;
   ref: string;
   kind: PartKind;
   // What it is, as the catalog names it: "Resistor", "NE555 Timer", "Header Pins (2 × 8)". A part
@@ -42,6 +45,7 @@ export interface PartListRow {
 
 // Parts that are the same thing with the same value, for buying them.
 export interface PartListGroup {
+  hardwareIcon?: string;
   part: string;
   value?: string;
   amount?: number;
@@ -117,6 +121,33 @@ export function partList(project: ProjectFile): PartListRow[] {
   return rows.sort((a, b) => byRef(a.ref, b.ref));
 }
 
+// Hardware belongs to the placed part. Keep its ref for selection and printed lists,
+// without creating extra parts, pins or requirements in the electrical model.
+export function billOfMaterials(project: ProjectFile): PartListRow[] {
+  const mounts = boardMountings(project);
+  const chips = new Map(project.placedIcs.map(ic => [ic.ref, ic]));
+  return partList(project).flatMap(row => {
+    const mounting = mounts.get(row.ref);
+    const hardware = (part: string, id: "female-header" | "header-pins"): PartListRow => ({
+      hardwareIcon: COMPONENT_ICON_DIR + getIconFile({id}),
+      ref: row.ref, kind: "advanced-component", part, pins: row.pins,
+      at: row.at, position: row.position, ...kindOf("connectors"),
+    });
+    const ic = chips.get(row.ref);
+    if (mounting === "socket" && ic) {
+      const across = ic.rotation % 180 ? ic.heightPin : ic.widthPin;
+      const spacing = Math.round((across - 1) * 254) / 100;
+      return [row, hardware(`DIP socket (${row.pins} pins, ${spacing} mm rows)`, "female-header")];
+    }
+    if (mounting === "headers" || mounting === "removable") {
+      const size = `2.54 mm, ${row.pins} positions`;
+      const male = hardware(`Male header set (${size})`, "header-pins");
+      return mounting === "removable" ? [row, male, hardware(`Female header set (${size})`, "female-header")] : [row, male];
+    }
+    return [row];
+  });
+}
+
 // The rows grouped by part and value (the same amount, or the same text ignoring case): in catalog
 // order, then by part, then smallest value first.
 export function groupPartList(rows: PartListRow[]): PartListGroup[] {
@@ -129,6 +160,7 @@ export function groupPartList(rows: PartListRow[]): PartListGroup[] {
       continue;
     }
     groups.set(key, {
+      ...(row.hardwareIcon ? {hardwareIcon: row.hardwareIcon} : {}),
       part: row.part, ...(row.value ? {value: row.value} : {}), ...(row.amount !== undefined ? {amount: row.amount} : {}),
       ...(row.category ? {category: row.category} : {}), type: row.type, refs: [row.ref],
     });

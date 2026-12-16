@@ -147,19 +147,39 @@ export function planCuts(model: RouteModel, router: Router): number[] {
 // place the net reaches already, a hole it holds on the board that a lead can end in (no wire
 // passing over it; a connector's pin first, as leads to the case are plugged or screwed in there)
 // or a pin off the board joined before it. A connector's pin takes one plug (`room`, shared by
-// every net's leads); a screw terminal's clamp and a soldered pin take any number.
-export function leadsFor(model: RouteModel, router: Router, net: RouteNet, style: WireStyle, room: Map<string, number>): SavedWire[] {
+// every net's leads). A free landing hole takes one wire. A screw clamp may take several.
+export function leadsFor(model: RouteModel, router: Router, net: RouteNet, style: WireStyle, room: Map<string, number>, cuts: Set<number>): SavedWire[] {
   const air = net.islands.filter(island => !island.holes.length && island.offBoard.length);
   if (!air.length) return [];
   const holes = new Set<number>();
   for (const island of net.islands) for (const h of island.holes) holes.add(h);
   for (const h of router.routes[net.owner].holes) if (router.uses[h].some(use => use.net === net.owner && (use.kind & ELEC))) holes.add(h);
-  const reached: {at: GridPos; bonus: number}[] = [...holes]
-    .filter(h => !model.cut[h] && !model.pass[TOP][h] && !model.pass[BOTTOM][h] && !router.uses[h].some(use => use.kind & (PASS_TOP | PASS_BOTTOM)))
-    .map(h => {
-      const at = posOf(model, h);
-      return {at, bonus: model.connector[h] ? CONNECTOR_BONUS : model.pin[h] ? 0.01 : 0};
-    });
+  // Case leads are fitted to connectors, but a bare lead entering the board needs
+  // the same clear hole as a top jumper. Offer one-step extensions from the net
+  // after routing, checking the existing wires and reserving each landing in room.
+  type Landing = {at: GridPos; bonus: number; bridge?: GridPos};
+  const reached: Landing[] = [];
+  for (const h of holes) {
+    if (model.cut[h] || cuts.has(h)) continue;
+    if (model.connector[h]) {
+      if (!model.pass[TOP][h] && !model.pass[BOTTOM][h] && !router.uses[h].some(use => use.kind & (PASS_TOP | PASS_BOTTOM))) {
+        reached.push({at: posOf(model, h), bonus: CONNECTOR_BONUS});
+      }
+    } else if (router.endCost(h, TOP, net.owner) < Infinity) {
+      reached.push({at: posOf(model, h), bonus: 0});
+    }
+    if (model.oneEach || (model.bridgesOnly && !model.pin[h])) continue;
+    for (let d = 0; d < 8; d += 2) {
+      const next = model.nbr[h * 8 + d];
+      if (next < 0 || holes.has(next) || cuts.has(next) || router.endCost(next, TOP, net.owner) === Infinity) continue;
+      if (model.strips) {
+        if (next === model.stripNbr[h * 2] || next === model.stripNbr[h * 2 + 1]) reached.push({at: posOf(model, next), bonus: 0});
+      } else if (router.solderCost(h, net.owner) < Infinity && router.solderCost(next, net.owner) < Infinity
+          && router.stepCost(h, d, SOLDER, net.owner) < Infinity) {
+        reached.push({at: posOf(model, next), bonus: -2, bridge: posOf(model, h)});
+      }
+    }
+  }
   const free = (at: GridPos) => (room.get(placeKey(at)) ?? 1) > 0;
   const take = (at: GridPos) => {
     const left = room.get(placeKey(at));
@@ -170,16 +190,16 @@ export function leadsFor(model: RouteModel, router: Router, net: RouteNet, style
   if (!reached.length) reached.push(...air[0].offBoard.map(at => ({at, bonus: 0})));
   const wires: SavedWire[] = [];
   while (rest.length) {
-    let best: {i: number; from: GridPos; to: GridPos} | undefined, bestDistance = Infinity;
+    let best: {i: number; from: GridPos; to: GridPos; bridge?: GridPos} | undefined, bestDistance = Infinity;
     rest.forEach((island, i) => {
       for (const from of island.offBoard) {
         if (!free(from)) continue;
-        for (const {at, bonus} of reached) {
+        for (const {at, bonus, bridge} of reached) {
           if (!free(at)) continue;
           const d = Math.hypot(from[0] - at[0], from[1] - at[1]) - bonus;
           if (d < bestDistance) {
             bestDistance = d;
-            best = {i, from, to: at};
+            best = {i, from, to: at, bridge};
           }
         }
       }
@@ -187,6 +207,11 @@ export function leadsFor(model: RouteModel, router: Router, net: RouteNet, style
     if (!best) break;
     take(best.from);
     take(best.to);
+    const [col, row] = best.to;
+    if (col >= 0 && col < model.cols && row >= 0 && row < model.rows && !model.connector[row * model.cols + col]) {
+      room.set(placeKey(best.to), 0);
+    }
+    if (best.bridge) wires.push({from: best.bridge, to: best.to, kind: "solder"});
     wires.push({from: best.from, to: best.to, color: style.color, width: style.width});
     reached.push(...rest[best.i].offBoard.map(at => ({at, bonus: 0})));
     rest.splice(best.i, 1);

@@ -1,3 +1,4 @@
+import {topPinAccess} from "./mounting";
 import {GridPos} from "./grid";
 import {comparePins, computeNets, Net, Netlist, NetPin} from "./nets";
 import {ProjectFile} from "./project-file";
@@ -66,6 +67,7 @@ export type BoardProblem = {level: CheckLevel} & (
   // Wires, by their place in project.wires.
   | {kind: "zero-length-wire"; wire: number; at: GridPos}
   | {kind: "duplicate-wire"; wire: number; first: number; from: GridPos; to: GridPos}
+  | {kind: "wire-end-on-pin"; wire: number; at: GridPos; ref: string; pin: number}
   | {kind: "wire-end-loose"; wire: number; at: GridPos; offBoard: boolean}
   | {kind: "socket-taken"; wire: number; header: string; pin: number; part: string}
   | {kind: "pin-plugged-twice"; wires: number[]; ref: string; pin: number}
@@ -169,6 +171,7 @@ export function problemPlaces(problem: BoardProblem, project: ProjectFile): {hol
   case "smd-pad-shared":
     return {holes: [problem.at], wires: []};
   case "zero-length-wire":
+  case "wire-end-on-pin":
   case "wire-end-loose":
   case "wire-end-in-cut":
     return {holes: [problem.at], wires: [problem.wire]};
@@ -325,7 +328,9 @@ function checkCopperSide(at: GridPos, users: {part: PartPins; user: HoleUser}[],
 // board) ending in an empty hole. A solder path joins all its holes, so only the first two apply to
 // it (the nets show one joining nothing). A wire ending under a part's body isn't judged: a part
 // may stand over the board (plugged into female headers, or on long leads) with wiring under it.
-function checkWireEnds({project, parts, problems, badEnds}: Board) {
+function checkWireEnds({project, parts, plugged, problems, badEnds}: Board) {
+  const access = project.board.type === "breadboard" ? undefined : topPinAccess(project, parts, plugged);
+  const fittings = wireFittings(project);
   const pinHoles = new Set(parts.flatMap(part => part.pins.map(pin => holeKey(pin.at))));
   const wireConnections = new Map<string, number>();
   for (const wire of project.wires) {
@@ -347,7 +352,12 @@ function checkWireEnds({project, parts, problems, badEnds}: Board) {
     if (first === undefined) runs.set(run, i);
     else if (!sameHole(wire.from, wire.to)) problems.push({level: "warning", kind: "duplicate-wire", wire: i, first, from: wire.from, to: wire.to});
     if (isSolderPath(wire)) return;
-    for (const end of [wire.from, wire.to]) {
+    for (const which of ["from", "to"] as const) {
+      const end = wire[which];
+      const pin = access?.get(holeKey(end));
+      if (pin && !isBottomWire(wire) && !fittings[i][which] && !sameHole(wire.from, wire.to)) {
+        problems.push({level: pin.thin ? "note" : "warning", kind: "wire-end-on-pin", wire: i, at: end, ref: pin.ref, pin: pin.pin});
+      }
       // On a breadboard, an end in a strip (or rail) with nothing else on it.
       if (project.board.type === "breadboard" && isOnBoard(project.board, end)) {
         if (alone && alone(end)) {

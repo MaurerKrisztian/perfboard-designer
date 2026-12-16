@@ -34,5 +34,5 @@ export class HistoryState {
 function changesLayout(change: IChange): boolean {
   if (change.kind === "batch") return change.changes.some(changesLayout);
   if (change.kind === "layout" || change.kind === "line" || change.kind === "cut" || change.kind === "board" || change.kind === "hole-names") return true;
-  return change.kind === "part";
+  return change.kind === "part" || change.kind === "mounting";
 }

@@ -52,9 +52,9 @@ import {buildTrimmer} from "./parts/trimmer";
 
 export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, definition: AdvancedComponentDefinition | undefined, offsets: PinOffset[]): Group | null {
   if (!definition) return null;
-  if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition);
+  if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs");
   switch (part.definitionId) {
-    case "hc-sr04": return buildUltrasonicSensor(kit, definition);
+    case "hc-sr04": return buildUltrasonicSensor(kit, definition, part.mounting === "wire-legs");
     case "bridge-rectifier": return buildBridgeRectifier(kit, definition);
     case "tda2030a":
     case "tda2050":
