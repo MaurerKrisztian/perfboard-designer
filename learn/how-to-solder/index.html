@@ -366,7 +366,7 @@
             <li>Wire links, then the wiring on the copper side (solder bridges, bare wire, links underneath), soldered onto the parts' joints</li>
           </ol>
           <p>
-            Two kinds of link can't wait. A link that shares a hole with a part's lead goes in with that
+            Two kinds of link can't wait. If a link fits beside a thin exposed lead, it goes in with that
             part: push both through the hole, then solder them as one joint, as a hole already full of
             solder won't take a second lead. And a link that runs under a part, between a chip's two rows
             of pins say, has to lie flat on the board before that part goes in over it.
@@ -399,11 +399,12 @@
           </p>
           <ol>
             <li><strong>R1, R2, R3 and D2,</strong> lying flat, with D2's band away from the terminal.</li>
-            <li><strong>The 8-pin socket,</strong> notch at the top, tacked by two opposite corners first, <strong>with the red jumper</strong> flat on the component side: its end goes through pin 4's hole beside the socket's pin, so the two are soldered as one joint. Then the yellow link on the copper side, tacked to the joints of pins 2 and 6.</li>
+            <li><strong>The 8-pin socket,</strong> notch at the top. Tack two opposite corners first, then solder the remaining pins.</li>
             <li><strong>C2 and C4,</strong> the small ceramic capacitors.</li>
             <li><strong>The LED D1 and the electrolytics C1 and C3,</strong> with the LED's flat side and the stripes toward ground.</li>
             <li><strong>The terminal J1,</strong> the tallest part.</li>
-            <li><strong>The copper side's wiring:</strong> the bridges between neighboring pads, then the bare wire, rails first.</li>
+            <li><strong>The red jumper</strong> lies flat on the component side. Put its lower end through the free hole just left of pin 4 and bridge the two pads underneath.</li>
+            <li><strong>Finish the copper side</strong> with the remaining bridges, then the bare wire, rails first. Tack the yellow link to the joints of pins 2 and 6.</li>
           </ol>
           <p>
             Leave the 555 itself out until you've <a href="../testing-your-board/#example">tested the
