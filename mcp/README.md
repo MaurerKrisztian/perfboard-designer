@@ -342,7 +342,9 @@ guide plugs it in after the test.
 For `header-pins` and `female-header`, `add_part` and `update_part` accept `mounting: "bottom"`
 to face the pins or sockets down on a perfboard or stripboard. Use `mounting: "top"` to return
 to the component side (the default). Pin numbers and holes stay fixed. Only upward-facing
-female headers accept parts placed above them.
+female headers accept parts placed above them. For these two header types, you can also use
+`side` as an alias for `mounting`. If you provide both, they must match. The project stores
+only `mounting` and omits it for the default top side.
 
 A jumper can lie on the solder side (`side: "bottom"`, format version 9): it joins its end holes the same way but never crosses a top wire.
 On a stripboard, every hole along a strip is joined up to the next cut, and a cut hole connects to

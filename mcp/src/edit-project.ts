@@ -82,6 +82,13 @@ export function applyEdits(project: ProjectFile, ops: EditOp[], other?: OtherLay
 
 // Each op says what it did, in words.
 function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string {
+  if ((op.op === "add_part" || op.op === "update_part") && op.side !== undefined) {
+    if (op.mounting !== undefined && op.mounting !== op.side) {
+      throw new OpError("Header `side` and `mounting` must match when both are given.");
+    }
+    const {side, ...part} = op;
+    op = {...part, mounting: side};
+  }
   switch (op.op) {
     case "add_part": return addPart(project, op, placed);
     case "update_part": {

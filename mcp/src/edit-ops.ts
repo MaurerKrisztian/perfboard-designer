@@ -98,10 +98,14 @@ export const circuitFields = {
 const mounting = z.enum(["socket", "direct", "headers", "removable", "wire-legs", "top", "bottom"]).optional()
   .describe("On the board only. Header pins and female headers take top (component side, default) or bottom (solder side), keeping pin numbers in place. DIP chips take socket (default) or direct. Modules take headers (default), removable (male and female headers) or wire-legs.");
 
+const headerSide = z.enum(["top", "bottom"]).optional()
+  .describe("Alias for mounting on header-pins and female-header only. If both are given, they must match.");
+
 export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("add_part"),
     mounting,
+    side: headerSide,
     part: z.string().optional().describe('The part\'s id from list_parts ("resistor", "ne555", "header-pins"), or the name of a custom part or chip the project already has. Give this, `custom` or `chip`, but for a part of the schematic: then `ref` alone.'),
     custom: customPart.optional().describe("Instead of `part`, a new part of your own for one the catalog doesn't have, placed by `at` and `rotation`."),
     chip: customChip.optional().describe("Instead of `part`, a new dual-row chip or dev board of your own, placed by `at` (its top-left pin) and `rotation`."),
@@ -118,6 +122,7 @@ export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("update_part"),
     mounting,
+    side: headerSide,
     ref: z.string(),
     by: hole.optional().describe("Move it by [columns, rows]."),
     from: hole.optional(),

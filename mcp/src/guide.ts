@@ -40,7 +40,7 @@ Positions are [column, row] holes counted from the top-left hole, both from 0. N
 
 ## Mounting
 
-On the soldered board, add_part and update_part accept mounting for DIPs ("socket" by default or "direct") and modules ("headers" by default, "removable" for mating male and female headers, or "wire-legs"). For header-pins and female-header use mounting "top" (default) or "bottom" for a shield with pins or sockets facing down. Pin numbers stay put. Only component-side female headers receive parts from above. Choose the mounting before wiring.
+On the soldered board, add_part and update_part accept mounting for DIPs ("socket" by default or "direct") and modules ("headers" by default, "removable" for mating male and female headers, or "wire-legs"). For header-pins and female-header use mounting "top" (default) or "bottom" for a shield with pins or sockets facing down. Headers also accept side as an alias for mounting. Pin numbers stay put. Only component-side female headers receive parts from above. Choose the mounting before wiring.
 
 ## What can share a hole
 
