@@ -7,7 +7,7 @@ import {
   ROUTE_LOOKS, ROUTE_WIRE_KINDS, withAdditions, withoutWiring,
 } from "../editor";
 import {expectedRequirements, findPin, pinsByRef} from "../expected-nets";
-import {replaceHeldProject, saveHeldProject} from "../project-handles";
+import {previewLink, replaceHeldProject, saveHeldProject} from "../project-handles";
 import {expectNetsFor, expectNetsInput, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
 import {checkedProject} from "../checked-project";
 import {layoutInput, layoutView, withLayoutView} from "../layout-source";
@@ -86,6 +86,7 @@ export function registerAutorouteTool(server: McpServer) {
       settings: options,
     };
 
+    const preview = !from.held ? await previewLink(held) : {};
     if (dryRun) {
       // Only the expectNets given here are kept, for later checks (and saved in the project by
       // the next tool that goes by them).
@@ -93,7 +94,7 @@ export function registerAutorouteTool(server: McpServer) {
         held.expectNets = taken.expectNets;
         await saveHeldProject(held);
       }
-      return reply({projectId: held.id, dryRun: "Nothing was changed: call autoroute again without dryRun to wire it so.", ...report});
+      return reply({projectId: held.id, ...preview, dryRun: "Nothing was changed: call autoroute again without dryRun to wire it so.", ...report});
     }
     const wired = result.wires.length > 0 || result.cuts.length > 0 || (removed && (removed.wires > 0 || removed.cuts > 0));
     // A project with a schematic keeps the schematic's connections as its required ones: expectNets
@@ -109,7 +110,7 @@ export function registerAutorouteTool(server: McpServer) {
     }
     held.expectNets = taken.expectNets;
     if (wired || saves || expectNets) await saveHeldProject(held);
-    return reply({...report, ...checkedProject(held, layout)});
+    return reply({...preview, ...report, ...checkedProject(held, layout)});
   });
 }
 

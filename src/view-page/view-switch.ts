@@ -18,8 +18,7 @@ export function viewSwitch(picture: BoardPicture): {element: HTMLElement; stop: 
   element.className = "view-switch";
   element.setAttribute("role", "group");
   element.setAttribute("aria-label", "How the board is shown");
-  const views = picture.views;
-  const buttons = views.map(view => {
+  function makeButton(view: PictureView) {
     const {label, title} = VIEWS[view];
     const button = document.createElement("button");
     button.type = "button";
@@ -27,9 +26,16 @@ export function viewSwitch(picture: BoardPicture): {element: HTMLElement; stop: 
     button.title = title;
     button.addEventListener("click", () => picture.setView(view));
     return button;
-  });
-  const follow = () => buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(views[i] === picture.view)));
+  }
+  let views: PictureView[] = [];
+  const follow = () => {
+    const next = picture.views;
+    if (next.join() !== views.join()) {
+      views = next;
+      element.replaceChildren(...views.map(makeButton));
+    }
+    views.forEach((view, i) => element.children[i].setAttribute("aria-pressed", String(view === picture.view)));
+  };
   follow();
-  element.append(...buttons);
   return {element, stop: picture.onViewChange(follow)};
 }

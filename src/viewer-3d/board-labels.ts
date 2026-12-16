@@ -285,7 +285,7 @@ export class BoardLabelsLayer {
 
   /** Puts the names where `camera` sees their parts and pins, on a view `width`×`height` CSS px:
    *  the pins on its face toward the camera, the bottom one when `fromBelow`. */
-  place(camera: Camera, width: number, height: number, fromBelow: boolean) {
+  place(camera: Camera, width: number, height: number, fromBelow: boolean, avoidOverlap = false) {
     const now = performance.now();
     const point = new Vector3();
     const toView = (x: number, y: number, z: number) => {
@@ -352,7 +352,11 @@ export class BoardLabelsLayer {
 
     // Each part's name over its top (from below, under its pins), or above its pins' tags.
     const middle = new Vector3();
-    for (const [ref, name] of this.names) {
+    // The preview can label every part. Reserve space for the latest edits first.
+    const names = avoidOverlap
+      ? [...this.names].sort(([, a], [, b]) => Number(!!b.label.strong) - Number(!!a.label.strong))
+      : this.names;
+    for (const [ref, name] of names) {
       if (name.leaving) {
         name.element.classList.remove("is-shown");
         continue;
@@ -374,7 +378,11 @@ export class BoardLabelsLayer {
       const box = {left: at.x - size.width / 2, top: at.y - size.height, right: at.x + size.width / 2, bottom: at.y};
       // Out of the way of the pins' tags showing.
       const ready = now >= name.showAt;
-      placeAt(name, box, ready && !taken.some(tag => overlaps(tag, box)));
+      const visible = ready && !taken.some(tag => overlaps(tag, box));
+      placeAt(name, box, visible);
+      if (visible && avoidOverlap) {
+        taken.push({left: box.left - 3, right: box.right + 3, top: box.top - 3, bottom: box.bottom + 3});
+      }
     }
   }
 

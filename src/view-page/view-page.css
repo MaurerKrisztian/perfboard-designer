@@ -192,6 +192,7 @@
 /* Three buttons, one pressed: how the board is shown (view-switch.ts). */
 .view-switch {
   display: inline-flex;
+  flex-wrap: wrap;
   padding: 3px;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
@@ -1116,4 +1117,118 @@
   height: 2.1rem;
   padding: 0.22rem;
   border-radius: 8px;
+}
+
+/* Live MCP project preview. Keep the board and most recent change together above the fold. */
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.3rem 1.5rem;
+}
+
+.preview-head h1 {
+  margin: 0.4rem 0 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.preview-head .view-actions[hidden] {
+  display: none;
+}
+
+.preview-line, .preview-status, .preview-follow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.preview-line {
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-status {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.preview-status.is-live {
+  color: #5ee6b2;
+}
+
+.preview-status::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.preview-follow {
+  cursor: pointer;
+  margin-right: 0.6rem;
+  min-height: 2rem;
+  color: var(--text);
+}
+
+.preview-follow input {
+  margin: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent-cyan);
+}
+
+.preview-history {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.preview-history li {
+  display: grid;
+  padding: 0.65rem 0;
+  gap: 0.1rem;
+  border-top: 1px solid var(--border-strong);
+  overflow-wrap: anywhere;
+}
+
+.preview-history li:first-child {
+  border: none;
+  padding-top: 0;
+}
+
+.preview-history li:last-child {
+  padding-bottom: 0;
+}
+
+.preview-history span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-history li:first-child span {
+  color: #67e8f9;
+}
+
+.preview-history strong {
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+
+.preview-layout .view-board-frame img {
+  width: 100%;
+  object-fit: contain;
+}
+
+@media (min-width: 1100px) {
+  .preview-layout {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  }
 }

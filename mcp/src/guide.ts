@@ -2,7 +2,7 @@
 // the full guide, served as the resource perfboard://docs/guide. Keep the two in step.
 
 // Kept short: clients cut instructions off at about 2 KB. The rest is in the guide below.
-export const INSTRUCTIONS = `Perfboard Designer (https://perfboarddesigner.com) edits schematics, breadboards, perfboards and stripboards. Give the user a link to open and edit the project.
+export const INSTRUCTIONS = `Perfboard Designer (https://perfboarddesigner.com) edits schematics, breadboards, perfboards and stripboards. If a tool returns previewUrl, give the user that read-only link before continuing so they can watch live. Keep editing the same projectId.
 
 1. Find parts with list_parts, then get_part with ids for pins, polarity and dimensions.
 2. Start a schematic with create_circuit, e.g. {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. For a board first, use new_project. Pass the returned projectId to other tools.
@@ -21,6 +21,8 @@ export const GUIDE = `# Designing a board with Perfboard Designer
 Perfboard Designer (https://perfboarddesigner.com) edits schematics and physical breadboard, perfboard and stripboard layouts. A link opens the project file in the user's browser. Preserve the existing parts, IDs, circuit and drawing when editing. The reader accepts JSON through version 16. Optional fields such as the schematic can appear with an earlier version number so older editors can still load the physical layout.
 
 A project with a schematic uses its connections as the intended circuit. On a project without one, expectNets replaces the saved required connections and treats every other pin as intentionally unused. An empty list clears expectNets. With no expectNets, the board check compares the wiring against saved requirements if requirements.validate is true. It reports missing components and pins, missing or unexpected connections and incomplete pin coverage. Pins absent from saved requirements remain unchecked. Board edits never redefine the intended circuit from the wiring alone.
+
+On the hosted server, new_project, create_circuit, read_share_link and get_project return previewUrl. Give this read-only link to the user early. It follows saved edits to the same projectId. Anyone with the link can see future changes. Finish with make_share_link for an editable copy.
 
 ## Workflow
 

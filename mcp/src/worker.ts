@@ -1,7 +1,7 @@
 import {DurableObject, DurableObjectNamespace} from "cloudflare:workers";
 import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {createServer} from "./create-server";
-import {ProjectFile, STORED_ID} from "./editor";
+import {ProjectFile, readingPageUrl, STORED_ID} from "./editor";
 import {handleImageRequest} from "./image-requests";
 import {handleStoredProjectRequest, handleStoreRequest, isStoredProjectPath} from "./project-requests";
 import {setResvgWasm} from "./board-png";
@@ -49,6 +49,11 @@ setResvgWasm(async () => resvgWasm);
 // The ids project-handles.ts makes: anything else is no project, without waking an object.
 const PROJECT_ID = /^p-[0-9a-z]{10}$/;
 
+// Only send the file and its display metadata. The MCP projectId grants write access.
+function snapshot({project, revision, name}: HeldProject): string {
+  return JSON.stringify({project, revision, name});
+}
+
 export class ProjectHolder extends DurableObject<Env> {
   async load(): Promise<HeldProject | undefined> {
     const entry = await this.ctx.storage.get<HeldProject>("entry");
@@ -59,6 +64,54 @@ export class ProjectHolder extends DurableObject<Env> {
   async save(entry: HeldProject): Promise<void> {
     await this.ctx.storage.put("entry", entry);
     await this.keep();
+    const viewers = this.ctx.getWebSockets();
+    if (!viewers.length) return;
+    const message = snapshot(entry);
+    for (const viewer of viewers) {
+      try {
+        viewer.send(message);
+      } catch {
+        // A viewer leaving must never fail an edit.
+        this.webSocketError(viewer);
+      }
+    }
+  }
+
+  // Independent of the write handle and never part of a project file. Also works on projects
+  // created before previews were available. Expires with the project.
+  async previewKey(): Promise<string> {
+    const saved = await this.ctx.storage.get<string>("previewKey");
+    if (saved) return saved;
+    const key = crypto.randomUUID().replaceAll("-", "");
+    await this.ctx.storage.put("previewKey", key);
+    return key;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const protocol = request.headers.get("Sec-WebSocket-Protocol");
+    const key = await this.ctx.storage.get<string>("previewKey");
+    if (!key || protocol !== `watch.${this.ctx.id}.${key}`) return new Response("Preview unavailable", {status: 404});
+    const entry = await this.ctx.storage.get<HeldProject>("entry");
+    if (!entry) return new Response("Preview unavailable", {status: 404});
+
+    const {0: client, 1: viewer} = new WebSocketPair();
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    this.ctx.acceptWebSocket(viewer);
+    viewer.send(snapshot(entry));
+    return new Response(null, {status: 101, webSocket: client, headers: {"Sec-WebSocket-Protocol": protocol}});
+  }
+
+  // The runtime handles ping even in hibernation. Nothing else is accepted from a viewer.
+  webSocketMessage(viewer: WebSocket) {
+    viewer.close(1008, "Read-only preview");
+  }
+
+  webSocketClose(viewer: WebSocket) {
+    viewer.close(1000, "Preview closed");
+  }
+
+  webSocketError(viewer: WebSocket) {
+    viewer.close(1011, "Reconnect to catch up");
   }
 
   // Pushes back the day it's forgotten.
@@ -67,6 +120,9 @@ export class ProjectHolder extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
+    const due = await this.ctx.storage.getAlarm();
+    if (due !== null && due > Date.now()) return;
+    for (const viewer of this.ctx.getWebSockets()) viewer.close(4004, "Preview expired");
     await this.ctx.storage.deleteAll();
   }
 }
@@ -76,6 +132,11 @@ function durableProjectStore(env: Env): ProjectStore {
   return {
     get: async id => (PROJECT_ID.test(id) ? holder(id).load() : undefined),
     put: entry => holder(entry.id).save(entry),
+    previewUrl: async id => {
+      const address = env.PROJECTS.idFromName(id);
+      const key = await env.PROJECTS.get(address).previewKey();
+      return `${readingPageUrl(editorBase(env))}#watch=${address}.${key}`;
+    },
     lifetime: "Ids are forgotten after 30 days unused",
   };
 }
@@ -188,6 +249,23 @@ async function edgeCached(request: Request, ctx: ExecutionContext, respond: () =
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const {pathname, origin} = new URL(request.url);
+    // A watch link carries the viewing key in the fragment. The browser sends it in the
+    // WebSocket handshake, keeping it out of request URLs. Pass the upgrade through unchanged.
+    if (pathname === "/watch") {
+      if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+        return new Response("WebSocket required", {status: 426});
+      }
+      const match = /^watch\.([a-f0-9]{64})\.[a-f0-9]{32}$/.exec(request.headers.get("Sec-WebSocket-Protocol") ?? "");
+      if (match) {
+        try {
+          const id = env.PROJECTS.idFromString(match[1]);
+          return env.PROJECTS.get(id).fetch(request);
+        } catch {
+          // Not an address in this namespace.
+        }
+      }
+      return new Response("Preview unavailable", {status: 404});
+    }
     // Accounts answer with their own CORS: for their own pages only, with the session cookie.
     if (isAccountPath(pathname)) return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL));
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: CORS_HEADERS});

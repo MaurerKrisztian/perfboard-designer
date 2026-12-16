@@ -32,6 +32,30 @@
   min-width: 0;
 }
 
+.viewer3d-connection {
+  color: #fbbf24;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.viewer3d-connection.is-live {
+  color: #5ee6b2;
+}
+
+.viewer3d-connection::before {
+  content: "";
+  display: inline-block;
+  width: 0.48rem;
+  height: 0.48rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.viewer3d-live {
+  white-space: nowrap;
+}
+
 .viewer3d-status {
   font-weight: 500;
   font-size: 0.8rem;
@@ -194,4 +218,229 @@
   .viewer3d-view {
     min-height: 40px;
   }
+}
+
+/* Live preview. The transparent canvas keeps the workspace out of exported images. */
+.viewer3d-preview {
+  --accent: #60efdb;
+  --line: #ffffff20;
+  --panel: #13202eea;
+  color: #f1f6fc;
+  background: #080f19;
+}
+
+.viewer3d-preview .viewer3d-canvas-host {
+  background:
+    radial-gradient(#a8d1ff20 1px, transparent 1.25px) center / 22px 22px,
+    radial-gradient(ellipse at 48% 42%, #213d50, #101c2b 55%, #080f19 90%);
+}
+
+.viewer3d-preview .viewer3d-toolbar {
+  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+  background: #0c1521;
+  border-color: var(--line);
+}
+
+.viewer3d-live {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.viewer3d-live > svg {
+  grid-row: span 2;
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.6;
+  color: var(--accent);
+}
+
+.viewer3d-name, .viewer3d-activity span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer3d-live .viewer3d-status {
+  grid-column: 2 / -1;
+}
+
+.viewer3d-live .viewer3d-status:not(.viewer3d-status-error),
+.viewer3d-preview .viewer3d-hint {
+  color: #9db1c7;
+}
+
+.viewer3d-connection {
+  justify-self: start;
+  border-radius: 6px;
+  padding: 2px 7px;
+  background: #ffffff09;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.viewer3d-connection.is-live {
+  background: #45ffba12;
+}
+
+.viewer3d-connection.is-live::before {
+  box-shadow: 0 0 8px #48ffb08c;
+}
+
+.viewer3d-preview .viewer3d-btn {
+  color: #deebf7;
+  background: #ffffff08;
+  border-color: var(--line);
+}
+
+.viewer3d-preview .viewer3d-btn-close {
+  background: transparent;
+  border-color: transparent;
+}
+
+.viewer3d-preview .viewer3d-btn-close span {
+  display: none;
+}
+
+.viewer3d-preview .viewer3d-btn-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.viewer3d-preview .viewer3d-views,
+.viewer3d-activity {
+  border: 1px solid #b2d8ff38;
+  background: var(--panel);
+  box-shadow: 0 8px 26px #0005, inset 0 1px #ffffff08;
+  backdrop-filter: blur(12px);
+}
+
+.viewer3d-activity {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: max(18px, env(safe-area-inset-left));
+  max-width: min(460px, 85%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: #e4f0ff;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.viewer3d-activity:disabled {
+  opacity: 1;
+  cursor: default;
+  pointer-events: none;
+}
+
+.viewer3d-activity svg:first-child {
+  color: var(--accent);
+}
+
+.viewer3d-activity svg:last-child {
+  color: #9db1c7;
+}
+
+.viewer3d-preview .viewer3d-views {
+  padding: 5px;
+  border-radius: 15px;
+}
+
+.viewer3d-preview .viewer3d-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #c4d2e3;
+  min-width: 0;
+  padding: 0.5rem 0.8rem;
+}
+
+.viewer3d-divider {
+  align-self: center;
+  height: 24px;
+  margin: 0 5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.viewer3d-preview button:enabled:where(:hover) {
+  background: #27394b;
+  color: white;
+}
+
+.viewer3d-preview .viewer3d-view[aria-pressed="true"] {
+  color: #032420;
+  background: var(--accent);
+}
+
+.viewer3d-preview .board3d-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.viewer3d-preview .board3d-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  opacity: 0;
+  background: #081522ef;
+  box-shadow: 0 0 0 1px #dceaff4d, 0 3px 8px #0004;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.viewer3d-preview .board3d-label.is-shown {
+  opacity: 1;
+}
+
+.viewer3d-preview .board3d-label.is-strong {
+  z-index: 1;
+  background: var(--accent);
+  color: #032420;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewer3d-preview .board3d-label { transition: opacity 140ms ease; }
+  .viewer3d-activity span { animation: viewer3d-arrive 260ms ease-out; }
+}
+
+@keyframes viewer3d-arrive {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+@media (max-width: 640px) {
+  .viewer3d-preview .viewer3d-toolbar {
+    padding-inline: max(9px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+    gap: 4px;
+  }
+
+  .viewer3d-preview .viewer3d-actions { gap: 2px; }
+  .viewer3d-live { grid-template-columns: minmax(0, auto) auto; gap: 3px 6px; font-size: 0.9rem; }
+  .viewer3d-live > svg, .viewer3d-preview .viewer3d-hint { display: none; }
+  .viewer3d-live .viewer3d-status { grid-column: 1 / -1; font-size: 0.7rem; }
+  .viewer3d-preview .viewer3d-view { flex-direction: column; font-size: 0.72rem; gap: 4px; padding: 6px 0; width: min(16vw, 72px); }
+  .viewer3d-activity { top: 10px; left: 10px; }
+}
+
+@media (max-height: 550px) {
+  .viewer3d-preview .viewer3d-hint { display: none; }
+  .viewer3d-preview .viewer3d-dock { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .viewer3d-activity { top: 6px; left: 6px; padding: 6px 8px; max-width: 40%; }
 }

@@ -21,6 +21,8 @@ export interface HeldProject {
 export interface ProjectStore {
   get(id: string): Promise<HeldProject | undefined>;
   put(entry: HeldProject): Promise<void>;
+  // Only the hosted server can push updates to a browser.
+  previewUrl?(id: string): Promise<string>;
   // How long ids last, for the message when one isn't found.
   lifetime: string;
 }
@@ -53,6 +55,10 @@ let store: ProjectStore = memoryProjectStore();
 
 export function setProjectStore(next: ProjectStore): void {
   store = next;
+}
+
+export async function previewLink(held: HeldProject) {
+  return store.previewUrl ? {previewUrl: await store.previewUrl(held.id)} : {};
 }
 
 const copy = (project: ProjectFile): ProjectFile => structuredClone(project);

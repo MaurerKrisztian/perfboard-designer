@@ -16,6 +16,15 @@ interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+// Cloudflare's WebSocket Hibernation API.
+declare const WebSocketPair: new () => {0: WebSocket; 1: WebSocket};
+declare class WebSocketRequestResponsePair {
+  constructor(request: string, response: string);
+}
+interface ResponseInit {
+  webSocket?: WebSocket;
+}
+
 // The little of the Workers runtime worker.ts uses. Declared here rather than taken from
 // @cloudflare/workers-types, whose globals clash with the DOM and Node types the rest of the
 // server is checked against.
@@ -34,6 +43,9 @@ declare module "cloudflare:workers" {
   export interface DurableObjectState {
     id: DurableObjectId;
     storage: DurableObjectStorage;
+    acceptWebSocket(socket: WebSocket): void;
+    getWebSockets(): WebSocket[];
+    setWebSocketAutoResponse(pair: WebSocketRequestResponsePair): void;
   }
 
   export abstract class DurableObject<Env = unknown> {

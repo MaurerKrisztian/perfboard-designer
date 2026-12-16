@@ -168,6 +168,7 @@ export function openBoardZoom(picture: BoardPicture, name: string) {
 
   const onResize = () => (fitted ? fitBoard() : zoomTo(scale));
   window.addEventListener("resize", onResize);
+  image.addEventListener("load", onResize);
   dialog.addEventListener("close", () => {
     window.removeEventListener("resize", onResize);
     views.stop();

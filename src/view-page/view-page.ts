@@ -1,5 +1,5 @@
 import {breadboardShape} from "../project-file/breadboard";
-import {layoutProject, LayoutKind} from "../project-file/layouts";
+import {initialLayout, layoutProject, LayoutKind} from "../project-file/layouts";
 import {partIcons, solderJoints} from "../board-render";
 import {embeddedIcons} from "../features/project/embedded-icons";
 import {downloadHostedProject, hostedProjectAddress} from "../features/project/hosted-project";
@@ -13,13 +13,15 @@ import {partMentions} from "../project-file/part-mentions";
 import {ProjectFile} from "../project-file/project-file";
 import {Rail, supplyRails} from "../project-file/rails";
 import {ProjectFileError, readProjectFile} from "../project-file/read-project-file";
-import {decodeEmbeddedProject, linkedProjectName, readShareFragment, ShareLink} from "../project-file/share-link";
+import {decodeEmbeddedProject, linkedProjectName, makeShareFragment, readShareFragment, ShareLink} from "../project-file/share-link";
 import {isSolderPath} from "../project-file/wire-path";
 import {BoardPicture, connectLights, lightsFor} from "./board-picture";
 import {openBoardZoom} from "./board-zoom";
 import {viewSwitch} from "./view-switch";
 import {icon, IconName} from "./view-icons";
 import {buildGuide} from "./build-guide";
+import {previewChanges} from "./preview-changes";
+import {Preview, watchProject} from "./watch-project";
 
 // The shared board's page (view/index.html): a share link's board for reading, with its description,
 // parts and nets, and a way into the editor for a copy. It takes the same fragment as the editor, so
@@ -209,12 +211,14 @@ function section(title: string, iconName: IconName, ...content: HTMLElement[]): 
 
 // Opens the board in the 3D viewer, with three.js loaded only now. It needs WebGL, which a browser
 // may not have: the button then says why instead.
-function threeDButton(project: ProjectFile): HTMLElement {
+type ViewerModule = typeof import("../viewer-3d/viewer-3d");
+
+function threeDButton(open: (viewer: ViewerModule) => void): HTMLElement {
   return actionButton("3D view", "cube", "See the board in 3D", async button => {
     button.disabled = true;
     try {
       const viewer = await import("../viewer-3d/viewer-3d");
-      viewer.openViewer3d(JSON.parse(JSON.stringify(project)));
+      if (button.isConnected) open(viewer);
       button.disabled = false;
     } catch (err) {
       console.error(err);
@@ -302,7 +306,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     actions.append(
       linkButton("Open a copy in the editor", editorLink(), "button", "pencil"),
       ...(kind === "board" ? [actionButton("Build it step by step", "iron", "Its build guide: the parts a step at a time, lowest first, marked on the board, to tick off as you solder them", () => guide.open())] : []),
-      pdfButton(file, name, icons, kind), threeDButton(project),
+      pdfButton(file, name, icons, kind), threeDButton(viewer => viewer.openViewer3d(project)),
     );
     head.replaceChildren(element("p", "eyebrow", "Shared board"), element("h1", "", name), statsList(project, rows, nets), actions);
 
@@ -379,11 +383,180 @@ function showCouldNotOpen(err: unknown) {
   showNote("Couldn't open this board", err instanceof ProjectFileError ? err.message : "The link is damaged.", linkButton("Open the designer", "../app/"));
 }
 
+// The editor gets a self-contained snapshot, never the watch key or a subscription.
+function showPreview(key: string) {
+  const head = element("header", "view-head preview-head");
+  const title = element("h1", "", "Live preview");
+  const status = element("span", "preview-status");
+  status.setAttribute("role", "status");
+  const revision = element("span");
+  const line = element("div", "preview-line");
+  line.append(status, element("span", "", "AI preview"), revision);
+  const copy = linkButton("Open a copy in the editor", "", "button", "pencil");
+  copy.target = "_blank";
+  copy.rel = "noopener";
+  const actions = element("div", "view-actions");
+  const follow = element("input");
+  follow.type = "checkbox";
+  follow.checked = true;
+  const label = element("label", "preview-follow");
+  label.append(follow, "Follow AI view");
+  const threeD = threeDButton(viewer => {
+    live3d = viewer.openLiveViewer3d(() => {
+      live3d = undefined;
+      if (threeD.isConnected) threeD.focus();
+    });
+    live3d.setConnection(status.textContent ?? "");
+    update3d();
+  });
+  actions.append(label, threeD, copy);
+  actions.hidden = true;
+  const heading = element("div");
+  heading.append(line, title);
+  head.append(heading, actions);
+
+  const error = element("p", "view-warning");
+  error.hidden = true;
+  const layout = element("div", "view-layout preview-layout");
+  const main = element("div", "view-main");
+  const history = element("ol", "preview-history");
+  history.setAttribute("aria-live", "polite");
+  const activity = section("Recent edits", "sparkle", history);
+  layout.append(main);
+  page.replaceChildren(head, error, layout);
+  document.title = "Live preview | Perfboard Designer";
+
+  let latest: Preview | undefined;
+  let picture: BoardPicture | undefined;
+  let figure: HTMLElement;
+  let caption: HTMLElement;
+  let stopLights: (() => void) | undefined;
+  let stopHighlight: (() => void) | undefined;
+  let rendering = 0;
+  let replacing = false;
+  let changes: ReturnType<typeof previewChanges>;
+  let live3d: ReturnType<ViewerModule["openLiveViewer3d"]> | undefined;
+  let physical: LayoutKind | undefined;
+
+  function update3d() {
+    if (!live3d || !latest || !picture) return;
+    const kind = physical ?? initialLayout(latest.project);
+    const project = layoutProject(latest.project, kind);
+    const here = changes.view === (kind === "board" ? "top" : "breadboard");
+    const wires = new Set(changes.wires);
+    const where = changes.view === "top" ? "Board" : changes.view === "breadboard" ? "Breadboard" : "Schematic";
+    live3d.update(project, {
+      name: latest.name,
+      revision: latest.revision,
+      summary: here ? changes.summary : `${where} · ${changes.summary}`,
+      bottom: picture.view === "bottom",
+      refs: here ? changes.refs : [],
+      wireIndexes: here ? project.wires.flatMap((wire, i) => wires.has(wire) ? [i] : []) : [],
+    });
+  }
+
+  function details() {
+    if (!picture || !latest) return;
+    if (!replacing) follow.checked = false;
+    stopHighlight?.();
+    stopLights?.();
+    const view = picture.view;
+    // A schematic has no 3D geometry. Keep the last physical build on screen as it changes.
+    if (view !== "schematic") physical = view === "breadboard" ? "breadboard" : "board";
+    if (!physical || (physical === "breadboard" && !latest.project.breadboard)) physical = initialLayout(latest.project);
+    update3d();
+    const project = layoutProject(latest.project, physical);
+    const rows = partList(project);
+    main.replaceChildren(activity);
+    caption.textContent = view === "schematic" ? plural(project.schematic?.symbols.length ?? 0, "symbol")
+      : `${project.board.cols} × ${project.board.rows} ${project.board.type} · ${plural(rows.length, "part")} · ${plural(project.wires.length, "wire")}`;
+    if (rows.length) {
+      const parts = section("Components", "chip", partsTable(groupPartList(billOfMaterials(project)), partIcons(project)));
+      main.append(parts);
+      const nets = computeNets(project).nets.filter(net => net.pins.length > 1);
+      stopLights = connectLights({containers: [parts], picture, figure, caption, hint: caption.textContent, lightOf: lightsFor(project, nets)});
+    }
+    const here = view === changes.view || (changes.view === "top" && (view === "bottom" || view === "circuit"));
+    if (here && (changes.refs.length || changes.wires.length)) {
+      stopHighlight = picture.flash({key: "changes", refs: changes.refs, holes: [], wires: changes.wires});
+    } else picture.light(undefined);
+  }
+  follow.addEventListener("change", () => {
+    if (follow.checked && picture) {
+      replacing = true;
+      if (picture.views.includes(changes.view)) picture.setView(changes.view);
+      replacing = false;
+    }
+  });
+
+  async function display(next: Preview) {
+    if (latest && next.revision === latest.revision && next.name === latest.name) return;
+    const ticket = ++rendering;
+    const {project, name} = next;
+    // Older browsers may lack raw deflate compression. The editor also accepts plain JSON.
+    const link = makeShareFragment(project, name).catch(() => `name=${encodeURIComponent(name)}&json=${encodeURIComponent(JSON.stringify(project))}`);
+    const [icons, fragment] = await Promise.all([embeddedIcons(project), link]);
+    if (ticket !== rendering) return;
+    changes = previewChanges(latest?.project, project);
+    latest = next;
+    title.textContent = name;
+    document.title = `${name} · Live preview | Perfboard Designer`;
+    revision.textContent = `Revision ${next.revision}`;
+    copy.href = `../app/#${fragment}`;
+    actions.hidden = false;
+    const row = element("li");
+    const where = changes.view === "top" ? "Board" : changes.view === "breadboard" ? "Breadboard" : "Schematic";
+    row.append(element("span", "", `${where} · Rev ${next.revision}`), element("strong", "", changes.summary));
+    history.prepend(row);
+    if (history.children.length > 6) history.lastChild?.remove();
+
+    replacing = true;
+    if (!picture) {
+      picture = new BoardPicture(project, icons);
+      picture.setView(changes.view);
+      ({figure, caption} = boardFigure(picture, name));
+      layout.prepend(figure);
+      picture.onViewChange(details);
+      details();
+    } else {
+      picture.replace(project, icons, follow.checked ? changes.view : picture.view);
+    }
+    replacing = false;
+  }
+
+  const stop = watchProject(key, display, (state, message) => {
+    status.textContent = state;
+    live3d?.setConnection(state);
+    status.classList.toggle("is-live", state === "Live");
+    error.hidden = !message;
+    error.textContent = message ?? "";
+  });
+  return () => {
+    rendering++;
+    stop();
+    live3d?.close();
+    stopLights?.();
+    stopHighlight?.();
+    picture?.dispose();
+  };
+}
+
+let stopPreview: (() => void) | undefined;
+
 // Which fragment is being shown, so a slow download can't replace the board of a later link.
 let showing = 0;
 
 function showLinkedBoard() {
   const shown = ++showing;
+  stopPreview?.();
+  stopPreview = undefined;
+  document.querySelector<HTMLDialogElement>("dialog.view-zoom")?.close();
+  if (location.hash.startsWith("#watch=")) {
+    shownPicture?.dispose();
+    shownPicture = undefined;
+    stopPreview = showPreview(location.hash.slice("#watch=".length));
+    return;
+  }
   const isCurrent = () => shown === showing;
   const link = readShareFragment(location.hash);
   if (!link) {
@@ -403,5 +576,6 @@ showLinkedBoard();
 // A link pasted into the address bar of this page only changes the fragment. The footer's Cookie
 // settings link does too, and must leave the board alone.
 window.addEventListener("hashchange", () => {
-  if (readShareFragment(location.hash)) showLinkedBoard();
+  if (location.hash === "#cookie-settings") return;
+  if (stopPreview || location.hash.startsWith("#watch=") || readShareFragment(location.hash)) showLinkedBoard();
 });
