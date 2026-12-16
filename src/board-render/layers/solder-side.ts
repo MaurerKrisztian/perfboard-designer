@@ -51,18 +51,40 @@ export function firstPins(project: ProjectFile): GridPos[] {
   return firsts;
 }
 
-// During a build guide's step (`build`), the joints it still has to solder are left bare and ringed.
+// The joints under the surface-mount parts' ends, inside the mirrored group: drawn before those parts,
+// which lie on them, so the solder shows round their ends and not over what they're marked with (a
+// diode's band, an LED's cathode end), which is read from this side.
+export function drawPadJoints(painter: Painter, project: ProjectFile, build?: BoardView["build"]) {
+  const pads = copperPads(project);
+  const joints = build && buildJoints(project, build);
+  for (const at of solderJoints(project)) {
+    if (pads.has(key(at)) && !waitsForSolder(build, joints, at)) drawJoint(painter, gridToPx(at[0]), gridToPx(at[1]), 1);
+  }
+}
+
+// The holes with a surface-mount part's pad.
+function copperPads(project: ProjectFile): Set<string> {
+  return new Set(partPins(project).flatMap(part => part.side === "bottom" ? part.pins.map(pin => key(pin.at)) : []));
+}
+
+// A blob of solder, its shine to the upper left (`shineSide` 1 in the mirrored group, which turns it).
+function drawJoint(painter: Painter, x: number, y: number, shineSide: 1 | -1 = -1) {
+  painter.circle(x, y, SOLDER_JOINT_RADIUS, {fill: SOLDER_COLOR, stroke: {paint: SOLDER_EDGE, width: 2}});
+  painter.circle(x + 2.5 * shineSide, y - 2.5, 3.2, {fill: SOLDER_SHINE});
+}
+
+// Every other joint. During a build guide's step (`build`), the joints it still has to solder are left
+// bare and ringed.
 export function drawSolderJoints(painter: Painter, project: ProjectFile, width: number, build?: BoardView["build"]) {
   const half = PAD_RADIUS + 5;
   for (const [col, row] of firstPins(project)) {
     painter.rect(mirroredX(col, width) - half, gridToPx(row) - half, half * 2, half * 2, {stroke: {paint: PIN1_COLOR, width: 2.5}}, 2);
   }
   const joints = build && buildJoints(project, build);
+  const pads = copperPads(project);
   for (const at of solderJoints(project)) {
-    if (waitsForSolder(build, joints, at)) continue;
-    const x = mirroredX(at[0], width), y = gridToPx(at[1]);
-    painter.circle(x, y, SOLDER_JOINT_RADIUS, {fill: SOLDER_COLOR, stroke: {paint: SOLDER_EDGE, width: 2}});
-    painter.circle(x - 2.5, y - 2.5, 3.2, {fill: SOLDER_SHINE});
+    if (pads.has(key(at)) || waitsForSolder(build, joints, at)) continue;
+    drawJoint(painter, mirroredX(at[0], width), gridToPx(at[1]));
   }
   // The joints still to solder and the cuts still to make, ringed; those of the thing pointed at
   // haloed, the rest faded back.

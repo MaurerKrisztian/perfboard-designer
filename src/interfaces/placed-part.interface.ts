@@ -11,8 +11,9 @@ import type {PlacedAdvancedComponent} from "../features/advanced-components/plac
 export interface PlacedPart {
   readonly kind: "ic" | "standard-component" | "advanced-component";
   // ICs lie under the holes, components stand above the wires (as the board renderer draws
-  // them), so a click finds the part on top first.
-  readonly layer: "under-board" | "over-wires";
+  // them), so a click finds the part on top first; a surface-mount part lies on the copper side,
+  // under them all, so a click finds it last.
+  readonly layer: "under-board" | "over-wires" | "solder-side";
   // Reference designator (R1, U2...), unique on the board. Empty until placePart, or loading a
   // project, gives it one (see project-file/part-refs.ts).
   ref: string;

@@ -182,11 +182,12 @@ export class BoardEditor3d {
     const onBoard = !!facePoint && Math.abs(facePoint.x) <= this.model.frame.width / 2 && Math.abs(facePoint.z) <= this.model.frame.depth / 2;
     const faceDistance = onBoard && facePoint ? facePoint.distanceTo(ray.origin) : Infinity;
     let best: {hit: Intersection; item: ModelItem} | undefined;
-    // From below, only the wires and solder under the board are seen to pick: the parts are on its
-    // other side, but for the tips of their leads.
+    // From below, only the wires, solder and surface-mount parts under the board are seen to pick:
+    // the other parts are on its other side, but for the tips of their leads. From above, those
+    // surface-mount parts are hidden under it.
     const fromBelow = this.fromBelow;
     for (const target of this.model.pickTargets()) {
-      if (fromBelow && target.item.kind === "part") continue;
+      if (target.item.kind === "part" && fromBelow !== !!target.bottom) continue;
       if (!ray.intersectsBox(target.bounds)) continue;
       const hits = this.raycaster.intersectObject(target.object, true).filter(hit => !hit.object.userData.mark);
       const first = hits[0];

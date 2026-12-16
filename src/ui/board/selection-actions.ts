@@ -88,7 +88,8 @@ export function availableActions(): SelectionAction[] {
   const {part} = selection;
   const actions: SelectionAction[] = [...connect, "rotate"];
   if (canTurnRound(part)) actions.push("turn-round");
-  if (part.kind === "standard-component") actions.push("length");
+  // A surface-mount part's pads are as far apart as its package says.
+  if (part.kind === "standard-component" && !part.getDefinition()?.smd) actions.push("length");
   if (part.kind === "standard-component" && isLed(part.definitionId)) actions.push("color");
   if (part.kind !== "ic") actions.push("value");
   if (canRenamePins(part)) actions.push("pin-names");

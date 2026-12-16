@@ -88,7 +88,9 @@ export interface RouteModel {
   // The holes before and after one along its strip (n*2), -1 none.
   stripNbr: Int32Array;
   cut: Uint8Array;
+  // All electrical pins, including SMD pads, and the subset protruding through the top face.
   pin: Uint8Array;
+  throughPin: Uint8Array;
   // Who the hole is joined to already: a routed net (0…), another owner, or -1 for nobody.
   owner: Int32Array;
   // Jumper ends in the hole.
@@ -367,8 +369,16 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   }
 
   const pins = boardPins(project);
-  const pin = new Uint8Array(n);
-  for (const p of pins) if (holeAt(p.at) >= 0) pin[holeAt(p.at)] = 1;
+  const parts = partPins(project);
+  const pin = new Uint8Array(n), throughPin = new Uint8Array(n);
+  for (const part of parts) {
+    for (const p of part.pins) {
+      const h = holeAt(p.at);
+      if (h < 0) continue;
+      pin[h] = 1;
+      if (part.side !== "bottom") throughPin[h] = 1;
+    }
+  }
 
   // The nets to route, each as its islands.
   const pinsOfRoot = new Map<number, NetPin[]>();
@@ -467,9 +477,11 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   // What the parts' bodies cover, on the component side, by part (its index in `parts`).
   const covered = new Int32Array(n).fill(-1), under = new Int32Array(n * 4).fill(-1);
   const cover = (list: Int32Array, i: number, part: number) => list[i] = list[i] === -1 || list[i] === part ? part : -2;
-  const parts = partPins(project);
   parts.forEach((part, index) => {
     if (part.pins.some(p => !isOnBoard(board, p.at))) return;
+    // A surface-mount part lies on the copper side, and one on neighbouring holes covers nothing there
+    // but the step between its own pads.
+    if (part.side === "bottom") return;
     const pinHoles = new Set(part.pins.map(p => holeAt(p.at)));
     for (const at of part.coveredHoles) if (holeAt(at) >= 0) cover(covered, holeAt(at), index);
     // Steps whose middle is inside `inside` (and holes, but its pins), in a box round the part.
@@ -579,7 +591,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
 
   return {
     cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : breadboard ? {strips: "vertical" as const, fixedStrips: true, oneEach: true} : {}),
-    copper, layers, nbr, stripNbr, cut, pin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
+    copper, layers, nbr, stripNbr, cut, pin, throughPin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
   };
 }
 

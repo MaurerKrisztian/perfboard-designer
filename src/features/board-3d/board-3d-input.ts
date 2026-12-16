@@ -186,8 +186,9 @@ function aimAt(pick: BoardPick): Point {
 }
 
 // The part seen under the pointer at each point it was mapped to (the last few), so the flat
-// board's hit tests find a part only where it's seen (findPartAt asks seenPartAt): none from below
-// the board, whose parts are on its other side, none on the board beside a part.
+// board's hit tests find a part only where it's seen (findPartAt asks seenPartAt): from below the
+// board only the surface-mount parts there, the rest being on its other side, and none on the board
+// beside a part.
 const seenAt = new Map<string, string | undefined>();
 const SEEN_KEPT = 64;
 

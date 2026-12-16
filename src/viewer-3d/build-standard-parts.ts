@@ -2,11 +2,12 @@ import {
   CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshPhysicalMaterial,
   MeshStandardMaterial, Object3D, Shape, SphereGeometry, Vector2, Vector3,
 } from "three";
-import {LEAD_TIP_Y, paintedTexture, SceneKit, textPlane} from "./scene-kit";
+import {BOARD_BOTTOM_Y, LEAD_TIP_Y, paintedTexture, SceneKit, textPlane} from "./scene-kit";
 import {ViewerStandardPart} from "./project-data";
 import {formatComponentValue, parseComponentValue} from "../parts/component-value";
-import {getCeramicCapacitorCode, getResistorBandColors} from "../parts/component-value-codes";
-import {CanSize, CERAMIC_DISC, getComponentDefinition, ledFlangeDiameter, ledPaint} from "../parts/component-definitions";
+import {getCeramicCapacitorCode, getResistorBandColors, getSmdResistorCode} from "../parts/component-value-codes";
+import {CanSize, CERAMIC_DISC, ComponentDefinition, getComponentDefinition, ledFlangeDiameter, ledPaint} from "../parts/component-definitions";
+import {SMD_PACKAGES} from "../parts/smd-packages";
 
 // Every two-lead part is modelled in a local frame where the start hole is the origin and the
 // end hole lies on +x, then the frame is swung onto the real hole positions. So "-x side"
@@ -318,6 +319,79 @@ function buildLed(kit: SceneKit, span: number, color?: string, diameter = 5): Gr
   return group;
 }
 
+// --- Surface-mount parts: flat on the copper side, under the board ---
+
+// How far a chip's base is below the board's bottom face: the pads' copper and the solder under its ends.
+const SMD_STANDOFF = 0.06;
+const SMD_BODIES = {resistor: "#25292f", capacitor: "#b88a55", led: "#eef0ea", diode: "#2b2f34", plain: "#3a4046"};
+
+// A surface-mount part (src/parts/smd-packages.ts) across its pads, built as it would stand on the top
+// face (its base on y = 0, its printing on top), then turned over about the line between its pads to
+// hang under the board: its printing faces whoever looks at the copper side, as a real one's does.
+function buildSmd(kit: SceneKit, span: number, def: ComponentDefinition, value?: string, color?: string): Group {
+  const pkg = SMD_PACKAGES[def.smd as keyof typeof SMD_PACKAGES];
+  const kind = def.led ? "led" : def.symbol === "resistor" ? "resistor" : def.symbol === "capacitor" ? "capacitor"
+    : def.leadLabels?.includes("K") ? "diode" : "plain";
+  const chip = new Group();
+  const cx = span / 2;
+  const bodyLength = pkg.length - 2 * pkg.terminal;
+  // Which way from its middle its cathode's end is: toward the start pad (-x) or the end pad.
+  const cathode = def.leadLabels?.[0] === "K" ? -1 : 1;
+  const height = kind === "capacitor" ? 1.0 : kind === "led" ? 0.75 : pkg.height;
+  const body = kit.standard(`smd-body:${kind}`, {color: SMD_BODIES[kind], roughness: kind === "capacitor" ? 0.7 : 0.45});
+  if (pkg.shape === "sod") {
+    // A moulded body over two flat leads, which come out of its ends and lie on the pads.
+    const lead = 0.15, leadLength = pkg.terminal + 0.5;
+    for (const side of [-1, 1]) {
+      chip.add(kit.box(leadLength, lead, pkg.terminalWidth, kit.leadMaterial, new Vector3(cx + side * (pkg.length / 2 - leadLength / 2), lead / 2, 0)));
+    }
+    chip.add(kit.box(bodyLength, height - 0.1, pkg.width, body, new Vector3(cx, 0.1 + (height - 0.1) / 2, 0)));
+    const band = kit.standard("smd-band", {color: "#cfd4da", roughness: 0.5});
+    chip.add(kit.box(0.35, 0.02, pkg.width * 0.98, band, new Vector3(cx + cathode * (bodyLength / 2 - 0.45), height + 0.01, 0)));
+  } else {
+    // A block with a tinned cap over each end, a touch bigger than the body.
+    chip.add(kit.box(bodyLength, height, pkg.width, body, new Vector3(cx, height / 2, 0)));
+    for (const side of [-1, 1]) {
+      chip.add(kit.box(pkg.terminal, height + 0.03, pkg.width + 0.03, kit.leadMaterial, new Vector3(cx + side * (pkg.length / 2 - pkg.terminal / 2), (height + 0.03) / 2, 0)));
+    }
+  }
+  if (kind === "resistor") {
+    const ohms = value ? parseComponentValue(value, "Ω") : undefined;
+    const code = ohms !== undefined ? getSmdResistorCode(ohms) : undefined;
+    if (code) {
+      const label = textPlane(code, bodyLength * 0.9, pkg.width * 0.75, "#eef2f6");
+      label.rotation.x = -Math.PI / 2;
+      label.position.set(cx, height + 0.005, 0);
+      chip.add(label);
+    }
+  } else if (kind === "led") {
+    // The lens on top, in its colour, and its cathode's end marked green.
+    const tint = color && color !== "rgb" ? ledPaint(color) ?? color : undefined;
+    const lensSize = new Vector3(bodyLength * 0.55, 0.12, pkg.width * 0.7);
+    if (color === "rgb") {
+      ["#ef4444", "#22c55e", "#3b82f6"].forEach((stripe, i) => {
+        const material = kit.standard(`smd-lens:${stripe}`, {color: stripe, emissive: stripe, emissiveIntensity: 0.35, roughness: 0.2});
+        chip.add(kit.box(lensSize.x / 3, lensSize.y, lensSize.z, material, new Vector3(cx + (i - 1) * lensSize.x / 3, height + lensSize.y / 2, 0)));
+      });
+    } else {
+      const lens = kit.standard(`smd-lens:${tint ?? "clear"}`, tint
+        ? {color: tint, emissive: tint, emissiveIntensity: 0.35, roughness: 0.2, transparent: true, opacity: 0.9}
+        : {color: "#f4f6f8", roughness: 0.15, transparent: true, opacity: 0.75});
+      chip.add(kit.box(lensSize.x, lensSize.y, lensSize.z, lens, new Vector3(cx, height + lensSize.y / 2, 0)));
+    }
+    const mark = kit.standard("smd-cathode-mark", {color: "#22c55e", roughness: 0.5});
+    chip.add(kit.box(0.2, 0.02, pkg.width * 0.8, mark, new Vector3(cx + cathode * (bodyLength / 2 - 0.25), height + 0.01, 0)));
+  }
+  // Turned over inside a group of its own, which buildStandardPart() places and turns like any part.
+  const under = new Group();
+  under.add(chip);
+  under.rotation.x = Math.PI;
+  under.position.y = BOARD_BOTTOM_Y - SMD_STANDOFF;
+  const group = new Group();
+  group.add(under);
+  return group;
+}
+
 function buildUnknown(kit: SceneKit, span: number): Group {
   const group = new Group();
   group.add(kit.box(Math.max(2, span * 0.6), 2, 2, kit.blackPlasticMaterial, new Vector3(span / 2, 1.5, 0)));
@@ -336,8 +410,10 @@ export function buildStandardPart(kit: SceneKit, part: ViewerStandardPart): Obje
   kit.solder(part.endX, part.endY);
 
   let group: Group;
-  const can = getComponentDefinition(part.definitionId)?.can;
-  if (can) group = buildElectrolyticCapacitor(kit, span, can, part.value);
+  const def = getComponentDefinition(part.definitionId);
+  const can = def?.can;
+  if (def?.smd) group = buildSmd(kit, span, def, part.value, part.color);
+  else if (can) group = buildElectrolyticCapacitor(kit, span, can, part.value);
   else switch (part.definitionId) {
     case "resistor": group = buildResistor(kit, span, part.value); break;
     case "zener-diode":

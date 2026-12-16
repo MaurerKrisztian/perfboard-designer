@@ -24,7 +24,7 @@ import {applyCanvasResolution} from "./canvas-sizing";
 import {setBoardSetup} from "./board-type";
 import {resetInteraction} from "./reset-interaction";
 import {requestRedraw} from "./redraw-request";
-import {applyPartFacts, partFacts, sameFacts} from "./part-facts";
+import {applyPartFacts, factsFor, partFacts, sameFacts} from "./part-facts";
 import {reportUsage} from "./analytics";
 import {onRedraw} from "./draw-canvas";
 
@@ -224,7 +224,8 @@ export function syncHeldParts(): boolean {
   for (const twin of held) {
     const part = here.get(twin.instanceId);
     if (!part || part.kind !== twin.kind) continue;
-    const facts = partFacts(part);
+    // As the twin takes them: its own package where they're the same part.
+    const facts = factsFor(twin, partFacts(part));
     if (sameFacts(partFacts(twin), facts)) continue;
     applyPartFacts(twin, facts);
     changed = true;

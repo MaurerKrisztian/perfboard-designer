@@ -30,6 +30,12 @@ export function boardParts(project: ProjectFile): BoardPart[] {
   ];
 }
 
+// Whether a part lies on the copper side: a surface-mount part (src/parts/smd-packages.ts), which the
+// board draws with what's on that side, under the board from above and at full strength from below.
+export function onCopperSide(part: BoardPart): boolean {
+  return part.kind === "standard-component" && !!getComponentDefinition(part.entry.definitionId)?.smd;
+}
+
 // One part on its own, as a tool previews where it would go: as its symbol when `look.symbol`.
 export function drawPart(painter: Painter, part: BoardPart, look: PartLook) {
   const artist = artistFor(part);
@@ -44,7 +50,8 @@ export function iconsUsedBy(project: ProjectFile): string[] {
   const layouts = [project, ...(project.breadboard ? [project.breadboard] : [])];
   for (const part of layouts.flatMap(layout => layout.placedStandardComponents)) {
     const def = getComponentDefinition(part.definitionId);
-    if (def) icons.add(getIconFile(def));
+    // A surface-mount part is drawn without its icon (smd-chip.ts).
+    if (def && !def.smd) icons.add(getIconFile(def));
   }
   for (const part of layouts.flatMap(layout => layout.placedAdvancedComponents)) {
     const def = advancedDefinitionFor(part);

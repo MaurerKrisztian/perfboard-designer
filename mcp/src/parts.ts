@@ -1,7 +1,7 @@
 import {
   ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
   ComponentDefinition, getCategoryPath, IC_DEFINITIONS, IcDefinition, isModuleCategory, PartKind, type PartFront, partPins,
-  type PartSide, PinOffset, type ProjectFile, Rotation, SavedIc, turnedSide,
+  type PartSide, PinOffset, type ProjectFile, Rotation, SavedIc, SMD_PACKAGES, turnedSide,
 } from "./editor";
 import {plural} from "./text";
 
@@ -32,6 +32,10 @@ export interface StandardCatalogPart extends CatalogPartBase {
   // A part standing up as a can (an electrolytic capacitor), in mm: how wide and tall the can is
   // and how far apart its leads come out of it.
   canMm?: ComponentDefinition["can"];
+  // A surface-mount part, soldered flat on the copper side across two holes' pads: its package, its
+  // size in mm, how many holes apart its pads go (in a row or a column), and the through-hole part
+  // that goes in its place on a breadboard.
+  smd?: {package: string; lengthMm: number; widthMm: number; padsApart: number; throughHole?: string};
 }
 
 export interface CatalogPin {
@@ -76,11 +80,15 @@ function categoryName(id: CategoryId): string {
 }
 
 function standardPart(def: ComponentDefinition): StandardCatalogPart {
+  const smd = def.smd ? SMD_PACKAGES[def.smd] : undefined;
   return {
     kind: "standard-component", id: def.id, name: def.name, category: categoryName(def.category),
     ...(def.keywords ? {keywords: def.keywords} : {}), refPrefix: def.refPrefix,
     ...(def.unit ? {valueUnit: def.unit} : {}), ...(def.leadLabels ? {leadLabels: def.leadLabels} : {}),
     led: def.led === true, ...(def.can ? {canMm: def.can} : {}),
+    ...(smd ? {smd: {
+      package: smd.name, lengthMm: smd.length, widthMm: smd.width, padsApart: smd.span, ...(def.throughHole ? {throughHole: def.throughHole} : {}),
+    }} : {}),
   };
 }
 
@@ -95,6 +103,14 @@ function canNotes(can: CanMm): string {
     + `its body reaches ${holes(can.diameter / 2)} from the middle between its leads, so keep other parts out of that. `
     + `Its leads come out ${can.leadPitch} mm apart: put them ${plural(canLeadHoles(can), "hole")} apart. `
     + "Pick the can size the capacitance and voltage need (a bigger value or voltage takes a bigger can).";
+}
+
+// How a surface-mount part goes on the board, for get_part.
+function smdNotes(smd: NonNullable<StandardCatalogPart["smd"]>): string {
+  const apart = smd.padsApart === 1 ? "neighbouring holes" : `holes ${smd.padsApart} apart`;
+  return `A surface-mount part (SMD, ${smd.package}, ${smd.lengthMm} x ${smd.widthMm} mm), soldered flat on the copper side with no leads through the board: put it in placedStandardComponents with \`from\` and \`to\` the holes whose pads it bridges, ${apart} in a row or a column. `
+    + "Its pad may share a hole with a through-hole pin or a wire's end, and it may lie under a part on the component side. Two SMD parts sharing one pad get a note. Sharing both pads is an overlap error. "
+    + `It can't go off the board or on a breadboard${smd.throughHole ? ` (place "${smd.throughHole}" there instead)` : ""}. On a stripboard, put it across the strips: along one it's shorted out.`;
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -198,7 +214,7 @@ export function searchParts(query?: string, kind?: PartKind): CatalogPart[] {
   });
 }
 
-const pinCount = (part: CatalogPart) => part.kind === "standard-component" ? "2 leads"
+const pinCount = (part: CatalogPart) => part.kind === "standard-component" ? (part.smd ? "2 pads, SMD" : "2 leads")
   : part.kind === "ic" ? `${part.heightPin * 2} pins`
   : part.sizable ? "rows x cols pins" : `${part.pins.length} pins`;
 
@@ -228,7 +244,7 @@ export function exampleEntry(part: CatalogPart, at: [number, number] = [1, 1], r
       return {
         list: "placedStandardComponents",
         entry: {
-          ref, definitionId: part.id, from: at, to: [at[0] + (part.canMm ? canLeadHoles(part.canMm) : 3), at[1]],
+          ref, definitionId: part.id, from: at, to: [at[0] + (part.smd ? part.smd.padsApart : part.canMm ? canLeadHoles(part.canMm) : 3), at[1]],
           ...(part.valueUnit ? {value: part.valueUnit === "Ω" ? "10k" : part.canMm ? "100u" : part.valueUnit === "F" ? "100n" : "10u"} : {}),
           ...(part.led ? {color: "#ef4444"} : {}),
         },
@@ -263,7 +279,7 @@ export function placementNotes(part: CatalogPart): string {
   switch (part.kind) {
     case "standard-component":
       return [
-        "A two-lead part: put it in placedStandardComponents with `from` and `to`, the two holes its leads go through (any two different holes; usually in line, 3 or more apart for a resistor or diode laid flat, 1-2 apart for a capacitor or LED standing up).",
+        part.smd ? smdNotes(part.smd) : "A two-lead part: put it in placedStandardComponents with `from` and `to`, the two holes its leads go through (any two different holes; usually in line, 3 or more apart for a resistor or diode laid flat, 1-2 apart for a capacitor or LED standing up).",
         part.leadLabels ? `Polarized: the \`from\` lead is ${part.leadLabels[0]} and the \`to\` lead is ${part.leadLabels[1]}.` : "The leads are interchangeable.",
         part.valueUnit ? `\`value\` is in ${part.valueUnit} with SI prefixes, e.g. "4.7k", "100n", "10u".` : part.led ? "" : FREE_TEXT_VALUE,
         part.led ? "`color` (\"#rrggbb\") is the LED's color." : "",

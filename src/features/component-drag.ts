@@ -12,7 +12,7 @@ import {HistoryState} from "../state/HistoryState";
 import {Selection, SelectionState} from "../state/SelectionState";
 import {buildDotIndex, dotPositionKey, findNearestDot} from "./dot-lookup";
 import {linePoints, setLinePoints} from "./line-path";
-import {pinsStraddleEdge} from "./off-board";
+import {isOnBoardPoint, isSmdPart, pinsStraddleEdge} from "./off-board";
 
 // Moving placed parts by dragging them, hole to hole: one part, or with several things selected,
 // every selected part and wire together. One undoable step either way.
@@ -67,7 +67,7 @@ export function updateDrag(x: number, y: number): boolean {
 // the holes there: a drag's step, or an arrow key's (nudge-selection.ts). Refuses the whole step,
 // changing nothing and returning false, if a hole anything covers would fall off the grid, or a
 // part would come to sit across the board's edge (off-board.ts): from the board to the space round
-// it, a part goes in one step, all of it.
+// it, a part goes in one step, all of it, but for a surface-mount part, which stays on the board.
 export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY: number, dotIndex: Map<string, IDot>): boolean {
   // Holes that are *already* off the grid are exempt: placement never checked that a part fits,
   // so a part placed overhanging an edge would otherwise be impossible to move anywhere at all.
@@ -80,6 +80,8 @@ export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY
     }
     const pins = part.getPinPositions();
     if (!pinsStraddleEdge(pins) && pinsStraddleEdge(pins.map(moved))) return false;
+    // A surface-mount part stays on the board's pads.
+    if (isSmdPart(part) && pins.every(isOnBoardPoint) && !pins.map(moved).every(isOnBoardPoint)) return false;
   }
   if (BoardState.isBreadboard) {
     const contacts = [...parts.flatMap(part => part.getPinPositions()), ...lines.flatMap(line => [line.start, line.end])];

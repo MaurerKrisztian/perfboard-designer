@@ -27,6 +27,9 @@ export interface PartLook {
   pinColor?: (pin: number) => string | undefined;
   // A chip not plugged in yet, as a build guide's step shows it: its empty socket.
   socket?: boolean;
+  // Seen from the solder side, mirrored (a surface-mount part there): nothing printed on it, which
+  // the mirror would turn round.
+  fromBelow?: boolean;
 }
 
 // Where a part's label (ref and value, "R1 10kΩ") goes. Beside it: the top-left corner of the

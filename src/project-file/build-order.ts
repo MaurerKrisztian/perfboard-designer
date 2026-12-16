@@ -90,9 +90,13 @@ function wireStage(wire: SavedWire): BuildStage {
   return isBottomWire(wire) ? "wiring" : "links";
 }
 
-// Whether it's done copper side up.
+// Whether it's done copper side up: a surface-mount part goes on that side too.
 function isCopperSide(item: BuildItem, project: ProjectFile): boolean {
   if (item.kind === "cut") return true;
+  if (item.kind === "part") {
+    const entry = partEntry(project, item.ref);
+    return !!entry && "definitionId" in entry && !!getComponentDefinition(entry.definitionId)?.smd;
+  }
   if (item.kind !== "wire") return false;
   const wire = project.wires[item.index];
   return isSolderPath(wire) || isBottomWire(wire);
@@ -195,8 +199,10 @@ function andList(names: string[]): string {
 // The parts that sit over a link on the component side, which has to be on the board before they go
 // in: a chip or fixed-pin part over the holes its body covers (a chip's middle), a two-lead part over
 // the line between its leads. A link passing over one of a part's pins, or bending there, goes over
-// that part instead; one ending at a pin goes in with it (tieLinksToParts()).
-function partsOver(wire: SavedWire, parts: PartPins[]): string[] {
+// that part instead; one ending at a pin goes in with it (tieLinksToParts()). A surface-mount part is
+// on the other side, the copper side.
+function partsOver(wire: SavedWire, allParts: PartPins[]): string[] {
+  const parts = allParts.filter(part => part.side !== "bottom");
   const route = new Set(solderPathHoles(wire).map(holeKey));
   const passed = new Set([...route].filter(key => key !== holeKey(wire.from) && key !== holeKey(wire.to)));
   const legs = wireLegs(wire);
@@ -217,13 +223,14 @@ function partsOver(wire: SavedWire, parts: PartPins[]): string[] {
 // the two go through together and are soldered as one joint, so the link goes in with that part. A
 // link a part sits over (partsOver()) has to be on the board first, so it goes in just before that
 // part. Links that meet in a hole go in together, so they go with the same part: whichever of all
-// those goes in first. A hole a part is plugged into is its female header's.
+// those goes in first. A hole a part is plugged into is its female header's. A surface-mount part's
+// pad isn't through the hole: the link is soldered first, and the part onto that joint later.
 function tieLinksToParts(items: BuildItem[], project: ProjectFile) {
   const parts = partPins(project);
   const plugged = pluggedRefs(items);
   const pinOf = new Map<string, string>();
   for (const part of parts) {
-    if (!plugged.has(part.ref)) for (const pin of part.pins) pinOf.set(holeKey(pin.at), part.ref);
+    if (!plugged.has(part.ref) && part.side !== "bottom") for (const pin of part.pins) pinOf.set(holeKey(pin.at), part.ref);
   }
   const stageOf = new Map(items.flatMap(item => item.kind === "part" ? [[item.ref, item.stage] as const] : []));
   const links = items.filter((item): item is WireItem => item.kind === "wire" && item.stage === "links");
@@ -577,7 +584,9 @@ function orientation(
   const def = definitionId ? getComponentDefinition(definitionId) : undefined;
   if (def?.leadLabels) {
     const cathode = pins.find(pin => pin.label === "K");
-    if (cathode) return `${def.led ? "flat side" : "band"} (K) at ${holeName(board, cathode.at)}`;
+    // A surface-mount LED marks its cathode's end (a green line or a T), a through-hole one has a flat.
+    const mark = def.led ? (def.smd ? "cathode mark" : "flat side") : "band";
+    if (cathode) return `${mark} (K) at ${holeName(board, cathode.at)}`;
     const negative = pins.find(pin => pin.label === "-" || pin.label === "−");
     if (negative) return `stripe (−) at ${holeName(board, negative.at)}`;
   }
@@ -682,10 +691,12 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
       if (item.kind === "part") partStep.set(item.ref, index);
     }
   });
-  // A hole a part is plugged into is its female header's: the header's pin is soldered there.
+  // A hole a part is plugged into is its female header's: the header's pin is soldered there. A
+  // surface-mount part's pad is soldered onto the joint, whatever went through the hole first.
   const plugged = pluggedRefs(steps.flatMap(step => step.items));
-  const pinAt = new Map<string, NetPin>(boardPins(project).filter(pin => !plugged.has(pin.ref)).map(pin => [holeKey(pin.at), pin]));
   const parts = partPins(project);
+  const onCopper = new Set(parts.flatMap(part => part.side === "bottom" ? [part.ref] : []));
+  const pinAt = new Map<string, NetPin>(boardPins(project).filter(pin => !plugged.has(pin.ref) && !onCopper.has(pin.ref)).map(pin => [holeKey(pin.at), pin]));
   const tips = new Map<string, string[]>();
   const add = (key: string, tip: string) => tips.set(key, [...(tips.get(key) ?? []), tip]);
   for (const step of steps) {

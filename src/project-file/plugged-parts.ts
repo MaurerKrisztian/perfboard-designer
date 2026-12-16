@@ -40,6 +40,8 @@ export function headerSockets(project: Parts, parts: PartPins[] = partPins(proje
   const socket = new Map<string, string>();
   const users = new Map<string, Set<string>>();
   for (const part of parts) {
+    // A surface-mount part's pad on a header's pin is on the copper side: it doesn't fill the socket.
+    if (part.side === "bottom") continue;
     for (const pin of part.pins) {
       if (!isOnBoard(project.board, pin.at)) continue;
       const at = holeKey(pin.at);
@@ -74,7 +76,8 @@ export function pluggedParts(project: Parts, parts: PartPins[] = partPins(projec
   if (!project.placedAdvancedComponents.some(isFemaleHeader)) return plugged;
   const sockets = headerSockets(project, parts);
   for (const part of parts) {
-    if (!part.known) continue;
+    // A surface-mount part's pads are on the copper side, soldered to the header's pins there.
+    if (!part.known || part.side === "bottom") continue;
     const into = socketsFor(sockets, part.pins, part.ref);
     if (into) plugged.set(part.ref, into);
   }

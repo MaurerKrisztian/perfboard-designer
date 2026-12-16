@@ -11,6 +11,7 @@ import {partLabels, viewerAdvancedPart, viewerBoard, viewerIc, viewerSolderPath,
 import {buildBoard, buildSolderJoints, buildSolderPath, buildWire} from "./build-board";
 import {buildIc} from "./build-ics";
 import {buildStandardPart} from "./build-standard-parts";
+import {getComponentDefinition} from "../parts/component-definitions";
 import {buildAdvancedPart} from "./build-advanced-parts";
 import {holeKey} from "./wire-paths";
 import {stackWires} from "./wire-stack";
@@ -41,6 +42,8 @@ interface PlacedPartModel {
   ref: string;
   identity: string;
   bounds: Box3;
+  // A surface-mount part, under the board.
+  bottom?: boolean;
   // How high it's lifted: OFF_BOARD_LIFT off the board, FEMALE_HEADER_HEIGHT plugged into female
   // headers, else 0.
   lift: number;
@@ -59,6 +62,13 @@ export interface PickTarget {
   object: Object3D;
   bounds: Box3;
   item: ModelItem;
+  // Under the board: a surface-mount part, seen only from below.
+  bottom?: boolean;
+}
+
+/** Whether a part is under the board, on its copper side: a surface-mount one. */
+export function isUnderBoard(part: BoardPart): boolean {
+  return part.kind === "standard-component" && !!getComponentDefinition(part.entry.definitionId)?.smd;
 }
 
 // An entry's fields but those named: what it looks like, without where it is or what it's called.
@@ -245,6 +255,7 @@ export class BoardModel {
         model.holder.name = labelOf(model.ref);
       }
       model.identity = want.identity;
+      model.bottom = isUnderBoard(want.part);
       model.holder.userData.pick = {kind: "part", ref: model.ref} satisfies ModelItem;
       next.push(model);
     }
@@ -262,8 +273,9 @@ export class BoardModel {
   }
 
   private updateWires(project: ProjectFile): boolean {
-    // A wire rises over a hole holding a pin, so where the parts' pins are counts too.
-    const pinHoles = this.parts.flatMap(model => this.partHoles(model).map(hole => holeKey(hole.px, hole.py))).sort();
+    // A top wire clears through-hole pins but lies flat over pads on the underside.
+    const pinHoles = this.parts.flatMap(model => this.partHoles(model).map(hole =>
+      (model.bottom ? "bottom:" : "") + holeKey(hole.px, hole.py))).sort();
     const wireKey = `${JSON.stringify(project.wires)}|${pinHoles.join(";")}`;
     if (wireKey === this.wireKey) return false;
     this.wireKey = wireKey;
@@ -328,7 +340,7 @@ export class BoardModel {
   /** The parts and wires a click can land on. */
   pickTargets(): PickTarget[] {
     return [
-      ...this.parts.map(model => ({object: model.holder, bounds: model.bounds, item: {kind: "part", ref: model.ref} as ModelItem})),
+      ...this.parts.map(model => ({object: model.holder, bounds: model.bounds, item: {kind: "part", ref: model.ref} as ModelItem, bottom: model.bottom})),
       ...this.wires.map(wire => ({object: wire.object, bounds: wire.bounds, item: {kind: "wire", index: wire.index} as ModelItem})),
     ];
   }
@@ -344,6 +356,7 @@ export class BoardModel {
   /** How high (mm) a part about to be placed would stand where its entry puts it: off the board, or
    *  plugged into the female headers there. */
   liftFor(part: BoardPart): number {
+    if (isUnderBoard(part)) return 0;
     const lift = this.liftAt(partLook(part).at);
     if (lift || (part.kind === "advanced-component" && isFemaleHeader(part.entry))) return lift;
     const [pins] = partPins({
@@ -362,6 +375,11 @@ export class BoardModel {
   /** A placed part's model, by ref. */
   partObject(ref: string): Object3D | undefined {
     return this.parts.find(model => model.ref === ref)?.holder;
+  }
+
+  /** Whether a placed part is under the board (a surface-mount one). */
+  partIsUnder(ref: string): boolean {
+    return !!this.parts.find(model => model.ref === ref)?.bottom;
   }
 
   partBounds(ref: string): Box3 | undefined {

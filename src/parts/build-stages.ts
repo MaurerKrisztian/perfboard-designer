@@ -25,6 +25,9 @@ export type BuildStage =
   // Jumper wires on the component side, once the parts are in. One sharing a hole with a part's pin
   // goes in with that part, and one a part sits over just before it (build-order.ts).
   | "links"
+  // Surface-mount parts on the copper side (smd-packages.ts), once every lead through the board is in
+  // and trimmed, so a chip can sit on a joint it shares.
+  | "smd"
   // The copper side: solder bridging neighboring pads...
   | "bridges"
   // ...then its longer runs, rails first, and the jumpers on that side.
@@ -61,6 +64,8 @@ export const BUILD_STAGES: readonly BuildStageInfo[] = [
     note: "Line up every pin before soldering any of them."},
   {id: "links", title: "Wire links",
     note: "Pull each link straight along the board, and bend its ends out underneath so it stays put when you turn the board over."},
+  {id: "smd", title: "Surface-mount parts", copperSide: true,
+    note: "On the copper side, with the leads there trimmed flush: tin one pad, hold the part on it with tweezers and melt the solder again, then solder its other end. Mind which way round the LEDs and diodes go."},
   {id: "bridges", title: "Solder bridges", copperSide: true,
     note: "On the copper side, join each pair of neighboring pads with a blob of solder."},
   {id: "wiring", title: "Copper-side wiring", copperSide: true,
@@ -103,6 +108,7 @@ const CATEGORY_STAGES: Partial<Record<CategoryId, BuildStage>> = {
   "batteries": "tall",
   "outputs": "tall",
   "motors": "tall",
+  "smd": "smd",
 };
 
 // When a part goes in: its definition's own stage, else its category's (or the nearest category

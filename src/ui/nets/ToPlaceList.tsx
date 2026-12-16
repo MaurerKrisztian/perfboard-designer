@@ -3,6 +3,7 @@ import type {ProjectFile} from "../../project-file/project-file";
 import {partsToPlace, placedIds, RequiredPart} from "../../project-file/requirements";
 import {partIcons} from "../../board-render";
 import {plannedPartValue} from "../../project-file/part-list";
+import {planForLayout} from "../../project-file/part-plans";
 import {getComponentDefinition} from "../../parts/component-definitions";
 import {advancedDefinitionFor} from "../../parts/custom-parts";
 import {placeRequiredParts, placingRequiredPart} from "../../features/parts-to-place";
@@ -73,7 +74,7 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
       </div>
       <ul className="reqs-to-place-list">
         {parts.map(part => {
-          const plan = part.part as RequiredPart;
+          const plan = planForLayout(part.part as RequiredPart, project.board.type === "breadboard");
           const icon = planIcon(part.ref, plan);
           return (
             <li key={part.id} className={cx("reqs-to-place-item", placing === part.id && "is-placing")}>

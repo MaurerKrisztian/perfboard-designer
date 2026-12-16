@@ -286,7 +286,8 @@
           <p>
             The <strong>Components</strong> list holds the whole part library in categories:
             passives (resistors, potentiometers, capacitors, crystals, fuses, inductors),
-            semiconductors (LEDs, addressable LEDs, diodes, transistors, MOSFETs), ICs (timers, logic,
+            semiconductors (LEDs, addressable LEDs, diodes, transistors, MOSFETs), SMD parts for the
+            solder side (1206 resistors, capacitors and LEDs, SOD-123 diodes), ICs (timers, logic,
             microcontrollers, op amps, power amplifiers, regulators, drivers, optocouplers, I/O expanders
             and memory),
             dev boards (Arduino Nano, Micro, Pro Micro and Pro Mini, ESP32, STM32 Blue Pill, Teensy,
@@ -331,6 +332,27 @@
             press <kbd>Esc</kbd> or click <strong>Select</strong>. Every part gets a reference designator
             automatically: R1, R2 for resistors, C1 for capacitors, D1 for diodes and LEDs, U1 for
             chips, J1 for connectors, and so on.
+          </p>
+          <h3 id="smd">SMD parts on the solder side</h3>
+          <p>
+            Surface-mount parts sit flat on the copper side, soldered across the pads of two
+            neighbouring holes, with no leads through the board. The <strong>SMD (solder side)</strong>
+            category has 1206 resistors, ceramic capacitors and LEDs, and SOD-123 diodes (plain, zener
+            and Schottky). Click the first pad, then click toward the pad beside it: the part takes the
+            neighbouring hole on that side. From the top they show faded, as they're under the board;
+            the <a href="#solder-side">solder side view</a> shows them as you'll see them when you solder,
+            and so does the 3D board from below. A resistor shows its printed code (103 for 10 kΩ), an
+            LED its green cathode mark and a diode its band.
+          </p>
+          <p>
+            An SMD part's pad can share a hole with another part's lead or a wire's end: solder the lead
+            first, trim it flush, then solder the SMD part's end onto that joint. The Nets panel shows a
+            note when two SMD parts share one pad. Sharing both pads is an error because the parts
+            overlap. On a stripboard, put them across the strips:
+            along a strip both ends would be on the same copper. They can't go off the board or on a
+            breadboard, where <strong>To place</strong> puts the through-hole part in instead. The build
+            guide puts them on from the solder side after the wire links, once every lead through the
+            board is in and trimmed.
           </p>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Layout</span></div>
@@ -772,8 +794,8 @@
             <kbd>B</kbd>; <strong>Layout</strong> goes back). The board turns over: you see it from below, mirrored the way it looks in
             your hand with the copper side up. The parts and wires show faintly through it for
             bearings, and every hole you need to solder gets a bright solder blob: each pin and lead,
-            each end of a wire, and every hole a solder path covers. Solder paths show at full
-            strength, since this is the side you make them on. A wire runs right into the blobs of
+            each end of a wire, and every hole a solder path covers. Solder paths and
+            <a href="#smd">SMD parts</a> show at full strength, since this is the side they go on. A wire runs right into the blobs of
             the holes it's soldered into, and stops short, with a gap, of any joint it only passes
             over, so you can tell at a glance which joints it belongs to.
           </p>
@@ -820,7 +842,8 @@
             and diodes, sockets and headers, small capacitors and transistors, then LEDs, electrolytics
             and regulators, connectors, switches and tall parts, and modules. Parts with the same value
             come together, so you work from one bag at a time. The wires come once every part is in: the
-            wire links, then the copper side's solder bridges and wiring, soldered onto the parts' joints,
+            wire links, then from the copper side the <a href="#smd">SMD parts</a>, then its solder bridges
+            and wiring, soldered onto the parts' joints,
             and last, a test with the chips out before they go into their sockets, and the parts on
             female headers into theirs. A link goes in earlier
             only when it has to, and its line says so: one that shares a hole with a part's pin goes in

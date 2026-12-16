@@ -1,7 +1,7 @@
 import type {Part} from "../interfaces/placed-part.interface";
 import type {PartFacts} from "../interfaces/change.interface";
 import type {RequiredPart} from "../project-file/requirements";
-import {isLed, ledColorLabel} from "../parts/component-definitions";
+import {isLed, ledColorLabel, samePartAnyPackage} from "../parts/component-definitions";
 
 // A placed part's facts that its symbol in the schematic shows and edits too: its ref, value, an
 // LED's colour and a fixed-pin part's own pin names. A change from the schematic is recorded with
@@ -15,7 +15,16 @@ export function partFacts(part: Part): PartFacts {
   return {ref: part.ref, ...(part.value ? {value: part.value} : {}), ...(part.pinDescription ? {pinDescription: {...part.pinDescription}} : {})};
 }
 
-export function applyPartFacts(part: Part, facts: PartFacts) {
+// The facts as `part` takes them: a two-lead part keeps its own definition where theirs is the same
+// part in another package (a surface-mount resistor on the board, a through-hole one on the
+// breadboard, the schematic's either), as each layout mounts it its own way.
+export function factsFor(part: Part, facts: PartFacts): PartFacts {
+  if (part.kind !== "standard-component" || !facts.definitionId || facts.definitionId === part.definitionId) return facts;
+  return samePartAnyPackage(facts.definitionId, part.definitionId) ? {...facts, definitionId: part.definitionId} : facts;
+}
+
+export function applyPartFacts(part: Part, given: PartFacts) {
+  const facts = factsFor(part, given);
   part.ref = facts.ref;
   if (part.kind === "ic") return;
   part.value = facts.value;
@@ -37,9 +46,9 @@ export function factsFromPlan(ref: string, plan: RequiredPart, part: Part): Part
     // Older files can encode an LED using just its colour, or also a display value.
     // Creating a drawing of an existing LED must keep that representation unchanged.
     const value = isLed(plan.definitionId) && color
-      ? part.definitionId === plan.definitionId && part.color === color ? part.value : ledColorLabel(color)
+      ? samePartAnyPackage(part.definitionId, plan.definitionId) && part.color === color ? part.value : ledColorLabel(color)
       : plan.value;
-    return {ref, definitionId: plan.definitionId, ...(value ? {value} : {}), ...(color ? {color} : {})};
+    return factsFor(part, {ref, definitionId: plan.definitionId, ...(value ? {value} : {}), ...(color ? {color} : {})});
   }
   if (part.kind === "advanced-component" && plan.kind === "advanced-component") {
     return {ref, ...(plan.value ? {value: plan.value} : {}), ...(plan.pinDescription ? {pinDescription: {...plan.pinDescription}} : {})};

@@ -113,8 +113,9 @@ export function removePart(part: Part): boolean {
 }
 
 // Topmost placed part under a canvas point, optionally limited to the parts `accept` allows.
-// Searches in reverse draw order (see drawBoard: the under-board layer first, then the layer
-// over the wires, each in list order), so a click lands on the part that's visibly on top. At a
+// Searches in reverse draw order (see drawBoard: the surface-mount parts on the copper side first,
+// faded, then the under-board layer, then the layer over the wires, each in list order), so a click
+// lands on the part that's visibly on top. At a
 // point a pointer on the 3D board was mapped to, only the part seen there is found
 // (Canvas.pointerMapper.seenPartAt): none seen from below the board, whose parts are on its other
 // side, and none where the pointer is on the board beside a part.
@@ -125,7 +126,7 @@ export function findPartAt(x: number, y: number, accept?: (part: Part) => boolea
 
 // The flat board's own hit test, whatever a pointer on the 3D board sees there.
 export function topPartAt(x: number, y: number, accept?: (part: Part) => boolean): Part | undefined {
-  for (const layer of ["over-wires", "under-board"] as const) {
+  for (const layer of ["over-wires", "under-board", "solder-side"] as const) {
     for (let i = PartState.parts.length - 1; i >= 0; i--) {
       const part = PartState.parts[i];
       if (part.layer === layer && part.containsPoint(x, y) && (!accept || accept(part))) return part;

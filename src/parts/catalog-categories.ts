@@ -15,6 +15,9 @@ const CATEGORY_LIST = [
   {id: "semiconductors.diodes", parentId: "semiconductors", name: "Diodes"},
   {id: "semiconductors.transistors", parentId: "semiconductors", name: "Transistors"},
 
+  // Surface-mount parts (smd-packages.ts), which go on the copper side rather than through the board.
+  {id: "smd", name: "SMD (solder side)", icon: "🟫", keywords: ["smd", "surface mount", "chip", "1206", "sod-123", "copper side", "solder side"]},
+
   {id: "ics", name: "ICs", icon: "🔲", keywords: ["ic", "chip", "integrated circuit", "dip"]},
   {id: "ics.timers", parentId: "ics", name: "Timers"},
   {id: "ics.logic", parentId: "ics", name: "Logic", keywords: ["gate", "74"]},
