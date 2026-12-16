@@ -1,6 +1,6 @@
 import {buildFemaleHeader} from "./parts/female-header";
 import {Group, Object3D} from "three";
-import {FEMALE_HEADER_HEIGHT, SceneKit} from "./scene-kit";
+import {BOARD_BOTTOM_Y, FEMALE_HEADER_HEIGHT, SceneKit} from "./scene-kit";
 import {ViewerAdvancedPart} from "./project-data";
 import {advancedDefinitionFor, CUSTOM_PART_ID, modelIdFor} from "../parts/custom-parts";
 import {advancedPartShape, advancedPinOffsets} from "../parts/part-geometry";
@@ -19,13 +19,14 @@ import {buildCustomModule} from "./parts/custom-module";
 
 export function buildAdvancedPart(kit: SceneKit, part: ViewerAdvancedPart): Object3D | null {
   const def = advancedDefinitionFor(part);
+  const bottom = part.mounting === "bottom";
   // In the part's own frame, for modelling it; the board places the solder joints.
   const offsets = def ? advancedPinOffsets(def, part.rows, part.cols) : [{dx: 0, dy: 0}];
 
   if (def) {
     const at = toGridPos({x: part.anchorX, y: part.anchorY});
     const shape = advancedPartShape(def, {at, rotation: part.rotationAngle, rows: part.rows, cols: part.cols});
-    for (const pin of shape.pins) kit.solder(gridToPx(pin.x), gridToPx(pin.y));
+    for (const pin of shape.pins) kit.solder(gridToPx(pin.x), gridToPx(pin.y), bottom);
   } else {
     kit.solder(part.anchorX, part.anchorY);
   }
@@ -63,6 +64,11 @@ export function buildAdvancedPart(kit: SceneKit, part: ViewerAdvancedPart): Obje
     group = headers;
   }
   group.position.copy(kit.frame.point(part.anchorX, part.anchorY));
+  // Mirror the height only. The block stays anchored to the same numbered holes.
+  if (bottom) {
+    group.scale.y = -1;
+    group.position.y = BOARD_BOTTOM_Y;
+  }
   // A rotation turns (1, 0) into (0, 1) at 90° (see rotateOffset) - clockwise on the y-down
   // canvas, which is a negative turn about the scene's y axis.
   group.rotation.y = -part.rotationAngle * Math.PI / 180;

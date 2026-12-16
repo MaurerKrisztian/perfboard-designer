@@ -52,7 +52,7 @@ export interface StackedWire {
 // top (`pale`: a JST's nylon, else a dupont's black); or a screw terminal's opening, the wire going
 // in along `inward`.
 export type FittedEnd =
-  | {kind: "plug"; at: Vector3; base: number; top: number; across: number; deep: number; pale: boolean}
+  | {kind: "plug"; bottom?: boolean; at: Vector3; base: number; top: number; across: number; deep: number; pale: boolean}
   | {kind: "screw"; opening: Vector3; inward: Vector3};
 
 // Where plugs stand (mm): a dupont housing pushed onto a header's pins sits on its plastic, one
@@ -407,7 +407,9 @@ export function stackWires(project: ProjectFile, frame: BoardFrame): StackedWire
 
       laid.add(index, path.map((p, k) => ({x: p.x, z: p.z, h: height[k]})), radius);
       widest = Math.max(widest, radius);
-      const laidLine = simplified(path.map((p, k) => new Vector3(p.x, bottom ? BOARD_BOTTOM_Y - height[k] : height[k], p.z)));
+      const points = path.map((p, k) => new Vector3(p.x, bottom ? BOARD_BOTTOM_Y - height[k] : height[k], p.z));
+      if (lead) followHeaderSide(points, fitted, frame, radius);
+      const laidLine = simplified(points);
       const joined = {from: plainBend(keyOf(wire.from)), to: plainBend(keyOf(wire.to))};
       const line = lead ? outOfPlugs(laidLine, fitted) : laidLine;
       const atPin = (end: "from" | "to") => bottom ? pins.has(keyOf(wire[end])) : lead && onLiftedPin(end);
@@ -453,7 +455,7 @@ function fittedEnd(fitting: WireFitting, frame: BoardFrame, lift: number): Fitte
   const deep = fitting.kind === "jst" ? JST_DEPTH : PLUG_SIDE;
   const alongX = Math.abs(fx) > Math.abs(fy);
   return {
-    kind: "plug", at: new Vector3(frame.x(gridToPx(fitting.at[0])), lift, frame.z(gridToPx(fitting.at[1]))), base: base + lift, top: top + lift,
+    kind: "plug", bottom: fitting.bottom, at: new Vector3(frame.x(gridToPx(fitting.at[0])), lift, frame.z(gridToPx(fitting.at[1]))), base: base + lift, top: top + lift,
     across: alongX ? deep : PLUG_SIDE, deep: alongX ? PLUG_SIDE : deep, pale: fitting.kind === "jst",
   };
 }
@@ -505,6 +507,26 @@ function leadHeights(path: FlatPoint[], from: {height: number; hold: number}, to
   });
 }
 
+// Heights so far are distances from the supporting face. A lead plugged in from
+// below follows the underside until it can turn round the edge of the board.
+function followHeaderSide(points: Vector3[], fitted: StackedWire["fitted"], frame: BoardFrame, radius: number) {
+  const below = (end?: FittedEnd) => end?.kind === "plug" && !!end.bottom;
+  const from = below(fitted.from), to = below(fitted.to);
+  if (!from && !to) return;
+  for (const end of [fitted.from, fitted.to]) {
+    if (end?.kind !== "plug" || !end.bottom) continue;
+    end.top = BOARD_BOTTOM_Y - end.top;
+    end.base = BOARD_BOTTOM_Y - end.base;
+  }
+  if (!from) points.reverse();
+  // Switch faces at the first point clear of the board. Both ends can be underneath.
+  for (const point of points) {
+    if (!(from && to) && (Math.abs(point.x) > frame.width / 2 + radius || Math.abs(point.z) > frame.depth / 2 + radius)) break;
+    point.y = BOARD_BOTTOM_Y - point.y;
+  }
+  if (!from) points.reverse();
+}
+
 // The line with each end on a plug coming up out of its top: straight up, then bending over into
 // the line where it runs on (endRest()).
 function outOfPlugs(line: Vector3[], fitted: StackedWire["fitted"]): Vector3[] {
@@ -517,7 +539,8 @@ function outOfPlugs(line: Vector3[], fitted: StackedWire["fitted"]): Vector3[] {
 // `line` starting over the plug `end`, starting in its top instead.
 function outOfPlug(line: Vector3[], end: Extract<FittedEnd, {kind: "plug"}>): Vector3[] {
   const top = new Vector3(end.at.x, end.top, end.at.z);
-  const riser = new Vector3(end.at.x, end.top + PLUG_RISE, end.at.z);
+  const direction = end.bottom ? -1 : 1;
+  const riser = new Vector3(end.at.x, end.top + direction * PLUG_RISE, end.at.z);
   const kept = withoutFirst(line, PLUG_BEND);
   const q = kept[0];
   // Which way it runs on from there: along the line, or else away from the plug.
@@ -526,7 +549,7 @@ function outOfPlug(line: Vector3[], end: Extract<FittedEnd, {kind: "plug"}>): Ve
   heading.normalize();
   // A cubic close to a quarter circle when the two ends are square to each other.
   const pull = riser.distanceTo(q) * 0.39;
-  const c1 = riser.clone().add(new Vector3(0, pull, 0));
+  const c1 = riser.clone().add(new Vector3(0, direction * pull, 0));
   const c2 = q.clone().addScaledVector(heading, -pull);
   const bend: Vector3[] = [];
   for (let k = 1; k < PLUG_BEND_STEPS; k++) {

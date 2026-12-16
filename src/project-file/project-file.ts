@@ -185,7 +185,7 @@ export type WireSide = "top" | "bottom";
 // ignoring case. See part-refs.ts.
 
 // Optional board-only assembly detail. Older readers ignore it, as with pin names.
-export type Mounting = "socket" | "direct" | "headers" | "removable" | "wire-legs";
+export type Mounting = "socket" | "direct" | "headers" | "removable" | "wire-legs" | "top" | "bottom";
 
 export interface SavedIc {
   mounting?: Mounting;

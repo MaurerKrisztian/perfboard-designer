@@ -112,10 +112,12 @@ export function partList(project: ProjectFile): PartListRow[] {
   }
   for (const entry of project.placedAdvancedComponents) {
     const def = advancedDefinitionFor(entry);
+    const location = place(entry.ref);
+    if (entry.mounting === "bottom" && !location.offBoard && project.board.type !== "breadboard") location.position += " (solder side)";
     const size = def?.gridSizable ? ` (${entry.rows} × ${entry.cols})` : "";
     rows.push({
       ref: entry.ref, kind: "advanced-component", part: def ? `${def.name}${size}` : entry.definitionId,
-      ...valueOf(entry.value, def?.unit), ...kindOf(def?.category), ...place(entry.ref),
+      ...valueOf(entry.value, def?.unit), ...kindOf(def?.category), ...location,
     });
   }
   return rows.sort((a, b) => byRef(a.ref, b.ref));

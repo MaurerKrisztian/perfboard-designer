@@ -361,7 +361,7 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const r = readerFor(boardEntry, version);
   if (!r) throw new ProjectFileError(NOT_A_PROJECT);
   const board = version >= 3 ? r.board(boardEntry) : r.perfboard();
-  const {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = readLayout(r, data, version);
+  const {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = readLayout(r, data, version, board);
 
   const customIcs = r.list(data.customIcs, readCustomIc);
 
@@ -401,7 +401,7 @@ function readerFor(boardEntry: Entry, version: GridVersion): Reader | undefined 
 }
 
 // A layout's notes, wires and parts (the board's, or the breadboard's), read onto `r`'s grid.
-function readLayout(r: Reader, data: Entry, version: GridVersion) {
+function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBoard) {
   // Where a part or a jumper may go: on the board, or off it in the space round it.
   const place = (value: unknown) => r.place(value);
   const hole = (value: unknown) => r.gridPos(value);
@@ -464,7 +464,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion) {
     return {
       instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", definitionId: custom ? CUSTOM_PART_ID : definitionId, at, rotation: rotation(entry.rotation),
       rows, cols,
-      ...optional("mounting", readMounting({definitionId, custom}, entry.mounting)),
+      ...optional("mounting", readMounting({definitionId, custom}, board.type === "breadboard" && def?.gridSizable ? undefined : entry.mounting)),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
     };
@@ -484,7 +484,7 @@ function readBreadboard(value: unknown, project: ProjectFile): {layout?: SavedBr
   if (!data || !boardEntry || boardEntry.type !== "breadboard" || !isBreadboardSize(boardEntry.size)) return {skipped: data ? 1 : 0};
   const r = readerFor(boardEntry, PROJECT_FILE_VERSION) as Reader;
   const board = breadboardBoard(boardEntry.size, r.space);
-  const read = readLayout(r, data, PROJECT_FILE_VERSION);
+  const read = readLayout(r, data, PROJECT_FILE_VERSION, board);
   // Nothing on a breadboard is soldered, and it has no underside to wire: a solder path is left
   // out, a jumper said to be underneath lies on top.
   const wires = read.wires.filter(wire => wire.kind !== "solder").map(wire => {

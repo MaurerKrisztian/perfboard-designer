@@ -265,6 +265,7 @@ export class Router {
     if (!this.elecFixed(h, net) || m.pass[TOP][h] || m.pass[BOTTOM][h]) return Infinity;
     // A breadboard's hole takes one lead or one wire end: a jumper goes in an empty one.
     if (m.oneEach && (m.pin[h] || m.ends[h] || this.uses[h].some(use => use.kind & END))) return Infinity;
+    if (face === BOTTOM && m.bottomBlocked[h]) return Infinity;
     if (face === TOP && (m.topBlocked[h] || this.uses[h].some(use => use.kind & TOP_END))) return Infinity;
     let cost = m.ends[h] * 0.5;
     if (face === TOP) cost += this.underCost(m.covered[h], net);

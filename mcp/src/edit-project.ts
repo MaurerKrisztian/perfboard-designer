@@ -177,9 +177,16 @@ function setMounting(project: ProjectFile, ref: string, mounting: Op<"add_part">
   const found = findRef(project, ref);
   if (project.board.type === "breadboard" || found.kind === "standard-component" || !isOnBoard(project.board, found.entry.at)
       || !mountingChoices(found.entry).includes(mounting)) {
-    throw new OpError(`Mounting "${mounting}" doesn't apply to ${ref} here. Use socket or direct for a DIP, headers, removable or wire-legs for a module on the board.`);
+    throw new OpError(`Mounting "${mounting}" doesn't apply to ${ref} here. Use top or bottom for a header, socket or direct for a DIP, or headers, removable or wire-legs for a module.`);
   }
-  found.entry.mounting = mounting;
+  if (mounting === "bottom") {
+    const plugged = pluggedParts(project);
+    if (plugged.has(ref) || [...plugged.values()].some(headers => headers.includes(ref))) {
+      throw new OpError(`Unplug the parts sharing ${ref} before changing its mounting side.`);
+    }
+  }
+  if (mounting === "top") delete found.entry.mounting;
+  else found.entry.mounting = mounting;
 }
 
 // Places a part: given by `part`, `custom` or `chip`, or, for a ref the project plans but the board

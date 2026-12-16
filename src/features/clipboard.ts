@@ -179,7 +179,11 @@ function putDown(copy: Copy, corner: GridPos) {
   if (ToolState.active.kind !== "select") setActiveTool({kind: "select"});
   const dots = buildDotIndex();
   const dotAt = ([col, row]: GridPos) => dots.get(dotPositionKey(gridToPx(col + corner[0]), gridToPx(row + corner[1]))) as IDot;
-  placeItems(copy.parts.map(saved => partFromEntry(structuredClone(saved), dotAt)), copy.wires.map(wire => lineFromWire(wire, dotAt)));
+  const parts = copy.parts.map(saved => partFromEntry(structuredClone(saved), dotAt));
+  if (BoardState.isBreadboard) {
+    for (const part of parts) if (part.kind === "advanced-component" && part.mounting === "bottom") part.mounting = undefined;
+  }
+  placeItems(parts, copy.wires.map(wire => lineFromWire(wire, dotAt)));
   redrawCanvas();
 }
 

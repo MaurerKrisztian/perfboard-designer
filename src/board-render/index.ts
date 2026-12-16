@@ -19,7 +19,7 @@ export {SvgPainter, type SvgIcons, type SvgPainterOptions} from "./painter/svg-p
 export {cssFont} from "./painter/fonts";
 
 // Single parts, for the editor's placement previews.
-export {drawPart, iconsUsedBy} from "./artists";
+export {drawPart, iconsUsedBy, onCopperSide} from "./artists";
 export type {BoardPart, PartLook} from "./artists/part-artist";
 
 // Geometry the editor's hit tests share with the drawing, so clicking and drawing agree.

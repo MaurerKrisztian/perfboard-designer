@@ -83,7 +83,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
       if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref)) artist.draw(painter, part.entry, lookOf(part));
     }
   };
-  // Surface-mount parts, on the copper side: picked out (selected) or not.
+  // Parts on the copper side: picked out (selected) or not.
   const copperParts = (picked: boolean) => parts.filter(part => onCopperSide(part) && isSelected(view, {kind: "part", ref: part.entry.ref}) === picked);
 
   // 0. The space round the board for parts off it, where the editor shows it.
@@ -181,7 +181,7 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
     project.wires.forEach((wire, index) => {
       if (isSolderPath(wire) && !todo.has(index)) drawSolderPath(painter, wire);
     });
-    // The surface-mount parts on this face, at full strength, on the solder under their ends; a step's
+    // The parts on this face, at full strength, on the solder under their ends; a step's
     // still to put on outlined.
     drawPadJoints(painter, project, build);
     for (const part of copperParts) artistFor(part).draw(painter, part.entry, {...plainLook, fromBelow: true});

@@ -156,6 +156,18 @@ loading it. The empty breadboard should offer to place all 11 parts. Place U1 wi
   At 320, 360 and 390 CSS pixels, check Help, the project name and the three workspace labels.
   Fit a Full board, check column 63 is visible, then select a hole and use **Zoom**.
 
+### Header mounting sides
+
+- Place a male and a female header on a perfboard. Name pin 1, connect it, then choose
+  **Mounting → Solder side**. Check the holes, pin names and nets stay fixed through Undo,
+  Redo and reload. The body should be faint in Layout and visible from below in 2D and 3D.
+- Keep a second header on top. Check that the build guide puts the downward-facing header
+  in **Solder-side headers** and that the component list shows its side. A female header
+  holding a module must be unplugged before it can flip.
+- On both perfboard and stripboard, enable bottom jumpers and autoroute between two
+  downward-facing headers. Check that jumper ends use free holes. A manual jumper ending
+  directly at a downward-facing header should warn on either side.
+
 ### 3D wire junctions
 
 On an empty perfboard, load three normal jumpers from E14 to E10, E10 to E8 and E10 to J10.

@@ -62,9 +62,9 @@ export function drawPadJoints(painter: Painter, project: ProjectFile, build?: Bo
   }
 }
 
-// The holes with a surface-mount part's pad.
+// Paint joints beneath copper-side components, so they never cover the header openings.
 function copperPads(project: ProjectFile): Set<string> {
-  return new Set(partPins(project).flatMap(part => part.side === "bottom" ? part.pins.map(pin => key(pin.at)) : []));
+  return new Set(partPins(project).flatMap(part => part.side === "bottom" || part.bottomHeader ? part.pins.map(pin => key(pin.at)) : []));
 }
 
 // A blob of solder, its shine to the upper left (`shineSide` 1 in the mirrored group, which turns it).

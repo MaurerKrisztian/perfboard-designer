@@ -1,6 +1,6 @@
 import {boardMountings} from "../project-file/mounting";
 import {Box3, Group, Material, Mesh, Object3D, Vector3} from "three";
-import type {BoardPart} from "../board-render";
+import {type BoardPart, onCopperSide} from "../board-render";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import {isSolderPath} from "../project-file/wire-path";
@@ -12,7 +12,6 @@ import {partLabels, viewerAdvancedPart, viewerBoard, viewerIc, viewerSolderPath,
 import {buildBoard, buildSolderJoints, buildSolderPath, buildWire} from "./build-board";
 import {buildIc} from "./build-ics";
 import {buildStandardPart} from "./build-standard-parts";
-import {getComponentDefinition} from "../parts/component-definitions";
 import {buildAdvancedPart} from "./build-advanced-parts";
 import {holeKey} from "./wire-paths";
 import {stackWires} from "./wire-stack";
@@ -67,10 +66,7 @@ export interface PickTarget {
   bottom?: boolean;
 }
 
-/** Whether a part is under the board, on its copper side: a surface-mount one. */
-export function isUnderBoard(part: BoardPart): boolean {
-  return part.kind === "standard-component" && !!getComponentDefinition(part.entry.definitionId)?.smd;
-}
+export const isUnderBoard = onCopperSide;
 
 // An entry's fields but those named: what it looks like, without where it is or what it's called.
 function lookOf(entry: object, ...left: string[]): Record<string, unknown> {
@@ -274,7 +270,7 @@ export class BoardModel {
     const dx = model.at[0] - model.builtAt[0], dy = model.at[1] - model.builtAt[1];
     if (!dx && !dy) return model.holes;
     return model.holes.map(hole => ({
-      px: hole.px + dx * GRID_PITCH_PX, py: hole.py + dy * GRID_PITCH_PX, x: hole.x + dx * PITCH, z: hole.z + dy * PITCH,
+      ...hole, px: hole.px + dx * GRID_PITCH_PX, py: hole.py + dy * GRID_PITCH_PX, x: hole.x + dx * PITCH, z: hole.z + dy * PITCH,
     }));
   }
 
@@ -327,11 +323,13 @@ export class BoardModel {
     }
     const {width, height} = this.boardPx;
     const add = (hole: SolderedHole) => {
-      if (hole.px > 0 && hole.py > 0 && hole.px < width && hole.py < height) holes.set(holeKey(hole.px, hole.py), hole);
+      if (hole.px <= 0 || hole.py <= 0 || hole.px >= width || hole.py >= height) return;
+      const key = holeKey(hole.px, hole.py);
+      if (!holes.get(key)?.top) holes.set(key, hole);
     };
     for (const model of this.parts) for (const hole of this.partHoles(model)) add(hole);
     for (const hole of this.wires.flatMap(wire => wire.holes)) add(hole);
-    const jointsKey = Array.from(holes.keys()).sort().join(";");
+    const jointsKey = Array.from(holes, ([key, hole]) => hole.top ? `top:${key}` : key).sort().join(";");
     if (jointsKey === this.jointsKey) return false;
     this.jointsKey = jointsKey;
     if (this.joints) this.dispose3d(this.joints);

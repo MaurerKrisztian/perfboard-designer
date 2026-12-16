@@ -338,6 +338,12 @@ ends, and everything in a hole is joined: to connect two parts, run a wire betwe
 The exception is a part plugged into a female header (`female-header`), a module on headers say: with
 every pin in one of its sockets it stands on the header, the 3D view shows it on top and the build
 guide plugs it in after the test.
+
+For `header-pins` and `female-header`, `add_part` and `update_part` accept `mounting: "bottom"`
+to face the pins or sockets down on a perfboard or stripboard. Use `mounting: "top"` to return
+to the component side (the default). Pin numbers and holes stay fixed. Only upward-facing
+female headers accept parts placed above them.
+
 A jumper can lie on the solder side (`side: "bottom"`, format version 9): it joins its end holes the same way but never crosses a top wire.
 On a stripboard, every hole along a strip is joined up to the next cut, and a cut hole connects to
 nothing. `get_nets` and `validate_project` work this out with the same code as the

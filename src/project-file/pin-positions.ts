@@ -39,6 +39,8 @@ export interface PartPins {
   // it meets only what's on that face: it shares a pad with a lead soldered there, but never a hole
   // with a chip lying on the other side.
   side?: "bottom";
+  // Header bodies can sit underneath while their pins still occupy the drills on both faces.
+  bottomHeader?: boolean;
 }
 
 const hole = (p: GridPoint): GridPos => [Math.round(p.x), Math.round(p.y)];
@@ -102,6 +104,7 @@ export function partPins(project: Pick<ProjectFile, "placedIcs" | "placedStandar
       pins: shape.pins.map((p, i) => ({pin: i + 1, ...(def.pinLabels?.[i] ? {label: def.pinLabels[i]} : {}), at: hole(p)})),
       coveredHoles: shape.covered.map(hole),
       body: shape.body,
+      ...(part.mounting === "bottom" ? {bottomHeader: true} : {}),
     });
   }
 

@@ -30,6 +30,8 @@ export type BuildStage =
   // Surface-mount parts on the copper side (smd-packages.ts), once every lead through the board is in
   // and trimmed, so a chip can sit on a joint it shares.
   | "smd"
+  // Through-hole headers inserted from below, with the solder side facing up.
+  | "bottom-headers"
   // The copper side: solder bridging neighboring pads...
   | "bridges"
   // ...then its longer runs, rails first, and the jumpers on that side.
@@ -70,6 +72,8 @@ export const BUILD_STAGES: readonly BuildStageInfo[] = [
     note: "Pull each link straight along the board, and bend its ends out underneath so it stays put when you turn the board over."},
   {id: "smd", title: "Surface-mount parts", copperSide: true,
     note: "On the copper side, with the leads there trimmed flush: tin one pad, hold the part on it with tweezers and melt the solder again, then solder its other end. Mind which way round the LEDs and diodes go."},
+  {id: "bottom-headers", title: "Solder-side headers", copperSide: true,
+    note: "Insert the short leads from the solder side. Check that the pins or sockets face down and the copper pads are accessible before soldering."},
   {id: "bridges", title: "Solder bridges", copperSide: true,
     note: "On the copper side, join each pair of neighboring pads with a blob of solder."},
   {id: "wiring", title: "Copper-side wiring", copperSide: true,

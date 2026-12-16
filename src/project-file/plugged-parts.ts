@@ -20,9 +20,9 @@ type Parts = Pick<ProjectFile, "board" | "placedIcs" | "placedStandardComponents
 
 const holeKey = ([col, row]: readonly number[]) => `${col},${row}`;
 
-// Whether a placed fixed-pin part is a female header: a socket for other parts' pins.
+// Only upward-facing sockets can receive a part placed on the component side.
 export function isFemaleHeader(entry: SavedAdvancedComponent): boolean {
-  return advancedDefinitionFor(entry)?.connector === "socket";
+  return entry.mounting !== "bottom" && advancedDefinitionFor(entry)?.connector === "socket";
 }
 
 // The female headers' sockets on the board, and whose pins are in its holes.
@@ -77,7 +77,7 @@ export function pluggedParts(project: Parts, parts: PartPins[] = partPins(projec
   const sockets = headerSockets(project, parts);
   for (const part of parts) {
     // A surface-mount part's pads are on the copper side, soldered to the header's pins there.
-    if (!part.known || part.side === "bottom") continue;
+    if (!part.known || part.side === "bottom" || part.bottomHeader) continue;
     const into = socketsFor(sockets, part.pins, part.ref);
     if (into) plugged.set(part.ref, into);
   }

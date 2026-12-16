@@ -97,7 +97,10 @@ function drawTiledPins(painter: Painter, g: AdvancedGeometry, rotation: number, 
       stroke: {paint: SELECTION_COLOR, width: look.selected ? 3 : 2, ...(look.ghost ? {dash: GHOST_DASH} : {})},
     });
   }
-  for (const label of shownPinLabels(g, rotation)) drawPinLabel(painter, label);
+  for (const label of shownPinLabels(g, rotation)) {
+    if (look.fromBelow) painter.group({flipX: 2 * label.at.x}, () => drawPinLabel(painter, label));
+    else drawPinLabel(painter, label);
+  }
 }
 
 // How big the icon is drawn, in the part's unrotated frame.

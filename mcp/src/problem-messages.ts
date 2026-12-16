@@ -55,6 +55,7 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
     return `${wire(problem.wire)} runs between the same holes as ${wire(problem.first)}, ${showHole(problem.from)} and ${showHole(problem.to)}: remove one.`;
   case "wire-end-on-pin": {
     const at = `${wire(problem.wire)} shares ${showHole(problem.at)} with ${problem.ref} pin ${problem.pin}.`;
+    if (problem.bottomHeader) return `${at} The header covers the solder side. Use a free hole ${project.board.type === "stripboard" ? "on the same strip" : "with a solder bridge to the pin"}.`;
     if (problem.level === "note") return `${at} Check that the bare wire fits beside this lead.`;
     return project.board.type === "stripboard"
       ? `${at} The pin blocks top access. Use a free hole on the same uncut strip.`

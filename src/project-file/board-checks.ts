@@ -67,7 +67,7 @@ export type BoardProblem = {level: CheckLevel} & (
   // Wires, by their place in project.wires.
   | {kind: "zero-length-wire"; wire: number; at: GridPos}
   | {kind: "duplicate-wire"; wire: number; first: number; from: GridPos; to: GridPos}
-  | {kind: "wire-end-on-pin"; wire: number; at: GridPos; ref: string; pin: number}
+  | {kind: "wire-end-on-pin"; wire: number; at: GridPos; ref: string; pin: number; bottomHeader?: boolean}
   | {kind: "wire-end-loose"; wire: number; at: GridPos; offBoard: boolean}
   | {kind: "socket-taken"; wire: number; header: string; pin: number; part: string}
   | {kind: "pin-plugged-twice"; wires: number[]; ref: string; pin: number}
@@ -280,10 +280,11 @@ function checkHoles({project, parts, holes, plugged, problems}: Board) {
       ...(part && header && outside.length ? {notPlugged: {ref: part.ref, header, pins: outside.map(pin => pin.pin)}} : {}),
     });
   }
+  const bodyBelow = (part: PartPins) => part.side === "bottom" || !!part.bottomHeader;
   const overlaps = (a: Box, b: Box) =>
     a.left < b.right - 0.01 && b.left < a.right - 0.01 && a.top < b.bottom - 0.01 && b.top < a.bottom - 0.01;
   parts.forEach((a, i) => parts.slice(i + 1).forEach(b => {
-    if (a.body && b.body && a.side === b.side && !clashing.has(`${a.ref}|${b.ref}`) && overlaps(a.body, b.body)) {
+    if (a.body && b.body && bodyBelow(a) === bodyBelow(b) && !clashing.has(`${a.ref}|${b.ref}`) && overlaps(a.body, b.body)) {
       problems.push({level: "warning", kind: "parts-overlap", refs: [a.ref, b.ref]});
     }
   }));
@@ -298,6 +299,11 @@ function checkCopperSide(at: GridPos, users: {part: PartPins; user: HoleUser}[],
   const onCopper = users.filter(u => u.part.side === "bottom");
   const refsOf = (list: typeof users) => [...new Set(list.map(u => u.part.ref))];
   const bodies = onCopper.filter(u => u.user.body);
+  if (users.some(u => u.part.bottomHeader)) {
+    // The plastic housing sits directly over the pads, leaving no room for an SMD package.
+    problems.push({level: "error", kind: "hole-shared", at, users: users.map(u => u.user)});
+    return;
+  }
   if (bodies.length) {
     // The body, and every other part's pin, pad or body on this face (a lead through the hole is).
     const clash = users.filter(u => u.part.side === "bottom" || !u.user.body);
@@ -355,8 +361,8 @@ function checkWireEnds({project, parts, plugged, problems, badEnds}: Board) {
     for (const which of ["from", "to"] as const) {
       const end = wire[which];
       const pin = access?.get(holeKey(end));
-      if (pin && !isBottomWire(wire) && !fittings[i][which] && !sameHole(wire.from, wire.to)) {
-        problems.push({level: pin.thin ? "note" : "warning", kind: "wire-end-on-pin", wire: i, at: end, ref: pin.ref, pin: pin.pin});
+      if (pin && (!isBottomWire(wire) || pin.bottomHeader) && !fittings[i][which] && !sameHole(wire.from, wire.to)) {
+        problems.push({level: pin.thin ? "note" : "warning", kind: "wire-end-on-pin", wire: i, at: end, ref: pin.ref, pin: pin.pin, bottomHeader: pin.bottomHeader});
       }
       // On a breadboard, an end in a strip (or rail) with nothing else on it.
       if (project.board.type === "breadboard" && isOnBoard(project.board, end)) {

@@ -60,6 +60,7 @@ const UP = new Vector3(0, 1, 0);
 
 /** A hole something is soldered into: canvas px (to tell holes apart) and where it is on the board. */
 export interface SolderedHole {
+  top?: boolean;
   px: number;
   py: number;
   x: number;
@@ -129,9 +130,9 @@ export class SceneKit {
     return this.standard("black-plastic", {color: "#1c1f23", roughness: 0.55});
   }
 
-  /** Marks a hole as having something soldered into it (drawn as a joint on the underside). */
-  solder(px: number, py: number) {
-    this.solderedHoles.set(holeKey(px, py), {px, py, x: this.frame.x(px), z: this.frame.z(py)});
+  /** Downward-facing headers have their solder fillets on the top face. */
+  solder(px: number, py: number, top = false) {
+    this.solderedHoles.set(holeKey(px, py), {px, py, x: this.frame.x(px), z: this.frame.z(py), top});
   }
 
   rod(a: Vector3, b: Vector3, radius: number, material: Material): Mesh | null {

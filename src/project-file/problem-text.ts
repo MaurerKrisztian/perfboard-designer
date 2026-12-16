@@ -93,6 +93,12 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     return {title: `Two wires run from ${hole(problem.from)} to ${hole(problem.to)}`, detail: "One of them is enough: delete the other.", refs: []};
   case "wire-end-on-pin": {
     const pin = `${problem.ref} pin ${problem.pin}`;
+    if (problem.bottomHeader) return {
+      title: `${pin} blocks a wire at ${hole(problem.at)}`,
+      detail: project.board.type === "stripboard" ? "Use a free hole on the same uncut strip."
+        : "The header covers the solder side. Use an adjacent hole and bridge the pads.",
+      refs: [problem.ref],
+    };
     return {
       title: problem.level === "note" ? `A wire shares ${hole(problem.at)} with ${pin}` : `${pin} blocks a top wire at ${hole(problem.at)}`,
       detail: problem.level === "note"

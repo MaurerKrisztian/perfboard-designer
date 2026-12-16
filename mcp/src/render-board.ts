@@ -147,8 +147,8 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
       const off = part.pins.every(pin => !isOnBoard(board, pin.at)) ? ", off the board" : "";
       const into = plugged.get(part.ref);
       const onHeaders = into ? `, plugged into ${joinList(into)}` : "";
-      const smd = part.side === "bottom" ? ", SMD on the solder side" : "";
-      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}${smd}${onHeaders}: ${pins}`);
+      const side = part.side === "bottom" ? ", SMD on the solder side" : part.bottomHeader ? ", header on the solder side" : "";
+      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}${side}${onHeaders}: ${pins}`);
     }
   }
 

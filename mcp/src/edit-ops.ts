@@ -92,8 +92,8 @@ export const circuitFields = {
   layout: layout.optional(),
 };
 
-const mounting = z.enum(["socket", "direct", "headers", "removable", "wire-legs"]).optional()
-  .describe("On the board only. DIP chips take socket (default) or direct. Modules take headers (default), removable (male and female headers) or wire-legs.");
+const mounting = z.enum(["socket", "direct", "headers", "removable", "wire-legs", "top", "bottom"]).optional()
+  .describe("On the board only. Header pins and female headers take top (component side, default) or bottom (solder side), keeping pin numbers in place. DIP chips take socket (default) or direct. Modules take headers (default), removable (male and female headers) or wire-legs.");
 
 export const editOp = z.discriminatedUnion("op", [
   z.object({

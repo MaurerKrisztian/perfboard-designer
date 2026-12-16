@@ -1,3 +1,4 @@
+import {isOnBoard} from "../../project-file/off-board";
 import {ProjectFile} from "../../project-file/project-file";
 import {getComponentDefinition, getIconFile} from "../../parts/component-definitions";
 import {advancedDefinitionFor} from "../../parts/custom-parts";
@@ -26,13 +27,18 @@ export function boardParts(project: ProjectFile): BoardPart[] {
   return [
     ...project.placedIcs.map(entry => ({kind: "ic", entry}) as const),
     ...project.placedStandardComponents.map(entry => ({kind: "standard-component", entry}) as const),
-    ...project.placedAdvancedComponents.map(entry => ({kind: "advanced-component", entry}) as const),
+    ...project.placedAdvancedComponents.map(entry => ({
+      kind: "advanced-component",
+      entry: entry.mounting === "bottom" && (project.board.type === "breadboard" || !isOnBoard(project.board, entry.at))
+        ? {...entry, mounting: undefined} : entry,
+    }) as const),
   ];
 }
 
-// Whether a part lies on the copper side: a surface-mount part (src/parts/smd-packages.ts), which the
-// board draws with what's on that side, under the board from above and at full strength from below.
+// Whether a part lies on the copper side: a surface-mount part or a downward-facing header. The
+// board shows these faded from above and at full strength from below.
 export function onCopperSide(part: BoardPart): boolean {
+  if (part.kind === "advanced-component") return part.entry.mounting === "bottom";
   return part.kind === "standard-component" && !!getComponentDefinition(part.entry.definitionId)?.smd;
 }
 

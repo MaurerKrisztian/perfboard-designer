@@ -9,11 +9,13 @@ import {pluggedParts} from "./plugged-parts";
 
 type Package = Pick<SavedIc, "category" | "name"> | Pick<SavedAdvancedComponent, "definitionId" | "custom">;
 const DIP: readonly Mounting[] = ["socket", "direct"];
+const HEADER: readonly Mounting[] = ["top", "bottom"];
 const MODULE: readonly Mounting[] = ["headers", "removable", "wire-legs"];
 
 // First choice is the default for files without a mounting preference.
 export function mountingChoices(entry: Package): readonly Mounting[] {
   if ("name" in entry) return isModulePart(entry.category, entry.name) ? MODULE : DIP;
+  if (entry.definitionId === "header-pins" || entry.definitionId === "female-header") return HEADER;
   return catalogDefinitionFor(entry)?.breakout ? MODULE : [];
 }
 
@@ -30,6 +32,11 @@ export function boardMountings(project: ProjectFile, plugged = pluggedParts(proj
     if (!isOnBoard(project.board, entry.at)) continue;
     const choices = mountingChoices(entry);
     if (!choices.length) continue;
+    // A component-side header needs no special assembly step or extra hardware.
+    if (choices === HEADER) {
+      if (entry.mounting === "bottom") result.set(entry.ref, "bottom");
+      continue;
+    }
     const mount = plugged.has(entry.ref) ? (choices.includes("direct") ? "direct" : "headers")
       : choices.find(choice => choice === entry.mounting) ?? choices[0];
     result.set(entry.ref, mount);
@@ -54,6 +61,7 @@ export interface PinAccess {
   ref: string;
   pin: number;
   thin: boolean;
+  bottomHeader?: boolean;
 }
 
 export function topPinAccess(project: ProjectFile, parts = partPins(project), plugged = pluggedParts(project, parts)) {
@@ -67,7 +75,9 @@ export function topPinAccess(project: ProjectFile, parts = partPins(project), pl
       if (!isOnBoard(project.board, at)) continue;
       const key = at.join(",");
       const previous = access.get(key);
-      if (!previous || previous.thin) access.set(key, {at, ref: part.ref, pin, thin: thin && !previous});
+      if (!previous || previous.thin || part.bottomHeader) {
+        access.set(key, {at, ref: part.ref, pin, thin: thin && !previous, bottomHeader: part.bottomHeader});
+      }
     }
   }
   return access;

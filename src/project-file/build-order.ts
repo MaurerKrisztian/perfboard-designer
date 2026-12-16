@@ -96,7 +96,7 @@ function isCopperSide(item: BuildItem, project: ProjectFile): boolean {
   if (item.kind === "cut") return true;
   if (item.kind === "part") {
     const entry = partEntry(project, item.ref);
-    return !!entry && "definitionId" in entry && !!getComponentDefinition(entry.definitionId)?.smd;
+    return item.mounting === "bottom" || (!!entry && "definitionId" in entry && !!getComponentDefinition(entry.definitionId)?.smd);
   }
   if (item.kind !== "wire") return false;
   const wire = project.wires[item.index];
@@ -145,7 +145,7 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
     if (!mounting) return false;
     const socket = mounting === "socket" || mounting === "removable";
     items.push({kind: "part", key: `part:${id(entry)}`, ref: entry.ref, id: id(entry), mounting,
-      stage: socket ? "sockets" : mounting === "direct" ? "chips" : "modules"});
+      stage: mounting === "bottom" ? "bottom-headers" : socket ? "sockets" : mounting === "direct" ? "chips" : "modules"});
     if (socket) chips.push({kind: "chip", key: `chip:${id(entry)}`, ref: entry.ref, id: id(entry), stage: "finish",
       ...(mounting === "removable" ? {removable: true} : {})});
     return true;
@@ -236,7 +236,7 @@ function tieLinksToParts(items: BuildItem[], project: ProjectFile) {
   const plugged = pluggedRefs(items);
   const pinOf = new Map<string, string>();
   for (const part of parts) {
-    if (!plugged.has(part.ref) && part.side !== "bottom") for (const pin of part.pins) pinOf.set(holeKey(pin.at), part.ref);
+    if (!plugged.has(part.ref) && part.side !== "bottom" && !part.bottomHeader) for (const pin of part.pins) pinOf.set(holeKey(pin.at), part.ref);
   }
   const stageOf = new Map(items.flatMap(item => item.kind === "part" ? [[item.ref, item.stage] as const] : []));
   const links = items.filter((item): item is WireItem => item.kind === "wire" && item.stage === "links");
@@ -671,7 +671,8 @@ export function describeBuildItem(
   }
   if (item.kind === "chip") return {name: item.ref, what: `${row?.part ?? "Chip"}, into its socket`, where: "its notch to the socket's notch"};
   const where = orientation(project.board, row, pins, definitionId, item.stage === "offboard");
-  const description = item.mounting === "removable" ? `Female headers for ${what}. Fit male pins to the module`
+  const description = item.mounting === "bottom" ? `${what}, mounted on the solder side`
+    : item.mounting === "removable" ? `Female headers for ${what}. Fit male pins to the module`
     : item.mounting === "socket" ? `Socket for ${what} (${pins.length} pins)`
     : item.mounting === "direct" ? `${what}, solder directly`
     : item.mounting === "wire-legs" ? `${what}, on wire legs`
@@ -739,6 +740,11 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
         const there = pin && partStep.get(pin.ref);
         if (!pin || there === undefined) continue;
         const hole = holeName(project.board, at);
+        if (access.get(holeKey(at))?.bottomHeader && (topLink || isBottomWire(wire))) {
+          const fix = project.board.type === "stripboard" ? "use a free hole on the same strip" : "bridge from a free adjacent hole";
+          add(item.key, `${pinName(pin)} blocks ${hole} on both sides. Before building, ${fix}`);
+          continue;
+        }
         if (!topLink) {
           if (there > here) add(item.key, `solder it after ${pin.ref} (step ${there + 1}): ${pinName(pin)} goes in ${hole}`);
           continue;

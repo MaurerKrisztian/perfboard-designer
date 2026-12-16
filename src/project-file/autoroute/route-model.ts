@@ -94,6 +94,8 @@ export interface RouteModel {
   throughPin: Uint8Array;
   // Holes unavailable to a new top jumper (pin access or an existing top wire end).
   topBlocked: Uint8Array;
+  // Downward-facing header housings cover the pin on the solder side.
+  bottomBlocked: Uint8Array;
   // In Jumpers mode only short bridges to occupied pins are allowed.
   bridgesOnly: boolean;
   // Who the hole is joined to already: a routed net (0…), another owner, or -1 for nobody.
@@ -386,8 +388,9 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   }
 
   const plugged = pluggedParts(project, parts);
-  const topBlocked = new Uint8Array(n);
-  for (const {at, thin} of topPinAccess(project, parts, plugged).values()) {
+  const topBlocked = new Uint8Array(n), bottomBlocked = new Uint8Array(n);
+  for (const {at, thin, bottomHeader} of topPinAccess(project, parts, plugged).values()) {
+    if (bottomHeader) bottomBlocked[holeAt(at)] = 1;
     if (options.separateHoles || !thin) topBlocked[holeAt(at)] = 1;
   }
 
@@ -497,7 +500,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     if (part.pins.some(p => !isOnBoard(board, p.at))) return;
     // A surface-mount part lies on the copper side, and one on neighbouring holes covers nothing there
     // but the step between its own pads.
-    if (part.side === "bottom") return;
+    if (part.side === "bottom" || part.bottomHeader) return;
     const pinHoles = new Set(part.pins.map(p => holeAt(p.at)));
     for (const at of part.coveredHoles) if (holeAt(at) >= 0) cover(covered, holeAt(at), index);
     // Steps whose middle is inside `inside` (and holes, but its pins), in a box round the part.
@@ -607,7 +610,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
 
   return {
     cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : breadboard ? {strips: "vertical" as const, fixedStrips: true, oneEach: true} : {}),
-    topBlocked, bridgesOnly: options.wires === "jumpers" && !stripboard && !breadboard,
+    topBlocked, bottomBlocked, bridgesOnly: options.wires === "jumpers" && !stripboard && !breadboard,
     copper, layers, nbr, stripNbr, cut, pin, throughPin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
   };
 }

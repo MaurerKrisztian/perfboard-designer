@@ -11,6 +11,8 @@ import {Modal} from "../components/Modal";
 import {cx} from "../lib/class-names";
 
 const choices: Record<Mounting, [string, string]> = {
+  top: ["Component side", "Face the header up and solder its pins on the underside."],
+  bottom: ["Solder side", "Face the header down for a shield or stacked board. Pin numbers stay in place."],
   socket: ["IC socket", "Solder the socket first, then insert the chip after testing."],
   direct: ["Direct solder", "Solder the chip’s leads directly to the board."],
   headers: ["Male headers", "Solder the header pins to both the module and the board."],
@@ -21,9 +23,15 @@ const choices: Record<Mounting, [string, string]> = {
 export function MountingDialog({part, onClose}: {part: RotatablePart; onClose: () => void}) {
   const options = mountingChoices(part);
   const [selected, select] = useState(part.mounting ?? options[0]);
-  const [headers] = useState(() => pluggedParts(boardSnapshot()).get(part.ref));
+  const [blocked] = useState(() => {
+    const plugged = pluggedParts(boardSnapshot());
+    const headers = plugged.get(part.ref);
+    if (headers) return `${part.ref} plugs into ${headers.join(", ")}. Move it off those headers to choose a different mounting.`;
+    const users = [...plugged].filter(([, refs]) => refs.includes(part.ref)).map(([ref]) => ref);
+    if (users.length) return `Move ${users.join(", ")} off ${part.ref} before changing its mounting side.`;
+  });
   const save = () => {
-    if (!headers && selected !== (part.mounting ?? options[0])) {
+    if (!blocked && selected !== (part.mounting ?? options[0])) {
       const from = part.mounting;
       const to = selected === options[0] ? undefined : selected;
       part.mounting = to;
@@ -34,10 +42,10 @@ export function MountingDialog({part, onClose}: {part: RotatablePart; onClose: (
     onClose();
   };
   return (
-    <Modal title={`${part.ref} Mounting`} onClose={onClose} onSubmit={save}>
+    <Modal title={`${part.ref} Mounting${options.includes("bottom") ? " Side" : ""}`} onClose={onClose} onSubmit={save}>
       <div className="modal-body">
-        {headers ? (
-          <p className="share-note">{part.ref} plugs into {headers.join(", ")}. Move it off those headers to choose a different mounting.</p>
+        {blocked ? (
+          <p className="share-note">{blocked}</p>
         ) : (
           <div className="pdf-sections">
             {options.map(option => (
@@ -50,8 +58,8 @@ export function MountingDialog({part, onClose}: {part: RotatablePart; onClose: (
         )}
       </div>
       <div className="modal-footer">
-        {!headers && <button type="button" className="btn" onClick={onClose}>Cancel</button>}
-        <button type="submit" className="btn-primary">{headers ? "Close" : "Save"}</button>
+        {!blocked && <button type="button" className="btn" onClick={onClose}>Cancel</button>}
+        <button type="submit" className="btn-primary">{blocked ? "Close" : "Save"}</button>
       </div>
     </Modal>
   );
