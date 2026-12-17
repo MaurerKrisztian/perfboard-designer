@@ -23,7 +23,7 @@ function storedPaper(): Paper {
   const stored = readStored<unknown>(PAPER_KEY, regionalPaper());
   return stored === "a4" || stored === "letter" ? stored : regionalPaper();
 }
-const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
+const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "wires", "build", "nets", "checks"];
 // The sections there were before KNOWN_KEY was kept.
 const FIRST_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks", "true-size"];
 

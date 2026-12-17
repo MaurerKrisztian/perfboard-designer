@@ -7,9 +7,9 @@ import {ProjectFile, renderBoardSvg, renderSchematicSvg, schematicBounds, SCHEMA
 // The hosted server's, which make_share_link points images at unless told otherwise.
 export const PUBLIC_IMAGE_URL = "https://mcp.perfboarddesigner.com/render.svg";
 
-// `boardOnly`: without what parts reach past the board's edges, for a picture of part of the board.
-export function boardSvg(project: ProjectFile, boardOnly = false): string {
-  return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true}, boardOnly});
+// `gridOnly`: start at the grid origin for a crop specified in hole coordinates.
+export function boardSvg(project: ProjectFile, gridOnly = false): string {
+  return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true}, crop: gridOnly ? "grid" : undefined});
 }
 
 // Grid steps of paper round a schematic's picture.

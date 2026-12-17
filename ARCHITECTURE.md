@@ -330,7 +330,7 @@ at https://perfboarddesigner.com.
 | `/learn/` | `learn/index.html`, `learn/*/index.html`, `src/learn/` | Static articles (SEO), JS-free but for the consent banner: a series of beginner guides to the craft, not the editor (choosing a board, layout, wiring, stripboard, soldering tools and safety, soldering technique, testing), with an index page. Reuses the landing's and the guide's styles; `learn.css` adds callouts and the series' cards. The diagrams are SVG files in `assets/images/learn/diagrams/`, each with its own patterns and dark background, shown with `<img>` and alt text so search engines index them (Google Images skips inline SVG). Each article has a visible byline and update date to match its structured data. Each article links into the editor where it helps, and its example boards open on `/view/` by share link. The series is a build-along: the 555 blinker is planned, wired, soldered and tested (with the readings to expect) across the articles, its parts list on the index, and all of it on one project page (`learn/555-led-blinker/`: the schematic, how it works, every part's job, both layouts, the build, the test and troubleshooting). Beside the series are a glossary (`learn/glossary/`) and a one-page bench card to print (`learn/bench-card/`, kept to one A4 or Letter page by `learn.css`'s print styles). Each page has its own link-preview picture in `assets/images/learn/og/`. A new article is a new folder, a `vite.config.ts` input, a sitemap entry, and a card on the index and in the pager of its neighbors. Linked from the editor's Help menu. |
 | `/contributors/` | `contributors/index.html`, `src/contributors/` | Contributors, live from the GitHub API. Imports nothing from the editor. |
 | `/mcp-server/` | `mcp-server/index.html`, `src/mcp-page/` | How to connect AI agents to the hosted MCP server. Keep its steps in step with `mcp/README.md`. |
-| `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board (and its schematic, if it has one) with its description, parts and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
+| `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board (and its schematic, if it has one) with its description, parts, wire lengths and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
 | `/watch/` | `watch/index.html`, `src/watch/` | The demo video's own page (SEO): the video is its main content, so search can show it as a video, with its chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web --series 00` (the series' complete tour, `demo/series/`) writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
 | `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
@@ -1471,6 +1471,50 @@ part with its catalog icon, which the dialog looks up with the Nets panel's `par
 shopping list with a box to tick per row), through the browser's print dialog
 (`print-frame.ts`, shared with the project PDF), where Save as PDF makes the PDF.
 
+**Wire lengths** (`src/project-file/wire-lengths.ts`, and the cut list, `wire-list.ts`): how long a
+piece of wire to cut for each wire, and how much insulation to strip off each end, worked out from a
+project file like the nets, so a builder can cut every wire before fitting it. `wireLengths(project)` gives each wire's `WireLength` (none for a solder bridge, which is
+only solder):
+
+- its `route`, along its legs from hole centre to hole centre, 2.54 mm apart (`HOLE_PITCH_MM`), each
+  bend taken as a corner (a real bend's curve is a fraction of a millimetre shorter, within what
+  the ends are given);
+- `humps`: each place a jumper rises over something, as the 2D board draws it going over (the hops
+  of `layoutProjectWires()`, section 9's wire crossings, over a wire or a hole with a pin or a wire's
+  end in it, and the stretches where it lies along another wire), those closer than a hole and a
+  half counted once, as the wire doesn't come down between them; each takes `HUMP_MM` (1 mm) more,
+  which is what the 3D board's eased rise over a wire of the default width comes to
+  (`wire-stack.ts`), and what a wire bent over a 1.4 mm insulated one takes;
+- `span`, the two in whole millimetres: the wire as it lies from hole to hole;
+- `ends`, how each end is fastened, and `cut`, the span and what each end takes beyond its hole's
+  centre (`END_ALLOWANCES`): a link on the component side goes down through the 1.6 mm board and
+  about 2 mm out below to be soldered (4 mm, stripped, the 3 to 4 mm learn/perfboard-wiring/ says
+  to strip, so its insulation runs from hole to hole); a link on the copper side is tacked onto the
+  joint, bare across it only, clear of the next pad (1 mm, 2 mm stripped); bare wire runs 1 mm onto
+  its end joints; a lead's end goes to a part's pin on the case (5 mm), into a screw terminal (5 mm)
+  or a crimped plug (2 mm), each stripped that much; on a breadboard each end goes 7 mm down into
+  its contact;
+- `strip`, each end's stripping, and `asDrawn` for a lead running off the board (`isLead()`): the
+  part it goes to sits somewhere on the case, so its length is only as drawn, to cut longer.
+
+`wireLengthText()` says it in words ("cut 28 mm, strip 4 mm at each end", naming the ends where
+they differ). The build guide's `describeWire()` (build-order.ts, which `describeBuildItem()` uses
+for a wire) puts it on each wire's line as `BuildItemText.length`, so the editor's build mode, the
+`view/` page's guide, the project PDF's Build steps and the MCP server's `get_build_steps` all give
+it. `wireList()` makes the cut list: each wire to cut named as the build guide names it, with its
+colour's name (`wireColorName()`: "Red", "Black"... from any colour) and its length, the pieces cut
+from one reel (a kind of wire in one colour) together, the reels in the order their first piece goes
+on and each reel's in build order; `wireListTotals()` adds up each reel, `wireListCsv()` writes it
+and `wireListNote()` says how the lengths on it are measured, with `END_ALLOWANCES`' numbers. A
+colour only goes on the list as plain colour syntax, never markup or `url()` (it's drawn in pages and
+printouts). The Component List's third view, Wire lengths, shows it (the totals over the table, a
+click on a row selecting the wire), downloads it as CSV and prints it (`wireLengthsHtml()` in
+`print-part-list.ts`, a box to tick as each piece is cut), as the project PDF's Wire lengths
+section does; the `view/` page has it too, a wire's name lighting the wire up on its picture
+(`data-wire`, `lightsFor()`). And a selected wire's status gives its span and cut
+(`src/features/board-wire-lengths.ts`, from the board as its nets last saw it). A wire is measured
+here and nowhere else.
+
 **Parts plugged into female headers** (`src/project-file/plugged-parts.ts`): a female header (a
 definition whose `connector` is `"socket"`) soldered to the board is a socket, and a part with every
 pin in one of its sockets, each holding nothing but the header's pin and that one, is plugged into
@@ -1514,7 +1558,8 @@ test; `buildSteps()` follows it, and what it doesn't name (a part added since) j
 all of its stage, else a step of its own after the last of an earlier stage. `buildStepView()` is the
 board during a step, a cut-down project file with what the steps so far put on, and this step's
 things still to do as `BoardView.build` marks; `describeBuildItem()` says each in words, which way
-round included (a diode's band at E8, a chip's pin 1); `buildTickKey()` keys a tick by the item as
+round included (a diode's band at E8, a chip's pin 1), and for a wire the piece to cut
+(`describeWire()`, Wire lengths above); `buildTickKey()` keys a tick by the item as
 placed, so a part moved or changed after it's ticked comes back to do.
 
 **Build mode** (`src/features/build-mode.ts`, `build-guide.ts`, `build-plan.ts`; `BuildState`): the
@@ -1543,7 +1588,7 @@ Letter (`pdf_paper`; first the paper used where the computer is, by its time zon
 by `src/features/project/project-document.ts` from the project file alone: an overview (figures,
 the board, and a verdict from the checks), the board from both sides, the circuit view on a page of
 its own (`CIRCUIT_VIEW`, with the nets table then dotting each net with its colour from
-`netColoring()`), the component and shopping tables (`print-part-list.ts`), the build steps
+`netColoring()`), the component and shopping tables and the wire lengths (`print-part-list.ts`), the build steps
 (each step's `buildStepView()` drawn small beside its list, a box to tick per line; the Build panel's
 Print the steps prints them alone), the nets
 (`computeNets()`), the checks (`shortedRails()`,
@@ -1587,7 +1632,7 @@ src/board-render/                  PURE: no DOM, no editor state
   index.ts                         the public API; code outside this folder imports only this
   draw-board.ts                    drawBoard(): the layer order, and boardSizePx()
   board-view.ts                    BoardView, BoardItem, PLAIN_VIEW
-  board-overhang.ts                boardOverhang(): how far parts reach past the board's edges
+  board-overhang.ts                boardOverhang(): margins and parts beyond the hole grid
   render-svg.ts                    renderBoardSvg(project, options): a standalone SVG document
   palette.ts                       colours and sizes used by more than one file
   painter/painter.ts               the Painter interface and style types
@@ -1758,20 +1803,26 @@ definition's `iconFile`, else `<id>.svg`). Painters ask for icons by file name:
 | Editor board | `src/features/draw-canvas.ts` | `CanvasPainter` on the page canvas | `editorView()` |
 | PNG export | `src/features/project/save-image.ts` (`downloadAsImage`) | `CanvasPainter` on an offscreen canvas at 2× | labels and the circuit view as shown |
 | SVG export | `save-image.ts` (`downloadAsSvg`) | `renderBoardSvg` with fetched icons | labels and the circuit view as shown |
-| Project PDF | `src/features/project/project-document.ts` (`exportProjectPdf`), its board pictures from `print-board.ts` | `renderBoardSvg`, scaled to the page, or sized in mm (2.54 mm a hole) for the true-size pages, which show the board's own area only (`boardOnly`) | top with labels, the solder side, and the circuit view |
+| Project PDF | `src/features/project/project-document.ts` (`exportProjectPdf`), its board pictures from `print-board.ts` | `renderBoardSvg`, scaled to the page, or sized in mm (2.54 mm a hole) for the true-size pages, which show the physical outline (`crop: "board"`) | top with labels, the solder side, and the circuit view |
 | Shared board's page | `src/view-page/board-picture.ts` | `renderBoardSvg` with fetched icons, shown as an `<img>` (and full screen, `board-zoom.ts`); its Schematic view `renderSchematicSvg` | labels and hole labels on, the circuit view or the solder side; what the page lights up as `selected` and `highlight` |
 | Schematic | `src/features/schematic/schematic-view.ts` (the editor), `schematic-export.ts` (SVG, PNG), the project PDF's Schematic section, `mcp/src/board-image.ts`'s `schematicSvg` | `drawSchematic` on a `CanvasPainter`, or `renderSchematicSvg` | dark or paper, pin numbers or not; the editor's selection and lit nets |
 | Thumbnails | `src/features/project/project-thumbnail.ts` | `CanvasPainter`, scaled to fit | `PLAIN_VIEW` |
 | Catalog chip icons | `dipIconSvg()` / `moduleIconSvg()` in `artists/ic-package/` | `SvgPainter` | n/a |
 | MCP pictures | `mcp/src/board-image.ts`, Worker `GET /render.svg` | `renderBoardSvg`, icons baked in | labels on |
 | MCP board view | `mcp/src/tools/show-board-tool.ts`, `show_board` (an MCP App) | that SVG, as a `data:` image in the client's frame | labels on |
-| MCP PNGs | `mcp/src/board-png.ts`, `render_board` with `format: "png"` and Worker `GET /render.png` | that SVG, rasterized by resvg (WebAssembly) with fonts baked in; an `area` is cut from the board's own area (`boardOnly`) | labels on |
+| MCP PNGs | `mcp/src/board-png.ts`, `render_board` with `format: "png"` and Worker `GET /render.png` | that SVG, rasterized by resvg (WebAssembly) with fonts baked in; an `area` is cut from the grid (`crop: "grid"`) | labels on |
 
 Every picture of a board, but for true-size pages and an MCP `area`, grows by
 `boardOverhang(project, view)` (`board-overhang.ts`, adding up each artist's `extent()`), so parts
 past the board's edge show whole. It takes the view
-because the solder side is mirrored: what passes one side passes the other. The board's top-left
+because the solder side is mirrored: what passes one side passes the other. The grid's top-left
 corner stays at (0, 0), so an SVG's `viewBox` starts at minus the overhang.
+
+`src/project-file/board-size.ts` matches the saved hole counts to nominal preset dimensions in
+either orientation, including older grids with an extra row. The 2D and 3D views center the
+grid in that outline. Other grids keep half a pitch around the outer hole centers.
+`boardSizePx()` measures the grid. The PDF uses the exact `boardMarginPx()` beyond it for
+1:1 printing. Wire lengths depend only on hole spacing and the route, independent of the outline.
 
 ### Rules
 
@@ -1973,7 +2024,7 @@ dependency is listed in one place.
 | `tools/project-tools.ts` | `new_project`, `edit_project`, `get_project` |
 | `tools/autoroute-tool.ts` | `autoroute`: the editor's autorouter (`src/project-file/autoroute/`, from scratch with `from-scratch.ts`) on the nets in `expectNets` (made into required connections by `expected-nets.ts`'s `expectedRequirements()`, every other pin required unused, so a stripboard's strip is cut away from it as `expectNets` means, and saved in the project as them), else the project's saved requirements; `dryRun`, `only`, `settings` (`options.ts`'s value lists); only its words are the server's |
 | `checked-project.ts` | the board checked, and its nets, as `new_project`, `edit_project` and `autoroute` reply with it |
-| `tools/board-tools.ts` | `validate_project`, `get_nets`, `get_pin_positions`, `get_build_steps` (the build guide's steps, with how `set_build_order` names each thing), `render_board` (text or PNG) |
+| `tools/board-tools.ts` | `validate_project`, `get_nets`, `get_pin_positions`, `get_build_steps` (the build guide's steps, with how `set_build_order` names each thing and each wire's `length` to cut), `render_board` (text or PNG) |
 | `tools/share-link-tools.ts` | `make_share_link` (link + `image` URL, `page` for a project with a description, optionally stored too), `read_share_link` |
 | `tools/show-board-tool.ts`, `board-view/` | `show_board`: an MCP App (`ui://perfboard/board-view.html`) showing the user the board (or, `view: "schematic"`, its schematic) in the chat; the picture goes in the result's `_meta`, for the page only, and `view.ts` (bundled for the browser into `view.html`) speaks the MCP Apps messages itself |
 | `tools/schematic-tools.ts`, `schematic-spec.ts` | `get_schematic` (its parts, nets, unused and unconnected pins, problems from `schematicChecks()`, and how far the board has got); `edit_project`'s `set_schematic` (`schematicFromSpec()`: the circuit an agent gives, pins read as `expectNets` reads them and by their symbol's names, a transistor's B, C and E, laid out by `layoutSchematic()`; or `fromBoard`) and `remove_schematic`. While a project has one, `applyEdits()` keeps it and the requirements in step (`schematicInStep()`), `add_part` with the ref of a part drawn but not placed places it as drawn (its identity the symbol's), and `expectNets` are never saved over its connections |

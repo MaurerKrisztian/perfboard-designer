@@ -7,6 +7,8 @@ import {openHoleName} from "../../features/hole-names";
 import {SOLDER_COLOR} from "../../board-render";
 import {selectionLabel} from "./selection-actions";
 import {BuildState} from "../../state/BuildState";
+import {boardWireLength} from "../../features/board-wire-lengths";
+import type {ILine} from "../../interfaces/line.interface";
 
 // What the status line over the board says: what's selected, or what the active tool does next,
 // with the keys and gestures that apply as hints in brackets: "Wire [Click a start pad, or drag
@@ -24,6 +26,14 @@ const SELECTED_PART_COLOR = "#eaa96a";
 
 // "[a • b]", or nothing for no hints.
 const hints = (...list: string[]) => list.length ? ` [${list.join(" • ")}]` : "";
+
+// A wire's length, as the build guide gives it: " · 20 mm, cut 28 mm", or for a lead off the board,
+// as drawn. Nothing for a solder bridge, or until the board's nets catch up with a change.
+function lengthText(line: ILine): string {
+  const length = boardWireLength(line);
+  if (!length) return "";
+  return length.asDrawn ? ` · ${length.span} mm as drawn` : ` · ${length.span} mm, cut ${length.cut} mm`;
+}
 
 export function statusMessage(): StatusMessage {
   if (BuildState.editing) {
@@ -64,8 +74,8 @@ export function statusMessage(): StatusMessage {
     const reshape = tool.kind === "select" ? ["Drag it to bend it", "Drag a bend or an end to move it"] : [];
     const unbend = tool.kind === "select" && line.via?.length ? ["Double-click a bend to remove it"] : [];
     const tips = hints(...reshape, ...unbend, "Del to remove");
-    if (line.kind === "solder") return {text: `Solder path${tips}`, swatch: SOLDER_COLOR};
-    return {text: `Wire, ${line.width || 4} px${tips}`, swatch: line.color || "#777676"};
+    if (line.kind === "solder") return {text: `Solder path${lengthText(line)}${tips}`, swatch: SOLDER_COLOR};
+    return {text: `Wire, ${line.width || 4} px${lengthText(line)}${tips}`, swatch: line.color || "#777676"};
   }
   if (selection?.kind === "dot" && selection.dot.offBoard) return {text: `Off the board${hints("Drag from it to draw a wire")}`};
   if (selection?.kind === "dot") return {text: `Pad ${openHoleName(toGridPos(selection.dot))}${hints("D to add a note")}`};

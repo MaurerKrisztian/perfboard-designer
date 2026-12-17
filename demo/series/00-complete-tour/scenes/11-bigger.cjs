@@ -1,4 +1,4 @@
-// Bigger boards: the greenhouse controller (modules, a display, a relay, a microcontroller board), close in
+// Bigger boards, filmed in Focus, where they have the most room: the greenhouse controller (modules, a display, a relay, a microcontroller board), close in
 // on the flat board and then turning in 3D; then the stereo amplifier (examples/stereo-tda2030a-amplifier.json)
 // with its right channel taken off: the left channel box-selected, duplicated, dragged across and nudged the
 // last hole into the right channel's place with an arrow key, its copies named on from the board's own
@@ -35,6 +35,7 @@ module.exports = async (d) => {
   await page.waitForSelector(".board3d-dock");
   await page.click("#open3dViewBtn");
   await d.settled();
+  await d.key("f", 800);
   await d.glideTo(700, 420, 1);
   await d.wait(600);
   d.rollCamera();
@@ -45,19 +46,17 @@ module.exports = async (d) => {
   await n.line("big_1");
   await zoomAtHole(d, [30, 18], 3, 180);
   await d.wait(1000);
-  await d.click("#open3dViewBtn");
+  await d.click("#board3dBtn");
   await d.wait(600);
   const { box } = await canvasMiddle(page, ".board3d-host canvas");
   const bench = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.1 };
   await slowDrag(page, bench, { x: bench.x + 160, y: bench.y + 20 }, 2600);
   await n.done(200);
-  await d.click("#open3dViewBtn");
+  await d.click("#layoutViewBtn");
 
   // ---- A channel selected, duplicated, moved into place ----
   await switchBoard(d, "Stereo amplifier", oneChannel());
-  await d.wait(300);
-  await T.keycaps(page, ["F"], "Focus", 1200);
-  await d.key("f", 700);
+  await d.key("0", 500);
   await n.line("big_dup");
   await T.keycaps(page, ["Shift", "drag"], "Select a box", 2200);
   await d.boxSelect([2, 1], [25, 17]);
@@ -100,12 +99,13 @@ module.exports = async (d) => {
   await d.glideTo(at.x + 40, at.y + 20, 18);
   await n.done(700);
   await d.click(page.locator("button", { hasText: "Labels" }).first());
-  // Out of Focus with its button (Escape would leave it too, but first takes the selection off).
+  // Deselected with the bar's button: Escape would leave Focus too.
+  await d.click("#selectionBar [data-action=deselect]");
   await d.key("0", 300);
-  await d.click(page.locator("button", { hasText: "Exit Focus" }).first());
 
   // ---- Hole names, as the board prints them ----
   await n.line("big_holes");
+  await d.openSetup();
   await d.click("#holeNamesBtn");
   await page.waitForSelector(".hole-names-card");
   await d.click(page.locator("#holeNamesLetters button", { hasText: "Columns" }));
@@ -114,9 +114,8 @@ module.exports = async (d) => {
   await d.glideToElement(page.locator(".hole-names-preview"), 18);
   await n.leaving(900);
   await d.click(page.locator(".hole-names-card button[type=submit]"));
-  await d.key("0", 300);
-  const corner = await d.hole(0, 26);
-  await d.glideTo(corner.x + 10, corner.y + 10, 20);
+  // Close in on the corner the rows now count from, so its names can be read.
+  await zoomAtHole(d, [1, 25], 4, 130);
   await n.finish(1200);
 };
-module.exports.options = { size: "1280x720", scale: 1.5, fps: 30, crf: 16 };
+module.exports.options = { verify3d: true, size: "1280x720", scale: 1.5, fps: 30, crf: 16 };

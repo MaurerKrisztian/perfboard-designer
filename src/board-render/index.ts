@@ -36,7 +36,7 @@ export {moduleIconSvg} from "./artists/ic-package/module-shape";
 export {customPartIconSvg, partIcons, svgDataUri} from "./part-icons";
 
 // Colours and sizes the editor needs too.
-export {DEFAULT_WIRE_WIDTH, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "./palette";
+export {DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "./palette";
 // A wire's line through holes, its bends rounded off as the board draws them (placement previews).
 export {roundedWireLine} from "./layers/wires";
 export {PERFBOARD_COLOR} from "./board-looks/perfboard-look";

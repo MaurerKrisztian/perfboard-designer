@@ -156,6 +156,7 @@ function BuildItemRow({item, text, part, done}: {item: BuildItem; text?: BuildIt
             <span className="build-item-what">{text?.what}</span>
           </span>
           {text?.where && <span className="build-item-where">{text.where}</span>}
+          {text?.length && <span className="build-item-length"><Icon name="ruler"/>{text.length}</span>}
           {text?.tip && <span className="build-item-tip">{text.tip}</span>}
         </span>
       </button>

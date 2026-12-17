@@ -1,3 +1,4 @@
+import {boardMarginPx} from "../project-file/board-size";
 import {ProjectFile} from "../project-file/project-file";
 import {GRID_PITCH_PX, gridToPx} from "../project-file/grid";
 import {offBoardRefs} from "../project-file/off-board";
@@ -6,10 +7,10 @@ import {artistFor, boardParts} from "./artists";
 import {BoardView, PLAIN_VIEW} from "./board-view";
 import {boardSizePx} from "./draw-board";
 
-// How far parts reach past the board's edges, in drawing px: a jack's barrel, a pot's shaft, a
+// How far the outline and parts reach past the grid, in drawing px: a jack's barrel, a pot's shaft, a
 // capacitor on the edge's holes, and what's placed off the board (off-board.ts): its parts, with
 // room round them for their labels, and the wires running to them. A picture of the board grows by
-// this much so they show whole; the board itself stays the same size, with its top-left corner still
+// this much so they show whole; the board itself stays the same size, with the grid origin still
 // at drawing point (0, 0).
 
 // Room round a part off the board for its label, and round a wire's corner off it.
@@ -27,7 +28,8 @@ export const NO_OVERHANG: Overhang = {left: 0, top: 0, right: 0, bottom: 0};
 // `view`: the solder side shows the board mirrored, so what passes one side passes the other.
 export function boardOverhang(project: ProjectFile, view: BoardView = PLAIN_VIEW): Overhang {
   const {width, height} = boardSizePx(project.board);
-  let left = 0, top = 0, right = 0, bottom = 0;
+  const margin = boardMarginPx(project.board);
+  let left = margin.x, top = margin.y, right = margin.x, bottom = margin.y;
   const reach = (x: number, y: number, w: number, h: number) => {
     left = Math.max(left, -x);
     top = Math.max(top, -y);

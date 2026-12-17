@@ -14,9 +14,6 @@ module.exports = async (d) => {
   const { page } = d;
   const breadboard = T.blinker().breadboard;
   await d.open("555 blinker", T.blinkerProject());
-  // The parts list isn't needed here: without it the breadboard shows bigger.
-  await page.click(".menu-trigger:has-text('View')");
-  await page.click("#toggleSidebarBtn");
   await page.click("#showSchematicBtn");
   await d.wait(400);
   await d.key("0", 300);
@@ -96,6 +93,8 @@ module.exports = async (d) => {
   await dragPartTo(d, "U1", "GND", [pin1[0] + 10, pin1[1] - 4]);
   const problem = page.locator(".problems-fold .polarity-item", { hasText: "share a strip" }).first();
   await problem.waitFor();
+  await problem.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }));
+  await d.wait(350);
   await d.glideToElement(problem, 22);
   await d.wait(1600);
   await keycaps(["Ctrl", "Z"], "Undo", 1600);

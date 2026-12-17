@@ -17,7 +17,7 @@ const HOLE_RADIUS = 0.5;
 const PAD_RADIUS = 0.95;
 const CORNER_RADIUS = 1.2;
 // A stripboard's strips and the gap at each cut, the same sizes the editor draws (in mm here).
-// Strips stop just short of the board's rounded edges.
+// Strips stop just short of the grid edges, leaving the board margins bare.
 const STRIP_WIDTH = STRIP_WIDTH_PITCH * PITCH;
 const CUT_GAP = CUT_GAP_PITCH * PITCH;
 const STRIP_END_INSET = 0.4;
@@ -95,7 +95,7 @@ function buildStrips(frame: BoardFrame, board: Extract<ViewerBoard, {type: "stri
   const horizontal = board.strips === "horizontal";
   // Each strip runs through one line of holes: a row's y, or a column's x (in canvas pixels).
   const lines = Array.from(new Set(dots.map(dot => horizontal ? dot.y : dot.x)));
-  const halfLength = (horizontal ? frame.width : frame.depth) / 2 - STRIP_END_INSET;
+  const halfLength = (horizontal ? frame.gridWidth : frame.gridDepth) / 2 - STRIP_END_INSET;
 
   for (const line of lines) {
     const cuts = board.cuts

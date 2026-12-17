@@ -1,10 +1,11 @@
 // Lay out the perfboard: the blinker with its drawing and its breadboard built (examples/perfboard-555-blinker.json),
 // its perfboard still empty. The header's Perfboard: the parts wait again; U1 placed, then R1 picked from To
 // place and placed with two clicks, its bands from its value; the rest where the example has them, in fast
-// forward. Then wires: the red link dragged from U1.4 as an L, the yellow link clicked round with W (and
-// moved to the solder side, as the example has it), a solder path with S, most of the rest in fast forward,
-// leaving U1.3's and U1.5's connections for the autorouter (05-autoroute.cjs). Then Side by side: R2 picked
-// on the drawing is picked on the board, and its value changed on the board changes on the drawing.
+// forward. Then wires: the red jumper dragged from the hole beside U1.4, the yellow link clicked round with W
+// (its colour picked in Setup first, then moved to the solder side, as the example has it), solder paths with
+// S (the bridge from U1.4 to the red jumper, then a longer one), most of the rest in fast forward, leaving
+// U1.3's and U1.5's connections for the autorouter (05-autoroute.cjs). Then Side by side: R2 picked on the
+// drawing is picked on the board, and its value changed on the board changes on the drawing.
 const ov = require("../../../lib/overlays.cjs");
 const { narrator } = require("../../../lib/narrator.cjs");
 const B = require("../../../lib/blinker.cjs");
@@ -12,18 +13,21 @@ const T = require("./tour.cjs");
 
 const FAST = 5;
 const FAST_WIRES = 9;
-// The wires laid on camera, told about (by their index in the example), and those left for the autorouter.
-const DRAGGED = 6;
-const CLICKED = 7;
-const SOLDERED = 10;
-const LEFT = [8, 12];
+// The wires laid on camera, told about (by their index in the example).
+const DRAGGED = B.wireBetween([9, 9], [9, 2]);
+const CLICKED = B.wireBetween([10, 7], [13, 8]);
+const BRIDGE = B.wireBetween([10, 9], [9, 9]);
+const SOLDERED = B.wireBetween([13, 7], [15, 6]);
 
 module.exports = async (d) => {
   const { page } = d;
   const example = T.blinker();
   await d.open("555 blinker", T.blinkerProject({ breadboard: true }));
+  const wires = B.wireSteps(B.blinkerFile());
   await page.click("#showBreadboardBtn");
   await d.settled();
+  // Off camera: the first jumper's colour.
+  await d.wireColor(wires[DRAGGED].color);
   const button = await page.locator("#showBoardBtn").boundingBox();
   await d.glideTo(button.x + button.width / 2, button.y + 200, 1);
   await d.wait(600);
@@ -32,7 +36,6 @@ module.exports = async (d) => {
   const req = () => page.evaluate(() => window.__perfboard.requirements());
   // J1 comes armed as the breadboard has it, upside down.
   const where = T.placements(example, { J1: 180 });
-  const wires = B.wireSteps(B.blinkerFile());
 
   await n.chapter("Lay out the perfboard", { num: 4, sub: "The same parts, ready to solder" });
   await d.wait(300);
@@ -63,37 +66,30 @@ module.exports = async (d) => {
   const placed = await req();
   if (placed.toPlace.length || placed.problems.length) throw new Error(`Not every part went in as planned: ${JSON.stringify(placed)}`);
 
-  // ---- Wires: a drag from a pin, then W ----
+  // ---- Wires: a drag from hole to hole, then W ----
   await n.line("pb_3");
-  const red = wires[DRAGGED];
-  await d.click(`#quickSwatches button[title="${red.color}"]`);
-  const [from, bend, to] = red.holes;
+  const [from, to] = wires[DRAGGED].holes;
   const a = await d.hole(...from);
   await d.glideTo(a.x, a.y, 18);
-  await page.mouse.down();
-  await d.wait(150);
-  for (const at of [bend, to]) {
-    const h = await d.hole(...at);
-    await d.glideTo(h.x, h.y, 24);
-  }
-  await d.wait(250);
-  await page.mouse.up();
-  await d.wait(500);
+  await d.wait(700);
+  await d.dragHoles(from, to);
   await d.key("Escape", 200);
+  await d.wireColor(wires[CLICKED].color);
   await T.keycaps(page, ["W"], "Wire");
   await B.drawWire(d, wires[CLICKED]);
   await n.done(100);
 
-  // ---- A solder path ----
+  // ---- Solder paths: the bridge from the chip's pin to the red jumper beside it, then a longer one ----
   await n.line("pb_4");
   await T.keycaps(page, ["S"], "Solder path");
+  await B.drawWire(d, wires[BRIDGE]);
   await B.drawWire(d, wires[SOLDERED]);
   await n.done(200);
 
   // Most of the rest, in fast forward (faster: it's wire after wire).
   await ov.fast(page, "Fast forward");
   n.speed(FAST_WIRES);
-  for (const w of wires.filter((w) => ![DRAGGED, CLICKED, SOLDERED, ...LEFT].includes(w.index))) await B.drawWire(d, w);
+  for (const w of wires.filter((w) => ![DRAGGED, CLICKED, BRIDGE, SOLDERED, ...T.LEFT_TO_ROUTE].includes(w.index))) await B.drawWire(d, w);
   await B.tidyUp(d);
   await d.settled();
   n.speed(1);

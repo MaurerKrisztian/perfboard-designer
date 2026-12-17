@@ -11,7 +11,7 @@ import {drawNetDots, paintCircuitBoard} from "./layers/circuit-view";
 import {netColoring} from "./net-colors";
 import {drawNetHighlight} from "./layers/net-highlight";
 import {drawPartLabels, LabelArea} from "./layers/part-labels";
-import {drawOffBoardSpace} from "./layers/off-board";
+import {drawOffBoardPoints, drawOffBoardSpace} from "./layers/off-board";
 import {offBoardRefs} from "../project-file/off-board";
 import {boardOverhang} from "./board-overhang";
 import {drawRatsnest} from "./layers/ratsnest";
@@ -27,7 +27,7 @@ import {BoardPart, PartLook} from "./artists/part-artist";
 
 // A whole board, drawn from its project file: the one place that knows what goes on top of what.
 
-// The board's size in drawing px: one pitch per hole, each hole centred in its cell.
+// The hole grid in drawing px. The physical outline extends beyond it by boardMarginPx().
 export function boardSizePx(board: SavedBoard): {width: number; height: number} {
   return {width: board.cols * GRID_PITCH_PX, height: board.rows * GRID_PITCH_PX};
 }
@@ -90,6 +90,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   // 1. The bare board, with a stripboard's strips and cuts, and what's printed round its edge.
   look.paintBoard(painter, project.board, width, height, view.zoom);
+  if (view.offBoardSpace) drawOffBoardPoints(painter, project.board);
   // A breadboard prints its own, on its plastic.
   if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
   // 2. Chips, lying flat under the holes.
@@ -244,6 +245,7 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // 1. The board, its strips tinted with the nets they carry, its holes, what's printed round it.
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   paintCircuitBoard(painter, project, coloring, width, height, view.zoom);
+  if (view.offBoardSpace) drawOffBoardPoints(painter, project.board);
   if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
   // 2. Chips' boxes, flat under the wires.
   drawLayer("under-board");

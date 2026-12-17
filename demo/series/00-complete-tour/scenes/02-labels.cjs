@@ -86,8 +86,7 @@ module.exports = async (d) => {
   await d.wait(400);
   await d.click("#schematicPaperBtn");
   await point(32, 19, 20);
-  await n.done(1200);
-  await d.click("#schematicPaperBtn");
-  await n.finish(600);
+  // Stay on paper for the dissolve to the breadboard.
+  await n.finish(1400);
 };
 module.exports.options = { size: "1280x720", scale: 1.5, fps: 30, crf: 16 };

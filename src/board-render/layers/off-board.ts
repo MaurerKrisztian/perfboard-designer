@@ -25,15 +25,22 @@ const SPACE_POINT: Stamp = {
 export function drawOffBoardSpace(painter: Painter, board: SavedBoard) {
   const space = offBoardSpace(board);
   if (!space) return;
+  const reach = space * GRID_PITCH_PX;
+  const width = board.cols * GRID_PITCH_PX + 2 * reach, height = board.rows * GRID_PITCH_PX + 2 * reach;
+  painter.rect(-reach + 1, -reach + 1, width - 2, height - 2, {fill: MAT_COLOR, stroke: {paint: EDGE_COLOR, width: 1.5, dash: [8, 6]}}, 6);
+  painter.text("Off the board", -reach + 12, -reach + 18, {font: CAPTION_FONT, color: CAPTION_COLOR, align: "left", baseline: "middle"});
+}
+
+// Some off-board positions project onto the unused rim of a real board. Draw those
+// placement guides above the board surface, still underneath the components.
+export function drawOffBoardPoints(painter: Painter, board: SavedBoard) {
+  const space = offBoardSpace(board);
+  if (!space) return;
   const points: Point[] = [];
   for (let col = -space; col < board.cols + space; col++) {
     for (let row = -space; row < board.rows + space; row++) {
       if (!isOnBoard(board, [col, row])) points.push({x: gridToPx(col), y: gridToPx(row)});
     }
   }
-  const reach = space * GRID_PITCH_PX;
-  const width = board.cols * GRID_PITCH_PX + 2 * reach, height = board.rows * GRID_PITCH_PX + 2 * reach;
-  painter.rect(-reach + 1, -reach + 1, width - 2, height - 2, {fill: MAT_COLOR, stroke: {paint: EDGE_COLOR, width: 1.5, dash: [8, 6]}}, 6);
   painter.stamp(SPACE_POINT, points);
-  painter.text("Off the board", -reach + 12, -reach + 18, {font: CAPTION_FONT, color: CAPTION_COLOR, align: "left", baseline: "middle"});
 }

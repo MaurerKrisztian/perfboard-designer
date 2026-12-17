@@ -32,11 +32,22 @@ const refOrder = (a, b) => {
   return pa === pb ? Number(na) - Number(nb) : pa < pb ? -1 : 1;
 };
 
+// A wire of the example by the two holes it runs between, as its index in the file: if the example is
+// laid out again, the scene asking for it stops instead of drawing some other wire.
+function wireBetween(a, b, file = blinkerFile()) {
+  const index = file.wires.findIndex(
+    (w) => (sameHole(w.from, a) && sameHole(w.to, b)) || (sameHole(w.from, b) && sameHole(w.to, a))
+  );
+  if (index < 0) throw new Error(`The blinker example has no wire from [${a}] to [${b}] any more`);
+  return index;
+}
+const sameHole = (a, b) => a[0] === b[0] && a[1] === b[1];
+
 // What the design scene builds, told about: the chip, two resistors, the link under the chip (pin to pin,
 // bending at empty holes) and the solder path from U1.7 over R2's lead to R1's. The fast scene builds the
 // rest.
 const DESIGN_PARTS = ["U1", "R1", "R2"];
-const DESIGN_WIRES = [7, 10];
+const DESIGN_WIRES = [wireBetween([10, 7], [13, 8]), wireBetween([13, 7], [15, 6])];
 
 /** Every part as a step, in ref order: {ref, query, holes (in click order), value?, color?, turns?}. */
 function partSteps(file = blinkerFile()) {
@@ -75,8 +86,6 @@ function wireSteps(file = blinkerFile()) {
 function noteSteps(file = blinkerFile()) {
   return file.pads.filter((p) => p.note).map((p) => ({ at: p.at, note: p.note }));
 }
-
-const sameHole = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 // Whether hole `at` holds a pin or a wire's end now: a wire clicked there ends, unless Shift-clicked.
 function holdsSomething(d, at) {
@@ -122,7 +131,7 @@ async function placePart(d, step, { fast = false } = {}) {
  */
 async function drawWire(d, step) {
   const { page } = d;
-  if (step.tool === "w" && step.color) await d.click(`#quickSwatches button[title="${step.color}"]`);
+  if (step.tool === "w" && step.color) await d.wireColor(step.color);
   await page.keyboard.press("Escape");
   await d.key(step.tool, 300);
   const [start, ...rest] = step.holes;
@@ -156,13 +165,15 @@ async function addNote(d, { at, note }, { fast = false } = {}) {
   await d.key("Escape", 150);
 }
 
-/** Back to how a freshly opened board looks: Select, nothing searched or selected, the blue wire colour. */
+/** Back to how a freshly opened board looks: Select, nothing selected, and, if the tools panel is pinned, the
+ * blue wire colour and nothing searched. */
 async function tidyUp(d) {
   const { page } = d;
   await page.keyboard.press("Escape");
   // Escape leaves a placing tool, not the Note tool: Select on the tool rail does.
   await d.click(page.locator(".rail-btn", { hasText: "Select" }));
-  await d.click(`#quickSwatches button[title="#3b82f6"]`);
+  if (!(await page.locator("#catalogSearch").isVisible())) return;
+  await d.wireColor("#3b82f6");
   await page.fill("#catalogSearch", "");
   await page.locator("#catalogSearch").blur();
 }
@@ -209,4 +220,4 @@ async function differences(d, file = blinkerFile()) {
   ];
 }
 
-module.exports = { DESIGN_PARTS, DESIGN_WIRES, blinkerFile, partSteps, wireSteps, noteSteps, placePart, drawWire, addNote, tidyUp, differences, sameHole };
+module.exports = { DESIGN_PARTS, DESIGN_WIRES, blinkerFile, wireBetween, partSteps, wireSteps, noteSteps, placePart, drawWire, addNote, tidyUp, differences, sameHole };

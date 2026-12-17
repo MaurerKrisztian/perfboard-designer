@@ -55,8 +55,8 @@ module.exports = async (d) => {
   await wheelAt(page, front, 2, 160, 120);
   await d.wait(300);
   await d.pickPart("led");
-  // Its cathode first, then its anode.
-  await d.clickHole(15, 14);
+  // Its cathode first, then its anode: three holes apart, so its leads show and a wire fits beside one.
+  await d.clickHole(16, 14);
   await d.clickHole(13, 14);
   await d.click("#selectionBar [data-action=color]");
   await d.click(page.locator("#ledColorMenu button", { hasText: "Green" }));
@@ -104,4 +104,4 @@ module.exports = async (d) => {
   await d.click("#buildModeBtn");
   await n.finish(900);
 };
-module.exports.options = { size: "1280x720", scale: 1.5, fps: 30, crf: 16 };
+module.exports.options = { verify3d: true, size: "1280x720", scale: 1.5, fps: 30, crf: 16 };

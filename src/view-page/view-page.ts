@@ -1,6 +1,7 @@
+import {boardSizeMm} from "../project-file/board-size";
 import {breadboardShape} from "../project-file/breadboard";
 import {initialLayout, layoutProject, LayoutKind} from "../project-file/layouts";
-import {partIcons, solderJoints} from "../board-render";
+import {DEFAULT_WIRE_COLOR, partIcons, SOLDER_COLOR, solderJoints} from "../board-render";
 import {embeddedIcons} from "../features/project/embedded-icons";
 import {downloadHostedProject, hostedProjectAddress} from "../features/project/hosted-project";
 import {exportProjectPdf, PdfSection} from "../features/project/project-document";
@@ -15,6 +16,7 @@ import {Rail, supplyRails} from "../project-file/rails";
 import {ProjectFileError, readProjectFile} from "../project-file/read-project-file";
 import {decodeEmbeddedProject, linkedProjectName, makeShareFragment, readShareFragment, ShareLink} from "../project-file/share-link";
 import {isSolderPath} from "../project-file/wire-path";
+import {stripCell, wireColorText, wireList, WireListRow, wireListNote, wireListSum, wireTotalLength} from "../project-file/wire-list";
 import {BoardPicture, connectLights, lightsFor} from "./board-picture";
 import {openBoardZoom} from "./board-zoom";
 import {viewSwitch} from "./view-switch";
@@ -24,13 +26,13 @@ import {previewChanges} from "./preview-changes";
 import {Preview, watchProject} from "./watch-project";
 
 // The shared board's page (view/index.html): a share link's board for reading, with its description,
-// parts and nets, and a way into the editor for a copy. It takes the same fragment as the editor, so
-// it needs no server, and it changes nothing: unlike the editor, it stores nothing and leaves the
-// link in the address bar. It's the editor's pure code and a few of its leaf modules, never its state
+// parts, wire lengths and nets, and a way into the editor for a copy. It takes the same fragment as
+// the editor, so it needs no server, and it changes nothing: unlike the editor, it stores nothing and
+// leaves the link in the address bar. It's the editor's pure code and a few of its leaf modules, never its state
 // (.eslintrc.cjs), and the 3D viewer loaded when it's asked for.
 //
 // The board can be seen as it looks, in the circuit view or from the solder side, and up close
-// (board-zoom.ts), and every part, pin and net the page names lights up on it (board-picture.ts). The PDF is the editor's project PDF.
+// (board-zoom.ts), and every part, pin, wire and net the page names lights up on it (board-picture.ts). The PDF is the editor's project PDF.
 // "Build it step by step" turns the page into the board's build guide (build-guide.ts), whose ticks
 // are the one thing the page keeps, in the browser.
 //
@@ -41,7 +43,7 @@ import {Preview, watchProject} from "./watch-project";
 const page = document.getElementById("viewPage") as HTMLElement;
 
 // The PDF's sections, as the editor's Export PDF picks them unless told otherwise.
-const PDF_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "build", "nets", "checks"];
+const PDF_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "wires", "build", "nets", "checks"];
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
@@ -51,8 +53,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", 
 }
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-// A size in holes, in mm: they're 2.54 mm apart.
-const mm = (holes: number) => `${Math.round(holes * 25.4) / 10}`;
+const mm = (value: number) => Math.round(value * 10) / 10;
 
 // The address that opens this page's board in the editor, as a copy of its own there.
 const editorLink = () => `../app/${location.hash}`;
@@ -108,13 +109,14 @@ function stat(iconName: IconName, figure: string, label: string): HTMLElement {
 
 function statsList(project: ProjectFile, rows: PartListRow[], nets: Net[]): HTMLElement {
   const {board} = project;
+  const size = boardSizeMm(board);
   const jumpers = project.wires.filter(wire => !isSolderPath(wire)).length;
   const solderPaths = project.wires.length - jumpers;
   const list = element("ul", "view-stats");
   list.append(
     ...(board.type === "breadboard"
       ? [stat("board", breadboardShape(board.size).name, "breadboard"), stat("ruler", String(breadboardShape(board.size).tiePoints), "holes")]
-      : [stat("board", `${board.cols} × ${board.rows}`, `holes · ${board.type}`), stat("ruler", `${mm(board.cols)} × ${mm(board.rows)}`, "mm")]),
+      : [stat("board", `${board.cols} × ${board.rows}`, `holes · ${board.type}`), stat("ruler", `${mm(size.width)} × ${mm(size.height)}`, size.nominal ? "mm" : "mm (approx.)")]),
     stat("chip", String(rows.length), rows.length === 1 ? "part" : "parts"),
     stat("nets", String(nets.length), nets.length === 1 ? "net" : "nets"),
     stat("wire", String(jumpers), jumpers === 1 ? "wire" : "wires"),
@@ -156,6 +158,44 @@ function partsTable(groups: PartListGroup[], icons: Map<string, string>): HTMLEl
     const list = element("span", "view-refs");
     list.append(...group.refs.map(ref => refButton(ref, group.value ? `${group.part} ${group.value}` : group.part)));
     refs.append(list);
+  }
+  const scroller = element("div", "view-table-scroller");
+  scroller.append(table);
+  return scroller;
+}
+
+// The pieces of wire to cut, each kind and colour together: a wire's name lights it up on the board.
+function wiresTable(wires: WireListRow[]): HTMLElement {
+  const table = element("table", "view-table view-wires");
+  const head = table.createTHead().insertRow();
+  for (const [title, className] of [["Wire", ""], ["Colour", ""], ["Cut", "view-col-qty"], ["Strip", "view-col-qty"], ["Hole to hole", "view-col-qty"]]) {
+    head.append(element("th", className, title));
+  }
+  const body = table.createTBody();
+  for (const wire of wires) {
+    const {length} = wire;
+    const row = body.insertRow();
+    const name = element("button", "part-ref view-ref", wire.name);
+    name.type = "button";
+    name.dataset.wire = String(wire.index);
+    name.title = `${wire.what}, ${wire.cutText}`;
+    row.insertCell().append(name);
+    const color = row.insertCell();
+    color.className = "view-wire-color";
+    const swatch = element("span", "view-wire-swatch");
+    // A plain colour, or none (wire-list.ts): never a url() a link could put there.
+    swatch.style.background = length.kind === "bare" ? SOLDER_COLOR : wire.color ?? DEFAULT_WIRE_COLOR;
+    color.append(swatch, wireColorText(wire));
+    const cells: [string, string][] = [
+      [`${length.asDrawn ? "≥ " : ""}${length.cut} mm`, "view-wire-cut"],
+      [length.strip ? `${stripCell(length)} mm` : "—", ""],
+      [`${length.span} mm${length.asDrawn ? " as drawn" : ""}`, ""],
+    ];
+    for (const [text, className] of cells) {
+      const cell = row.insertCell();
+      cell.className = `view-col-qty${className ? ` ${className}` : ""}`;
+      cell.textContent = text;
+    }
   }
   const scroller = element("div", "view-table-scroller");
   scroller.append(table);
@@ -323,6 +363,14 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
       main.append(parts);
       lit.push(parts);
     }
+    const wires = wireList(project);
+    if (wires.length) {
+      const cutList = section("Wire lengths", "ruler",
+        element("p", "view-note-line", `${plural(wires.length, "piece")} of wire to cut, ${wireTotalLength(wireListSum(wires))} in all. ${wireListNote(wires, project.board)}`),
+        wiresTable(wires));
+      main.append(cutList);
+      lit.push(cutList);
+    }
     if (nets.length) {
       const connections = section("Nets", "nets",
         element("p", "view-note-line", "Each group of pins the board joins. Point at one, or a pin, to find it on the board."),
@@ -332,7 +380,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     }
     stopLights = connectLights({
       containers: lit, picture, figure, caption,
-      hint: "Point at or tap a part, pin or net on this page to find it on the board.",
+      hint: "Point at or tap a part, pin, wire or net on this page to find it on the board.",
       lightOf: lightsFor(project, nets),
     });
 

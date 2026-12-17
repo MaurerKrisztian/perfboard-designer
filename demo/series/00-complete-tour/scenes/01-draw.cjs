@@ -21,7 +21,7 @@ module.exports = async (d) => {
     await page.keyboard.type(query, { delay });
     await d.wait(450);
   };
-  const choose = () => d.click(".schematic-results .is-current button:first-child");
+  const choose = () => d.click(".part-matches .is-current .part-choice");
 
   await n.chapter("Draw the circuit", { num: 1, sub: "Parts, wires, a resistor dropped in" });
   await d.wait(300);

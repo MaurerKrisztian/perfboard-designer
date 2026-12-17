@@ -120,7 +120,7 @@ function castShadows(root: Object3D) {
 
 export class BoardModel {
   readonly root = new Group();
-  frame = new BoardFrame(0, 0);
+  frame = new BoardFrame({type: "perfboard", cols: 0, rows: 0});
   private kit = new SceneKit(this.frame);
   private sizeKey = "";
   private boardKey = "";
@@ -169,8 +169,7 @@ export class BoardModel {
       // Everything is placed relative to the board's middle, so a new size moves it all.
       this.clear();
       this.sizeKey = sizeKey;
-      const board = viewerBoard(project);
-      this.frame = new BoardFrame(board.canvasWidth, board.canvasHeight);
+      this.frame = new BoardFrame(project.board);
       this.kit = new SceneKit(this.frame);
       changed = true;
     }

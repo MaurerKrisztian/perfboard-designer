@@ -158,11 +158,12 @@ existing drawing, and return a reusable circuit description or an image.
 - 🔧 **Build mode**: build the board a step at a time, in the order to solder it: the parts
   first, lowest first, then the wires, a test, and the chips into their sockets. Each step's parts
   appear marked on the board, with which way round they go, and you tick them off as you solder
-  them. Point at a line and its part stands out on the board. Set the board's own order, with steps
-  and notes, if you like. The shared board's page walks through the same steps.
-- 🖨️ **Export for the bench**: PNG and SVG images, a component list and shopping list (CSV or
-  print), and a project PDF with both sides of the board, the circuit view, the nets and checks,
-  the build steps, and true-size pages to lay your parts on.
+  them. Point at a line and its part stands out on the board. Each wire's line says how long to cut
+  it and how much to strip. Set the board's own order, with steps and notes, if you like. The shared
+  board's page walks through the same steps.
+- 🖨️ **Export for the bench**: PNG and SVG images, a component list, shopping list and wire cut
+  list (CSV or print), and a project PDF with both sides of the board, the circuit view, the wire
+  lengths, the nets and checks, the build steps, and true-size pages to lay your parts on.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
   share one by a live link that always shows its latest version. You never need one.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the

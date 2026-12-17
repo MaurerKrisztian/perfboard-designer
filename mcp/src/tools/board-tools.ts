@@ -112,7 +112,7 @@ export function registerBoardTools(server: McpServer) {
 
   server.registerTool("get_build_steps", {
     title: "Get build steps",
-    description: "The order to build the board in, a step at a time, as the editor's build mode, the shared board's page and the project PDF walk the builder through it: the board's own build order (edit_project's set_build_order), else the automatic one: strip cuts; the parts, lowest first so the board rests on them when it's turned over to solder (resistors and diodes, sockets and headers, small capacitors and transistors, LEDs, electrolytics and regulators, connectors and tall parts, modules); then the wire links and the copper side's solder bridges and wiring; and last a test before the chips go into their sockets and the parts plugged into female headers into theirs (soldered in with the sockets). A link on the component side that shares a hole with a part's pin goes in with that part, as the two go through the hole together and are soldered as one joint, and one a part sits over goes in just before that part; `tip` says how. Each thing comes with what it is, where it goes and `as`, how set_build_order names it.",
+    description: "The order to build the board in, a step at a time, as the editor's build mode, the shared board's page and the project PDF walk the builder through it: the board's own build order (edit_project's set_build_order), else the automatic one: strip cuts; the parts, lowest first so the board rests on them when it's turned over to solder (resistors and diodes, sockets and headers, small capacitors and transistors, LEDs, electrolytics and regulators, connectors and tall parts, modules); then the wire links and the copper side's solder bridges and wiring; and last a test before the chips go into their sockets and the parts plugged into female headers into theirs (soldered in with the sockets). A link on the component side that shares a hole with a part's pin goes in with that part, as the two go through the hole together and are soldered as one joint, and one a part sits over goes in just before that part; `tip` says how. Each thing comes with what it is, where it goes and `as`, how set_build_order names it; each wire to cut (not a solder bridge) with `length`: the piece to cut and the insulation to strip off each end, in mm (its run along the board, hole to hole, a little more where a link rises over what it crosses, and what each end takes: through the board to solder below, onto a joint on the copper side, into a terminal or a plug). A lead to a part off the board is measured as drawn, to be cut longer.",
     inputSchema: {project: projectInput, projectId: projectIdInput},
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
   }, async ({project, projectId}) => {
@@ -132,7 +132,10 @@ export function registerBoardTools(server: McpServer) {
           const as = item.kind === "part" ? item.ref : item.kind === "chip" ? {chip: item.ref}
             : item.kind === "wire" ? {wire: [board.wires[item.index].from, board.wires[item.index].to]}
             : item.kind === "cut" ? {cut: item.at} : "test";
-          return {name: text?.name, what: text?.what, ...(text?.where ? {where: text.where} : {}), ...(text?.tip ? {tip: text.tip} : {}), as};
+          return {
+            name: text?.name, what: text?.what, ...(text?.where ? {where: text.where} : {}), ...(text?.length ? {length: text.length} : {}),
+            ...(text?.tip ? {tip: text.tip} : {}), as,
+          };
         }),
       })),
     });

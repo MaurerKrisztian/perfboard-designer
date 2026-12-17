@@ -839,6 +839,13 @@ input::placeholder {
   color: var(--silk-faint);
 }
 
+.board-dimensions {
+  color: var(--silk-dim);
+  font-size: 0.82rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The board's size: W and H, each beside its box, on one row with Resize. */
 .grid-inputs {
   display: flex;
@@ -3157,6 +3164,55 @@ button.modal-back {
 .part-list-table tbody tr.is-clickable:focus-visible {
   background: var(--ink-2);
   outline: none;
+}
+
+/* The Component List's wire lengths: how much of each kind and colour of wire, over the pieces. */
+.wire-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.wire-totals li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--ink-2);
+  color: var(--silk-dim);
+}
+
+.wire-totals strong {
+  color: var(--silk);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wire-totals .wire-totals-all {
+  border-color: var(--copper-line);
+  background: var(--copper-wash);
+}
+
+.wire-swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.wire-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .share-card {

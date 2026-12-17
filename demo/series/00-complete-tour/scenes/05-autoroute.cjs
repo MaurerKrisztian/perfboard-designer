@@ -6,12 +6,10 @@ const { narrator } = require("../../../lib/narrator.cjs");
 const B = require("../../../lib/blinker.cjs");
 const T = require("./tour.cjs");
 
-const LEFT = [8, 12];
-
 module.exports = async (d) => {
   const { page } = d;
   const project = T.blinkerProject({ breadboard: true, board: true });
-  project.wires = B.blinkerFile().wires.filter((_, i) => !LEFT.includes(i));
+  project.wires = B.blinkerFile().wires.filter((_, i) => !T.LEFT_TO_ROUTE.includes(i));
   await d.open("555 blinker", project);
   if (!(await page.locator(".reqs[open]").count())) await page.click(".reqs > summary");
   if (!(await page.locator(".reqs-ratsnest input").isChecked())) await page.click(".reqs-ratsnest");

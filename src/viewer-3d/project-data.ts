@@ -3,7 +3,7 @@
 // uses (src/project-file/), so the 3D board can show any project file on its own. Jumper wires are
 // laid out in mm by wire-stack.ts.
 
-import {GRID_PITCH_PX, GridPos, gridToPx} from "../project-file/grid";
+import {GridPos, gridToPx} from "../project-file/grid";
 import {
   ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent, SavedWire, StripDirection,
 } from "../project-file/project-file";
@@ -75,10 +75,8 @@ export interface ViewerAdvancedPart {
   cols: number;
 }
 
-// The board itself, in pixels: its size, type and holes.
+// The board type and its holes in pixels.
 export interface ViewerBoardLayout {
-  canvasWidth: number;
-  canvasHeight: number;
   board: ViewerBoard;
   dots: ViewerDot[];
 }
@@ -94,13 +92,12 @@ export function partLabels(project: ProjectFile): Map<string, string> {
   return new Map(partList(project).map(row => [row.ref, partLabel(row)]));
 }
 
-/** The board's size, type and holes, in pixels. */
+/** The board type and its holes in pixels. */
 export function viewerBoard(project: Pick<ProjectFile, "board">): ViewerBoardLayout {
-  const {cols, rows} = project.board;
   const board: ViewerBoard = project.board.type === "stripboard"
     ? {type: "stripboard", strips: project.board.strips, cuts: project.board.cuts.map(px)}
     : project.board.type === "breadboard" ? {type: "breadboard", size: project.board.size} : {type: "perfboard"};
-  return {canvasWidth: cols * GRID_PITCH_PX, canvasHeight: rows * GRID_PITCH_PX, board, dots: boardHoles(project.board).map(px)};
+  return {board, dots: boardHoles(project.board).map(px)};
 }
 
 /** A solder path's route and the holes it covers, in pixels. */
