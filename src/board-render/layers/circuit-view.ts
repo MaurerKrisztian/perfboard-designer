@@ -1,3 +1,4 @@
+import {boardMarginPx} from "../../project-file/board-size";
 import {GridPos, gridToPx, GRID_PITCH_PX} from "../../project-file/grid";
 import {Net} from "../../project-file/nets";
 import {ProjectFile, SavedBreadboard, SavedStripboard} from "../../project-file/project-file";
@@ -47,7 +48,8 @@ const px = ([col, row]: GridPos): Point => ({x: gridToPx(col), y: gridToPx(row)}
 const key = ([col, row]: GridPos) => `${col},${row}`;
 
 export function paintCircuitBoard(painter: Painter, project: ProjectFile, coloring: NetColoring, width: number, height: number, zoom?: number) {
-  painter.rect(0, 0, width, height, {fill: CIRCUIT_BOARD_COLOR, stroke: {paint: BOARD_EDGE, width: 1}});
+  const margin = boardMarginPx(project.board);
+  painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, {fill: CIRCUIT_BOARD_COLOR, stroke: {paint: BOARD_EDGE, width: 1}});
   if (project.board.type === "stripboard") paintStrips(painter, project.board, coloring, width, height);
   if (project.board.type === "breadboard") paintBreadboardStrips(painter, project.board, coloring, zoom);
   painter.stamp(HOLE_DOT, boardHoles(project.board).map(px));

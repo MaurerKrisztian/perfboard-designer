@@ -364,7 +364,10 @@ export function drawLeads(
       if (fitting && fitting.kind !== "screw") plugs.set(holeKey(fitting.at), fitting);
     }
   });
-  for (const plug of plugs.values()) drawPlug(painter, plug);
+  for (const plug of plugs.values()) {
+    if (plug.bottom) painter.group({opacity: 0.35}, () => drawPlug(painter, plug));
+    else drawPlug(painter, plug);
+  }
 
   wires.forEach((wire, index) => {
     if (!isLead(index) || isSolderPath(wire)) return;

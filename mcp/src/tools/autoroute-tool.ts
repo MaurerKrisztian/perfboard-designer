@@ -7,7 +7,7 @@ import {
   ROUTE_LOOKS, ROUTE_WIRE_KINDS, withAdditions, withoutWiring,
 } from "../editor";
 import {expectedRequirements, findPin, pinsByRef} from "../expected-nets";
-import {replaceHeldProject, saveHeldProject} from "../project-handles";
+import {previewLink, replaceHeldProject, saveHeldProject} from "../project-handles";
 import {expectNetsFor, expectNetsInput, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
 import {checkedProject} from "../checked-project";
 import {layoutInput, layoutView, withLayoutView} from "../layout-source";
@@ -24,7 +24,8 @@ const d = DEFAULT_AUTOROUTE_OPTIONS;
 const byDefault = (value: unknown) => ` Default ${JSON.stringify(value)}.`;
 
 const settingsInput = z.object({
-  wires: z.enum(ROUTE_WIRE_KINDS).optional().describe(`Perfboard: "jumpers" (insulated wires on the component side, which may cross), "solder" (solder paths on the copper side: bare, joining every hole they cover) or "both" (solder paths where they fit, jumpers to get across them). A stripboard is wired along its strips with links between them, whatever this says.${byDefault(d.wires)}`),
+  wires: z.enum(ROUTE_WIRE_KINDS).optional().describe(`Perfboard: "jumpers" (insulated wires with short endpoint bridges to pins), "solder" (solder paths on the copper side: bare, joining every hole they cover) or "both" (solder paths where they fit, jumpers to get across them). A stripboard is wired along its strips with links between them, whatever this says.${byDefault(d.wires)}`),
+  separateHoles: z.boolean().optional().describe(`Give top jumpers their own holes. False permits sharing with exposed thin leads. Never share with headers or sockets.${byDefault(d.separateHoles)}`),
   bottomJumpers: z.boolean().optional().describe(`Perfboard: jumpers may also run on the solder side (side "bottom"), where they never cross the top ones.${byDefault(d.bottomJumpers)}`),
   look: z.enum(ROUTE_LOOKS).optional().describe(`What it prefers: "straight" (few bends and square corners, even where a wire gets longer), "balanced" (short wires with few bends and crossings) or "short" (the shortest wires, bending wherever that saves length).${byDefault(d.look)}`),
   crossings: z.enum(ROUTE_CROSSINGS).optional().describe(`"avoid": a jumper crosses another only where there's no other way; "never": not at all, even if a net then can't be wired.${byDefault(d.crossings)}`),
@@ -85,6 +86,7 @@ export function registerAutorouteTool(server: McpServer) {
       settings: options,
     };
 
+    const preview = !from.held ? await previewLink(held) : {};
     if (dryRun) {
       // Only the expectNets given here are kept, for later checks (and saved in the project by
       // the next tool that goes by them).
@@ -92,7 +94,7 @@ export function registerAutorouteTool(server: McpServer) {
         held.expectNets = taken.expectNets;
         await saveHeldProject(held);
       }
-      return reply({projectId: held.id, dryRun: "Nothing was changed: call autoroute again without dryRun to wire it so.", ...report});
+      return reply({projectId: held.id, ...preview, dryRun: "Nothing was changed: call autoroute again without dryRun to wire it so.", ...report});
     }
     const wired = result.wires.length > 0 || result.cuts.length > 0 || (removed && (removed.wires > 0 || removed.cuts > 0));
     // A project with a schematic keeps the schematic's connections as its required ones: expectNets
@@ -108,7 +110,7 @@ export function registerAutorouteTool(server: McpServer) {
     }
     held.expectNets = taken.expectNets;
     if (wired || saves || expectNets) await saveHeldProject(held);
-    return reply({...report, ...checkedProject(held, layout)});
+    return reply({...preview, ...report, ...checkedProject(held, layout)});
   });
 }
 
@@ -222,6 +224,7 @@ function whyNot(net: NetRouteReport, routing: ProjectFile, options: AutorouteOpt
         options.crossings === "never" && (topJumpers || options.bottomJumpers) && 'crossings "avoid"',
         !options.diagonals && "diagonals",
         !options.underParts && topJumpers && "underParts",
+        routing.board.type !== "breadboard" && topJumpers && options.separateHoles && "separateHoles false for thin leads",
         !stripboard && !options.bottomJumpers && "bottomJumpers",
         stripboard && !options.cuts && "cuts",
       ].filter((item): item is string => !!item);

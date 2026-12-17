@@ -1,5 +1,6 @@
+import {boardMountings} from "../project-file/mounting";
 import {Box3, Group, Material, Mesh, Object3D, Vector3} from "three";
-import type {BoardPart} from "../board-render";
+import {type BoardPart, onCopperSide} from "../board-render";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import {isSolderPath} from "../project-file/wire-path";
@@ -41,6 +42,8 @@ interface PlacedPartModel {
   ref: string;
   identity: string;
   bounds: Box3;
+  // A surface-mount part, under the board.
+  bottom?: boolean;
   // How high it's lifted: OFF_BOARD_LIFT off the board, FEMALE_HEADER_HEIGHT plugged into female
   // headers, else 0.
   lift: number;
@@ -59,7 +62,11 @@ export interface PickTarget {
   object: Object3D;
   bounds: Box3;
   item: ModelItem;
+  // Under the board: a surface-mount part, seen only from below.
+  bottom?: boolean;
 }
+
+export const isUnderBoard = onCopperSide;
 
 // An entry's fields but those named: what it looks like, without where it is or what it's called.
 function lookOf(entry: object, ...left: string[]): Record<string, unknown> {
@@ -113,7 +120,7 @@ function castShadows(root: Object3D) {
 
 export class BoardModel {
   readonly root = new Group();
-  frame = new BoardFrame(0, 0);
+  frame = new BoardFrame({type: "perfboard", cols: 0, rows: 0});
   private kit = new SceneKit(this.frame);
   private sizeKey = "";
   private boardKey = "";
@@ -162,8 +169,7 @@ export class BoardModel {
       // Everything is placed relative to the board's middle, so a new size moves it all.
       this.clear();
       this.sizeKey = sizeKey;
-      const board = viewerBoard(project);
-      this.frame = new BoardFrame(board.canvasWidth, board.canvasHeight);
+      this.frame = new BoardFrame(project.board);
       this.kit = new SceneKit(this.frame);
       changed = true;
     }
@@ -184,11 +190,16 @@ export class BoardModel {
   }
 
   private updateParts(project: ProjectFile): boolean {
-    const wanted = boardParts(project).map(part => ({part, ...partLook(part), identity: identityOf(part)}));
     const offBoard = offBoardRefs(project);
     const pins = partPins(project);
     this.sockets = headerSockets(project, pins);
     const plugged = pluggedParts(project, pins);
+    const mounts = boardMountings(project, plugged);
+    const wanted = boardParts(project).map(part => {
+      // Include the effective mounting in the cache key when a part moves onto or off headers.
+      if (part.kind !== "standard-component") part.entry = {...part.entry, mounting: mounts.get(part.entry.ref)};
+      return {part, ...partLook(part), identity: identityOf(part)};
+    });
     const unused = new Set(this.parts);
     const placed = new Map<(typeof wanted)[number], PlacedPartModel>();
     // The same part as before, then any part that looks the same (undo puts back a copy).
@@ -245,6 +256,7 @@ export class BoardModel {
         model.holder.name = labelOf(model.ref);
       }
       model.identity = want.identity;
+      model.bottom = isUnderBoard(want.part);
       model.holder.userData.pick = {kind: "part", ref: model.ref} satisfies ModelItem;
       next.push(model);
     }
@@ -257,13 +269,14 @@ export class BoardModel {
     const dx = model.at[0] - model.builtAt[0], dy = model.at[1] - model.builtAt[1];
     if (!dx && !dy) return model.holes;
     return model.holes.map(hole => ({
-      px: hole.px + dx * GRID_PITCH_PX, py: hole.py + dy * GRID_PITCH_PX, x: hole.x + dx * PITCH, z: hole.z + dy * PITCH,
+      ...hole, px: hole.px + dx * GRID_PITCH_PX, py: hole.py + dy * GRID_PITCH_PX, x: hole.x + dx * PITCH, z: hole.z + dy * PITCH,
     }));
   }
 
   private updateWires(project: ProjectFile): boolean {
-    // A wire rises over a hole holding a pin, so where the parts' pins are counts too.
-    const pinHoles = this.parts.flatMap(model => this.partHoles(model).map(hole => holeKey(hole.px, hole.py))).sort();
+    // A top wire clears through-hole pins but lies flat over pads on the underside.
+    const pinHoles = this.parts.flatMap(model => this.partHoles(model).map(hole =>
+      (model.bottom ? "bottom:" : "") + holeKey(hole.px, hole.py))).sort();
     const wireKey = `${JSON.stringify(project.wires)}|${pinHoles.join(";")}`;
     if (wireKey === this.wireKey) return false;
     this.wireKey = wireKey;
@@ -280,7 +293,7 @@ export class BoardModel {
       const build: (() => Object3D) | undefined = solder ? () => buildSolderPath(this.kit, solder) : jumper ? () => buildWire(this.kit, jumper) : undefined;
       if (!build) return;
       const key = solder ? `solder:${JSON.stringify(solder.points)}`
-        : `jumper:${jumper?.color}:${jumper?.radius}:${jumper?.joined.from}:${jumper?.joined.to}:${JSON.stringify(jumper?.fitted ?? {})}:`
+        : `jumper:${jumper?.color}:${jumper?.radius}:${jumper?.joined.from}:${jumper?.joined.to}:${JSON.stringify(jumper?.onPin)}:${JSON.stringify(jumper?.fitted ?? {})}:`
           + (jumper?.line.map(p => `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)}`).join(" ") ?? "");
       let model = pool.get(key)?.shift();
       if (!model) {
@@ -309,11 +322,13 @@ export class BoardModel {
     }
     const {width, height} = this.boardPx;
     const add = (hole: SolderedHole) => {
-      if (hole.px > 0 && hole.py > 0 && hole.px < width && hole.py < height) holes.set(holeKey(hole.px, hole.py), hole);
+      if (hole.px <= 0 || hole.py <= 0 || hole.px >= width || hole.py >= height) return;
+      const key = holeKey(hole.px, hole.py);
+      if (!holes.get(key)?.top) holes.set(key, hole);
     };
     for (const model of this.parts) for (const hole of this.partHoles(model)) add(hole);
     for (const hole of this.wires.flatMap(wire => wire.holes)) add(hole);
-    const jointsKey = Array.from(holes.keys()).sort().join(";");
+    const jointsKey = Array.from(holes, ([key, hole]) => hole.top ? `top:${key}` : key).sort().join(";");
     if (jointsKey === this.jointsKey) return false;
     this.jointsKey = jointsKey;
     if (this.joints) this.dispose3d(this.joints);
@@ -328,7 +343,7 @@ export class BoardModel {
   /** The parts and wires a click can land on. */
   pickTargets(): PickTarget[] {
     return [
-      ...this.parts.map(model => ({object: model.holder, bounds: model.bounds, item: {kind: "part", ref: model.ref} as ModelItem})),
+      ...this.parts.map(model => ({object: model.holder, bounds: model.bounds, item: {kind: "part", ref: model.ref} as ModelItem, bottom: model.bottom})),
       ...this.wires.map(wire => ({object: wire.object, bounds: wire.bounds, item: {kind: "wire", index: wire.index} as ModelItem})),
     ];
   }
@@ -344,6 +359,7 @@ export class BoardModel {
   /** How high (mm) a part about to be placed would stand where its entry puts it: off the board, or
    *  plugged into the female headers there. */
   liftFor(part: BoardPart): number {
+    if (isUnderBoard(part)) return 0;
     const lift = this.liftAt(partLook(part).at);
     if (lift || (part.kind === "advanced-component" && isFemaleHeader(part.entry))) return lift;
     const [pins] = partPins({
@@ -362,6 +378,11 @@ export class BoardModel {
   /** A placed part's model, by ref. */
   partObject(ref: string): Object3D | undefined {
     return this.parts.find(model => model.ref === ref)?.holder;
+  }
+
+  /** Whether a placed part is under the board (a surface-mount one). */
+  partIsUnder(ref: string): boolean {
+    return !!this.parts.find(model => model.ref === ref)?.bottom;
   }
 
   partBounds(ref: string): Box3 | undefined {

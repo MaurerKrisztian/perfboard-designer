@@ -1,3 +1,4 @@
+import {boardMarginPx} from "../../project-file/board-size";
 import {BoardLook} from "./board-look";
 import {COPPER_COLOR, HOLE_COLOR, HOLE_RADIUS, PAD_RADIUS} from "../palette";
 
@@ -6,8 +7,9 @@ import {COPPER_COLOR, HOLE_COLOR, HOLE_RADIUS, PAD_RADIUS} from "../palette";
 export const PERFBOARD_COLOR = "#046307";
 
 export const perfboardLook: BoardLook = {
-  paintBoard(painter, _board, width, height) {
-    painter.rect(0, 0, width, height, {fill: PERFBOARD_COLOR});
+  paintBoard(painter, board, width, height) {
+    const margin = boardMarginPx(board);
+    painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, {fill: PERFBOARD_COLOR});
   },
 
   hole: {

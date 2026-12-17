@@ -62,12 +62,12 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `stereo-tda2030a-amplifier.json` | perfboard 62×27 | 43 | 59 | 23 | 2 |
 | `lm386-amp-off-board.json` | perfboard 24×13, 12 holes round it | 19 | 27 | 12 | 2 |
 | `555-metronome-off-board.json` | perfboard 26×17, 12 holes round it | 22 | 32 | 13 | 4 |
-| `board-checks-perfboard.json` | perfboard 36×26, 4 holes round it | 33 | 23 | 24 | 10 |
+| `board-checks-perfboard.json` | perfboard 36×26, 4 holes round it | 37 | 23 | 27 | 10 |
 | `board-checks-stripboard.json` | stripboard 24×14 | 7 | 1 | 8 | 2 |
 
 The two `board-checks-*.json` boards are made of deliberate mistakes, one of each kind the board
 checks find (`src/project-file/board-checks.ts`): opened, the Nets panel shows 13 problems (5 of
-them errors), 3 notes under Worth a look, 1 part in backwards, 10 pins not connected and 1 wire
+them errors), 4 notes under Worth a look, 1 part in backwards, 10 pins not connected and 1 wire
 connecting no pins on the perfboard one, and 3 problems and 1 note on the stripboard one. The MCP
 server's `validate_project` reports the same, worded for agents.
 
@@ -155,6 +155,18 @@ loading it. The empty breadboard should offer to place all 11 parts. Place U1 wi
   For two builds, switch the shared picture and compare parts, nets and wire counts each time.
   At 320, 360 and 390 CSS pixels, check Help, the project name and the three workspace labels.
   Fit a Full board, check column 63 is visible, then select a hole and use **Zoom**.
+
+### Header mounting sides
+
+- Place a male and a female header on a perfboard. Name pin 1, connect it, then choose
+  **Mounting → Solder side**. Check the holes, pin names and nets stay fixed through Undo,
+  Redo and reload. The body should be faint in Layout and visible from below in 2D and 3D.
+- Keep a second header on top. Check that the build guide puts the downward-facing header
+  in **Solder-side headers** and that the component list shows its side. A female header
+  holding a module must be unplugged before it can flip.
+- On both perfboard and stripboard, enable bottom jumpers and autoroute between two
+  downward-facing headers. Check that jumper ends use free holes. A manual jumper ending
+  directly at a downward-facing header should warn on either side.
 
 ### 3D wire junctions
 

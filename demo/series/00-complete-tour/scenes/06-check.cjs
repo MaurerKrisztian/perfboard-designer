@@ -1,11 +1,21 @@
 // Check before you solder, on the finished blinker (examples/perfboard-555-blinker.json): the Nets panel's
 // nets lit one by one, Circuit view, the solder side, the LED put in backwards and turned round from its
 // warning, a wire taken off (its connection missing, a dashed line where it goes) and put back; then the
-// board of deliberate mistakes (examples/board-checks-perfboard.json) and its Problems.
+// board of deliberate mistakes (examples/board-checks-perfboard.json) and its Problems. Its jumpers are moved to
+// the solder side: on the top nearly every one ends in a pin's hole, a problem of its own (wire-end-on-pin)
+// that would bury the mistakes the line names.
 const { narrator } = require("../../../lib/narrator.cjs");
-const { switchBoard, wheelAt } = require("../../../lib/moves.cjs");
+const { readExample, switchBoard, wheelAt } = require("../../../lib/moves.cjs");
 const B = require("../../../lib/blinker.cjs");
 const T = require("./tour.cjs");
+
+function mistakes() {
+  const file = readExample("examples/board-checks-perfboard.json");
+  const { cols, rows } = file.board;
+  const onBoard = ([c, r]) => c >= 0 && r >= 0 && c < cols && r < rows;
+  for (const w of file.wires) if (w.kind !== "solder" && onBoard(w.from) && onBoard(w.to)) w.side = "bottom";
+  return file;
+}
 
 module.exports = async (d) => {
   const { page } = d;
@@ -84,7 +94,7 @@ module.exports = async (d) => {
 
   // ---- The board checks: a board of deliberate mistakes ----
   await n.line("check_rules");
-  await switchBoard(d, "Board checks", "examples/board-checks-perfboard.json");
+  await switchBoard(d, "Board checks", mistakes());
   await d.key("0", 300);
   // Closer in on the board itself (the 9 V battery beside it, off the board, makes the fit small).
   await wheelAt(page, await d.hole(18, 12), 2, 140);
@@ -92,7 +102,7 @@ module.exports = async (d) => {
   const problems = page.locator(".problems-fold .polarity-item");
   await problems.first().waitFor();
   // The ones the line names, in its order.
-  for (const text of ["one hole", "shorted out", "empty hole", "are joined"]) {
+  for (const text of ["Two parts in hole", "is shorted out", "ends in an empty hole", "+9V and 0V are joined"]) {
     const item = problems.filter({ hasText: text }).first();
     await item.scrollIntoViewIfNeeded();
     await d.glideToElement(item, 16);

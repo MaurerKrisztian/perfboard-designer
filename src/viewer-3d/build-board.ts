@@ -17,7 +17,7 @@ const HOLE_RADIUS = 0.5;
 const PAD_RADIUS = 0.95;
 const CORNER_RADIUS = 1.2;
 // A stripboard's strips and the gap at each cut, the same sizes the editor draws (in mm here).
-// Strips stop just short of the board's rounded edges.
+// Strips stop just short of the grid edges, leaving the board margins bare.
 const STRIP_WIDTH = STRIP_WIDTH_PITCH * PITCH;
 const CUT_GAP = CUT_GAP_PITCH * PITCH;
 const STRIP_END_INSET = 0.4;
@@ -95,7 +95,7 @@ function buildStrips(frame: BoardFrame, board: Extract<ViewerBoard, {type: "stri
   const horizontal = board.strips === "horizontal";
   // Each strip runs through one line of holes: a row's y, or a column's x (in canvas pixels).
   const lines = Array.from(new Set(dots.map(dot => horizontal ? dot.y : dot.x)));
-  const halfLength = (horizontal ? frame.width : frame.depth) / 2 - STRIP_END_INSET;
+  const halfLength = (horizontal ? frame.gridWidth : frame.gridDepth) / 2 - STRIP_END_INSET;
 
   for (const line of lines) {
     const cuts = board.cuts
@@ -207,8 +207,7 @@ export function buildSolderPaths(kit: SceneKit, paths: ViewerSolderPath[]): Grou
   return group;
 }
 
-/** A solder fillet on the underside of every hole something was soldered into, and on top the
- *  hole filled with solder, so the joints show from above too (as the editor draws them). Built
+/** A solder fillet on the exposed lead and a filled pad on the other face. Built
  *  last, once every part has registered its holes with the kit. */
 export function buildSolderJoints(kit: SceneKit, holes: SolderedHole[] = Array.from(kit.solderedHoles.values())): Group | null {
   if (holes.length === 0) return null;
@@ -224,11 +223,21 @@ export function buildSolderJoints(kit: SceneKit, holes: SolderedHole[] = Array.f
   const geometry = new LatheGeometry(profile, 20).rotateX(Math.PI);
   const material = new MeshStandardMaterial({color: "#d7dbe0", metalness: 1, roughness: 0.22});
   const group = new Group();
-  group.add(instanced(geometry as unknown as CircleGeometry, material, holes.map(h => new Vector3(h.x, BOARD_BOTTOM_Y - SURFACE_LIFT, h.z))));
   // Just over the hole's black disc (which sits 0.002 above its pad), and a little wider than the
   // hole, so a rim shows round a wire's end or a lead, inside the copper ring.
   const fill = new CircleGeometry(HOLE_RADIUS + 0.25, 24).rotateX(-Math.PI / 2);
-  group.add(instanced(fill, material, holes.map(h => new Vector3(h.x, SURFACE_LIFT + 0.004, h.z))));
+  for (const top of [false, true]) {
+    const face = holes.filter(hole => !!hole.top === top);
+    if (!face.length) continue;
+    const joints = new Group();
+    joints.add(instanced(geometry as unknown as CircleGeometry, material, face.map(h => new Vector3(h.x, BOARD_BOTTOM_Y - SURFACE_LIFT, h.z))));
+    joints.add(instanced(fill, material, face.map(h => new Vector3(h.x, SURFACE_LIFT + 0.004, h.z))));
+    if (top) {
+      joints.scale.y = -1;
+      joints.position.y = BOARD_BOTTOM_Y;
+    }
+    group.add(joints);
+  }
   return group;
 }
 
@@ -296,7 +305,7 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   ];
   const isOnPin = (i: number) => ends[i].hole === points[0] ? onPin.from : onPin.to;
   const bare = ends.map(({hole, stripped}, i) => isOnPin(i)
-    ? [stripped, new Vector3(hole.x, stripped.y, hole.z)]
+    ? [stripped, new Vector3(hole.x, wire.bottom ? BOARD_BOTTOM_Y - CONDUCTOR_RADIUS : stripped.y, hole.z)]
     : [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]);
   // Into a screw terminal: the bare end on into the clamp.
   for (const end of [fitted.from, fitted.to]) {
@@ -307,7 +316,7 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   for (const end of [fitted.from, fitted.to]) {
     if (end?.kind !== "plug") continue;
     const material = end.pale ? kit.standard("jst-nylon", {color: "#efe6cc", roughness: 0.6}) : kit.blackPlasticMaterial;
-    group.add(kit.box(end.across, end.top - end.base, end.deep, material, new Vector3(end.at.x, (end.base + end.top) / 2, end.at.z)));
+    group.add(kit.box(end.across, Math.abs(end.top - end.base), end.deep, material, new Vector3(end.at.x, (end.base + end.top) / 2, end.at.z)));
   }
   ends.forEach(({hole}, i) => {
     // Soldered to a lifted part's pin in the air: a bead of solder round the pin there.

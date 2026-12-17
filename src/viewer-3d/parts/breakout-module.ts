@@ -1,7 +1,7 @@
 import {Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {PITCH, paintedTexture, SceneKit, textPlane} from "../scene-kit";
-import {buildCustomModule, MODULE_BOARD_TOP} from "./custom-module";
+import {buildCustomModule, MODULE_BOARD_TOP, modulePost} from "./custom-module";
 import {addTopLabel, bodyBounds, cylinder} from "./part-geometry";
 
 // The catalog's breakout modules: a board on header pins, as a custom module is, with what makes
@@ -216,8 +216,8 @@ export function isBreakoutModule(id: string): boolean {
   return id in LOOKS;
 }
 
-export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition): Group {
-  const group = buildCustomModule(kit, def, "");
+export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition, wireLegs: boolean): Group {
+  const group = buildCustomModule(kit, def, "", wireLegs);
   const bounds = bodyBounds(def);
   const at = (x: number, y: number, z: number) => new Vector3(bounds.centerX + x, MODULE_BOARD_TOP + y, bounds.centerZ + z);
   const materialFor = (color: string, isMetal = false) => kit.standard(`breakout:${color}:${isMetal}`, isMetal
@@ -267,7 +267,7 @@ export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComp
 
 // HC-SR04: its board stands on right-angle pins along the row, facing +z, with the two transducers
 // out of its front and the crystal between them.
-export function buildUltrasonicSensor(kit: SceneKit, def: AdvancedComponentDefinition): Group {
+export function buildUltrasonicSensor(kit: SceneKit, def: AdvancedComponentDefinition, wireLegs: boolean): Group {
   const group = new Group();
   const bounds = bodyBounds(def);
   const boardHeight = 20, boardThickness = 1.6, bottom = 2.5, z = 0.8;
@@ -275,13 +275,10 @@ export function buildUltrasonicSensor(kit: SceneKit, def: AdvancedComponentDefin
   const pcb = kit.standard("sr04-pcb", {color: def.bodyColor ?? "#1a4fa0", roughness: 0.45});
   const shell = kit.standard("sr04-can", {color: METAL, metalness: 1, roughness: 0.3});
   const mesh = kit.standard("sr04-mesh", {color: "#30353c", roughness: 0.85});
-  const gold = kit.standard("gold-pin", {color: "#e0b54a", metalness: 1, roughness: 0.28});
-  const plastic = kit.blackPlasticMaterial;
   group.add(kit.box(bounds.width, boardHeight, boardThickness, pcb, new Vector3(bounds.centerX, middle, z)));
   for (const offset of def.pinOffsets) {
     const x = offset.dx * PITCH;
-    group.add(kit.box(2.48, bottom, 2.48, plastic, new Vector3(x, bottom / 2, offset.dy * PITCH)));
-    group.add(kit.box(0.64, bottom + 3, 0.64, gold, new Vector3(x, (bottom + 3) / 2 - 1.5, offset.dy * PITCH)));
+    modulePost(kit, group, x, offset.dy * PITCH, wireLegs, bottom + 1.5);
   }
   for (const side of [-1, 1]) {
     const can3d = cylinder(8, 12, shell, new Vector3(bounds.centerX + side * 13, middle, z + 6.8));

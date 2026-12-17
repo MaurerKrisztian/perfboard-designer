@@ -4,7 +4,7 @@ import {fileVersionFor, ProjectFile} from "../editor";
 import {EXAMPLE_IDS, EXAMPLES, exampleProject} from "../examples";
 import {circuitFields, editOp} from "../edit-ops";
 import {applyEdits, isEditError, pinsOf} from "../edit-project";
-import {heldProject, holdProject, saveHeldProject, unknownProjectId} from "../project-handles";
+import {heldProject, holdProject, previewLink, saveHeldProject, unknownProjectId} from "../project-handles";
 import {expectNetsInput, keepExpectNets, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
 import {checkedProject} from "../checked-project";
 import {layoutInput, layoutView, otherLayout, withLayoutView} from "../layout-source";
@@ -18,7 +18,7 @@ const DEFAULT_ROWS = 20;
 export function registerProjectTools(server: McpServer) {
   server.registerTool("new_project", {
     title: "New project",
-    description: "Start a blank board or copy an example project. Returns the projectId and project file. For a schematic from parts and nets, use create_circuit instead.",
+    description: "Start a blank board or copy an example project. Returns the projectId and project file. When previewUrl is present, give it to the user before editing so they can follow live. For a schematic from parts and nets, use create_circuit instead.",
     inputSchema: {
       cols: z.number().int().min(1).max(500).optional().describe(`Holes across. ${DEFAULT_COLS} when left out.`),
       rows: z.number().int().min(1).max(500).optional().describe(`Holes down. ${DEFAULT_ROWS} when left out.`),
@@ -38,12 +38,12 @@ export function registerProjectTools(server: McpServer) {
       project = blankProject(cols ?? DEFAULT_COLS, rows ?? DEFAULT_ROWS, type === "stripboard" ? strips ?? "horizontal" : undefined);
     }
     const held = await holdProject(project, {name: name ?? (example ? EXAMPLES[example].title : undefined)});
-    return reply({...checkedProject(held), project: held.project});
+    return reply({...await previewLink(held), ...checkedProject(held), project: held.project});
   });
 
   server.registerTool("create_circuit", {
     title: "Create a circuit and draw its schematic",
-    description: 'Start a project from a circuit in one call. Give components or parts, and the nets between them. No coordinates required. Example {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. Returns a projectId. Use edit_project for incremental changes and render_board with view "schematic" for a PNG.',
+    description: 'Start a project from a circuit in one call. Give components or parts, and the nets between them. No coordinates required. Example {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. Returns a projectId. When previewUrl is present, give it to the user before editing so they can follow live. Use edit_project for incremental changes and render_board with view "schematic" for a PNG.',
     inputSchema: {name: z.string().optional(), ...circuitFields},
     annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false},
   }, async ({name, ...circuit}) => {
@@ -58,7 +58,7 @@ export function registerProjectTools(server: McpServer) {
     if ("error" in read) return failure(read.error, read.details);
     const held = await holdProject(read.project, {name});
     return reply({
-      projectId: held.id, revision: held.revision, changes: result.changes,
+      projectId: held.id, revision: held.revision, ...await previewLink(held), changes: result.changes,
       next: 'Inspect with get_schematic or render_board (view "schematic"). To lay out a board, use edit_project with set_board and add_part by ref.',
     });
   });
@@ -97,18 +97,19 @@ export function registerProjectTools(server: McpServer) {
       changes: result.changes,
       ...(result.placed.length ? {pins: pinsOf(layoutView(held.project, layout), result.placed)} : {}),
       ...checkedProject(held, layout),
+      ...(!from.held ? await previewLink(held) : {}),
     });
   });
 
   server.registerTool("get_project", {
     title: "Get project",
-    description: "The whole project file of a project kept here, as the editor would save it (preserving component identities, optional requirements and the schematic), one entry per line.",
+    description: "The whole project file of a project kept here, as the editor would save it (preserving component identities, optional requirements and the schematic), one entry per line. The hosted MCP also returns previewUrl to watch future edits.",
     inputSchema: {projectId: z.string()},
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
   }, async ({projectId}) => {
     const held = await heldProject(projectId);
     if (!held) return failure(unknownProjectId(projectId));
-    return reply({projectId: held.id, revision: held.revision, ...(held.name ? {name: held.name} : {}), project: held.project});
+    return reply({projectId: held.id, revision: held.revision, ...await previewLink(held), ...(held.name ? {name: held.name} : {}), project: held.project});
   });
 }
 

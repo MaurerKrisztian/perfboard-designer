@@ -1,3 +1,4 @@
+import {isOnBoard} from "../../project-file/off-board";
 import {ProjectFile} from "../../project-file/project-file";
 import {getComponentDefinition, getIconFile} from "../../parts/component-definitions";
 import {advancedDefinitionFor} from "../../parts/custom-parts";
@@ -26,8 +27,19 @@ export function boardParts(project: ProjectFile): BoardPart[] {
   return [
     ...project.placedIcs.map(entry => ({kind: "ic", entry}) as const),
     ...project.placedStandardComponents.map(entry => ({kind: "standard-component", entry}) as const),
-    ...project.placedAdvancedComponents.map(entry => ({kind: "advanced-component", entry}) as const),
+    ...project.placedAdvancedComponents.map(entry => ({
+      kind: "advanced-component",
+      entry: entry.mounting === "bottom" && (project.board.type === "breadboard" || !isOnBoard(project.board, entry.at))
+        ? {...entry, mounting: undefined} : entry,
+    }) as const),
   ];
+}
+
+// Whether a part lies on the copper side: a surface-mount part or a downward-facing header. The
+// board shows these faded from above and at full strength from below.
+export function onCopperSide(part: BoardPart): boolean {
+  if (part.kind === "advanced-component") return part.entry.mounting === "bottom";
+  return part.kind === "standard-component" && !!getComponentDefinition(part.entry.definitionId)?.smd;
 }
 
 // One part on its own, as a tool previews where it would go: as its symbol when `look.symbol`.
@@ -40,11 +52,16 @@ export function drawPart(painter: Painter, part: BoardPart, look: PartLook) {
 // The icon files a board's parts are drawn with, for painters that have to fetch them first.
 export function iconsUsedBy(project: ProjectFile): string[] {
   const icons = new Set<string>();
+  // Removable modules show empty sockets in the build guide before insertion.
+  if ([...project.placedIcs, ...project.placedAdvancedComponents].some(part => part.mounting === "removable")) {
+    icons.add(getIconFile({id: "female-header"}));
+  }
   // The breadboard's parts too: a picture of it needs theirs.
   const layouts = [project, ...(project.breadboard ? [project.breadboard] : [])];
   for (const part of layouts.flatMap(layout => layout.placedStandardComponents)) {
     const def = getComponentDefinition(part.definitionId);
-    if (def) icons.add(getIconFile(def));
+    // A surface-mount part is drawn without its icon (smd-chip.ts).
+    if (def && !def.smd) icons.add(getIconFile(def));
   }
   for (const part of layouts.flatMap(layout => layout.placedAdvancedComponents)) {
     const def = advancedDefinitionFor(part);

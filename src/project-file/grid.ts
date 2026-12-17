@@ -1,6 +1,7 @@
 // Project files store grid positions; the editor and the 3D viewer draw in pixels, with one hole
 // per GRID_PITCH_PX cell and each hole centered in its cell.
 export const GRID_PITCH_PX = 50;
+export const HOLE_PITCH_MM = 2.54;
 const FIRST_HOLE_PX = GRID_PITCH_PX / 2;
 
 // [column, row] of a hole, counted from the top-left hole.

@@ -2,13 +2,16 @@ import {
   BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, Float32BufferAttribute, Group, Material, Mesh,
   MeshStandardMaterial, MeshStandardMaterialParameters, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Vector3,
 } from "three";
+import {GRID_PITCH_PX, HOLE_PITCH_MM} from "../project-file/grid";
+import {boardSizeMm} from "../project-file/board-size";
+import type {SavedBoard} from "../project-file/project-file";
 import {holeKey} from "./wire-paths";
 
 // The editor saves positions as canvas pixels with one hole every 50px (GridConfig.dotSpace).
 // The 3D scene works in millimetres so parts can use real package dimensions, with the
 // standard 0.1" (2.54mm) perfboard pitch mapped onto that 50px grid.
-export const PX_PER_PITCH = 50;
-export const PITCH = 2.54;
+export const PX_PER_PITCH = GRID_PITCH_PX;
+export const PITCH = HOLE_PITCH_MM;
 const MM_PER_PX = PITCH / PX_PER_PITCH;
 
 export const BOARD_THICKNESS = 1.6;
@@ -33,17 +36,24 @@ export class BoardFrame {
   readonly width: number;
   readonly depth: number;
 
-  constructor(canvasWidthPx: number, canvasHeightPx: number) {
-    this.width = canvasWidthPx * MM_PER_PX;
-    this.depth = canvasHeightPx * MM_PER_PX;
+  // Canvas coordinates start at the grid, even when the slab extends beyond it.
+  readonly gridWidth: number;
+  readonly gridDepth: number;
+
+  constructor(board: Pick<SavedBoard, "type" | "cols" | "rows">) {
+    const size = boardSizeMm(board);
+    this.width = size.width;
+    this.depth = size.height;
+    this.gridWidth = board.cols * PITCH;
+    this.gridDepth = board.rows * PITCH;
   }
 
   x(px: number): number {
-    return px * MM_PER_PX - this.width / 2;
+    return px * MM_PER_PX - this.gridWidth / 2;
   }
 
   z(py: number): number {
-    return py * MM_PER_PX - this.depth / 2;
+    return py * MM_PER_PX - this.gridDepth / 2;
   }
 
   point(px: number, py: number, y = 0): Vector3 {
@@ -52,7 +62,7 @@ export class BoardFrame {
 
   /** Back from the board to canvas pixels: where (x, z) is on the 2D board. */
   toPx(x: number, z: number): {x: number; y: number} {
-    return {x: (x + this.width / 2) / MM_PER_PX, y: (z + this.depth / 2) / MM_PER_PX};
+    return {x: (x + this.gridWidth / 2) / MM_PER_PX, y: (z + this.gridDepth / 2) / MM_PER_PX};
   }
 }
 
@@ -60,6 +70,7 @@ const UP = new Vector3(0, 1, 0);
 
 /** A hole something is soldered into: canvas px (to tell holes apart) and where it is on the board. */
 export interface SolderedHole {
+  top?: boolean;
   px: number;
   py: number;
   x: number;
@@ -129,9 +140,9 @@ export class SceneKit {
     return this.standard("black-plastic", {color: "#1c1f23", roughness: 0.55});
   }
 
-  /** Marks a hole as having something soldered into it (drawn as a joint on the underside). */
-  solder(px: number, py: number) {
-    this.solderedHoles.set(holeKey(px, py), {px, py, x: this.frame.x(px), z: this.frame.z(py)});
+  /** Downward-facing headers have their solder fillets on the top face. */
+  solder(px: number, py: number, top = false) {
+    this.solderedHoles.set(holeKey(px, py), {px, py, x: this.frame.x(px), z: this.frame.z(py), top});
   }
 
   rod(a: Vector3, b: Vector3, radius: number, material: Material): Mesh | null {

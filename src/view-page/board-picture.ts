@@ -37,6 +37,8 @@ export interface Lit {
   key: string;
   // A part ringed as the editor rings a selected one (but on the solder side).
   ref?: string;
+  // A batch of parts changed in a live preview.
+  refs?: string[];
   // Holes ringed and wires glowing, from either side.
   holes: GridPos[];
   wires: SavedWire[];
@@ -73,7 +75,7 @@ export class BoardPicture {
   private readonly listeners = new Set<() => void>();
   private shownKey = "";
 
-  constructor(private readonly project: ProjectFile, private readonly icons: SvgIcons) {
+  constructor(private project: ProjectFile, private icons: SvgIcons) {
     if (initialLayout(project) === "breadboard") this.view = "breadboard";
     this.shownKey = this.keyFor(this.view, undefined);
   }
@@ -125,10 +127,34 @@ export class BoardPicture {
     void this.update();
   }
 
-  // Lets go of its drawings, when the page shows another board.
-  dispose() {
+  // A later click or hover takes precedence over a temporary highlight.
+  flash(lit: Lit): () => void {
+    this.light(lit);
+    const timer = window.setTimeout(() => {
+      if (this.lit === lit) this.light(undefined);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }
+
+  // Keep the images (including a zoomed one) and their listeners across live edits.
+  replace(project: ProjectFile, icons: SvgIcons, view: PictureView) {
+    this.project = project;
+    this.icons = icons;
+    this.lit = undefined;
+    this.view = this.views.includes(view) ? view : this.views[0];
+    this.clearDrawings();
+    for (const listener of this.listeners) listener();
+    void this.update();
+  }
+
+  private clearDrawings() {
     for (const {url} of this.drawings.values()) URL.revokeObjectURL(url);
     this.drawings.clear();
+  }
+
+  // Lets go of its drawings, when the page shows another board.
+  dispose() {
+    this.clearDrawings();
     this.images.clear();
     this.listeners.clear();
   }
@@ -140,7 +166,7 @@ export class BoardPicture {
     const drawing = this.drawing(this.view, this.lit);
     this.shownKey = key;
     await drawing.ready;
-    if (this.shownKey !== key) return;
+    if (this.shownKey !== key || this.drawings.get(key) !== drawing) return;
     for (const image of this.images) if (image.getAttribute("src") !== drawing.url) image.src = drawing.url;
   }
 
@@ -190,9 +216,9 @@ export class BoardPicture {
 
 function boardView(pictureView: Exclude<PictureView, "schematic" | "breadboard">, build: BuildPicture | undefined, lit: Lit | undefined): BoardView {
   const base: BoardView = build ? {...VIEWS[pictureView], build: build.build} : VIEWS[pictureView];
-  return lit
-    ? {...base, ...(lit.ref ? {selected: [{kind: "part", ref: lit.ref}]} : {}), highlight: {holes: lit.holes, wires: lit.wires}}
-    : base;
+  if (!lit) return base;
+  const refs = lit.ref ? [lit.ref] : lit.refs;
+  return {...base, selected: refs?.map(ref => ({kind: "part", ref})), highlight: {holes: lit.holes, wires: lit.wires}};
 }
 
 // What's lit, on the schematic: a part's symbol selected, a pin ringed, or a net's wires, labels and
@@ -200,8 +226,11 @@ function boardView(pictureView: Exclude<PictureView, "schematic" | "breadboard">
 function schematicView(schematic: SavedSchematic, lit: Lit | undefined): SchematicView {
   if (!lit) return {};
   const ids = new Map(schematic.symbols.map(symbol => [symbol.ref, symbol.id]));
-  const part = lit.ref ? ids.get(lit.ref) : undefined;
-  const selected = part ? {selected: new Set([itemKey({kind: "symbol", id: part})])} : {};
+  const refs = lit.ref ? [lit.ref] : lit.refs ?? [];
+  const selected = {selected: new Set(refs.flatMap(ref => {
+    const id = ids.get(ref);
+    return id ? [itemKey({kind: "symbol", id})] : [];
+  }))};
   if (!lit.pins) return selected;
   const connections = schematicConnections(schematic);
   const marks: Required<SchematicHighlight> = {wires: [], labels: [], points: [], pins: [], symbols: []};

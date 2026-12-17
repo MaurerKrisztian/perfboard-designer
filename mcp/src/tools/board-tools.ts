@@ -1,7 +1,7 @@
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import {buildSteps, computeNets, describeBuildSteps, GridPos, layoutProjectWires, offBoardSpace, partPins, ProjectFile} from "../editor";
-import {holdProject, saveHeldProject} from "../project-handles";
+import {holdProject, previewLink, saveHeldProject} from "../project-handles";
 import {
   expectNetsFor, expectNetsInput, holeInput, keepExpectNets, projectIdInput, projectInput, projectSource, readSource, withExpectedNets,
 } from "../project-source";
@@ -43,6 +43,7 @@ export function registerBoardTools(server: McpServer) {
       const view = checked.project;
       return reply({
         ok: checked.ok, projectId: held.id, layout,
+        ...(!from.held ? await previewLink(held) : {}),
         ...(view ? {board: boardSummary(view.board), parts: partCount(view), wires: view.wires.length} : {}),
         problems: checked.problems,
         ...(checked.notes.length ? {notes: checked.notes} : {}),
@@ -56,6 +57,7 @@ export function registerBoardTools(server: McpServer) {
     return reply({
       ok,
       ...(held ? {projectId: held.id} : {}),
+      ...(held && !from.held ? await previewLink(held) : {}),
       ...(keptPartly ? {kept: "The copy kept under projectId leaves out the entries that couldn't be read, so its wire indexes can differ from the file's."} : {}),
       ...(read ? {board: boardSummary(read.board), parts: partCount(read), wires: read.wires.length} : {}),
       problems,

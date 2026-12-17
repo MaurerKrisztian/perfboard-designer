@@ -29,7 +29,7 @@
 
     {"id": "pb_1", "text": "Then the board you'll solder. On the perfboard, the same parts wait to be placed, with the values you gave them."},
     {"id": "pb_2", "text": "A resistor takes two clicks, one for each lead, and its colour bands already match its value."},
-    {"id": "pb_3", "text": "Wires are clicks too. Drag from a pin for an L-shaped wire, or press W and click your own route, bending at empty holes."},
+    {"id": "pb_3", "text": "Wires are clicks too. Drag from hole to hole for a jumper, or press W and click your own route, bending at empty holes."},
     {"id": "pb_4", "text": "Press S for a solder path. It joins every hole it covers, like a trail of solder on the copper side."},
     {"id": "pb_5", "text": "Side by side puts the drawing next to the board. Pick a part on one, and it's picked on the other."},
     {"id": "pb_6", "text": "Change a value on either side, and both follow."},

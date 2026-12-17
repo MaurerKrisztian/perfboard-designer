@@ -141,7 +141,7 @@ function moduleDefinition(spec: CustomPartSpec): AdvancedComponentDefinition {
   const right = spec.cols - 1 - ax + BODY_MARGIN, bottom = spec.rows - 1 - ay + BODY_MARGIN;
   return {
     id: CUSTOM_PART_ID,
-    category: "modules.custom",
+    category: "modules.custom", breakout: true,
     name: spec.name,
     refPrefix: spec.refPrefix || CUSTOM_REF_PREFIX,
     fallbackLabel: spec.name,

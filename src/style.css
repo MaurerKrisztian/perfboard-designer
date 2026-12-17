@@ -348,6 +348,7 @@ button.rail-btn:hover {
   color: var(--silk);
 }
 
+button.rail-btn[aria-expanded="true"],
 button.rail-btn.is-active {
   background-color: var(--copper-wash);
   color: var(--copper-hi);
@@ -838,6 +839,13 @@ input::placeholder {
   color: var(--silk-faint);
 }
 
+.board-dimensions {
+  color: var(--silk-dim);
+  font-size: 0.82rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The board's size: W and H, each beside its box, on one row with Resize. */
 .grid-inputs {
   display: flex;
@@ -1243,27 +1251,92 @@ button.board3d-dock-btn.is-on {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  justify-content: center;
+  gap: 0.15rem;
   width: 100%;
-  min-height: 2.9rem;
-  padding: 0.35rem 0.6rem 0.35rem 1rem;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.4rem;
   background-color: var(--ink-1);
   border-bottom: 1px solid var(--line);
   container-type: inline-size;
 }
 
-/* Too narrow for the view switches' words (both side panels open on a small window): their icons
-   alone, as on a phone, each named by its tooltip. The view picker gives up its words a little
-   sooner, as it has more of them. */
-@container (max-width: 27rem) {
-  .view-switches .btn-text {
+/* The desktop bars share a height, including the board's inset view picker. */
+.canvas-viewport > .status-bar button.bar-btn {
+  min-height: 1.85rem;
+  min-width: 1.9rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.canvas-viewport > .status-bar .view-picker button.bar-btn {
+  min-height: 1.65rem;
+}
+
+/* Give the controls room before wrapping. Keep the board views labelled longest. */
+@container (width < 66rem) {
+  #boardBar .view-switches .btn-text {
     display: none;
   }
 }
 
-@container (max-width: 44rem) {
-  .view-picker .btn-text {
+@container (width < 55rem) {
+  #boardBar .view-picker .btn-text {
     display: none;
+  }
+}
+
+@container (width < 41rem) {
+  .canvas-viewport > .status-bar .bar-groups {
+    justify-content: center;
+    gap: 0.15rem;
+  }
+
+  .canvas-viewport > .status-bar .bar-group + .bar-group {
+    margin-left: 0;
+    padding-left: 0.15rem;
+  }
+
+  .canvas-viewport > .status-bar .bar-groups button.bar-btn {
+    min-width: 1.6rem;
+    padding-inline: 0.25rem;
+  }
+}
+
+@container (width < 37rem) {
+  #boardBar .btn-text {
+    display: none;
+  }
+
+  #boardBar .status-lead {
+    flex-basis: 7rem;
+  }
+}
+
+@container (width < 32rem) {
+  #boardBar .zoom-level {
+    display: none;
+  }
+}
+
+/* In a split pane the selection already has its own bar. Let an active tool share
+   a line with undo and zoom even when the view picker needs the next line. */
+@container (width < 29.5rem) {
+  .canvas-viewport > #boardBar .bar-groups {
+    display: contents;
+  }
+
+  #boardBar .status-lead.is-quiet {
+    display: none;
+  }
+
+  #boardBar .status-lead {
+    flex-basis: max(7rem, 100% - 9.5rem);
+  }
+}
+
+@container (width < 15rem) {
+  .canvas-viewport > .status-bar .bar-groups button.bar-btn {
+    min-width: 1.5rem;
   }
 }
 
@@ -1271,7 +1344,7 @@ button.board3d-dock-btn.is-on {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  flex: 1 1 14rem;
+  flex: 1 1 9rem;
   min-width: 0;
 }
 
@@ -4842,6 +4915,49 @@ button.ask-chip:hover {
   user-select: none;
 }
 
+/* Unpinned desktop tools open beside the rail without resizing either drawing. */
+#controls.tools-popover {
+  position: fixed;
+  z-index: 45;
+  top: calc(var(--header-height) + 0.5rem);
+  left: calc(var(--rail-width) + 0.5rem);
+  width: 21rem;
+  max-height: calc(100dvh - var(--header-height) - 1rem);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  box-shadow: 0 12px 32px #0006;
+}
+
+.fullscreen-mode #controls.tools-popover {
+  top: 0.5rem;
+  max-height: calc(100dvh - 1rem);
+}
+
+#controls.tools-popover .sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.65rem 0.5rem 1rem;
+  font-weight: 600;
+}
+
+.tools-popover .sheet-close {
+  padding: 0.25rem 0.5rem;
+  background: none;
+  border: none;
+  color: var(--silk-dim);
+}
+
+.tools-popover .sheet-close:hover {
+  background: var(--ink-3);
+  color: var(--silk);
+}
+
+#controls.tools-popover[data-view="add"] > .sidebar-section,
+#controls.tools-popover[data-view="more"] #components {
+  display: none;
+}
+
 /* Phone layout (the media query usePhoneLayout matches: small screens, and touch screens up to a
    tablet's, or held sideways): the board fills the screen between the header and a toolbar along
    the bottom, and the two panels become sheets that slide up over it. */
@@ -5259,6 +5375,7 @@ button.ask-chip:hover {
   #controls[data-view="add"] #toolModeSelector,
   #controls[data-view="add"] #wire,
   #controls[data-view="add"] #board,
+  #controls[data-view="add"] #breadboard,
   #controls[data-view="add"] #components > .section-title,
   #controls[data-view="more"] #components {
     display: none;

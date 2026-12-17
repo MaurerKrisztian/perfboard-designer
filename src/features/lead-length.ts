@@ -15,6 +15,8 @@ import {pinsRefusal} from "./off-board";
 // Arms the tool for `part`. The end that moves is the one nearer `hole`, the hole the context
 // menu was opened on (its end lead, when there's no hole to go by).
 export function startLeadLength(part: PlacedStandardComponent, hole?: IDot) {
+  // A surface-mount part's pads are as far apart as its package says.
+  if (part.getDefinition()?.smd) return;
   const [start, end] = part.getAnchorDots();
   const distance = (dot: IDot) => hole ? Math.hypot(dot.x - hole.x, dot.y - hole.y) : 0;
   const movesStart = !!hole && distance(start) < distance(end);

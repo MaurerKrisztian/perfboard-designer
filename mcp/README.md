@@ -188,6 +188,36 @@ live in memory: each is kept in its own Durable Object (`ProjectHolder`), named 
 `projectId`, and forgotten after 30 days unused. Project ids are random, so they can't be guessed.
 There's no sign-in: anyone with the address can use it.
 
+### Watching AI edits
+
+The hosted MCP returns a read-only `previewUrl` from `new_project`, `create_circuit`,
+`read_share_link` and `get_project`. You also get one when you start from a whole file in
+`edit_project`, `validate_project` or `autoroute`. Ask the assistant to give you this link before it starts
+editing and to keep using the same `projectId`. Anyone with the link can see the full file and
+future updates until the working project expires after 30 days of MCP inactivity. Viewing alone
+doesn't extend its lifetime. Keep the `projectId` private because it allows editing.
+
+The viewer follows the latest layout and highlights changed parts and wiring. Select a view to
+stay on it, or enable **Follow AI view** to switch automatically. **3D view** follows the physical
+board or breadboard as it changes, keeping your camera angle, pan and zoom. Each saved batch appears together.
+The recent edits list starts when you open the page. **Open a copy in the editor** takes a snapshot
+you can edit independently. Use `make_share_link` for a finished project.
+
+The website opens a WebSocket at `/watch` on its configured projects domain. `ProjectHolder`
+keeps the viewing key separately from the project, sends a snapshot on connection and broadcasts
+updates after saving. Hibernation lets the object sleep between edits. Reconnecting fetches the
+latest state. The local stdio server keeps projects in memory and has no preview endpoint.
+
+To try it locally, run these commands in separate terminals at the repo root, then connect an MCP
+client to `http://localhost:8787/mcp`.
+
+```sh
+npm --prefix mcp run worker:dev -- --var PERFBOARD_EDITOR_URL:http://localhost:3000/app/
+PERFBOARD_PROJECTS_URL=http://localhost:8787 npm start
+```
+
+### Board pictures
+
 It also draws boards: `/render.svg?` followed by a share link's part after the `#` (`name=…&z=…`
 or `json=…`; `src=` links aren't fetched) answers with an SVG picture of that board, drawn by the
 editor's own board renderer (`../src/board-render/`) with the part icons baked in. `/render.png?`
@@ -338,6 +368,14 @@ ends, and everything in a hole is joined: to connect two parts, run a wire betwe
 The exception is a part plugged into a female header (`female-header`), a module on headers say: with
 every pin in one of its sockets it stands on the header, the 3D view shows it on top and the build
 guide plugs it in after the test.
+
+For `header-pins` and `female-header`, `add_part` and `update_part` accept `mounting: "bottom"`
+to face the pins or sockets down on a perfboard or stripboard. Use `mounting: "top"` to return
+to the component side (the default). Pin numbers and holes stay fixed. Only upward-facing
+female headers accept parts placed above them. For these two header types, you can also use
+`side` as an alias for `mounting`. If you provide both, they must match. The project stores
+only `mounting` and omits it for the default top side.
+
 A jumper can lie on the solder side (`side: "bottom"`, format version 9): it joins its end holes the same way but never crosses a top wire.
 On a stripboard, every hole along a strip is joined up to the next cut, and a cut hole connects to
 nothing. `get_nets` and `validate_project` work this out with the same code as the

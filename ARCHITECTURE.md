@@ -861,6 +861,57 @@ category tree. It only decides where parts are *listed*.
 > - a catalog source in `src/ui/catalog/catalog-items.ts`;
 > - support in the 3D viewer and the MCP server.
 
+### Surface-mount parts
+
+SMD chips (1206 resistors, capacitors and LEDs, SOD-123 diodes) go on the **copper side**, soldered
+flat across the pads of two holes, with no leads through the board. They're two-lead parts (the
+standard system), so values, colours, polarity, Turn round, the shorted and backwards checks,
+symbols, To place and the autorouter all work for them unchanged, and the nets need nothing new: a
+pad is a pin in its hole.
+
+- `src/parts/smd-packages.ts` is the one place packages are: each one's real size in mm and how
+  many holes apart its pads go (`span`, 1 for neighbouring holes), in a row or a column
+  (`smdPadsFit()`). A package spanning more holes covers those between (`smdCoveredHoles()`).
+- Each SMD part is its own definition, the SMD version of a through-hole one (`SMD_VERSIONS` in
+  `component-definitions.ts`: `smd`, its package, and `throughHole`, the part it stands for), in
+  the catalog's "SMD (solder side)" category, its body the package's real size. Nothing in the
+  file format changes: the side and the spacing follow from the definition, as pin positions do,
+  and a reader from before them sees a part it doesn't know (an error), never a through-hole one.
+- **Faces.** `partPins()` gives an SMD part `side: "bottom"` and a real `body` box. A through-hole
+  pin or lead is on both faces; a part's body on the component side is on the top; an SMD part's
+  pads and body are on the copper side only. So `checkBoard()` lets an SMD pad share a hole with a
+  lead or a wire's end (it's soldered onto that joint) and lie under a chip's middle. Two SMD parts
+  sharing one pad get a note (`smd-pad-shared`). Sharing both pads is a `parts-overlap` error,
+  even with the pads reversed. A body over a hole leaves room
+  for nothing else there; bodies overlap only on the same face. An SMD part off its pads is an
+  error: not its package's spacing apart (`smd-span`), off the board or on a breadboard
+  (`smd-no-pads`). `layoutWires()` and the autorouter let top jumpers pass over SMD pads unless
+  a through-hole pin or wire end is there too. An SMD part never plugs into a female header.
+- **Drawing.** `artists/smd-chip.ts` draws it at its real size (a resistor's printed code,
+  `getSmdResistorCode()`; an LED's lens and green cathode mark; a diode's band). `drawBoard` draws
+  it with what's on the copper side (`onCopperSide()`): from the top faded with the solder side's
+  jumpers unless selected; on the solder side at full strength, without printing (the mirror would
+  turn it round), lying on the solder under its ends (`drawPadJoints()`, before it) so its band or
+  cathode mark shows; in the circuit view, its symbol, faded the same way. The 3D board builds it
+  under the board (`buildSmd()`, turned over about its pads' line), picked only from below; from
+  above, one selected or about to be placed shows through the board (`board-marks.ts`) with its pads
+  ringed (`marks3d()`), and a wire on top lies flat over its pads (`wire-stack.ts`).
+- **Editing.** Its tool's second click snaps to the pad its span away toward the pointer; it's
+  refused off the board and on a breadboard (`pinsRefusal(…, smd)`), dragged or pasted only on the
+  board, has no Change Length, and is hit-tested last (`layer: "solder-side"`). On a breadboard,
+  To place (and the MCP server's `add_part` by ref) puts its through-hole part in its place
+  (`planForLayout()` in `part-plans.ts`), still the same part as its twin: where twins (or a
+  symbol's plan) share their facts, a two-lead part keeps its own definition when theirs is the same
+  part in another package (`factsFor()` in `src/features/part-facts.ts`, and the reader's
+  `matchBoardParts()`, by `samePartAnyPackage()`), so each layout mounts it its own way. The other way
+  round, a placed part gives its symbol and its requirement its value but never its package
+  (`planInPackage()`): a resistor standing in on the breadboard doesn't turn the schematic's
+  surface-mount one, or the one still to place on the board, into a through-hole one. An imported
+  netlist's part is matched to one on the board by `sameSortOfPart()`, whatever its package.
+- **Building.** It goes on at its own stage, `smd`, from the copper side, after the wire links and
+  before the solder bridges and wiring: every lead through the board is in and trimmed by then, so
+  it can sit on a joint it shares. A link sharing its hole doesn't wait for it.
+
 ## 6. Board types
 
 A board is a **perfboard** (a separate pad per hole) or a **stripboard** (copper strips along every
@@ -1246,15 +1297,17 @@ server's `validate_project` all show what it finds, each problem at the one leve
 they never disagree.
 
 - **Errors** make the board wrong, as drawn it can't be built: two parts' pins in one hole (but for
-  a part plugged into female headers), a pin off the board, a part across its edge or unknown, a
-  two-lead part with both leads in one hole, a wire of no length.
+  a part plugged into female headers, or a surface-mount part's pad on the copper side, section 5),
+  a pin off the board, a part across its edge or unknown, a two-lead part with both leads in one
+  hole, a surface-mount part off its pads, two SMD parts sharing both pads, a wire of no length.
 - **Warnings** are likely mistakes: two parts' thin leads in one hole (they fit, but are hard to
   solder well), overlapping bodies, duplicate wires, a wire end in an empty hole (on a perfboard)
   or a cut one, a pin in a cut hole, two plugs on one pin, a part shorted out, supply rails shorted,
   a part in backwards, IC pins and two-lead parts' leads connected to nothing, wires connecting no
   pins.
 - **Notes** are worth a look but often meant: a wire passing or bending over a pin or a wire's end
-  it doesn't join, a strip joining a chip's own pins, wires crossing.
+  it doesn't join, a strip joining a chip's own pins, wires crossing, two surface-mount parts'
+  pads on one pad.
 - A wire ending under a part's body isn't judged: a part may stand over the board, plugged into
   female headers or on long leads, with wiring under it.
 - Only the words differ. `problem-text.ts` words each problem for people (hole names, "the wire
@@ -1486,7 +1539,8 @@ category's, found up the category tree by `buildStageFor()`; a top jumper is a l
 of two holes a bridge, a longer one or a bottom jumper copper-side wiring. The automatic order is a
 step per stage, as learn/how-to-solder/ teaches: the parts first, lowest first, with the same part
 and value together, then the wires, once every part is in: the component side's links, then the
-copper side, wired onto the parts' joints, the supply rails' runs first; and last, once the board is
+copper side: its surface-mount parts (`smd`, section 5), then its wiring onto the parts' joints,
+the supply rails' runs first; and last, once the board is
 done, the parts off it (on the case) and the wires to them (`offboard`, section 6). Two kinds of link can't wait
 for the parts. A top jumper goes through a hole at each end, so one sharing a hole with a part's pin
 goes in with that part: the two go through the hole together and are soldered as one joint, as a hole
@@ -1578,7 +1632,7 @@ src/board-render/                  PURE: no DOM, no editor state
   index.ts                         the public API; code outside this folder imports only this
   draw-board.ts                    drawBoard(): the layer order, and boardSizePx()
   board-view.ts                    BoardView, BoardItem, PLAIN_VIEW
-  board-overhang.ts                boardOverhang(): how far parts reach past the board's edges
+  board-overhang.ts                boardOverhang(): margins and parts beyond the hole grid
   render-svg.ts                    renderBoardSvg(project, options): a standalone SVG document
   palette.ts                       colours and sizes used by more than one file
   painter/painter.ts               the Painter interface and style types
@@ -1622,7 +1676,8 @@ src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's previ
 2. `under-board` parts: chips lie flat, under the holes
 3. holes, except those under a chip's body; rings, notes
 4. solder paths (`drawSolderPaths` in `layers/wires.ts`: a trail of solder with a bead on each
-   hole it covers, its corners square), then jumper wires, with dark edges where they go over
+   hole it covers, its corners square), then the copper side's surface-mount parts and jumpers,
+   faded but for those selected, then the top's jumper wires, with dark edges where they go over
    something, then the junction dots a part's body stands over (its artist's `covers`): solder
    under a part goes under it with the wires
 5. `over-wires` parts: every other part, then every wire again, faded, so a wire under a part's
@@ -1748,20 +1803,26 @@ definition's `iconFile`, else `<id>.svg`). Painters ask for icons by file name:
 | Editor board | `src/features/draw-canvas.ts` | `CanvasPainter` on the page canvas | `editorView()` |
 | PNG export | `src/features/project/save-image.ts` (`downloadAsImage`) | `CanvasPainter` on an offscreen canvas at 2× | labels and the circuit view as shown |
 | SVG export | `save-image.ts` (`downloadAsSvg`) | `renderBoardSvg` with fetched icons | labels and the circuit view as shown |
-| Project PDF | `src/features/project/project-document.ts` (`exportProjectPdf`), its board pictures from `print-board.ts` | `renderBoardSvg`, scaled to the page, or sized in mm (2.54 mm a hole) for the true-size pages, which show the board's own area only (`boardOnly`) | top with labels, the solder side, and the circuit view |
+| Project PDF | `src/features/project/project-document.ts` (`exportProjectPdf`), its board pictures from `print-board.ts` | `renderBoardSvg`, scaled to the page, or sized in mm (2.54 mm a hole) for the true-size pages, which show the physical outline (`crop: "board"`) | top with labels, the solder side, and the circuit view |
 | Shared board's page | `src/view-page/board-picture.ts` | `renderBoardSvg` with fetched icons, shown as an `<img>` (and full screen, `board-zoom.ts`); its Schematic view `renderSchematicSvg` | labels and hole labels on, the circuit view or the solder side; what the page lights up as `selected` and `highlight` |
 | Schematic | `src/features/schematic/schematic-view.ts` (the editor), `schematic-export.ts` (SVG, PNG), the project PDF's Schematic section, `mcp/src/board-image.ts`'s `schematicSvg` | `drawSchematic` on a `CanvasPainter`, or `renderSchematicSvg` | dark or paper, pin numbers or not; the editor's selection and lit nets |
 | Thumbnails | `src/features/project/project-thumbnail.ts` | `CanvasPainter`, scaled to fit | `PLAIN_VIEW` |
 | Catalog chip icons | `dipIconSvg()` / `moduleIconSvg()` in `artists/ic-package/` | `SvgPainter` | n/a |
 | MCP pictures | `mcp/src/board-image.ts`, Worker `GET /render.svg` | `renderBoardSvg`, icons baked in | labels on |
 | MCP board view | `mcp/src/tools/show-board-tool.ts`, `show_board` (an MCP App) | that SVG, as a `data:` image in the client's frame | labels on |
-| MCP PNGs | `mcp/src/board-png.ts`, `render_board` with `format: "png"` and Worker `GET /render.png` | that SVG, rasterized by resvg (WebAssembly) with fonts baked in; an `area` is cut from the board's own area (`boardOnly`) | labels on |
+| MCP PNGs | `mcp/src/board-png.ts`, `render_board` with `format: "png"` and Worker `GET /render.png` | that SVG, rasterized by resvg (WebAssembly) with fonts baked in; an `area` is cut from the grid (`crop: "grid"`) | labels on |
 
 Every picture of a board, but for true-size pages and an MCP `area`, grows by
 `boardOverhang(project, view)` (`board-overhang.ts`, adding up each artist's `extent()`), so parts
 past the board's edge show whole. It takes the view
-because the solder side is mirrored: what passes one side passes the other. The board's top-left
+because the solder side is mirrored: what passes one side passes the other. The grid's top-left
 corner stays at (0, 0), so an SVG's `viewBox` starts at minus the overhang.
+
+`src/project-file/board-size.ts` matches the saved hole counts to nominal preset dimensions in
+either orientation, including older grids with an extra row. The 2D and 3D views center the
+grid in that outline. Other grids keep half a pitch around the outer hole centers.
+`boardSizePx()` measures the grid. The PDF uses the exact `boardMarginPx()` beyond it for
+1:1 printing. Wire lengths depend only on hole spacing and the route, independent of the outline.
 
 ### Rules
 

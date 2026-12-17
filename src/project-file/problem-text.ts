@@ -40,6 +40,18 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     return {title: `${problem.ref} pin ${problem.pin.pin} is off the board`, detail: "Move the part onto the board.", refs: [problem.ref]};
   case "leads-in-one-hole":
     return {title: `${problem.ref} has both leads in ${hole(problem.at)}`, detail: "Move one of its leads to another hole.", refs: [problem.ref]};
+  case "smd-span": {
+    const apart = problem.span === 1 ? "neighbouring holes" : `holes ${problem.span} apart`;
+    return {
+      title: `${problem.ref}'s pads don't fit it`,
+      detail: `A ${problem.package} part goes across the pads of ${apart}, in a row or a column: move one of its ends.`,
+      refs: [problem.ref],
+    };
+  }
+  case "smd-no-pads":
+    return problem.breadboard
+      ? {title: `${problem.ref} can't go on a breadboard`, detail: "It's a surface-mount part, soldered to a board's copper pads: use the through-hole part here.", refs: [problem.ref]}
+      : {title: `${problem.ref} is off the board`, detail: "It's a surface-mount part, soldered to the board's copper pads: move it onto the board.", refs: [problem.ref]};
   case "hole-shared": {
     const refs = [...new Set(problem.users.map(user => user.ref))];
     if (problem.level !== "error") {
@@ -69,10 +81,34 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
   }
   case "parts-overlap":
     return {title: `${problem.refs[0]} and ${problem.refs[1]} overlap`, detail: "Their bodies would sit on top of each other.", refs: [...problem.refs]};
+  case "smd-pad-shared":
+    return {
+      title: `Two SMD parts on pad ${hole(problem.at)}`,
+      detail: `${andList(problem.refs)} are joined there, but their ends touch on the copper side. Fine if they fit; else give one a pad of its own and join them with a solder bridge.`,
+      refs: problem.refs,
+    };
   case "zero-length-wire":
     return {title: `A wire starts and ends in ${hole(problem.at)}`, detail: "It joins nothing: delete it.", refs: []};
   case "duplicate-wire":
     return {title: `Two wires run from ${hole(problem.from)} to ${hole(problem.to)}`, detail: "One of them is enough: delete the other.", refs: []};
+  case "wire-end-on-pin": {
+    const pin = `${problem.ref} pin ${problem.pin}`;
+    if (problem.bottomHeader) return {
+      title: `${pin} blocks a wire at ${hole(problem.at)}`,
+      detail: project.board.type === "stripboard" ? "Use a free hole on the same uncut strip."
+        : "The header covers the solder side. Use an adjacent hole and bridge the pads.",
+      refs: [problem.ref],
+    };
+    return {
+      title: problem.level === "note" ? `A wire shares ${hole(problem.at)} with ${pin}` : `${pin} blocks a top wire at ${hole(problem.at)}`,
+      detail: problem.level === "note"
+        ? "Check that the bare wire and the lead fit through the same hole."
+        : project.board.type === "stripboard"
+          ? "Move the wire end to a free hole on the same uncut strip."
+          : "Use a free hole next to the pin and bridge the pads, or solder the wire to the pin from underneath.",
+      refs: [problem.ref],
+    };
+  }
   case "wire-end-loose":
     if (project.board.type === "breadboard" && !problem.offBoard) {
       return {title: "A wire ends in an empty strip", detail: `${Wire(problem.wire)} ends at ${hole(problem.at)}, and nothing else is in that strip, so that end connects to nothing.`, refs: []};

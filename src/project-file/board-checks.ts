@@ -1,10 +1,11 @@
+import {topPinAccess} from "./mounting";
 import {GridPos} from "./grid";
 import {comparePins, computeNets, Net, Netlist, NetPin} from "./nets";
 import {ProjectFile} from "./project-file";
 import {Box, partPins, PartPins, PlacedPin} from "./pin-positions";
 import {isFemaleHeader, pluggedParts} from "./plugged-parts";
 import {isInWorkspace, isOnBoard, offBoardSpace, straddlesEdge} from "./off-board";
-import {isSolderPath, solderPathHoles} from "./wire-path";
+import {isBottomWire, isSolderPath, solderPathHoles} from "./wire-path";
 import {wireFittings} from "./wire-fittings";
 import {layoutProjectWires} from "./wire-crossings";
 import {RailLevel, ShortedRails, shortedRails, supplyRails} from "./rails";
@@ -13,6 +14,8 @@ import {ShortedPart, shortedParts} from "./shorted-parts";
 import {PolarityWarning, polarityWarnings} from "./polarity";
 import {isModulePart} from "../parts/ic-package";
 import {CUSTOM_PART_ID} from "../parts/custom-parts";
+import {smdPackageOf} from "../parts/component-definitions";
+import {smdPadsFit} from "../parts/smd-packages";
 
 // Every check of a board, in one place: what's wrong with it, or worth a look, from a project file
 // and its nets alone, like the nets themselves. The editor's Nets panel, the project PDF and the
@@ -50,13 +53,21 @@ export type BoardProblem = {level: CheckLevel} & (
   // A pin off the board, or out of the space it keeps round it (`space`).
   | {kind: "pin-off-board"; ref: string; pin: PlacedPin; space: number}
   | {kind: "leads-in-one-hole"; ref: string; at: GridPos}
+  // A surface-mount part (src/parts/smd-packages.ts) whose pads aren't its package's span apart in a
+  // row or a column (`span` holes, `package` its name), or that's off the board's pads: in the space
+  // round the board, or on a breadboard (`breadboard`), which has none.
+  | {kind: "smd-span"; ref: string; from: GridPos; to: GridPos; span: number; package: string}
+  | {kind: "smd-no-pads"; ref: string; breadboard: boolean}
   // Two parts in one hole: an error, but for two parts' leads, which fit (a warning). `notPlugged`:
   // a part over a female header with some pins out of its sockets.
   | {kind: "hole-shared"; at: GridPos; users: HoleUser[]; notPlugged?: {ref: string; header: string; pins: number[]}}
   | {kind: "parts-overlap"; refs: [string, string]}
+  // Surface-mount parts with their pads on one pad: joined there, but their ends touch.
+  | {kind: "smd-pad-shared"; at: GridPos; refs: string[]}
   // Wires, by their place in project.wires.
   | {kind: "zero-length-wire"; wire: number; at: GridPos}
   | {kind: "duplicate-wire"; wire: number; first: number; from: GridPos; to: GridPos}
+  | {kind: "wire-end-on-pin"; wire: number; at: GridPos; ref: string; pin: number; bottomHeader?: boolean}
   | {kind: "wire-end-loose"; wire: number; at: GridPos; offBoard: boolean}
   | {kind: "socket-taken"; wire: number; header: string; pin: number; part: string}
   | {kind: "pin-plugged-twice"; wires: number[]; ref: string; pin: number}
@@ -153,7 +164,14 @@ export function problemPlaces(problem: BoardProblem, project: ProjectFile): {hol
   }
   case "parts-overlap":
     return {holes: problem.refs.flatMap(pinsOf), wires: []};
+  case "smd-span":
+    return {holes: [problem.from, problem.to], wires: []};
+  case "smd-no-pads":
+    return {holes: pinsOf(problem.ref), wires: []};
+  case "smd-pad-shared":
+    return {holes: [problem.at], wires: []};
   case "zero-length-wire":
+  case "wire-end-on-pin":
   case "wire-end-loose":
   case "wire-end-in-cut":
     return {holes: [problem.at], wires: [problem.wire]};
@@ -211,23 +229,41 @@ function checkParts({project, parts, problems}: Board) {
     }
   }
   for (const part of project.placedStandardComponents) {
+    const smd = smdPackageOf(part.definitionId);
     if (sameHole(part.from, part.to)) problems.push({level: "error", kind: "leads-in-one-hole", ref: part.ref, at: part.from});
+    else if (smd && !smdPadsFit(smd, part.from, part.to)) {
+      problems.push({level: "error", kind: "smd-span", ref: part.ref, from: part.from, to: part.to, span: smd.span, package: smd.name});
+    }
+    // A surface-mount part is soldered to the board's copper pads: there are none off the board (one
+    // across its edge is said already), nor on a breadboard.
+    const pads = [part.from, part.to];
+    const offPads = space > 0 && pads.every(at => isInWorkspace(board, at) && !isOnBoard(board, at));
+    if (smd && (board.type === "breadboard" || offPads)) problems.push({level: "error", kind: "smd-no-pads", ref: part.ref, breadboard: board.type === "breadboard"});
   }
 }
 
 // Two parts in one hole, but for a part plugged into a female header's socket: an error, as a
 // pin fills its hole, but two parts' thin leads fit through one hole and are soldered as one
-// joint, so that's only a warning. And parts whose bodies overlap (a warning).
+// joint, so that's only a warning. A surface-mount part is on the copper side: what it meets there
+// is checkCopperSide()'s. And parts whose bodies overlap on the same face (a warning).
 function checkHoles({project, parts, holes, plugged, problems}: Board) {
   const clashing = new Set<string>();
   const headers = new Set(project.placedAdvancedComponents.filter(isFemaleHeader).map(entry => entry.ref));
   const sockets = new Set(parts.filter(part => headers.has(part.ref)).flatMap(part => part.pins.map(pin => holeKey(pin.at))));
   // Parts told already why they aren't plugged in.
   const told = new Set<string>();
-  for (const [hole, users] of holes) {
+  for (const [hole, all] of holes) {
+    const allRefs = [...new Set(all.map(u => u.part.ref))];
+    if (allRefs.length < 2) continue;
+    allRefs.forEach(a => allRefs.forEach(b => clashing.add(`${a}|${b}`)));
+    if (all.some(u => u.part.side === "bottom")) {
+      const [c, r] = hole.split(",").map(Number);
+      checkCopperSide([c, r], all, problems);
+    }
+    // Through the board and on the component side.
+    const users = all.filter(u => u.part.side !== "bottom");
     const refs = [...new Set(users.map(u => u.part.ref))];
     if (refs.length < 2) continue;
-    refs.forEach(a => refs.forEach(b => clashing.add(`${a}|${b}`)));
     // A part's pin in the socket of the female header it's plugged into.
     if (refs.length === 2 && !users.some(u => u.user.body) && refs.some(ref => plugged.get(ref)?.some(header => refs.includes(header)))) continue;
     // A part over a female header with some of its pins out of its sockets: say which.
@@ -244,20 +280,63 @@ function checkHoles({project, parts, holes, plugged, problems}: Board) {
       ...(part && header && outside.length ? {notPlugged: {ref: part.ref, header, pins: outside.map(pin => pin.pin)}} : {}),
     });
   }
+  const bodyBelow = (part: PartPins) => part.side === "bottom" || !!part.bottomHeader;
   const overlaps = (a: Box, b: Box) =>
     a.left < b.right - 0.01 && b.left < a.right - 0.01 && a.top < b.bottom - 0.01 && b.top < a.bottom - 0.01;
   parts.forEach((a, i) => parts.slice(i + 1).forEach(b => {
-    if (a.body && b.body && !clashing.has(`${a.ref}|${b.ref}`) && overlaps(a.body, b.body)) {
+    if (a.body && b.body && bodyBelow(a) === bodyBelow(b) && !clashing.has(`${a.ref}|${b.ref}`) && overlaps(a.body, b.body)) {
       problems.push({level: "warning", kind: "parts-overlap", refs: [a.ref, b.ref]});
     }
   }));
+}
+
+// A hole with a surface-mount part's pad or body in it, on the copper side. A pad is soldered to the
+// hole's own pad, and so may a lead through the hole be, or a wire's end: that's how the part joins
+// them, nothing wrong. But where a body lies over the hole there's no room for anything else (an
+// error, as two parts in one hole are), and two parts' pads on one pad touch end to end (a note:
+// often it fits).
+function checkCopperSide(at: GridPos, users: {part: PartPins; user: HoleUser}[], problems: BoardProblem[]) {
+  const onCopper = users.filter(u => u.part.side === "bottom");
+  const refsOf = (list: typeof users) => [...new Set(list.map(u => u.part.ref))];
+  const bodies = onCopper.filter(u => u.user.body);
+  if (users.some(u => u.part.bottomHeader)) {
+    // The plastic housing sits directly over the pads, leaving no room for an SMD package.
+    problems.push({level: "error", kind: "hole-shared", at, users: users.map(u => u.user)});
+    return;
+  }
+  if (bodies.length) {
+    // The body, and every other part's pin, pad or body on this face (a lead through the hole is).
+    const clash = users.filter(u => u.part.side === "bottom" || !u.user.body);
+    if (refsOf(clash).length > 1) {
+      problems.push({level: "error", kind: "hole-shared", at, users: clash.map(u => u.user)});
+      return;
+    }
+  }
+  // Sharing one end can be intentional. Sharing both puts the bodies in exactly the same
+  // place, even if one part is reversed. Report that pair once, at the earlier of its pads.
+  const byOtherPad = new Map<string, string[]>();
+  for (const {part, user} of onCopper) {
+    if (user.body) continue;
+    const other = part.pins.find(pin => !sameHole(pin.at, at));
+    if (!other) continue;
+    const key = holeKey(other.at);
+    const refs = byOtherPad.get(key) ?? [];
+    if (holeKey(at) < key) {
+      for (const ref of refs) problems.push({level: "error", kind: "parts-overlap", refs: [ref, part.ref]});
+    }
+    refs.push(part.ref);
+    byOtherPad.set(key, refs);
+  }
+  if (byOtherPad.size > 1) problems.push({level: "note", kind: "smd-pad-shared", at, refs: [...byOtherPad.values()].flat()});
 }
 
 // Wires of no length, running between the same holes as another, or (on a perfboard, or off the
 // board) ending in an empty hole. A solder path joins all its holes, so only the first two apply to
 // it (the nets show one joining nothing). A wire ending under a part's body isn't judged: a part
 // may stand over the board (plugged into female headers, or on long leads) with wiring under it.
-function checkWireEnds({project, parts, problems, badEnds}: Board) {
+function checkWireEnds({project, parts, plugged, problems, badEnds}: Board) {
+  const access = project.board.type === "breadboard" ? undefined : topPinAccess(project, parts, plugged);
+  const fittings = wireFittings(project);
   const pinHoles = new Set(parts.flatMap(part => part.pins.map(pin => holeKey(pin.at))));
   const wireConnections = new Map<string, number>();
   for (const wire of project.wires) {
@@ -279,7 +358,12 @@ function checkWireEnds({project, parts, problems, badEnds}: Board) {
     if (first === undefined) runs.set(run, i);
     else if (!sameHole(wire.from, wire.to)) problems.push({level: "warning", kind: "duplicate-wire", wire: i, first, from: wire.from, to: wire.to});
     if (isSolderPath(wire)) return;
-    for (const end of [wire.from, wire.to]) {
+    for (const which of ["from", "to"] as const) {
+      const end = wire[which];
+      const pin = access?.get(holeKey(end));
+      if (pin && (!isBottomWire(wire) || pin.bottomHeader) && !fittings[i][which] && !sameHole(wire.from, wire.to)) {
+        problems.push({level: pin.thin ? "note" : "warning", kind: "wire-end-on-pin", wire: i, at: end, ref: pin.ref, pin: pin.pin, bottomHeader: pin.bottomHeader});
+      }
       // On a breadboard, an end in a strip (or rail) with nothing else on it.
       if (project.board.type === "breadboard" && isOnBoard(project.board, end)) {
         if (alone && alone(end)) {
@@ -418,7 +502,9 @@ function checkBreadboard({project, parts, nets, holes, plugged, problems, badEnd
 // A wire running or bending over a hole it doesn't join: one holding a pin, or other wires' ends;
 // and wires crossing. Jumper wires are insulated and joined only at their ends, so all of it is
 // often meant: notes.
-function checkWiresOverHoles({project, nets, problems}: Board) {
+function checkWiresOverHoles({project, parts, nets, problems}: Board) {
+  // Surface-mount parts' pads are on the copper side: only a wire there passes over them.
+  const onCopper = new Set(parts.flatMap(part => part.side === "bottom" ? [part.ref] : []));
   const pinsIn = new Map<string, NetPin[]>();
   for (const pin of nets.nets.flatMap(net => net.pins).sort(comparePins)) pinsIn.set(holeKey(pin.at), [...(pinsIn.get(holeKey(pin.at)) ?? []), pin]);
   const endsIn = new Map<string, number[]>();
@@ -432,7 +518,8 @@ function checkWiresOverHoles({project, nets, problems}: Board) {
     }
     const at: GridPos = [hop.at[0], hop.at[1]];
     const bend = (project.wires[hop.wire].via ?? []).some(corner => sameHole(corner, at));
-    const pins = pinsIn.get(holeKey(at)) ?? [];
+    const bottom = isBottomWire(project.wires[hop.wire]);
+    const pins = (pinsIn.get(holeKey(at)) ?? []).filter(pin => bottom || !onCopper.has(pin.ref));
     if (pins.length) problems.push({level: "note", kind: "wire-over-pin", wire: hop.wire, at, pins, bend});
     else problems.push({level: "note", kind: "wire-over-wire-end", wire: hop.wire, at, wires: endsIn.get(holeKey(at)) ?? [], bend});
   }

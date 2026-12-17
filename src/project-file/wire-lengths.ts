@@ -1,4 +1,4 @@
-import {GridPos} from "./grid";
+import {GridPos, HOLE_PITCH_MM} from "./grid";
 import type {ProjectFile, SavedWire} from "./project-file";
 import {isOnBoard} from "./off-board";
 import {isBottomWire, isSolderPath, solderPathHoles, wireLegs} from "./wire-path";
@@ -25,8 +25,6 @@ import {layoutProjectWires} from "./wire-crossings";
 // hole. A solder bridge (a solder path of two holes) is only solder: there's nothing to cut. A lead's
 // length is as drawn: the part it goes to sits somewhere on the case, so it's cut longer, to reach it.
 
-// The holes' pitch (mm): 0.1 inch.
-export const HOLE_PITCH_MM = 2.54;
 // The wire one rise over something takes, besides its length along the board (mm).
 export const HUMP_MM = 1;
 // Rises closer than this along a wire (mm) are one: it doesn't come down between them.

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="SMD resistor, 1206">
+  <rect x="3" y="26" width="94" height="48" rx="4" fill="#c4cad2"/>
+  <rect x="18" y="26" width="64" height="48" fill="#25292f"/>
+  <text x="50" y="58" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#eef2f6" text-anchor="middle">103</text>
+</svg>

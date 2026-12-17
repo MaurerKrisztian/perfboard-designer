@@ -1,16 +1,8 @@
-import {Group} from "three";
 import type {ProjectFile} from "../project-file/project-file";
-import {BoardFrame} from "./scene-kit";
 import {BoardModel} from "./board-model";
 
-export interface BuiltBoard {
-  root: Group;
-  frame: BoardFrame;
-  partCount: number;
-  wireCount: number;
-  // Frees what it holds on the GPU.
-  dispose(): void;
-}
+// Keep the model itself so a live viewer can update it and read the current frame and counts.
+export type BuiltBoard = BoardModel;
 
 /** Builds the whole board - perf- or stripboard, wires, every placed part and the solder joints
  *  under it - from a project file, as the read-only viewer shows it (board-model.ts). Each part's
@@ -19,8 +11,5 @@ export interface BuiltBoard {
 export function buildBoardScene(project: ProjectFile): BuiltBoard {
   const model = new BoardModel();
   model.update(project);
-  return {
-    root: model.root, frame: model.frame, partCount: model.partCount, wireCount: model.wireCount,
-    dispose: () => model.dispose(),
-  };
+  return model;
 }

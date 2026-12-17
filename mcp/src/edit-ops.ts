@@ -7,7 +7,7 @@ import {holeInput as hole} from "./project-source";
 const wireEnd = z.union([z.array(z.number().int()).length(2), z.string()])
   .describe('A hole [column, row], or a pin by name: "U1.7", "U1.DISCH", "D1.K", "R2.1" (the hole that pin is in).');
 const wireSide = z.enum(["top", "bottom"]).optional()
-  .describe('Which face a jumper lies on: "top" (default) or "bottom", the solder side (format version 9). A bottom wire joins its end holes like any jumper but never crosses a top wire, so use it to take a long wire out of the way; it is shown faded in the top view. Not for solder paths.');
+  .describe('Which face a jumper lies on: "top" (default) or "bottom", the solder side (format version 9). Use a free hole and a short solder bridge for a top wire at a pin. A bottom wire can solder directly to the pin and is shown faded in the top view. Not for solder paths.');
 const rotation = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
 const wireSelector = z.union([z.number().int().min(0), z.array(hole).length(2)])
   .describe("A wire by its index in wires, or by its two end holes [[c, r], [c, r]] (either way round).");
@@ -48,7 +48,10 @@ const buildItem = z.union([
 // A pin in a schematic's net, by its part's ref.
 const schematicPin = z.string().describe('A pin written REF.pin: "U1.8", "U1.VCC", "D1.K", "C1.+", "R1.1".');
 const netName = z.string().trim().min(1).max(40);
-const point = z.tuple([z.int().min(-100000).max(100000), z.int().min(-100000).max(100000)])
+// Keep a single items schema for clients using JSON Schema 2020-12. The SDK
+// emits draft-07 array-valued items for z.tuple, even when both axes are identical.
+const point = z.array(z.int().min(-100000).max(100000)).length(2)
+  .transform(([x, y]): [number, number] => [x, y])
   .describe("Schematic grid [x, y], x right and y down.");
 const orientation = {
   at: point.optional(),
@@ -92,9 +95,17 @@ export const circuitFields = {
   layout: layout.optional(),
 };
 
+const mounting = z.enum(["socket", "direct", "headers", "removable", "wire-legs", "top", "bottom"]).optional()
+  .describe("On the board only. Header pins and female headers take top (component side, default) or bottom (solder side), keeping pin numbers in place. DIP chips take socket (default) or direct. Modules take headers (default), removable (male and female headers) or wire-legs.");
+
+const headerSide = z.enum(["top", "bottom"]).optional()
+  .describe("Alias for mounting on header-pins and female-header only. If both are given, they must match.");
+
 export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("add_part"),
+    mounting,
+    side: headerSide,
     part: z.string().optional().describe('The part\'s id from list_parts ("resistor", "ne555", "header-pins"), or the name of a custom part or chip the project already has. Give this, `custom` or `chip`, but for a part of the schematic: then `ref` alone.'),
     custom: customPart.optional().describe("Instead of `part`, a new part of your own for one the catalog doesn't have, placed by `at` and `rotation`."),
     chip: customChip.optional().describe("Instead of `part`, a new dual-row chip or dev board of your own, placed by `at` (its top-left pin) and `rotation`."),
@@ -110,6 +121,8 @@ export const editOp = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("update_part"),
+    mounting,
+    side: headerSide,
     ref: z.string(),
     by: hole.optional().describe("Move it by [columns, rows]."),
     from: hole.optional(),

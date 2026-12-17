@@ -33,7 +33,7 @@ const STYLE = `
   color: #eaa96a; font-size: 17px; font-weight: 600; opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
 .demo-card.is-on:not(.tags-later) .demo-tag, .demo-card.tags-on .demo-tag { opacity: 1; transform: none; }
 
-.demo-chapter { position: absolute; left: 382px; bottom: 32px; display: flex; align-items: stretch; border-radius: 10px; overflow: hidden;
+.demo-chapter { position: absolute; left: 80px; bottom: 46px; display: flex; align-items: stretch; border-radius: 10px; overflow: hidden;
   background: rgba(16,27,23,.96); border: 1px solid #2c4038; box-shadow: 0 12px 32px rgba(0,0,0,.5);
   opacity: 0; transform: translateX(-36px); transition: opacity .45s ease, transform .7s cubic-bezier(.2,.8,.2,1); }
 .demo-chapter.is-on { opacity: 1; transform: none; }
@@ -43,7 +43,7 @@ const STYLE = `
 .demo-chapter-title { font-size: 23px; font-weight: 600; line-height: 1.15; }
 .demo-chapter-sub { font-size: 15px; font-weight: 500; color: #a5b4ab; margin-top: 2px; }
 
-.demo-keys { position: absolute; left: 682px; bottom: 74px; transform: translate(-50%, 10px); display: flex; gap: 10px; align-items: center;
+.demo-keys { position: absolute; left: 534px; bottom: 74px; transform: translate(-50%, 10px); display: flex; gap: 10px; align-items: center;
   opacity: 0; transition: opacity .25s ease, transform .35s cubic-bezier(.2,.8,.2,1); }
 .demo-keys.is-on { opacity: 1; transform: translate(-50%, 0); }
 .demo-key { min-width: 46px; height: 46px; padding: 0 14px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
@@ -51,7 +51,7 @@ const STYLE = `
   box-shadow: 0 10px 24px rgba(0,0,0,.45); }
 .demo-key-label { font-size: 18px; font-weight: 600; color: #edf2ec; background: rgba(16,27,23,.94); border: 1px solid #2c4038; border-radius: 8px; padding: 8px 12px; }
 
-.demo-fast { position: absolute; right: 296px; top: 170px; display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 12px; border-radius: 999px;
+.demo-fast { position: absolute; right: 296px; top: 108px; display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 12px; border-radius: 999px;
   background: #d08c4c; color: #1f1206; font-size: 22px; font-weight: 700; box-shadow: 0 10px 28px rgba(0,0,0,.45);
   opacity: 0; transform: scale(.8); transition: opacity .3s ease, transform .4s cubic-bezier(.2,1.4,.4,1); }
 .demo-fast.is-on { opacity: 1; transform: none; }
@@ -152,8 +152,8 @@ module.exports = {
   showTags: (page) => onStage(page, () => document.getElementById("demoTitle")?.classList.add("tags-on")),
 
   /**
-   * The chapter's label, bottom left of the board (or of the page, `atEdge`, where there's no tools
-   * panel): its number, title and a few words more.
+   * The chapter's label, bottom left of the board (or of the page, `atEdge`, where there's no tool
+   * rail): its number, title and a few words more.
    */
   chapter: (page, num, title, sub, { atEdge = false } = {}) =>
     show(

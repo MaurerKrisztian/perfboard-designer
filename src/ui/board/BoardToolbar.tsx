@@ -50,7 +50,7 @@ export function BoardToolbar() {
 
   return (
     <div className="status-bar" id="boardBar">
-      {/* Nothing to say beyond what the selection bar shows in Select mode: the phone layout hides it then. */}
+      {/* Nothing to say beyond what the selection bar shows in Select mode: narrow panes hide it then. */}
       <div className={cx("status-lead", tool === "select" && !solderSide && "is-quiet")} id="statusLead">
         <StatusBadge withHints={phone}/>
         <BarButton id="rotateToolBtn" icon="rotate" title="Rotate the part before placing it (R)" ariaLabel="Rotate"
@@ -67,7 +67,8 @@ export function BoardToolbar() {
           <BarButton id="zoomOutBtn" icon="zoom-out" title="Zoom out (-)" ariaLabel="Zoom out" onClick={zoomOut}/>
           {!board3d && <span id="zoomLevelText" className="zoom-level">{zoom}%</span>}
           <BarButton id="zoomInBtn" icon="zoom-in" title="Zoom in (+)" ariaLabel="Zoom in" onClick={zoomIn}/>
-          <BarButton id="zoomFitBtn" icon="fit" title="Fit the whole board on screen (0)" label={fitMode && !board3d ? "100%" : "Fit"}
+          <BarButton id="zoomFitBtn" icon="fit" title={fitMode && !board3d ? "Back to 100% (0)" : "Fit the whole board on screen (0)"}
+            label={fitMode && !board3d ? "100%" : "Fit"}
             on={fitMode && !board3d} onClick={() => fitBoard()}/>
         </div>
         <div className="bar-group view-picker" role="radiogroup" aria-label="View">
@@ -94,7 +95,7 @@ interface BarButtonProps {
   icon: IconName;
   title: string;
   onClick: () => void;
-  // Shown beside the icon (hidden on a phone); else `ariaLabel` names it.
+  // Shown beside the icon when space allows; else `ariaLabel` names it.
   label?: string;
   ariaLabel?: string;
   // A switch: shown as on, and announced as pressed.
@@ -110,7 +111,7 @@ interface BarButtonProps {
 
 export function BarButton({id, icon, title, onClick, label, ariaLabel, on, className, hidden, disabled, badge, radio}: BarButtonProps) {
   return (
-    <button id={id} className={cx("bar-btn", className, on && "is-on", badge && "has-badge")} title={title} aria-label={ariaLabel}
+    <button id={id} className={cx("bar-btn", className, on && "is-on", badge && "has-badge")} title={title} aria-label={ariaLabel ?? label}
       role={radio ? "radio" : undefined} aria-checked={radio ? !!on : undefined} aria-pressed={radio ? undefined : on}
       hidden={hidden} disabled={disabled} onClick={onClick}>
       <Icon name={icon}/>

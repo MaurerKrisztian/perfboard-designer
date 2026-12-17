@@ -1,3 +1,4 @@
+import {MountingDialog} from "./MountingDialog";
 import {useStore} from "../lib/store";
 import {closeDialog, dialogStore, openDialog} from "./dialog-store";
 import {AskDialog} from "./AskDialog";
@@ -39,6 +40,7 @@ export function Dialogs() {
       {open?.kind === "demo-video" && <DemoVideoDialog firstVisit={open.firstVisit} onClose={closeDialog}/>}
       {open?.kind === "discord" && <DiscordInviteDialog onClose={closeDialog}/>}
       {open?.kind === "custom-part" &&<CustomPartDialog onClose={closeDialog}/>}
+      {open?.kind === "mounting" && <MountingDialog part={open.part} onClose={closeDialog}/>}
       {open?.kind === "pin-names" && <PinNamesDialog part={open.part} onClose={closeDialog}/>}
       {open?.kind === "hole-names" && <HoleNamesDialog onClose={closeDialog}/>}
       {open?.kind === "ic-editor" && <IcEditorDialog type={open.type} editing={open.editing} onBack={back} onClose={closeDialog}/>}

@@ -20,7 +20,7 @@ import {setActiveTool} from "./active-tool";
 import {redrawCanvas} from "./draw-canvas";
 import {tell} from "./ask-dialog";
 import {BoardState} from "../state/BoardState";
-import {isInWorkspace, straddlesEdge} from "../project-file/off-board";
+import {isInWorkspace, isOnBoard, straddlesEdge} from "../project-file/off-board";
 import {partPins} from "../project-file/pin-positions";
 
 // Copy, cut, paste and duplicate for the selected parts and wires (Ctrl+C, X, V and D, and the
@@ -43,6 +43,8 @@ interface Copy {
   // Each part's pins, from its corner: where it lands, a part goes all on the board or all off it
   // (src/features/off-board.ts).
   pins: GridPos[][];
+  // Each surface-mount part's pads, from its corner: where it lands, they're on the board's own holes.
+  pads: GridPos[][];
 }
 
 let clipboard: Copy | undefined;
@@ -92,6 +94,11 @@ function copyOf(parts: Part[], lines: ILine[]): Copy | undefined {
     saved.entry.ref = "";
     return shiftedEntry(saved, back);
   });
+  const pins = partPins({
+    placedIcs: copied.flatMap(saved => saved.kind === "ic" ? [saved.entry] : []),
+    placedStandardComponents: copied.flatMap(saved => saved.kind === "standard-component" ? [saved.entry] : []),
+    placedAdvancedComponents: copied.flatMap(saved => saved.kind === "advanced-component" ? [saved.entry] : []),
+  });
   return {
     parts: copied,
     wires: lines.map(line => shiftedWire(savedWire(line), back)),
@@ -99,11 +106,8 @@ function copyOf(parts: Part[], lines: ILine[]): Copy | undefined {
     rows: bottom - top + 1,
     from: [left, top],
     cells: [...boxes.flatMap(([a, b]) => holesBetween(a, b)), ...wireHoles].map(([col, row]) => [col - left, row - top]),
-    pins: partPins({
-      placedIcs: copied.flatMap(saved => saved.kind === "ic" ? [saved.entry] : []),
-      placedStandardComponents: copied.flatMap(saved => saved.kind === "standard-component" ? [saved.entry] : []),
-      placedAdvancedComponents: copied.flatMap(saved => saved.kind === "advanced-component" ? [saved.entry] : []),
-    }).map(part => part.pins.map(pin => pin.at)),
+    pins: pins.map(part => part.pins.map(pin => pin.at)),
+    pads: pins.flatMap(part => part.side === "bottom" ? [part.pins.map(pin => pin.at)] : []),
   };
 }
 
@@ -113,7 +117,7 @@ function boardSize(): {cols: number; rows: number; offBoardSpace: number} {
 }
 
 // Whether the copy fits with its top-left corner at this hole: all of it on the board or in the
-// space round it, and each part all on the board or all off it.
+// space round it, each part all on the board or all off it, and a surface-mount part on it.
 function fits(copy: Copy, [col, row]: GridPos, check?: ReturnType<typeof contactCheck>): boolean {
   const board = boardSize();
   const space = board.offBoardSpace;
@@ -121,6 +125,7 @@ function fits(copy: Copy, [col, row]: GridPos, check?: ReturnType<typeof contact
   if (!inside([col, row]) || !inside([col + copy.cols - 1, row + copy.rows - 1])) return false;
   const shift = ([c, r]: GridPos): GridPos => [c + col, r + row];
   if (space && copy.pins.some(pins => straddlesEdge(board, pins.map(shift)))) return false;
+  if (copy.pads.some(pads => pads.some(at => !isOnBoard(board, shift(at))))) return false;
   return !check || check([...copy.pins.flat(), ...copy.wires.flatMap(wire => [wire.from, wire.to])].map(shift));
 }
 
@@ -174,7 +179,11 @@ function putDown(copy: Copy, corner: GridPos) {
   if (ToolState.active.kind !== "select") setActiveTool({kind: "select"});
   const dots = buildDotIndex();
   const dotAt = ([col, row]: GridPos) => dots.get(dotPositionKey(gridToPx(col + corner[0]), gridToPx(row + corner[1]))) as IDot;
-  placeItems(copy.parts.map(saved => partFromEntry(structuredClone(saved), dotAt)), copy.wires.map(wire => lineFromWire(wire, dotAt)));
+  const parts = copy.parts.map(saved => partFromEntry(structuredClone(saved), dotAt));
+  if (BoardState.isBreadboard) {
+    for (const part of parts) if (part.kind === "advanced-component" && part.mounting === "bottom") part.mounting = undefined;
+  }
+  placeItems(parts, copy.wires.map(wire => lineFromWire(wire, dotAt)));
   redrawCanvas();
 }
 
@@ -216,6 +225,10 @@ export function pasteClipboard() {
   if (!clipboard) return;
   if (BoardState.isBreadboard && clipboard.wires.some(wire => wire.kind === "solder" || wire.side === "bottom")) {
     void tell("Can't paste these wires", "Breadboards only accept top-side jumpers. Copy the parts without solder paths or bottom-side wires.");
+    return;
+  }
+  if (BoardState.isBreadboard && clipboard.pads.length) {
+    void tell("Can't paste these parts", "SMD parts are soldered to a board's pads, which a breadboard doesn't have. Copy the other parts without them.");
     return;
   }
   const hole = DotState.hoverDot;

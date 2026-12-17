@@ -3,7 +3,7 @@ import * as z from "zod";
 import {
   decodeEmbeddedProject, makeShareFragment, MAX_SHARED_PROJECT_BYTES, ProjectFileError, readingPageUrl, readProjectFile, readShareFragment,
 } from "../editor";
-import {holdProject, saveHeldProject} from "../project-handles";
+import {holdProject, previewLink, saveHeldProject} from "../project-handles";
 import {expectNetsFor, expectNetsInput, keepExpectNets, projectIdInput, projectInput, projectSource, withExpectedNets} from "../project-source";
 import {validateProject} from "../validate";
 import {failure, reply} from "../reply";
@@ -87,7 +87,7 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
 
   server.registerTool("read_share_link", {
     title: "Read share link",
-    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, a stored short link p=, or a live link live=). Returns its project file, preserving component identities, optional requirements and the schematic, kept under the returned projectId: change it with edit_project.",
+    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, a stored short link p=, or a live link live=). Returns its project file, preserving component identities, optional requirements and the schematic, kept under the returned projectId: change it with edit_project. When previewUrl is present, give it to the user before editing so they can follow live.",
     inputSchema: {
       link: z.string().describe("The whole link, or just the part after #."),
     },
@@ -124,7 +124,7 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
       // Named as the editor names it: a stored project without a name after its id.
       const name = share.name ?? (share.kind === "stored" ? share.id : undefined);
       const held = await holdProject(project, {...(name ? {name} : {})});
-      return reply({projectId: held.id, ...(name ? {name} : {}), ...(skipped ? {skipped} : {}), project});
+      return reply({projectId: held.id, ...await previewLink(held), ...(name ? {name} : {}), ...(skipped ? {skipped} : {}), project});
     } catch (err) {
       return failure(err instanceof ProjectFileError ? err.message : `It couldn't be read: ${errorMessage(err)}`);
     }

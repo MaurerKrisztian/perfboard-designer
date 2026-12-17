@@ -24,6 +24,10 @@ const html = (src) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
   addEventListener("mousemove", (e) => { dot.style.left = e.clientX + "px"; dot.style.top = e.clientY + "px"; }, true);
   addEventListener("mousedown", () => (dot.style.transform = "translate(-50%,-50%) scale(.6)"), true);
   addEventListener("mouseup", () => (dot.style.transform = "translate(-50%,-50%)"), true);
+  // Over the phone its own page draws the cursor, so this one would be a second one, left at its edge.
+  const phone = document.querySelector("#phone iframe");
+  phone.addEventListener("mouseenter", () => (dot.style.visibility = "hidden"));
+  phone.addEventListener("mouseleave", () => (dot.style.visibility = ""));
 </script></body></html>`;
 
 module.exports = async (d) => {
@@ -68,7 +72,7 @@ module.exports = async (d) => {
   d.rollCamera();
   const n = narrator(d, "14-phone");
 
-  await n.chapter("On your phone", { num: 17, sub: "The same editor, by touch" });
+  await n.chapter("On your phone", { num: 17, sub: "The same editor, by touch", atEdge: true });
   await n.line("phone_1");
   await d.wait(600);
   // Add: the parts slide up; a resistor, placed with two taps.

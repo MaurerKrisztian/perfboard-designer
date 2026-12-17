@@ -13,6 +13,7 @@ import {Modal} from "../components/Modal";
 import {Icon} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {catalogItems, CatalogItem} from "../catalog/catalog-items";
+import {PartBrowser} from "../catalog/PartBrowser";
 import {CatalogIcon} from "../catalog/CatalogIcon";
 import {searchSchematicParts} from "../catalog/schematic-search";
 import {FavouriteButton, favouriteKeys} from "../catalog/Favourites";
@@ -58,13 +59,17 @@ function drawingChoices(): Choice[] {
 export function SchematicPicker({find, replace, anchor}: {
   find: boolean; replace?: string; anchor?: {clientX: number; clientY: number};
 }) {
-  const [query, setQuery] = useState("");
-  const [index, setIndex] = useState(0);
-  const [error, setError] = useState("");
+  if (find || replace) return <FindOrReplace find={find} replace={replace}/>;
+  return <AddPartDialog anchor={anchor}/>;
+}
+
+function AddPartDialog({anchor}: {anchor?: {clientX: number; clientY: number}}) {
   const results = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const card = results.current?.closest<HTMLElement>(".schematic-picker");
     if (!anchor || !card) return;
+    // Keep the search field still as the results shrink near the bottom edge.
+    const initialHeight = card.offsetHeight;
     const place = () => {
       if (window.innerWidth < 769) {
         card.style.removeProperty("position");
@@ -72,7 +77,7 @@ export function SchematicPicker({find, replace, anchor}: {
       }
       card.style.position = "fixed";
       card.style.left = Math.max(12, Math.min(anchor.clientX - 32, innerWidth - card.offsetWidth - 12)) + "px";
-      card.style.top = Math.max(12, Math.min(anchor.clientY - 92, innerHeight - card.offsetHeight - 12)) + "px";
+      card.style.top = Math.max(12, Math.min(anchor.clientY - 92, innerHeight - Math.max(initialHeight, card.offsetHeight) - 12)) + "px";
     };
     place();
     const observer = new ResizeObserver(place);
@@ -83,6 +88,23 @@ export function SchematicPicker({find, replace, anchor}: {
       window.removeEventListener("resize", place);
     };
   }, [anchor]);
+  return (
+    <Modal title="Add a part" className="schematic-picker add-part-dialog" onClose={close}>
+      <div ref={results} className="part-dialog-body">
+        <PartBrowser schematic onPick={item => {
+          if (item.plan) void armSymbol(item.plan(), undefined, item.key);
+          close();
+        }}/>
+      </div>
+    </Modal>
+  );
+}
+
+function FindOrReplace({find, replace}: {find: boolean; replace?: string}) {
+  const [query, setQuery] = useState("");
+  const [index, setIndex] = useState(0);
+  const [error, setError] = useState("");
+  const results = useRef<HTMLDivElement>(null);
   const sheet = useEditor(() => SchematicState.current);
   const symbol = sheet?.symbols.find(s => s.id === replace);
   const allParts = useEditor(catalogItems);
@@ -97,12 +119,10 @@ export function SchematicPicker({find, replace, anchor}: {
   const options: Choice[] = find ? drawingChoices().filter(row => row.name.toLowerCase().includes(q)).sort((a, b) => exact(b) - exact(a))
     : items.map(item => ({
       key: item.key, item, name: item.name, pick() {
-        if (!item.plan) return;
-        if (symbol) {
-          const reason = replacePart(symbol, item.plan());
-          if (reason) return setError(reason);
-          recordRecentKey(item.key);
-        } else void armSymbol(item.plan(), undefined, item.key);
+        if (!symbol || !item.plan) return;
+        const reason = replacePart(symbol, item.plan());
+        if (reason) return setError(reason);
+        recordRecentKey(item.key);
         close();
       },
     }));
@@ -110,10 +130,11 @@ export function SchematicPicker({find, replace, anchor}: {
   useEffect(() => {
     results.current?.querySelector(".is-current")?.scrollIntoView({block: "nearest"});
   }, [active, query]);
+  if (!find && !symbol) return null;
   const mounted = symbol && mountedPart(symbol.id);
   const fixed = mounted && mounted.kind !== "standard-component";
   return (
-    <Modal title={symbol ? "Replace " + symbol.ref : find ? "Find on schematic" : "Add a part"} className="schematic-picker" onClose={close}>
+    <Modal title={find ? "Find on schematic" : "Replace " + symbol?.ref} className="schematic-picker" onClose={close}>
       <div className="modal-body">
         {symbol && <p className="share-note">{fixed ? "Remove this part from the board before changing its footprint."
           : "Keeps the reference and connects pins by number. Check polarity and pin names after replacing."}</p>}
@@ -141,7 +162,7 @@ export function SchematicPicker({find, replace, anchor}: {
             </div>
           ))}
         </div>}
-        {!fixed && <small className="share-note">↑ ↓ to choose · Enter to {find ? "locate" : symbol ? "replace" : "pick"} · Esc to cancel</small>}
+        {!fixed && <small className="share-note">↑ ↓ to choose · Enter to {find ? "locate" : "replace"} · Esc to cancel</small>}
       </div>
     </Modal>
   );

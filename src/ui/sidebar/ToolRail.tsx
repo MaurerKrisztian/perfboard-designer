@@ -6,6 +6,8 @@ import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {WorkspaceState} from "../../state/WorkspaceState";
+import {layoutStore, toggleSheet} from "../layout/layout-store";
+import {useStore} from "../lib/store";
 import {SchematicToolRail} from "../schematic/SchematicToolRail";
 
 // The tool rail along the left edge (wider screens; a phone has its bottom toolbar): what a click
@@ -47,6 +49,8 @@ export function ToolRail() {
 
 function BoardToolRail() {
   const active = useEditor(() => ToolState.active.kind);
+  const pinned = useStore(layoutStore, layout => layout.sidebars.tools);
+  const sheet = useStore(layoutStore, layout => layout.sheet);
   const stripboard = useEditor(() => BoardState.isStripboard);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   // Nothing's soldered on a breadboard: no solder paths, no strips to cut.
@@ -65,6 +69,17 @@ function BoardToolRail() {
       {MODES.map(button)}
       <div className="rail-divider" role="separator"/>
       {DRAWING.map(button)}
+      {!pinned && <>
+        <div className="rail-divider"/>
+        <button className="rail-btn" title="Add a part (A)" aria-expanded={sheet === "add"} aria-controls="controls"
+          onClick={() => toggleSheet("add")}>
+          <Icon name="plus"/><span>Part</span><span className="rail-key" aria-hidden="true">A</span>
+        </button>
+        <button className="rail-btn" title="Wire and board settings" aria-expanded={sheet === "more"} aria-controls="controls"
+          onClick={() => toggleSheet("more")}>
+          <Icon name="settings"/><span>Setup</span>
+        </button>
+      </>}
     </nav>
   );
 }

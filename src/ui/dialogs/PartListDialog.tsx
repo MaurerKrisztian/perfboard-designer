@@ -3,7 +3,7 @@ import {LineState} from "../../state/LineState";
 import {PartState} from "../../state/PartState";
 import {SelectionState} from "../../state/SelectionState";
 import {ProjectState} from "../../state/ProjectState";
-import {groupedPartListCsv, groupPartList, partList, partListCsv, TYPE_SEPARATOR} from "../../project-file/part-list";
+import {groupedPartListCsv, groupPartList, billOfMaterials, partListCsv, TYPE_SEPARATOR} from "../../project-file/part-list";
 import {
   stripCell, wireColorText, wireList, wireListCsv, WireListRow, wireListNote, wireListSum, wireListTotals, wireTotalLength, wireTotalName,
 } from "../../project-file/wire-list";
@@ -52,7 +52,7 @@ function downloadCsv(text: string, view: View) {
 
 export function PartListDialog({onClose}: {onClose: () => void}) {
   const [project] = useState(boardSnapshot);
-  const [rows] = useState(() => partList(project));
+  const [rows] = useState(() => billOfMaterials(project));
   const [wires] = useState(() => wireList(project));
   const [view, setView] = useState<View>("each");
   const touch = useTouchScreen();
@@ -105,7 +105,7 @@ export function PartListDialog({onClose}: {onClose: () => void}) {
                   <thead><tr><th>Ref</th><th>Part</th><th>Value</th><th>Type</th><th className="part-list-number">Pins</th><th>Position</th></tr></thead>
                   <tbody>
                     {rows.map(row => (
-                      <tr key={row.ref} className="is-clickable" tabIndex={0} title={`Show ${row.ref} on the board`}
+                      <tr key={row.ref + ":" + row.part} className="is-clickable" tabIndex={0} title={`Show ${row.ref} on the board`}
                         onClick={() => findPart(row.ref)} onKeyDown={e => onRowKey(e, () => findPart(row.ref))}>
                         <td className="part-list-ref">{row.ref}</td>
                         <td>{row.part}</td>
@@ -122,7 +122,7 @@ export function PartListDialog({onClose}: {onClose: () => void}) {
                   <thead><tr><th className="part-list-number">Qty</th><th>Part</th><th>Value</th><th>Type</th><th>Refs</th></tr></thead>
                   <tbody>
                     {groups.map(group => (
-                      <tr key={group.refs.join()}>
+                      <tr key={group.part + ":" + group.refs.join()}>
                         <td className="part-list-number">{group.refs.length}</td>
                         <td>{group.part}</td>
                         <td className={muted(group.value)}>{group.value ?? "—"}</td>

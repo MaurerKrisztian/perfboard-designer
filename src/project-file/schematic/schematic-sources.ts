@@ -1,7 +1,7 @@
 import type {ProjectFile} from "../project-file";
 import type {CircuitRequirements, RequiredPin} from "../requirements";
 import {circuitFromBoard} from "../circuit";
-import {placedEntries, placedPartPlan} from "../part-plans";
+import {placedEntries, placedPartPlan, planInPackage} from "../part-plans";
 import type {SavedSchematic} from "./schematic-file";
 import {layoutSchematic, LayoutNet, LayoutOptions, LayoutPart} from "./schematic-layout";
 
@@ -11,9 +11,14 @@ import {layoutSchematic, LayoutNet, LayoutOptions, LayoutPart} from "./schematic
 
 type BoardParts = Pick<ProjectFile, "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">;
 
-// The board's parts as layout parts: each by its identity, as it is on the board.
-export function boardLayoutParts(project: BoardParts): LayoutPart[] {
-  return [...placedEntries(project)].map(([id, entry]) => ({id, ref: entry.entry.ref, part: placedPartPlan(entry)}));
+// Redrawing from a layout takes the mounted values, but keeps the circuit's package by identity.
+// In particular, a breadboard's through-hole substitute must not replace an SMD plan.
+export function boardLayoutParts(project: BoardParts & Pick<ProjectFile, "schematic" | "requirements">): LayoutPart[] {
+  const plans = new Map(project.requirements?.components.map(component => [component.id, component.part]));
+  for (const symbol of project.schematic?.symbols ?? []) plans.set(symbol.id, symbol.part);
+  return [...placedEntries(project)].map(([id, entry]) => ({
+    id, ref: entry.entry.ref, part: planInPackage(placedPartPlan(entry), plans.get(id)),
+  }));
 }
 
 // The nets the board makes, by its parts' identities: every one joining two pins or more.
@@ -26,14 +31,15 @@ export function schematicFromBoard(project: ProjectFile, options: LayoutOptions 
   return layoutSchematic(boardLayoutParts(project), boardLayoutNets(project), [], options);
 }
 
-// The requirements drawn as a schematic: each part as the board has it, else as it's to be placed
+// The requirements drawn as a schematic: each part as the board has it (in the package it's planned
+// in), else as it's to be placed
 // (a part with neither, which only a hand-written file has, is left out), their nets, and the pins
 // to leave unused marked not connected.
 export function schematicFromRequirements(requirements: CircuitRequirements, project: BoardParts, options: LayoutOptions = {}): SavedSchematic {
   const board = placedEntries(project);
   const parts: LayoutPart[] = requirements.components.flatMap(component => {
     const entry = board.get(component.id);
-    const part = entry ? placedPartPlan(entry) : component.part;
+    const part = entry ? planInPackage(placedPartPlan(entry), component.part) : component.part;
     return part ? [{id: component.id, ref: entry?.entry.ref ?? component.ref, part}] : [];
   });
   const known = new Set(parts.map(part => part.id));

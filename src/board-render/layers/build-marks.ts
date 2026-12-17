@@ -4,6 +4,7 @@ import {ProjectFile, SavedWire} from "../../project-file/project-file";
 import {solderedHoles, wireFittings} from "../../project-file/wire-fittings";
 import {BoardItem, BoardView} from "../board-view";
 import {artistFor, boardParts} from "../artists";
+import {BoardPart} from "../artists/part-artist";
 import {Painter} from "../painter/painter";
 import {PAD_RADIUS} from "../palette";
 import {drawnWidthOf, wireLine} from "./wires";
@@ -12,7 +13,8 @@ import {drawnWidthOf, wireLine} from "./wires";
 // goes so it can be found at a glance. Each part gets a dashed outline round everything it draws,
 // each wire a glow along its route, and every hole they're soldered into a ring, all in the build
 // guide's colour; drawn over everything, like a lit net. From the solder side only the rings show,
-// on the joints still to solder (drawSolderSide leaves those bare). The thing pointed at (`focus`)
+// on the joints still to solder (drawSolderSide leaves those bare), and the outlines of the
+// surface-mount parts going on there. The thing pointed at (`focus`)
 // stands out: a solid outline, a stronger glow and haloed rings, the rest of the step faded back.
 
 export const BUILD_COLOR = "#38bdf8";
@@ -100,6 +102,19 @@ export function buildWires(build: BoardView["build"]): Set<number> {
   return new Set(build?.todo.flatMap(item => item.kind === "wire" ? [item.index] : []) ?? []);
 }
 
+// A part still to put in: an outline round everything it draws; solid, haloed, when it's the thing
+// pointed at.
+export function drawBuildPart(painter: Painter, part: BoardPart, focused = false) {
+  const extent = artistFor(part).extent(part.entry);
+  if (!extent) return;
+  const pad = OUTLINE_PAD + (focused ? 3 : 0);
+  const box = [extent.x - pad, extent.y - pad, extent.w + 2 * pad, extent.h + 2 * pad] as const;
+  if (focused) painter.rect(box[0] - 4, box[1] - 4, box[2] + 8, box[3] + 8, {stroke: {paint: BUILD_HALO, width: 6}}, 16);
+  painter.rect(...box, {
+    fill: focused ? BUILD_FOCUS_WASH : BUILD_WASH, stroke: {paint: BUILD_COLOR, width: focused ? 3.5 : 3, ...(focused ? {} : {dash: [10, 7]})},
+  }, 12);
+}
+
 // On the component side (the realistic board and the circuit view).
 export function drawBuildMarks(painter: Painter, project: ProjectFile, build: NonNullable<BoardView["build"]>) {
   const parts = boardParts(project);
@@ -111,14 +126,7 @@ export function drawBuildMarks(painter: Painter, project: ProjectFile, build: No
       if (wire) drawBuildWire(painter, wire, focused);
     } else if (item.kind === "part") {
       const part = parts.find(p => p.entry.ref === item.ref);
-      const extent = part && artistFor(part).extent(part.entry);
-      if (!extent) return;
-      const pad = OUTLINE_PAD + (focused ? 3 : 0);
-      const box = [extent.x - pad, extent.y - pad, extent.w + 2 * pad, extent.h + 2 * pad] as const;
-      if (focused) painter.rect(box[0] - 4, box[1] - 4, box[2] + 8, box[3] + 8, {stroke: {paint: BUILD_HALO, width: 6}}, 16);
-      painter.rect(...box, {
-        fill: focused ? BUILD_FOCUS_WASH : BUILD_WASH, stroke: {paint: BUILD_COLOR, width: focused ? 3.5 : 3, ...(focused ? {} : {dash: [10, 7]})},
-      }, 12);
+      if (part) drawBuildPart(painter, part, focused);
     }
   };
   drawBuildRest(painter, !!focus, () => {

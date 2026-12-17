@@ -3,7 +3,7 @@
 // uses (src/project-file/), so the 3D board can show any project file on its own. Jumper wires are
 // laid out in mm by wire-stack.ts.
 
-import {GRID_PITCH_PX, GridPos, gridToPx} from "../project-file/grid";
+import {GridPos, gridToPx} from "../project-file/grid";
 import {
   ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent, SavedWire, StripDirection,
 } from "../project-file/project-file";
@@ -34,6 +34,7 @@ export interface ViewerSolderPath {
 }
 
 export interface ViewerIc {
+  mounting?: SavedIc["mounting"];
   // What the part is called in an exported model: its ref, what it is and its value (partLabel).
   label: string;
   name: string;
@@ -59,6 +60,7 @@ export interface ViewerStandardPart {
 }
 
 export interface ViewerAdvancedPart {
+  mounting?: SavedAdvancedComponent["mounting"];
   label: string;
   definitionId: string;
   // A user-made part's own definition (SavedAdvancedComponent.custom).
@@ -73,10 +75,8 @@ export interface ViewerAdvancedPart {
   cols: number;
 }
 
-// The board itself, in pixels: its size, type and holes.
+// The board type and its holes in pixels.
 export interface ViewerBoardLayout {
-  canvasWidth: number;
-  canvasHeight: number;
   board: ViewerBoard;
   dots: ViewerDot[];
 }
@@ -92,13 +92,12 @@ export function partLabels(project: ProjectFile): Map<string, string> {
   return new Map(partList(project).map(row => [row.ref, partLabel(row)]));
 }
 
-/** The board's size, type and holes, in pixels. */
+/** The board type and its holes in pixels. */
 export function viewerBoard(project: Pick<ProjectFile, "board">): ViewerBoardLayout {
-  const {cols, rows} = project.board;
   const board: ViewerBoard = project.board.type === "stripboard"
     ? {type: "stripboard", strips: project.board.strips, cuts: project.board.cuts.map(px)}
     : project.board.type === "breadboard" ? {type: "breadboard", size: project.board.size} : {type: "perfboard"};
-  return {canvasWidth: cols * GRID_PITCH_PX, canvasHeight: rows * GRID_PITCH_PX, board, dots: boardHoles(project.board).map(px)};
+  return {board, dots: boardHoles(project.board).map(px)};
 }
 
 /** A solder path's route and the holes it covers, in pixels. */
@@ -110,7 +109,7 @@ export function viewerIc(ic: SavedIc, label = ic.ref): ViewerIc {
   const {x: left, y: top} = px(ic.at);
   return {
     label,
-    name: ic.name,
+    name: ic.name, mounting: ic.mounting,
     // The chip body needs two pin columns to have any width.
     widthPin: Math.max(2, ic.widthPin),
     heightPin: ic.heightPin,
@@ -135,7 +134,7 @@ export function viewerAdvancedPart(part: SavedAdvancedComponent, label = part.re
   const anchor = px(part.at);
   return {
     label,
-    definitionId: part.definitionId, ...(part.custom ? {custom: part.custom} : {}),
+    definitionId: part.definitionId, mounting: part.mounting, ...(part.custom ? {custom: part.custom} : {}),
     ...(part.pinDescription ? {pinDescription: part.pinDescription} : {}),
     value: part.value, rotationAngle: part.rotation,
     anchorX: anchor.x, anchorY: anchor.y, rows: part.rows, cols: part.cols,

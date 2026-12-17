@@ -76,11 +76,14 @@ module.exports = async (d) => {
   // ---- The link, opened: the page to read and build from ----
   await n.line("share_3");
   await d.click(page.locator(".header-actions button", { hasText: "Share" }));
-  await d.wait(900);
   const link = page.locator(".share-link-input").first();
+  await link.waitFor();
+  const url = await link.inputValue();
+  // The address as the site makes it, not the dev server's.
+  await link.evaluate((el, url) => (el.value = url), url.replace(new URL(url).origin, "https://perfboarddesigner.com"));
+  await d.wait(900);
   await d.glideToElement(link, 16);
   await n.done(-100);
-  const url = await link.inputValue();
   await n.line("share_page");
   d.opening = true;
   try {

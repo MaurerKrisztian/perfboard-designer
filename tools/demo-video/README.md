@@ -48,6 +48,9 @@ A scene is `scenes/<name>.cjs` exporting `async d => { ... }`. `d` (`director.cj
 | `caption(text)` / `say(text, ms)`         | Shows a caption at the bottom (`""` hides it); `say` also holds it for `ms`.                                                             |
 | `place(query, ...holes)`                  | Searches the parts list, picks the first result and clicks its holes: start and end for a two-lead part, one anchor for a fixed-pin one. |
 | `pickPart(query, nth?)`                   | Just arms a part from the search.                                                                                                        |
+| `openParts()`                             | Opens the part picker (A), its search ready to type in.                                                                                  |
+| `openSetup()` / `closeSetup()`            | Shows the wire and board settings (the tool rail's Setup); puts them away.                                                               |
+| `wireColor("#ef4444")`                    | The colour new wires get, picked in Setup unless it's that already.                                                                      |
 | `wire(...holes)`                          | Routes a wire with the wire tool (bends at empty holes), then back to Select.                                                            |
 | `clickHole(col, row)` / `dragHoles(a, b)` | Clicks a hole; drags between two.                                                                                                        |
 | `click(selectorOrLocator)`                | Glides the cursor to an element and clicks it.                                                                                           |

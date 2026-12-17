@@ -25,6 +25,14 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
     return `${problem.ref} pin ${problem.pin.pin} lands at ${showHole(problem.pin.at)}, ${problem.space ? outsideSpace(cols, rows, problem.space) : offBoard(cols, rows)}.`;
   case "leads-in-one-hole":
     return `${problem.ref}: both leads are in hole ${showHole(problem.at)}; \`from\` and \`to\` must differ.`;
+  case "smd-span": {
+    const apart = problem.span === 1 ? "neighbouring holes" : `holes ${problem.span} apart`;
+    return `${problem.ref} is a ${problem.package} surface-mount part with its pads at ${showHole(problem.from)} and ${showHole(problem.to)}: its \`from\` and \`to\` must be ${apart} in a row or a column.`;
+  }
+  case "smd-no-pads":
+    return problem.breadboard
+      ? `${problem.ref} is a surface-mount part, which can't go on a breadboard: place its through-hole part (get_part's throughHole) instead.`
+      : `${problem.ref} is a surface-mount part off the board: it's soldered to the board's copper pads, so place it on the board.`;
   case "hole-shared": {
     const users = problem.users.map(u => u.body ? `the body of ${u.ref}` : `${u.ref} pin ${u.pin}${u.label ? ` (${u.label})` : ""}`).join(" and ");
     if (problem.level !== "error") {
@@ -39,10 +47,20 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
   }
   case "parts-overlap":
     return `${problem.refs[0]} and ${problem.refs[1]} overlap: their bodies would sit on top of each other.`;
+  case "smd-pad-shared":
+    return `${joinList(problem.refs)} are surface-mount parts with pads on the same pad, ${showHole(problem.at)}, on the copper side: joined, but their ends touch. Fine if meant; else move one and join them with a solder path.`;
   case "zero-length-wire":
     return `${wire(problem.wire)} starts and ends in hole ${showHole(problem.at)}.`;
   case "duplicate-wire":
     return `${wire(problem.wire)} runs between the same holes as ${wire(problem.first)}, ${showHole(problem.from)} and ${showHole(problem.to)}: remove one.`;
+  case "wire-end-on-pin": {
+    const at = `${wire(problem.wire)} shares ${showHole(problem.at)} with ${problem.ref} pin ${problem.pin}.`;
+    if (problem.bottomHeader) return `${at} The header covers the solder side. Use a free hole ${project.board.type === "stripboard" ? "on the same strip" : "with a solder bridge to the pin"}.`;
+    if (problem.level === "note") return `${at} Check that the bare wire fits beside this lead.`;
+    return project.board.type === "stripboard"
+      ? `${at} The pin blocks top access. Use a free hole on the same uncut strip.`
+      : `${at} The pin blocks top access. End the wire in a free adjacent hole with a solder bridge to the pin, or use side "bottom".`;
+  }
   case "wire-end-loose": {
     const off = problem.offBoard;
     return `${wire(problem.wire)} ends at ${showHole(problem.at)}, ${off ? "off the board, " : ""}which has no pin and no other wire: that end connects to nothing.${off ? " Off the board a wire is soldered to a part's pin: end it on one." : ""}`;

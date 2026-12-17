@@ -5,6 +5,7 @@ export type ComponentUnit = "Ω" | "F" | "H";
 import {CategoryId} from "./catalog-categories";
 import {TwoTerminalSymbol} from "./part-symbols";
 import type {BuildStage} from "./build-stages";
+import {SMD_PACKAGES, SmdPackage, SmdPackageId} from "./smd-packages";
 
 export interface ComponentDefinition {
   id: string;
@@ -43,6 +44,13 @@ export interface ComponentDefinition {
   // When it goes in as the board is built, where that isn't its category's (build-stages.ts): an
   // LED stands taller than the diodes it's listed with.
   buildStage?: BuildStage;
+  // A surface-mount part (smd-packages.ts): soldered flat on the copper side, across the pads of
+  // holes its package's span apart in a row or a column, with no leads through the board. Its body
+  // (bodySize along the pads, bodyAcrossSize across) is the package's real size.
+  smd?: SmdPackageId;
+  // The through-hole part a surface-mount one stands for ("resistor"): what goes in its place where
+  // it can't go, on a breadboard.
+  throughHole?: string;
 }
 
 export interface CanSize {
@@ -115,7 +123,7 @@ export function getIconPath(def: ComponentDefinition): string {
   return `${COMPONENT_ICON_DIR}${getIconFile(def)}`;
 }
 
-export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [
+const THROUGH_HOLE_DEFINITIONS: ComponentDefinition[] = [
   {id: "resistor", refPrefix: "R", category: "passives.resistors", name: "Resistor", keywords: ["res"], fallbackLabel: "R", unit: "Ω", artworkHalfThickness: 17, symbol: "resistor"},
   {id: "ceramic-capacitor", refPrefix: "C", category: "passives.capacitors", name: "Ceramic Capacitor", keywords: ["cap", "mlcc", "disc"], fallbackLabel: "C", unit: "F", bodySize: realWidthBody(CERAMIC_DISC.diameter, 0.92), bodyAcrossSize: realWidthBody(CERAMIC_DISC.thickness, 0.75), artworkHalfThickness: 38, symbol: "capacitor"},
   ...ELECTROLYTIC_CANS.map(electrolyticCapacitor),
@@ -127,12 +135,66 @@ export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [
   {id: "schottky-diode", refPrefix: "D", category: "semiconductors.diodes", name: "Schottky Diode", keywords: ["schottky", "1n5819"], iconFile: "diode.svg", fallbackLabel: "D", artworkHalfThickness: 18, leadLabels: ["A", "K"], symbol: "diode"},
 ];
 
+// Surface-mount versions of through-hole parts, in the packages whose pads land on neighbouring holes
+// of the 2.54 mm grid, soldered on the copper side (smd-packages.ts). Each is a part of its own, with
+// its through-hole part's value, polarity and symbol: so a board holding one never reads as holding a
+// through-hole part, in a reader from before them too (it sees a part it doesn't know).
+const SMD_VERSIONS: {of: string; package: SmdPackageId; iconFile: string; keywords: string[]}[] = [
+  {of: "resistor", package: "1206", iconFile: "smd-resistor.svg", keywords: ["res", "chip resistor"]},
+  {of: "ceramic-capacitor", package: "1206", iconFile: "smd-capacitor.svg", keywords: ["cap", "mlcc", "chip capacitor"]},
+  {of: "led", package: "1206", iconFile: "smd-led.svg", keywords: ["light", "light emitting diode", "indicator", "chip led"]},
+  {of: "diode", package: "sod-123", iconFile: "smd-diode.svg", keywords: ["rectifier", "1n4148w", "sod123"]},
+  {of: "zener-diode", package: "sod-123", iconFile: "smd-diode.svg", keywords: ["zener", "bzt52", "sod123"]},
+  {of: "schottky-diode", package: "sod-123", iconFile: "smd-diode.svg", keywords: ["schottky", "1n5819hw", "b5819w", "sod123"]},
+];
+
+// A body drawn at its real size, `mm` long: one grid step (50px) is 2.54 mm.
+const mmBody = (mm: number) => Math.round(mm * PX_PER_MM);
+
+function smdVersion({of, package: id, iconFile, keywords}: typeof SMD_VERSIONS[number]): ComponentDefinition {
+  const base = THROUGH_HOLE_DEFINITIONS.find(def => def.id === of) as ComponentDefinition;
+  const pkg: SmdPackage = SMD_PACKAGES[id];
+  return {
+    id: `${base.id}-${pkg.id}`, refPrefix: base.refPrefix, category: "smd", name: `${base.name} (${pkg.name} SMD)`,
+    keywords: [...keywords, "smd", "surface mount", pkg.name.toLowerCase(), "solder side", "copper side"],
+    iconFile, fallbackLabel: base.fallbackLabel, ...(base.unit ? {unit: base.unit} : {}),
+    bodySize: mmBody(pkg.length), bodyAcrossSize: mmBody(pkg.width),
+    ...(base.led ? {led: true} : {}), ...(base.leadLabels ? {leadLabels: base.leadLabels} : {}), ...(base.symbol ? {symbol: base.symbol} : {}),
+    smd: pkg.id, throughHole: base.id,
+  };
+}
+
+export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [...THROUGH_HOLE_DEFINITIONS, ...SMD_VERSIONS.map(smdVersion)];
+
 export function getComponentDefinition(id: string): ComponentDefinition | undefined {
   return COMPONENT_DEFINITIONS.find(def => def.id === id);
 }
 
 export function isLed(definitionId: string): boolean {
   return getComponentDefinition(definitionId)?.led === true;
+}
+
+// The id of the through-hole part a definition stands for: its own, but for a surface-mount one.
+const throughHoleId = (id: string) => getComponentDefinition(id)?.throughHole ?? id;
+
+// Whether two definitions are the same part in different packages, or the same definition: a
+// surface-mount resistor and a through-hole one are, as each layout of a project mounts a part its
+// own way (a surface-mount one can't go on a breadboard).
+export function samePartAnyPackage(a: string, b: string): boolean {
+  return throughHoleId(a) === throughHoleId(b);
+}
+
+// Whether two two-lead parts are the same sort, whatever their packages: a resistor and a
+// photoresistor are, a resistor and a capacitor aren't. Surface-mount parts are listed in a category of
+// their own, so each goes by its through-hole part's.
+export function sameSortOfPart(a: string, b: string): boolean {
+  return getComponentDefinition(throughHoleId(a))?.category === getComponentDefinition(throughHoleId(b))?.category;
+}
+
+// The package of a surface-mount part, by its definition's id; undefined for any other part.
+export function smdPackageOf(definitionId: string): SmdPackage | undefined {
+  const id = getComponentDefinition(definitionId)?.smd;
+  return id ? SMD_PACKAGES[id] : undefined;
 }
 
 // The LED colours the editor offers: what a placed LED's `color` says, what people call it, and

@@ -14,6 +14,8 @@ export type BuildStage =
   | "low"
   // IC sockets and pin headers.
   | "sockets"
+  // ICs soldered directly to the board.
+  | "chips"
   // Small ceramic and film capacitors, TO-92 transistors, crystals.
   | "small"
   // LEDs, electrolytic capacitors, TO-220 regulators and transistors, trimmers.
@@ -25,6 +27,11 @@ export type BuildStage =
   // Jumper wires on the component side, once the parts are in. One sharing a hole with a part's pin
   // goes in with that part, and one a part sits over just before it (build-order.ts).
   | "links"
+  // Surface-mount parts on the copper side (smd-packages.ts), once every lead through the board is in
+  // and trimmed, so a chip can sit on a joint it shares.
+  | "smd"
+  // Through-hole headers inserted from below, with the solder side facing up.
+  | "bottom-headers"
   // The copper side: solder bridging neighboring pads...
   | "bridges"
   // ...then its longer runs, rails first, and the jumpers on that side.
@@ -50,7 +57,9 @@ export const BUILD_STAGES: readonly BuildStageInfo[] = [
   {id: "low", title: "Resistors and diodes",
     note: "Lowest parts first, lying flat. A diode's band is its cathode."},
   {id: "sockets", title: "Sockets and headers",
-    note: "Tack two opposite corner pins, check it sits flat, then solder the rest. Leave the chips out."},
+    note: "Tack two opposite corner pins, check it sits flat, then solder the rest. Leave sockets and female headers empty."},
+  {id: "chips", title: "Directly soldered ICs",
+    note: "Check pin 1 against the drawing before soldering the chip directly to the board."},
   {id: "small", title: "Small capacitors and transistors",
     note: "Ceramic capacitors go either way round. Line up each transistor's flat face as drawn."},
   {id: "medium", title: "LEDs, electrolytics and regulators",
@@ -61,6 +70,10 @@ export const BUILD_STAGES: readonly BuildStageInfo[] = [
     note: "Line up every pin before soldering any of them."},
   {id: "links", title: "Wire links",
     note: "Cut each link to the length on its line. Pull it straight along the board, and bend its ends out underneath so it stays put when you turn the board over."},
+  {id: "smd", title: "Surface-mount parts", copperSide: true,
+    note: "On the copper side, with the leads there trimmed flush: tin one pad, hold the part on it with tweezers and melt the solder again, then solder its other end. Mind which way round the LEDs and diodes go."},
+  {id: "bottom-headers", title: "Solder-side headers", copperSide: true,
+    note: "Insert the short leads from the solder side. Check that the pins or sockets face down and the copper pads are accessible before soldering."},
   {id: "bridges", title: "Solder bridges", copperSide: true,
     note: "On the copper side, join each pair of neighboring pads with a blob of solder."},
   {id: "wiring", title: "Copper-side wiring", copperSide: true,
@@ -103,6 +116,7 @@ const CATEGORY_STAGES: Partial<Record<CategoryId, BuildStage>> = {
   "batteries": "tall",
   "outputs": "tall",
   "motors": "tall",
+  "smd": "smd",
 };
 
 // When a part goes in: its definition's own stage, else its category's (or the nearest category

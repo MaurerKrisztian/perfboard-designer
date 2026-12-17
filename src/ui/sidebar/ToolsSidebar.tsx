@@ -1,5 +1,6 @@
 import {useEffect, useRef} from "react";
 import {layoutStore, setSheet} from "../layout/layout-store";
+import {useClickOutside} from "../hooks/use-click-outside";
 import {useStore} from "../lib/store";
 import {cx} from "../lib/class-names";
 import {usePhoneLayout} from "../hooks/use-media-query";
@@ -15,8 +16,9 @@ import {WorkspaceState} from "../../state/WorkspaceState";
 import {SchematicToolModes} from "../schematic/SchematicToolRail";
 
 // The schematic uses the whole panel for parts. The board also has wire and board settings.
-// On a phone Add and More open the parts and tools separately, selected by data-view.
+// The rail (on a phone, the bottom toolbar) opens each half separately unless pinned.
 
+const PANEL_TITLES = {add: "Add a part", more: "Wire and board settings"};
 const SHEET_TITLES = {add: "Add a part", more: "Tools and board"};
 const SCHEMATIC_SHEET_TITLES = {add: "Add a part", more: "Schematic tools"};
 
@@ -28,8 +30,25 @@ export function ToolsSidebar() {
   const schematic = useEditor(() => WorkspaceState.focus === "schematic");
   const breadboard = useEditor(() => BoardState.isBreadboard);
   const sheetOpen = sheet === "add" || sheet === "more";
-  const titles = schematic ? SCHEMATIC_SHEET_TITLES : SHEET_TITLES;
+  const floating = !phone && !shown && sheetOpen;
+  const titles = !phone ? PANEL_TITLES : schematic ? SCHEMATIC_SHEET_TITLES : SHEET_TITLES;
   const aside = useRef<HTMLElement>(null);
+
+  useClickOutside([aside], event => {
+    // Switching between the two rail buttons already chose the next panel.
+    if (!(event.target as Element).closest('[aria-controls="controls"]')) setSheet(undefined);
+  }, floating);
+  useEffect(() => {
+    if (!floating) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector(".modal-overlay")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSheet(undefined);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [floating]);
 
   // Each sheet opens at its top.
   useEffect(() => {
@@ -38,14 +57,14 @@ export function ToolsSidebar() {
 
   return (
     <aside id="controls" ref={aside} data-view={view}
-      className={cx("tool-panel", !shown && "sidebar-collapsed", sheetOpen && "sheet-open")}>
+      className={cx("tool-panel", !shown && !sheetOpen && "sidebar-collapsed", sheetOpen && "sheet-open", floating && "tools-popover")}>
       <div className="sheet-header">
         <span id="controlsSheetTitle">{titles[view ?? "more"]}</span>
         <button className="sheet-close" aria-label="Close" onClick={() => setSheet(undefined)}>✕</button>
       </div>
       {phone && (schematic ? <SchematicToolModes/> : <ToolModes/>)}
       {phone && !schematic && !breadboard && <BuildModeSheetButton/>}
-      <ComponentsSection/>
+      <ComponentsSection floating={floating && view === "add"}/>
       {!schematic && <><WireSection/>{breadboard ? <BreadboardSection/> : <BoardSection/>}</>}
     </aside>
   );

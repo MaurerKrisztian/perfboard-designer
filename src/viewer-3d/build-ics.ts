@@ -1,5 +1,7 @@
+import {buildFemaleHeader} from "./parts/female-header";
+import {modulePost, MODULE_BOARD_TOP} from "./parts/custom-module";
 import {Group, Material, MeshStandardMaterial, Object3D, Vector3} from "three";
-import {fitFont, LABEL_FONT, LEAD_TIP_Y, PITCH, paintedTexture, SceneKit} from "./scene-kit";
+import {FEMALE_HEADER_HEIGHT, fitFont, LABEL_FONT, LEAD_TIP_Y, PITCH, paintedTexture, SceneKit} from "./scene-kit";
 import {ViewerIc} from "./project-data";
 import {isModulePart} from "../parts/ic-package";
 import {icPins, IcSide} from "../parts/part-geometry";
@@ -192,13 +194,10 @@ function buildModule(kit: SceneKit, ic: ViewerIc, pins: IcPin[]): Group {
     : {x0: lattice.x0 - alongMargin - (notch === "left" ? usbOverhang : 0), x1: lattice.x1 + alongMargin + (notch === "right" ? usbOverhang : 0), z0: lattice.z0 - acrossMargin, z1: lattice.z1 + acrossMargin};
 
   // Male headers: plastic spacer on the perfboard, the module board resting on top of it.
-  const spacer = 2.5, boardThickness = 1.6, boardBottom = spacer, boardTop = spacer + boardThickness;
-  const plastic = kit.blackPlasticMaterial;
-  const gold = kit.standard("gold-pin", {color: "#e0b54a", metalness: 1, roughness: 0.28});
+  const boardThickness = 1.6, boardTop = MODULE_BOARD_TOP, boardBottom = boardTop - boardThickness;
   const solder = kit.standard("module-solder", {color: "#d7dbe0", metalness: 1, roughness: 0.22});
   for (const pin of pins) {
-    group.add(kit.box(PITCH - 0.06, spacer, PITCH - 0.06, plastic, new Vector3(pin.x, spacer / 2, pin.z)));
-    group.add(kit.box(0.64, boardTop + 1.1 - LEAD_TIP_Y, 0.64, gold, new Vector3(pin.x, (boardTop + 1.1 + LEAD_TIP_Y) / 2, pin.z)));
+    modulePost(kit, group, pin.x, pin.z, ic.mounting === "wire-legs");
     const joint = kit.ball(new Vector3(pin.x, boardTop, pin.z), 0.8, solder);
     joint.scale.y = 0.45;
     group.add(joint);
@@ -230,5 +229,22 @@ export function buildIc(kit: SceneKit, ic: ViewerIc): Object3D | null {
   const pins = chipPins(kit, ic);
   if (pins.length === 0) return null;
   for (const pin of pins) kit.solder(pin.px, pin.py);
-  return isModulePart(ic.category, ic.name) ? buildModule(kit, ic, pins) : buildDip(kit, ic, pins);
+  const module = isModulePart(ic.category, ic.name);
+  const body = module ? buildModule(kit, ic, pins) : buildDip(kit, ic, pins);
+  if (ic.mounting !== "socket" && ic.mounting !== "removable") return body;
+
+  const height = module ? FEMALE_HEADER_HEIGHT : 4.2;
+  const sockets = buildFemaleHeader(kit, pins.map(pin => ({dx: pin.x / PITCH, dy: pin.z / PITCH})), height);
+  if (!module) {
+    // The end bars join the two rows of contacts into a DIP socket.
+    const {x0, x1, z0, z1} = pinBounds(pins);
+    const columns = ic.rotationAngle % 180 === 0;
+    for (const end of columns ? [z0, z1] : [x0, x1]) {
+      sockets.add(kit.box(columns ? x1 - x0 : 1.6, 2, columns ? 1.6 : z1 - z0, kit.blackPlasticMaterial,
+        new Vector3(columns ? (x0 + x1) / 2 : end, 2, columns ? end : (z0 + z1) / 2)));
+    }
+  }
+  body.position.y = height;
+  sockets.add(body);
+  return sockets;
 }

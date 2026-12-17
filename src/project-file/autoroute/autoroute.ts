@@ -8,7 +8,7 @@ import {supplyRails} from "../rails";
 import {wireLegs} from "../wire-path";
 import {AutorouteOptions, readAutorouteOptions, routeCosts} from "./options";
 import {prepareRoute, RouteModel, RouteNet, TOP} from "./route-model";
-import {END, PASS_TOP, Router} from "./router";
+import {TOP_END, PASS_TOP, Router} from "./router";
 import {chainCost, chainsOf, leadsFor, planCuts, posOf, wireOf, WireStyle} from "./assemble";
 
 // The autorouter: wires a board's required connections (its requirements' nets, requirements.ts)
@@ -205,10 +205,10 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
     for (const net of routable) {
       const route = router.routes[net.owner];
       for (const chain of chainsOf(model, route, net.owner)) total += chainCost(model, costs, chain);
-      for (const h of route.ends) if (model.owner[h] !== net.owner) total += costs.joint;
+      for (const h of route.ends) if (model.owner[h] !== net.owner) total += router.jointCost(h, net.owner);
       for (const e of route.edges[TOP]) total += router.underCost(model.under[e], net.owner);
       for (const h of route.holes) {
-        if (router.uses[h].some(use => use.net === net.owner && (use.kind & (PASS_TOP | END)))) total += router.underCost(model.covered[h], net.owner);
+        if (router.uses[h].some(use => use.net === net.owner && (use.kind & (PASS_TOP | TOP_END)))) total += router.underCost(model.covered[h], net.owner);
       }
     }
     total += router.crossings() * (Number.isFinite(costs.crossing) ? costs.crossing : 1000);
@@ -253,14 +253,15 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
       }
     }
     const room = new Map(model.plugRoom);
+    const cutHoles = new Set(planCuts(model, router));
     for (const net of model.nets) {
       if (net.blocked || dropped.has(net.owner)) continue;
-      for (const lead of leadsFor(model, router, net, {color: colorOf[net.owner], width: settings.width}, room)) {
+      for (const lead of leadsFor(model, router, net, {color: colorOf[net.owner], width: settings.width}, room, cutHoles)) {
         wires.push(lead);
         wireNet.push(net.owner);
       }
     }
-    const cuts = planCuts(model, router).map(h => posOf(model, h));
+    const cuts = [...cutHoles].map(h => posOf(model, h));
     // A suggested supply rail may have only one jumper when the route reached all
     // pins another way. Trim those dead ends without disturbing existing wiring.
     if (project.board.type === "breadboard") {
@@ -365,7 +366,8 @@ function badNets(project: ProjectFile, routed: ProjectFile, model: RouteModel, w
   }
   const known = new Set(checkBoard(project, before).map(problem => JSON.stringify(problem)));
   for (const problem of checkBoard(routed, nets)) {
-    const fault = ROUTING_FAULTS.has(problem.kind) || (problem.kind === "wires-cross" && settings.crossings === "never");
+    const pinConflict = problem.kind === "wire-end-on-pin" && (settings.separateHoles || problem.level === "warning");
+    const fault = pinConflict || ROUTING_FAULTS.has(problem.kind) || (problem.kind === "wires-cross" && settings.crossings === "never");
     if (!fault || known.has(JSON.stringify(problem))) continue;
     for (const i of problemPlaces(problem, routed).wires) if (i >= added) bad.add(wireNet[i - added]);
   }

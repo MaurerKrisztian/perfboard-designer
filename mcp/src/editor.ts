@@ -1,3 +1,4 @@
+export {mountingChoices, boardMountings} from "../../src/project-file/mounting";
 // Everything this server takes from the editor (../../src): its project file format, parts
 // definitions, the shared code that reads a board (pins, nets, wire crossings, share links), the
 // board renderer and the autorouter.
@@ -30,7 +31,8 @@ export {
 export {boardOverhang, renderBoardSvg} from "../../src/board-render";
 
 // The parts catalog, as the editor's Components panel lists it.
-export {COMPONENT_DEFINITIONS, type ComponentDefinition} from "../../src/parts/component-definitions";
+export {COMPONENT_DEFINITIONS, type ComponentDefinition, getComponentDefinition} from "../../src/parts/component-definitions";
+export {SMD_PACKAGES, smdPadsFit} from "../../src/parts/smd-packages";
 export {
   ADVANCED_COMPONENT_DEFINITIONS, type AdvancedComponentDefinition, type PartFront, type PartSide, type PinOffset,
 } from "../../src/parts/advanced-component-definitions";
@@ -63,7 +65,7 @@ export {
   partsToPlace, placedIds, requiredNetReports, type RequiredPart, type RequiredPin,
 } from "../../src/project-file/requirements";
 export {componentId} from "../../src/project-file/component-ids";
-export {placedPartPlan, requiredPartName, requiredPartPins} from "../../src/project-file/part-plans";
+export {placedPartPlan, planForLayout, requiredPartName, requiredPartPins} from "../../src/project-file/part-plans";
 // The schematic (format version 15): the circuit as it's drawn, optional, whose connections are the
 // project's requirements while it has one. Laid out from a list of parts and nets, or from the
 // board; read for what it connects and its problems; drawn as a picture.

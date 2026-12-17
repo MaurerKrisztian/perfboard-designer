@@ -69,8 +69,7 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
   const startFromScratch = () => {
     reportUsage({name: "empty_board_choice", start_choice: "scratch"});
     dismiss();
-    if (phone) setSheet("add");
-    else document.getElementById("catalogSearch")?.focus();
+    setSheet("add");
   };
 
   // The parts a netlist brought, one after another; the card goes, and on a phone the sheets too.
@@ -115,7 +114,7 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
               <strong>Start from scratch</strong>
               <span>{phone
                 ? "Tap Add to place a part, then hold a pad and drag to run a wire."
-                : "Pick a part on the left, click a hole to place it, and drag between pads to wire."}</span>
+                : "Pick a part, click a hole to place it, and drag between pads to wire."}</span>
             </span>
           </button>
           {!hasSchematic && (

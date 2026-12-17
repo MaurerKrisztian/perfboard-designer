@@ -1,3 +1,4 @@
+import {getIconFile} from "../parts/component-definitions";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import {partPins} from "../project-file/pin-positions";
 import {ProjectFile, SavedBoard} from "../project-file/project-file";
@@ -10,25 +11,49 @@ import {drawNetDots, paintCircuitBoard} from "./layers/circuit-view";
 import {netColoring} from "./net-colors";
 import {drawNetHighlight} from "./layers/net-highlight";
 import {drawPartLabels, LabelArea} from "./layers/part-labels";
-import {drawOffBoardSpace} from "./layers/off-board";
+import {drawOffBoardPoints, drawOffBoardSpace} from "./layers/off-board";
 import {offBoardRefs} from "../project-file/off-board";
 import {boardOverhang} from "./board-overhang";
 import {drawRatsnest} from "./layers/ratsnest";
 import {drawJunctions, drawLeads, drawSolderPath, drawSolderPaths, drawWires, drawWiresFromBelow, drawWiresThroughParts} from "./layers/wires";
 import {isLead, wireFittings} from "../project-file/wire-fittings";
 import {isSolderPath} from "../project-file/wire-path";
-import {drawCutMarks, drawSolderJoints, drawSolderRefs, solderJoints} from "./layers/solder-side";
+import {drawCutMarks, drawPadJoints, drawSolderJoints, drawSolderRefs, solderJoints} from "./layers/solder-side";
 import {gridToPx} from "../project-file/grid";
 import {Painter, Point} from "./painter/painter";
-import {buildWires, drawBuildMarks, drawBuildRest, drawBuildWire} from "./layers/build-marks";
-import {artistFor, boardParts} from "./artists";
+import {buildWires, drawBuildMarks, drawBuildPart, drawBuildRest, drawBuildWire} from "./layers/build-marks";
+import {artistFor, boardParts, onCopperSide} from "./artists";
 import {BoardPart, PartLook} from "./artists/part-artist";
 
 // A whole board, drawn from its project file: the one place that knows what goes on top of what.
 
-// The board's size in drawing px: one pitch per hole, each hole centred in its cell.
+// The hole grid in drawing px. The physical outline extends beyond it by boardMarginPx().
 export function boardSizePx(board: SavedBoard): {width: number; height: number} {
   return {width: board.cols * GRID_PITCH_PX, height: board.rows * GRID_PITCH_PX};
+}
+
+// Show the female headers alone until a removable module is plugged in. Keep the
+// original footprint in the project so its pins and the solder-side joints still line up.
+function emptyHeaders(project: ProjectFile, build: BoardView["build"]) {
+  const sockets = build?.sockets;
+  if (!sockets?.length) return;
+  const refs = new Set([...project.placedIcs, ...project.placedAdvancedComponents]
+    .filter(part => part.mounting === "removable" && sockets.includes(part.ref)).map(part => part.ref));
+  if (!refs.size) return;
+  return new Map(partPins(project).filter(part => refs.has(part.ref)).map(part => [part.ref, part.pins]));
+}
+
+function drawHeaders(painter: Painter, headers: ReturnType<typeof emptyHeaders>) {
+  if (!headers) return;
+  const size = GRID_PITCH_PX;
+  for (const pins of headers.values()) {
+    for (const {at} of pins) {
+      const x = gridToPx(at[0]), y = gridToPx(at[1]);
+      if (painter.image(getIconFile({id: "female-header"}), x - size / 2, y - size / 2, size, size)) continue;
+      painter.rect(x - size / 2, y - size / 2, size, size, {fill: "#1f1f26"});
+      painter.rect(x - 6, y - 6, 12, 12, {fill: "#111", stroke: {paint: "#e8d296", width: 2}});
+    }
+  }
 }
 
 export function drawBoard(painter: Painter, project: ProjectFile, view: BoardView = PLAIN_VIEW) {
@@ -46,6 +71,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const parts = boardParts(project);
   const wireLayout = layoutProjectWires(project);
   const {onBoard, leads, fittings} = wiresByPlace(project);
+  const headers = emptyHeaders(project, view.build);
   const lookOf = (part: BoardPart): PartLook => ({
     selected: isSelected(view, {kind: "part", ref: part.entry.ref}),
     showRef: view.partLabels,
@@ -54,14 +80,17 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const drawLayer = (layer: "under-board" | "over-wires") => {
     for (const part of parts) {
       const artist = artistFor(part);
-      if (artist.layer === layer) artist.draw(painter, part.entry, lookOf(part));
+      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref)) artist.draw(painter, part.entry, lookOf(part));
     }
   };
+  // Parts on the copper side: picked out (selected) or not.
+  const copperParts = (picked: boolean) => parts.filter(part => onCopperSide(part) && isSelected(view, {kind: "part", ref: part.entry.ref}) === picked);
 
   // 0. The space round the board for parts off it, where the editor shows it.
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   // 1. The bare board, with a stripboard's strips and cuts, and what's printed round its edge.
   look.paintBoard(painter, project.board, width, height, view.zoom);
+  if (view.offBoardSpace) drawOffBoardPoints(painter, project.board);
   // A breadboard prints its own, on its plastic.
   if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
   // 2. Chips, lying flat under the holes.
@@ -71,9 +100,14 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // 3b. Solder paths, on the copper side but shown through the board: they join what they cover.
   drawSolderPaths(painter, project.wires, view);
   // 4. Jumper wires, each with dark edges where it goes over something it doesn't join. Those on
-  // the solder side are under the board's other face: faded, unless selected or hovered.
+  // the solder side are under the board's other face: faded, unless selected or hovered, and so are
+  // the surface-mount parts there (but a selected one).
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
-  painter.group({opacity: GHOST_BOTTOM_WIRES}, () => drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index)));
+  painter.group({opacity: GHOST_BOTTOM_WIRES}, () => {
+    for (const part of copperParts(false)) artistFor(part).draw(painter, part.entry, lookOf(part));
+    drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index));
+  });
+  for (const part of copperParts(true)) artistFor(part).draw(painter, part.entry, lookOf(part));
   drawWires(painter, project.wires, wireLayout.hops, view, "bottom", index => onBoard(index) && isPicked(index));
   drawWires(painter, project.wires, wireLayout.hops, view, "top", onBoard);
   // 4b. Solder dots where three or more things are joined, under a part's body: with the wires.
@@ -83,7 +117,8 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   drawLayer("over-wires");
   drawWiresThroughParts(painter, project.wires, wireLayout.hops, view, junctions.under, undefined, onBoard);
   // 5b. Each part's pins, so a pin under a body still shows (under the labels, which stay readable).
-  for (const part of parts) artistFor(part).drawPinMarks?.(painter, part.entry);
+  drawHeaders(painter, headers);
+  for (const part of parts) if (!headers?.has(part.entry.ref)) artistFor(part).drawPinMarks?.(painter, part.entry);
   // 6. The other solder dots, over component leads too.
   drawJunctions(painter, junctions.over);
   // 6b. Leads to parts off the board, hanging over the board and its parts, each end soldered or
@@ -116,13 +151,15 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
   const {width, height} = boardSizePx(project.board);
   const look = boardLookFor(project.board.type);
   const parts = boardParts(project);
+  const headers = emptyHeaders(project, build);
   const plainLook: PartLook = {selected: false, showRef: false};
   const drawLayer = (layer: "under-board" | "over-wires") => {
     for (const part of parts) {
       const artist = artistFor(part);
-      if (artist.layer === layer) artist.draw(painter, part.entry, plainLook);
+      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref)) artist.draw(painter, part.entry, plainLook);
     }
   };
+  const copperParts = parts.filter(onCopperSide);
 
   const {hops} = layoutProjectWires(project);
   const joints = solderJoints(project);
@@ -136,12 +173,25 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
     painter.stamp(look.hole, holes);
     painter.group({opacity: GHOST_PARTS}, () => drawLayer("under-board"));
     painter.group({opacity: GHOST_WIRES}, () => drawWiresFromBelow(painter, project.wires, hops, joints, "top"));
-    painter.group({opacity: GHOST_PARTS}, () => drawLayer("over-wires"));
+    painter.group({opacity: GHOST_PARTS}, () => {
+      drawLayer("over-wires");
+      drawHeaders(painter, headers);
+    });
     // A build guide's step: its solder paths still to run are shown where they go, not as solder.
     const todo = buildWires(build);
     project.wires.forEach((wire, index) => {
       if (isSolderPath(wire) && !todo.has(index)) drawSolderPath(painter, wire);
     });
+    // The parts on this face, at full strength, on the solder under their ends; a step's
+    // still to put on outlined.
+    drawPadJoints(painter, project, build);
+    for (const part of copperParts) artistFor(part).draw(painter, part.entry, {...plainLook, fromBelow: true});
+    const partFocus = build?.focus?.kind === "part" ? build.focus.ref : undefined;
+    const todoParts = copperParts.filter(part => build?.todo.some(item => item.kind === "part" && item.ref === part.entry.ref));
+    drawBuildRest(painter, !!build?.focus, () => {
+      for (const part of todoParts) if (part.entry.ref !== partFocus) drawBuildPart(painter, part);
+    });
+    for (const part of todoParts) if (part.entry.ref === partFocus) drawBuildPart(painter, part, true);
     // The wires on this face, over the solder paths, at full strength.
     drawWiresFromBelow(painter, project.wires, hops, joints, "bottom");
     const focus = build?.focus?.kind === "wire" ? build.focus.index : undefined;
@@ -174,6 +224,7 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const {hops} = layoutProjectWires(project);
   // Jumpers in their nets' colours, not their own.
   const wires = project.wires.map((wire, index) => ({...wire, color: coloring.wireColors[index]}));
+  const headers = emptyHeaders(project, view.build);
   const lookOf = (part: BoardPart): PartLook => ({
     selected: isSelected(view, {kind: "part", ref: part.entry.ref}),
     showRef: view.partLabels,
@@ -184,27 +235,35 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const drawLayer = (layer: "under-board" | "over-wires") => {
     for (const part of parts) {
       const artist = artistFor(part);
-      if (artist.layer === layer) artist.drawSymbol(painter, part.entry, lookOf(part));
+      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref)) artist.drawSymbol(painter, part.entry, lookOf(part));
     }
   };
+  const copperParts = (picked: boolean) => parts.filter(part => onCopperSide(part) && isSelected(view, {kind: "part", ref: part.entry.ref}) === picked);
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
   const {onBoard, leads, fittings} = wiresByPlace(project);
 
   // 1. The board, its strips tinted with the nets they carry, its holes, what's printed round it.
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   paintCircuitBoard(painter, project, coloring, width, height, view.zoom);
+  if (view.offBoardSpace) drawOffBoardPoints(painter, project.board);
   if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
   // 2. Chips' boxes, flat under the wires.
   drawLayer("under-board");
-  // 3. Solder paths, then jumpers, those on the solder side fainter unless selected or hovered.
+  // 3. Solder paths, then jumpers, those on the solder side fainter unless selected or hovered, with
+  // the surface-mount parts there (but a selected one).
   drawSolderPaths(painter, project.wires, view, undefined, coloring.wireColors);
-  painter.group({opacity: CIRCUIT_BOTTOM_WIRES}, () => drawWires(painter, wires, hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index)));
+  painter.group({opacity: CIRCUIT_BOTTOM_WIRES}, () => {
+    for (const part of copperParts(false)) artistFor(part).drawSymbol(painter, part.entry, lookOf(part));
+    drawWires(painter, wires, hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index));
+  });
+  for (const part of copperParts(true)) artistFor(part).drawSymbol(painter, part.entry, lookOf(part));
   drawWires(painter, wires, hops, view, "bottom", index => onBoard(index) && isPicked(index));
   drawWires(painter, wires, hops, view, "top", onBoard);
   // 4. Every other part, over the wires, which show through it faded.
   drawLayer("over-wires");
   drawWiresThroughParts(painter, wires, hops, view, [], coloring.wireColors, onBoard);
   // 5. Every hole a net reaches, in its colour; a pin joined to nothing hollow.
+  drawHeaders(painter, headers);
   drawNetDots(painter, coloring);
   // 5b. Leads to parts off the board, over everything, in their nets' colours.
   if (leads.size) drawLeads(painter, wires, fittings, index => leads.has(index), view);

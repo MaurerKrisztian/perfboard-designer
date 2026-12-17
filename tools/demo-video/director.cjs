@@ -209,13 +209,26 @@ function createDirector(page, { baseUrl, clock }) {
       await wait(500);
     },
 
+    /** Opens the part picker (A), its search ready to type in; the pinned parts list's, if that's showing. */
+    async openParts() {
+      const search = page.locator("#catalogSearch");
+      if (await search.isVisible()) {
+        await search.fill("");
+        await search.click();
+        return;
+      }
+      await page.keyboard.press("a");
+      await search.waitFor();
+      await wait(300);
+    },
+
     /** Types into the parts search and picks a result (the first, or the nth). */
     async pickPart(query, nth = 0) {
-      await page.fill("#catalogSearch", "");
-      await page.click("#catalogSearch");
+      await d.openParts();
       await page.keyboard.type(query, { delay: 90 });
       await wait(500);
-      const row = page.locator(".catalog-result-row").nth(nth);
+      // A row of the picker, or of the pinned parts list.
+      const row = page.locator(".part-choice, .catalog-result-row").nth(nth);
       await glideToElement(row);
       await wait(200);
       await row.click();
@@ -257,6 +270,27 @@ function createDirector(page, { baseUrl, clock }) {
       await wait(200);
       await el.click();
       await wait(400);
+    },
+
+    /** Shows the wire and board settings (the tool rail's Setup), unless they're showing. */
+    async openSetup() {
+      if (await page.locator("#wire").isVisible()) return;
+      await d.click(page.locator(".rail-btn", { hasText: "Setup" }));
+    },
+
+    /** Puts the wire and board settings away again, so the board under them shows. */
+    async closeSetup() {
+      if (await page.locator("#controls.tools-popover").isVisible())
+        await d.key("Escape", 250);
+    },
+
+    /** The colour new wires get ("#ef4444"), picked in the settings unless it's that already. */
+    async wireColor(color) {
+      const swatch = page.locator(`#quickSwatches button[title="${color}"]`);
+      if ((await swatch.getAttribute("aria-pressed")) === "true") return;
+      await d.openSetup();
+      await d.click(swatch);
+      await d.closeSetup();
     },
 
     /** Presses a key (a board shortcut, e.g. "r" to rotate). */

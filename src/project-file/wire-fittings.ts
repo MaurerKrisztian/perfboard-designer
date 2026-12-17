@@ -18,6 +18,8 @@ import type {ConnectorKind} from "../parts/advanced-component-definitions";
 
 export interface WireFitting {
   kind: ConnectorKind;
+  // The plug mates from underneath a downward-facing header.
+  bottom?: boolean;
   // The connector, its catalog part and which of its pins.
   ref: string;
   definitionId: string;
@@ -47,7 +49,7 @@ export function isLead(wire: SavedWire, board: Pick<SavedBoard, "cols" | "rows">
 }
 
 // Every connector pin a lead can be fastened to, by its hole.
-export function connectorPins(project: Pick<ProjectFile, "placedAdvancedComponents">): Map<string, WireFitting> {
+export function connectorPins(project: Pick<ProjectFile, "board" | "placedAdvancedComponents">): Map<string, WireFitting> {
   const pins = new Map<string, WireFitting>();
   for (const entry of project.placedAdvancedComponents) {
     const def = advancedDefinitionFor(entry);
@@ -64,6 +66,7 @@ export function connectorPins(project: Pick<ProjectFile, "placedAdvancedComponen
       if (pins.get(key(at))?.kind === "socket") return;
       pins.set(key(at), {
         kind, ref: entry.ref, definitionId: def.id, pin: i + 1, at,
+        ...(entry.mounting === "bottom" && isOnBoard(project.board, at) ? {bottom: true} : {}),
         ...(screw ? {facing, reach} : {}),
       });
     });

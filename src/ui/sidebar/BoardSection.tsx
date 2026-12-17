@@ -5,9 +5,9 @@ import {boardSize, resizeBoard, setOffBoardSpace} from "../../features/project/r
 import {DEFAULT_OFF_BOARD_SPACE, MAX_OFF_BOARD_SPACE} from "../../project-file/off-board";
 import {NumberField} from "../components/NumberField";
 import {cx} from "../lib/class-names";
-import {GRID_PRESETS} from "../../features/project/grid-presets";
+import {GRID_PRESETS} from "../../project-file/board-size";
 import {SegmentedControl} from "../components/SegmentedControl";
-import {BOARD_TYPES, STRIP_DIRECTIONS} from "../components/BoardSetupFields";
+import {boardSpan, BOARD_TYPES, STRIP_DIRECTIONS} from "../components/BoardSetupFields";
 import {useEditor} from "../hooks/use-editor";
 import {SidebarSection} from "./SidebarSection";
 import {openHoleName} from "../../features/hole-names";
@@ -43,8 +43,15 @@ export function BoardSection() {
     setHeight(String(rows));
   };
 
+  // Show the applied grid even while the user is editing the hole counts.
+  const dimensions = (
+    <span className="board-dimensions" title="Board width × height">
+      {boardSpan({type: setup.type, cols, rows})}
+    </span>
+  );
+
   return (
-    <SidebarSection id="board" bodyId="gridSection" icon="board" title="Board" remember>
+    <SidebarSection id="board" bodyId="gridSection" icon="board" title="Board" extra={dimensions} remember>
       <SegmentedControl id="boardTypeSelector" options={BOARD_TYPES} value={setup.type} onChange={type => switchBoard({type})}/>
       <SegmentedControl id="stripDirectionSelector" options={STRIP_DIRECTIONS} value={setup.strips}
         hidden={setup.type !== "stripboard"} onChange={strips => switchBoard({strips})}/>
@@ -65,11 +72,11 @@ export function BoardSection() {
       </form>
       <div className="grid-presets" id="gridPresets">
         {GRID_PRESETS.map(preset => (
-          <button key={preset.label} className="preset-btn" title={`${preset.label.replace("x", " × ")} cm: ${preset.w} × ${preset.h} holes`} onClick={() => {
-            setWidth(String(preset.w));
-            setHeight(String(preset.h));
-            void resize(preset.w, preset.h);
-          }}>{preset.label}</button>
+          <button key={preset.widthMm} className="preset-btn" title={`${preset.widthMm / 10} × ${preset.heightMm / 10} cm: ${preset.cols} × ${preset.rows} holes`} onClick={() => {
+            setWidth(String(preset.cols));
+            setHeight(String(preset.rows));
+            void resize(preset.cols, preset.rows);
+          }}>{preset.widthMm / 10}x{preset.heightMm / 10}</button>
         ))}
       </div>
       <div className="board-off">

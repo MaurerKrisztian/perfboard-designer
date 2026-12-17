@@ -1,6 +1,7 @@
 // What the tour's scenes share: the blinker as each chapter starts it, placing the parts waiting in To
 // place where an example has them, keycaps that go away by themselves. (Not a scene: make.cjs films only
 // files named NN-name.cjs.)
+const B = require("../../../lib/blinker.cjs");
 const ov = require("../../../lib/overlays.cjs");
 const { readExample } = require("../../../lib/moves.cjs");
 
@@ -20,6 +21,10 @@ function blinkerProject({ breadboard = false, board = false, description = false
   if (!description) delete project.description;
   return project;
 }
+
+// The blinker's connections 04-perfboard.cjs leaves unwired and 05-autoroute.cjs routes: U1.3 to R3 and U1.5
+// to C2, by their wires' indexes in the example.
+const LEFT_TO_ROUTE = [B.wireBetween([10, 8], [8, 10]), B.wireBetween([13, 9], [13, 10])];
 
 /** Keycaps for a moment (`ms`), bottom middle. */
 async function keycaps(page, caps, label, ms = 1500) {
@@ -66,4 +71,4 @@ const pinMap = (d) =>
       .sort()
   );
 
-module.exports = { blinker, blinkerProject, keycaps, placements, placeNext, pinAt, pinMap, NO_PARTS };
+module.exports = { LEFT_TO_ROUTE, blinker, blinkerProject, keycaps, placements, placeNext, pinAt, pinMap, NO_PARTS };

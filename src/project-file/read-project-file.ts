@@ -1,3 +1,4 @@
+import {readMounting} from "./mounting";
 import {GRID_PITCH_PX, GridPos, holesAlong, pxToGrid} from "./grid";
 import {
   fileVersionFor, PROJECT_FILE_VERSION, ProjectFile, Rotation, SavedAdvancedComponent, SavedBoard, SavedBreadboardLayout, SavedCustomIc,
@@ -12,7 +13,7 @@ import {advancedPinCount} from "../parts/part-geometry";
 import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
 import {readRequirements, RequiredPart} from "./requirements";
-import {getComponentDefinition} from "../parts/component-definitions";
+import {getComponentDefinition, samePartAnyPackage} from "../parts/component-definitions";
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
@@ -360,7 +361,7 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const r = readerFor(boardEntry, version);
   if (!r) throw new ProjectFileError(NOT_A_PROJECT);
   const board = version >= 3 ? r.board(boardEntry) : r.perfboard();
-  const {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = readLayout(r, data, version);
+  const {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = readLayout(r, data, version, board);
 
   const customIcs = r.list(data.customIcs, readCustomIc);
 
@@ -400,7 +401,7 @@ function readerFor(boardEntry: Entry, version: GridVersion): Reader | undefined 
 }
 
 // A layout's notes, wires and parts (the board's, or the breadboard's), read onto `r`'s grid.
-function readLayout(r: Reader, data: Entry, version: GridVersion) {
+function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBoard) {
   // Where a part or a jumper may go: on the board, or off it in the space round it.
   const place = (value: unknown) => r.place(value);
   const hole = (value: unknown) => r.gridPos(value);
@@ -436,6 +437,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion) {
     return {
       instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", name: text(entry.name) ?? "Component", widthPin, heightPin,
       rotation: rotation(entry.rotation), pinDescription: pinLabels(entry.pinDescription), at,
+      ...optional("mounting", readMounting({name: text(entry.name) ?? "Component", category: text(entry.category)}, entry.mounting)),
       ...(typeof entry.category === "string" ? {category: entry.category} : {}),
     };
   });
@@ -462,6 +464,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion) {
     return {
       instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", definitionId: custom ? CUSTOM_PART_ID : definitionId, at, rotation: rotation(entry.rotation),
       rows, cols,
+      ...optional("mounting", readMounting({definitionId, custom}, board.type === "breadboard" && def?.gridSizable ? undefined : entry.mounting)),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
     };
@@ -481,7 +484,7 @@ function readBreadboard(value: unknown, project: ProjectFile): {layout?: SavedBr
   if (!data || !boardEntry || boardEntry.type !== "breadboard" || !isBreadboardSize(boardEntry.size)) return {skipped: data ? 1 : 0};
   const r = readerFor(boardEntry, PROJECT_FILE_VERSION) as Reader;
   const board = breadboardBoard(boardEntry.size, r.space);
-  const read = readLayout(r, data, PROJECT_FILE_VERSION);
+  const read = readLayout(r, data, PROJECT_FILE_VERSION, board);
   // Nothing on a breadboard is soldered, and it has no underside to wire: a solder path is left
   // out, a jumper said to be underneath lies on top.
   const wires = read.wires.filter(wire => wire.kind !== "solder").map(wire => {
@@ -495,7 +498,9 @@ function readBreadboard(value: unknown, project: ProjectFile): {layout?: SavedBr
 }
 
 // The breadboard's parts as the board's: the same part (identity, kind and part) the board's facts,
-// another one an identity and a ref no board part has.
+// another one an identity and a ref no board part has. A two-lead part keeps its own definition where
+// the board's is the same part in another package: a surface-mount one on the board is mounted
+// through the holes on the breadboard (samePartAnyPackage()).
 function matchBoardParts(layout: SavedBreadboardLayout, project: ProjectFile) {
   const board = placedEntries(project);
   const ids = new Set(board.keys());
@@ -511,7 +516,7 @@ function matchBoardParts(layout: SavedBreadboardLayout, project: ProjectFile) {
     const twin = sameAs(entry.instanceId);
     if (twin?.kind === "standard-component") {
       const {ref, definitionId, value, color} = twin.entry;
-      Object.assign(entry, {ref, definitionId});
+      Object.assign(entry, {ref, definitionId: samePartAnyPackage(entry.definitionId, definitionId) ? entry.definitionId : definitionId});
       if (value) entry.value = value; else delete entry.value;
       if (color) entry.color = color; else delete entry.color;
     } else if (entry.instanceId && ids.has(entry.instanceId)) entry.instanceId = undefined;

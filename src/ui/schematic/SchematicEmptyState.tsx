@@ -63,7 +63,7 @@ export function SchematicEmptyState() {
           <Choice primary={!parts && !otherParts && !required} icon="plus" title="Start drawing" onClick={() => void startSchematic()}>
             {phone
               ? "Tap Add to pick a part and tap to place it, then pick Wire and tap pin to pin."
-              : "Pick a part on the left and click to place it, then drag from a pin's end to wire it."}
+              : "Press A to pick a part, click to place it, then drag from a pin to wire it."}
           </Choice>
           <Choice icon="schematic" title={`Import from ${importSources()}`} onClick={() => void importNetlistFromFile()}>
             A schematic&apos;s parts and connections from its netlist ({importExtensions()}), drawn here to tidy up.

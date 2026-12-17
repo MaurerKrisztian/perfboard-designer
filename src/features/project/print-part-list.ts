@@ -28,7 +28,7 @@ function partCell(part: string, type: string[]): string {
 
 export function componentTable(rows: PartListRow[], iconFor: IconFor): string {
   const body = rows.map(row => `<tr>
-      <td class="tile">${iconTile(iconFor(row.ref))}</td>
+      <td class="tile">${iconTile(row.hardwareIcon ?? iconFor(row.ref))}</td>
       <td>${tag(row.ref)}</td>
       ${partCell(row.part, row.type)}
       <td class="value">${text(row.value)}</td>
@@ -45,7 +45,7 @@ export function shoppingTable(groups: PartListGroup[], iconFor: IconFor): string
   const body = groups.map(group => `<tr>
       <td class="tick"><span class="box"></span></td>
       <td class="qty">${group.refs.length}<span>×</span></td>
-      <td class="tile">${iconTile(iconFor(group.refs[0]))}</td>
+      <td class="tile">${iconTile(group.hardwareIcon ?? iconFor(group.refs[0]))}</td>
       ${partCell(group.part, group.type)}
       <td class="value">${text(group.value)}</td>
       <td class="refs">${group.refs.map(ref => tag(ref)).join("")}</td>

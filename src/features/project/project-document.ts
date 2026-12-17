@@ -1,10 +1,11 @@
 import {netColoring, renderSchematicSvg, solderJoints} from "../../board-render";
 import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
+import {boardSizeMm} from "../../project-file/board-size";
 import {breadboardShape} from "../../project-file/breadboard";
 import {breadboardProject, hasLayoutItems, initialLayout, LayoutKind, layoutProject} from "../../project-file/layouts";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
-import {groupPartList, partList} from "../../project-file/part-list";
+import {groupPartList, billOfMaterials} from "../../project-file/part-list";
 import {BoardProblem, checkBoard} from "../../project-file/board-checks";
 import {problemText} from "../../project-file/problem-text";
 import type {ProjectFile} from "../../project-file/project-file";
@@ -12,7 +13,7 @@ import {requiredNetReports} from "../../project-file/requirements";
 import {isSolderPath} from "../../project-file/wire-path";
 import {BuildItem, buildSteps, buildStepView, describeBuildSteps} from "../../project-file/build-order";
 import {wireList, wireListSum, wireTotalLength} from "../../project-file/wire-list";
-import {BOARD_PRINT_STYLE, boardPicture, boardSizeMm, checkBar, mm, CIRCUIT_VIEW, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
+import {BOARD_PRINT_STYLE, boardPicture, checkBar, mm, CIRCUIT_VIEW, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
 import {escapeHtml, printInFrame} from "./print-frame";
 import {componentTable, IconFor, shoppingTable, wireLengthsHtml} from "./print-part-list";
 import {facts, iconTile, Paper, PAPERS, plural, PRINT_STYLE, tag, today} from "./print-style";
@@ -77,14 +78,17 @@ const CIRCUIT_SECTION_EXTRAS = 60;
 // and wires connected to nothing are listed from the nets, as the Nets panel lists them.
 interface Checks {
   problems: BoardProblem[];
+  sharedLeads: BoardProblem[];
   required: ReturnType<typeof requiredNetReports>;
   unconnected: Net[];
   stray: Net[];
 }
 
 function runChecks(project: ProjectFile, netlist: Netlist): Checks {
+  const checks = checkBoard(project, netlist);
   return {
-    problems: checkBoard(project, netlist).filter(problem => problem.level !== "note" && problem.kind !== "loose-pins" && problem.kind !== "stray-wires")
+    sharedLeads: checks.filter(problem => problem.level === "note" && problem.kind === "wire-end-on-pin"),
+    problems: checks.filter(problem => problem.level !== "note" && problem.kind !== "loose-pins" && problem.kind !== "stray-wires")
       .sort((a, b) => Number(b.level === "error") - Number(a.level === "error")),
     required: requiredNetReports(project, netlist.nets),
     unconnected: netlist.nets.filter(net => net.pins.length === 1),
@@ -94,7 +98,7 @@ function runChecks(project: ProjectFile, netlist: Netlist): Checks {
 
 const problemCount = (checks: Checks) =>
   checks.problems.length + checks.required.filter(report => !report.wired).length;
-const noteCount = (checks: Checks) => (checks.unconnected.length ? 1 : 0) + (checks.stray.length ? 1 : 0);
+const noteCount = (checks: Checks) => checks.sharedLeads.length + (checks.unconnected.length ? 1 : 0) + (checks.stray.length ? 1 : 0);
 
 function verdict(checks: Checks, linked: boolean): string {
   const see = linked ? ": see Checks" : "";
@@ -176,6 +180,10 @@ function checksSection(checks: Checks, project: ProjectFile, iconFor: IconFor): 
       ? `<div class="chips">${problem.pins.map(pin => pinChip(pin, iconFor)).join("")}</div>` : "";
     cards.push(checkCard("bad", escapeHtml(text.title), `<p>${icon}${escapeHtml(text.detail)}</p>${pins}`));
   }
+  for (const problem of checks.sharedLeads) {
+    const text = problemText(problem, project);
+    cards.push(checkCard("note", escapeHtml(text.title), `<p>${escapeHtml(text.detail)}</p>`));
+  }
   const required = checks.required;
   if (required.length) {
     const missing = required.filter(report => !report.wired);
@@ -200,7 +208,7 @@ function checksSection(checks: Checks, project: ProjectFile, iconFor: IconFor): 
 }
 
 function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper): {html: string; landscape: boolean} {
-  const {width, height} = boardSizeMm(project.board);
+  const {width, height, nominal} = boardSizeMm(project.board);
   const area = printableArea(paper);
   const fitsPortrait = width <= area.width && height <= area.height - TRUE_SIZE_EXTRAS;
   const fitsLandscape = width <= area.height && height <= area.width - TRUE_SIZE_EXTRAS;
@@ -209,7 +217,7 @@ function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper): {ht
     : `<p class="warning">At ${mm(width)} × ${mm(height)} mm this board is bigger than ${PAPERS[paper].label} paper: print these pages on larger paper, or they'll be cut off.</p>`;
   const page = (title: string, view: typeof TOP_VIEW, prefix: string) => `
     <section class="page true-page${landscape ? " landscape" : ""}">
-      <h2 class="true-title">${title} <span class="muted">· true size, ${mm(width)} × ${mm(height)} mm</span></h2>
+      <h2 class="true-title">${title} <span class="muted">· 1:1, ${mm(width)} × ${mm(height)} mm ${nominal ? "nominal" : "estimated outline"}</span></h2>
       ${warning}
       ${trueSizePicture(project, view, icons, prefix)}
       ${checkBar()}
@@ -233,7 +241,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   const wanted = new Set(pdfSections(file, layout).map(section => section.id).filter(id => sections.includes(id)));
   const netlist = computeNets(project);
   const checks = runChecks(project, netlist);
-  const rows = partList(project);
+  const rows = billOfMaterials(project);
   const groups = groupPartList(rows);
   const nets = netlist.nets.filter(net => net.pins.length > 1);
   // The circuit view's colours, for its picture's nets to be found in the nets table.
@@ -244,7 +252,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   const size = boardSizeMm(board);
   const boardLine = board.type === "breadboard"
     ? `${breadboardShape(board.size).name} breadboard · ${breadboardShape(board.size).tiePoints} holes`
-    : `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm`;
+    : `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm${size.nominal ? "" : " (approx.)"}`;
 
   // Numbered as they come, the overview not counted.
   const order = PDF_SECTIONS.filter(section => wanted.has(section.id) && section.id !== "overview" && section.id !== "true-size");

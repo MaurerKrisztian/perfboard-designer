@@ -1,4 +1,4 @@
-import {KeyboardEvent, useEffect, useMemo, useRef, useState} from "react";
+import {KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {CATALOG_CATEGORIES, CatalogCategory, getCategoryPath} from "../../parts/catalog-categories";
 import {Icon} from "../components/Icon";
 import {ToolState} from "../../state/ToolState";
@@ -6,19 +6,24 @@ import {SchematicState} from "../../state/SchematicState";
 import {WorkspaceState} from "../../state/WorkspaceState";
 import {searchSchematicParts} from "./schematic-search";
 import {useEditor} from "../hooks/use-editor";
+import {ShortcutRegistry} from "../../features/shortcut-keys";
+import {layoutStore, setSheet} from "../layout/layout-store";
+import {useStore} from "../lib/store";
+import {usePhoneLayout} from "../hooks/use-media-query";
 import {useShortcut} from "../hooks/use-shortcut";
 import {SidebarSection} from "../sidebar/SidebarSection";
 import {catalogItems} from "./catalog-items";
 import {CatalogSearchResult, searchCatalog} from "./catalog-search";
 import {loadCollapsedCategories, saveCollapsedCategories} from "./collapsed-categories";
 import {CatalogTree, RECENT_NODE_ID} from "./CatalogTree";
+import {PartBrowser} from "./PartBrowser";
 import {CatalogResults} from "./CatalogResults";
 
 // The left panel's Parts section: a search box over a category tree. While the box has a query,
 // the tree is swapped for a flat list of ranked results. It only decides where parts are listed;
 // each item knows how to arm its part (catalog-items.ts).
 
-export function ComponentsSection() {
+export function ComponentsSection({floating}: {floating: boolean}) {
   // Rebuilt when what's listed changes (custom parts come and go, recently used moves on). Each item
   // knows whether it's armed: re-rendering when the active tool changes keeps that highlighted.
   const items = useEditor(catalogItems);
@@ -26,6 +31,8 @@ export function ComponentsSection() {
   useEditor(() => SchematicState.tool);
   const schematic = useEditor(() => WorkspaceState.focus === "schematic");
 
+  const phone = usePhoneLayout();
+  const adding = useStore(layoutStore, layout => layout.sheet === "add");
   const [sectionCollapsed, setSectionCollapsed] = useState(false);
   const [collapsed, setCollapsed] = useState(loadCollapsedCategories);
   const [query, setQuery] = useState("");
@@ -101,20 +108,40 @@ export function ComponentsSection() {
       e.preventDefault();
       pick(result);
     } else if (e.key === "Escape") {
-      // Escape stays in the search box rather than also stepping back on the board.
-      e.stopPropagation();
+      // Let the floating panel handle Escape. Keep it away from the board's shortcuts.
+      if (!adding || phone) e.stopPropagation();
       if (query) changeQuery("");
       else search.current?.blur();
     }
   };
 
-  useShortcut("/", "Search components.", e => {
-    // Otherwise the "/" lands in the search box once it has focus.
-    e.preventDefault();
-    setSectionCollapsed(false);
+  // A opens the board catalog. The schematic has its own A picker. Both can browse with /.
+  useEffect(() => ShortcutRegistry.add({key: "a", scope: "board", description: "Add a part.", event: () => setSheet("add")}), []);
+  useShortcut("/", "Search components.", () => {
+    if (adding) {
+      search.current?.focus();
+      search.current?.select();
+    } else setSheet("add");
+  });
+
+  // Wait for the panel to be visible before focusing. A pinned panel stays open on its own.
+  useLayoutEffect(() => {
+    if (!adding) return;
+    if (sectionCollapsed) {
+      setSectionCollapsed(false);
+      return;
+    }
+    if (phone) return;
     search.current?.focus();
     search.current?.select();
-  });
+    if (layoutStore.get().sidebars.tools) setSheet(undefined);
+  }, [adding, sectionCollapsed, phone]);
+
+  if (floating) {
+    const custom = items.find(item => item.isAction);
+    return <PartBrowser schematic={schematic} onPick={item => {setSheet(undefined); item.activate();}}
+      onCustom={custom && (() => {setSheet(undefined); custom.activate();})}/>;
+  }
 
   return (
     <SidebarSection id="components" bodyId="componentsSection" icon="chip" title="Parts" bodyClassName="catalog-section-body"

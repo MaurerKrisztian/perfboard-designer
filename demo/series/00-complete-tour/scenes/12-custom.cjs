@@ -1,7 +1,7 @@
 // (The first demo's demo/scenes/07-custom.cjs, as chapter 14.) Custom parts: a part the library doesn't have (an INA219 current sensor board) made with Custom part…
 // as a module, its size, its pins along the bottom row and their names, saved and placed next to an
 // Arduino Nano; then a plain 4-pin header's own pin names (5V, GND, SDA, SCL), which its pin shows when
-// pointed at and a wire from it puts on its net in the Nets panel.
+// pointed at and a solder path from it puts on its net in the Nets panel.
 const ov = require("../../../lib/overlays.cjs");
 const { narrator } = require("../../../lib/narrator.cjs");
 
@@ -14,8 +14,6 @@ module.exports = async (d) => {
   await d.blank("Power monitor", 28, 18);
   await d.place("nano", [2, 2]);
   await d.key("Escape", 200);
-  await page.fill("#catalogSearch", "");
-  await page.locator("#catalogSearch").blur();
   await d.settled();
   await d.glideTo(760, 420, 1);
   await d.wait(600);
@@ -35,8 +33,10 @@ module.exports = async (d) => {
 
   await n.chapter("Custom parts", { num: 14, sub: "Your own modules and pin names" });
   await n.line("custom_1");
-  await d.click(page.locator(".catalog-row", { hasText: "Custom part" }).first());
-  await d.wait(1600);
+  await d.openParts();
+  await d.wait(1500);
+  await d.click(page.locator(".part-browser-foot button", { hasText: "Custom part" }));
+  await d.wait(1400);
   await d.click(page.locator(".custom-kind", { has: page.locator(".custom-kind-name", { hasText: "Module, pins anywhere" }) }));
   await page.waitForSelector("#customPartName");
 
@@ -68,10 +68,11 @@ module.exports = async (d) => {
   await d.wait(300);
   await d.clickHole(14, 8);
   await d.key("Escape", 500);
-  // In the parts list now (Recently used, and Modules › Custom).
-  const listed = page.locator(".catalog-row", { hasText: "INA219" }).first();
-  if (await listed.isVisible()) await d.glideToElement(listed, 18);
-  await n.done(-200);
+  // In the part picker now, first of the parts used last.
+  await d.openParts();
+  await d.glideToElement(page.locator(".part-choice", { hasText: "INA219" }).first(), 18);
+  await n.done(200);
+  await d.key("Escape", 300);
 
   // A plain header, its pins named.
   await n.line("custom_4");
@@ -82,14 +83,14 @@ module.exports = async (d) => {
   await d.click(card.locator("button", { hasText: "Save Names" }));
   await d.key("Escape", 300);
 
-  // The names where the pins are: pointed at, and on the net a wire from one makes.
+  // The names where the pins are: pointed at, and on the net a solder path from one makes.
   await n.line("custom_5");
   const sda = await d.hole(22, 12);
   await d.glideTo(sda.x, sda.y, 16);
   await d.wait(1400);
-  await ov.keys(page, ["W"], "Wire");
+  await ov.keys(page, ["S"], "Solder path");
   setTimeout(() => ov.unkeys(page).catch(() => {}), 1400);
-  await d.wire([22, 12], [17, 12], [17, 8]);
+  await d.solder([22, 12], [17, 12], [17, 8]);
   await d.glideToElement(page.locator(".nets-panel .net").first(), 18);
   await d.wait(600);
   await n.finish(1400);

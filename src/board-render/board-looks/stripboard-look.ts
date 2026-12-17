@@ -1,3 +1,4 @@
+import {boardMarginPx} from "../../project-file/board-size";
 import {gridToPx, GRID_PITCH_PX} from "../../project-file/grid";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../../project-file/stripboard-geometry";
 import {BoardLook} from "./board-look";
@@ -14,7 +15,8 @@ const CUT_GAP = CUT_GAP_PITCH * GRID_PITCH_PX;
 
 export const stripboardLook: BoardLook = {
   paintBoard(painter, board, width, height) {
-    painter.rect(0, 0, width, height, {fill: STRIPBOARD_COLOR});
+    const margin = boardMarginPx(board);
+    painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, {fill: STRIPBOARD_COLOR});
     if (board.type !== "stripboard") return;
     const horizontal = board.strips === "horizontal";
     const pitch = GRID_PITCH_PX;

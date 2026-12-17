@@ -11,11 +11,20 @@ const HOUSING_HEIGHT = 2.5;
 const BOARD_THICKNESS = 1.6;
 export const MODULE_BOARD_TOP = HOUSING_HEIGHT + BOARD_THICKNESS;
 
-// `label` is what's printed on the board: its name, unless the caller has its own markings.
-export function buildCustomModule(kit: SceneKit, def: AdvancedComponentDefinition, label = def.name): Group {
-  const group = new Group();
-  const plastic = kit.blackPlasticMaterial;
+// All module models share the same standoff and pin geometry.
+export function modulePost(kit: SceneKit, group: Group, x: number, z: number, wireLegs: boolean, top = MODULE_BOARD_TOP + 1.1) {
+  if (wireLegs) {
+    group.add(kit.lead([new Vector3(x, LEAD_TIP_Y, z), new Vector3(x, top, z)]));
+    return;
+  }
   const gold = kit.standard("gold-pin", {color: "#e0b54a", metalness: 1, roughness: 0.28});
+  group.add(kit.box(PITCH - 0.06, HOUSING_HEIGHT, PITCH - 0.06, kit.blackPlasticMaterial, new Vector3(x, HOUSING_HEIGHT / 2, z)));
+  group.add(kit.box(0.64, top - LEAD_TIP_Y, 0.64, gold, new Vector3(x, (top + LEAD_TIP_Y) / 2, z)));
+}
+
+// `label` is what's printed on the board: its name, unless the caller has its own markings.
+export function buildCustomModule(kit: SceneKit, def: AdvancedComponentDefinition, label = def.name, wireLegs = false): Group {
+  const group = new Group();
   const solder = kit.standard("module-solder", {color: "#d7dbe0", metalness: 1, roughness: 0.22});
   const color = def.bodyColor ?? DEFAULT_BOARD_COLOR;
   const board = kit.standard(`custom-board:${color}`, {color, roughness: 0.45});
@@ -24,8 +33,7 @@ export function buildCustomModule(kit: SceneKit, def: AdvancedComponentDefinitio
 
   for (const {dx, dy} of def.pinOffsets) {
     const x = dx * PITCH, z = dy * PITCH;
-    group.add(kit.box(PITCH - 0.06, HOUSING_HEIGHT, PITCH - 0.06, plastic, new Vector3(x, HOUSING_HEIGHT / 2, z)));
-    group.add(kit.box(0.64, boardTop + 1.1 - LEAD_TIP_Y, 0.64, gold, new Vector3(x, (boardTop + 1.1 + LEAD_TIP_Y) / 2, z)));
+    modulePost(kit, group, x, z, wireLegs);
     const joint = kit.ball(new Vector3(x, boardTop, z), 0.8, solder);
     joint.scale.y = 0.45;
     group.add(joint);

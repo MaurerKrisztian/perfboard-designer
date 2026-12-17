@@ -4,6 +4,7 @@ import {GridPos, gridToPx, toGridPos} from "../../project-file/grid";
 import {partList, PartListRow} from "../../project-file/part-list";
 import {partPins, PartPins} from "../../project-file/pin-positions";
 import type {ProjectFile, SavedWire} from "../../project-file/project-file";
+import {smdPackageOf} from "../../parts/component-definitions";
 import {advancedDefinitionFor} from "../../parts/custom-parts";
 import {DotState} from "../../state/DotState";
 import {GridConfig} from "../../state/GridConfig";
@@ -74,6 +75,19 @@ export function marks3d(project: ProjectFile): BoardMarks {
     if (preview?.parts) marks.ghosts = preview.parts;
     if (preview?.route) marks.route = route(preview.route.points, preview.route.kind, preview.route.ringEnd);
     if (preview?.ring) marks.rings = [{at: toGridPos(preview.ring.dot), color: preview.ring.color}];
+  }
+
+  // A surface-mount part is under the board, so from above it's seen through it, a little off its pads
+  // at an angle: the pads of one selected or about to be placed are ringed, as on the flat board.
+  if (!ViewState.board3dFromBelow) {
+    const selected = new Set((view.selected ?? []).flatMap(item => item.kind === "part" ? [item.ref] : []));
+    const shown = [
+      ...project.placedStandardComponents.filter(entry => selected.has(entry.ref)),
+      ...(marks.ghosts ?? []).flatMap(part => part.kind === "standard-component" ? [part.entry] : []),
+    ];
+    const pads = shown.filter(entry => smdPackageOf(entry.definitionId)).flatMap(entry => [entry.from, entry.to]);
+    // Under the tool's own ring, which says when a part can't go there.
+    if (pads.length) marks.rings = [...pads.map(at => ({at, color: SELECT_COLOR})), ...(marks.rings ?? [])];
   }
 
   const box = selectionBox();
