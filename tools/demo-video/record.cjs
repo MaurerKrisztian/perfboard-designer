@@ -171,6 +171,17 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
       recordVideo: { dir, size: video, ...(fps ? { fps } : {}) },
     });
     await context.addInitScript(overlays);
+    if (scene.options?.verify3d) {
+      // Only the two Vite viewer modules in this recording tab use the extra readbacks.
+      await context.route(/\/src\/viewer-3d\/(board-stage|viewer-3d)\.ts(\?.*)?$/, async route => {
+        const response = await route.fetch();
+        const body = (await response.text()).replaceAll(
+          "this.renderer.render(this.scene, this.camera)",
+          "verifiedRender(this.renderer, this.scene, this.camera)"
+        );
+        await route.fulfill({ response, body: 'import { verifiedRender } from "/demo/lib/verified-render.js";\n' + body });
+      });
+    }
     // The video starts with the page, so the clock does too (fitting the window takes a moment).
     const clock = { start: Date.now(), rolledAt: 0 };
     const page = await context.newPage();

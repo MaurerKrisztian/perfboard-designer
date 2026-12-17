@@ -58,4 +58,4 @@ module.exports = async (d) => {
   await d.click(page.locator(".board3d-dock [data-view=angled]"));
   await n.finish(1000);
 };
-module.exports.options = { size: "1280x720", scale: 1.5, fps: 30, crf: 16 };
+module.exports.options = { verify3d: true, size: "1280x720", scale: 1.5, fps: 30, crf: 16 };

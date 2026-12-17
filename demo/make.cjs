@@ -20,6 +20,7 @@ const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { readWav, writeWav, trimSilence, levelSpeech } = require("./lib/wav.cjs");
+const { dropoutFrames } = require("./lib/steady-shot.cjs");
 const { videoTime } = require("./lib/narrator.cjs");
 
 const DEMO = __dirname;
@@ -293,7 +294,8 @@ function subtitles(lines) {
 
 function splitText(text, limit) {
   if (text.length <= limit) return [text];
-  const sentences = text.match(/[^.!?:]+[.!?:]+["']?\s*|[^.!?:]+$/g).map((s) => s.trim());
+  // Keep the dots inside addresses such as perfboarddesigner.com in the same cue.
+  const sentences = text.split(/(?<=[.!?:]["']?)\s+/);
   const out = [];
   for (const s of sentences) {
     const last = out[out.length - 1];
@@ -369,7 +371,16 @@ function cut(opts) {
   const inputs = scenes.flatMap((s) => ["-i", s.clip]);
   const n = scenes.length;
   const v = [];
-  scenes.forEach((_, i) => v.push(`[${i}:v]fps=${FPS},format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v${i}]`));
+  // The closing card dims the whole board, so even a missing mesh causes little luma change.
+  const orbitThreshold = SERIES === SITE_DEMO ? { "00-intro": 0.75, "16-outro": 0.18 } : {};
+  scenes.forEach(({ name, clip }, i) => {
+    const threshold = orbitThreshold[name];
+    const drop = threshold ? dropoutFrames(clip, FPS, threshold) : [];
+    // Keep timestamps intact. The second fps filter holds the previous frame across each gap.
+    const repair = drop.length ? `select='not(${drop.map(n => `eq(n,${n})`).join("+")})',fps=${FPS},` : "";
+    if (drop.length) console.log(`${name}: replaced incomplete frames ${drop.join(", ")}`);
+    v.push(`[${i}:v]fps=${FPS},${repair}format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v${i}]`);
+  });
   let prev = "v0";
   for (let i = 1; i < n; i++) {
     const out = i === n - 1 ? "vx" : `x${i}`;

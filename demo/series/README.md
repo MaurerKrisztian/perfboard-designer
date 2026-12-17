@@ -8,7 +8,7 @@ and what making it needs.
 
 | #   | Video                                          | Length  | Project                                                      |
 | --- | ---------------------------------------------- | ------- | ------------------------------------------------------------ |
-| 00  | [The complete tour](00-complete-tour.md)       | 8:45    | The 555 blinker, then a little of everything (made)          |
+| 00  | [The complete tour](00-complete-tour.md)       | 9:14    | The 555 blinker, then a little of everything (made)          |
 | 1   | [The basics](01-the-basics.md)                 | ~16 min | The 555 blinker, on perfboard and on stripboard              |
 | 2   | [Design it properly](02-design-it-properly.md) | ~18 min | A 555 metronome: schematic, breadboard, perfboard; KiCad     |
 | 3   | [Bigger builds](03-bigger-builds.md)           | ~14 min | The metronome's case parts, an HX711, a stereo amplifier     |

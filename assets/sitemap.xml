@@ -13,7 +13,7 @@
       <video:title>Perfboard Designer demo: from a schematic to a finished build</video:title>
       <video:description>A 555 LED blinker drawn as a schematic, tried on a breadboard, laid out on a perfboard, wired by the autorouter, checked, seen in 3D and built step by step; then stripboard, a schematic drawn from a board, a KiCad import, parts on the case, bigger boards, custom parts, printing, sharing, the phone and designing boards with AI. All of it in Perfboard Designer, the free, open-source editor that runs in your browser.</video:description>
       <video:content_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.mp4</video:content_loc>
-      <video:duration>525</video:duration>
+      <video:duration>554</video:duration>
       <video:publication_date>2026-12-06T20:00:00+01:00</video:publication_date>
     </video:video>
   </url>

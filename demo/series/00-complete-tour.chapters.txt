@@ -1,20 +1,20 @@
 0:00 Intro
-0:18 Draw the circuit
+0:15 Draw the circuit
 1:04 Power, labels and layout
-1:34 Try it on a breadboard
-2:14 Lay out the perfboard
-3:04 Autoroute
-3:36 Check before you solder
-4:26 See it in 3D
-4:57 Build it step by step
-5:12 Stripboard too
-5:27 Draw it from a board
-5:41 Import from KiCad
-6:13 Parts on the case
-6:24 Bigger boards
-6:49 Custom parts
-7:24 Save, print and export
-7:37 Describe and share
-8:01 On your phone
-8:12 Design with AI
-8:29 Outro
+1:36 Try it on a breadboard
+2:17 Lay out the perfboard
+3:08 Autoroute
+3:40 Check before you solder
+4:31 See it in 3D
+5:03 Build it step by step
+5:17 Stripboard too
+5:38 Draw it from a board
+5:51 Import from KiCad
+6:24 Parts on the case
+6:34 Bigger boards
+7:01 Custom parts
+7:36 Save, print and export
+7:50 Describe and share
+8:16 On your phone
+8:27 Design with AI
+8:57 Outro

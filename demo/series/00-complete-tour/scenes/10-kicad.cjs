@@ -126,10 +126,20 @@ module.exports = async (d) => {
   // ---- Parts on the case, close up in 3D ----
   await n.chapter("Parts on the case", { num: 12, sub: "Knobs, jacks, plugs and terminals" });
   await n.line("big_2");
+  // Keep the 2D board in place while the 3D camera fits the board. Dissolve between
+  // them once the camera settles so the viewer never sees the initial close-up.
+  const transition = await page.addStyleTag({ content: `
+    #canvas-container[hidden] { display: flex; position: absolute; inset: 0; }
+    .board3d { opacity: 0; transition: opacity .45s }
+  ` });
   await d.click("#open3dViewBtn");
-  await d.wait(700);
-  await d.click(page.locator(".board3d-dock [data-view=angled]"));
+  await page.waitForSelector(".board3d-host canvas");
+  await d.wait(500);
+  await page.locator(".board3d-dock [data-view=angled]").click();
+  await d.wait(550);
+  await page.locator(".board3d").evaluate(el => el.style.opacity = "1");
   await d.wait(1600);
+  await transition.evaluate(style => style.remove());
   // Closer in on the right edge: the speaker's JST plug and the power wires in the screw terminal.
   const mid = await canvasMiddle(page, ".board3d-host canvas");
   await d.glideTo(mid.x, mid.y, 12);
@@ -149,4 +159,4 @@ module.exports = async (d) => {
   await d.click(page.locator(".board3d-dock [data-view=angled]"));
   await n.finish(900);
 };
-module.exports.options = { size: "1280x720", scale: 1.5, fps: 30, crf: 16 };
+module.exports.options = { verify3d: true, size: "1280x720", scale: 1.5, fps: 30, crf: 16 };

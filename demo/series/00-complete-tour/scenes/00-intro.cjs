@@ -1,25 +1,16 @@
-// The opening: the greenhouse controller in the full-window 3D viewer, turning slowly under the title, as
-// the first demo opens.
 const ov = require("../../../lib/overlays.cjs");
 const { narrator } = require("../../../lib/narrator.cjs");
-const { openViewer, cleanViewer, canvasMiddle, slowDrag, wheelAt } = require("../../../lib/moves.cjs");
 
 module.exports = async (d) => {
   const { page } = d;
-  await d.open("Greenhouse controller", "examples/greenhouse-controller.json");
-  await openViewer(d);
-  await cleanViewer(page, true);
+  await d.blank("LED chaser", 10, 8);
   await ov.cursor(page, false);
-  // Off camera: a little further away, so the title has room above the board.
-  const mid = await canvasMiddle(page);
-  await wheelAt(page, mid, -2, 120);
-  await d.wait(1500);
-
+  await page.evaluate(async () => (await import("/demo/series/00-complete-tour/intro-stage.js")).prepare());
+  await d.wait(1000);
   d.rollCamera();
+  await page.evaluate(() => window.rollIntro());
   const n = narrator(d, "00-intro");
   await n.chapter("Intro");
-  // The board turns through the whole opening.
-  const turning = slowDrag(page, { x: mid.x - 35, y: mid.y + 200 }, { x: mid.x + 35, y: mid.y + 192 }, 17500);
   await d.wait(500);
   await ov.shade(page, "top");
   await ov.title(page, {
@@ -36,7 +27,6 @@ module.exports = async (d) => {
   await n.leaving(300);
   await ov.untitle(page);
   await ov.unshade(page, "top");
-  await turning;
-  await n.finish(400);
+  await n.finish(1100);
 };
 module.exports.options = { size: "1280x720", scale: 1.5, fps: 30, crf: 16 };

@@ -90,6 +90,8 @@
 
     {"id": "ai_2", "text": "You can even ask an AI assistant, like Claude or ChatGPT, for a circuit. Through the Perfboard Designer M C P server, it draws the schematic, lays out the board and checks every connection, then hands you a link to open here.", "subtitle": "You can even ask an AI assistant, like Claude or ChatGPT, for a circuit. Through the Perfboard Designer MCP server, it draws the schematic, lays out the board and checks every connection, then hands you a link to open here."},
 
+    {"id": "ai_live", "text": "Open the live preview to follow along. As the assistant adds parts and wires, each change lights up on the board. Switch to three D, and you can watch it take shape there, too.", "subtitle": "Open the live preview to follow along. As the assistant adds parts and wires, each change lights up on the board. Switch to 3D, and you can watch it take shape there, too."},
+
     {"id": "outro_1", "text": "Perfboard Designer. Free, open source, and ready in your browser right now, at perfboard designer dot com.", "subtitle": "Perfboard Designer. Free, open source, and ready in your browser right now, at perfboarddesigner.com."}
   ]
 }
