@@ -44,4 +44,5 @@ you took the pinout from in your pull request.
 - Say what you changed and how you checked it. Add a screenshot for anything visible.
 - Commit messages follow the existing style: `feat: …`, `fix: …`, `docs: …`.
 
-By contributing, you agree that your work is released under the project's ISC license.
+By contributing, you agree that your work is released under the project's license,
+[AGPL-3.0](LICENSE).

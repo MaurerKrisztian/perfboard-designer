@@ -16,7 +16,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" />
   <img alt="Vite" src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" />
   <img alt="three.js" src="https://img.shields.io/badge/three.js-000000?logo=threedotjs&logoColor=white" />
-  <img alt="License: ISC" src="https://img.shields.io/badge/license-ISC-blue" />
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue" /></a>
 </p>
 
 <p align="center">
@@ -496,4 +496,12 @@ If Perfboard Designer saved you a desoldering session, a ⭐ on GitHub helps oth
 
 ## License
 
-Distributed under the ISC License.
+Perfboard Designer is free and open source under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2023-2026 Maurer Krisztian
+and contributors.
+
+- **You may** use it for anything, commercial work included, and read, change, share and sell it.
+- **If you share it, or run a changed version for others over a network** (a website, an app or an
+  API), you must make the full source code of your version available to them, under the AGPL-3.0.
+
+This is a summary; the [license text](LICENSE) is what applies.
