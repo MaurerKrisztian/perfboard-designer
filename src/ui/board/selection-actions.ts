@@ -98,7 +98,7 @@ export function availableActions(): SelectionAction[] {
   if (!BoardState.isBreadboard && part.kind !== "standard-component" && mountingChoices(part).length
       && !part.getAnchorDots().some(dot => dot.offBoard)) actions.push("mounting");
   const schematic = SchematicState.current;
-  if (schematic && WorkspaceState.layout !== "split") {
+  if (schematic && WorkspaceState.layout !== "split" && (part.kind !== "advanced-component" || part.getDefinition()?.pinOffsets.length)) {
     actions.push(schematic.symbols.some(symbol => symbol.id === part.instanceId) ? "in-schematic" : "to-schematic");
   }
   actions.push("duplicate", "select-more", "delete");

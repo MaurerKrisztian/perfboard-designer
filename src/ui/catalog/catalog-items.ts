@@ -97,14 +97,16 @@ export function buildCatalog(): CatalogItem[] {
   }
 
   for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
-    items.push(onSchematicToo({
+    const item: CatalogItem = {
       key: advancedKey(def.id), isAction: false, name: def.name, categoryId: def.category,
       keywords: def.keywords ?? [], iconPath: getAdvancedIconPath(def), emoji: "🧩",
       activate: () => setActiveTool(isArmed("advanced-component", def.id)
         ? {kind: "select"}
         : {kind: "advanced-component", definitionId: def.id, rotation: 0}),
       isArmed: () => isArmed("advanced-component", def.id)
-    }, () => advancedPlan(def.id), part => part.kind === "advanced-component" && part.definitionId === def.id && !part.custom));
+    };
+    items.push(!def.pinOffsets.length ? item : onSchematicToo(item, () => advancedPlan(def.id),
+      part => part.kind === "advanced-component" && part.definitionId === def.id && !part.custom));
   }
 
   for (const ic of Ic.IC_CONTAINER) {

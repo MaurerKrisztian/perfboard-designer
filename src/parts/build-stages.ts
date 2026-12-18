@@ -38,6 +38,8 @@ export type BuildStage =
   | "wiring"
   // Parts off the board (src/project-file/off-board.ts), on the case, and the wires to them.
   | "offboard"
+  // Spacers go on once the wiring is complete.
+  | "hardware"
   // A look and a test with the chips out, then the chips into their sockets.
   | "finish";
 
@@ -80,6 +82,8 @@ export const BUILD_STAGES: readonly BuildStageInfo[] = [
     note: "Bare wire along the pads, the supply rails first, then the insulated links, each cut to the length on its line."},
   {id: "offboard", title: "Parts off the board",
     note: "Mount each part where it goes on the case and solder its wires to its pins. Run them to the board with a little slack, and solder each into its hole, screw it into its terminal or push its plug onto its header."},
+  {id: "hardware", title: "Mounting hardware",
+    note: "Fit the spacers through the mounting holes and secure them with nuts underneath. Keep the metal clear of wiring and exposed copper."},
   {id: "finish", title: "Test, then plug in",
     note: "Look over every joint and test the board before the chips go in."},
 ];
@@ -116,6 +120,7 @@ const CATEGORY_STAGES: Partial<Record<CategoryId, BuildStage>> = {
   "batteries": "tall",
   "outputs": "tall",
   "motors": "tall",
+  "hardware": "hardware",
   "smd": "smd",
 };
 

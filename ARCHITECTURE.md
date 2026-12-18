@@ -788,6 +788,12 @@ polarity go by what a part marks its pins as itself (`pinMarks()` in `rails.ts`:
 `src/ui/dialogs/PinNamesDialog.tsx`; `src/features/part-pin-names.ts` makes each save one undoable
 `set` of `pin-names`. The MCP server writes them with `edit_project`'s `pinNames` on `update_part`.
 
+**Mounting hardware** uses the advanced part system with an empty `pinOffsets` list.
+The mounting hole is the anchor and one of the covered holes in `shadedOffsets`. Supply an
+explicit `iconOffset` and `bodyOutline`. The board, parts list and build guide include the
+hardware. It has no electrical pins, schematic symbol, required connections or solder joints.
+The M3 spacer variants share a footprint, with `spacerHeightMm` setting the 3D body height.
+
 **Part geometry** is worked out in one place, `src/parts/part-geometry.ts`, in grid units:
 
 - `advancedPartShape(def, placement)`: a fixed-pin part's pins, covered holes, outline, icon

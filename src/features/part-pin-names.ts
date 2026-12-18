@@ -62,5 +62,5 @@ export function applyPinNames(part: PlacedAdvancedComponent, names: PinNames | u
 
 // Whether `part` can have its pins renamed: a fixed-pin part whose definition this build knows.
 export function canRenamePins(part: Part): part is PlacedAdvancedComponent {
-  return part.kind === "advanced-component" && !!catalogDefinitionFor(part);
+  return part.kind === "advanced-component" && !!catalogDefinitionFor(part)?.pinOffsets.length;
 }

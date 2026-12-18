@@ -55,7 +55,7 @@ export function straddlesEdge(board: BoardSize, pins: GridPos[]): boolean {
 // The refs of the parts off the board: every pin of theirs off it.
 export function offBoardRefs(project: Pick<ProjectFile, "board" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">): Set<string> {
   return new Set(partPins(project)
-    .filter(part => part.pins.length && part.pins.every(pin => !isOnBoard(project.board, pin.at)))
+    .filter(part => part.mountingHole ? !isOnBoard(project.board, part.mountingHole) : part.pins.every(pin => !isOnBoard(project.board, pin.at)))
     .map(part => part.ref));
 }
 
@@ -117,7 +117,7 @@ export function resizedPlaces(
   const parts = new Map<string, GridPos>();
   const pinShifts = new Map<string, GridPos>();
   for (const part of partPins(project)) {
-    const pins = part.pins.map(pin => pin.at);
+    const pins = part.mountingHole ? [part.mountingHole] : part.pins.map(pin => pin.at);
     const placed = anchors.get(part.ref) ?? [];
     if (pins.length && !pins.some(onOld)) {
       const shift = shiftPast(pins);

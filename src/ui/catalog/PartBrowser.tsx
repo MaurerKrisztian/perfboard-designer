@@ -47,6 +47,10 @@ export function PartBrowser({schematic, onPick, onCustom}: {
   const recent = getRecentKeys();
   // Starring a row should not move it under the pointer until the picker reopens.
   const [priority] = useState(() => new Set([...favouriteKeys, ...recent, ...COMMON]));
+  const roots = useMemo(() => {
+    const available = new Set(catalog.filter(item => !schematic || item.plan).map(item => categories(item)[0]?.id));
+    return getChildCategories().filter(c => available.has(c.id));
+  }, [catalog, schematic]);
   const pool = useMemo(() => {
     const items = catalog.filter(item => !item.isAction && (!schematic || item.plan));
     const byKey = new Map(items.map(item => [item.key, item]));
@@ -99,7 +103,7 @@ export function PartBrowser({schematic, onPick, onCustom}: {
           resetSelection();
         }}>
           <option value="">All categories</option>
-          {getChildCategories().map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {roots.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
       <div className="part-matches" ref={list}>

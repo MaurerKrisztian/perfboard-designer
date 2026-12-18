@@ -1,3 +1,4 @@
+import {catalogDefinitionFor} from "../../parts/custom-parts";
 import type {ProjectFile} from "../project-file";
 import type {CircuitRequirements, RequiredPin} from "../requirements";
 import {circuitFromBoard} from "../circuit";
@@ -16,9 +17,10 @@ type BoardParts = Pick<ProjectFile, "placedIcs" | "placedStandardComponents" | "
 export function boardLayoutParts(project: BoardParts & Pick<ProjectFile, "schematic" | "requirements">): LayoutPart[] {
   const plans = new Map(project.requirements?.components.map(component => [component.id, component.part]));
   for (const symbol of project.schematic?.symbols ?? []) plans.set(symbol.id, symbol.part);
-  return [...placedEntries(project)].map(([id, entry]) => ({
-    id, ref: entry.entry.ref, part: planInPackage(placedPartPlan(entry), plans.get(id)),
-  }));
+  return [...placedEntries(project)].flatMap(([id, entry]) => {
+    if (entry.kind === "advanced-component" && catalogDefinitionFor(entry.entry)?.pinOffsets.length === 0) return [];
+    return [{id, ref: entry.entry.ref, part: planInPackage(placedPartPlan(entry), plans.get(id))}];
+  });
 }
 
 // The nets the board makes, by its parts' identities: every one joining two pins or more.

@@ -590,7 +590,7 @@ export interface BuildItemText {
 function orientation(
   board: NamedBoard, row: PartListRow | undefined, pins: PlacedPin[], definitionId: string | undefined, offBoard = false,
 ): string | undefined {
-  if (!pins.length) return undefined;
+  if (!pins.length) return row?.position;
   if (offBoard) return "off the board, on the case";
   const def = definitionId ? getComponentDefinition(definitionId) : undefined;
   if (def?.leadLabels) {

@@ -92,6 +92,8 @@ export interface RouteModel {
   // All electrical pins, including SMD pads, and the subset protruding through the top face.
   pin: Uint8Array;
   throughPin: Uint8Array;
+  // Hardware leaves no room for wires or solder on either face.
+  hardware: Uint8Array;
   // Holes unavailable to a new top jumper (pin access or an existing top wire end).
   topBlocked: Uint8Array;
   // Downward-facing header housings cover the pin on the solder side.
@@ -378,7 +380,11 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   const pins = boardPins(project);
   const parts = partPins(project);
   const pin = new Uint8Array(n), throughPin = new Uint8Array(n);
+  const hardware = new Uint8Array(n);
   for (const part of parts) {
+    if (part.mountingHole && isOnBoard(board, part.mountingHole)) {
+      for (const at of part.coveredHoles) if (holeAt(at) >= 0) hardware[holeAt(at)] = 1;
+    }
     for (const p of part.pins) {
       const h = holeAt(p.at);
       if (h < 0) continue;
@@ -610,7 +616,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
 
   return {
     cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : breadboard ? {strips: "vertical" as const, fixedStrips: true, oneEach: true} : {}),
-    topBlocked, bottomBlocked, bridgesOnly: options.wires === "jumpers" && !stripboard && !breadboard,
+    topBlocked, bottomBlocked, hardware, bridgesOnly: options.wires === "jumpers" && !stripboard && !breadboard,
     copper, layers, nbr, stripNbr, cut, pin, throughPin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
   };
 }

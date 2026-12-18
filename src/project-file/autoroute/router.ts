@@ -212,7 +212,7 @@ export class Router {
   // The hole can't be joined to the net: a cut, someone else's, or too close to someone else's.
   private elecFixed(h: number, net: number): boolean {
     const m = this.model;
-    if (m.cut[h]) return false;
+    if (m.cut[h] || m.hardware[h]) return false;
     if (m.owner[h] >= 0 && m.owner[h] !== net) return false;
     if (m.solderCorner[h] !== -1 && m.solderCorner[h] !== net) return false;
     if (this.stripboard) {
@@ -278,7 +278,7 @@ export class Router {
   // A pad on the underside blocks a bottom jumper only. Wire ends pass through both faces.
   private blocksJumper(h: number, face: number): boolean {
     const m = this.model;
-    return !!(m.ends[h] || (face === TOP ? m.throughPin[h] : m.pin[h]));
+    return !!(m.hardware[h] || m.ends[h] || (face === TOP ? m.throughPin[h] : m.pin[h]));
   }
 
   // A jumper passing or bending over the hole without joining it.

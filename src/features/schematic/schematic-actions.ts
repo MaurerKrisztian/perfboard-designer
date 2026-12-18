@@ -354,7 +354,7 @@ export function boardOnlyParts(): Part[] {
   const schematic = current();
   if (!schematic) return [];
   const ids = new Set(schematic.symbols.map(symbol => symbol.id));
-  return PartState.parts.filter(part => !ids.has(part.instanceId));
+  return PartState.parts.filter(part => !ids.has(part.instanceId) && (part.kind !== "advanced-component" || part.getDefinition()?.pinOffsets.length));
 }
 
 // Arms a symbol for a board part the schematic doesn't have, to put down where it's clicked.

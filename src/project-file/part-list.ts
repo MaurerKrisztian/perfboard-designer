@@ -34,7 +34,7 @@ export interface PartListRow {
   category?: CategoryId;
   type: string[];
   pins: number;
-  // Pin 1's hole.
+  // Pin 1's hole, or the mounting hole for hardware.
   at: GridPos;
   // Off the board, on the case (off-board.ts): `at` is no hole of the board then.
   offBoard?: boolean;
@@ -88,12 +88,13 @@ function chipCategory(name: string, category: string | undefined): CategoryId {
 
 // Every placed part, in ref order (R1, R2, R10...).
 export function partList(project: ProjectFile): PartListRow[] {
-  const pinsByRef = new Map(partPins(project).map(part => [part.ref, part.pins]));
+  const partsByRef = new Map(partPins(project).map(part => [part.ref, part]));
   const offBoard = offBoardRefs(project);
   const place = (ref: string) => {
-    const pins = pinsByRef.get(ref) ?? [];
+    const part = partsByRef.get(ref);
+    const pins = part?.pins ?? [];
     const first = pins.find(pin => pin.pin === 1) ?? pins[0];
-    const at = first?.at ?? [0, 0] as GridPos;
+    const at = first?.at ?? part?.mountingHole ?? [0, 0] as GridPos;
     const off = offBoard.has(ref);
     return {pins: pins.length, at, ...(off ? {offBoard: true} : {}), position: off ? "Off the board" : holeName(project.board, at)};
   };

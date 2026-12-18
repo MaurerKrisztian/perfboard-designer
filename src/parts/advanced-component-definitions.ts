@@ -27,8 +27,8 @@ export interface PartFront {
   what: string;
 }
 
-// Pin offsets are in grid units (multiples of GridConfig.dotSpace), relative to pins[0],
-// which is always the anchor dot the component is placed on. Unlike the flexible-lead
+// Pin offsets are in grid units (multiples of GridConfig.dotSpace), relative to the anchor
+// (pin 1 or a mounting hole). Unlike the flexible-lead
 // components, these pins are rigid: their spacing is fixed by the physical part, not
 // chosen by the user, so placement only needs an anchor point + rotation.
 export interface AdvancedComponentDefinition {
@@ -43,7 +43,10 @@ export interface AdvancedComponentDefinition {
   // The artwork's file in COMPONENT_ICON_DIR, when it isn't named after the id ("<id>.svg").
   iconFile?: string;
   fallbackLabel: string;
+  // Mechanical hardware has no pins. Its anchor is the mounting hole, included in shadedOffsets.
   pinOffsets: PinOffset[];
+  // Length of the brass hex body alone, excluding the threaded stud.
+  spacerHeightMm?: number;
   pinLabels?: string[];
   // Grid holes the body physically covers but that aren't real electrical pins (e.g. the
   // skipped holes of a full-size potentiometer's wider leg spacing). Drawn dimmed, never
@@ -341,6 +344,25 @@ function membraneKeypad(columns: number): AdvancedComponentDefinition {
     ],
     iconOffset: {dx: middle, dy: (top + 0.5) / 2}, iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -1.4}
+  };
+}
+
+// Upright male-female M3 spacer. The 5.5 mm flats cover the four neighbouring holes
+// as well as the centre, where the stud passes through the board.
+function brassSpacer(height: number): AdvancedComponentDefinition {
+  const half = 5.5 / 2 / 2.54;
+  const radius = 2 * half / Math.sqrt(3);
+  return {
+    id: `spacer-brass-m3-${height}mm`, category: "hardware", refPrefix: "H",
+    name: `Spacer Brass M3 (${height} mm)`, fallbackLabel: `M3 × ${height}`, spacerHeightMm: height,
+    keywords: ["brass spacer", "standoff", "stand-off", "hex", "male-female", "M3 spacer", `${height}mm`],
+    pinOffsets: [],
+    shadedOffsets: [{dx: 0, dy: 0}, {dx: -1, dy: 0}, {dx: 1, dy: 0}, {dx: 0, dy: -1}, {dx: 0, dy: 1}],
+    bodyOutline: [
+      {dx: -radius, dy: 0}, {dx: -radius / 2, dy: -half}, {dx: radius / 2, dy: -half},
+      {dx: radius, dy: 0}, {dx: radius / 2, dy: half}, {dx: -radius / 2, dy: half},
+    ],
+    iconFile: "spacer-brass-m3.svg", iconOffset: {dx: 0, dy: 0}, iconFillsBody: true,
   };
 }
 
@@ -1183,6 +1205,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconOffset: {dx: 2, dy: -6.725}, iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -0.62}
   },
+  ...[5, 6, 10, 14, 15, 20, 25, 30, 40, 50].map(brassSpacer),
 ];
 
 export function getAdvancedComponentDefinition(id: string): AdvancedComponentDefinition | undefined {

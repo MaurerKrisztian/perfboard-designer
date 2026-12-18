@@ -299,8 +299,8 @@ function checkCopperSide(at: GridPos, users: {part: PartPins; user: HoleUser}[],
   const onCopper = users.filter(u => u.part.side === "bottom");
   const refsOf = (list: typeof users) => [...new Set(list.map(u => u.part.ref))];
   const bodies = onCopper.filter(u => u.user.body);
-  if (users.some(u => u.part.bottomHeader)) {
-    // The plastic housing sits directly over the pads, leaving no room for an SMD package.
+  if (users.some(u => u.part.bottomHeader || u.part.mountingHole)) {
+    // A header housing or spacer nut leaves no room for an SMD package.
     problems.push({level: "error", kind: "hole-shared", at, users: users.map(u => u.user)});
     return;
   }

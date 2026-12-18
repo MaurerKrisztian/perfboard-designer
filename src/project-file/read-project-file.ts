@@ -162,7 +162,7 @@ export function readRequiredPart(value: unknown): RequiredPart | undefined {
     const custom = isCustom ? readCustomPart(entry.custom) : undefined;
     if (isCustom && !custom) return undefined;
     const def = catalogDefinitionFor({definitionId, custom});
-    if (!def) return undefined;
+    if (!def?.pinOffsets.length) return undefined;
     const rows = wholeCount(entry.rows) ?? 1;
     const cols = wholeCount(entry.cols) ?? 1;
     if (rows > MAX_PLANNED_PINS_A_SIDE || cols > MAX_PLANNED_PINS_A_SIDE) return undefined;

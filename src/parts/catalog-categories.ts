@@ -46,6 +46,7 @@ const CATEGORY_LIST = [
   {id: "batteries", name: "Batteries", icon: "🔋", keywords: ["battery", "cell", "holder", "power"]},
   {id: "outputs", name: "Relays, Buzzers & Speakers", icon: "🔔", keywords: ["output", "relay", "buzzer", "speaker", "sound"]},
   {id: "motors", name: "Motors & Servos", icon: "⚙️", keywords: ["motor", "servo", "actuator", "robot"]},
+  {id: "hardware", name: "Mounting Hardware", icon: "🔩", keywords: ["mechanical", "fastener"]},
 ] as const;
 
 export type CategoryId = typeof CATEGORY_LIST[number]["id"];

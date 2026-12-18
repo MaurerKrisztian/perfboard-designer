@@ -99,7 +99,10 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   const plugged = pluggedParts(project, parts);
   const rank = (part: (typeof parts)[number]) => part.side === "bottom" ? -1 : plugged.has(part.ref) ? 1 : 0;
   const stacked = parts.map((part, i) => ({part, i})).sort((a, b) => rank(a.part) - rank(b.part));
-  for (const {part, i} of stacked) part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`));
+  for (const {part, i} of stacked) {
+    if (part.mountingHole) set(part.mountingHole, partKey(i));
+    part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`));
+  }
 
   const width = Math.max(...[...cells.values(), String(right), String(left)].map(text => text.length)) + 1;
   const rowLabel = Math.max(String(bottom).length, String(top).length);
@@ -135,11 +138,15 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
 
   // The parts and wires in view, so the grid's keys and marks can be read back as names.
   const values = new Map([...project.placedStandardComponents, ...project.placedAdvancedComponents].map(e => [e.ref, e.value]));
-  const shownParts = parts.map((part, i) => ({part, i})).filter(({part}) => part.pins.some(pin => inArea(pin.at)));
+  const shownParts = parts.map((part, i) => ({part, i})).filter(({part}) => part.mountingHole ? inArea(part.mountingHole) : part.pins.some(pin => inArea(pin.at)));
   if (shownParts.length) {
     out.push("", "Parts:");
     for (const {part, i} of shownParts) {
       const value = values.get(part.ref);
+      if (part.mountingHole) {
+        out.push(`${partKey(i)} ${part.ref} ${part.part} at ${showHole(part.mountingHole)} (mounting hole)`);
+        continue;
+      }
       const labelled = part.pins.some(pin => pin.label);
       const pins = labelled
         ? part.pins.map(pin => `${pin.pin} ${pin.label ?? ""}`.trim()).join(", ")

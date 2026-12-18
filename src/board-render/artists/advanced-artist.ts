@@ -176,7 +176,7 @@ function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look:
 // all its pins as the realistic drawing does; a symbol shows only the names this board gives them.
 function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLook) {
   const g = advancedPartGeometry(part);
-  if (!g || g.pins.length === 0) return;
+  if (!g) return;
   const paint = symbolPaint(look);
   const symbol = g.def.symbol;
   const selected = !!look.selected;
@@ -217,7 +217,7 @@ export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
 
   draw(painter, part, look) {
     const g = advancedPartGeometry(part);
-    if (!g || g.pins.length === 0) return;
+    if (!g) return;
     painter.group(look.ghost ? {opacity: GHOST_OPACITY} : {}, () => {
       if (g.def.perPinIcon) drawTiledPins(painter, g, part.rotation, look);
       else drawBody(painter, g, part.rotation, look);
@@ -235,7 +235,7 @@ export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
   // The body as drawn: a pin block's tiles, the outline, or the box round the pins.
   covers(part) {
     const g = advancedPartGeometry(part);
-    if (!g || g.pins.length === 0) return () => false;
+    if (!g) return () => false;
     if (g.def.perPinIcon) {
       const half = PIN_TILE_HALF * GRID_PITCH_PX;
       return p => g.pins.some(pin => Math.abs(p.x - pin.x) < half && Math.abs(p.y - pin.y) < half);

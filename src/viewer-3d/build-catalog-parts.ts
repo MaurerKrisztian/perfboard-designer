@@ -5,6 +5,8 @@ import {SceneKit} from "./scene-kit";
 import {buildAudioJack} from "./parts/audio-jack";
 import {buildBattery9v} from "./parts/battery-9v";
 import {buildBindingPost} from "./parts/binding-post";
+import {buildBrassSpacer} from "./parts/brass-spacer";
+import {bodyBounds} from "./parts/part-geometry";
 import {buildBreakoutModule, buildUltrasonicSensor, isBreakoutModule} from "./parts/breakout-module";
 import {buildBridgeRectifier} from "./parts/bridge-rectifier";
 import {buildBuzzer} from "./parts/buzzer";
@@ -52,6 +54,7 @@ import {buildTrimmer} from "./parts/trimmer";
 
 export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, definition: AdvancedComponentDefinition | undefined, offsets: PinOffset[]): Group | null {
   if (!definition) return null;
+  if (definition.spacerHeightMm) return buildBrassSpacer(kit, definition.spacerHeightMm, bodyBounds(definition).width / 2);
   if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs");
   switch (part.definitionId) {
     case "hc-sr04": return buildUltrasonicSensor(kit, definition, part.mounting === "wire-legs");

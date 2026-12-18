@@ -247,6 +247,7 @@ export function planOf(project: ProjectFile, item: SpecPart): RequiredPart | str
     });
   }
   if (part?.kind === "advanced-component") {
+    if (!part.pins.length) return "Place mounting hardware directly on the board with add_part.";
     const why = notFor(part.id, part.sizable ? ["color"] : ["rows", "cols", "color"]);
     if (why) return why;
     const [rows, cols] = [item.rows ?? 1, item.cols ?? 1];

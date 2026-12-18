@@ -36,7 +36,7 @@ export function straddlesEdge(part: Part): boolean {
 // Whether a part is off the board: every pin of it off.
 export function isOffBoardPart(part: Part): boolean {
   const pins = part.getPinPositions();
-  return pins.length > 0 && pins.every(pin => !isOnBoardPoint(pin));
+  return (pins.length ? pins : part.getAnchorDots()).every(pin => !isOnBoardPoint(pin));
 }
 
 // What the board says where a placement would sit across its edge.

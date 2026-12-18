@@ -58,6 +58,7 @@ export function resizedBreadboard(entries: LayoutEntries, size: BreadboardSize):
   // A part stays whole: all its pins in the new board's room (all on it, or all off it), else out.
   const original = new Map(partPins(entries).map(part => [part.ref, part.pins]));
   const keep = new Set(partPins(moved).filter(part => {
+    if (part.mountingHole) return fits(part.mountingHole);
     const before = original.get(part.ref);
     if (!before || !part.pins.every((pin, i) => contactFits(before[i].at, pin.at))) return false;
     const pins = part.pins.map(pin => pin.at);

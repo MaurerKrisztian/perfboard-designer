@@ -26,10 +26,11 @@ import {CatalogResults} from "./CatalogResults";
 export function ComponentsSection({floating}: {floating: boolean}) {
   // Rebuilt when what's listed changes (custom parts come and go, recently used moves on). Each item
   // knows whether it's armed: re-rendering when the active tool changes keeps that highlighted.
-  const items = useEditor(catalogItems);
+  const catalog = useEditor(catalogItems);
   useEditor(() => ToolState.active);
   useEditor(() => SchematicState.tool);
   const schematic = useEditor(() => WorkspaceState.focus === "schematic");
+  const items = useMemo(() => schematic ? catalog.filter(item => item.isAction || item.plan) : catalog, [catalog, schematic]);
 
   const phone = usePhoneLayout();
   const adding = useStore(layoutStore, layout => layout.sheet === "add");

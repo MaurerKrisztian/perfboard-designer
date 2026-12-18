@@ -27,6 +27,8 @@ export interface PartPins {
   part: string;
   known: boolean;
   pins: PlacedPin[];
+  // Pinless hardware occupies this hole on both faces without making an electrical connection.
+  mountingHole?: GridPos;
   // Holes under the body that aren't pins (a chip's middle, a pot's skipped holes).
   coveredHoles: GridPos[];
   // Where the body sits, for overlap checks. Absent for two-lead parts, whose body hangs between
@@ -102,6 +104,7 @@ export function partPins(project: Pick<ProjectFile, "placedIcs" | "placedStandar
       // Any pin with a name (its own, the definition's, or a pin block's renamed one) is labelled
       // with it, so the nets name it that way; a numbered pin is not.
       pins: shape.pins.map((p, i) => ({pin: i + 1, ...(def.pinLabels?.[i] ? {label: def.pinLabels[i]} : {}), at: hole(p)})),
+      ...(shape.pins.length ? {} : {mountingHole: part.at}),
       coveredHoles: shape.covered.map(hole),
       body: shape.body,
       ...(part.mounting === "bottom" ? {bottomHeader: true} : {}),

@@ -286,6 +286,10 @@ export function placementNotes(part: CatalogPart): string {
         part.canMm ? canNotes(part.canMm) : "",
       ].filter(Boolean).join(" ");
     case "advanced-component":
+      if (!part.pins.length) {
+        return "Mechanical hardware. Put it in placedAdvancedComponents with `at` at the mounting hole, rotation 0 and rows and cols 1. "
+          + "Leave the covered holes clear on both faces. It has no electrical pins or schematic symbol.";
+      }
       return part.sizable
         ? [
           "A block of pins: put it in placedAdvancedComponents with `at` as its top-left pin and `rows`/`cols` as its size (keep rotation 0; for a vertical strip use rows > 1, cols = 1). Pins are numbered row by row from the top-left.",
