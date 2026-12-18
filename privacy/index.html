@@ -67,7 +67,7 @@
         you choose to share them or sign in. This page says what's kept, where, why, for how long,
         and how to delete it.
       </p>
-      <p class="guide-meta">Last updated 7 December 2026</p>
+      <p class="guide-meta">Last updated 18 December 2026</p>
     </div>
 
     <div class="guide-layout">
@@ -120,7 +120,9 @@
         <section id="account">
           <h2>If you sign in with Google</h2>
           <p>
-            Signing in is optional. If you do, these are kept on Perfboard Designer's server:
+            Signing in is optional. Your browser loads Google's sign-in button when the welcome card
+            or another sign-in option appears. This browser remembers when the welcome card appeared
+            so you see it at most twice, at least 30 days apart. If you sign in, Perfboard Designer keeps
           </p>
           <ul>
             <li>from Google: your account's id, email address, name and profile picture address (nothing else is asked for, and nothing else in your Google account is read);</li>
@@ -187,7 +189,9 @@
             board goes only where you send the link.
           </p>
           <p>
-            A <strong>short link</strong> stores a copy of the board on Perfboard Designer's server.
+            The editor requires sign-in to create a <strong>snapshot link</strong>. An AI assistant
+            using the MCP server can also create one without sign-in. A snapshot stores a fixed copy of the
+            board separately from your account. Deleting your account leaves the snapshot online.
             Anyone with the link can open it, stored boards can be found in a public list of them, and
             each is deleted after a year without being opened. Don't put anything private in a board
             you store this way. To have one removed sooner, email the address above with its link.
@@ -203,8 +207,9 @@
           <p>
             When you use an AI assistant with the Perfboard Designer MCP server, the boards it works
             on are kept on the server for 30 days after they were last used, so it can carry on with
-            them, and then deleted. They aren't linked to any account. The AI assistant itself is
-            covered by its own provider's privacy policy.
+            them, and then deleted. They aren't linked to any account. Each request to the server is
+            also logged for seven days, as described under Cloudflare <a href="#others">below</a>.
+            The AI assistant itself is covered by its own provider's privacy policy.
           </p>
         </section>
 
@@ -226,7 +231,7 @@
           <h2>Other services the site uses</h2>
           <ul>
             <li><strong>GitHub Pages</strong> hosts the website, and the contributors page reads the list of contributors from GitHub. GitHub may log your IP address when pages are served.</li>
-            <li><strong>Cloudflare</strong> runs Perfboard Designer's server (accounts, short links, pictures of boards and the MCP server) and stores what's described above.</li>
+            <li><strong>Cloudflare</strong> runs Perfboard Designer's server (accounts, snapshot links, pictures of boards and the MCP server) and stores what's described above. It also keeps a log of each request to that server for seven days, used only to find faults and slow requests: when it was made, the address asked for (without the part after its <code>?</code>, where a picture's address carries the board), how long it took, your IP address and rough location, and for the MCP server which of its tools were used. The legal basis for the log is the site's legitimate interest in keeping its server working.</li>
             <li><strong>Google</strong> provides sign-in, the web fonts the pages use (your browser fetches them from Google, which sees your IP address) and, only with your consent, Analytics.</li>
           </ul>
           <p>Each of them handles data under its own privacy policy.</p>
