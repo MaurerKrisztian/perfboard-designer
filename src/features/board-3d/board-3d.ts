@@ -57,7 +57,7 @@ export function setBoard3d(on: boolean) {
   if (ViewState.board3d === on) return;
   ViewState.board3d = on;
   // What was under the pointer was on the other view.
-  DotState.hoverDot = undefined;
+  DotState.hoverTarget = undefined;
   LineState.hoverLine = undefined;
   ViewState.hoverValue = undefined;
   if (on) {

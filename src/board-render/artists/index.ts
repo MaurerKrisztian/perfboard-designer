@@ -1,3 +1,4 @@
+import {physicalPlacement} from "../../project-file/mounting-holes";
 import {isOnBoard} from "../../project-file/off-board";
 import {ProjectFile} from "../../project-file/project-file";
 import {getComponentDefinition, getIconFile} from "../../parts/component-definitions";
@@ -30,7 +31,7 @@ export function boardParts(project: ProjectFile): BoardPart[] {
     ...project.placedAdvancedComponents.map(entry => ({
       kind: "advanced-component",
       entry: entry.mounting === "bottom" && (project.board.type === "breadboard" || !isOnBoard(project.board, entry.at))
-        ? {...entry, mounting: undefined} : entry,
+        ? {...entry, mounting: undefined} : physicalPlacement(project.board, entry),
     }) as const),
   ];
 }

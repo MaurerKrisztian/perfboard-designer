@@ -1,3 +1,4 @@
+import {boardSizeMm} from "../project-file/board-size";
 import {Box3, Intersection, Mesh, Object3D, Raycaster, Vector2, Vector3} from "three";
 import type {GridPos} from "../project-file/grid";
 import {gridToPx} from "../project-file/grid";
@@ -125,7 +126,12 @@ export class BoardEditor3d {
    *  by them. */
   show(project: ProjectFile, marks: BoardMarks, labels: BoardLabel[] = [], pins: PinLabel[] = []) {
     const changed = this.model.update(project);
-    this.marks.setHoleLabels(project.board);
+    const board = project.board;
+    // The stock boards carry their own printed labels. Only custom grids need
+    // the external guides, which also serve original files and breadboards.
+    const surface = board.type !== "breadboard" && board.appearance;
+    const external = !surface || (surface.silk !== "none" && !boardSizeMm(board).nominal);
+    this.marks.setHoleLabels(external ? board : undefined);
     const sizeKey = `${project.board.cols}x${project.board.rows}`;
     if (sizeKey !== this.sizeKey) {
       const first = !this.sizeKey;

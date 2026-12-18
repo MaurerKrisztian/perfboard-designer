@@ -1,3 +1,4 @@
+import {cornerHole} from "./mounting-holes";
 import {readMounting} from "./mounting";
 import {GRID_PITCH_PX, GridPos, holesAlong, pxToGrid} from "./grid";
 import {
@@ -17,6 +18,7 @@ import {getComponentDefinition, samePartAnyPackage} from "../parts/component-def
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
+import {readAppearance} from "./board-appearance";
 import {keptHoleNames} from "./hole-names";
 import {readSchematic} from "./schematic/read-schematic";
 import {breadboardBoard, breadboardShape, isBreadboardSize} from "./breadboard";
@@ -275,10 +277,11 @@ class Reader {
     const space = this.space ? {offBoardSpace: this.space} : {};
     if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return breadboardBoard(entry.size, this.space);
     const holeNames = keptHoleNames(entry.holeNames);
-    const names = holeNames ? {holeNames} : {};
-    if (entry.type !== "stripboard") return {...this.perfboard(), ...space, ...names};
+    const appearance = readAppearance(entry.type === "stripboard" ? "stripboard" : "perfboard", entry.appearance);
+    const details = {...(holeNames ? {holeNames} : {}), ...(appearance ? {appearance} : {})};
+    if (entry.type !== "stripboard") return {...this.perfboard(), ...space, ...details};
     return {
-      type: "stripboard", cols: this.cols, rows: this.rows, ...space, ...names,
+      type: "stripboard", cols: this.cols, rows: this.rows, ...space, ...details,
       strips: entry.strips === "vertical" ? "vertical" : "horizontal",
       cuts: this.cuts(entry.cuts),
     };
@@ -464,6 +467,8 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
     return {
       instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", definitionId: custom ? CUSTOM_PART_ID : definitionId, at, rotation: rotation(entry.rotation),
       rows, cols,
+      ...(entry.cornerMount === true && !custom && def?.spacerHeightMm && board.type !== "breadboard"
+        && board.appearance?.mounting && cornerHole(board, at) ? {cornerMount: true as const} : {}),
       ...optional("mounting", readMounting({definitionId, custom}, board.type === "breadboard" && def?.gridSizable ? undefined : entry.mounting)),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),

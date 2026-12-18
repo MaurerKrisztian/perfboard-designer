@@ -5,13 +5,12 @@
 
 import {GridPos, gridToPx} from "../project-file/grid";
 import {
-  ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent, SavedWire, StripDirection,
+  ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent, SavedWire, SavedBoard,
 } from "../project-file/project-file";
 import {partList, PartListRow} from "../project-file/part-list";
 import {solderPathHoles, wirePoints} from "../project-file/wire-path";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
-import type {BreadboardSize} from "../project-file/breadboard";
 import {boardHoles} from "../project-file/board-holes";
 
 export type Rotation = 0 | 90 | 180 | 270;
@@ -20,12 +19,6 @@ export interface ViewerDot {
   x: number;
   y: number;
 }
-
-export type ViewerBoard =
-  | {type: "perfboard"}
-  | {type: "stripboard"; strips: StripDirection; cuts: {x: number; y: number}[]}
-  // A solderless breadboard (src/project-file/breadboard.ts): its holes are only where it has them.
-  | {type: "breadboard"; size: BreadboardSize};
 
 // A solder path on the copper side (SavedWire.kind "solder"): its route, and every hole it covers.
 export interface ViewerSolderPath {
@@ -77,7 +70,7 @@ export interface ViewerAdvancedPart {
 
 // The board type and its holes in pixels.
 export interface ViewerBoardLayout {
-  board: ViewerBoard;
+  board: SavedBoard;
   dots: ViewerDot[];
 }
 
@@ -94,9 +87,7 @@ export function partLabels(project: ProjectFile): Map<string, string> {
 
 /** The board type and its holes in pixels. */
 export function viewerBoard(project: Pick<ProjectFile, "board">): ViewerBoardLayout {
-  const board: ViewerBoard = project.board.type === "stripboard"
-    ? {type: "stripboard", strips: project.board.strips, cuts: project.board.cuts.map(px)}
-    : project.board.type === "breadboard" ? {type: "breadboard", size: project.board.size} : {type: "perfboard"};
+  const {board} = project;
   return {board, dots: boardHoles(project.board).map(px)};
 }
 

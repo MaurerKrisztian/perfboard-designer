@@ -1,4 +1,5 @@
-import {BoardType, SavedHoleNames, StripDirection} from "../project-file/project-file";
+import type {BoardAppearance} from "../project-file/board-appearance";
+import {BoardType, SolderedBoardType, SavedHoleNames, StripDirection} from "../project-file/project-file";
 import {BreadboardSize, DEFAULT_BREADBOARD_SIZE} from "../project-file/breadboard";
 
 // What kind of board the layout is on. Change it through setBoardSetup (board-type.ts), which
@@ -8,6 +9,8 @@ export interface BoardSetup {
   type: BoardType;
   // Stripboard only; kept while on a perfboard so switching back restores it.
   strips: StripDirection;
+  // Switching types keeps the other surface available until the project closes.
+  appearances?: Partial<Record<SolderedBoardType, BoardAppearance>>;
 }
 
 export class BoardState {

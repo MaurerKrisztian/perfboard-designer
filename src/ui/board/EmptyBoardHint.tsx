@@ -48,8 +48,7 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
   const empty = useEditor(isBoardEmpty);
   const phone = usePhoneLayout();
   const projectId = useEditor(() => ProjectState.current?.id);
-  const type = useEditor(() => BoardState.setup.type);
-  const strips = useEditor(() => BoardState.setup.strips);
+  const {type, strips, appearances} = useEditor(() => BoardState.setup);
   const cols = useEditor(() => boardSize().cols);
   const rows = useEditor(() => boardSize().rows);
   const waiting = useEditor(() => requiredPartsToPlace().length);
@@ -62,7 +61,7 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
   const [changingOn, setChangingOn] = useState<{id?: string}>();
   if (!empty || placing) return null;
   const changing = changingOn?.id === projectId;
-  const board: NewBoard = {type: type === "stripboard" ? "stripboard" : "perfboard", strips, cols, rows};
+  const board: NewBoard = {type: type === "stripboard" ? "stripboard" : "perfboard", strips, appearances, cols, rows};
 
   // Starting from scratch puts the card away and, beside the board, puts the cursor in the parts
   // list's search box (ComponentsSection) to find the first part.

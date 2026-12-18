@@ -5,7 +5,7 @@ import {redrawCanvas} from "./draw-canvas";
 import {attachMouseInput} from "./select";
 import {attachTouchInput} from "./board-touch";
 import {attachHover} from "./hover";
-import {attachWheelZoom, keepFitAsMarginChanges, watchDevicePixelRatio} from "./zoom";
+import {attachWheelZoom, fitToScreen, keepFitAsMarginChanges, watchDevicePixelRatio} from "./zoom";
 import {listenForShortcuts} from "./shortcut-keys";
 import {registerEditorShortcuts} from "./keyboard-shortcuts";
 import {listenForWireDragKeys} from "./wire-drag";
@@ -60,7 +60,8 @@ export function startEditor() {
   restoreBoard3d();
   watchDevicePixelRatio();
   keepFitAsMarginChanges();
-  createDotGrid(10, 10);
+  // A standard 5 × 7 cm board for a first project. Existing projects restore their own grid.
+  createDotGrid(18, 24);
   trackSolderSide();
   trackBoard3d();
   trackBoardNets();
@@ -70,6 +71,7 @@ export function startEditor() {
   // Before the projects, so a first project made then is kept in the signed-in account too.
   startAccount();
   startProjects();
+  requestAnimationFrame(() => fitToScreen(true));
   startOpeningSharedLinks();
   redrawCanvas();
   document.documentElement.dataset.editorReady = "true";

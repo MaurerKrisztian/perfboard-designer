@@ -49,10 +49,14 @@ function savedBoard(layout: LayoutContents): SavedBoard {
   const cols = holesAlong(layout.gridWidth);
   const rows = holesAlong(layout.gridHeight);
   const space = layout.offBoardSpace ? {offBoardSpace: layout.offBoardSpace} : {};
-  const names = layout.holeNames ? {holeNames: {...layout.holeNames}} : {};
-  if (layout.setup.type !== "stripboard") return {type: "perfboard", cols, rows, ...space, ...names};
+  const appearance = layout.setup.appearances?.[layout.setup.type];
+  const details = {
+    ...(layout.holeNames ? {holeNames: {...layout.holeNames}} : {}),
+    ...(appearance ? {appearance: {...appearance}} : {}),
+  };
+  if (layout.setup.type !== "stripboard") return {type: "perfboard", cols, rows, ...space, ...details};
   const cuts = layout.dots.filter(dot => dot.cut).map(toGridPos);
-  return {type: "stripboard", cols, rows, ...space, ...names, strips: layout.setup.strips, cuts};
+  return {type: "stripboard", cols, rows, ...space, ...details, strips: layout.setup.strips, cuts};
 }
 
 // Holes with a note.

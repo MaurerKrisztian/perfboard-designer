@@ -1,3 +1,4 @@
+import {previewDot} from "./spacer-mounts";
 import {boardOverhang, drawBoard, SELECTION_COLOR} from "../board-render";
 import type {BoardView} from "../board-render";
 import type {ProjectFile} from "../project-file/project-file";
@@ -113,8 +114,9 @@ export function redrawCanvas() {
     if (!ViewState.solderSide) drawBuildExtras(boardPainter, building);
   } else if (dragFrom) {
     if (DotState.hoverDot && DotState.hoverDot !== dragFrom) drawWirePreview(boardPainter, wireDragRoute(DotState.hoverDot), false, wireDragKind());
-  } else if (DotState.hoverDot) {
-    behaviorOf(tool).drawPreview?.(tool, DotState.hoverDot, boardPainter);
+  } else {
+    const dot = previewDot();
+    if (dot) behaviorOf(tool).drawPreview?.(tool, dot, boardPainter);
   }
   const box = selectionBox();
   if (box) {

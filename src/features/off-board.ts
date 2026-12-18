@@ -1,3 +1,4 @@
+import {mountOccupied} from "./spacer-mounts";
 import {contactCheck} from "./breadboard-holes";
 import type {Part} from "../interfaces/placed-part.interface";
 import {Point} from "../interfaces/point.interface";
@@ -35,6 +36,7 @@ export function straddlesEdge(part: Part): boolean {
 
 // Whether a part is off the board: every pin of it off.
 export function isOffBoardPart(part: Part): boolean {
+  if (part.kind === "advanced-component" && part.anchorDot.mount) return false;
   const pins = part.getPinPositions();
   return (pins.length ? pins : part.getAnchorDots()).every(pin => !isOnBoardPoint(pin));
 }
@@ -74,5 +76,6 @@ export function pinsRefusal(pins: Point[], moving?: Part, smd = !!moving && isSm
 }
 
 export function partRefusal(part: Part): string | undefined {
+  if (part.kind === "advanced-component" && mountOccupied(part.anchorDot, part)) return "Mounting hole already in use";
   return pinsRefusal(part.getPinPositions(), part);
 }

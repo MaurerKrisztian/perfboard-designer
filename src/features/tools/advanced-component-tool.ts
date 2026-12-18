@@ -1,3 +1,4 @@
+import {spacerMountAt} from "../spacer-mounts";
 import {drawPart} from "../../board-render";
 import {ActiveTool, ToolState} from "../../state/ToolState";
 import {IDot} from "../../interfaces/dot.interface";
@@ -54,9 +55,10 @@ function ghostAt(tool: AdvancedComponentTool, hoverDot: IDot): PlacedAdvancedCom
 // A part that would sit across the board's edge (off-board.ts) isn't placed, and the tool stays
 // armed.
 export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
-  onPointerDown(tool, {hoverDot, keepArmed}) {
-    if (!hoverDot) return false;
+  onPointerDown(tool, {hoverDot, keepArmed, x, y}) {
     const def = advancedDefinitionFor(tool);
+    if (!tool.custom && def?.spacerHeightMm) hoverDot = spacerMountAt(x, y) ?? hoverDot;
+    if (!hoverDot) return false;
     if (tool.planned) {
       const part = partAt(tool, hoverDot, def?.gridSizable ? 0 : tool.rotation);
       if (partRefusal(part)) return true;
@@ -90,7 +92,7 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   drawPreview(tool, hoverDot, painter) {
     const ghost = ghostAt(tool, hoverDot);
     if (!ghost) return;
-    drawPart(painter, {kind: "advanced-component", entry: ghost.serialize()}, previewLook());
+    drawPart(painter, {kind: "advanced-component", entry: ghost.previewEntry()}, previewLook());
     const refused = partRefusal(ghost);
     if (refused) drawRefusal(painter, hoverDot, refused);
   },
@@ -98,7 +100,7 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   preview(tool, hoverDot) {
     const ghost = ghostAt(tool, hoverDot);
     if (!ghost) return undefined;
-    return {parts: [{kind: "advanced-component", entry: ghost.serialize()}], ...(partRefusal(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
+    return {parts: [{kind: "advanced-component", entry: ghost.previewEntry()}], ...(partRefusal(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
   },
 
   statusText(tool) {
@@ -108,6 +110,7 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
       const size = tool.planned.rows && tool.planned.cols ? ` ${tool.planned.cols}×${tool.planned.rows}` : "";
       return plannedStatus(tool.planned, `${name}${size}`, "Click a pad to place it • R to rotate");
     }
+    if (def?.spacerHeightMm) return `${name} [Click a mounting hole or pad • Shift+click to place more]`;
     if (def?.gridSizable) {
       return tool.start ? `Placing ${name} [Click the opposite corner • Shift+click to place more]` : `${name} [Click the first corner]`;
     }

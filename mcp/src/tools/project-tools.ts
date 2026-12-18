@@ -1,6 +1,7 @@
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
-import {fileVersionFor, ProjectFile} from "../editor";
+import {DEFAULT_APPEARANCES, fileVersionFor, ProjectFile} from "../editor";
+import {appearanceInput, resolveAppearance} from "../board-appearance";
 import {EXAMPLE_IDS, EXAMPLES, exampleProject} from "../examples";
 import {circuitFields, editOp} from "../edit-ops";
 import {applyEdits, isEditError, pinsOf} from "../edit-project";
@@ -24,11 +25,12 @@ export function registerProjectTools(server: McpServer) {
       rows: z.number().int().min(1).max(500).optional().describe(`Holes down. ${DEFAULT_ROWS} when left out.`),
       type: z.enum(["perfboard", "stripboard"]).optional().describe("perfboard (default): a separate pad per hole. stripboard: copper strips joining every hole along each row (or column)."),
       strips: z.enum(["horizontal", "vertical"]).optional().describe("A stripboard's strips: along rows (horizontal, default) or columns."),
+      appearance: appearanceInput,
       name: z.string().optional().describe("The project's name, used by make_share_link."),
       example: z.enum(EXAMPLE_IDS).optional().describe(`Start from an example instead of a blank board: ${Object.entries(EXAMPLES).map(([id, e]) => `"${id}" (${e.title})`).join(", ")}.`),
     },
     annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false},
-  }, async ({cols, rows, type, strips, name, example}) => {
+  }, async ({cols, rows, type, strips, name, example, appearance}) => {
     let project: ProjectFile;
     if (example) {
       if (cols || rows || type || strips) return failure("An example comes with its board: leave out cols, rows, type and strips, and change it with edit_project's set_board.");
@@ -37,6 +39,12 @@ export function registerProjectTools(server: McpServer) {
       if (strips && type !== "stripboard") return failure("`strips` is for a stripboard: add type \"stripboard\".");
       project = blankProject(cols ?? DEFAULT_COLS, rows ?? DEFAULT_ROWS, type === "stripboard" ? strips ?? "horizontal" : undefined);
     }
+    try {
+      setInitialAppearance(project.board, appearance);
+    } catch (error) {
+      if (isEditError(error)) return failure(error.message);
+      throw error;
+    }
     const held = await holdProject(project, {name: name ?? (example ? EXAMPLES[example].title : undefined)});
     return reply({...await previewLink(held), ...checkedProject(held), project: held.project});
   });
@@ -44,12 +52,14 @@ export function registerProjectTools(server: McpServer) {
   server.registerTool("create_circuit", {
     title: "Create a circuit and draw its schematic",
     description: 'Start a project from a circuit in one call. Give components or parts, and the nets between them. No coordinates required. Example {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. Returns a projectId. When previewUrl is present, give it to the user before editing so they can follow live. Use edit_project for incremental changes and render_board with view "schematic" for a PNG.',
-    inputSchema: {name: z.string().optional(), ...circuitFields},
+    inputSchema: {name: z.string().optional(), appearance: appearanceInput, ...circuitFields},
     annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false},
-  }, async ({name, ...circuit}) => {
+  }, async ({name, appearance, ...circuit}) => {
     let result;
     try {
-      result = applyEdits(blankProject(DEFAULT_COLS, DEFAULT_ROWS), [{op: "set_schematic", ...circuit}]);
+      const project = blankProject(DEFAULT_COLS, DEFAULT_ROWS);
+      setInitialAppearance(project.board, appearance);
+      result = applyEdits(project, [{op: "set_schematic", ...circuit}]);
     } catch (error) {
       if (isEditError(error)) return failure(error.message);
       throw error;
@@ -116,6 +126,14 @@ export function registerProjectTools(server: McpServer) {
 // An empty board; a stripboard when it has strips.
 function blankProject(cols: number, rows: number, strips?: "horizontal" | "vertical"): ProjectFile {
   const board: ProjectFile["board"] = strips ? {type: "stripboard", cols, rows, strips, cuts: []} : {type: "perfboard", cols, rows};
+  board.appearance = {...DEFAULT_APPEARANCES[board.type]};
   const empty = {pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [], customIcs: []};
   return {version: fileVersionFor({board, ...empty}), board, ...empty};
+}
+
+function setInitialAppearance(board: ProjectFile["board"], input: z.infer<typeof appearanceInput>) {
+  if (board.type === "breadboard" || input === undefined) return;
+  const appearance = resolveAppearance(board.type, input, board.appearance);
+  if (appearance) board.appearance = appearance;
+  else delete board.appearance;
 }

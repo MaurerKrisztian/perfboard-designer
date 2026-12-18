@@ -1,3 +1,4 @@
+import {mountingHoles} from "./mounting-holes";
 import {GridPos} from "./grid";
 import {holeName, NamedBoard} from "./hole-names";
 import type {ProjectFile, SavedBoard} from "./project-file";
@@ -117,6 +118,11 @@ export function resizedPlaces(
   const parts = new Map<string, GridPos>();
   const pinShifts = new Map<string, GridPos>();
   for (const part of partPins(project)) {
+    if (part.cornerMount && part.mountingHole) {
+      const [c, r] = part.mountingHole;
+      if (mountingHoles({...old, cols, rows}).length) parts.set(part.ref, [c ? grown[0] : 0, r ? grown[1] : 0]);
+      continue;
+    }
     const pins = part.mountingHole ? [part.mountingHole] : part.pins.map(pin => pin.at);
     const placed = anchors.get(part.ref) ?? [];
     if (pins.length && !pins.some(onOld)) {

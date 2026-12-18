@@ -3,6 +3,7 @@
 // server all draw boards the same way. This file is its whole public face: code outside
 // src/board-render/ imports from here only. ARCHITECTURE.md ("Rendering") explains the design.
 
+export * from "./board-surface";
 export {drawBoard, boardSizePx} from "./draw-board";
 export {boardOverhang, NO_OVERHANG, type Overhang} from "./board-overhang";
 export {solderJoints} from "./layers/solder-side";
@@ -19,7 +20,7 @@ export {SvgPainter, type SvgIcons, type SvgPainterOptions} from "./painter/svg-p
 export {cssFont} from "./painter/fonts";
 
 // Single parts, for the editor's placement previews.
-export {drawPart, iconsUsedBy, onCopperSide} from "./artists";
+export {boardParts, drawPart, iconsUsedBy, onCopperSide} from "./artists";
 export type {BoardPart, PartLook} from "./artists/part-artist";
 
 // Geometry the editor's hit tests share with the drawing, so clicking and drawing agree.

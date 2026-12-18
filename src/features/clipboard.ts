@@ -62,6 +62,11 @@ function holesBetween(a: GridPos, b: GridPos): GridPos[] {
 
 // The corners of the box around a part: its pins and the holes it covers.
 function partBox(part: Part): [GridPos, GridPos] {
+  // A copied corner spacer pastes as ordinary hardware on the grid.
+  if (part.kind === "advanced-component" && part.anchorDot.mount) {
+    const [c, r] = part.anchorDot.mount.corner;
+    return [[c - 1, r - 1], [c + 1, r + 1]];
+  }
   const holes = [...part.getOccupiedPositions(), ...part.getPinPositions()].map(toGridPos);
   const cols = holes.map(([col]) => col), rows = holes.map(([, row]) => row);
   return [[Math.min(...cols), Math.min(...rows)], [Math.max(...cols), Math.max(...rows)]];
@@ -91,6 +96,7 @@ function copyOf(parts: Part[], lines: ILine[]): Copy | undefined {
     // A copy of its own: a part's nested fields (a custom part's spec) mustn't be shared.
     const saved = structuredClone(partEntry(part));
     delete saved.entry.instanceId;
+    if (saved.kind === "advanced-component") delete saved.entry.cornerMount;
     saved.entry.ref = "";
     return shiftedEntry(saved, back);
   });

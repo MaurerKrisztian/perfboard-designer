@@ -1,4 +1,7 @@
-import {gridToPx, GRID_PITCH_PX} from "../../project-file/grid";
+import {SURFACE_PAD_RADIUS} from "../board-looks/surface-look";
+import {boardLetters, silkColor} from "../board-surface";
+import {boardSizeMm} from "../../project-file/board-size";
+import {gridToPx, GRID_PITCH_PX, HOLE_PITCH_MM} from "../../project-file/grid";
 import {columnLabel, rowLabel} from "../../project-file/hole-names";
 import {SavedBoard} from "../../project-file/project-file";
 import {Painter} from "../painter/painter";
@@ -11,22 +14,35 @@ import {PAD_RADIUS} from "../palette";
 
 const PRINT_COLOR = "rgba(255,255,255,0.78)";
 const PRINT_FONT = {family: "sans", size: 9, weight: 600} as const;
-// Midway between the board's edge and the first holes' pads.
-const INSET = (GRID_PITCH_PX / 2 - PAD_RADIUS) / 2;
 
-// `mirrored`: the board seen from below, so the columns run right to left (the text still reads).
-export function drawHoleLabels(painter: Painter, board: SavedBoard, width: number, height: number, mirrored = false) {
-  const style = {font: PRINT_FONT, color: PRINT_COLOR, align: "center", baseline: "middle"} as const;
+// On the bottom face the columns run right to left, with text still readable.
+export function drawHoleLabels(painter: Painter, board: SavedBoard, width: number, height: number, face: "top" | "bottom" | "circuit" = "top") {
+  const mirrored = face === "bottom";
+  const appearance = face !== "circuit" && board.type !== "breadboard" ? board.appearance : undefined;
+  if (appearance?.silk === "none") return;
+  const color = appearance ? silkColor(appearance) : PRINT_COLOR;
+  if (appearance && boardSizeMm(board).nominal) {
+    const scale = GRID_PITCH_PX / HOLE_PITCH_MM;
+    for (const label of boardLetters(board, mirrored)) {
+      painter.text(label.text, width / 2 + label.x * scale, height / 2 + label.y * scale, {
+        font: {...PRINT_FONT, size: label.size * scale}, maxWidth: label.maxWidth * scale, color, align: "center", baseline: "middle",
+      });
+    }
+    return;
+  }
+  const inset = (GRID_PITCH_PX / 2 - (appearance ? SURFACE_PAD_RADIUS : PAD_RADIUS)) / 2;
+  const style = {font: PRINT_FONT, color, align: "center", baseline: "middle"} as const;
   for (let col = 0; col < board.cols; col++) {
     const x = mirrored ? width - gridToPx(col) : gridToPx(col);
     const label = columnLabel(board, col);
-    painter.text(label, x, INSET, style);
-    painter.text(label, x, height - INSET, style);
+    painter.text(label, x, inset, style);
+    painter.text(label, x, height - inset, style);
   }
   for (let row = 0; row < board.rows; row++) {
     const y = gridToPx(row);
     const label = rowLabel(board, row);
-    painter.text(label, INSET, y, style);
-    painter.text(label, width - INSET, y, style);
+    const side = appearance ? {...style, maxWidth: inset * 1.95} : style;
+    painter.text(label, inset, y, side);
+    painter.text(label, width - inset, y, side);
   }
 }

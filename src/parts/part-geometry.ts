@@ -32,6 +32,8 @@ export function boxAround(points: GridPoint[], pad: number): GridBox {
 
 // A fixed-pin (advanced) part, as a project file places it.
 export interface AdvancedPlacement {
+  // A corner drill sits in the bare rim, outside the electrical grid.
+  cornerMount?: true;
   // The anchor pin (the definition's first pin), or a grid-sizable block's top-left pin.
   at: readonly [number, number];
   rotation: Rotation;
@@ -86,7 +88,7 @@ export function advancedPartShape(def: AdvancedComponentDefinition, part: Advanc
   });
 
   const pins = place(advancedPinOffsets(def, part.rows, part.cols));
-  const covered = place(def.shadedOffsets ?? []);
+  const covered = part.cornerMount ? [] : place(def.shadedOffsets ?? []);
 
   let outline: GridPoint[] = [];
   if (def.gridSizable) {

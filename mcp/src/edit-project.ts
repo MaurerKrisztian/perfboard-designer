@@ -1,5 +1,5 @@
 import {
-  mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
+  cornerHole, cornerName, mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
   pinName, type PinNames, pluggedParts, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
   shapedPartSpec, boardMountings, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
@@ -13,6 +13,7 @@ import {
   getComponentDefinition, SMD_PACKAGES, smdPadsFit, withSchematic,
 } from "./editor";
 import {OpError} from "./edit-error";
+import {resolveAppearance} from "./board-appearance";
 import {editSchematic, syncPlacedSymbols, updatePlannedSymbol} from "./edit-schematic";
 import {
   breadboardHole, breadboardHoleName, breadboardShape, breadboardStripAt, hasHole, isBreadboardSize, placedEntries, type PlacedEntry,
@@ -196,6 +197,17 @@ function setMounting(project: ProjectFile, ref: string, mounting: Op<"add_part">
   else found.entry.mounting = mounting;
 }
 
+function checkCornerMount(project: ProjectFile, entry: SavedAdvancedComponent) {
+  const {board} = project;
+  if (entry.custom || !catalogDefinitionFor(entry)?.spacerHeightMm) throw new OpError("Only M3 spacers can use corner mounts.");
+  if (board.type === "breadboard" || !board.appearance?.mounting || !cornerHole(board, entry.at)) {
+    throw new OpError("Choose a corner of a stock board with mounting holes enabled.");
+  }
+  if (project.placedAdvancedComponents.some(p => p !== entry && p.cornerMount && sameHole(p.at, entry.at))) {
+    throw new OpError(`${cornerName(entry.at)} is already in use.`);
+  }
+}
+
 // Places a part: given by `part`, `custom` or `chip`, or, for a ref the project plans but the board
 // hasn't yet, as it's planned (then it's that part: they share its identity).
 function addPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
@@ -276,6 +288,7 @@ function checkSmdPads(project: ProjectFile, id: string, from: GridPos, to: GridP
 }
 
 function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
+  if (op.cornerMount && (!op.part || findPart(op.part)?.kind !== "advanced-component")) throw new OpError("Only M3 spacers can use corner mounts.");
   const given = [op.part, op.custom, op.chip].filter(field => field !== undefined).length;
   if (given !== 1) {
     throw new OpError("Give one of `part` (a catalog id, or the name of a custom part or chip the project has), `custom` (a new part of your own) or `chip` (a new chip or dev board of your own).");
@@ -313,13 +326,18 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
   if (part.kind === "advanced-component") {
     if (!part.sizable) notFor(`${part.id} (not a pin block)`, op, ["rows", "cols"]);
     const ref = claimRef(project, op.ref, part.refPrefix);
-    project.placedAdvancedComponents.push({
+    const entry: SavedAdvancedComponent = {
       ref, definitionId: part.id, at, rotation: op.rotation ?? 0, rows: op.rows ?? 1, cols: op.cols ?? 1,
       ...(op.value ? {value: op.value} : {}),
-    });
+    };
+    if (op.cornerMount) {
+      checkCornerMount(project, entry);
+      entry.cornerMount = true;
+    }
+    project.placedAdvancedComponents.push(entry);
     setMounting(project, ref, op.mounting);
     placed.add(ref);
-    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
+    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${entry.cornerMount ? cornerName(at) : showHole(at)}${turned}${whereItIs(project, ref)}.`;
   }
 
   notFor("a chip", op, ["rows", "cols", "value"]);
@@ -502,6 +520,7 @@ function hashOf(text: string): number {
 function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<string>): string {
   const found = findRef(project, op.ref);
   const said: string[] = [];
+  if (op.cornerMount && found.kind !== "advanced-component") throw new OpError("Only M3 spacers can use corner mounts.");
   const by = op.by ?? [0, 0];
   const moved = (at: readonly number[]) => [at[0] + by[0], at[1] + by[1]];
   if (op.by && (op.at || op.from || op.to)) throw new OpError("Give `by` or new positions, not both.");
@@ -527,8 +546,16 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     const e = found.entry;
     const at = op.at ?? moved(e.at);
     checkPlace(project, at, "`at`");
-    if (!sameHole(at, e.at)) said.push(`now at ${showHole(at)}`);
+    const movedAnchor = !sameHole(at, e.at);
     e.at = toGridPos(at);
+    if (found.kind === "advanced-component" && op.cornerMount) {
+      checkCornerMount(project, found.entry);
+      found.entry.cornerMount = true;
+      said.push(cornerName(e.at));
+    } else if (movedAnchor || (found.kind === "advanced-component" && found.entry.cornerMount && op.cornerMount === false)) {
+      if (found.kind === "advanced-component") delete found.entry.cornerMount;
+      said.push(`now at ${showHole(at)}`);
+    }
     if (op.rotation !== undefined && op.rotation !== e.rotation) {
       // A chip's widthPin and heightPin describe it as placed.
       if (found.kind === "ic" && (op.rotation - found.entry.rotation) % 180 !== 0) {
@@ -849,6 +876,10 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
   const cols = op.cols ?? board.cols;
   const rows = op.rows ?? board.rows;
   const type = op.type ?? board.type;
+  const appearance = resolveAppearance(type, op.appearance, board.appearance);
+  if (!appearance?.mounting && project.placedAdvancedComponents.some(part => part.cornerMount)) {
+    throw new OpError("Move or remove the corner spacers before disabling mounting holes.");
+  }
   const space = op.offBoardSpace ?? offBoardSpace(board);
   if (op.strips && type !== "stripboard") throw new OpError("`strips` is for a stripboard.");
   if (space > MAX_OFF_BOARD_SPACE) throw new OpError(`\`offBoardSpace\` is at most ${MAX_OFF_BOARD_SPACE} holes.`);
@@ -892,21 +923,23 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
     moved.push(`wires[${i}]`);
   });
 
-  const spaceEntry = space ? {offBoardSpace: space} : {};
-  // The board's own hole names, for people, go with it.
-  const names = board.holeNames ? {holeNames: board.holeNames} : {};
+  const details = {
+    cols, rows, ...(space ? {offBoardSpace: space} : {}),
+    ...(board.holeNames ? {holeNames: board.holeNames} : {}), ...(appearance ? {appearance} : {}),
+  };
   if (type === "stripboard") {
     const cuts = board.type === "stripboard" ? board.cuts.filter(([c, r]) => c < cols && r < rows) : [];
-    project.board = {type, cols, rows, ...spaceEntry, ...names, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
+    project.board = {type, ...details, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
   } else {
-    project.board = {type, cols, rows, ...spaceEntry, ...names};
+    project.board = {type, ...details};
   }
   const dropped = board.type === "stripboard" && type === "perfboard" && board.cuts.length;
   const now = project.board;
   const spaceSaid = space ? ` with ${space} holes of space round it for parts off the board (columns ${-space} to ${cols + space - 1}, rows ${-space} to ${rows + space - 1})` : "";
   return `The board is now a ${now.cols}×${now.rows} ${now.type}${now.type === "stripboard" ? ` with ${now.strips} strips` : ""}${spaceSaid}.`
+    + (op.appearance === undefined ? "" : appearance ? ` Board color ${appearance.color}, ${appearance.finish} finish.` : " Original look restored.")
     + `${dropped ? ` Its ${dropped} cut${dropped === 1 ? " was" : "s were"} dropped.` : ""}`
-    + `${moved.length ? ` Off the board, ${moved.join(", ")} moved with the edge${moved.length === 1 ? "" : "s"} past ${moved.length === 1 ? "it" : "them"}.` : ""}`;
+    + `${moved.length ? ` ${moved.join(", ")} moved with the board edges.` : ""}`;
 }
 
 // The breadboard's size, and the space it keeps round it for parts off it (a battery holder, a

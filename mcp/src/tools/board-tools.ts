@@ -104,8 +104,8 @@ export function registerBoardTools(server: McpServer) {
     const wanted = refs?.map(ref => ref.toUpperCase());
     const parts = partPins(read.project)
       .filter(part => !wanted || wanted.includes(part.ref.toUpperCase()))
-      .map(({ref, kind, part, known, pins, mountingHole, coveredHoles}) => ({
-        ref, kind, part, ...(known ? {} : {unknownPart: true}), pins, ...(mountingHole ? {mountingHole} : {}), ...(coveredHoles.length ? {coveredHoles} : {}),
+      .map(({ref, kind, part, known, pins, mountingHole, cornerMount, coveredHoles}) => ({
+        ref, kind, part, ...(known ? {} : {unknownPart: true}), pins, ...(mountingHole ? {mountingHole, ...(cornerMount ? {cornerMount} : {})} : {}), ...(coveredHoles.length ? {coveredHoles} : {}),
       }));
     return reply({board: boardSummary(read.project.board), parts});
   });

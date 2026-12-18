@@ -1,3 +1,4 @@
+export {cornerHole, cornerName} from "../../src/project-file/mounting-holes";
 export {mountingChoices, boardMountings} from "../../src/project-file/mounting";
 // Everything this server takes from the editor (../../src): its project file format, parts
 // definitions, the shared code that reads a board (pins, nets, wire crossings, share links), the
@@ -9,8 +10,9 @@ export {mountingChoices, boardMountings} from "../../src/project-file/mounting";
 export {GRID_PITCH_PX, type GridPos} from "../../src/project-file/grid";
 export {
   fileVersionFor, PROJECT_FILE_VERSION, type ProjectFile, type Rotation, type SavedAdvancedComponent, type SavedCustomIc, type SavedIc,
-  type SavedWire,
+  type SavedWire, type SolderedBoardType,
 } from "../../src/project-file/project-file";
+export {BOARD_COLORS, BOARD_PRESETS, DEFAULT_APPEARANCES, readAppearance, type BoardAppearance} from "../../src/project-file/board-appearance";
 export {holesAlong, isSolderPath, solderPathHoles, wireLegs, wirePoints} from "../../src/project-file/wire-path";
 export {ProjectFileError, readCustomPart, readProjectFile} from "../../src/project-file/read-project-file";
 export {BoardRefs, isValidRef, type PartKind} from "../../src/project-file/part-refs";

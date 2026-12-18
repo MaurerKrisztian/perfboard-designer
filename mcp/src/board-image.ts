@@ -9,7 +9,8 @@ export const PUBLIC_IMAGE_URL = "https://mcp.perfboarddesigner.com/render.svg";
 
 // `gridOnly`: start at the grid origin for a crop specified in hole coordinates.
 export function boardSvg(project: ProjectFile, gridOnly = false): string {
-  return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true}, crop: gridOnly ? "grid" : undefined});
+  const holeLabels = project.board.type !== "breadboard" && !!project.board.appearance;
+  return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true, holeLabels}, crop: gridOnly ? "grid" : undefined});
 }
 
 // Grid steps of paper round a schematic's picture.

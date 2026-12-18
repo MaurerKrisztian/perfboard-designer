@@ -1,6 +1,6 @@
 import {boardMountings} from "../project-file/mounting";
 import {Box3, Group, Material, Mesh, Object3D, Vector3} from "three";
-import {type BoardPart, onCopperSide} from "../board-render";
+import {type BoardPart, boardParts, onCopperSide} from "../board-render";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import {isSolderPath} from "../project-file/wire-path";
@@ -88,15 +88,6 @@ export function partLook(part: BoardPart): {key: string; at: GridPos} {
     case "advanced-component":
       return {key: `advanced:${JSON.stringify(lookOf(part.entry, "at"))}`, at: part.entry.at};
   }
-}
-
-/** Every placed part of a project file, in the order the file lists them. */
-export function boardParts(project: Pick<ProjectFile, "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">): BoardPart[] {
-  return [
-    ...project.placedIcs.map((entry): BoardPart => ({kind: "ic", entry})),
-    ...project.placedStandardComponents.map((entry): BoardPart => ({kind: "standard-component", entry})),
-    ...project.placedAdvancedComponents.map((entry): BoardPart => ({kind: "advanced-component", entry})),
-  ];
 }
 
 /** Builds one part where its entry puts it. */
@@ -359,7 +350,7 @@ export class BoardModel {
   /** How high (mm) a part about to be placed would stand where its entry puts it: off the board, or
    *  plugged into the female headers there. */
   liftFor(part: BoardPart): number {
-    if (isUnderBoard(part)) return 0;
+    if (isUnderBoard(part) || (part.kind === "advanced-component" && part.entry.cornerMount)) return 0;
     const lift = this.liftAt(partLook(part).at);
     if (lift || (part.kind === "advanced-component" && isFemaleHeader(part.entry))) return lift;
     const [pins] = partPins({

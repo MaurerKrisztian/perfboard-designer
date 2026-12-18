@@ -1,8 +1,9 @@
 import {useEffect, useState} from "react";
 import {BoardState} from "../../state/BoardState";
-import {switchBoard} from "../../features/board-type";
+import {mountsInUse, switchBoard} from "../../features/board-type";
 import {boardSize, resizeBoard, setOffBoardSpace} from "../../features/project/resize-grid";
 import {DEFAULT_OFF_BOARD_SPACE, MAX_OFF_BOARD_SPACE} from "../../project-file/off-board";
+import {BoardAppearanceButton} from "../components/BoardAppearanceButton";
 import {NumberField} from "../components/NumberField";
 import {cx} from "../lib/class-names";
 import {GRID_PRESETS} from "../../project-file/board-size";
@@ -24,6 +25,8 @@ import {Icon} from "../components/Icon";
 export function BoardSection() {
   const setup = useEditor(() => BoardState.setup);
   const space = useEditor(() => BoardState.offBoardSpace);
+  const mounted = useEditor(mountsInUse);
+  const holeNames = useEditor(() => BoardState.holeNames);
   const topLeft = useEditor(() => openHoleName([0, 0]));
   const cols = useEditor(() => boardSize().cols);
   const rows = useEditor(() => boardSize().rows);
@@ -79,6 +82,10 @@ export function BoardSection() {
           }}>{preset.widthMm / 10}x{preset.heightMm / 10}</button>
         ))}
       </div>
+      {setup.type !== "breadboard" && (
+        <BoardAppearanceButton board={{...setup, type: setup.type, cols, rows}} holeNames={holeNames} mounted={mounted}
+          onChange={appearances => switchBoard({appearances})}/>
+      )}
       <div className="board-off">
         <label className={cx("board-off-switch", space > 0 && "is-on")}
           title="Room round the board for pots, jacks and switches on the case, wired to it">

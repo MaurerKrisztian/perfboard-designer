@@ -1,3 +1,4 @@
+import type {BoardAppearance} from "./board-appearance";
 import {GridPos} from "./grid";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
@@ -80,6 +81,7 @@ export interface SavedPerfboard {
   rows: number;
   offBoardSpace?: number;
   holeNames?: SavedHoleNames;
+  appearance?: BoardAppearance;
 }
 
 export interface SavedStripboard {
@@ -88,6 +90,7 @@ export interface SavedStripboard {
   rows: number;
   offBoardSpace?: number;
   holeNames?: SavedHoleNames;
+  appearance?: BoardAppearance;
   strips: StripDirection;
   // Holes where the strip is cut (drilled through). A cut splits its strip in two, and the cut
   // hole itself connects to neither side: a lead in it is connected to nothing.
@@ -215,6 +218,9 @@ export interface SavedStandardComponent {
 }
 
 export interface SavedAdvancedComponent {
+  // A spacer in a stock mounting drill. "at" identifies the corresponding grid
+  // corner for older readers, but the spacer occupies no electrical hole.
+  cornerMount?: true;
   mounting?: Mounting;
   instanceId?: string;
   ref: string;

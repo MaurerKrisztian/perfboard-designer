@@ -1,3 +1,5 @@
+import type {SavedBoard} from "../../project-file/project-file";
+import type {Paint, Painter} from "../painter/painter";
 import {boardMarginPx} from "../../project-file/board-size";
 import {gridToPx, GRID_PITCH_PX} from "../../project-file/grid";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../../project-file/stripboard-geometry";
@@ -17,21 +19,7 @@ export const stripboardLook: BoardLook = {
   paintBoard(painter, board, width, height) {
     const margin = boardMarginPx(board);
     painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, {fill: STRIPBOARD_COLOR});
-    if (board.type !== "stripboard") return;
-    const horizontal = board.strips === "horizontal";
-    const pitch = GRID_PITCH_PX;
-    if (horizontal) {
-      for (let y = pitch / 2; y < height; y += pitch) painter.rect(0, y - STRIP_WIDTH / 2, width, STRIP_WIDTH, {fill: COPPER_COLOR});
-    } else {
-      for (let x = pitch / 2; x < width; x += pitch) painter.rect(x - STRIP_WIDTH / 2, 0, STRIP_WIDTH, height, {fill: COPPER_COLOR});
-    }
-    // A pixel past the strip's edges on both sides, so no copper sliver is left by antialiasing.
-    const across = STRIP_WIDTH + 2;
-    for (const [col, row] of board.cuts) {
-      const x = gridToPx(col), y = gridToPx(row);
-      if (horizontal) painter.rect(x - CUT_GAP / 2, y - across / 2, CUT_GAP, across, {fill: STRIPBOARD_COLOR});
-      else painter.rect(x - across / 2, y - CUT_GAP / 2, across, CUT_GAP, {fill: STRIPBOARD_COLOR});
-    }
+    paintStrips(painter, board, width, height, STRIPBOARD_COLOR, COPPER_COLOR);
   },
 
   // The strip is the copper, so a hole is just the drilled hole.
@@ -43,3 +31,21 @@ export const stripboardLook: BoardLook = {
     },
   },
 };
+
+export function paintStrips(painter: Painter, board: SavedBoard, width: number, height: number, base: string, metal: Paint) {
+  if (board.type !== "stripboard") return;
+  const horizontal = board.strips === "horizontal";
+  const pitch = GRID_PITCH_PX;
+  if (horizontal) {
+    for (let y = pitch / 2; y < height; y += pitch) painter.rect(0, y - STRIP_WIDTH / 2, width, STRIP_WIDTH, {fill: metal});
+  } else {
+    for (let x = pitch / 2; x < width; x += pitch) painter.rect(x - STRIP_WIDTH / 2, 0, STRIP_WIDTH, height, {fill: metal});
+  }
+  // A pixel past the strip's edges on both sides, so no copper sliver is left by antialiasing.
+  const across = STRIP_WIDTH + 2;
+  for (const [col, row] of board.cuts) {
+    const x = gridToPx(col), y = gridToPx(row);
+    if (horizontal) painter.rect(x - CUT_GAP / 2, y - across / 2, CUT_GAP, across, {fill: base});
+    else painter.rect(x - across / 2, y - CUT_GAP / 2, across, CUT_GAP, {fill: base});
+  }
+}

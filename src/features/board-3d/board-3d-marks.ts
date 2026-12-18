@@ -1,3 +1,4 @@
+import {previewDot} from "../spacer-mounts";
 import type {BoardItem} from "../../board-render";
 import type {BoardLabel, BoardMarks, PinLabel} from "../../viewer-3d/board-editor-3d";
 import {GridPos, gridToPx, toGridPos} from "../../project-file/grid";
@@ -66,7 +67,7 @@ export function marks3d(project: ProjectFile): BoardMarks {
   };
 
   // What the tool would do at the hole under the pointer, or the wire being dragged out.
-  const dot = DotState.hoverDot;
+  const dot = previewDot();
   const dragFrom = wireDragFrom();
   if (dragFrom) {
     if (dot && dot !== dragFrom) marks.route = route(wireDragRoute(dot), wireDragKind(), false);
@@ -74,7 +75,7 @@ export function marks3d(project: ProjectFile): BoardMarks {
     const preview = behaviorOf(tool).preview?.(tool, dot);
     if (preview?.parts) marks.ghosts = preview.parts;
     if (preview?.route) marks.route = route(preview.route.points, preview.route.kind, preview.route.ringEnd);
-    if (preview?.ring) marks.rings = [{at: toGridPos(preview.ring.dot), color: preview.ring.color}];
+    if (preview?.ring) marks.rings = [{at: preview.ring.dot.mount?.center ?? toGridPos(preview.ring.dot), color: preview.ring.color}];
   }
 
   // A surface-mount part is under the board, so from above it's seen through it, a little off its pads

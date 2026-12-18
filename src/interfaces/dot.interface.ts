@@ -1,4 +1,8 @@
+import type {MountingHole} from "../project-file/mounting-holes";
+
 export interface IDot {
+  // A mechanical anchor used only by a spacer, never part of the electrical grid.
+  mount?: MountingHole;
   // The hole's note ("+9V"), shown under it.
   description?: string | null;
   // Stripboard only: the strip is cut (drilled through) at this hole. See SavedStripboard.cuts.

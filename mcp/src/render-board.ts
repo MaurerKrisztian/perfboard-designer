@@ -1,5 +1,5 @@
 import {
-  computeNets, fittingText, GridPos, hasHole, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
+  computeNets, cornerName, fittingText, GridPos, hasHole, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
   ProjectFile, solderPathHoles, wireFittings, wireLegs, wirePoints,
 } from "./editor";
 import {holeKey, joinList, showHole} from "./text";
@@ -100,7 +100,7 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   const rank = (part: (typeof parts)[number]) => part.side === "bottom" ? -1 : plugged.has(part.ref) ? 1 : 0;
   const stacked = parts.map((part, i) => ({part, i})).sort((a, b) => rank(a.part) - rank(b.part));
   for (const {part, i} of stacked) {
-    if (part.mountingHole) set(part.mountingHole, partKey(i));
+    if (part.mountingHole && !part.cornerMount) set(part.mountingHole, partKey(i));
     part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`));
   }
 
@@ -144,7 +144,8 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     for (const {part, i} of shownParts) {
       const value = values.get(part.ref);
       if (part.mountingHole) {
-        out.push(`${partKey(i)} ${part.ref} ${part.part} at ${showHole(part.mountingHole)} (mounting hole)`);
+        const where = part.cornerMount ? cornerName(part.mountingHole) : `${showHole(part.mountingHole)} (mounting hole)`;
+        out.push(`${partKey(i)} ${part.ref} ${part.part} at ${where}`);
         continue;
       }
       const labelled = part.pins.some(pin => pin.label);

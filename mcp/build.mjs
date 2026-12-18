@@ -53,6 +53,7 @@ const shared = {
     SHARE_LINKS_DOC: JSON.stringify(read("../docs/share-links.md")),
     PROJECT_FILE_SOURCE: JSON.stringify([
       read("../src/project-file/project-file.ts"),
+      read("../src/project-file/board-appearance.ts").split("export const BOARD_COLORS")[0],
       read("../src/project-file/requirements.ts").split("type Inventory")[0],
       read("../src/project-file/schematic/schematic-file.ts").split("// The sheet's grid step")[0],
     ].join("\n")),

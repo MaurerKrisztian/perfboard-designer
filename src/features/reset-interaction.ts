@@ -23,7 +23,7 @@ export function resetInteraction() {
 // state above, hover targets, the undo history and what the autorouter last did.
 export function resetForNewBoard() {
   resetInteraction();
-  DotState.hoverDot = undefined;
+  DotState.hoverTarget = undefined;
   ViewState.hoverValue = undefined;
   LineState.hoverLine = undefined;
   HistoryState.clear();

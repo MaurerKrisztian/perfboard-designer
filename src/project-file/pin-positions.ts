@@ -1,3 +1,4 @@
+import {physicalPlacement} from "./mounting-holes";
 import {GridPos} from "./grid";
 import {ProjectFile} from "./project-file";
 import {getComponentDefinition} from "../parts/component-definitions";
@@ -29,6 +30,8 @@ export interface PartPins {
   pins: PlacedPin[];
   // Pinless hardware occupies this hole on both faces without making an electrical connection.
   mountingHole?: GridPos;
+  // This is a separate stock drill, identified by its nearest grid corner.
+  cornerMount?: true;
   // Holes under the body that aren't pins (a chip's middle, a pot's skipped holes).
   coveredHoles: GridPos[];
   // Where the body sits, for overlap checks. Absent for two-lead parts, whose body hangs between
@@ -62,7 +65,7 @@ function chipBox(from: GridPos, to: GridPos, length: number, width: number): Box
   return {left: cx - reachX, top: cy - reachY, right: cx + reachX, bottom: cy + reachY};
 }
 
-export function partPins(project: Pick<ProjectFile, "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">): PartPins[] {
+export function partPins(project: Pick<ProjectFile, "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents"> & Partial<Pick<ProjectFile, "board">>): PartPins[] {
   const parts: PartPins[] = [];
 
   for (const ic of project.placedIcs) {
@@ -98,13 +101,14 @@ export function partPins(project: Pick<ProjectFile, "placedIcs" | "placedStandar
       parts.push({ref: part.ref, kind: "advanced-component", part: part.definitionId, known: false, pins: [{pin: 1, at: part.at}], coveredHoles: []});
       continue;
     }
-    const shape = advancedPartShape(def, part);
+    const shape = advancedPartShape(def, project.board ? physicalPlacement(project.board, part) : part);
     parts.push({
       ref: part.ref, kind: "advanced-component", part: part.custom?.name ?? part.definitionId, known: true,
       // Any pin with a name (its own, the definition's, or a pin block's renamed one) is labelled
       // with it, so the nets name it that way; a numbered pin is not.
       pins: shape.pins.map((p, i) => ({pin: i + 1, ...(def.pinLabels?.[i] ? {label: def.pinLabels[i]} : {}), at: hole(p)})),
       ...(shape.pins.length ? {} : {mountingHole: part.at}),
+      ...(part.cornerMount ? {cornerMount: true as const} : {}),
       coveredHoles: shape.covered.map(hole),
       body: shape.body,
       ...(part.mounting === "bottom" ? {bottomHeader: true} : {}),

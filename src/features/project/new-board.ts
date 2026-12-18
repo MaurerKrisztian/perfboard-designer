@@ -1,4 +1,6 @@
-import {ProjectFile, SavedBoard, SolderedBoardType, StripDirection} from "../../project-file/project-file";
+import {DEFAULT_APPEARANCES, readAppearance} from "../../project-file/board-appearance";
+import type {BoardSetup} from "../../state/BoardState";
+import {ProjectFile, SavedBoard, SolderedBoardType} from "../../project-file/project-file";
 import {MAX_BOARD_SIDE} from "../../project-file/read-project-file";
 import {projectBoardLayout} from "../layouts";
 import {holesAlong} from "../../project-file/grid";
@@ -10,10 +12,8 @@ import {boardSize, resizeBoard} from "./resize-grid";
 // project was made (kept in localStorage), else the open board's. The empty board's start card
 // changes the open board the same way.
 
-export interface NewBoard {
+export interface NewBoard extends BoardSetup {
   type: SolderedBoardType;
-  // Stripboard only, but kept on a perfboard so switching back restores it.
-  strips: StripDirection;
   cols: number;
   rows: number;
 }
@@ -32,7 +32,13 @@ function rememberedBoard(): NewBoard | undefined {
     if (type !== "perfboard" && type !== "stripboard") return undefined;
     if (strips !== "horizontal" && strips !== "vertical") return undefined;
     if (!isSide(cols) || !isSide(rows)) return undefined;
-    return {type, strips, cols, rows};
+    const saved = (raw as NewBoard).appearances;
+    // Once an appearance has been picked, a missing entry means Original look.
+    const appearances = saved && typeof saved === "object" ? {
+      perfboard: readAppearance("perfboard", saved.perfboard),
+      stripboard: readAppearance("stripboard", saved.stripboard),
+    } : DEFAULT_APPEARANCES;
+    return {type, strips, cols, rows, appearances};
   } catch (e) {
     console.error("Failed to read the last new project's board from localStorage", e);
     return undefined;
@@ -43,7 +49,8 @@ function rememberedBoard(): NewBoard | undefined {
 export function openBoard(): NewBoard {
   const board = projectBoardLayout();
   const type = board.setup.type === "stripboard" ? "stripboard" : "perfboard";
-  return {type, strips: board.setup.strips, cols: holesAlong(board.gridWidth), rows: holesAlong(board.gridHeight)};
+  const appearances = {...DEFAULT_APPEARANCES, ...board.setup.appearances};
+  return {type, appearances, strips: board.setup.strips, cols: holesAlong(board.gridWidth), rows: holesAlong(board.gridHeight)};
 }
 
 // What the New project card starts with.
@@ -62,7 +69,9 @@ export function rememberNewBoard(board: NewBoard) {
 // The board's entry in a project file: a fresh one, so a stripboard has no cuts yet.
 export function savedBoardFor(board: NewBoard): SavedBoard {
   const {type, strips, cols, rows} = board;
-  return type === "stripboard" ? {type, cols, rows, strips, cuts: []} : {type, cols, rows};
+  const appearance = board.appearances?.[type];
+  const grid = {cols, rows, ...(appearance ? {appearance} : {})};
+  return type === "stripboard" ? {type, ...grid, strips, cuts: []} : {type, ...grid};
 }
 
 // A project with nothing on this board yet: the New project card's preview.
@@ -76,7 +85,7 @@ export function emptyProjectOn(board: NewBoard): ProjectFile {
 // Changes the open board to this one: its type at once (one undoable step), its size by resizing,
 // which asks first if anything would fall off the edge. For the empty board's start card.
 export async function changeOpenBoard(board: NewBoard) {
-  switchBoard({type: board.type, strips: board.strips});
+  switchBoard({type: board.type, strips: board.strips, appearances: board.appearances});
   const size = boardSize();
   if (board.cols !== size.cols || board.rows !== size.rows) await resizeBoard(board.cols, board.rows);
 }

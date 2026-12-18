@@ -1,3 +1,4 @@
+import {mountOccupied, spacerMountAt} from "./spacer-mounts";
 import {BoardState} from "../state/BoardState";
 import {toGridPos} from "../project-file/grid";
 import {contactCheck} from "./breadboard-holes";
@@ -21,14 +22,24 @@ export function isDragging(): boolean {
   return DragState.parts.length > 0 || DragState.lines.length > 0;
 }
 
-// Parts that can move: those pinned to holes (every placed part is).
+// Group moves and keyboard nudges leave hardware fixed to the board corners.
 export function movableParts(parts: Part[]): Part[] {
-  return parts.filter(part => part.getAnchorDots().length);
+  return parts.filter(part => {
+    const [anchor] = part.getAnchorDots();
+    return anchor && !anchor.mount;
+  });
+}
+
+export function draggedSpacer() {
+  const {parts, lines} = DragState;
+  const part = parts[0];
+  return parts.length === 1 && !lines.length && part.kind === "advanced-component"
+    && !part.custom && part.getDefinition()?.spacerHeightMm ? part : undefined;
 }
 
 // Picks up `parts` and `lines` at (x, y). `pressed` is the one item of several that was pressed.
 export function beginDrag(parts: Part[], lines: ILine[], x: number, y: number, pressed?: Selection) {
-  const movable = movableParts(parts);
+  const movable = parts.length === 1 && !lines.length ? parts : movableParts(parts);
   if (!movable.length && !lines.length) return;
   const grabDot = findNearestDot(x, y);
   if (!grabDot) return;
@@ -49,6 +60,21 @@ export function updateDrag(x: number, y: number): boolean {
   const {parts, lines, grabDot, dotIndex} = DragState;
   if (!isDragging() || !grabDot || !dotIndex) return false;
 
+  // A spacer can travel directly between a grid hole and a corner drill.
+  // Don't apply that fractional displacement to other parts or wires.
+  const part = draggedSpacer();
+  if (part) {
+    const mount = spacerMountAt(x, y);
+    if (mount || part.anchorDot.mount) {
+      const target = mount ?? findNearestDot(x, y);
+      if (!target || mountOccupied(target, part)) return false;
+      if (target.x === part.anchorDot.x && target.y === part.anchorDot.y) return false;
+      part.setAnchorDots([target]);
+      DragState.grabDot = target;
+      DragState.moved = true;
+      return true;
+    }
+  }
   const nearestDot = findNearestDot(x, y);
   if (!nearestDot) return false;
   const deltaX = nearestDot.x - grabDot.x;

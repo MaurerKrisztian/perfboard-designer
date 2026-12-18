@@ -151,6 +151,7 @@ function holeToScreen(col: number, row: number) {
 function partToScreen(ref: string) {
   if (ViewState.board3d) return board3dPartToScreen(ref) ?? null;
   const part = PartState.parts.find(p => p.ref === ref);
+  if (part?.kind === "advanced-component" && part.anchorDot.mount) return holeToScreen(...part.anchorDot.mount.center);
   const holes = part ? [...part.getPinPositions(), ...part.getOccupiedPositions()] : [];
   if (!holes.length) return null;
   const at = toGridPos({x: holes.reduce((sum, h) => sum + h.x, 0) / holes.length, y: holes.reduce((sum, h) => sum + h.y, 0) / holes.length});

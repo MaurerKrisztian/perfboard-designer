@@ -6,7 +6,7 @@ import {layoutProjectWires} from "../project-file/wire-crossings";
 import {BoardView, isHovered, isSelected, PLAIN_VIEW} from "./board-view";
 import {boardLookFor} from "./board-looks";
 import {drawHoleLabels} from "./layers/hole-labels";
-import {drawHoleMarks, drawHoles} from "./layers/holes";
+import {drawHoleMarks, drawHoles, stampHoles} from "./layers/holes";
 import {drawNetDots, paintCircuitBoard} from "./layers/circuit-view";
 import {netColoring} from "./net-colors";
 import {drawNetHighlight} from "./layers/net-highlight";
@@ -20,7 +20,7 @@ import {isLead, wireFittings} from "../project-file/wire-fittings";
 import {isSolderPath} from "../project-file/wire-path";
 import {drawCutMarks, drawPadJoints, drawSolderJoints, drawSolderRefs, solderJoints} from "./layers/solder-side";
 import {gridToPx} from "../project-file/grid";
-import {Painter, Point} from "./painter/painter";
+import {Painter} from "./painter/painter";
 import {buildWires, drawBuildMarks, drawBuildPart, drawBuildRest, drawBuildWire} from "./layers/build-marks";
 import {artistFor, boardParts, onCopperSide} from "./artists";
 import {BoardPart, PartLook} from "./artists/part-artist";
@@ -67,7 +67,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
     return;
   }
   const {width, height} = boardSizePx(project.board);
-  const look = boardLookFor(project.board.type);
+  const look = boardLookFor(project.board);
   const parts = boardParts(project);
   const wireLayout = layoutProjectWires(project);
   const {onBoard, leads, fittings} = wiresByPlace(project);
@@ -149,7 +149,7 @@ const GHOST_BOTTOM_WIRES = 0.35;
 // rings round bare pads rather than solder.
 function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: boolean, highlight: BoardView["highlight"], build: BoardView["build"]) {
   const {width, height} = boardSizePx(project.board);
-  const look = boardLookFor(project.board.type);
+  const look = boardLookFor(project.board, true);
   const parts = boardParts(project);
   const headers = emptyHeaders(project, build);
   const plainLook: PartLook = {selected: false, showRef: false};
@@ -166,11 +166,7 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
 
   painter.group({flipX: width}, () => {
     look.paintBoard(painter, project.board, width, height);
-    const holes: Point[] = [];
-    for (let col = 0; col < project.board.cols; col++) {
-      for (let row = 0; row < project.board.rows; row++) holes.push({x: gridToPx(col), y: gridToPx(row)});
-    }
-    painter.stamp(look.hole, holes);
+    stampHoles(painter, project.board, look);
     painter.group({opacity: GHOST_PARTS}, () => drawLayer("under-board"));
     painter.group({opacity: GHOST_WIRES}, () => drawWiresFromBelow(painter, project.wires, hops, joints, "top"));
     painter.group({opacity: GHOST_PARTS}, () => {
@@ -201,7 +197,7 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
     if (focus !== undefined && project.wires[focus]) drawBuildWire(painter, project.wires[focus], true);
   });
   // Outside the mirrored group, so the print reads the right way round.
-  if (holeLabels) drawHoleLabels(painter, project.board, width, height, true);
+  if (holeLabels) drawHoleLabels(painter, project.board, width, height, "bottom");
   if (project.board.type === "stripboard") drawCutMarks(painter, project.board.cuts, width);
   drawSolderJoints(painter, project, width, build);
   drawSolderRefs(painter, project, width);
@@ -246,7 +242,7 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   paintCircuitBoard(painter, project, coloring, width, height, view.zoom);
   if (view.offBoardSpace) drawOffBoardPoints(painter, project.board);
-  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
+  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height, "circuit");
   // 2. Chips' boxes, flat under the wires.
   drawLayer("under-board");
   // 3. Solder paths, then jumpers, those on the solder side fainter unless selected or hovered, with

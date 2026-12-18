@@ -75,6 +75,25 @@ The perfboard blinker's nets: GND (C1.- C2.2 C3.- C4.1 D1.K J1.2 U1.1), VCC (C3.
 U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.1 U1.7), OUT
 (R3.1 U1.3), D1.A–R3.2 and D2.A–J1.1; the stripboard blinker has the same ones. If one of these numbers changes, something changed how boards are read or connected.
 
+### Board appearance regression checks
+
+- On each 555 example, save the values of `__perfboard.project()` and `__perfboard.nets()`.
+  Open **Setup → Board → Appearance**. Try a preset and cancel. Check the file is unchanged.
+  Apply a different finish. Only `board.appearance` should change. Compare nets and strip cuts,
+  undo once, redo and reload.
+- On the 5 × 7 cm preset, check all 18 × 24 holes remain usable with four mounting holes.
+  Choose **Single** and **Square**. Only the underside should have square metal pads. Compare
+  Layout, Solder side, both 3D faces and a downloaded SVG. Switch to a custom 10 × 10 grid,
+  check the mounting option is unavailable and undo the resize.
+- Create a new project with a custom color. Check the preview and the created board match.
+  Switch to the breadboard and back. The appearance belongs to the soldered board alone.
+
+- On an 18 × 24 board, pick a brass M3 spacer and click a corner drill. Drag a second
+  spacer from a grid hole to another corner in the angled 3D view. Check both faces,
+  undo, redo and reload. The two spacers should have `cornerMount: true` and no pins.
+  Check that an occupied drill refuses another spacer, the adjacent pads remain usable
+  and a resize to 14 × 20 moves the spacers with their corners.
+
 ### Schematic regression checks
 
 Choose **Open an example** from an empty perfboard, breadboard and schematic in turn.

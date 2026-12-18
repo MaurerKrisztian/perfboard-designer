@@ -1,4 +1,5 @@
 import * as z from "zod";
+import {appearanceInput} from "./board-appearance";
 import {holeInput as hole} from "./project-source";
 
 // The ops edit_project takes, as the schema agents see. Applied by edit-project.ts.
@@ -98,13 +99,16 @@ export const circuitFields = {
 const mounting = z.enum(["socket", "direct", "headers", "removable", "wire-legs", "top", "bottom"]).optional()
   .describe("On the board only. Header pins and female headers take top (component side, default) or bottom (solder side), keeping pin numbers in place. DIP chips take socket (default) or direct. Modules take headers (default), removable (male and female headers) or wire-legs.");
 
+const cornerMount = z.boolean().optional()
+  .describe("M3 spacers only. Set true with at identifying a grid corner to use its separate mounting drill, e.g. [17,23] for bottom right on 18×24.");
+
 const headerSide = z.enum(["top", "bottom"]).optional()
   .describe("Alias for mounting on header-pins and female-header only. If both are given, they must match.");
 
 export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("add_part"),
-    mounting,
+    mounting, cornerMount,
     side: headerSide,
     part: z.string().optional().describe('The part\'s id from list_parts ("resistor", "ne555", "header-pins"), or the name of a custom part or chip the project already has. Give this, `custom` or `chip`, but for a part of the schematic: then `ref` alone.'),
     custom: customPart.optional().describe("Instead of `part`, a new part of your own for one the catalog doesn't have, placed by `at` and `rotation`."),
@@ -121,7 +125,7 @@ export const editOp = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("update_part"),
-    mounting,
+    mounting, cornerMount,
     side: headerSide,
     ref: z.string(),
     by: hole.optional().describe("Move it by [columns, rows]."),
@@ -168,6 +172,7 @@ export const editOp = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("set_board"),
+    appearance: appearanceInput,
     cols: z.number().int().min(1).optional(),
     rows: z.number().int().min(1).optional(),
     type: z.enum(["perfboard", "stripboard"]).optional(),

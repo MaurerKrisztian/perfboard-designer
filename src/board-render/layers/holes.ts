@@ -1,3 +1,5 @@
+import {SURFACE_PAD_RADIUS} from "../board-looks/surface-look";
+import {squarePad} from "../board-surface";
 import {GridPos, gridToPx} from "../../project-file/grid";
 import {ProjectFile, SavedBoard} from "../../project-file/project-file";
 import {isInWorkspace, isOnBoard} from "../../project-file/off-board";
@@ -33,11 +35,20 @@ const SOLDER_FILL: Stamp = {
   },
 };
 
-export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLook, hidden: Set<string>, view: BoardView) {
-  const holes: Point[] = boardHoles(project.board)
-    .filter(at => !hidden.has(key(at)))
-    .map(([col, row]) => ({x: gridToPx(col), y: gridToPx(row)}));
+export function stampHoles(painter: Painter, board: SavedBoard, look: BoardLook, hidden?: Set<string>) {
+  const holes: Point[] = [], markers: Point[] = [];
+  for (const at of boardHoles(board)) {
+    if (hidden?.has(key(at))) continue;
+    const [col, row] = at;
+    const points = look.locator && squarePad("locator", col, row) ? markers : holes;
+    points.push({x: gridToPx(col), y: gridToPx(row)});
+  }
   painter.stamp(look.hole, holes);
+  if (look.locator) painter.stamp(look.locator, markers);
+}
+
+export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLook, hidden: Set<string>, view: BoardView) {
+  stampHoles(painter, project.board, look, hidden);
   // A breadboard's holes are held, not soldered; its strips light up under the pointer.
   if (project.board.type === "breadboard") {
     drawBreadboardHover(painter, project, view);
@@ -56,11 +67,15 @@ export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLoo
 // and placement-start hole (or place off the board), and the notes written under holes.
 export function drawHoleMarks(painter: Painter, project: ProjectFile, view: BoardView) {
   drawHoleRings(painter, view, project.board);
+  const surface = project.board.type !== "breadboard" && project.board.appearance && view.style !== "circuit";
   for (const pad of project.pads) {
     const hovered = isHovered(view, {kind: "hole", at: pad.at});
     const text = hovered ? pad.note : pad.note.substring(0, NOTE_PREVIEW_LENGTH);
-    painter.text(text, gridToPx(pad.at[0]), gridToPx(pad.at[1]) + PAD_RADIUS + 11, {
-      font: NOTE_FONT, color: NOTE_COLOR, align: "center",
+    const roomBelow = pad.at[1] < project.board.rows - 1;
+    const offset = surface && roomBelow ? SURFACE_PAD_RADIUS + 12 : PAD_RADIUS + 11;
+    painter.text(text, gridToPx(pad.at[0]), gridToPx(pad.at[1]) + offset, {
+      font: NOTE_FONT, color: surface ? "#ffffff" : NOTE_COLOR, align: "center",
+      ...(surface ? {halo: {color: "#101914", width: 2}} : {}),
     });
   }
 }
@@ -70,22 +85,23 @@ export function drawHoleMarks(painter: Painter, project: ProjectFile, view: Boar
 function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
   // Not where a breadboard has no hole (its channel, its margins): nothing goes there.
   const onBoard = (at: GridPos) => isInWorkspace(board, at) && (board.type !== "breadboard" || !isOnBoard(board, at) || hasHole(board, at));
+  const radius = board.type === "perfboard" && board.appearance && view.style !== "circuit" ? SURFACE_PAD_RADIUS : PAD_RADIUS;
   const sole = soleSelected(view);
   const selected = sole?.kind === "hole" && onBoard(sole.at) ? sole.at : undefined;
   if (selected) {
     const x = gridToPx(selected[0]), y = gridToPx(selected[1]);
-    painter.circle(x, y, PAD_RADIUS + 4, {stroke: {paint: SELECTION_COLOR, width: 3}});
-    painter.circle(x, y, PAD_RADIUS + 1, {stroke: {paint: "#ffffff", width: 1.5}});
+    painter.circle(x, y, radius + 4, {stroke: {paint: SELECTION_COLOR, width: 3}});
+    painter.circle(x, y, radius + 1, {stroke: {paint: "#ffffff", width: 1.5}});
   }
   const start = view.startHole && onBoard(view.startHole) && !isSelected(view, {kind: "hole", at: view.startHole})
     ? view.startHole : undefined;
   if (start) {
-    painter.circle(gridToPx(start[0]), gridToPx(start[1]), PAD_RADIUS + 4, {stroke: {paint: START_RING_COLOR, width: 3}});
+    painter.circle(gridToPx(start[0]), gridToPx(start[1]), radius + 4, {stroke: {paint: START_RING_COLOR, width: 3}});
   }
   for (const item of view.hovered ?? []) {
     if (item.kind !== "hole" || !onBoard(item.at) || isSelected(view, item)) continue;
     if (start && start[0] === item.at[0] && start[1] === item.at[1]) continue;
-    painter.circle(gridToPx(item.at[0]), gridToPx(item.at[1]), PAD_RADIUS + 3, {stroke: {paint: HOVER_RING_COLOR, width: 2}});
+    painter.circle(gridToPx(item.at[0]), gridToPx(item.at[1]), radius + 3, {stroke: {paint: HOVER_RING_COLOR, width: 2}});
   }
 }
 

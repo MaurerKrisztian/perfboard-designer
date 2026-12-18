@@ -1,3 +1,6 @@
+import {cornerHole} from "../project-file/mounting-holes";
+import {mountDot} from "./spacer-mounts";
+import {DEFAULT_APPEARANCES} from "../project-file/board-appearance";
 import {HistoryState} from "../state/HistoryState";
 import type {Part} from "../interfaces/placed-part.interface";
 import type {IDot} from "../interfaces/dot.interface";
@@ -74,10 +77,17 @@ export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
   const parts: Part[] = [
     ...entries.placedIcs.map(entry => partFromEntry({kind: "ic", entry}, dotAt)),
     ...entries.placedStandardComponents.map(entry => partFromEntry({kind: "standard-component", entry}, dotAt)),
-    ...entries.placedAdvancedComponents.map(entry => partFromEntry({kind: "advanced-component", entry}, dotAt)),
+    ...entries.placedAdvancedComponents.map(entry => {
+      const mount = entry.cornerMount && cornerHole(board, entry.at);
+      return partFromEntry({kind: "advanced-component", entry}, mount ? () => mountDot(mount) : dotAt);
+    }),
   ];
   return {
-    setup: {type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal"},
+    setup: {
+      type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal",
+      appearances: board.type !== "breadboard" && board.appearance
+        ? {...DEFAULT_APPEARANCES, [board.type]: board.appearance} : undefined,
+    },
     breadboardSize,
     offBoardSpace: space,
     ...(board.type !== "breadboard" && board.holeNames ? {holeNames: board.holeNames} : {}),
@@ -103,7 +113,7 @@ export function putLayout(layout: LayoutContents) {
   Canvas.gridWidth = layout.gridWidth;
   Canvas.gridHeight = layout.gridHeight;
   DotState.dots = layout.dots;
-  DotState.hoverDot = undefined;
+  DotState.hoverTarget = undefined;
   LineState.lines = layout.lines;
   LineState.hoverLine = undefined;
   PartState.parts = layout.parts;

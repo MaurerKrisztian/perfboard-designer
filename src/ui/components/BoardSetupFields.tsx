@@ -3,6 +3,7 @@ import {BoardGrid, boardSizeMm, GRID_PRESETS} from "../../project-file/board-siz
 import {MAX_BOARD_SIDE, NewBoard} from "../../features/project/new-board";
 import {cx} from "../lib/class-names";
 import {NumberField} from "./NumberField";
+import {BoardAppearanceButton} from "./BoardAppearanceButton";
 import {SegmentedControl} from "./SegmentedControl";
 
 // A board to start on, picked in one place: perfboard or stripboard (and a stripboard's strip
@@ -70,6 +71,7 @@ export function BoardSetupFields({board, onChange, idPrefix, hideType}: BoardSet
         </label>
         <span className="board-setup-span">holes, {boardSpan(board)}</span>
       </div>
+      <BoardAppearanceButton board={board} onChange={appearances => set({appearances})}/>
     </div>
   );
 }

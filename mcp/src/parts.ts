@@ -287,8 +287,10 @@ export function placementNotes(part: CatalogPart): string {
       ].filter(Boolean).join(" ");
     case "advanced-component":
       if (!part.pins.length) {
-        return "Mechanical hardware. Put it in placedAdvancedComponents with `at` at the mounting hole, rotation 0 and rows and cols 1. "
-          + "Leave the covered holes clear on both faces. It has no electrical pins or schematic symbol.";
+        return "M3 spacer with no electrical pins or schematic symbol. For a stock corner drill, enable appearance.mounting on a supported board "
+          + "and use cornerMount: true with add_part or update_part. Use at to identify the grid corner, e.g. [17,23] for bottom right on 18×24. "
+          + "The drill is separate from the pad, so coveredHoles applies only to ordinary grid placement. "
+          + "For project files use placedAdvancedComponents, rotation 0 and rows and cols 1.";
       }
       return part.sizable
         ? [

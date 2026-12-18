@@ -75,7 +75,7 @@ export function setBuildMode(on: boolean) {
   if (on) {
     resetInteraction();
     hideBoardMenus();
-    DotState.hoverDot = undefined;
+    DotState.hoverTarget = undefined;
     LineState.hoverLine = undefined;
     ViewState.hoverValue = undefined;
     reportUsage({name: "build_mode"});

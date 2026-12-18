@@ -125,6 +125,11 @@ one too: the same circuit and the same parts, checked against the same schematic
 - 📐 **Perfboard or stripboard, any size**: start from a common size (2×8 cm up to 8×12 cm) or
   enter your own hole count, and switch the board type at any time. Columns and rows are numbered
   round the edge like a real board, so every hole has a name such as `C4`.
+- **Match the board on your bench** with **Setup → Board → Appearance**. Preview both faces of
+  double-sided FR-4, single-sided phenolic or stripboard. Pick the board color, metal finish,
+  edge printing and corner shape. Perfboards can have round pads, square pads or square markers
+  every five holes. Optional undrilled edge pads appear on perfboards with enough border.
+  Standard sizes have room for four optional mounting holes.
 - 🔌 **A big parts library**: resistors with color bands worked out from their value (type `4.7k`,
   get yellow-violet-red), capacitors and LEDs drawn at their real size, diodes, transistors, chips
   from the NE555 to the ATmega328P, dev boards from the Arduino Nano to the ESP32 and Raspberry Pi

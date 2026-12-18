@@ -116,6 +116,38 @@ to overwrite a drawing or change the project's intended connections with `set_sc
 A successful edit can still report board errors for unplaced parts. To build the board, use
 `set_board` and `add_part` by ref, then run `autoroute` with the saved connections.
 
+## Match the physical board
+
+Pass `appearance` to `new_project`, `create_circuit` (perfboard) or `edit_project`’s `set_board`.
+For example, start with a black 5 × 7 cm perfboard and mark every fifth intersection with a square pad.
+
+```json
+{"cols":18,"rows":24,"appearance":{"preset":"Black & gold","pads":"locator"}}
+```
+
+Perfboard presets are Green FR-4 (default), Phenolic, Black & gold, Blue FR-4, Red FR-4 and White FR-4.
+Stripboard offers Phenolic (default), Tinned and Green FR-4. A preset replaces the whole look before
+applying overrides. Without a preset, an edit changes only the supplied fields.
+
+```json
+{"op":"set_board","appearance":{"color":"purple","finish":"tin","silk":"white","rounded":false}}
+```
+
+Use a named color from the schema or `#RRGGBB`. Choose `tin`, `copper` or `gold` for the metal finish
+and `auto`, `white`, `black` or `none` for the printed labels. Perfboard also accepts `sides` (single
+or double), `pads` (round, square or locator) and `edgePads` (visual undrilled pads on the two
+short edges where space permits, for example on 18 × 24 boards). Setting `mounting` to true shows corner holes on
+stock sizes with enough border. Resizing keeps these choices. Set `appearance` to `null` to restore
+the original look. Older files keep their original look until edited. Appearance leaves the wiring unchanged.
+
+For an M3 spacer, `cornerMount: true` on `add_part` or `update_part` selects the separate drill
+at the grid corner given by `at`. For example, on an 18 × 24 board with mounting holes enabled,
+this puts a spacer in the bottom right drill and leaves the nearby electrical pad free.
+
+```json
+{"op":"add_part","part":"spacer-brass-m3-10mm","at":[17,23],"cornerMount":true}
+```
+
 ## Build it on a breadboard too
 
 A project can also be built on a solderless breadboard (format version 16, the file's `breadboard`),

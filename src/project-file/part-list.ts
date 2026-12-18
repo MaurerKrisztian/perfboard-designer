@@ -1,3 +1,4 @@
+import {cornerName} from "./mounting-holes";
 import {boardMountings} from "./mounting";
 import {GridPos} from "./grid";
 import {holeName} from "./hole-names";
@@ -114,6 +115,7 @@ export function partList(project: ProjectFile): PartListRow[] {
   for (const entry of project.placedAdvancedComponents) {
     const def = advancedDefinitionFor(entry);
     const location = place(entry.ref);
+    if (entry.cornerMount) location.position = cornerName(entry.at);
     if (entry.mounting === "bottom" && !location.offBoard && project.board.type !== "breadboard") location.position += " (solder side)";
     const size = def?.gridSizable ? ` (${entry.rows} × ${entry.cols})` : "";
     rows.push({

@@ -932,6 +932,30 @@ board (The breadboard, under Requirements above).
 - How each type is drawn is its *look* in `src/board-render/board-looks/` (section 10).
 - Strip and cut sizes are in `src/project-file/stripboard-geometry.ts`, shared with the 3D viewer.
 
+### Board appearance
+
+The optional `board.appearance` on a soldered board describes its surfaces. The project keeps the
+actual settings so changing the preset list never restyles a saved board. Like `holeNames`, these
+settings leave the file version unchanged. Absence selects the original artwork. The reader and
+remembered new-board settings use `readAppearance()` in `src/project-file/board-appearance.ts`.
+Add a stock finish combination to `BOARD_PRESETS` there. The selector and its samples follow it.
+
+`BoardAppearanceButton` in the sidebar and setup cards edits a draft. Apply sends one change to the
+parent. `BoardState.setup.appearances` remembers each board type's choice during a session, and
+`savedBoard()` writes only the active one. Changes use the existing board undo step.
+
+`src/board-render/board-surface.ts` defines dimensions in mm, print positions, marker pads and
+metal colors for both `board-looks/surface-look.ts` and `src/viewer-3d/board-stock.ts`. Flat artwork
+reserves space around pads for editing. The 3D model instances a perforated cell inside the frame
+of standard perfboards. Custom cuts and stripboards use disc holes. Corner drills are confined
+to the spare border. Appearance never changes the hole grid, nets, routing or checks.
+
+`src/project-file/mounting-holes.ts` defines the corner drills. A spacer with `cornerMount: true`
+uses its integer `at` to identify a corner. The renderer and body checks resolve that corner to the
+drill centre. It has no pins or covered grid holes. The editor keeps these anchors out of the dot
+grid. Resizing repositions a fitted spacer with its corner, or offers to remove it if the new
+board lacks the border. A spacer placed on an ordinary pad retains its original footprint.
+
 ### Hole names
 
 A hole's name is what's printed round a real board's edge: rows lettered from A at the top, columns
@@ -1644,7 +1668,7 @@ src/board-render/                  PURE: no DOM, no editor state
   painter/painter.ts               the Painter interface and style types
   painter/svg-painter.ts           SvgPainter: writes SVG as a string, runs anywhere
   painter/fonts.ts                 font stacks, CSS font strings, text width estimates for SVG
-  board-looks/                     one BoardLook per board type, boardLookFor(type)
+  board-looks/                     boardLookFor(board, below) selects the surface and hole stamps
   layers/holes.ts                  holes, solder in joint holes, notes, rings
   layers/wires.ts                  wires and solder paths, selection glow, over-edges, junction dots
   layers/part-labels.ts            refs and values, kept on the board

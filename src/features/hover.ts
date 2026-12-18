@@ -1,3 +1,5 @@
+import {placingSpacer, spacerMountAt} from "./spacer-mounts";
+import {cornerName} from "../project-file/mounting-holes";
 import {breadboardHoleName} from "../project-file/breadboard";
 import {BoardState} from "../state/BoardState";
 import {toGridPos} from "../project-file/grid";
@@ -74,6 +76,8 @@ export function hoverReadout(): string {
     return text ? [text.name, text.what, text.where].filter(Boolean).join(" · ") : "";
   }
   if (ViewState.solderSide) return "";
+  const mount = DotState.hoverTarget?.mount;
+  if (mount && placingSpacer()) return cornerName(mount.corner);
   const dot = DotState.hoverDot;
   const detail = dot?.description || ViewState.hoverValue;
   if (!dot) return detail ?? "";
@@ -94,34 +98,29 @@ export function hoverReadout(): string {
 export function hoverAt(e: MouseEvent) {
   if (buildModeHasBoard()) {
     // Nothing is pointed at as when editing: what a click would tick off shows instead.
-    DotState.hoverDot = undefined;
+    DotState.hoverTarget = undefined;
     LineState.hoverLine = undefined;
     buildHoverAt(e);
     return;
   }
   if (ViewState.solderSide) {
     // Nothing on the solder side is pointed at, and a drag pans it.
-    DotState.hoverDot = undefined;
+    DotState.hoverTarget = undefined;
     LineState.hoverLine = undefined;
     if (Canvas.c.style.cursor !== 'grabbing') Canvas.c.style.cursor = 'grab';
     return;
   }
   const {x, y} = Canvas.toDrawingCoordinates(e);
 
-  const previousHoverDot = DotState.hoverDot;
+  const previousHoverDot = DotState.hoverTarget;
   const previousHoverLine = LineState.hoverLine;
 
-  // Check if mouse is within a dot
-  DotState.hoverDot = undefined;
-  for(let i = 0; i < DotState.dots.length; i++) {
-    const dot = DotState.dots[i];
-    const dx = x - dot.x;
-    const dy = y - dot.y;
-    if(dx * dx + dy * dy < GridConfig.dotSelectionRadius * GridConfig.dotSelectionRadius){
-      DotState.hoverDot = dot;
-      break;
-    }
-  }
+  // Give the full drill priority over off-board guides on the same border.
+  const mount = placingSpacer() ? spacerMountAt(x, y) : undefined;
+  DotState.hoverTarget = mount ?? DotState.dots.find(dot => {
+    const dx = x - dot.x, dy = y - dot.y;
+    return dx * dx + dy * dy < GridConfig.dotSelectionRadius * GridConfig.dotSelectionRadius;
+  });
 
   // Check if mouse is within a line
   LineState.hoverLine = undefined;
@@ -142,7 +141,7 @@ export function hoverAt(e: MouseEvent) {
   const textChanged = hoverValue !== ViewState.hoverValue;
   ViewState.hoverValue = hoverValue;
 
-  if (dragMoved || DotState.hoverDot !== previousHoverDot || LineState.hoverLine !== previousHoverLine) {
+  if (dragMoved || DotState.hoverTarget !== previousHoverDot || LineState.hoverLine !== previousHoverLine) {
     redrawCanvas();
   } else if (textChanged) {
     notifyEditorChanged();
@@ -166,8 +165,8 @@ let pointerOffBoard = false;
 function clearHover() {
   // Build mode's: what a click would tick, standing out on the board and lit up in the panel.
   setBuildHovered(undefined);
-  if (!DotState.hoverDot && !LineState.hoverLine && ViewState.hoverValue === undefined) return;
-  DotState.hoverDot = undefined;
+  if (!DotState.hoverTarget && !LineState.hoverLine && ViewState.hoverValue === undefined) return;
+  DotState.hoverTarget = undefined;
   LineState.hoverLine = undefined;
   ViewState.hoverValue = undefined;
   redrawCanvas();

@@ -1,5 +1,6 @@
+import {mountingHoles, MOUNT_MM} from "../../project-file/mounting-holes";
 import {boardMarginPx} from "../../project-file/board-size";
-import {GridPos, gridToPx, GRID_PITCH_PX} from "../../project-file/grid";
+import {GridPos, gridToPx, GRID_PITCH_PX, HOLE_PITCH_MM} from "../../project-file/grid";
 import {Net} from "../../project-file/nets";
 import {ProjectFile, SavedBreadboard, SavedStripboard} from "../../project-file/project-file";
 import {boardHoles} from "../../project-file/board-holes";
@@ -50,6 +51,12 @@ const key = ([col, row]: GridPos) => `${col},${row}`;
 export function paintCircuitBoard(painter: Painter, project: ProjectFile, coloring: NetColoring, width: number, height: number, zoom?: number) {
   const margin = boardMarginPx(project.board);
   painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, {fill: CIRCUIT_BOARD_COLOR, stroke: {paint: BOARD_EDGE, width: 1}});
+  if (project.board.type !== "breadboard" && project.board.appearance?.mounting) {
+    for (const {center} of mountingHoles(project.board)) {
+      const {x, y} = px(center);
+      painter.circle(x, y, MOUNT_MM * GRID_PITCH_PX / HOLE_PITCH_MM / 2, {fill: "#0a110f", stroke: {paint: HOLE_DOT_COLOR, width: 2}});
+    }
+  }
   if (project.board.type === "stripboard") paintStrips(painter, project.board, coloring, width, height);
   if (project.board.type === "breadboard") paintBreadboardStrips(painter, project.board, coloring, zoom);
   painter.stamp(HOLE_DOT, boardHoles(project.board).map(px));

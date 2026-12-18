@@ -24,7 +24,7 @@ export function setSolderSide(on: boolean) {
   ViewState.solderSide = on;
   if (on) {
     resetInteraction();
-    DotState.hoverDot = undefined;
+    DotState.hoverTarget = undefined;
     ViewState.hoverValue = undefined;
     countJoints();
     reportUsage({name: "view_solder_side"});

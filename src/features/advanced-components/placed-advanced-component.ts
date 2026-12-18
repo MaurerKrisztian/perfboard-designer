@@ -52,7 +52,8 @@ export class PlacedAdvancedComponent implements PlacedPart {
   private geometry(): AdvancedGeometry | undefined {
     return advancedPartGeometry({
       definitionId: this.definitionId,
-      at: toGridPos(this.anchorDot),
+      cornerMount: this.anchorDot.mount ? true : undefined,
+      at: this.anchorDot.mount?.center ?? toGridPos(this.anchorDot),
       rotation: this.rotationAngle,
       rows: this.rows,
       cols: this.cols,
@@ -86,6 +87,7 @@ export class PlacedAdvancedComponent implements PlacedPart {
 
   // Pin and shaded-hole positions already account for rotation and rows/cols.
   getOccupiedPositions(): Point[] {
+    if (this.anchorDot.mount) return [this.anchorDot];
     return [...this.getPinPositions(), ...this.getShadedPositions()];
   }
 
@@ -97,13 +99,21 @@ export class PlacedAdvancedComponent implements PlacedPart {
     if (dots[0]) this.anchorDot = dots[0];
   }
 
+  // A preview uses the same physical position as the placed part.
+  previewEntry(): SavedAdvancedComponent {
+    const entry = this.serialize();
+    if (this.anchorDot.mount) entry.at = this.anchorDot.mount.center;
+    return entry;
+  }
+
   serialize(): SavedAdvancedComponent {
     return {
       ref: this.ref,
       instanceId: this.instanceId,
       ...(this.mounting ? {mounting: this.mounting} : {}),
       definitionId: this.definitionId,
-      at: toGridPos(this.anchorDot),
+      at: this.anchorDot.mount?.corner ?? toGridPos(this.anchorDot),
+      ...(this.anchorDot.mount ? {cornerMount: true} : {}),
       rotation: this.rotationAngle,
       rows: this.rows,
       cols: this.cols,

@@ -212,6 +212,23 @@
             connected. Choose <strong>Setup → Board</strong> to pick the type. You can switch at any time
             and your parts and wires stay where they are.
           </p>
+          <h3>Board appearance</h3>
+          <p>
+            Choose <strong>Appearance</strong> in the Board panel or when creating a project.
+            Pick a board that looks like yours, then switch between <strong>Component side</strong>
+            and <strong>Solder side</strong> to check it. On single-sided perfboard the pads are
+            underneath. <strong>Every 5th</strong> puts square pads where every fifth row and
+            column meet. They help you count holes and have the same connections as round pads.
+            On perfboards with enough border, <strong>Edge pads</strong> adds undrilled pads
+            along both short edges. These are visual only and do not add wiring points.
+          </p>
+          <p>
+            Choose a color and finish, set the printing color or turn it off, and click
+            <strong>Apply</strong>. One undo restores the previous appearance. Older projects keep
+            their original look until you change it. The optional corner holes appear only where
+            the board has room outside the grid. Their size and spacing are illustrative, so
+            check your board before drilling an enclosure.
+          </p>
           <h3>Board size</h3>
           <p>
             Holes are 2.54 mm (0.1 inch) apart, the standard pitch for through-hole parts. Type the
@@ -339,8 +356,11 @@
           </p>
           <p>
             For an upright M3 brass spacer, choose its body length under <strong>Mounting Hardware</strong>
-            and click the centre of the mounting hole. The spacer appears in the component list and
-            the 3D view. It has no electrical pins. Allow room for the nut underneath and check that
+            and click a corner mounting hole in Layout or 3D. You can also drag a spacer onto a hole.
+            To show the holes, open <strong>Board → Appearance</strong> on a supported board size.
+            A spacer in a corner drill follows that corner when you resize to another supported size.
+            Move it onto the grid or remove it before turning off the holes. Spacers have no electrical
+            pins. Allow room for the nut underneath and check that
             the real board has a suitable mounting hole. The editor leaves the copper and drill size unchanged.
           </p>
           <h3 id="mounting">Mounting ICs, modules and headers</h3>

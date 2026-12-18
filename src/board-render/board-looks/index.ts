@@ -1,4 +1,5 @@
-import {BoardType} from "../../project-file/project-file";
+import {surfaceLook} from "./surface-look";
+import {BoardType, SavedBoard} from "../../project-file/project-file";
 import {BoardLook} from "./board-look";
 import {perfboardLook} from "./perfboard-look";
 import {stripboardLook} from "./stripboard-look";
@@ -11,6 +12,7 @@ const LOOKS: Record<BoardType, BoardLook> = {
   "breadboard": breadboardLook,
 };
 
-export function boardLookFor(type: BoardType): BoardLook {
-  return LOOKS[type];
+export function boardLookFor(board: SavedBoard, below = false): BoardLook {
+  if (board.type !== "breadboard" && board.appearance) return surfaceLook(board.type, board.appearance, below);
+  return LOOKS[board.type];
 }
