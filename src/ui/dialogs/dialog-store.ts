@@ -19,8 +19,10 @@ export type OpenDialog =
   | {kind: "export-pdf"}
   // The autorouter's settings (AutorouteDialog.tsx).
   | {kind: "autoroute"}
+  // The auto-placer's settings (AutoplaceDialog.tsx).
+  | {kind: "autoplace"}
   // Signing in with Google, or the signed-in account (AccountDialog.tsx).
-  | {kind: "account"}
+  | {kind: "account"; source?: "welcome" | "reminder" | "projects"}
   // The users list, for the site's maintainers (UsersDialog.tsx).
   | {kind: "users"}
   // The slide tour (TourDialog.tsx), open at a chapter, from Help or the demo video.

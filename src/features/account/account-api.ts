@@ -112,6 +112,9 @@ export const deleteAccountOnServer = () => call<unknown>("DELETE", "/account");
 export const setEmailsOnServer = (choice: {news: boolean; deals: boolean; wording: string; source: "account" | "prompt"}) =>
   call<{emails: NonNullable<AccountUser["emails"]>}>("PUT", "/account/emails", choice).then(a => a.emails);
 
+export const storeSnapshot = (project: ProjectFile, wanted: {id?: string; name?: string}) =>
+  call<{id: string}>("POST", "/projects", {project, ...wanted}).then(a => a.id);
+
 export const listRemoteProjects = () => call<{projects: RemoteProject[]}>("GET", "/account/projects").then(a => a.projects);
 export const fetchRemoteProject = (id: string) => call<RemoteProject & {project: ProjectFile}>("GET", `/account/projects/${id}`);
 export const deleteRemoteProject = (id: string) => call<unknown>("DELETE", `/account/projects/${id}`);

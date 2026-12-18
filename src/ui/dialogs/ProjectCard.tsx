@@ -228,7 +228,7 @@ function DeleteConfirmation({name, hasShortLinks, inAccount, onCancel, onDelete}
       <strong>Delete "{name}"?</strong>
       <span className="project-confirm-note">
         {inAccount ? "It will be removed from this browser and your account for good, and its live link stops working." : "It will be removed from this browser for good."}
-        {hasShortLinks && " Its short links keep working, but this browser's list of them goes too: copy any you still need first."}
+        {hasShortLinks && " Its snapshot links keep working, but this browser's list of them goes too: copy any you still need first."}
       </span>
       <div className="project-confirm-actions">
         <button ref={cancel} className="btn" onClick={onCancel}>Cancel</button>

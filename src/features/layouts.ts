@@ -13,6 +13,7 @@ import {ViewState} from "../state/ViewState";
 import {SelectionState} from "../state/SelectionState";
 import {NetHighlightState} from "../state/NetHighlightState";
 import {AutorouteState} from "../state/AutorouteState";
+import {AutoplaceState} from "../state/AutoplaceState";
 import {GridConfig} from "../state/GridConfig";
 import {HeldLayout, LayoutContents, LayoutState} from "../state/LayoutState";
 import type {LayoutEntries, LayoutKind} from "../project-file/layouts";
@@ -128,6 +129,7 @@ export function replaceLayout(layout: LayoutContents, record = true) {
   putLayout(layout);
   NetHighlightState.current = undefined;
   AutorouteState.last = undefined;
+  AutoplaceState.last = undefined;
 }
 
 // Opening a project also resets any view specific to the previous layout.
@@ -174,6 +176,7 @@ export function switchLayout(kind: LayoutKind) {
   putLayout(coming);
   NetHighlightState.current = undefined;
   AutorouteState.last = undefined;
+  AutoplaceState.last = undefined;
   const parts = PartState.parts.filter(part => selected.has(part.instanceId));
   if (parts.length) SelectionState.select(parts, []);
   rememberLayout(kind);

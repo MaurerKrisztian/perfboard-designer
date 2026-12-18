@@ -6,8 +6,8 @@ import {reportUsage} from "../../features/analytics";
 
 // The demo video: a narrated tour of the whole editor, the one the landing page and watch/ play
 // (assets/video/perfboard-designer-demo.*, made by `node demo/make.cjs web --series 00` from
-// demo/series/00-complete-tour/). It opens by itself on a visitor's first visit
-// (showDemoVideoOnFirstVisit) and from Help › Demo Video. It waits to be played, as it's long and
+// demo/series/00-complete-tour/). It opens from the welcome card, or directly on first visit
+// when accounts are off, and from Help › Demo Video. It waits to be played, as it's long and
 // has sound; the slide tour (TourDialog) is a click away for the short version.
 //
 // Seen is kept as localStorage `demo_video_seen`, not the slide tour's old `tour_seen`, so

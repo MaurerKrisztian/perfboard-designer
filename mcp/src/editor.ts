@@ -57,6 +57,11 @@ export {
 // The autorouter, the same one the editor's Autoroute runs, and its settings.
 export {autoroute, type AutorouteResult, type NetRouteReason, type NetRouteReport, withAdditions} from "../../src/project-file/autoroute/autoroute";
 export {clearsCuts, connectionsLost, withoutWiring} from "../../src/project-file/autoroute/from-scratch";
+// The auto-placer, the same one the editor's Auto-place runs, and its settings.
+export {autoplace, type AutoplaceResult, type UnplacedReason} from "../../src/project-file/autoplace/autoplace";
+export {
+  type AutoplaceOptions, DEFAULT_AUTOPLACE_OPTIONS, PLACE_EFFORTS, PLACE_SPACINGS, type PlaceEffort, readAutoplaceOptions,
+} from "../../src/project-file/autoplace/options";
 export {
   type AutorouteOptions, DEFAULT_AUTOROUTE_OPTIONS, MAX_ROUTE_WIDTH, MIN_ROUTE_WIDTH, readAutorouteOptions, ROUTE_COLOR, ROUTE_COLORS,
   ROUTE_CROSSINGS, ROUTE_EFFORTS, ROUTE_LOOKS, ROUTE_WIRE_KINDS,

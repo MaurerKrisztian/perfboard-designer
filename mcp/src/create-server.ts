@@ -3,21 +3,31 @@ import {INSTRUCTIONS} from "./guide";
 import {registerCatalogTools} from "./tools/catalog-tools";
 import {registerProjectTools} from "./tools/project-tools";
 import {registerAutorouteTool} from "./tools/autoroute-tool";
+import {registerAutoplaceTool} from "./tools/autoplace-tool";
 import {registerBoardTools} from "./tools/board-tools";
 import {PUBLIC_EDITOR_URL, registerShareLinkTools} from "./tools/share-link-tools";
 import {registerShowBoardTool} from "./tools/show-board-tool";
 import {registerSchematicTools} from "./tools/schematic-tools";
 import {registerResources} from "./resources";
 import {ProjectStorage} from "./stored-projects";
+import type {PlaceEffort} from "./editor";
 
 // The Perfboard Designer MCP server with all its tools and resources, for either transport:
 // server.ts (stdio) or worker.ts (Streamable HTTP on Cloudflare). editorUrl is
 // PERFBOARD_EDITOR_URL, where share links open. The hosted extras, which it works without: imageUrl
 // serves pictures of boards (board-image.ts), storage keeps stored projects (stored-projects.ts).
-export function createServer({editorUrl, imageUrl, storage}: {editorUrl?: string; imageUrl?: string; storage?: ProjectStorage}): McpServer {
+// autoplaceEffort is how hard autoplace looks when an agent doesn't say: the editor's default
+// unless set (the Worker's is "fast", as its CPU time is paid for).
+export function createServer({editorUrl, imageUrl, storage, autoplaceEffort}: {
+  editorUrl?: string;
+  imageUrl?: string;
+  storage?: ProjectStorage;
+  autoplaceEffort?: PlaceEffort;
+}): McpServer {
   const server = new McpServer({name: "perfboard-designer", version: SERVER_VERSION}, {instructions: INSTRUCTIONS});
   registerCatalogTools(server);
   registerProjectTools(server);
+  registerAutoplaceTool(server, autoplaceEffort);
   registerAutorouteTool(server);
   registerBoardTools(server);
   registerSchematicTools(server);

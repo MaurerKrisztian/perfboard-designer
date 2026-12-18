@@ -12,11 +12,16 @@ tooling.
 ```bash
 npm run start                              # http://localhost:3000/app/ (/ is the landing page)
 npx vite --port 3020 --strictPort          # a second dev server beside the user's own
-PERFBOARD_PROJECTS_URL=off npm run start   # short links off: nothing reaches the public storage
+PERFBOARD_PROJECTS_URL=off npm run start   # snapshot links off: nothing reaches the public storage
 ```
 
-Short links against a local copy of the storage Worker: `cd mcp && npm run worker:dev` (it listens on
-http://localhost:8787), then `PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start`.
+For local snapshot reads, run `cd mcp && npm run worker:dev` and start the editor with
+`PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start`. Creation also needs accounts
+configured on both sides (see [accounts](accounts.md)). Check a guest can open a snapshot
+and copy a self-contained link, but only a signed-in session can POST a snapshot. Check that
+signing in from Share keeps the selected tab and target. On both MCP transports, verify that
+`make_share_link` with `store: true` or `storeAs` also returns a public snapshot without a session,
+and that omitting both makes no storage request.
 
 A production build: `npm run build && npm run serve`. It has no `window.__perfboard` (below); the
 ready signal works in both.
@@ -135,6 +140,32 @@ check below, undoing the edits between checks.
   schematic. Draw from the board explicitly and compare the entire board before and after.
   When opening a file with different saved requirements, check an ordinary geometry edit
   preserves them until a source is chosen.
+
+### Auto-place checks
+
+Load a copy of `perfboard-555-blinker.json` with its parts, wires, pad notes and `breadboard`
+removed. Keep `schematic` and `requirements`. The empty board offers **Auto-place the 11 parts
+from the schematic**. With **Wire it too** on, expect 11 parts, all eight required nets wired
+and `requirements().status === "match"`. The summary's **Undo** takes off wiring and parts.
+Ctrl+Y twice puts both back. With **Wire it too** off, only the parts appear and the ratsnest
+shows what's left. Repeat on a half-size breadboard (U1 across the channel) and on a copy with
+the board changed to a 20×15 horizontal stripboard with no cuts.
+
+- **Existing copper.** On a 10×4 horizontal stripboard put R1 from [0,0] to [0,3] and R2 from
+  [9,0] to [9,3]. Require both pairs of corresponding pins to stay connected. Plan R3 with both
+  pins unused. Auto-place R3 with wiring off. Rows 0 and 3 must stay intact. Repeat with board
+  dimensions and coordinates transposed and vertical strips.
+- **Dense packing.** On an empty 8×8 perfboard plan 16 resistors with no nets. Quick Auto-place
+  should fit all 16. Repeat with 24 on a 12×8 board. Shrink the board and check any leftovers
+  are reported. With space around the board, check that only leftovers go off it.
+- **Candidate validation.** Use the 555 copy on a 20×15 horizontal stripboard, keeping the original
+  pad notes this time. In the pure `autoplace()` call use Quick (`effort: "fast"`) and seed 32.
+  All 11 parts should survive checks, including U1, and all eight nets should route. Repeat with
+  a stationary clock and a running clock. Parts, cuts and routing estimates should agree.
+- **Routing repair.** Use the same circuit on a 10×10 perfboard without pad notes, default seed
+  and Thorough effort. Check all 11 parts fit, all eight nets route, and the reported connection
+  count matches the fast autorouter on the returned placement. Repeat with seed 2 to exercise
+  the fallback to the Quick result when the longer search misses connections.
 
 ### Breadboard checks
 
@@ -301,7 +332,7 @@ the middle button pans; the wheel zooms toward the pointer. It's remembered (loc
 `board_3d`), so a page reloaded with it on opens in 3D.
 
 Storage: `current-project` holds the open project's id, `project:<id>` its file,
-`project-meta:<id>` its name and `project-links:<id>` the short links made for it.
+`project-meta:<id>` its name and `project-links:<id>` the snapshot links made for it.
 
 ## Check a board with the MCP server
 
@@ -314,9 +345,10 @@ https://projects.perfboarddesigner.com/mcp; a local one is `cd mcp && npm run bu
 ## Pitfalls
 
 - The editor is at `/app/`, not `/`.
-- A first visit (a fresh browser profile) opens the demo video, a dialog over the editor
-  that takes the keyboard while it's open. Skip it by setting localStorage `demo_video_seen` to `"true"`
-  before the page loads (Playwright: `context.addInitScript`), or close it with Escape.
+- Direct visits with accounts enabled show the guest welcome card once and one reminder at
+  least 30 days later. Check `sign_in_welcome` in localStorage. A shared board or signed-in
+  session skips it. With accounts off the first visit opens the demo video unless
+  `demo_video_seen` is true. Close either with Escape.
 - Six minutes after the editor opens (any visit), the Discord invitation opens, another dialog, once
   nothing else is open. Set localStorage `discord_invite_seen` to `"true"` with `demo_video_seen` to skip it too.
 - An empty board shows a start card over its middle (`.empty-board-card`), which takes clicks there:

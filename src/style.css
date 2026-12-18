@@ -3529,7 +3529,7 @@ button.share-another {
   flex-shrink: 0;
 }
 
-/* The short links made for this project, one line each. */
+/* Saved links for this project or account. */
 .share-saved {
   display: flex;
   flex-direction: column;
@@ -4240,10 +4240,148 @@ button.account-btn.has-problem {
   max-width: 460px;
 }
 
-.account-google {
+/* Keep the consent banner from covering dialog actions. It returns when the dialog closes. */
+body:has(.modal-card) .pd-consent {
+  display: none;
+}
+
+.signin-card {
+  max-width: 416px;
+  background: radial-gradient(ellipse 75% 48% at 50% 24%, #1c3e30, transparent), var(--ink-1);
+  border-radius: 20px;
+}
+
+.signin-card .modal-header {
+  padding: 1rem 1rem 0;
+  border: none;
+}
+
+.signin-card .modal-title {
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+  letter-spacing: 0.025em;
+}
+
+.signin-card .modal-body {
+  align-items: center;
+  text-align: center;
+  padding: 0.25rem 0 1.35rem;
+  gap: 0.7rem;
+}
+
+.signin-chip {
+  flex: none;
+  width: 100%;
+  background: radial-gradient(circle, #7aaf8e38 1.3px, transparent 1.7px) center / 16px 16px;
+  mask-image: linear-gradient(90deg, transparent, black 19% 81%, transparent);
+}
+
+.signin-card h2 {
+  margin: 0.25rem 0 0;
+  font-size: clamp(1.35rem, 6vw, 1.85rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.signin-card p {
+  margin: 0 1.25rem 0.8rem;
+  max-width: 29ch;
+  color: var(--silk-dim);
+  line-height: 1.4;
+}
+
+.account-google, button.signin-guest {
+  width: min(320px, 85%);
+  min-height: 40px;
+  flex: none;
   display: flex;
+  align-items: center;
   justify-content: center;
-  min-height: 44px;
+}
+
+.account-google > div {
+  width: 100%;
+}
+
+.account-google {
+  position: relative;
+}
+
+.google-loading {
+  position: absolute;
+  pointer-events: none;
+}
+
+.account-google > div:not(:empty) + .google-loading,
+.account-google > div[hidden] + .google-loading {
+  display: none;
+}
+
+button.signin-guest {
+  background: transparent;
+  border-radius: 30px;
+  border-color: #40594e;
+}
+
+button.signin-guest:hover {
+  background: var(--ink-3);
+}
+
+.signin-footer {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.65rem;
+}
+
+.signin-footer button, .signin-footer a {
+  font-size: 0.84rem;
+  line-height: 1.25;
+  color: var(--silk-dim);
+  text-decoration: none;
+}
+
+.signin-footer button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--copper-hi);
+}
+
+.signin-footer a {
+  padding-left: 1rem;
+  border-left: 1px solid var(--line-strong);
+}
+
+.signin-footer :is(button,a):hover {
+  text-decoration: underline;
+}
+
+.share-signin, .projects-sync-tip {
+  display: flex;
+  align-items: center;
+  background: var(--ink-0);
+  border: 1px solid var(--line);
+  padding: 0.85rem;
+  border-radius: var(--radius-m);
+}
+
+.share-signin {
+  text-align: center;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.share-signin .account-google {
+  margin: 0.35rem 0;
+  width: min(320px, 100%);
+}
+
+.projects-sync-tip {
+  justify-content: space-between;
+  color: var(--silk-dim);
+  font-size: 0.9rem;
 }
 
 .share-note.account-small {

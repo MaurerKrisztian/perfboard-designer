@@ -6,6 +6,7 @@ import {handleImageRequest} from "./image-requests";
 import {handleStoredProjectRequest, handleStoreRequest, isStoredProjectPath} from "./project-requests";
 import {setResvgWasm} from "./board-png";
 import {HeldProject, ProjectStore, setProjectStore} from "./project-handles";
+import {summarizeMcpRequest} from "./request-log";
 import {
   ProjectStorage, projectsBaseUrl, PutResult, StoredProject, storeUnderFreeId,
 } from "./stored-projects";
@@ -201,7 +202,7 @@ function durableProjectStorage(env: Env): ProjectStorage {
   };
 }
 
-// Any web page may call it: there's no account or cookie to protect.
+// Public reads and MCP calls. Account requests and snapshot creation have their own CORS.
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
@@ -223,7 +224,7 @@ Add it to an MCP client as a Streamable HTTP server at <this address>/mcp, e.g.
 A picture of a board: <this address>/render.svg?<a share link's part after the #>
 (or /render.png?… for a PNG)
 
-Store a project: POST <this address>/projects with {"project": {…}, "id": "my-board"}
+Store a snapshot (signed-in editor only): POST <this address>/projects with {"project": {…}, "id": "my-board"}
 A stored project: <this address>/<id>.json, its pictures <id>.png and <id>.svg
 
 Accounts (Sign in with Google, from Perfboard Designer's own pages): <this address>/account
@@ -267,6 +268,11 @@ export default {
       return new Response("Preview unavailable", {status: 404});
     }
     // Accounts answer with their own CORS: for their own pages only, with the session cookie.
+    if (pathname === "/projects" && (request.method === "POST" ||
+      (request.method === "OPTIONS" && request.headers.get("Access-Control-Request-Method") === "POST"))) {
+      return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL),
+        () => handleStoreRequest(request, durableProjectStorage(env), editorBase(env)));
+    }
     if (isAccountPath(pathname)) return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL));
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: CORS_HEADERS});
     if (isLivePath(pathname)) return withCors(await handleLiveRequest(request, env));
@@ -279,10 +285,7 @@ export default {
       if (request.method === "GET") {
         return withCors(await handleListProjectsRequest(request, projectIndex(env), projectsBaseUrl(env.PERFBOARD_PROJECTS_URL), editorBase(env)));
       }
-      if (request.method !== "POST") {
-        return withCors(new Response("Method not allowed: GET or POST /projects.\n", {status: 405, headers: {Allow: "GET, POST, OPTIONS"}}));
-      }
-      return withCors(await handleStoreRequest(request, durableProjectStorage(env), editorBase(env)));
+      return withCors(new Response("Method not allowed: GET or POST /projects.\n", {status: 405, headers: {Allow: "GET, POST, OPTIONS"}}));
     }
     if (isStoredProjectPath(pathname)) {
       return withCors(await edgeCached(request, ctx, () => handleStoredProjectRequest(request, durableProjectStorage(env))));
@@ -293,8 +296,22 @@ export default {
       return withCors(new Response("Method not allowed: POST JSON-RPC messages to /mcp.\n", {status: 405, headers: {Allow: "POST, OPTIONS"}}));
     }
 
+    // Which tools the request calls, for Workers Logs (request-log.ts); logging never fails a request.
+    try {
+      console.log(summarizeMcpRequest(await request.clone().text()));
+    } catch {
+      // Unlogged.
+    }
+
     setProjectStore(durableProjectStore(env));
-    const server = createServer({editorUrl: env.PERFBOARD_EDITOR_URL, imageUrl: `${origin}/render.svg`, storage: durableProjectStorage(env)});
+    // autoplace makes a quick layout unless an agent asks for a thorough one: about a third of the
+    // CPU time, which is paid for here.
+    const server = createServer({
+      editorUrl: env.PERFBOARD_EDITOR_URL,
+      imageUrl: `${origin}/render.svg`,
+      storage: durableProjectStorage(env),
+      autoplaceEffort: "fast",
+    });
     const transport = new WebStandardStreamableHTTPServerTransport({sessionIdGenerator: undefined, enableJsonResponse: true});
     await server.connect(transport);
     return withCors(await transport.handleRequest(request));

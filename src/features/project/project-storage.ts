@@ -1,45 +1,25 @@
-import {ProjectFile} from "../../project-file/project-file";
 import {ProjectFileError} from "../../project-file/read-project-file";
 import {LIVE_KEY, MAX_SHARED_PROJECT_BYTES, STORED_ID, STORED_PROJECTS_URL} from "../../project-file/share-link";
 
-// Perfboard Designer's project storage, behind short links (docs/share-links.md, "Stored
+// Perfboard Designer's project storage, behind snapshot links (docs/share-links.md, "Stored
 // projects"): the Share dialog stores a copy of the board there, and a p= link opens one; and
 // behind live links, a live= link opening a project shared from an account (docs/accounts.md). An extra:
-// everything else works without it, and it's contacted only when a user makes a short link or opens
+// everything else works without it, and it's contacted only when a user makes a snapshot link or opens
 // one.
 
 // Where it is: the public service, unless the editor was built or run with PERFBOARD_PROJECTS_URL
-// (vite.config.ts): another copy, e.g. a local one, or "off" for an editor without short links.
+// (vite.config.ts): another copy, e.g. a local one, or "off" for an editor without snapshot links.
 const configured = __PERFBOARD_PROJECTS_URL__.trim();
 const PROJECTS_URL = configured === 'off' ? undefined : (configured || STORED_PROJECTS_URL).replace(/\/+$/, '');
 const HOST = PROJECTS_URL && new URL(PROJECTS_URL).host;
 
-// Whether this editor offers short links at all.
+// Whether this editor offers snapshot links at all.
 export const SHORT_LINKS = PROJECTS_URL !== undefined;
 
 // Where the storage is, for accounts (account/account-api.ts), which it also serves; undefined when off.
 export const STORAGE_URL = PROJECTS_URL;
 
-const TURNED_OFF = "Short links are turned off in this copy of Perfboard Designer.";
-
-// Stores a copy of `project` under the wanted id or name, cleaned up (lowercase, dashes) and with a
-// few characters added when another board has it; resolves to the id it got. The error says why not.
-export async function storeProject(project: ProjectFile, wanted: {id?: string; name?: string}): Promise<string> {
-  if (!PROJECTS_URL) throw new Error(TURNED_OFF);
-  let response: Response;
-  try {
-    response = await fetch(`${PROJECTS_URL}/projects`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({project, ...wanted}),
-    });
-  } catch {
-    throw new Error(`${HOST} couldn't be reached.`);
-  }
-  const text = (await response.text()).trim();
-  if (!response.ok) throw new Error(text || `${HOST} answered with error ${response.status}.`);
-  return (JSON.parse(text) as {id: string}).id;
-}
+const TURNED_OFF = "Snapshot links are turned off in this copy of Perfboard Designer.";
 
 // Where the storage serves pictures of a stored board: an SVG and a PNG.
 export function storedPictures(id: string): {svg: string; png: string} {
@@ -69,11 +49,11 @@ export async function fetchLiveProject(key: string): Promise<unknown> {
   }
 }
 
-// The project a short link names, parsed but not yet checked: pass it to readProjectFile. Throws
+// The project a snapshot link names, parsed but not yet checked: pass it to readProjectFile. Throws
 // ProjectFileError when it can't be had.
 export async function fetchStoredProject(id: string): Promise<unknown> {
   if (!PROJECTS_URL) throw new ProjectFileError(`${TURNED_OFF} Ask for the full link instead.`);
-  if (!STORED_ID.test(id)) throw new ProjectFileError("This short link is damaged. It may have been cut off when the link was copied.");
+  if (!STORED_ID.test(id)) throw new ProjectFileError("This snapshot link is damaged. It may have been cut off when the link was copied.");
   let response: Response;
   try {
     response = await fetch(`${PROJECTS_URL}/${id}.json`);

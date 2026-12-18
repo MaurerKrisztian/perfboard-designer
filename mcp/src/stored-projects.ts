@@ -2,13 +2,8 @@ import {
   makeHostedShareFragment, makeStoredShareFragment, ProjectFile, readProjectFile, STORED_ID, STORED_PROJECTS_URL,
 } from "./editor";
 
-// Stored projects: a project saved on the hosted server under a short id ("led-blinker"), so a link
-// can point at it instead of carrying the whole file. Optional: the self-contained link (z=), which
-// needs no server, is always made too, so a board stays shareable if the server is gone. A stored
-// project never changes (storing again makes a new id) and is deleted after a year unopened. The
-// Worker keeps each in a Durable Object (worker.ts) and serves it at <base>/<id>.json, .png and
-// .svg (project-requests.ts), the project storage the editor's short (p=) links and its Share
-// dialog use (share-link.ts, STORED_PROJECTS_URL); the stdio server stores through that over HTTP.
+// Both the signed-in editor and anonymous MCP tools can publish snapshots. Each is an
+// immutable public copy, deleted after a year unopened. The Worker serves its file and pictures.
 
 // A stored project file is at most this big, as JSON: real boards are a few kB, a big busy one
 // well under 100 kB.
@@ -63,7 +58,9 @@ function candidateIds(wanted: string, hash: string): string[] {
 }
 
 async function projectHash(project: ProjectFile): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(project)));
+  const bytes = new TextEncoder().encode(JSON.stringify(project));
+  if (bytes.length > MAX_STORED_BYTES) throw new Error("Snapshots are limited to 1 MB.");
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -96,20 +93,31 @@ export function storedAddresses(base: string, id: string, editorBase: string, na
   return {id, link: `${editorBase}#${fragment}`, file, image: `${base}/${id}.svg`, png: `${base}/${id}.png`};
 }
 
-// Stores through the hosted server's HTTP API (project-requests.ts), as the stdio server does, so a
-// board stored from anyone's computer is served from the same place.
+// The stdio server calls the same stateless tool as remote MCP clients. Only the hosted
+// tool writes to storage directly. The editor's POST /projects still requires a session.
 export function httpProjectStorage(base: string): ProjectStorage {
   return {
     base,
     async save(project, wanted) {
-      const response = await fetch(`${base}/projects`, {
+      // The local tool has already validated the board and handled allowErrors.
+      const response = await fetch(`${base}/mcp`, {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({project, ...wanted}),
+        headers: {"Content-Type": "application/json", Accept: "application/json, text/event-stream"},
+        body: JSON.stringify({
+          jsonrpc: "2.0", id: 1, method: "tools/call",
+          params: {name: "make_share_link", arguments: {project, name: wanted.name, store: true, storeAs: wanted.id, allowErrors: true}},
+        }),
       });
-      const text = await response.text();
-      if (!response.ok) throw new Error(`${base} answered with error ${response.status}: ${text.trim()}`);
-      return (JSON.parse(text) as {id: string}).id;
+      if (!response.ok) throw new Error(`${base} answered with error ${response.status}.`);
+      const {result, error} = await response.json() as {
+        result?: {isError?: boolean; content?: {text?: string}[]};
+        error?: {message: string};
+      };
+      const text = result?.content?.[0]?.text;
+      if (!text || result?.isError) throw new Error(error?.message ?? text ?? "No snapshot result from MCP.");
+      const {stored, storeError} = JSON.parse(text) as {stored?: {id: string}; storeError?: string};
+      if (!stored?.id || !STORED_ID.test(stored.id)) throw new Error(storeError ?? "The MCP server did not return a snapshot id.");
+      return stored.id;
     },
     async load(id) {
       if (!STORED_ID.test(id)) return undefined;

@@ -149,6 +149,9 @@ side in `src/features/integrations/`, its UI in `src/ui/integrations/`.
   required pins with it (`transposePlannedBlock()`). While any part waits, a missing one isn't a
   problem: `validateRequirements()` reports it as `unplaced-component`, which the panel leaves to
   To place, and the empty board's card offers to place them, stepping aside while they're placed.
+- **Auto-place**, beside To place's By hand (and first on the empty board's card), places them all at
+  once with the auto-placer (section 9, Auto-placer): each near what it's wired to, then, with Wire it
+  too on, the autorouter wires them.
 
 **Shared circuit and physical layouts.** `CircuitRequirements` carries logical component IDs,
 pin numbers, nets and unused pins. `src/project-file/circuit.ts` defines the `CircuitLayout`
@@ -403,7 +406,8 @@ src/
     board-3d/          the 3D board: showing it, aiming its input at the board, what to mark on it
   parts/               PURE: part definitions, categories, values, and where a placed part's pins and body are
   project-file/        PURE: the project file format, its reader, pins, nets, rails and polarity, crossings, share links,
-                       the autorouter (autoroute/), the schematic (schematic/: format, symbols, connections, layout)
+                       the auto-placer (autoplace/), the autorouter (autoroute/),
+                       the schematic (schematic/: format, symbols, connections, layout)
   board-render/        PURE: draws a board (and a schematic, schematic/) from a project file onto any Painter
   integrations/        PURE: schematics from other programs (kicad/…) as a board's requirements
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
@@ -1121,7 +1125,7 @@ MCP server.
 **Projects in the browser:**
 
 - `project-store.ts` is the `localStorage` layout: keys per project, its file, `{name, updatedAt}`
-  and the short links made for it, so tabs on different projects never write the same key.
+  and the snapshot links made for it, so tabs on different projects never write the same key.
 - `current-project.ts` tracks the open one (`ProjectState.current`), opens, creates, imports and
   deletes projects, and autosaves shortly after any redraw that changed the board, and when the
   tab is hidden.
@@ -1138,8 +1142,9 @@ MCP server.
   board and changes it with the same fields, through `changeOpenBoard()`, then offers three ways
   to start: from scratch (puts the card away), the 555 blinker example, or Design it with AI (the
   `mcp-server/` page, in a new tab).
-- A first visit opens the demo video (`src/ui/dialogs/DemoVideoDialog.tsx`, localStorage
-  `demo_video_seen`, a key of its own so visitors who saw the slide tour before get it once too):
+- Direct visits by guests show `SignInDialog.tsx` at most twice, 30 days apart
+  (localStorage `sign_in_welcome`). Watch demo opens `DemoVideoDialog.tsx`. Without accounts
+  the first visit opens it directly (`demo_video_seen`). Shared links skip both. The video is
   the narrated complete tour the landing page and `watch/` play (`assets/video/perfboard-designer-demo.*`,
   made by `node demo/make.cjs web --series 00`), waiting to be played, with Take the quick tour beside
   it. Help › Demo Video opens it again.
@@ -1161,15 +1166,14 @@ MCP server.
   invite in their header and footer, so a new invite means changing them all.
 
 **Share links** carry a whole project in the editor URL's fragment: `#name=…&z=…`, or
-`json=`/`src=` for links written by people and programs. A **short link**, `#name=…&p=<id>`,
+`json=`/`src=` for links written by people and programs. A **snapshot link**, `#name=…&p=<id>`,
 names a copy stored on Perfboard Designer's project storage instead.
 
 - The format is `src/project-file/share-link.ts`, documented for outside writers in
   `docs/share-links.md`. Keep the two in step.
-- `src/ui/dialogs/ShareDialog.tsx` is the Share dialog. It always makes the full link, and on
-  request a short one. Either opens the editor or a page to read (`readingPageUrl()`, with a Preview
-  beside the full link that opens it in a new tab), starting on
-  the page for a board with a description. The short links made for a project stay listed there
+- `src/ui/dialogs/ShareDialog.tsx` offers Live link, Snapshot link and Self-contained.
+  Only the last can be created as a guest. All three can open the view page or the editor.
+  The snapshot links made for a project stay listed there
   (`src/features/project/short-links.ts`, `project-links:<id>` in `project-store.ts`): kept beside
   the project rather than in its file, as a share link shouldn't pass them on. Each holds a
   fingerprint of the board it copied (the file without `customIcs`, which is this browser's catalog),
@@ -1201,16 +1205,16 @@ names a copy stored on Perfboard Designer's project storage instead.
 - `src/features/project/open-shared-link.ts` opens an incoming link as a new stored project (at
   startup, after the last project is reopened, and on `hashchange`), then clears the fragment.
 - `project-storage.ts` talks to the project storage (`STORED_PROJECTS_URL`,
-  `https://projects.perfboarddesigner.com`): `storeProject()` for the dialog, `fetchStoredProject()`
+  `https://projects.perfboarddesigner.com`): `storeSnapshot()` in `account-api.ts` for signed-in writes, `fetchStoredProject()`
   for `p=` links, fetched without asking since it's the site's own. The storage is the MCP server's
   Worker (section 12), but the editor knows only its HTTP API, documented in `docs/share-links.md`,
   and imports nothing from `mcp/`. `PERFBOARD_PROJECTS_URL`, set when the editor is built or run,
   points it at another copy (`vite.config.ts` passes it in as `__PERFBOARD_PROJECTS_URL__`), e.g.
   a local Worker: `PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start`. `off` builds an
-  editor without short links: the dialog hides them, and a `p=` link says to ask for the full one.
+  editor without snapshot links: the dialog hides them, and a `p=` link says to ask for the full one.
 
-> **Rule: the project works without short links, accounts and the Worker.** They're extras: the
-> editor contacts the storage only when a user makes or opens a short link, or has signed in on
+> **Rule: the project works without snapshot links, accounts and the Worker.** They're extras: the
+> editor contacts the storage only when a user makes or opens a snapshot link, or has signed in on
 > that browser, and the full link is always offered beside a short or live one. The MCP server's
 > stdio copy likewise only points at the Worker for `image` and `store`, each of which can be
 > turned off (section 12). Don't build a feature that needs them.
@@ -1221,10 +1225,10 @@ be shared by a live link:
 - `src/features/account/account-api.ts` is the account HTTP API, called with the session cookie
   (`credentials: "include"`). Accounts are offered when the editor has a Google client id
   (`__PERFBOARD_GOOGLE_CLIENT_ID__`: the public one in a build, none on the dev server, or
-  `PERFBOARD_GOOGLE_CLIENT_ID`; `off` for none) and short links aren't `off`.
+  `PERFBOARD_GOOGLE_CLIENT_ID`; `off` for none) and snapshot links aren't `off`.
 - `account.ts`: `startAccount()` (from `startEditor`, before the projects, so a first one made then is linked) carries on as whoever
   signed in on this browser last (localStorage `account_user`) and checks with the server. Nobody
-  else's visit contacts it. Also here: `signInWithGoogle(credential)`, `signOut()`,
+  else's visit contacts it. Also here: `signInWithGoogle(credential, source)`, `signOut()`,
   `deleteAccount()` and `shareProject()`. `AccountState` (`src/state/`) holds who's signed in and
   how the sync stands.
 - `account-sync.ts` keeps them in step. The browser's storage stays the working copy, so nothing
@@ -1235,11 +1239,11 @@ be shared by a live link:
   it a few seconds later. A full sync (at startup, after signing in, when the tab is back in view)
   also fetches what other devices saved, using `reloadOpenProject()` when that's the open project.
   A project changed on both sides keeps both versions. One tab syncs at a time (Web Locks).
-- The UI: the header's `AccountButton.tsx` and `AccountDialog.tsx`, where Google's own button is
+- The UI: the header's `AccountButton.tsx` and `AccountDialog.tsx`. Google’s button in the welcome, account and Share dialogs is
   drawn by `src/ui/lib/google-sign-in.ts` (its script loads only then). Also the Share dialog's
   live link (`LiveLink`), the project cards' "in account" mark and Keep in account, and, for the
   maintainers (`ADMIN_EMAILS`), `UsersDialog.tsx`: an Overview (`SiteStats.tsx`: totals, sign-ups
-  per week, users and projects day by day, short links per week, from `/admin/stats`, which
+  per week, users and projects day by day, snapshot links per week, from `/admin/stats`, which
   `UserIndex` keeps a row of totals per day for), the users list, bans and CSV, and Subscribers.
 - **Emails**: whether someone agreed to be emailed news (features, tips, articles) and deals on
   parts. One box, never ticked for them, its wording in `email-consent.ts` (`EMAIL_CONSENT`, with a
@@ -1489,6 +1493,95 @@ scratch or one net, how it went, which wires).
 > `readAutorouteOptions()`; a cost in `RouteCosts` (`routeCosts()`) that the router's `stepCost()`,
 > `endCost()` or `passCost()` adds; a row in `AutorouteDialog.tsx`. A new rule the result must keep
 > is a board check (above), or a kind added to `ROUTING_FAULTS`, never a check of its own here.
+
+**Auto-placer** (`src/project-file/autoplace/`, pure): places the board's parts still to place (the
+required parts with something to place, `partsToPlace()`: a schematic's symbols, an imported
+netlist's parts, the other build's) for it, from a project file alone, so the editor runs it in a
+worker and the MCP server's `autoplace` tool calls the very same code. `autoplace(project, options,
+request)` returns the entries to add, each with its required part's ref and identity, the cuts that
+keep their nets apart on a stripboard, the parts it couldn't place with why (`no-room`, `unknown`,
+`checks`) and figures for the run; it never moves or changes anything on the board. `withPlacement()`
+puts them on, with the file version that holds them.
+
+- `options.ts`: what it's asked (`AutoplaceOptions`: `spacing`, the room it leaves between parts
+  (`compact`, none; `normal`, a free hole round each chip and module; `roomy`, round every part; or
+  `auto`, below), whether connectors go at the edges and decoupling capacitors by their chips, and
+  `effort`), each choice's values listed once (`PLACE_SPACINGS`…) for the reader and the MCP tool's
+  schema. `readAutoplaceOptions()` fills in whatever's missing or not understood.
+- `part-shapes.ts`: every way a part to place can lie, each a shape: its pins, the holes under its
+  body, the box its body takes and which way its front faces, from one hole (its anchor), worked out
+  with `partPins()` on the part placed at [0, 0], so its pins land where the board, the nets and the
+  checks find them. Chips and fixed-pin parts turn four ways (a pin block keeps its rows and columns,
+  as turning one renumbers its pins); a two-lead part lies along a row or a column either way round at
+  its family's lead spacings (an axial resistor or diode 4 or 3 holes, a ceramic disc 2, an LED 1, an
+  electrolytic its can's), with a body boxed by its real size (laid flat, a standing disc, a can, an
+  LED's flange), which the checks don't box.
+- `place-model.ts`: `preparePlacement()` sees the board once: what may go in each hole (a part's pins
+  or body, a wire's end or the holes it runs over, a cut, where a breadboard has no hole or its
+  rails), the bodies already there, each hole's strip (a stripboard's runs between its cuts, a
+  breadboard's strips of five), and owners as the autorouter has them (each required net as
+  `alignedRequirements()` takes it, each pin required unused or named by no requirement its own, what
+  the board wires already its pins' or its own); the parts to place with their shapes; the nets they're
+  on, which are supply rails (by their names, their pins' names or a power source's terminals); and each
+  decoupling capacitor's chip (one with pins on both its nets, placed or to place).
+- `placer.ts`: a layout and its cost. `fits()` keeps it legal: each pin in a free hole on the board,
+  each body clear of the others by the spacing's gap and on the board (a front at most a little past
+  the edge it faces), and the strips' copper holding one owner (on a stripboard two owners on one run
+  need a free hole between them, for a cut; on a breadboard a strip holds one owner and no part's two
+  pins); off the board, in the space the board keeps round it, only for a part that found no room on
+  it. The cost is in holes of wire: per net the shortest tree joining its pins (a stripboard's run or a
+  breadboard's strip one node, a link between strips costing a little more, a breadboard's supply nets
+  free to use its rails, a full strip leaving no hole for its jumper costing more), plus each part's own
+  leanings (a front's distance from the edge it faces, another connector's or a battery holder's from
+  the nearest edge, a lead spacing other than its usual one, a two-lead part along a stripboard's
+  strip, a gentle pull to the middle), and a decoupling capacitor's distance from its chip's supply
+  pins. A stripboard keeps the copper between existing contacts intact, including wire ends.
+  Moving a part can split a different net or reunite it, so `affectedNets()` includes the nets
+  on the strips at both the old and new positions in each trial and committed move.
+- `search.ts` starts with the biggest and most connected parts. If that leaves parts out, `pack()`
+  tries the most constrained parts first and small footprints before larger ones, keeping this
+  start if it fits more. `anneal()` moves, turns and swaps parts, `polish()` tries nearby positions
+  and `recentre()` slides the layout as one. For each leftover, the search can temporarily lift
+  three neighbours, insert the part and put the neighbours back in new positions. The whole move
+  must fit. Space off the board is the last resort. Step and position limits keep the search
+  repeatable for a seed in both the editor and the MCP Worker. The clock measures elapsed time.
+- `autoplace.ts` checks each candidate with `computeNets()`, `checkBoard()` and `validateRequirements()`
+  before comparing it to the others. `checkLayout()` removes parts causing a placement fault or
+  unexpected connection and rebuilds the strip cuts until the layout passes. `cutsFor()` uses
+  the placer's current occupants to find gaps between different owners next to a new pin,
+  preferring a hole under a body. With `auto`, the fast autorouter judges the checked layouts.
+  Prefer more parts placed, fewer parts off board, then fewer wiring faults, missing connections,
+  crossings, cuts and bends, shorter wiring, fewer wires and less area. If a complete on-board
+  layout still has missing connections, `repairRoute()` tries nearby moves of parts on the failed
+  nets and reroutes each candidate. Keep a repair only when it reduces missing connections and
+  improves the ranking. Without routing, prefer the roomiest spacing of equal placements and then
+  the lowest placement cost. When Thorough leaves parts or connections out, compare against
+  the Quick result for the same seed as well.
+
+In the editor `src/features/autoplace.ts` runs it: To place (`src/ui/nets/ToPlaceList.tsx`) has
+Auto-place beside By hand, with its settings behind the cog, and the empty board's (and breadboard's)
+card offers it first. `autoplaceParts()` sends a snapshot of the build open (`boardSnapshot()`) with the Auto-place and
+the Autoroute settings to `autoplace-worker.ts`, a Web Worker made as the autorouter's is (kept between
+runs, terminated by Stop, the placer imported on the page where no worker can be had), its progress in
+`AutoplaceState.running`. The answer goes on as one undoable `batch` (`placed-parts.ts`'s
+`placeNewParts()`: each part with its twin's facts on the other layout and its planned ref when free,
+the requirements' inventory, then the cuts' `set`s), unless the board changed meanwhile (then nothing,
+with Try again) or another project opened; then, with Wire it too on (`AutoplaceState.thenRoute`), the
+autorouter wires the board as a step of its own. `AutoplaceState.last` is what `AutoplacePanel.tsx`
+shows below To place, hidden while its step is undone (`shownAutoplaceOutcome()`): what it placed and
+how, how the autorouter did on it, each part it couldn't place and why, Undo (taking back the wiring
+added straight after it too, `undoAutoplace()`) and Another layout (`placeAgain()`: the same parts with
+the next seed); `resetForNewBoard()` and switching layouts clear it. The settings are
+`src/ui/dialogs/AutoplaceDialog.tsx`, kept in `AutoplaceState.settings` and remembered as localStorage
+`autoplace_settings` with Wire it too. Each run reports the `autoplace` analytics event. It's optional
+all the way: placing by hand works as it did, and nothing is placed unasked.
+
+> **Extend: a new placing preference.** A field in `AutoplaceOptions` with its default, read in
+> `readAutoplaceOptions()`; a cost in `Placer.evalSelf()` (a part's own) or a term like the decoupling
+> ties (between parts), its weight with the others at the top of `placer.ts`; a row in
+> `AutoplaceDialog.tsx`. A new rule a placement must keep is a board check, or a kind added to
+> `PLACING_FAULTS`, never a check of its own here; what `fits()` refuses only spares the search from
+> trying what the checks would refuse.
 
 **Component list** (`src/project-file/part-list.ts`): the board's parts as a bill of materials,
 worked out from a project file like the nets. `partList(project)` gives each part's ref, its name
@@ -2039,6 +2132,9 @@ boards. It runs two ways:
   `/render.png`, and stored projects: `POST /projects`, `GET /<id>.json`, `.png` and `.svg`,
   served at `projects.perfboarddesigner.com`. Each data center keeps a copy of every picture and
   stored file it serves (the Workers Cache API, `edgeCached()`), so repeats aren't drawn again.
+  Workers Logs are on (`wrangler.toml`'s `[observability]`, 7 days, query strings left out, visitors'
+  IP addresses kept, as the privacy policy says), and `request-log.ts` adds a line naming the tools
+  each `/mcp` request calls, never their arguments, to find what's slow.
 
 The stdio server works without the Worker. It points at it only for two extras, set in its
 environment: `PERFBOARD_IMAGE_URL` (`make_share_link`'s `image`) and `PERFBOARD_PROJECTS_URL`
@@ -2054,8 +2150,9 @@ dependency is listed in one place.
 | `create-server.ts` | wires tools and resources together for either entry point |
 | `tools/catalog-tools.ts` | `list_parts`, `get_part` |
 | `tools/project-tools.ts` | `new_project`, `edit_project`, `get_project` |
+| `tools/autoplace-tool.ts` | `autoplace`: the editor's auto-placer (`src/project-file/autoplace/`) on the parts the project plans but hasn't placed, `refs` for some of them; what it places goes on as `edit_project`'s `add_part` by ref (one op at a time if all at once is refused, reporting the refused) and `add_cuts`, so every rule of placing a planned part holds; `dryRun`, `settings` (`options.ts`'s value lists), `effort` by default the editor's unless the server has its own (`createServer()`'s `autoplaceEffort`: `"fast"` on the Worker, whose CPU time is paid for); only its words are the server's |
 | `tools/autoroute-tool.ts` | `autoroute`: the editor's autorouter (`src/project-file/autoroute/`, from scratch with `from-scratch.ts`) on the nets in `expectNets` (made into required connections by `expected-nets.ts`'s `expectedRequirements()`, every other pin required unused, so a stripboard's strip is cut away from it as `expectNets` means, and saved in the project as them), else the project's saved requirements; `dryRun`, `only`, `settings` (`options.ts`'s value lists); only its words are the server's |
-| `checked-project.ts` | the board checked, and its nets, as `new_project`, `edit_project` and `autoroute` reply with it |
+| `checked-project.ts` | the board checked, and its nets, as `new_project`, `edit_project`, `autoplace` and `autoroute` reply with it |
 | `tools/board-tools.ts` | `validate_project`, `get_nets`, `get_pin_positions`, `get_build_steps` (the build guide's steps, with how `set_build_order` names each thing and each wire's `length` to cut), `render_board` (text or PNG) |
 | `tools/share-link-tools.ts` | `make_share_link` (link + `image` URL, `page` for a project with a description, optionally stored too), `read_share_link` |
 | `tools/show-board-tool.ts`, `board-view/` | `show_board`: an MCP App (`ui://perfboard/board-view.html`) showing the user the board (or, `view: "schematic"`, its schematic) in the chat; the picture goes in the result's `_meta`, for the page only, and `view.ts` (bundled for the browser into `view.html`) speaks the MCP Apps messages itself |

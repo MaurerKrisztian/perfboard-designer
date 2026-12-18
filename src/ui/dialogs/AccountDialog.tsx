@@ -1,58 +1,31 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useState} from "react";
 import {AccountState} from "../../state/AccountState";
-import {deleteAccount, setEmailConsent, signInWithGoogle, signOut} from "../../features/account/account";
+import {deleteAccount, setEmailConsent, signOut} from "../../features/account/account";
 import {EMAIL_CONSENT} from "../../features/account/email-consent";
 import {linkedProjectIds, syncNow} from "../../features/account/account-sync";
 import {useEditor} from "../hooks/use-editor";
 import {Modal} from "../components/Modal";
-import {forgetGoogleChoice, renderGoogleButton} from "../lib/google-sign-in";
+import {forgetGoogleChoice} from "../lib/google-sign-in";
 import {openDialog} from "./dialog-store";
+import {MySharedLinks} from "./ShareDialog";
+import {SignInDialog} from "./SignInDialog";
 
-// The account: signed out, why one might sign in and Google's button; signed in, who as, how the
-// projects stand with the account, whether they'd like emails, and signing out or deleting it. For the site's maintainers, the
-// users list too.
-
-export function AccountDialog({onClose}: {onClose: () => void}) {
+export function AccountDialog({source = "account", onClose}: {
+  source?: "welcome" | "reminder" | "account" | "projects";
+  onClose: () => void;
+}) {
   const status = useEditor(() => AccountState.status);
-  return (
-    <Modal title={status === "signed-out" ? "Sign in" : "Your account"} className="account-card" onClose={onClose}>
-      {status === "signed-out" ? <SignIn/> : <SignedIn onClose={onClose}/>}
-    </Modal>
-  );
-}
-
-function SignIn() {
-  const button = useRef<HTMLDivElement>(null);
-  const [note, setNote] = useState<{text: string; warning?: boolean}>();
-  const [busy, setBusy] = useState(false);
-
+  const automatic = source === "welcome" || source === "reminder";
   useEffect(() => {
-    if (!button.current) return;
-    renderGoogleButton(button.current, credential => {
-      setBusy(true);
-      setNote({text: "Signing in..."});
-      signInWithGoogle(credential).then(() => setNote(undefined), (err: unknown) => {
-        console.error(err);
-        setNote({text: `Couldn't sign in: ${err instanceof Error ? err.message : String(err)}`, warning: true});
-      }).finally(() => setBusy(false));
-    }).catch((err: unknown) => setNote({text: err instanceof Error ? err.message : String(err), warning: true}));
-  }, []);
+    if (automatic && status === "signed-in") onClose();
+  }, [automatic, status, onClose]);
 
+  if (status === "signed-out") return <SignInDialog source={source} onClose={onClose}/>;
+  if (automatic) return null;
   return (
-    <div className="modal-body">
-      <p className="share-note">
-        An account is optional: everything works without one, with your projects saved in this browser.
-        Signed in, they're also kept in your account, so they open on any device you sign in on,
-        and you can share one by a live link that shows it as you change it.
-      </p>
-      <div ref={button} className="account-google" aria-busy={busy}/>
-      {note && <p className={note.warning ? "share-note is-warning" : "share-note"} aria-live="polite">{note.text}</p>}
-      <p className="share-note account-small">
-        Signing in shares your name, email address and profile picture from Google with Perfboard Designer. Nothing
-        else is read from your Google account, and you can delete your account here at any time.{" "}
-        <a href="../privacy/" target="_blank" rel="noopener">Privacy policy</a>
-      </p>
-    </div>
+    <Modal title="Your account" className="account-card" onClose={onClose}>
+      <SignedIn onClose={onClose}/>
+    </Modal>
   );
 }
 
@@ -97,10 +70,10 @@ function SignedIn({onClose}: {onClose: () => void}) {
           </div>
         </div>
         <p className="share-note">
-          {kept === 1 ? "1 project in this browser is" : `${kept} projects in this browser are`} kept in your account too.
-          New projects are kept there as you make them; others can be added from the Projects dialog.
+          {kept === 1 ? "1 project" : `${kept} projects`} linked to your account. New projects sync automatically.
         </p>
         <p className={problem ? "share-note is-warning" : "share-note"} aria-live="polite">{syncText(syncing, problem, syncedAt)}</p>
+        <MySharedLinks/>
         <EmailChoice/>
         <div className="account-actions">
           <button className="btn" disabled={busy || syncing} onClick={() => void syncNow()}>Sync now</button>

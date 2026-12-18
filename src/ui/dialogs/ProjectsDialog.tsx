@@ -8,6 +8,8 @@ import {Modal} from "../components/Modal";
 import {importProjectFromFile} from "../header/AppHeader";
 import {openDialog} from "./dialog-store";
 import {ProjectCard} from "./ProjectCard";
+import {ACCOUNTS} from "../../features/account/account-api";
+import {readStored, writeStored} from "../lib/local-storage";
 import {AccountState} from "../../state/AccountState";
 
 // The Projects dialog: a card per project kept in this browser, with a picture of its board, to
@@ -38,6 +40,7 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
   const openId = useEditor(() => ProjectState.current?.id);
   const openName = useEditor(() => ProjectState.current?.name);
   const signedIn = useEditor(() => AccountState.status !== "signed-out");
+  const [hideTip, setHideTip] = useState(() => readStored("hide_sync_tip", false));
   const syncedAt = useEditor(() => AccountState.syncedAt);
   // Another project opened, the open one renamed, or projects came from the account.
   useEffect(() => setProjects(listStoredProjects()), [openId, openName, syncedAt]);
@@ -71,6 +74,17 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
     <Modal title={<>Projects <span className="projects-count">{projects.length || ""}</span></>} titleClassName="projects-title"
       className="projects-card" onClose={onClose} onEscape={onEscape}>
       <div className="modal-body">
+        {ACCOUNTS && !signedIn && !hideTip && projects.length >= 3 && (
+          <div className="projects-sync-tip">
+            <span>Sync your projects across devices.{" "}
+              <button className="share-text-btn" onClick={() => openDialog({kind: "account", source: "projects"})}>Sign in</button>
+            </span>
+            <button className="close-btn" aria-label="Dismiss sync tip" onClick={() => {
+              writeStored("hide_sync_tip", true);
+              setHideTip(true);
+            }}>×</button>
+          </div>
+        )}
         {searchable && (
           <input type="search" className="projects-search" placeholder="Search projects..." aria-label="Search projects"
             value={query} onChange={e => setQuery(e.target.value)}/>

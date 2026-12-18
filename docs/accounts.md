@@ -5,7 +5,15 @@ the browser, and share links carry the board in the link. Signed in with Google,
 keeps in their account are also saved on Perfboard Designer's project storage (the Worker in `mcp/`).
 They open on any device the user signs in on, and each can be shared by a **live link** that shows
 the board as it's saved, until its owner stops sharing it. The site's maintainers can see who has
-signed in and ban accounts.
+signed in and ban accounts. The editor requires a session to publish a snapshot. MCP can publish
+without an account through `make_share_link`. The snapshot
+stays separate from account projects and expires after a year unopened.
+
+The welcome card appears for guests on the first direct visit and once more after at least
+30 days. The browser stores the last display time and whether that was the reminder in
+`sign_in_welcome`. Shared boards skip it. The Projects dialog offers sync after three projects
+until dismissed (`hide_sync_tip`). The existing consent setting controls `login_prompt` and
+`sign_in` analytics, including `sign_in_source`.
 
 The editor never contacts the account server for someone who hasn't signed in on that browser. If
 the server is off, unreachable or not configured, sign-in isn't offered, or the editor carries on
@@ -58,8 +66,7 @@ site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
 
 ## How it works
 
-- **Signing in.** Google's button (Google Identity Services, loaded only when the Account dialog
-  shows it) gives the page an ID token. The page posts it to `/account/sign-in`. The Worker checks
+- **Signing in.** Google's button (Google Identity Services, loaded when a sign-in option is visible) gives the page an ID token. The page posts it to `/account/sign-in`. The Worker checks
   the token's signature against Google's published keys, and checks that it was made for this
   client id, is current, and has a verified email. Then it sets an `HttpOnly`, `SameSite=Lax`
   session cookie signed with `SESSION_SECRET`, good for 30 days. The page can't read it.
@@ -95,8 +102,8 @@ site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
   their size, how many are shared): counts only. For accounts whose email is in `ADMIN_EMAILS`,
   the Account dialog shows **Users and stats…**:
   - **Overview** (`SiteStats.tsx`): totals (users, new and active in the last 7 and 30 days,
-    projects in accounts and their size, shared ones, short links stored, banned), sign-ups per
-    week, users and projects in accounts day by day, and short links stored per week (that one
+    projects in accounts and their size, shared ones, snapshot links stored, banned), sign-ups per
+    week, users and projects in accounts day by day, and snapshot links stored per week (that one
     goes back to the start, from the stored projects' own dates).
   - **Users**: search, *Ban* and *Let back in*, and *Download CSV*. A ban ends the account's
     sessions, stops it signing in, and turns off its live links. Its projects are kept. The
@@ -148,6 +155,7 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 
 | Request | Body | Answer |
 |---|---|---|
+| `POST /projects` | `{project, id?, name?}` | Public snapshot and picture links |
 | `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session cookie |
 | `POST /account/sign-out` | `{everywhere?: true}` | clears the cookie (`everywhere` ends every session) |
 | `GET /account` | | `{user: {email, name?, picture?, admin?, emails?: {news, deals, at}}}`: `emails` is absent until they've answered |

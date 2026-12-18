@@ -70,7 +70,7 @@ public unless set, and `off` to do without (agents are then not offered it):
 | Setting | Extra | Default |
 | --- | --- | --- |
 | `PERFBOARD_IMAGE_URL` | `make_share_link`'s `image`, a picture of the board (`render_board`'s PNGs are drawn here and need nothing) | `https://mcp.perfboarddesigner.com/render.svg` |
-| `PERFBOARD_PROJECTS_URL` | `make_share_link`'s `store`: a short link to a [stored project](#stored-projects). Nothing is sent unless an agent asks | `https://projects.perfboarddesigner.com` |
+| `PERFBOARD_PROJECTS_URL` | `make_share_link` can publish snapshots. `read_share_link` opens public snapshot and live links. | `https://projects.perfboarddesigner.com` |
 
 Point them at a local Worker with `http://localhost:8787/render.svg` and `http://localhost:8787`.
 
@@ -114,7 +114,8 @@ circuit, `fromRequirements: true` or `fromBoard: true`. Explicit `replace: true`
 to overwrite a drawing or change the project's intended connections with `set_schematic`.
 
 A successful edit can still report board errors for unplaced parts. To build the board, use
-`set_board` and `add_part` by ref, then run `autoroute` with the saved connections.
+`set_board`, then `autoplace` (or `add_part` by ref to place parts yourself), then run `autoroute`
+with the saved connections.
 
 ## Match the physical board
 
@@ -152,7 +153,7 @@ this puts a spacer in the bottom right drill and leaves the nearby electrical pa
 ## Build it on a breadboard too
 
 A project can also be built on a solderless breadboard (format version 16, the file's `breadboard`),
-to try the circuit before it's soldered. Pass `layout: "breadboard"` to `edit_project`, `autoroute`,
+to try the circuit before it's soldered. Pass `layout: "breadboard"` to `edit_project`, `autoplace`, `autoroute`,
 `validate_project`, `get_nets` and `get_pin_positions`, and `view: "breadboard"` to `render_board` and
 `show_board`: each works on the breadboard as on a board, checked against the same schematic or
 required connections. The parts are the same parts, so `add_part` with a ref the schematic (or the
@@ -182,6 +183,7 @@ strip and runs the supply along the rails.
 | `new_project` | Starts a project kept in memory and returns its `projectId`: a blank perfboard or stripboard of the size you give, or a copy of an example (`example: "555-led-blinker"`). |
 | `create_circuit` | Starts a project from a circuit in one call. See [Start with a schematic](#start-with-a-schematic). |
 | `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), [schematic edits](#start-with-a-schematic) including `set_schematic` and `remove_schematic`, `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order), and with `layout: "breadboard"` the same ops on the project's breadboard plus `set_breadboard` (its size). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |
+| `autoplace` | Places the parts the project plans but hasn't placed yet (the schematic's symbols, an imported netlist's parts, the other build's) with the editor's own auto-placer (the one behind To place's Auto-place): chips and modules first, each other part near the pins it's to be joined to, a part with a `front` (screw terminals, jacks, USB sockets) at the board's edge facing out, decoupling capacitors beside their chip's supply pins; on a stripboard pins of one net along a strip, with the cuts that keep nets apart, and on a breadboard (`layout: "breadboard"`) chips across the channel and each net sharing strips. It never moves a part already there and checks what it places with the board's own checks. `settings` are the editor's Auto-place settings (`spacing`: `"auto"` lays it out compact, normal and roomy and keeps the one the autorouter wires best; connectors at the edges, decoupling capacitors by their chips, and `effort`: `"thorough"` by default, `"fast"` on the hosted server), `refs` places just some parts and `dryRun` only reports where they'd go. Each part goes on as `add_part` by its ref would place it. Returns how many it placed and how, how the autorouter did on it, the parts it found no room for and why, where the placed parts' pins are, and the board checked as `edit_project` does. |
 | `autoroute` | Wires the board (or with `layout: "breadboard"`, the breadboard) with the editor's own autorouter (the one behind its Autoroute button): the nets in `expectNets` (given or remembered), which it saves in the project as its required connections, so the editor shows the user them, ticked off as they're wired, and can autoroute them again; else the project's saved required connections (`requirements.nets`). On a perfboard it adds solder paths and jumpers, on a stripboard links and strip cuts, and leads to parts off the board; it keeps the wires there and wires only what's missing, never joins a net to anything else, and checks what it lays with the board's own checks, leaving a net unwired rather than wired wrong. `settings` are the editor's Autoroute settings (wire kinds, few bends or short wires, crossings, diagonals, jumpers under parts or on the solder side, cuts, colours, effort). `fromScratch` takes every wire (and a stripboard's cuts) off first and wires every net again, `dryRun` only reports what it would do, so settings can be compared, and `only` wires just the nets holding some pins. Returns what it added and took off, each net it couldn't wire with why, and the board checked as `edit_project` does. |
 | `get_project` | The whole project file of a kept project. |
 | `get_pin_positions` | Where every placed part's pins land on the board after rotation, e.g. `U1 pin 8 (VCC) at [9, 3]`, so wires can be routed to the right holes. |
@@ -190,9 +192,9 @@ strip and runs the supply along the rails.
 | `get_schematic` | Reports the parts, IDs, nets, unused or unconnected pins, problems and board progress. Use `format: "spec"` to get reusable circuit inputs or `format: "drawing"` for geometry. |
 | `get_nets` | Which pins the board connects: each net with its name (e.g. `GND`), its pins (`U1.8 VCC` for a chip pin, `D1.K` or `C1.+` for a polarized lead, `R1.1` otherwise) and its wires, plus pins connected to nothing, junctions (holes where three or more things join) and crossings (where a wire goes over another wire or a hole without joining it). |
 | `validate_project` | Lists every problem, with where it is: unreadable entries, unknown parts, pins off the board, two parts' pins in one hole (but a part plugged into female headers, every pin in a socket; two parts' leads are only a warning), overlapping parts, wires that connect nothing (a loose end, or no pins on their net), a two-lead part shorted out (both leads on one net or strip), IC pins and two-lead parts' leads connected to nothing, supply rails shorted together (VCC with 5V is one rail, VCC with GND a short), LEDs, electrolytic capacitors and + and − pins in backwards or a diode conducting straight across the supply (judged by the rails: pins named like VCC, GND or 5V, battery holders' terminals and holes noted `+9V`), and on a stripboard, pins or wire ends in a cut hole. Notes list what's worth a look but often meant: a wire passing over a pin without ending there, a strip joining a chip's own pins, wires crossing. The editor's Nets panel shows the same problems at the same levels: both use the editor's shared checker. Pass `expectNets` (the netlist you meant, e.g. `[["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]`) and every missing or extra connection is an error; for a kept project it's remembered, so `edit_project` and `make_share_link` check against it too, and saved in it as its required connections (`requirements`, which the editor shows the user), replacing any saved before (`[]` forgets it and takes them out). A whole project sent here is kept, and the reply gives its `projectId`. |
-| `make_share_link` | Validates the project (with `expectNets`, given or remembered, which the link carries as the project's required connections) and returns the link that opens it, and `image`: the address of an SVG picture of the board, drawn as the editor draws it (served by the hosted Worker, below). A project with a description also gets `page`: the same link opening a page to read, with the board, its description, parts and nets. It refuses a project with errors unless `allowErrors` is set. `editorUrl` points it at another copy of the editor, e.g. `http://localhost:3000/app/`; it defaults to `PERFBOARD_EDITOR_URL`. With `store: true` (or `storeAs: "led-blinker"`, the id it'd like), it also stores the project (below) and returns `stored`: its id, a short link and its file and pictures. The self-contained link is made either way, and if storing fails, `storeError` says why. |
+| `make_share_link` | Validates the project (with `expectNets`, given or remembered, which the link carries as the project's required connections) and returns the link that opens it, and `image`: the address of an SVG picture of the board, drawn as the editor draws it (served by the hosted Worker, below). A project with a description also gets `page`: the same link opening a page to read, with the board, its description, parts and nets. It refuses a project with errors unless `allowErrors` is set. `editorUrl` points it at another copy of the editor, e.g. `http://localhost:3000/app/`; it defaults to `PERFBOARD_EDITOR_URL`. Use `store: true` or `storeAs: "led-blinker"` to also publish a public snapshot without signing in. `stored` contains the snapshot link, file and pictures. If storage fails, `storeError` explains why and the self-contained link still works. |
 | `show_board` | Shows the user a picture of the board (or, with `view: "schematic"`, its schematic) right in the chat, as the editor draws it, with a button that opens it in the editor: an [MCP App](https://modelcontextprotocol.io/docs/extensions/apps), for clients that show them (e.g. Claude, ChatGPT), which don't load Markdown images from links. The picture travels in the result's `_meta`, to the page and not to the agent; the page is the `ui://perfboard/board-view.html` resource. Clients without MCP Apps show nothing. |
-| `read_share_link` | Reads the project out of a link you share with the agent (`z=`, `json=` or `src=`, a stored project's short link too) and keeps it under a `projectId`, so the agent can change an existing board. |
+| `read_share_link` | Reads the project out of a link you share with the agent (`z=`, `json=` or `src=`, snapshot `p=` or live `live=` links) and keeps it under a `projectId`, so the agent can change an existing board. |
 
 Every tool that reads a project takes either `projectId` or the whole file as `project`. Kept
 projects last as long as the server process (the 200 most recently used); on Cloudflare, 30 days
@@ -264,8 +266,14 @@ MPL-2.0), so they come out the same from the Worker and from stdio (`src/board-p
 Drawing one takes around a tenth of a second of CPU for a small board, far more than the Workers
 Free plan's 10 ms a request, so the hosted server needs a paid plan to draw them. So does
 `autoroute`: the autorouter takes tens of milliseconds for a small board and up to a few seconds
-for a big one. On Workers the clock stands still while code runs, so its time budget never cuts a
-thorough run short there: it always makes all its tries, well within the paid plan's 30 s a request.
+for a big one; and `autoplace`, about half a second on its quick setting and two on its thorough one
+(it has the autorouter judge each layout it tries). On Workers the clock stands still while code
+runs, so the autorouter's time budget never cuts a thorough run short there: it always makes all its
+tries, well within the paid plan's 30 s a request. The auto-placer's search, which would otherwise
+never end there, also stops after a set number of steps (`STEPS_PER_MS` in
+`../src/project-file/autoplace/search.ts`), about as many as a desktop PC takes in its time. The
+hosted server makes quick layouts unless an agent asks for a thorough one (`autoplaceEffort` in
+`src/worker.ts`), as its CPU time is paid for.
 
 So pictures aren't drawn again for every request, each Cloudflare data center keeps a copy of
 every picture and stored project file it serves (the Workers [Cache
@@ -277,14 +285,22 @@ worked are kept, so an unknown id is looked up again next time. After a change t
 drawn, old pictures stay until they expire or the zone's cache is purged in the Cloudflare
 dashboard. The cache does nothing on the `workers.dev` address, only on the custom domains.
 
+To find slow and failing requests, the Worker has Workers Logs on (`wrangler.toml`'s
+`[observability]`), which Cloudflare keeps for 7 days: each request's path, CPU time and outcome,
+with query strings left out (a picture's address carries the whole board), and for `/mcp` a line
+naming the tools it called (`src/request-log.ts`, never their arguments). They keep each visitor's
+IP address and rough location too, which the site's privacy policy says. Look in the dashboard's
+Observability: `$workers.cpuTimeMs > 10000`, say, finds the requests that took over 10 s of CPU,
+and each one's log line says which tool it was.
+
 ### Stored projects
 
 A share link carries the whole project, so it works without any server, but it gets long. The
 Worker can also store a project under a short id and serve it, at
 `https://projects.perfboarddesigner.com` (the same Worker, at its own address so the storage could
-move to a Worker of its own without breaking links). It's the project storage behind short links,
-for agents (`make_share_link` with `store`) and for people (the editor's Share dialog), documented
-for both in [`docs/share-links.md`](../docs/share-links.md):
+move to a Worker of its own without breaking links). The editor requires sign-in to publish snapshots.
+MCP clients can publish without signing in. The stdio server calls the hosted
+`make_share_link` tool at `PERFBOARD_PROJECTS_URL/mcp` only when storage is requested. See [the share link formats](../docs/share-links.md).
 
 | Request | Answer |
 | --- | --- |
@@ -302,15 +318,13 @@ for both in [`docs/share-links.md`](../docs/share-links.md):
 - **A stored project never changes**: storing again makes a new id. It's deleted after a year
   unopened (every request for its file or pictures pushes that back).
 - Only valid project files are stored, as the editor reads them, up to 1 MB.
-- The short link is a `p=` share link (`…/app/#name=LED%20blinker&p=led-blinker`), which the
+- The snapshot link is a `p=` share link (`…/app/#name=LED%20blinker&p=led-blinker`), which the
   editor opens from this storage without asking. Stored anywhere else (`PERFBOARD_PROJECTS_URL`),
   it's a `src=` link to the file instead, which any editor opens. Anyone with a link can read the
   board.
 - Each stored project is a Durable Object (`StoredProjectHolder`) named by its id, so two boards
-  stored at once can't both get an id (`src/stored-projects.ts`, `src/project-requests.ts`). The
-  stdio server stores through `POST /projects`.
-
-There's no sign-in or rate limit yet: anyone can store projects.
+  stored at once can't both get an id (`src/stored-projects.ts`, `src/project-requests.ts`).
+- `POST /projects` requires an allowed editor origin and a valid account session cookie.
 
 #### Querying stored projects
 
@@ -417,13 +431,13 @@ editor's Nets panel, so they agree with what you see there.
 ## How it's built
 
 `src/` is the server: `create-server.ts` puts it together, `server.ts` runs it over stdio and
-`worker.ts` on Cloudflare, `tools/` holds the tools by group, `resources.ts`
+`worker.ts` on Cloudflare (`request-log.ts` what it logs about each `/mcp` request), `tools/` holds the tools by group, `resources.ts`
 the documents it serves, `project-handles.ts` the kept projects (and where they're stored), `edit-ops.ts` and
-`edit-project.ts` `edit_project`'s ops, `tools/autoroute-tool.ts` `autoroute` (the editor's autorouter, `../src/project-file/autoroute/`, with only its words here), `validate.ts` the checks (the board's own from the editor's shared checker, `src/project-file/board-checks.ts`, worded for agents by `problem-messages.ts`), `guide.ts` its instructions and
+`edit-project.ts` `edit_project`'s ops, `tools/autoplace-tool.ts` `autoplace` (the editor's auto-placer, `../src/project-file/autoplace/`, placing what it finds as `edit_project`'s `add_part` by ref), `tools/autoroute-tool.ts` `autoroute` (the editor's autorouter, `../src/project-file/autoroute/`, with only its words here), `validate.ts` the checks (the board's own from the editor's shared checker, `src/project-file/board-checks.ts`, worded for agents by `problem-messages.ts`), `guide.ts` its instructions and
 guide, `board-view/` the page `show_board` shows the board in (an MCP App; `view.ts` runs in the
 client's frame and speaks the few MCP Apps messages it needs itself, so the page stays a few KB). It builds on the editor's own pure code, all of it taken through `editor.ts`, the one file
 that imports from `../src/`: the project file reader, share-link code, pin positions, nets
-(`nets.ts`), wire crossings (`wire-crossings.ts`) and the autorouter (`autoroute/`) in `../src/project-file/`, the part
+(`nets.ts`), wire crossings (`wire-crossings.ts`), the auto-placer (`autoplace/`) and the autorouter (`autoroute/`) in `../src/project-file/`, the part
 definitions and part geometry in `../src/parts/`, and the board renderer (`../src/board-render/`)
 for pictures of a board. That way it always agrees with the editor about the format, the parts and what's
 connected. The editor never imports anything from here. `npm run build` bundles that code and the MCP SDK into

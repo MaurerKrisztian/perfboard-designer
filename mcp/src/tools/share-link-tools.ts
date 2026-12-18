@@ -12,8 +12,7 @@ import {boardImageUrl} from "../board-image";
 import {ProjectStorage, storedAddresses, storedIdAt} from "../stored-projects";
 
 // Share links, in the editor's own format (src/project-file/share-link.ts): make_share_link hands
-// the user a board, optionally stored too (stored-projects.ts), and read_share_link takes one they
-// shared.
+// the user a self-contained link, and read_share_link takes one they shared.
 
 export const PUBLIC_EDITOR_URL = "https://perfboarddesigner.com/app/";
 
@@ -33,8 +32,8 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
   };
   const inputs = {
     ...baseInputs,
-    store: z.boolean().optional().describe(`Also store the project at ${storage?.base}, for a short link. A stored project never changes (store again for a new id) and is deleted after a year unopened.`),
-    storeAs: z.string().optional().describe('The id you\'d like it stored under, e.g. "led-blinker" (made lowercase letters, digits and dashes); if another board has it, a few characters of this board\'s hash are added. Implies store. Defaults to the project\'s name.'),
+    store: z.boolean().optional().describe(`Also publish a fixed, publicly listed snapshot at ${storage?.base}. It expires after a year unopened.`),
+    storeAs: z.string().optional().describe('Requested snapshot id, e.g. "led-blinker". Implies store. Defaults to the project name. A suffix is added if the id is taken.'),
   };
   server.registerTool("make_share_link", {
     title: "Make share link",
@@ -42,7 +41,8 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
       "Turns a project into a link that opens it in Perfboard Designer: the project travels inside the link, so it works without any server. Give the link to the user.",
       "A project with a description (edit_project's set_description) also gets `page`: the same link opening a page to read, with the board, its description, parts and nets, for the user to send to others.",
       ...(imageUrl ? ["Also returns `image`, the address of an SVG picture of the board (as the editor draws it), for showing it where images from links display, e.g. in Markdown (not in Claude or ChatGPT, which don't load them: show_board shows the board there)."] : []),
-      ...(storage ? ["With store, the project is also stored on the Perfboard Designer server under a short id, and `stored` gives a short link to it, its file and its pictures (SVG and PNG): give the user both links."] : []),
+      ...(storage ? ["With store or storeAs, also publish a snapshot without signing in. The stored result includes the snapshot link, file, SVG and PNG."] : []),
+      "For a live link, open the board in the editor and sign in.",
       "The project is validated first (against expectNets too, given or remembered for its projectId, else its enabled saved requirements); a project with errors gets the list of problems instead of a link, unless allowErrors is set. The link carries expectNets as the project's required connections, which the editor shows the user.",
     ].join(" "),
     // Without storage, store and storeAs aren't offered, so they never come.
@@ -87,7 +87,7 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
 
   server.registerTool("read_share_link", {
     title: "Read share link",
-    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, a stored short link p=, or a live link live=). Returns its project file, preserving component identities, optional requirements and the schematic, kept under the returned projectId: change it with edit_project. When previewUrl is present, give it to the user before editing so they can follow live.",
+    description: "Reads the project out of a Perfboard Designer share link (z=, json=, downloaded src=, a snapshot link p=, or a live link live=). Returns its project file, preserving component identities, optional requirements and the schematic, kept under the returned projectId: change it with edit_project. When previewUrl is present, give it to the user before editing so they can follow live.",
     inputSchema: {
       link: z.string().describe("The whole link, or just the part after #."),
     },
@@ -99,9 +99,9 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
     try {
       let raw: unknown;
       if ((share.kind === "stored" || share.kind === "live") && !storage) {
-        return failure(`This server doesn't use the project storage (PERFBOARD_PROJECTS_URL=off), so it can't open a ${share.kind === "live" ? "live (live=)" : "short (p=)"} link. Ask the user for the full link.`);
+        return failure(`This server doesn't use the project storage (PERFBOARD_PROJECTS_URL=off), so it can't open a ${share.kind === "live" ? "live (live=)" : "snapshot (p=)"} link. Ask the user for the full link.`);
       }
-      // A stored project, by its short link or its file's address.
+      // A stored project, by its snapshot link or its file's address.
       const storedId = share.kind === "stored" ? share.id : share.kind === "hosted" && storage ? storedIdAt(storage.base, share.url) : undefined;
       if (share.kind === "embedded") {
         raw = await decodeEmbeddedProject(share);

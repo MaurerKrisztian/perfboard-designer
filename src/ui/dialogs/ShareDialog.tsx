@@ -3,8 +3,8 @@ import {DescriptionState} from "../../state/DescriptionState";
 import {ProjectState} from "../../state/ProjectState";
 import {makeLiveShareFragment, makeShareFragment, makeStoredShareFragment, readingPageUrl} from "../../project-file/share-link";
 import {downloadProjectFile, getSaveJson} from "../../features/project/save-project";
-import {SHORT_LINKS, storedPictures, storeProject} from "../../features/project/project-storage";
-import {readShortLinks, SavedShortLink} from "../../features/project/project-store";
+import {SHORT_LINKS, storedPictures} from "../../features/project/project-storage";
+import {listStoredProjects, readShortLinks, SavedShortLink} from "../../features/project/project-store";
 import {boardFingerprint, forgetShortLink, rememberShortLink} from "../../features/project/short-links";
 import {askConfirm} from "../../features/ask-dialog";
 import {reportUsage} from "../../features/analytics";
@@ -15,13 +15,14 @@ import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {openDialog} from "./dialog-store";
 import {ACCOUNTS} from "../../features/account/account-api";
-import {inAccount, liveLinkOf, shareProject} from "../../features/account/account";
+import {createSnapshot, inAccount, liveLinkOf, shareProject} from "../../features/account/account";
+import {GoogleButton} from "./SignInDialog";
 import {AccountState} from "../../state/AccountState";
 
 // The Share dialog. Up to three kinds of link, one tab each, each a link with a Copy button:
 // - Self-contained link: the board as it is now, carried in the link itself. Always there, needs no server.
-// - Short link: a copy stored on Perfboard Designer's project storage, with pictures of it (SVG and
-//   PNG). The short links made for a project are kept in this browser and listed (short-links.ts),
+// - Snapshot link: a copy stored on Perfboard Designer's project storage, with pictures of it (SVG and
+//   PNG). The snapshot links made for a project are kept in this browser and listed (short-links.ts),
 //   so closing the dialog doesn't lose them.
 // - Live link: signed in, the project as it's saved in the account (src/features/account/), until
 //   sharing stops. Opened in the editor it's copied there once; only the page keeps up.
@@ -60,9 +61,9 @@ const LIVE_TARGET_NOTES: Record<LinkTarget, string> = {
 type LinkKind = "full" | "short" | "live";
 
 const KINDS: {value: LinkKind; label: string}[] = [
-  {value: "full", label: "Self-contained"},
-  ...(SHORT_LINKS ? [{value: "short" as const, label: "Short link"}] : []),
   ...(ACCOUNTS ? [{value: "live" as const, label: "Live link"}] : []),
+  ...(SHORT_LINKS ? [{value: "short" as const, label: "Snapshot link"}] : []),
+  {value: "full", label: "Self-contained"},
 ];
 
 // What each kind of link shares, where that's kept and whether later edits reach it, said the same
@@ -76,9 +77,9 @@ interface KindFacts {
 }
 
 const KIND_FACTS: Record<LinkKind, KindFacts> = {
-  full: {shares: "A copy of the board as it is now", kept: "Inside the link itself; nothing is uploaded", edits: "Not included: share a new link after editing", live: false},
-  short: {shares: "A copy of the board as it is now", kept: "On Perfboard Designer's server, under a short name", edits: "Not included: make a new link after editing", live: false},
-  live: {shares: "This project itself, as you keep working on it", kept: "In your account", edits: "Included, until you stop sharing", live: true},
+  live: {shares: "Your latest saved version", kept: "In your account", edits: "Visible until you stop sharing", live: true},
+  short: {shares: "A fixed copy of this version", kept: "Publicly listed. Expires after a year unopened.", edits: "Never included", live: false},
+  full: {shares: "A copy of this version", kept: "In the link itself, with no upload or sign-in", edits: "Create a new link to share changes", live: false},
 };
 
 function KindFactsList({facts}: {facts: KindFacts}) {
@@ -128,13 +129,11 @@ async function copyText(text: string): Promise<boolean> {
 
 export function ShareDialog({onClose}: {onClose: () => void}) {
   const hasDescription = useEditor(() => !!DescriptionState.current);
-  // A board with a description is one to read about.
-  const [target, setTarget] = useState<LinkTarget>(hasDescription ? "page" : "editor");
-  // A project already shared live opens on its live link: that's the link its owner hands out.
-  const [kind, setKind] = useState<LinkKind>(() => {
-    const project = ProjectState.current;
-    return ACCOUNTS && project && liveLinkOf(project.id) ? "live" : "full";
-  });
+  const status = useEditor(() => AccountState.status);
+  const [kind, setKind] = useState<LinkKind>(ACCOUNTS ? "live" : "full");
+  const [chosenTarget, setTarget] = useState<LinkTarget>();
+  const target = chosenTarget ?? (kind === "live" || hasDescription ? "page" : "editor");
+  const canCreate = status === "signed-in";
 
   return (
     <Modal title="Share" className="share-card" onClose={onClose}>
@@ -147,12 +146,27 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
         <KindFactsList facts={KIND_FACTS[kind]}/>
         <div className="share-opens">
           <span className="share-label">Opens</span>
-          <SegmentedControl id="shareTarget" options={TARGETS} value={target} onChange={setTarget}/>
+          <SegmentedControl id="shareTarget" options={TARGETS} value={target} onChange={value => setTarget(value)}/>
           <span className="share-note">{(kind === "live" ? LIVE_TARGET_NOTES : TARGET_NOTES)[target]}</span>
         </div>
+        {kind !== "full" && !canCreate && (
+          <div className="share-signin">
+            {status === "checking" ? <span>Checking your account…</span> : ACCOUNTS ? (
+              <>
+                <strong>Sign in to create a {kind === "live" ? "live" : "snapshot"} link</strong>
+                <span className="share-note">Anyone with the link can open it.</span>
+                <GoogleButton key={kind} source={kind === "live" ? "live" : "snapshot"}/>
+              </>
+            ) : <span>Snapshot creation requires an editor with sign-in enabled.</span>}
+            <button type="button" className="share-text-btn" onClick={() => {
+              if (ACCOUNTS) reportUsage({name: "login_prompt", sign_in_source: kind === "live" ? "live" : "snapshot", prompt_action: "guest"});
+              setKind("full");
+            }}>Share without an account</button>
+          </div>
+        )}
         {kind === "full" && <FullLink target={target}/>}
-        {kind === "short" && <ShortLinks target={target}/>}
-        {kind === "live" && <LiveLink target={target}/>}
+        {kind === "short" && <ShortLinks target={target} canCreate={canCreate}/>}
+        {kind === "live" && canCreate && <LiveLink target={target}/>}
         <div className="share-extras">
         <p className="share-note share-description">
           <Icon name="note"/>
@@ -200,7 +214,7 @@ function FullLink({target}: {target: LinkTarget}) {
 
   const link = fragment && shareUrl(target, fragment);
   const note: Note | undefined = problem ?? (link.length > LONG_LINK
-    ? {text: `This link is ${link.length.toLocaleString()} characters long, so some chat apps and mail clients may cut it off. A short link, or the project file (below), gets round that.`, warning: true}
+    ? {text: `This link is ${link.length.toLocaleString()} characters long, so some chat apps and mail clients may cut it off. A snapshot link, or the project file (below), gets round that.`, warning: true}
     : undefined);
 
   return (
@@ -216,7 +230,6 @@ function FullLink({target}: {target: LinkTarget}) {
 // it's saved there, every change included, until sharing stops. Signed out, how to get one.
 function LiveLink({target}: {target: LinkTarget}) {
   const project = ProjectState.current;
-  const signedIn = useEditor(() => AccountState.status === "signed-in");
   const kept = useEditor(() => (project ? inAccount(project.id) : false));
   const live = useEditor(() => (project ? liveLinkOf(project.id) : undefined));
   const sync = useEditor(syncStatus);
@@ -226,17 +239,8 @@ function LiveLink({target}: {target: LinkTarget}) {
 
   if (!project) return <NoteText note={{text: "Open a saved project to share it by a live link."}}/>;
 
-  if (!signedIn) {
-    return (
-      <div className="share-actions">
-        <button className="btn-primary" onClick={() => openDialog({kind: "account"})}><Icon name="user"/>Sign in to share live</button>
-        <span className="share-note">Free, with Google.</span>
-      </div>
-    );
-  }
-
   const change = async (shared: boolean) => {
-    if (!shared && !await askConfirm("Stop sharing this project?", "The live link stops working for everyone who has it. Sharing again later makes a new link.", "Stop sharing", true)) return;
+    if (!shared && !await confirmStopSharing(project.name)) return;
     setBusy(true);
     setInfo({text: shared ? "Creating the live link..." : "Stopping..."});
     try {
@@ -283,9 +287,9 @@ function syncStatus(): string {
   return "Your edits reach it a few seconds after you make them.";
 }
 
-// Stores a copy of the board for a short link, under the name typed (or the project's), and lists
-// the short links made for this project, each opening `target`.
-function ShortLinks({target}: {target: LinkTarget}) {
+// Stores a copy of the board for a snapshot link, under the name typed (or the project's), and lists
+// the snapshot links made for this project, each opening `target`.
+function ShortLinks({target, canCreate}: {target: LinkTarget; canCreate: boolean}) {
   const project = ProjectState.current;
   const [name, setName] = useState(project?.name ?? "");
   const [links, setLinks] = useState<SavedShortLink[]>(() => project ? readShortLinks(project.id) : []);
@@ -304,7 +308,7 @@ function ShortLinks({target}: {target: LinkTarget}) {
     setBusy(true);
     setInfo({text: "Storing a copy of the board..."});
     try {
-      const id = await storeProject(board, {...(wanted ? {id: wanted} : {}), ...(project ? {name: project.name} : {})});
+      const id = await createSnapshot(board, {...(wanted ? {id: wanted} : {}), ...(project ? {name: project.name} : {})});
       reportUsage({name: "share", method: "short_link"});
       const made: SavedShortLink = {id, ...(project ? {name: project.name} : {}), madeAt: Date.now(), board: boardFingerprint(board)};
       // Not kept when the board isn't a stored project (this browser's storage is off), but still shown.
@@ -316,7 +320,7 @@ function ShortLinks({target}: {target: LinkTarget}) {
     } catch (err) {
       console.error(err);
       if (!mounted.current) return;
-      setInfo({text: `Couldn't make a short link: ${err instanceof Error ? err.message : String(err)} The self-contained link works without it.`, warning: true});
+      setInfo({text: `Couldn't make a snapshot link: ${err instanceof Error ? err.message : String(err)} The self-contained link works without it.`, warning: true});
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -324,7 +328,7 @@ function ShortLinks({target}: {target: LinkTarget}) {
 
   // Asks first: losing a link is what the list is there to prevent.
   const forget = async (id: string) => {
-    if (!await askConfirm(`Forget the short link "${id}"?`, "It comes off this list. The link keeps working for anyone who has it, but you can't get it back from here.", "Forget", true)) return;
+    if (!await confirmForget(id)) return;
     if (!mounted.current) return;
     setLinks(project ? forgetShortLink(project.id, id) : links.filter(link => link.id !== id));
     if (id === madeNow) setMadeNow(undefined);
@@ -336,9 +340,9 @@ function ShortLinks({target}: {target: LinkTarget}) {
   return (
     <>
       {fresh
-        ? <CopyRow label="Short link" value={shareUrl(target, makeStoredShareFragment(fresh.id, fresh.name))} selected preview={target === "page"}/>
-        : (
-          <form className="share-row" aria-label="Make a short link" onSubmit={e => {
+        ? <CopyRow label="Snapshot link" value={shareUrl(target, makeStoredShareFragment(fresh.id, fresh.name))} selected preview={target === "page"}/>
+        : canCreate && (
+          <form className="share-row" aria-label="Make a snapshot link" onSubmit={e => {
             e.preventDefault();
             if (!busy) void make();
           }}>
@@ -349,10 +353,10 @@ function ShortLinks({target}: {target: LinkTarget}) {
           </form>
         )}
       <NoteText note={info}/>
-      {fresh && <SavedLinkActions link={fresh} onAnother={() => setMadeNow(undefined)}/>}
+      {fresh && canCreate && <SavedLinkActions link={fresh} onAnother={() => setMadeNow(undefined)}/>}
       {others.length > 0 && (
-        <section className="share-saved" aria-label="Short links made for this project">
-          <h3 className="share-label">{fresh ? "Earlier links" : "Your short links"}</h3>
+        <section className="share-saved" aria-label="Snapshot links made for this project">
+          <h3 className="share-label">{fresh ? "Earlier links" : "Your snapshot links"}</h3>
           <ul>
             {others.map(link => (
               <SavedLink key={link.id} link={link} target={target} changedSince={link.board !== boardNow} onForget={() => void forget(link.id)}/>
@@ -364,7 +368,77 @@ function ShortLinks({target}: {target: LinkTarget}) {
   );
 }
 
-// One short link made for the project, on a line: its name and date, and buttons to copy it or its pictures.
+const confirmForget = (id: string) => askConfirm(`Forget the snapshot link "${id}"?`,
+  "This removes it from this browser’s list. The public link keeps working.", "Forget", true);
+
+const confirmStopSharing = (name: string) => askConfirm(`Stop sharing "${name}"?`,
+  "The live link stops working for everyone who has it. Sharing again later makes a new link.", "Stop sharing", true);
+
+// Live links follow the account. Snapshot history stays beside each local project.
+export function MySharedLinks() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="account-more" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>My shared links</summary>
+      {open && <SharedLinkList/>}
+    </details>
+  );
+}
+
+function SharedLinkList() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const projects = listStoredProjects();
+  const live = projects.flatMap(project => {
+    const key = liveLinkOf(project.id);
+    return key ? [{...project, key}] : [];
+  });
+  const [snapshots, setSnapshots] = useState(() => projects.flatMap(project =>
+    readShortLinks(project.id).map(link => ({projectId: project.id, link}))));
+  const stop = async (id: string, name: string) => {
+    if (!await confirmStopSharing(name) || !liveLinkOf(id)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await shareProject(id, false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t stop sharing.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const forget = async (projectId: string, id: string) => {
+    if (!await confirmForget(id)) return;
+    forgetShortLink(projectId, id);
+    setSnapshots(items => items.filter(item => item.projectId !== projectId || item.link.id !== id));
+  };
+
+  return (
+    <div className="share-saved">
+      {!live.length && !snapshots.length && <p className="share-note">No shared links here yet.</p>}
+      {live.length > 0 && <>
+        <h3 className="share-label">Live links</h3>
+        <ul>{live.map(({id, name, key}) => (
+          <li key={id} className="share-saved-link">
+            <span className="share-saved-name"><strong>{name}</strong></span>
+            <CopyButton text={shareUrl("page", makeLiveShareFragment(key, name))} label="Copy" title="Copy live link"/>
+            <button className="share-text-btn" disabled={busy} onClick={() => void stop(id, name)}>Stop sharing</button>
+          </li>
+        ))}</ul>
+      </>}
+      {error && <p className="share-note is-warning" role="alert">{error}</p>}
+      {snapshots.length > 0 && <>
+        <h3 className="share-label">Snapshot links saved in this browser</h3>
+        <ul>{snapshots.map(({projectId, link}) => (
+          <SavedLink key={projectId + ":" + link.id} link={link} target="page" changedSince={false}
+            onForget={() => void forget(projectId, link.id)}/>
+        ))}</ul>
+      </>}
+    </div>
+  );
+}
+
+// One snapshot link made for the project, on a line: its name and date, and buttons to copy it or its pictures.
 // A stored copy never changes, so it's marked once the board has moved on from it.
 function SavedLink({link, target, changedSince, onForget}: {link: SavedShortLink; target: LinkTarget; changedSince: boolean; onForget: () => void}) {
   const pictures = storedPictures(link.id);
@@ -376,7 +450,7 @@ function SavedLink({link, target, changedSince, onForget}: {link: SavedShortLink
         {changedSince && <span className="share-saved-changed" title="This link shows the board as it was when the link was made. Make a new link for the board as it is now.">outdated</span>}
       </span>
       <span className="share-saved-buttons">
-        <CopyButton text={shareUrl(target, makeStoredShareFragment(link.id, link.name))} label="Copy" title="Copy the short link"/>
+        <CopyButton text={shareUrl(target, makeStoredShareFragment(link.id, link.name))} label="Copy" title="Copy the snapshot link"/>
         <CopyButton text={pictures.svg} label="SVG" title="Copy the address of a picture of the board (SVG)"/>
         <CopyButton text={pictures.png} label="PNG" title="Copy the address of a picture of the board (PNG)"/>
         <button type="button" className="btn share-icon-btn" title="Forget this link" aria-label={`Forget ${link.id}`} onClick={onForget}><Icon name="x"/></button>

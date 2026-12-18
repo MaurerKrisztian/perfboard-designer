@@ -25,6 +25,18 @@ workers_dev = true
 [limits]
 cpu_ms = 300_000
 
+# Workers Logs (the dashboard's Observability), kept by Cloudflare for 7 days to find slow and failing
+# requests: each request's path, CPU time and outcome, and for /mcp the tools it called
+# (src/request-log.ts). Query strings are left out of the logged addresses, as a picture's carries the
+# whole board; each visitor's IP address and rough location are kept, which the privacy policy says.
+[observability]
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+head_sampling_rate = 1
+
 [build]
 command = "node build.mjs"
 watch_dir = ["src", "fonts","../src/parts", "../src/project-file", "../src/board-render", "../assets/icons/components", "../docs", "../examples"]

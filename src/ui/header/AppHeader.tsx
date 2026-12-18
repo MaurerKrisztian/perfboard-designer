@@ -109,7 +109,7 @@ export function AppHeader() {
       <div className="header-actions">
         <WorkspaceSwitch/>
         <DescriptionButton/>
-        <button className="btn btn-quiet" title="Copy a link that opens a copy of this board" onClick={() => openDialog({kind: "share"})}>
+        <button className="btn btn-quiet" title="Share this board" onClick={() => openDialog({kind: "share"})}>
           <Icon name="link"/><span className="btn-label">Share</span>
         </button>
         <Board3dButton/>

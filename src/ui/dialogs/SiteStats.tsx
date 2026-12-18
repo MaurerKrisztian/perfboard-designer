@@ -2,7 +2,7 @@ import {KeyboardEvent, PointerEvent, ReactNode, RefObject, useEffect, useRef, us
 import {fetchStats, SiteStats as Stats, WeekCount} from "../../features/account/account-api";
 
 // The Users dialog's Overview, for the site's maintainers: how many people have accounts and use
-// them, how many projects they keep and share, how many short links are stored, and how that has
+// them, how many projects they keep and share, how many snapshot links are stored, and how that has
 // gone over time. Counts only, from the account server (`/admin/stats`): nothing about anyone in
 // particular. Each chart is one series in copper, drawn as SVG at the size it's shown, with a
 // readout on hover or keyboard focus and its numbers in a table below.
@@ -244,7 +244,7 @@ export function SiteStats() {
         <Tile label="Active this week" value={compact(users.active7)} sub={`${users.active30.toLocaleString()} in the last 30 days`}/>
         <Tile label="Projects in accounts" value={compact(projects.total)} sub={size(projects.bytes)}/>
         <Tile label="Shared by live link" value={compact(projects.shared)}/>
-        <Tile label="Short links stored" value={compact(shortLinks.total)} sub="with or without an account"/>
+        <Tile label="Snapshot links stored" value={compact(shortLinks.total)} sub="including older guest links"/>
         <Tile label="Banned" value={compact(users.banned)}/>
       </div>
       <Chart title="Sign-ups per week" note="New accounts each week (Monday to Sunday, UTC)." kind="bars"
@@ -255,8 +255,8 @@ export function SiteStats() {
         <Chart title="Projects in accounts" note="Projects kept in accounts, day by day." kind="line"
           points={daily(row => row.projects)} keyLabel={longDate} valueLabel={n => plural(n, "project")} empty="Counted from the first sign-in on."/>
       </div>
-      <Chart title="Short links stored per week" note="Boards stored for short links each week, still kept (unopened ones go after a year)." kind="bars"
-        points={weekSeries(shortLinks.byWeek, now)} keyLabel={weekOf} valueLabel={n => plural(n, "short link")} empty="No short links are stored."/>
+      <Chart title="Snapshot links stored per week" note="Boards stored for snapshot links each week, still kept (unopened ones go after a year)." kind="bars"
+        points={weekSeries(shortLinks.byWeek, now)} keyLabel={weekOf} valueLabel={n => plural(n, "snapshot link")} empty="No snapshot links are stored."/>
     </div>
   );
 }

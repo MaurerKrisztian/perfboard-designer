@@ -8,6 +8,7 @@ import {DescriptionDialog} from "./DescriptionDialog";
 import {PartListDialog} from "./PartListDialog";
 import {ExportPdfDialog} from "./ExportPdfDialog";
 import {AutorouteDialog} from "./AutorouteDialog";
+import {AutoplaceDialog} from "./AutoplaceDialog";
 import {IcEditorDialog} from "./IcEditorDialog";
 import {CustomModuleDialog} from "./CustomModuleDialog";
 import {CustomShapeDialog} from "./CustomShapeDialog";
@@ -34,7 +35,8 @@ export function Dialogs() {
       {open?.kind === "part-list" && <PartListDialog onClose={closeDialog}/>}
       {open?.kind === "export-pdf" && <ExportPdfDialog onClose={closeDialog}/>}
       {open?.kind === "autoroute" && <AutorouteDialog onClose={closeDialog}/>}
-      {open?.kind === "account" && <AccountDialog onClose={closeDialog}/>}
+      {open?.kind === "autoplace" && <AutoplaceDialog onClose={closeDialog}/>}
+      {open?.kind === "account" && <AccountDialog source={open.source} onClose={closeDialog}/>}
       {open?.kind === "users" && <UsersDialog onClose={() => openDialog({kind: "account"})}/>}
       {open?.kind === "tour" && <TourDialog chapter={open.chapter} openedBy={open.openedBy} onClose={closeDialog}/>}
       {open?.kind === "demo-video" && <DemoVideoDialog firstVisit={open.firstVisit} onClose={closeDialog}/>}

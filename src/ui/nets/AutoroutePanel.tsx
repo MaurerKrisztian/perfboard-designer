@@ -7,6 +7,7 @@ import {
 } from "../../features/autoroute";
 import {toggleRequiredPins} from "../../features/board-nets";
 import {AutorouteOutcome, AutorouteState} from "../../state/AutorouteState";
+import {AutoplaceState} from "../../state/AutoplaceState";
 import {BoardState} from "../../state/BoardState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {Icon} from "../components/Icon";
@@ -40,6 +41,8 @@ const SCOPES: {value: Scope; label: string}[] = [
 
 export function AutoroutePanel({reports, busy, conflict}: {reports: RequiredNetReport[]; busy: boolean; conflict: boolean}) {
   const running = useEditor(() => AutorouteState.running);
+  // The auto-placer at work: the board's parts aren't all there yet.
+  const placing = useEditor(() => !!AutoplaceState.running);
   const last = useEditor(shownAutorouteOutcome);
   const fromScratch = useEditor(() => AutorouteState.fromScratch);
   const stripboard = useEditor(() => BoardState.isStripboard);
@@ -68,7 +71,7 @@ export function AutoroutePanel({reports, busy, conflict}: {reports: RequiredNetR
   return (
     <div className="reqs-route">
       <div className="reqs-route-head">
-        <button className="btn-accent" disabled={busy || !can}
+        <button className="btn-accent" disabled={busy || placing || !can}
           title={fromScratch
             ? `Take every ${wiring} off the board and wire every required net again`
             : left ? "Wire every required net the board doesn't wire yet"

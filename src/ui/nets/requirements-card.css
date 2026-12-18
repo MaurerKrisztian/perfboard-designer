@@ -393,6 +393,40 @@ svg.reqs-mark {
   font-size: 0.8rem;
 }
 
+/* Auto-place (the auto-placer, AutoplacePanel.tsx) and By hand, side by side, Auto-place first. */
+.reqs-to-place-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.reqs-to-place-actions button {
+  padding: 0.4rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.reqs-to-place-actions .btn-accent {
+  flex: 1;
+  justify-content: center;
+}
+
+/* While the auto-placer works: what it's doing, Stop and how far it's got. */
+.reqs-place-run {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* A part it couldn't place, and what to do about it. */
+.reqs-route-result p.reqs-place-left {
+  color: var(--silk-dim);
+  font-size: 0.78rem;
+}
+
+.reqs-place-left strong {
+  color: var(--warn);
+  font-weight: 600;
+}
+
 .reqs-to-place-list {
   display: flex;
   flex-direction: column;

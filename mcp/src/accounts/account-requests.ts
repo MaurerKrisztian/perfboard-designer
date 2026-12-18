@@ -12,6 +12,7 @@ import {StoredProjectIndex, storedProjectIndex} from "../project-index";
 
 // Accounts over HTTP (docs/accounts.md), an optional extra beside stored projects: someone signs in
 // with Google, and the editor keeps their projects in their account as well as in the browser.
+//   POST   /projects                     stores a public snapshot for a signed-in user
 //   POST   /account/sign-in              {credential}: Google's ID token → a session cookie
 //   POST   /account/sign-out             {everywhere?}: clears the cookie (and every device's session)
 //   GET    /account                      who's signed in, with their email choice
@@ -25,10 +26,10 @@ import {StoredProjectIndex, storedProjectIndex} from "../project-index";
 //   GET    /live/<key>.json|.svg|.png    a shared project, for anyone with its live link
 //   GET    /admin/users?q=&offset=&subscribed=1  the users list, for ADMIN_EMAILS
 //   GET    /admin/subscribers             everyone who gets emails, with their unsubscribe links
-//   GET    /admin/stats                   counts and their timeline: users, projects, short links
+//   GET    /admin/stats                   counts and their timeline: users, projects, snapshot links
 //   POST   /admin/users/<sub>            {banned}: bans or lets back in
 //   GET    /unsubscribe?u=&t=            an email's unsubscribe page (POST changes it; one-click too)
-// Only pages at ACCOUNT_ORIGINS may call /account and /admin (with the cookie); anyone may read a
+// Only pages at ACCOUNT_ORIGINS may create snapshots or call /account and /admin (with the cookie); anyone may read a
 // live link or open an unsubscribe link. Turned off unless GOOGLE_CLIENT_ID and SESSION_SECRET are set.
 
 export interface AccountEnv extends LiveLinkEnv {
@@ -101,8 +102,8 @@ function liveAddresses(base: string, key: string | undefined) {
 
 const withLive = (base: string) => (meta: AccountProjectMeta) => ({...meta, ...liveAddresses(base, meta.shareKey)});
 
-// /account/… and /admin/…, from an allowed page.
-export async function handleAccountRequest(request: Request, env: AccountEnv, base: string): Promise<Response> {
+// Account routes and snapshot creation from an allowed page.
+export async function handleAccountRequest(request: Request, env: AccountEnv, base: string, storeSnapshot?: () => Promise<Response>): Promise<Response> {
   const origin = request.headers.get("Origin")?.replace(/\/+$/, "");
   if (!origin || !allowedOrigins(env).includes(origin.toLowerCase())) {
     return failure(403, "Accounts can only be used from Perfboard Designer's own pages.");
@@ -110,7 +111,7 @@ export async function handleAccountRequest(request: Request, env: AccountEnv, ba
   if (request.method === "OPTIONS") return withAccountCors(new Response(null, {status: 204}), origin);
   if (!accountsOn(env)) return withAccountCors(failure(404, "Accounts are turned off on this server."), origin);
   try {
-    return withAccountCors(await route(request, env, base), origin);
+    return withAccountCors(await route(request, env, base, storeSnapshot), origin);
   } catch (err) {
     const reason = refusalOf(err);
     if (reason) {
@@ -122,7 +123,7 @@ export async function handleAccountRequest(request: Request, env: AccountEnv, ba
   }
 }
 
-async function route(request: Request, env: AccountEnv, base: string): Promise<Response> {
+async function route(request: Request, env: AccountEnv, base: string, storeSnapshot?: () => Promise<Response>): Promise<Response> {
   const {pathname, searchParams} = new URL(request.url);
   const {method} = request;
   const secret = env.SESSION_SECRET!;
@@ -146,6 +147,12 @@ async function route(request: Request, env: AccountEnv, base: string): Promise<R
   }
   if (!session) return json(401, {error: "Not signed in.", reason: "signed-out"}, {"Set-Cookie": sessionCookie(request, undefined)});
   const holder = account(env, session.sub);
+
+  if (pathname === "/projects" && method === "POST" && storeSnapshot) {
+    // Check revocation, bans and deletion before reading or storing the public snapshot.
+    if (!await holder.profile(session.iat)) return failure(401, "Not signed in.", {reason: "signed-out"});
+    return storeSnapshot();
+  }
 
   if (pathname === "/account") {
     if (method === "GET") {

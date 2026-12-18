@@ -81,6 +81,32 @@ export function placePart(part: Part, ref?: string): boolean {
   return true;
 }
 
+// Places new parts the editor made for the board (the auto-placer's) as one undoable step, with
+// `more` changes of the caller's in it (a stripboard's cuts): each as placePart() places one, with its
+// twin's facts from the other layout and the ref `refs` gives it when that's free (a planned part's),
+// else the lowest free one for its kind. A part that would sit across the board's edge is left out.
+// The step, or undefined when there was nothing to record, and the parts placed.
+export function placeNewParts(parts: Part[], refs: (string | undefined)[], more: IChange[] = []): {change?: IChange; placed: Part[]} {
+  const placed: Part[] = [];
+  const changes: IChange[] = [];
+  parts.forEach((part, i) => {
+    if (partRefusal(part)) return;
+    const twin = heldParts().find(other => other.instanceId === part.instanceId && other.kind === part.kind);
+    if (twin) applyPartFacts(part, partFacts(twin));
+    giveRef(part, twin?.ref ?? refs[i]);
+    addToBoard(part);
+    placed.push(part);
+    changes.push({type: "add", kind: "part", part});
+  });
+  const required = requireParts(placed);
+  if (required) changes.push(required);
+  changes.push(...more);
+  if (!changes.length) return {placed};
+  const change: IChange = changes.length === 1 ? changes[0] : {type: "batch", kind: "batch", changes};
+  HistoryState.record(change);
+  return {change, placed};
+}
+
 // Which catalog entry a part was placed from, by its definition's id; a custom chip's id is made up
 // in this browser, so all of them are "custom_ic".
 const catalogId = (part: Part) => part.kind === "ic" ? part.definitionId ?? "custom_ic" : part.definitionId;

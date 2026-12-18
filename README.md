@@ -3,8 +3,8 @@
 <p align="center">
   A browser-based editor for circuits you build by hand: draw the schematic, try it on a
   breadboard, then lay it out on perfboard or stripboard (Veroboard).<br />
-  Place parts and wires on the hole grid or let the autorouter wire it, check every connection,
-  see the board in 3D and build it step by step.
+  Place parts and wires on the hole grid or let the auto-placer and the autorouter lay it out and
+  wire it, check every connection, see the board in 3D and build it step by step.
 </p>
 
 <p align="center">
@@ -31,11 +31,12 @@
 tool** and **stripboard (Veroboard) planner** that runs in your web browser. Draw the circuit as a
 **schematic**, try it on a **solderless breadboard**, then lay out resistors, capacitors, LEDs,
 transistors, MOSFETs, potentiometers, header pins and ICs (NE555, ATmega328P, Arduino Nano or your
-own custom chip) on a protoboard hole grid, with the schematic's connections checked as you go. Draw
-jumper wires the way you'll solder them, or let the autorouter lay them for you, cut stripboard
-tracks where you need a break, check the wiring in a circuit view that gives every net its own
-color, see the finished board in 3D, and build it step by step with every wire's length to cut.
-Already drew the schematic in KiCad? Import its netlist, click its parts onto the board and
+own custom chip) on a protoboard hole grid, by hand or in one click with the auto-placer, with the
+schematic's connections checked as you go. Draw jumper wires the way you'll solder them, or let the
+autorouter lay them for you, cut stripboard tracks where you need a break, check the wiring in a
+circuit view that gives every net its own color, see the finished board in 3D, and build it step by
+step with every wire's length to cut.
+Already drew the schematic in KiCad? Import its netlist, auto-place its parts on the board and
 autoroute it. You catch mistakes on screen instead of at the soldering iron.
 
 There's nothing to install and no account to make: your designs stay on your own device unless you
@@ -107,8 +108,9 @@ one too: the same circuit and the same parts, checked against the same schematic
   bigger two, power rails along the edges. Point at a hole to light up its strip.
 - 🔌 **Plug it in like the real thing**: a chip comes turned to straddle the channel, and a wire
   started on a pin goes into the nearest empty hole of that pin's strip.
-- 🪄 **Wire it for you**: place the schematic's parts from **To place**, and **Autoroute** adds
-  jumpers from strip to strip and the supply along the rails.
+- 🪄 **Wire it for you**: **Auto-place** plugs the schematic's parts in from **To place**, chips
+  across the channel and each net sharing strips where it can, and **Autoroute** adds jumpers from
+  strip to strip and the supply along the rails.
 - 🚨 **Breadboard checks**: a part shorted out by its own strip, a chip not across the channel, two
   things in one hole, and the supply on the rail meant for the other side.
 - ↔️ **Move it to perfboard once it works**: an empty perfboard offers to build the breadboard's
@@ -147,10 +149,17 @@ one too: the same circuit and the same parts, checked against the same schematic
 - 📥 **Import from KiCad**: export the netlist from KiCad's Schematic Editor, then open it with
   **File → Import KiCad Netlist** or drop the `.net` file on the page. Each KiCad part is matched
   to one from the library by its footprint and value (change any that aren't right), then waits in
-  a **To place** list: click where each one goes and the next one follows, keeping its KiCad ref
-  and value. The schematic's nets come in as [required connections](#check-it-before-you-solder),
+  a **To place** list: **Auto-place** lays them all out for you, or click where each one goes and
+  the next one follows, keeping its KiCad ref and value. The schematic's nets come in as [required connections](#check-it-before-you-solder),
   named as in KiCad. Import it again after changing the schematic, and the parts you've placed stay
   where they are.
+- ✨ **Auto-place**: one click lays out every part waiting in **To place** (a schematic's or a
+  KiCad netlist's): the chips first, each part close to the pins it's wired to, screw terminals,
+  jacks and USB sockets at the edge facing out, decoupling capacitors beside their chips, and on a
+  stripboard each net's pins along one strip, with the cuts between nets. It tries compact, normal
+  and roomy layouts, has the autorouter wire each and keeps the best, then wires the board too if
+  you like. It never moves a part you've placed, and what won't fit can go off the board, on the
+  case. **By hand** still places them one click at a time.
 - 🎛️ **Parts on the case**: keep space round the board for the pots, jacks, switches, keypads,
   speakers, motors and batteries that sit on the case, and wire them in with leads that end in a
   plug, a screw terminal or a solder joint. In 3D the leads hang in the air from board to case, and
@@ -208,7 +217,7 @@ one too: the same circuit and the same parts, checked against the same schematic
 - 💾 **Projects in your browser**: keep as many as you like, saved automatically as you go. Save a
   project to a file, or drop a project file on the editor to open it.
 - 🔗 **Share links**: send a board as a link that opens a copy of it (the board is inside the
-  link, so nothing is uploaded), or make a short link for a forum post.
+  link, so nothing is uploaded), or sign in to create a live link or a fixed snapshot link.
 - 📝 **Description and a page to read**: describe the board in a little Markdown, where part names
   such as `U1.8` link to the part on the board. A share link can open a read-only page with the
   board (top, circuit view or solder side), your description, its parts and its nets.
@@ -458,7 +467,7 @@ On your own device. Your projects are saved in this browser automatically as you
 rename, duplicate or delete them from **File → Open Project**. **Save Project to File** downloads a
 project file you can import again (or just drag onto the editor) or share, and **Share** makes a
 link with the board inside the link itself. Nothing is uploaded to a server unless you ask for it.
-A short link stores a copy of that board at `projects.perfboarddesigner.com` so the link can open
+Signed in, you can publish a fixed snapshot at `projects.perfboarddesigner.com` so the link can open
 it, deleted after a year unopened. If you sign in with Google (optional), the projects you keep in
 your account are stored there too, until you delete them or the account. If you accept analytics
 cookies, Google Analytics counts which pages are visited and which features are used, never what's
@@ -495,7 +504,17 @@ again later, and it travels with every board and share link that uses it.
 Yes. In KiCad's Schematic Editor choose **File → Export → Netlist** and keep the KiCad format, then
 choose **File → Import KiCad Netlist** in the editor, or drop the `.net` file on the page. Each part
 is matched to one from the library by its footprint, the parts wait in a **To place** list to click
-onto the board, and the schematic's nets become required connections, ticked off as you wire them.
+onto the board (or auto-place), and the schematic's nets become required connections, ticked off as
+you wire them.
+
+### Can it place the parts for me?
+
+Yes. The parts a schematic or an imported KiCad netlist brings wait in **To place**: press
+**Auto-place** and it lays them all out on the board, each close to what it's wired to, connectors at
+the edges facing out and decoupling capacitors beside their chips (on a stripboard, a net's pins along
+one strip; on a breadboard, chips across the channel). It tries a few layouts, has the autorouter wire
+each and keeps the best, then wires the board for you too if you like. It never moves a part you've
+placed yourself, and Undo takes it back in one step.
 
 ### Can it wire the board for me?
 
@@ -576,7 +595,7 @@ What the assistant can do with it:
   sensor module, a custom chip. They open in the editor like the ones you make yourself.
 - Check the wiring: pins left unconnected, parts sharing a hole, shorted supply rails, LEDs and
   electrolytic capacitors in backwards, strips shorting a chip. Given the netlist it meant, it reports every missing or extra connection.
-- Hand you a share link (and a short link if you ask) that opens the board in the editor, and once
+- Hand you a self-contained share link (and a public snapshot on request) that opens the board in the editor, and once
   it has written the board's description, a page about the board to read.
 - Show you a picture of the board right in the chat, in Claude and ChatGPT.
 - List the steps to build the board in, or set an order of its own (a section built and tested

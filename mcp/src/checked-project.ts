@@ -6,7 +6,7 @@ import {netsReport} from "./nets-report";
 import {validateProject} from "./validate";
 import {plural} from "./text";
 
-// What new_project, edit_project and autoroute tell the agent after a change: whether the board is
+// What new_project, edit_project, autoplace and autoroute tell the agent after a change: whether the board is
 // valid now and what's wrong, and when it's valid, its nets, so it needn't call get_nets to check
 // them.
 export function checkedProject(held: HeldProject, layout: LayoutKind = "board") {

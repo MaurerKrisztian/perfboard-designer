@@ -5,6 +5,8 @@ import {PartState} from "../../state/PartState";
 import {SchematicState} from "../../state/SchematicState";
 import {reportUsage} from "../../features/analytics";
 import {placeRequiredParts, placingRequiredPart, requiredPartsToPlace} from "../../features/parts-to-place";
+import {autoplaceParts} from "../../features/autoplace";
+import {AutoplaceState} from "../../state/AutoplaceState";
 import {canBuildOtherCircuit, setBreadboardSize} from "../../features/breadboard";
 import {showWorkspace} from "../../features/schematic/workspace";
 import {breadboardShape} from "../../project-file/breadboard";
@@ -18,7 +20,8 @@ import {OpenExampleChoice} from "./OpenExampleChoice";
 import {BuildOtherCircuitChoice, ShowConnections} from "./BuildOtherCircuitChoice";
 
 // Over an empty breadboard: its size (to change before anything's on it), and the ways to start:
-// placing the parts the schematic (or the required connections) lists, building the circuit already
+// placing the parts the schematic (or the required connections) lists (all at once with Auto-place,
+// or by hand), building the circuit already
 // on the project's board here, from scratch, or by drawing the schematic first. It goes once
 // anything is on the breadboard, or when put away, until another project is opened.
 
@@ -29,8 +32,9 @@ export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
   const phone = usePhoneLayout();
   const size = useEditor(() => BoardState.breadboardSize);
   const waiting = useEditor(() => requiredPartsToPlace().length);
-  const placing = useEditor(() => !!placingRequiredPart());
+  const placing = useEditor(() => !!placingRequiredPart() || !!AutoplaceState.running);
   const hasSchematic = useEditor(() => !!SchematicState.current);
+  const thenRoute = useEditor(() => AutoplaceState.thenRoute);
   const buildOther = useEditor(canBuildOtherCircuit);
   if (!empty || placing) return null;
   const shape = breadboardShape(size);
@@ -45,6 +49,11 @@ export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
     dismiss();
     if (phone) setSheet(undefined);
     placeRequiredParts();
+  };
+  // Or all of them at once, laid out for you (features/autoplace.ts): the card goes once they're on.
+  const autoPlace = () => {
+    reportUsage({name: "empty_board_choice", start_choice: "autoplace"});
+    void autoplaceParts();
   };
 
   return (
@@ -66,13 +75,22 @@ export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
         {waiting > 0 && <ShowConnections/>}
         <div className="empty-board-choices">
           {waiting > 0 ? (
-            <button className="empty-board-choice is-primary" onClick={placeParts}>
-              <Icon name="plus" className="icon empty-board-choice-icon"/>
-              <span className="empty-board-choice-text">
-                <strong>Place the {waiting} part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
-                <span>{phone ? "Tap" : "Click"} where each one goes and the next one follows. Place chips across the middle channel.</span>
-              </span>
-            </button>
+            <>
+              <button className="empty-board-choice is-primary" onClick={autoPlace}>
+                <Icon name="sparkle" className="icon empty-board-choice-icon"/>
+                <span className="empty-board-choice-text">
+                  <strong>Auto-place the {waiting} part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
+                  <span>Plugged in for you, chips across the middle channel, each net sharing strips where it can{thenRoute ? ", then wired" : ""}.</span>
+                </span>
+              </button>
+              <button className="empty-board-choice" onClick={placeParts}>
+                <Icon name="plus" className="icon empty-board-choice-icon"/>
+                <span className="empty-board-choice-text">
+                  <strong>Place them by hand</strong>
+                  <span>{phone ? "Tap" : "Click"} where each one goes and the next one follows. Place chips across the middle channel.</span>
+                </span>
+              </button>
+            </>
           ) : <BuildOtherCircuitChoice onChosen={dismiss}/>}
           <button className={waiting || buildOther ? "empty-board-choice" : "empty-board-choice is-primary"} onClick={startFromScratch}>
             <Icon name="plus" className="icon empty-board-choice-icon"/>

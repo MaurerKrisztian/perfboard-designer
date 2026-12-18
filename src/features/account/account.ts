@@ -1,12 +1,12 @@
 import {AccountState, AccountUser} from "../../state/AccountState";
 import {notifyEditorChanged} from "../editor-events";
 import {askConfirm, openQuestion, tell} from "../ask-dialog";
-import {reportUsage} from "../analytics";
+import {reportUsage, SignInSource} from "../analytics";
 import {deleteProjects} from "../project/current-project";
 import {linkNewProjectsTo, listStoredProjects, readSyncRecord, writeSyncRecord} from "../project/project-store";
 import {
   ACCOUNTS, deleteAccountOnServer, fetchAccount, setEmailsOnServer, shareRemoteProject, signInWithCredential, signOutOnServer,
-  SignedOutError,
+  SignedOutError, storeSnapshot,
 } from "./account-api";
 import {EMAIL_CONSENT} from "./email-consent";
 import {allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
@@ -126,16 +126,16 @@ export function startAccount() {
 
 // With the credential Google's button handed over. Offers to keep the projects already in this
 // browser (and in no account) in the account too, then syncs. Throws with what went wrong.
-export async function signInWithGoogle(credential: string) {
+export async function signInWithGoogle(credential: string, source: SignInSource) {
   const user = await signInWithCredential(credential);
   setSignedIn(user);
-  reportUsage({name: "sign_in"});
+  reportUsage({name: "sign_in", sign_in_source: source});
   const unlinked = listStoredProjects().filter(project => !readSyncRecord(project.id));
   if (unlinked.length > 0) {
-    const plural = unlinked.length === 1 ? "the project" : `the ${unlinked.length} projects`;
-    const keep = await askConfirm(`Keep ${plural} in this browser in your account?`,
-      "They're saved in this browser only. In your account too, they open on any device you sign in on, and you can share them. You can also add them one by one later, from the Projects dialog.",
-      "Keep them in my account", false, "Not now");
+    const projects = unlinked.length === 1 ? "this project" : `these ${unlinked.length} projects`;
+    const keep = await askConfirm(`Sync ${projects} to your account?`,
+      "You can also add individual projects later from Projects.",
+      "Sync now", false, "Not now");
     if (keep) unlinked.forEach(project => writeSyncRecord(project.id, {account: user.email, revision: 0, changed: true}));
   }
   const synced = syncNow();
@@ -214,6 +214,16 @@ export async function deleteAccount() {
   linkedProjectIds(email).forEach(id => writeSyncRecord(id, undefined));
   setSignedOut();
   void tell("Your account is deleted", "Its projects are still in this browser, saved here only.");
+}
+
+export async function createSnapshot(...args: Parameters<typeof storeSnapshot>): Promise<string> {
+  if (AccountState.status !== "signed-in") throw new Error("Sign in to create a snapshot link.");
+  try {
+    return await storeSnapshot(...args);
+  } catch (err) {
+    if (err instanceof SignedOutError) refused(err);
+    throw err;
+  }
 }
 
 // Shares a project of the account by a live link (anyone with it sees the board as it's saved, as

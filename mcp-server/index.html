@@ -220,10 +220,10 @@ url = "https://mcp.perfboarddesigner.com/mcp"</code></pre></div>
     }
   }
 }</code></pre></div>
-          <p>Your boards stay on your computer. The server contacts Perfboard Designer's servers only when you ask for a short link, and the picture link it returns points at the hosted server. Settings go in the config's <code>"env"</code>, next to <code>"args"</code>:</p>
+          <p>By default the local server keeps boards on your computer. Publishing a snapshot sends the board to Perfboard Designer. Opening hosted links and pictures also contacts the server. Settings go in the config's <code>"env"</code>, next to <code>"args"</code>:</p>
           <ul>
             <li><code>PERFBOARD_EDITOR_URL</code>: where board links open, e.g. <code>http://localhost:3000/app/</code> for your own copy of the designer.</li>
-            <li><code>PERFBOARD_PROJECTS_URL</code> and <code>PERFBOARD_IMAGE_URL</code>: set to <code>off</code> for no short links or no picture links.</li>
+            <li><code>PERFBOARD_PROJECTS_URL</code> and <code>PERFBOARD_IMAGE_URL</code>: set to <code>off</code> to disable snapshot storage and hosted project reads or disable picture links.</li>
           </ul>
           <div class="code-block"><pre><code>"env": {"PERFBOARD_PROJECTS_URL": "off", "PERFBOARD_IMAGE_URL": "off"}</code></pre></div>
           <p>To run it from the source instead, clone the repo, build it (<code>cd mcp &amp;&amp; npm install &amp;&amp; npm run build</code>) and use <code>node /path/to/perfboard-designer/mcp/dist/server.js</code> as the command. The <a href="https://github.com/MaurerKrisztian/perfboard-designer/tree/main/mcp" target="_blank" rel="noopener">server's README</a> also covers hosting your own copy on Cloudflare Workers.</p>
@@ -243,7 +243,7 @@ url = "https://mcp.perfboarddesigner.com/mcp"</code></pre></div>
         <article class="feature">
           <span class="feature-icon" aria-hidden="true">🧩</span>
           <h3>Builds the board</h3>
-          <p>Starts a perfboard or stripboard of any size and places the parts, then lets the designer's own autorouter wire them, trying other settings until it's neat. It can also route wires pin to pin and cut strips itself, in small edits that each go in whole or not at all.</p>
+          <p>Starts a perfboard or stripboard of any size and lays the parts out with the designer's own auto-placer, then lets its autorouter wire them, trying other settings until it's neat. It can also place parts, route wires pin to pin and cut strips itself, in small edits that each go in whole or not at all.</p>
         </article>
         <article class="feature">
           <span class="feature-icon" aria-hidden="true">✅</span>
@@ -253,7 +253,7 @@ url = "https://mcp.perfboarddesigner.com/mcp"</code></pre></div>
         <article class="feature">
           <span class="feature-icon" aria-hidden="true">🔗</span>
           <h3>Hands you a link</h3>
-          <p>The finished board comes back as a share link, with a picture of it, and a short link too if you ask. Click it and the board opens in the designer as a new project, ready to change, save or view in 3D.</p>
+          <p>The finished board comes back as a share link, with a picture of it. Click it and the board opens in the designer as a new project, ready to change, save or view in 3D.</p>
         </article>
         <article class="feature">
           <span class="feature-icon" aria-hidden="true">✏️</span>
@@ -278,7 +278,7 @@ url = "https://mcp.perfboarddesigner.com/mcp"</code></pre></div>
         <details>
           <summary>What happens to my boards?</summary>
           <p>While the assistant works on a board, the server keeps a copy under a random project id, deleted after 30 days unused. The board you get back travels inside the share link itself, and opening it saves it in your own browser, like any other project.</p>
-          <p>If you ask for a short link, the board is also stored at <code>projects.perfboarddesigner.com</code> under a readable id, such as <code>led-blinker</code>. Anyone with that link can open it. A stored board never changes (after an edit, the assistant stores a new one) and is deleted after a year unopened. The full link always comes too, and works without the server.</p>
+          <p>You can ask the assistant for a <strong>snapshot link</strong> without signing in. This publishes a fixed copy in the public project list. It expires after a year unopened. For a live link, open the board in the editor, sign in and choose <strong>Share</strong>.</p>
         </details>
         <details>
           <summary>Does it simulate my circuit?</summary>

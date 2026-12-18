@@ -12,6 +12,7 @@ import {listenForWireDragKeys} from "./wire-drag";
 import {restorePartLabels} from "./part-labels";
 import {restoreRatsnest} from "./ratsnest-view";
 import {restoreAutorouteSettings} from "./autoroute";
+import {restoreAutoplaceSettings} from "./autoplace";
 import {restoreBoardStyle} from "./board-style";
 import {trackSolderSide} from "./solder-view";
 import {restoreBoard3d, trackBoard3d} from "./board-3d/board-3d";
@@ -56,6 +57,7 @@ export function startEditor() {
   restorePartLabels();
   restoreRatsnest();
   restoreAutorouteSettings();
+  restoreAutoplaceSettings();
   restoreBoardStyle();
   restoreBoard3d();
   watchDevicePixelRatio();

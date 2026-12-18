@@ -143,6 +143,7 @@
           <li><a href="#schematic">Draw the schematic</a></li>
           <li><a href="#breadboard">Try it on a breadboard</a></li>
           <li><a href="#requirements">Required connections</a> and <a href="#kicad">importing from KiCad</a></li>
+          <li><a href="#autoplace">Auto-place</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
           <li><a href="#saving">Save, share and export</a></li>
@@ -1002,8 +1003,9 @@
           <h3 id="schematic-board">Build the board from it</h3>
           <ul>
             <li>Every part you draw waits in <strong>To place</strong>, in the schematic's panel and in
-              the board's Nets panel. Click one, or <strong>Place on board</strong> on a selected
-              symbol, and click where it goes on the board. It keeps its ref and value.</li>
+              the board's Nets panel. <a href="#autoplace">Auto-place</a> lays them all out on the board
+              for you; or click one, or <strong>Place on board</strong> on a selected symbol, and click
+              where it goes on the board. It keeps its ref and value.</li>
             <li>The schematic's connections are the board's <a href="#requirements">required
               connections</a>: the ratsnest shows what's left to wire, <a href="#autoroute">Autoroute</a>
               wires it for you, and each net is ticked off once the board joins its pins.
@@ -1040,8 +1042,9 @@
               the nearest empty hole of that pin's strip. A chain of jumpers uses a separate hole for each end.</li>
             <li><strong>From the schematic</strong>: its parts wait in <strong>To place</strong>, as for
               the board, and each connection still to wire shows as a dashed line (the
-              <strong>Ratsnest</strong>, in the Nets panel). Click <strong>Place them</strong>
-              and click where each goes. <a href="#autoroute">Autoroute</a> adds jumpers
+              <strong>Ratsnest</strong>, in the Nets panel). <a href="#autoplace">Auto-place</a> plugs
+              them all in for you, chips across the channel; or click <strong>By hand</strong> and click
+              where each goes. <a href="#autoroute">Autoroute</a> adds jumpers
               from strip to strip and the supply along the rails.</li>
             <li><strong>Start anywhere</strong>: an empty breadboard offers <strong>Build the
               perfboard's circuit here</strong>, which brings its parts and connections over, and an
@@ -1111,7 +1114,8 @@
               from its list if it's wrong, or leave it out. Mounting holes and the like, with nothing to
               place, are left out. Then <strong>Import</strong>.</li>
             <li>The parts wait in <strong>To place</strong>, at the top of Required connections.
-              <strong>Place them</strong> arms each one in turn: click where it goes (a two-lead part takes
+              <a href="#autoplace">Auto-place</a> lays them all out for you in one click. Or
+              <strong>By hand</strong> arms each one in turn: click where it goes (a two-lead part takes
               two clicks, its start lead first, the status line saying which lead that is), and the next
               one follows. <kbd>R</kbd> turns it, <kbd>Esc</kbd> stops; click a part in the list to place
               it next. Each keeps its KiCad ref and value.</li>
@@ -1124,6 +1128,38 @@
             resistor, or any part whose two leads are alike, can go in either way round. A part you
             delete goes back to To place, and its <strong>✕</strong> leaves it out. Only KiCad's own
             netlist format is read, not its schematic or board files.</p>
+        </section>
+        <section id="autoplace">
+          <h2>Auto-place: lay the parts out in one click</h2>
+          <p>When parts are waiting in <strong>To place</strong> (a <a href="#schematic">schematic</a>'s,
+            or a <a href="#kicad">KiCad netlist</a>'s), the auto-placer can put them all on the board for
+            you. Press <strong>Auto-place</strong> in To place, or <strong>Auto-place the parts</strong> on
+            an empty board. It never moves a part already on the board, so you can place the ones that
+            matter to you first (a connector where the case needs it) and let it place the rest.
+            <strong>By hand</strong>, beside it, places them one click at a time as before.</p>
+          <ul>
+            <li>It lays the board out as you would: the chips first, each other part close to the pins
+              it's wired to, so the wires come out short. Screw terminals, jacks and USB sockets go at
+              the board's edge with their openings facing out, other connectors near an edge, and a
+              decoupling capacitor right beside its chip's supply pins. Bodies never overlap, and each
+              lead goes in a hole of its own.</li>
+            <li>On a stripboard it puts the pins of one net along the same strip, so the strips do the
+              wiring, and cuts the strips where two nets meet. On a <a href="#breadboard">breadboard</a>
+              it plugs chips in across the middle channel and lets each net share strips of five.</li>
+            <li>It tries a few layouts, from roomy to compact, has the autorouter wire each, and keeps
+              the one that wires best: the summary says how it went. With <strong>Wire it too</strong>
+              on (as it is at first), the autorouter then wires the board for you.</li>
+            <li><strong>Undo</strong> in its summary (or <kbd>Ctrl</kbd>+<kbd>Z</kbd>) takes the parts
+              back off, and the wiring added after them. <strong>Another layout</strong> lays the same
+              parts out another way. A part it found no room for stays in To place: make the board
+              bigger, or give it space round the board for parts on the case, where it puts what won't
+              fit on the board.</li>
+            <li>The gear in To place opens <strong>Auto-place settings</strong>: the room it leaves
+              between parts (Best, Compact, Normal with a free hole round each chip, or Roomy with one
+              round every part), connectors at the edges, decoupling capacitors by their chips, whether
+              to wire it too, and a quick or a thorough search. It works in the background;
+              <strong>Stop</strong> ends it without placing anything.</li>
+          </ul>
         </section>
         <section id="autoroute">
           <h2>Autoroute: wire the required connections in one click</h2>
@@ -1248,7 +1284,7 @@
           </div>
           <h3 id="account">Sign in to keep projects in an account (optional)</h3>
           <p>
-            You never need an account. If you'd like your projects on every computer and phone you use,
+            You can design as a guest. To sync your projects across devices,
             click <strong>Sign in</strong> at the top right and sign in with Google. Projects you make
             while signed in are kept in your account as well as in the browser, and the editor offers
             to add the ones you already have. To add others later, use <strong>Keep in account</strong>
@@ -1272,12 +1308,9 @@
           </p>
           <h3>Share links</h3>
           <p>
-            <strong>Share</strong> (or <strong>File › Share Link…</strong>) makes a link that carries
-            the whole board inside it. Whoever opens it gets their own copy as a new project; your
-            board isn't changed, and nothing is uploaded. It's on the dialog's <strong>Self-contained</strong>
-            tab, with a <strong>Copy</strong> button beside it. The link is a snapshot: after more edits,
-            share a new one. To send the project file instead, click <strong>Download it</strong> at
-            the bottom of the dialog.
+            Open <strong>Share</strong> (or <strong>File › Share Link…</strong>). Anyone can open a
+            shared link without signing in. Sign in to create a live link or a snapshot, or choose
+            <strong>Self-contained</strong> to share as a guest.
           </p>
           <figure class="hero-shot tour-clip">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Sharing a board</span></div>
@@ -1286,30 +1319,25 @@
             <figcaption>File › Share Link makes a link that opens a copy of the board for anyone.</figcaption>
           </figure>
           <p>
-            For a link short enough for a forum post or a chat, open the <strong>Short link</strong>
-            tab, give it a name, such as <code>led-blinker</code>, and click <strong>Create</strong>. That stores a copy
-            of the board on Perfboard Designer's server under that name, and gives you the short link
-            plus <strong>SVG</strong> and <strong>PNG</strong> buttons that copy links to a picture of
-            the board, ready to post. Anyone with the link
-            can open it, and the stored copy never changes.
+            <strong>Live link</strong> opens first. Click <strong>Create live link</strong> to share
+            a project from your account. The view page follows your saved edits. Opening the link
+            in the editor makes an independent copy. <strong>Stop sharing</strong> disables the link.
           </p>
           <p>
-            You won't lose it: the Short link tab keeps listing the short links you've made for a project.
-            They're kept in this browser with the project, not in its file, so clearing your site data
-            or deleting the project removes the list, though not the links themselves. Since a stored
-            copy never changes, a link is marked <strong>outdated</strong> once you've
-            edited the board: it still shows the board as it was, so make a new one to share your latest
-            version. The <strong>×</strong> beside a link takes it off the list.
+            <strong>Snapshot link</strong> freezes the board as it is now. Give it a name such as
+            <code>led-blinker</code> and click <strong>Create</strong>. The server lists the copy
+            publicly and deletes it after a year unopened. Use <strong>SVG</strong> or
+            <strong>PNG</strong> to copy a link to a picture of the board.
           </p>
           <p>
-            Signed in, you can also share a project by a <strong>live link</strong>: on the Share
-            dialog's <strong>Live link</strong> tab, click <strong>Create live link</strong> (this also
-            keeps the project in your account). Unlike the other links, it shares the project itself
-            rather than a copy: anyone who opens it on the page sees your latest changes, a few
-            seconds after you make them. Opened in the editor, it gives them a copy of your latest
-            version, which doesn't follow later edits. <strong>Stop sharing</strong> stops the link
-            working; sharing again later gives it a new link. Each tab of the Share dialog says what
-            its link shares, where that's kept and whether later edits reach it.
+            The Snapshot link tab and <strong>My shared links</strong> in your account show snapshots
+            saved in this browser. The <strong>outdated</strong> label means you've edited the board
+            since sharing it. Removing a link with <strong>×</strong>, deleting the local project or
+            clearing browser data removes the local record. The public link still works.
+          </p>
+          <p>
+            <strong>Self-contained</strong> puts the whole board inside the link. Nothing is uploaded.
+            Click <strong>Copy</strong>, or use <strong>Download it</strong> to send the project file.
           </p>
           <h3 id="description">Describe your board, and share a page about it</h3>
           <p>
@@ -1552,7 +1580,7 @@
             </details>
             <details>
               <summary>Can I share a board without an account?</summary>
-              <p>Yes. File › Share Link makes a link that carries the whole board. Whoever opens it gets their own copy as a new project. No account is needed.</p>
+              <p>Yes. Choose Share › Self-contained to put the whole board in the link. Whoever opens it gets their own copy as a new project. No account is needed.</p>
             </details>
             <details>
               <summary>Where can I ask a question or show my build?</summary>

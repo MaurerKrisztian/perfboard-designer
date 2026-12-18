@@ -13,6 +13,8 @@ import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {Icon} from "../components/Icon";
 import {placeRequiredParts, placingRequiredPart, requiredPartsToPlace} from "../../features/parts-to-place";
+import {autoplaceParts} from "../../features/autoplace";
+import {AutoplaceState} from "../../state/AutoplaceState";
 import {importExtensions, importNetlistFromFile, importSources} from "../integrations/import-netlist";
 import {LayoutState} from "../../state/LayoutState";
 import {useStore} from "../lib/store";
@@ -28,7 +30,7 @@ import {canBuildOtherCircuit} from "../../features/breadboard";
 // schematic's side, src/ui/schematic/), from the 555 blinker example, by having an AI agent design
 // it through the MCP server (its page, in a new tab), or from a schematic's netlist
 // (src/ui/integrations/). Once a netlist has brought parts to place, it offers to place
-// them instead, and steps aside while they're placed. It goes once the board has anything on it (a part, a wire or a note),
+// them instead, all at once laid out for you (Auto-place) or by hand, and steps aside while they're placed. It goes once the board has anything on it (a part, a wire or a note),
 // or when put away, until another project is opened.
 
 const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
@@ -53,8 +55,9 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
   const rows = useEditor(() => boardSize().rows);
   const waiting = useEditor(() => requiredPartsToPlace().length);
   // While those parts are being placed (from the Nets panel's To place too), the board is for that.
-  const placing = useEditor(() => !!placingRequiredPart());
+  const placing = useEditor(() => !!placingRequiredPart() || !!AutoplaceState.running);
   const hasSchematic = useEditor(() => !!SchematicState.current);
+  const thenRoute = useEditor(() => AutoplaceState.thenRoute);
   // The other build's circuit, when it's offered, is the first choice.
   const buildOther = useEditor(canBuildOtherCircuit);
   // Which project it was dismissed on, or set up on: they last until another one opens.
@@ -78,6 +81,11 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
     if (phone) setSheet(undefined);
     placeRequiredParts();
   };
+  // Or all of them at once, laid out for you (features/autoplace.ts): the card goes once they're on.
+  const autoPlace = () => {
+    reportUsage({name: "empty_board_choice", start_choice: "autoplace"});
+    void autoplaceParts();
+  };
 
   return (
     <div className="empty-board">
@@ -96,10 +104,17 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
         {waiting > 0 ? (
           <div className="empty-board-choices">
             <ShowConnections/>
-            <button className="empty-board-choice is-primary" onClick={placeParts}>
+            <button className="empty-board-choice is-primary" onClick={autoPlace}>
+              <Icon name="sparkle" className="icon empty-board-choice-icon"/>
+              <span className="empty-board-choice-text">
+                <strong>Auto-place the {waiting} part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
+                <span>Laid out for you, each near what it&apos;s wired to and connectors at the edges{thenRoute ? ", then wired" : ""}.</span>
+              </span>
+            </button>
+            <button className="empty-board-choice" onClick={placeParts}>
               <Icon name="plus" className="icon empty-board-choice-icon"/>
               <span className="empty-board-choice-text">
-                <strong>Place the {waiting} part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
+                <strong>Place them by hand</strong>
                 <span>{phone ? "Tap" : "Click"} where each one goes and the next one follows.</span>
               </span>
             </button>
