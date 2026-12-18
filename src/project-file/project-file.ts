@@ -218,8 +218,8 @@ export interface SavedStandardComponent {
 }
 
 export interface SavedAdvancedComponent {
-  // A spacer in a stock mounting drill. "at" identifies the corresponding grid
-  // corner for older readers, but the spacer occupies no electrical hole.
+  // A spacer in a mounting drill. "at" identifies the corner (see cornerIndex),
+  // but the spacer occupies no electrical hole.
   cornerMount?: true;
   mounting?: Mounting;
   instanceId?: string;

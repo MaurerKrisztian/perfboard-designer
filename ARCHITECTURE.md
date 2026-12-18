@@ -947,14 +947,15 @@ parent. `BoardState.setup.appearances` remembers each board type's choice during
 `src/board-render/board-surface.ts` defines dimensions in mm, print positions, marker pads and
 metal colors for both `board-looks/surface-look.ts` and `src/viewer-3d/board-stock.ts`. Flat artwork
 reserves space around pads for editing. The 3D model instances a perforated cell inside the frame
-of standard perfboards. Custom cuts and stripboards use disc holes. Corner drills are confined
-to the spare border. Appearance never changes the hole grid, nets, routing or checks.
+of perfboards with margins. Unframed crops and stripboards use disc holes. Corner drills are
+confined to the border. `autoMargins` distinguishes new saves from older presets whose
+mounting and edge options were inactive on grids without sufficient margins. Appearance never changes the hole grid, nets, routing or checks.
 
 `src/project-file/mounting-holes.ts` defines the corner drills. A spacer with `cornerMount: true`
 uses its integer `at` to identify a corner. The renderer and body checks resolve that corner to the
 drill centre. It has no pins or covered grid holes. The editor keeps these anchors out of the dot
-grid. Resizing repositions a fitted spacer with its corner, or offers to remove it if the new
-board lacks the border. A spacer placed on an ordinary pad retains its original footprint.
+grid. Resizing repositions a fitted spacer with its corner. A one-hole axis uses indices
+0 and 1 to identify its two ends. A spacer placed on an ordinary pad retains its original footprint.
 
 ### Hole names
 
@@ -1850,7 +1851,8 @@ corner stays at (0, 0), so an SVG's `viewBox` starts at minus the overhang.
 
 `src/project-file/board-size.ts` matches the saved hole counts to nominal preset dimensions in
 either orientation, including older grids with an extra row. The 2D and 3D views center the
-grid in that outline. Other grids keep half a pitch around the outer hole centers.
+grid in that outline. Other grids start with half a pitch around the outer hole centers.
+The outline grows as needed for corner holes or edge pads. The pitch stays fixed.
 `boardSizePx()` measures the grid. The PDF uses the exact `boardMarginPx()` beyond it for
 1:1 printing. Wire lengths depend only on hole spacing and the route, independent of the outline.
 

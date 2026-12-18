@@ -136,12 +136,13 @@ applying overrides. Without a preset, an edit changes only the supplied fields.
 Use a named color from the schema or `#RRGGBB`. Choose `tin`, `copper` or `gold` for the metal finish
 and `auto`, `white`, `black` or `none` for the printed labels. Perfboard also accepts `sides` (single
 or double), `pads` (round, square or locator) and `edgePads` (visual undrilled pads on the two
-short edges where space permits, for example on 18 × 24 boards). Setting `mounting` to true shows corner holes on
-stock sizes with enough border. Resizing keeps these choices. Set `appearance` to `null` to restore
+short edges). Set `mounting` to true for 3 mm corner drills on any perfboard or stripboard.
+The border grows as needed without moving the grid. Resizing keeps these choices. Set `appearance` to `null` to restore
 the original look. Older files keep their original look until edited. Appearance leaves the wiring unchanged.
 
 For an M3 spacer, `cornerMount: true` on `add_part` or `update_part` selects the separate drill
-at the grid corner given by `at`. For example, on an 18 × 24 board with mounting holes enabled,
+at the grid corner given by `at`. On an axis with only one hole, use index 0 for the near end
+and 1 for the far end of that axis. For example, on an 18 × 24 board with mounting holes enabled,
 this puts a spacer in the bottom right drill and leaves the nearby electrical pad free.
 
 ```json

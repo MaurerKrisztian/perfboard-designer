@@ -287,7 +287,7 @@ export function placementNotes(part: CatalogPart): string {
       ].filter(Boolean).join(" ");
     case "advanced-component":
       if (!part.pins.length) {
-        return "M3 spacer with no electrical pins or schematic symbol. For a stock corner drill, enable appearance.mounting on a supported board "
+        return "M3 spacer with no electrical pins or schematic symbol. For a corner drill, enable appearance.mounting on any perfboard or stripboard "
           + "and use cornerMount: true with add_part or update_part. Use at to identify the grid corner, e.g. [17,23] for bottom right on 18×24. "
           + "The drill is separate from the pad, so coveredHoles applies only to ordinary grid placement. "
           + "For project files use placedAdvancedComponents, rotation 0 and rows and cols 1.";

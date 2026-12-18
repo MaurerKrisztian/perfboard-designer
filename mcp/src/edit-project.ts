@@ -201,7 +201,7 @@ function checkCornerMount(project: ProjectFile, entry: SavedAdvancedComponent) {
   const {board} = project;
   if (entry.custom || !catalogDefinitionFor(entry)?.spacerHeightMm) throw new OpError("Only M3 spacers can use corner mounts.");
   if (board.type === "breadboard" || !board.appearance?.mounting || !cornerHole(board, entry.at)) {
-    throw new OpError("Choose a corner of a stock board with mounting holes enabled.");
+    throw new OpError("Choose a corner of a perfboard or stripboard with mounting holes enabled.");
   }
   if (project.placedAdvancedComponents.some(p => p !== entry && p.cornerMount && sameHole(p.at, entry.at))) {
     throw new OpError(`${cornerName(entry.at)} is already in use.`);
@@ -352,7 +352,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
 function placedBy(project: ProjectFile, op: Op<"add_part">): {at: GridPos; turned: string} {
   notFor("a part placed by `at`", op, ["from", "to", "color"]);
   if (!op.at) throw new OpError("Give `at`: the hole of pin 1 (a chip's or pin block's top-left pin).");
-  checkPlace(project, op.at, "`at`");
+  if (!op.cornerMount) checkPlace(project, op.at, "`at`");
   return {at: toGridPos(op.at), turned: op.rotation ? `, turned ${op.rotation}°` : ""};
 }
 
@@ -545,8 +545,9 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     notFor("a part placed by `at`", op, ["from", "to", "color"]);
     const e = found.entry;
     const at = op.at ?? moved(e.at);
-    checkPlace(project, at, "`at`");
     const movedAnchor = !sameHole(at, e.at);
+    const keepDrill = found.kind === "advanced-component" && found.entry.cornerMount && !movedAnchor && op.cornerMount !== false;
+    if (!op.cornerMount && !keepDrill) checkPlace(project, at, "`at`");
     e.at = toGridPos(at);
     if (found.kind === "advanced-component" && op.cornerMount) {
       checkCornerMount(project, found.entry);

@@ -3,8 +3,7 @@ import {
   MeshStandardMaterial, MeshStandardMaterialParameters, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Vector3,
 } from "three";
 import {GRID_PITCH_PX, HOLE_PITCH_MM} from "../project-file/grid";
-import {boardSizeMm} from "../project-file/board-size";
-import type {SavedBoard} from "../project-file/project-file";
+import {BoardGrid, boardSizeMm} from "../project-file/board-size";
 import {holeKey} from "./wire-paths";
 
 // The editor saves positions as canvas pixels with one hole every 50px (GridConfig.dotSpace).
@@ -40,8 +39,11 @@ export class BoardFrame {
   readonly gridWidth: number;
   readonly gridDepth: number;
 
-  constructor(board: Pick<SavedBoard, "type" | "cols" | "rows">) {
+  readonly sizeKey: string;
+
+  constructor(board: BoardGrid) {
     const size = boardSizeMm(board);
+    this.sizeKey = `${board.cols}x${board.rows}:${size.width}x${size.height}`;
     this.width = size.width;
     this.depth = size.height;
     this.gridWidth = board.cols * PITCH;

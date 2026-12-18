@@ -127,12 +127,12 @@ export class BoardEditor3d {
   show(project: ProjectFile, marks: BoardMarks, labels: BoardLabel[] = [], pins: PinLabel[] = []) {
     const changed = this.model.update(project);
     const board = project.board;
-    // The stock boards carry their own printed labels. Only custom grids need
+    // Boards with margins carry their own printed labels. Bare grids use
     // the external guides, which also serve original files and breadboards.
     const surface = board.type !== "breadboard" && board.appearance;
-    const external = !surface || (surface.silk !== "none" && !boardSizeMm(board).nominal);
+    const external = !surface || (surface.silk !== "none" && !boardSizeMm(board).bordered);
     this.marks.setHoleLabels(external ? board : undefined);
-    const sizeKey = `${project.board.cols}x${project.board.rows}`;
+    const sizeKey = this.model.frame.sizeKey;
     if (sizeKey !== this.sizeKey) {
       const first = !this.sizeKey;
       this.sizeKey = sizeKey;

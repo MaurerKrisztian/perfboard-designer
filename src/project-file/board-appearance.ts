@@ -1,3 +1,4 @@
+import {BoardGrid, boardSizeMm} from "./board-size";
 import type {SolderedBoardType} from "./project-file";
 
 // Optional, descriptive project data. The electrical pattern is always the board type.
@@ -8,6 +9,8 @@ export interface BoardAppearance {
   sides: "single" | "double";
   pads: "round" | "square" | "locator";
   silk: "auto" | "white" | "black" | "none";
+  // Older saves could have mounting checked in a preset but no room to draw it.
+  autoMargins?: true;
   edgePads?: boolean;
   mounting: boolean;
   rounded: boolean;
@@ -20,7 +23,7 @@ export const BOARD_COLORS = {
 
 const standard: BoardAppearance = {
   color: BOARD_COLORS.Green, finish: "tin", sides: "double", pads: "round",
-  silk: "auto", mounting: true, rounded: true,
+  silk: "auto", autoMargins: true, mounting: true, rounded: true,
 };
 
 const phenolic: BoardAppearance = {
@@ -52,19 +55,23 @@ export const DEFAULT_APPEARANCES: Readonly<Record<SolderedBoardType, BoardAppear
 
 // Project files and remembered preferences are untrusted. In particular, never
 // forward arbitrary CSS (URLs, etc.) into the SVG or canvas painter.
-export function readAppearance(type: SolderedBoardType, value: unknown): BoardAppearance | undefined {
+export function readAppearance(type: SolderedBoardType, value: unknown, grid?: Pick<BoardGrid, "cols" | "rows">): BoardAppearance | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
   const a = value as Record<string, unknown>;
   if (typeof a.color !== "string" || !/^#[0-9a-f]{6}$/i.test(a.color)) return;
   const base = DEFAULT_APPEARANCES[type];
+  // Preserve the old outline on load. A preset used to save options even
+  // on grids where the controls were disabled and the options had no effect.
+  const legacy = grid && a.autoMargins !== true && boardSizeMm({...grid, type, appearance: {mounting: true}}).expanded;
   return {
+    autoMargins: true,
     color: a.color.toLowerCase(),
     finish: a.finish === "copper" || a.finish === "tin" || a.finish === "gold" ? a.finish : base.finish,
     sides: type === "perfboard" && (a.sides === "single" || a.sides === "double") ? a.sides : base.sides,
     pads: type === "perfboard" && (a.pads === "square" || a.pads === "locator") ? a.pads : base.pads,
     silk: a.silk === "white" || a.silk === "black" || a.silk === "none" || a.silk === "auto" ? a.silk : base.silk,
-    ...(type === "perfboard" && a.edgePads === true ? {edgePads: true} : {}),
-    mounting: typeof a.mounting === "boolean" ? a.mounting : base.mounting,
+    ...(!legacy && type === "perfboard" && a.edgePads === true ? {edgePads: true} : {}),
+    mounting: !legacy && (typeof a.mounting === "boolean" ? a.mounting : base.mounting),
     rounded: typeof a.rounded === "boolean" ? a.rounded : base.rounded,
   };
 }

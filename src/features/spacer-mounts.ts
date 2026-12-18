@@ -17,7 +17,7 @@ export function mountDot(mount: MountingHole): IDot {
 export function spacerMountAt(x: number, y: number): IDot | undefined {
   const {type, appearances} = BoardState.setup;
   if (type === "breadboard" || !appearances?.[type]?.mounting) return;
-  const board = {type, cols: holesAlong(Canvas.gridWidth), rows: holesAlong(Canvas.gridHeight)};
+  const board = {type, appearance: appearances[type], cols: holesAlong(Canvas.gridWidth), rows: holesAlong(Canvas.gridHeight)};
   for (const hole of mountingHoles(board)) {
     const dot = mountDot(hole);
     if (Math.hypot(x - dot.x, y - dot.y) <= MOUNT_MM * GRID_PITCH_PX / HOLE_PITCH_MM / 2) return dot;

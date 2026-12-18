@@ -128,8 +128,8 @@ function silkscreen(frame: BoardFrame, board: Stock, color: string, below: boole
 export function buildStock(frame: BoardFrame, board: Stock, dots: ViewerDot[]) {
   const group = new Group();
   const a = board.appearance;
-  const border = a && boardSizeMm(board).nominal;
-  // Custom crops have no surrounding frame. Keep the lightweight disc holes
+  const border = a && boardSizeMm(board).bordered;
+  // Crops without margins have no surrounding frame. Keep the lightweight disc holes
   // on those, stripboards and original boards.
   const drilled = !!border && board.type === "perfboard";
   const {slab, mask} = substrate(frame, board, drilled);

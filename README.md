@@ -128,8 +128,8 @@ one too: the same circuit and the same parts, checked against the same schematic
 - **Match the board on your bench** with **Setup → Board → Appearance**. Preview both faces of
   double-sided FR-4, single-sided phenolic or stripboard. Pick the board color, metal finish,
   edge printing and corner shape. Perfboards can have round pads, square pads or square markers
-  every five holes. Optional undrilled edge pads appear on perfboards with enough border.
-  Standard sizes have room for four optional mounting holes.
+  every five holes. Add undrilled edge pads on any perfboard and 3 mm corner holes on
+  any perfboard or stripboard. The border expands as needed without changing the grid.
 - 🔌 **A big parts library**: resistors with color bands worked out from their value (type `4.7k`,
   get yellow-violet-red), capacitors and LEDs drawn at their real size, diodes, transistors, chips
   from the NE555 to the ATmega328P, dev boards from the Arduino Nano to the ESP32 and Raspberry Pi

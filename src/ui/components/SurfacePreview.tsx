@@ -18,7 +18,8 @@ export function SurfacePreview({board, surface, below, small, holeNames}: {
     const ctx = target?.getContext("2d");
     if (!target || !ctx) return;
     const file = emptyProjectOn({
-      type, strips, cols: small ? 9 : cols, rows: small ? 3 : rows, appearances: {[type]: surface},
+      type, strips, cols: small ? 9 : cols, rows: small ? 3 : rows,
+      appearances: {[type]: small && surface ? {...surface, mounting: false, edgePads: false} : surface},
     });
     if (file.board.type !== "breadboard") file.board.holeNames = holeNames;
     const size = boardSizePx(file.board);

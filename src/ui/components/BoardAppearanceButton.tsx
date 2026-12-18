@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
-import {FINISHES, hasEdgeSpace, MOUNT_MM, mountingHoles, PERFBOARD_COLOR, STRIPBOARD_COLOR} from "../../board-render";
+import {FINISHES, MOUNT_MM, PERFBOARD_COLOR, STRIPBOARD_COLOR} from "../../board-render";
 import {SurfacePreview} from "./SurfacePreview";
 import type {NewBoard} from "../../features/project/new-board";
 import {BOARD_COLORS, BOARD_PRESETS, BoardAppearance, DEFAULT_APPEARANCES, sameAppearance} from "../../project-file/board-appearance";
@@ -63,9 +63,7 @@ function AppearanceDialog({board, holeNames, mounted, onChange, onClose}: Props 
   useEffect(() => {
     dialog.current?.querySelector("button")?.focus({preventScroll: true});
   }, []);
-  const edgeSpace = hasEdgeSpace(board);
-  const mounts = mountingHoles(board).length > 0;
-  const size = boardSizeMm(board);
+  const size = boardSizeMm({...board, appearance: draft});
   const apply = () => {
     onChange({...board.appearances, [type]: draft});
     onClose();
@@ -84,7 +82,7 @@ function AppearanceDialog({board, holeNames, mounted, onChange, onClose}: Props 
             ]}/>
             <div className="surface-caption" aria-live="polite">
               <strong>{presetName(board, draft)} · {type === "perfboard" ? "Perfboard" : "Stripboard"}</strong>
-              <span>{size.nominal ? size.width + " × " + size.height + " mm · " : ""}{board.cols} × {board.rows} holes</span>
+              <span>{+size.width.toFixed(2)} × {+size.height.toFixed(2)} mm · {board.cols} × {board.rows} holes</span>
               <span>{type === "stripboard" ? "Strips visible through the top" : !draft || surface.sides === "double"
                 ? "Plated holes on both sides" : "Pads on the solder side only"}</span>
             </div>
@@ -144,16 +142,16 @@ function AppearanceDialog({board, holeNames, mounted, onChange, onClose}: Props 
           </div>
           <div className="surface-checks">
             <label><input type="checkbox" checked={surface.rounded} onChange={e => change({rounded: e.target.checked})}/>Rounded corners</label>
-            <label><input type="checkbox" disabled={!mounts || mounted} checked={mounts && surface.mounting}
+            <label><input type="checkbox" disabled={mounted} checked={surface.mounting}
               onChange={e => change({mounting: e.target.checked})}/>{MOUNT_MM} mm mounting holes</label>
-            {type === "perfboard" && <label><input type="checkbox" disabled={!edgeSpace} checked={edgeSpace && !!surface.edgePads}
+            {type === "perfboard" && <label><input type="checkbox" checked={!!surface.edgePads}
               onChange={e => change({edgePads: e.target.checked})}/>Edge pads</label>}
           </div>
-          {type === "perfboard" && <p className="surface-help">{edgeSpace
-            ? "Edge pads are visual only. They add no wiring points."
-            : "Edge pads need a wider border. Try 18 × 24 holes."}</p>}
+          <p className="surface-help">
+            The border expands as needed without changing the grid.
+            {type === "perfboard" && " Edge pads are visual only."}
+          </p>
           {mounted && <p className="surface-help">Move or remove the corner spacers to turn off mounting holes.</p>}
-          {!mounts && <p className="surface-help">Choose a standard size with space for mounting holes.</p>}
         </div>
       </div>
       <div className="modal-footer">

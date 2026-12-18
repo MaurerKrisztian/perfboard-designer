@@ -35,8 +35,8 @@ function rememberedBoard(): NewBoard | undefined {
     const saved = (raw as NewBoard).appearances;
     // Once an appearance has been picked, a missing entry means Original look.
     const appearances = saved && typeof saved === "object" ? {
-      perfboard: readAppearance("perfboard", saved.perfboard),
-      stripboard: readAppearance("stripboard", saved.stripboard),
+      perfboard: readAppearance("perfboard", saved.perfboard, {cols, rows}),
+      stripboard: readAppearance("stripboard", saved.stripboard, {cols, rows}),
     } : DEFAULT_APPEARANCES;
     return {type, strips, cols, rows, appearances};
   } catch (e) {

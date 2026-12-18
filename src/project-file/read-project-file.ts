@@ -277,7 +277,8 @@ class Reader {
     const space = this.space ? {offBoardSpace: this.space} : {};
     if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return breadboardBoard(entry.size, this.space);
     const holeNames = keptHoleNames(entry.holeNames);
-    const appearance = readAppearance(entry.type === "stripboard" ? "stripboard" : "perfboard", entry.appearance);
+    const type = entry.type === "stripboard" ? "stripboard" : "perfboard";
+    const appearance = readAppearance(type, entry.appearance, this);
     const details = {...(holeNames ? {holeNames} : {}), ...(appearance ? {appearance} : {})};
     if (entry.type !== "stripboard") return {...this.perfboard(), ...space, ...details};
     return {
@@ -455,8 +456,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
 
   const placedAdvancedComponents = r.list<SavedAdvancedComponent>(data.placedAdvancedComponents, entry => {
     const definitionId = text(entry.definitionId);
-    const at = place(entry.at);
-    if (!definitionId || !at) return undefined;
+    if (!definitionId) return undefined;
     // A custom part can't be drawn or wired without its definition.
     const isCustom = version >= 6 && (entry.custom !== undefined || definitionId === CUSTOM_PART_ID);
     const custom = isCustom ? readCustomPart(entry.custom) : undefined;
@@ -464,11 +464,15 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
     const rows = wholeCount(entry.rows) ?? 1;
     const cols = wholeCount(entry.cols) ?? 1;
     const def = catalogDefinitionFor({definitionId, custom});
+    const drill = entry.cornerMount === true && !custom && def?.spacerHeightMm && board.type !== "breadboard"
+      && board.appearance?.mounting && Array.isArray(entry.at) && entry.at.length === 2
+      && cornerHole(board, [entry.at[0], entry.at[1]]);
+    const at = drill ? drill.corner : place(entry.at);
+    if (!at) return undefined;
     return {
       instanceId: text(entry.instanceId), ref: text(entry.ref) ?? "", definitionId: custom ? CUSTOM_PART_ID : definitionId, at, rotation: rotation(entry.rotation),
       rows, cols,
-      ...(entry.cornerMount === true && !custom && def?.spacerHeightMm && board.type !== "breadboard"
-        && board.appearance?.mounting && cornerHole(board, at) ? {cornerMount: true as const} : {}),
+      ...(drill ? {cornerMount: true as const} : {}),
       ...optional("mounting", readMounting({definitionId, custom}, board.type === "breadboard" && def?.gridSizable ? undefined : entry.mounting)),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),

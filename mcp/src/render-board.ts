@@ -138,7 +138,12 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
 
   // The parts and wires in view, so the grid's keys and marks can be read back as names.
   const values = new Map([...project.placedStandardComponents, ...project.placedAdvancedComponents].map(e => [e.ref, e.value]));
-  const shownParts = parts.map((part, i) => ({part, i})).filter(({part}) => part.mountingHole ? inArea(part.mountingHole) : part.pins.some(pin => inArea(pin.at)));
+  const shownParts = parts.map((part, i) => ({part, i})).filter(({part}) => {
+    if (!part.mountingHole) return part.pins.some(pin => inArea(pin.at));
+    if (!part.cornerMount) return inArea(part.mountingHole);
+    const [col, row] = part.mountingHole;
+    return inArea([Math.min(col, board.cols - 1), Math.min(row, board.rows - 1)]);
+  });
   if (shownParts.length) {
     out.push("", "Parts:");
     for (const {part, i} of shownParts) {

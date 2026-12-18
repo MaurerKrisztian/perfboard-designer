@@ -1,4 +1,4 @@
-import {mountingHoles} from "./mounting-holes";
+import {cornerIndex} from "./mounting-holes";
 import {GridPos} from "./grid";
 import {holeName, NamedBoard} from "./hole-names";
 import type {ProjectFile, SavedBoard} from "./project-file";
@@ -56,7 +56,7 @@ export function straddlesEdge(board: BoardSize, pins: GridPos[]): boolean {
 // The refs of the parts off the board: every pin of theirs off it.
 export function offBoardRefs(project: Pick<ProjectFile, "board" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">): Set<string> {
   return new Set(partPins(project)
-    .filter(part => part.mountingHole ? !isOnBoard(project.board, part.mountingHole) : part.pins.every(pin => !isOnBoard(project.board, pin.at)))
+    .filter(part => !part.cornerMount && (part.mountingHole ? !isOnBoard(project.board, part.mountingHole) : part.pins.every(pin => !isOnBoard(project.board, pin.at))))
     .map(part => part.ref));
 }
 
@@ -70,7 +70,7 @@ export function hasOffBoardItems(
   return project.wires.some(wire => off(wire.from) || off(wire.to) || (wire.via ?? []).some(off))
     || project.placedIcs.some(ic => off(ic.at))
     || project.placedStandardComponents.some(part => off(part.from) || off(part.to))
-    || project.placedAdvancedComponents.some(part => off(part.at));
+    || project.placedAdvancedComponents.some(part => !part.cornerMount && off(part.at));
 }
 
 // Where something is, for people: a hole's name ("C12"), or "off the board".
@@ -120,7 +120,7 @@ export function resizedPlaces(
   for (const part of partPins(project)) {
     if (part.cornerMount && part.mountingHole) {
       const [c, r] = part.mountingHole;
-      if (mountingHoles({...old, cols, rows}).length) parts.set(part.ref, [c ? grown[0] : 0, r ? grown[1] : 0]);
+      parts.set(part.ref, [c ? cornerIndex(cols) - c : 0, r ? cornerIndex(rows) - r : 0]);
       continue;
     }
     const pins = part.mountingHole ? [part.mountingHole] : part.pins.map(pin => pin.at);

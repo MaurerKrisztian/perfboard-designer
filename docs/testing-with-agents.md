@@ -84,7 +84,13 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
 - On the 5 × 7 cm preset, check all 18 × 24 holes remain usable with four mounting holes.
   Choose **Single** and **Square**. Only the underside should have square metal pads. Compare
   Layout, Solder side, both 3D faces and a downloaded SVG. Switch to a custom 10 × 10 grid,
-  check the mounting option is unavailable and undo the resize.
+  check the corner drills remain visible and undo the resize.
+- On a custom 32 × 22 perfboard, start with mounting holes and edge pads off. Check the
+  preview changes from 81.28 × 55.88 mm to 90.08 × 58.68 mm with edge pads alone and
+  92.28 × 60.68 mm with both. Apply, reload and verify all 704 grid holes remain.
+  Turn both off and check the outline returns to its initial size. On stripboard, only
+  the mounting option should be available. Check a pre-update custom file with a saved
+  but inactive mounting flag opens without added margins.
 - Create a new project with a custom color. Check the preview and the created board match.
   Switch to the breadboard and back. The appearance belongs to the soldered board alone.
 
@@ -92,7 +98,7 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
   spacer from a grid hole to another corner in the angled 3D view. Check both faces,
   undo, redo and reload. The two spacers should have `cornerMount: true` and no pins.
   Check that an occupied drill refuses another spacer, the adjacent pads remain usable
-  and a resize to 14 × 20 moves the spacers with their corners.
+  and a resize to 14 × 20, then 32 × 22, moves the spacers with their corners.
 
 ### Schematic regression checks
 

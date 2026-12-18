@@ -46,7 +46,7 @@ Choose the board's appearance with new_project, create_circuit or set_board. For
 
 On the soldered board, add_part and update_part accept mounting for DIPs ("socket" by default or "direct") and modules ("headers" by default, "removable" for mating male and female headers, or "wire-legs"). For header-pins and female-header use mounting "top" (default) or "bottom" for a shield with pins or sockets facing down. Headers also accept side as an alias for mounting. Pin numbers stay put. Only component-side female headers receive parts from above. Choose the mounting before wiring.
 
-To fit an M3 spacer in a stock corner drill, use a supported grid such as 18×24 with appearance.mounting enabled. For the bottom right corner use \`{"op":"add_part","part":"spacer-brass-m3-10mm","at":[17,23],"cornerMount":true}\`. The corner identifies the drill and the pad stays free. Without cornerMount the spacer goes on the grid.
+To fit an M3 spacer in a corner drill, enable appearance.mounting on any perfboard or stripboard. The border expands as needed. For the bottom right corner of an 18×24 grid use \`{"op":"add_part","part":"spacer-brass-m3-10mm","at":[17,23],"cornerMount":true}\`. The corner identifies the drill and the pad stays free. Without cornerMount the spacer goes on the grid.
 
 ## What can share a hole
 

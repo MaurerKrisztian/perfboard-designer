@@ -113,7 +113,6 @@ export class BoardModel {
   readonly root = new Group();
   frame = new BoardFrame({type: "perfboard", cols: 0, rows: 0});
   private kit = new SceneKit(this.frame);
-  private sizeKey = "";
   private boardKey = "";
   private boardGroup?: Object3D;
   private parts: PlacedPartModel[] = [];
@@ -155,12 +154,11 @@ export class BoardModel {
   /** Brings the scene up to date with `project`. Returns whether anything in it changed. */
   update(project: ProjectFile): boolean {
     let changed = false;
-    const sizeKey = `${project.board.cols}x${project.board.rows}`;
-    if (sizeKey !== this.sizeKey) {
-      // Everything is placed relative to the board's middle, so a new size moves it all.
+    const frame = new BoardFrame(project.board);
+    if (frame.sizeKey !== this.frame.sizeKey) {
+      // The physical outline can change even when the grid stays the same.
       this.clear();
-      this.sizeKey = sizeKey;
-      this.frame = new BoardFrame(project.board);
+      this.frame = frame;
       this.kit = new SceneKit(this.frame);
       changed = true;
     }

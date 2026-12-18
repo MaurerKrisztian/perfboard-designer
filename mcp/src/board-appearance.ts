@@ -13,8 +13,8 @@ export const appearanceInput = z.strictObject({
   sides: z.enum(["single", "double"]).optional().describe("Stripboard is single-sided."),
   pads: z.enum(["round", "square", "locator"]).optional().describe("Perfboard only. Locator marks every fifth row and column intersection with a square pad."),
   silk: z.enum(["auto", "white", "black", "none"]).optional().describe("Printed hole labels."),
-  edgePads: z.boolean().optional().describe("Perfboard only. Visual undrilled pads along the short edges where space permits, e.g. 18×24. No wiring points."),
-  mounting: z.boolean().optional().describe("Corner mounting holes on stock sizes with space in the border, e.g. 18×24."),
+  edgePads: z.boolean().optional().describe("Perfboard only. Visual undrilled pads along the short edges. The outline grows as needed. No wiring points."),
+  mounting: z.boolean().optional().describe("3 mm corner mounting holes on any perfboard or stripboard. The outline grows without changing the grid."),
   rounded: z.boolean().optional().describe("Round the board corners."),
 }).nullable().optional().describe("Board appearance only. Override individual settings or start with a preset. Use null for the original look.");
 

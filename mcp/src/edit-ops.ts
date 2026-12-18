@@ -100,7 +100,7 @@ const mounting = z.enum(["socket", "direct", "headers", "removable", "wire-legs"
   .describe("On the board only. Header pins and female headers take top (component side, default) or bottom (solder side), keeping pin numbers in place. DIP chips take socket (default) or direct. Modules take headers (default), removable (male and female headers) or wire-legs.");
 
 const cornerMount = z.boolean().optional()
-  .describe("M3 spacers only. Set true with at identifying a grid corner to use its separate mounting drill, e.g. [17,23] for bottom right on 18×24.");
+  .describe("M3 spacers only. Set true with at identifying a grid corner to use its separate mounting drill, e.g. [17,23] for bottom right on 18×24. On a single row or column use 1 for the far end of that axis.");
 
 const headerSide = z.enum(["top", "bottom"]).optional()
   .describe("Alias for mounting on header-pins and female-header only. If both are given, they must match.");

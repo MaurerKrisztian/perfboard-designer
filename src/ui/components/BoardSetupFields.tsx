@@ -1,5 +1,5 @@
 import {SolderedBoardType, StripDirection} from "../../project-file/project-file";
-import {BoardGrid, boardSizeMm, GRID_PRESETS} from "../../project-file/board-size";
+import {boardSizeMm, GRID_PRESETS} from "../../project-file/board-size";
 import {MAX_BOARD_SIDE, NewBoard} from "../../features/project/new-board";
 import {cx} from "../lib/class-names";
 import {NumberField} from "./NumberField";
@@ -26,8 +26,8 @@ export function describeBoard(board: NewBoard): string {
   return `${type}, ${board.cols} × ${board.rows} holes`;
 }
 
-export function boardSpan(board: BoardGrid): string {
-  const {width, height, nominal} = boardSizeMm(board);
+export function boardSpan(board: NewBoard): string {
+  const {width, height, nominal} = boardSizeMm({...board, appearance: board.appearances?.[board.type]});
   if (nominal) return `${width / 10} × ${height / 10} cm`;
   return `about ${(width / 10).toFixed(1)} × ${(height / 10).toFixed(1)} cm`;
 }

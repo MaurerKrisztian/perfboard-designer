@@ -20,29 +20,51 @@ export const GRID_PRESETS: readonly GridPreset[] = [
   {widthMm: 80, heightMm: 120, cols: 29, rows: 43},
 ];
 
-export type BoardGrid = Pick<SavedBoard, "type" | "cols" | "rows">;
+export type BoardGrid = Pick<SavedBoard, "type" | "cols" | "rows"> & {
+  appearance?: {mounting?: boolean; edgePads?: boolean};
+};
 
-// Files store hole counts only. Recognize preset grids in either orientation. For other
-// grids keep half a pitch beyond the outer hole centers on each edge.
-export function boardSizeMm({type, cols, rows}: BoardGrid) {
-  if (type !== "breadboard") {
-    const turned = cols > rows;
-    const across = turned ? rows : cols, down = turned ? cols : rows;
-    const preset = GRID_PRESETS.find(p => p.cols === across && (p.rows === down || p.alternateRows === down));
-    if (preset) return {
-      width: turned ? preset.heightMm : preset.widthMm,
-      height: turned ? preset.widthMm : preset.heightMm,
-      nominal: true,
-    };
+export const MOUNT_INSET = 2.4;
+export const EDGE_INSET = 0.35;
+export const EDGE_LENGTH = 2.8;
+export const EDGE_BAND = EDGE_INSET + EDGE_LENGTH;
+const EDGE_MARGIN = EDGE_BAND + 1.25; // Keep the silkscreen clear of the metal.
+const MIN_MOUNT_SPAN = 16;
+const MOUNT_MARGIN = 5.5;
+const SIDE_MARGIN = 1.4;
+
+// The grid never moves relative to its parts. Only the surrounding substrate grows.
+// Current stock sizes already fit both options. Older grids with an extra row
+// and custom sizes need a border when the corresponding feature is enabled.
+export function boardSizeMm({type, cols, rows, appearance}: BoardGrid) {
+  const turned = cols > rows;
+  const across = turned ? rows : cols, down = turned ? cols : rows;
+  const preset = type === "breadboard" ? undefined :
+    GRID_PRESETS.find(p => p.cols === across && (p.rows === down || p.alternateRows === down));
+  const short = across * HOLE_PITCH_MM, long = down * HOLE_PITCH_MM;
+  const stock = preset?.rows === down;
+  const mounts = type !== "breadboard" && appearance?.mounting;
+  const edges = type === "perfboard" && appearance?.edgePads;
+  const expanded = !stock && !!(mounts || edges);
+  let width = preset?.widthMm ?? short, height = preset?.heightMm ?? long;
+  if (expanded) {
+    // M3 drills go in the end bands. Even the smallest grids need clearance
+    // between opposite spacers and space for at least one pair of edge pads.
+    const minSpan = mounts ? MIN_MOUNT_SPAN : 0;
+    width = Math.max(width, minSpan, short + 2 * (mounts ? MOUNT_INSET : SIDE_MARGIN));
+    height = Math.max(height, minSpan, long + 2 * (mounts ? MOUNT_MARGIN : EDGE_MARGIN));
   }
-  return {width: cols * HOLE_PITCH_MM, height: rows * HOLE_PITCH_MM, nominal: false};
+  return {
+    width: turned ? height : width, height: turned ? width : height,
+    nominal: !!preset && !expanded, expanded, bordered: !!preset || expanded,
+  };
 }
 
-// Centre the grid inside the outline. The grid origin stays fixed for parts, wires and
-// hit testing. Keep fractional pixels for the 1:1 SVG so printing never rescales the pitch.
+// Centre the grid inside the outline. Keep fractional pixels for the 1:1 SVG
+// so printing never rescales the pitch.
 export function boardMarginPx(board: BoardGrid) {
   const size = boardSizeMm(board);
-  if (!size.nominal) return {x: 0, y: 0};
+  if (!size.bordered) return {x: 0, y: 0};
   return {
     x: (size.width / HOLE_PITCH_MM - board.cols) * GRID_PITCH_PX / 2,
     y: (size.height / HOLE_PITCH_MM - board.rows) * GRID_PITCH_PX / 2,

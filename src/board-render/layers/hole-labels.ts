@@ -21,7 +21,7 @@ export function drawHoleLabels(painter: Painter, board: SavedBoard, width: numbe
   const appearance = face !== "circuit" && board.type !== "breadboard" ? board.appearance : undefined;
   if (appearance?.silk === "none") return;
   const color = appearance ? silkColor(appearance) : PRINT_COLOR;
-  if (appearance && boardSizeMm(board).nominal) {
+  if (appearance && boardSizeMm(board).bordered) {
     const scale = GRID_PITCH_PX / HOLE_PITCH_MM;
     for (const label of boardLetters(board, mirrored)) {
       painter.text(label.text, width / 2 + label.x * scale, height / 2 + label.y * scale, {
