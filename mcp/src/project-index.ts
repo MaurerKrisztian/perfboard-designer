@@ -7,6 +7,7 @@ type ProjectRow = {id: string; name: string | null; storedAt: number};
 export interface ProjectQuery {
   query: string;
   limit: number;
+  owner?: string;
   cursor?: {storedAt: number; id: string};
 }
 
@@ -17,12 +18,17 @@ export class StoredProjectIndex extends DurableObject {
       CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT, storedAt INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS projects_created ON projects (storedAt DESC, id DESC);
     `);
+    // Existing indexes predate ownership. NULL rows are public, unclaimed snapshots.
+    const columns = ctx.storage.sql.exec<{name: string}>("PRAGMA table_info(projects)").toArray();
+    if (!columns.some(column => column.name === "owner")) ctx.storage.sql.exec("ALTER TABLE projects ADD COLUMN owner TEXT");
+    ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS snapshots_by_owner ON projects (owner, storedAt DESC, id DESC) WHERE owner IS NOT NULL");
   }
 
-  async put(entry: ProjectEntry): Promise<void> {
+  async put(entry: ProjectEntry, owner?: string): Promise<void> {
     this.ctx.storage.sql.exec(
-      "INSERT INTO projects (id, name, storedAt) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, storedAt = excluded.storedAt",
-      entry.id, entry.name ?? null, entry.storedAt,
+      `INSERT INTO projects (id, name, storedAt, owner) VALUES (?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, storedAt = excluded.storedAt, owner = excluded.owner`,
+      entry.id, entry.name ?? null, entry.storedAt, owner ?? null,
     );
   }
 
@@ -41,9 +47,13 @@ export class StoredProjectIndex extends DurableObject {
     this.ctx.storage.sql.exec("DELETE FROM projects WHERE id = ? AND storedAt = ?", id, storedAt);
   }
 
-  async list({query, limit, cursor}: ProjectQuery): Promise<{projects: ProjectEntry[]; nextCursor: string | null}> {
+  async list({query, limit, cursor, owner}: ProjectQuery): Promise<{projects: ProjectEntry[]; nextCursor: string | null}> {
     const conditions: string[] = [];
     const bindings: (string | number)[] = [];
+    if (owner !== undefined) {
+      conditions.push("owner = ?");
+      bindings.push(owner);
+    }
     if (query) {
       conditions.push("(instr(lower(id), ?) > 0 OR instr(lower(coalesce(name, '')), ?) > 0)");
       bindings.push(query.toLowerCase(), query.toLowerCase());
@@ -66,7 +76,8 @@ export class StoredProjectIndex extends DurableObject {
 export const storedProjectIndex = (namespace: DurableObjectNamespace<StoredProjectIndex>) => namespace.get(namespace.idFromName("stored-projects"));
 
 export async function handleListProjectsRequest(
-  request: Request, index: Pick<StoredProjectIndex, "list">, base: string, editorBase: string,
+  request: Request, index: Pick<StoredProjectIndex, "list">,
+  scope: {owner: string} | {base: string; editorBase: string},
 ): Promise<Response> {
   const headers = {"Cache-Control": "no-store"};
   const error = (status: number, message: string) => Response.json({error: message}, {status, headers});
@@ -86,9 +97,10 @@ export async function handleListProjectsRequest(
     cursor = {storedAt: Number(match[1]), id: match[2]};
   }
   try {
-    const page = await index.list({query, limit, cursor});
+    const page = await index.list({query, limit, cursor, ...("owner" in scope ? {owner: scope.owner} : {})});
+    if ("owner" in scope) return Response.json(page, {headers});
     return Response.json({
-      projects: page.projects.map(entry => ({...entry, ...storedAddresses(base, entry.id, editorBase, entry.name)})),
+      projects: page.projects.map(entry => ({...entry, ...storedAddresses(scope.base, entry.id, scope.editorBase, entry.name)})),
       nextCursor: page.nextCursor,
     }, {headers});
   } catch {

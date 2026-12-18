@@ -3586,6 +3586,7 @@ button.share-another {
 
 .share-saved-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
   margin-left: auto;
 }
@@ -4450,7 +4451,8 @@ button.signin-guest:hover {
   cursor: pointer;
 }
 
-.account-more .account-actions {
+.account-more .account-actions,
+.account-more .account-links {
   margin-top: 0.6rem;
 }
 

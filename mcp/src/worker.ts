@@ -33,7 +33,6 @@ import resvgWasm from "./resvg.wasm";
 
 interface Env extends AccountEnv {
   PROJECTS: DurableObjectNamespace<ProjectHolder>;
-  STORED_PROJECTS: DurableObjectNamespace<StoredProjectHolder>;
   PROJECT_INDEX: DurableObjectNamespace<StoredProjectIndex>;
   // Where share links open; the public editor when unset (wrangler.toml's [vars]).
   PERFBOARD_EDITOR_URL?: string;
@@ -142,12 +141,15 @@ function durableProjectStore(env: Env): ProjectStore {
   };
 }
 
-// One stored project, named by its id. It never changes once stored, and is deleted after
-// KEEP_STORED_FOR_MS unopened.
+// A retired address never serves another board. Keep only the index coordinates until
+// cleanup succeeds, then just the reservation. No file or owner survives deletion.
+type Retired = {retired: true; pending?: {id: string; storedAt: number}};
+type SnapshotEntry = StoredProject | Retired;
+
 export class StoredProjectHolder extends DurableObject<Env> {
   async put(entry: StoredProject): Promise<PutResult> {
-    const held = await this.ctx.storage.get<StoredProject>("entry");
-    if (held && held.hash !== entry.hash) return "taken";
+    const held = await this.ctx.storage.get<SnapshotEntry>("entry");
+    if (held && ("retired" in held || held.owner !== entry.owner || held.hash !== entry.hash)) return "taken";
     if (!held) await this.ctx.storage.put("entry", entry);
     await this.keep();
     await this.index(held ?? entry);
@@ -155,17 +157,17 @@ export class StoredProjectHolder extends DurableObject<Env> {
   }
 
   async load(): Promise<ProjectFile | undefined> {
-    const entry = await this.ctx.storage.get<StoredProject>("entry");
-    if (entry) {
-      await this.keep();
-      await this.index(entry);
-    }
-    return entry?.project;
+    const entry = await this.ctx.storage.get<SnapshotEntry>("entry");
+    if (!entry || "retired" in entry) return undefined;
+    await this.keep();
+    await this.index(entry);
+    return entry.project;
   }
 
   private async index(entry: StoredProject): Promise<void> {
     if (await this.ctx.storage.get<boolean>("indexed")) return;
-    await projectIndex(this.env).put(entry);
+    const {id, name, storedAt, owner} = entry;
+    await projectIndex(this.env).put({id, name, storedAt}, owner);
     await this.ctx.storage.put("indexed", true);
   }
 
@@ -175,23 +177,50 @@ export class StoredProjectHolder extends DurableObject<Env> {
     if (due === null || due < Date.now() + KEEP_STORED_FOR_MS - DAY_MS) await this.ctx.storage.setAlarm(Date.now() + KEEP_STORED_FOR_MS);
   }
 
+  async remove(owner: string): Promise<boolean> {
+    const entry = await this.ctx.storage.get<SnapshotEntry>("entry");
+    if (!owner || !entry || "retired" in entry || entry.owner !== owner) return false;
+    await this.retire(entry);
+    return true;
+  }
+
+  private async retire({id, storedAt}: StoredProject): Promise<void> {
+    // Revoke first. An alarm finishes the separate index update if the RPC fails.
+    await Promise.all([
+      this.ctx.storage.put("entry", {retired: true, pending: {id, storedAt}}),
+      this.ctx.storage.setAlarm(Date.now() + 60_000),
+    ]);
+    await this.finishRemoval(id, storedAt);
+  }
+
+  private async finishRemoval(id: string, storedAt: number): Promise<void> {
+    await projectIndex(this.env).remove(id, storedAt);
+    await Promise.all([this.ctx.storage.put("entry", {retired: true}), this.ctx.storage.delete("indexed"), this.ctx.storage.deleteAlarm()]);
+  }
+
   async alarm(): Promise<void> {
-    // Opened again while this alarm was on its way: keep() has set the next one already.
     const due = await this.ctx.storage.getAlarm();
     if (due !== null && due > Date.now()) return;
-    const entry = await this.ctx.storage.get<StoredProject>("entry");
-    if (entry) await projectIndex(this.env).remove(entry.id, entry.storedAt);
+    const entry = await this.ctx.storage.get<SnapshotEntry>("entry");
+    if (!entry) return;
+    if ("retired" in entry) {
+      if (entry.pending) await this.finishRemoval(entry.pending.id, entry.pending.storedAt);
+      return;
+    }
+    if (entry.owner) return this.retire(entry);
+    await projectIndex(this.env).remove(entry.id, entry.storedAt);
     await this.ctx.storage.deleteAll();
   }
 }
 
 const projectIndex = (env: Env) => storedProjectIndex(env.PROJECT_INDEX);
 
-function durableProjectStorage(env: Env): ProjectStorage {
+function durableProjectStorage(env: Env, owner?: string): ProjectStorage {
   const holder = (id: string) => env.STORED_PROJECTS.get(env.STORED_PROJECTS.idFromName(id));
   return {
     base: projectsBaseUrl(env.PERFBOARD_PROJECTS_URL),
-    save: (project, wanted) => storeUnderFreeId(project, wanted, entry => holder(entry.id).put(entry)),
+    save: (project, wanted) => storeUnderFreeId(project, wanted, entry =>
+      holder(entry.id).put(owner ? {...entry, source: "editor", owner} : {...entry, source: "mcp"})),
     // Anything that isn't an id is no project, without waking an object.
     load: async id => (STORED_ID.test(id) ? holder(id).load() : undefined),
     // Straight from the account: the Worker can't fetch its own addresses.
@@ -232,7 +261,7 @@ Accounts (Sign in with Google, from Perfboard Designer's own pages): <this addre
 
 const editorBase = (env: Env) => env.PERFBOARD_EDITOR_URL?.trim() || PUBLIC_EDITOR_URL;
 
-// Pictures and stored projects' files are the same every time for one address, so each Cloudflare
+// Pictures are the same every time for one address, so each Cloudflare
 // data center keeps a copy (the Cache API) for as long as their Cache-Control allows, and answers
 // with it: drawing a PNG takes far more CPU than finding one. Only GETs that worked are kept, so an
 // unknown id is looked up again next time. After a change to how boards are drawn, old pictures stay
@@ -271,7 +300,7 @@ export default {
     if (pathname === "/projects" && (request.method === "POST" ||
       (request.method === "OPTIONS" && request.headers.get("Access-Control-Request-Method") === "POST"))) {
       return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL),
-        () => handleStoreRequest(request, durableProjectStorage(env), editorBase(env)));
+        owner => handleStoreRequest(request, durableProjectStorage(env, owner), editorBase(env)));
     }
     if (isAccountPath(pathname)) return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL));
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: CORS_HEADERS});
@@ -283,12 +312,16 @@ export default {
     if (pathname === "/render.png") return withCors(await edgeCached(request, ctx, () => handleImageRequest(request, "png")));
     if (pathname === "/projects") {
       if (request.method === "GET") {
-        return withCors(await handleListProjectsRequest(request, projectIndex(env), projectsBaseUrl(env.PERFBOARD_PROJECTS_URL), editorBase(env)));
+        return withCors(await handleListProjectsRequest(request, projectIndex(env), {base: projectsBaseUrl(env.PERFBOARD_PROJECTS_URL), editorBase: editorBase(env)}));
       }
       return withCors(new Response("Method not allowed: GET or POST /projects.\n", {status: 405, headers: {Allow: "GET, POST, OPTIONS"}}));
     }
     if (isStoredProjectPath(pathname)) {
-      return withCors(await edgeCached(request, ctx, () => handleStoredProjectRequest(request, durableProjectStorage(env))));
+      // Even a cached picture needs a live snapshot. Never cache the outer response.
+      const response = withCors(await handleStoredProjectRequest(request, durableProjectStorage(env),
+        draw => edgeCached(request, ctx, draw)));
+      response.headers.set("Cache-Control", "no-store");
+      return response;
     }
     if (pathname !== "/mcp") return withCors(new Response("Not found: the MCP server is at /mcp.\n", {status: 404}));
     // Stateless, so no stream for server-sent messages to open and no session to end.

@@ -80,7 +80,11 @@ const toMeta = ({id, name, revision, updatedAt, shareKey}: ProjectRow): AccountP
 export class AccountHolder extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    ctx.storage.sql.exec(`
+    this.ensureProjectsTable();
+  }
+
+  private ensureProjectsTable() {
+    this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS projects (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, file TEXT NOT NULL, revision INTEGER NOT NULL,
         updatedAt INTEGER NOT NULL, shareKey TEXT UNIQUE
@@ -110,6 +114,18 @@ export class AccountHolder extends DurableObject<Env> {
     await this.report();
     const profile = await this.ctx.storage.get<AccountProfile>("profile");
     return profile && this.withEmails(profile);
+  }
+
+  // Private to this account lifetime. Deleting the account discards the association,
+  // even if the same Google identity creates a new account later.
+  async snapshotOwner(iat: number): Promise<string> {
+    await this.allow(iat);
+    if (!await this.ctx.storage.get("profile")) throw new AccountRefusal("signed-out");
+    const existing = await this.ctx.storage.get<string>("snapshotOwner");
+    if (existing) return existing;
+    const owner = crypto.randomUUID();
+    await this.ctx.storage.put("snapshotOwner", owner);
+    return owner;
   }
 
   private async withEmails(profile: AccountProfile): Promise<AccountView> {
@@ -231,6 +247,8 @@ export class AccountHolder extends DurableObject<Env> {
     const sub = (await this.ctx.storage.get<AccountProfile>("profile"))?.sub;
     await this.forgetLiveLinks("");
     await this.ctx.storage.deleteAll();
+    // deleteAll drops the schema even when this object stays warm for the next sign-in.
+    this.ensureProjectsTable();
     // Sessions still out there must not bring it back: it starts again only by signing in.
     await this.endSessions();
     if (sub) await userIndex(this.env).remove(sub);

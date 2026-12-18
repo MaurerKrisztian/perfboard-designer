@@ -6,8 +6,14 @@ keeps in their account are also saved on Perfboard Designer's project storage (t
 They open on any device the user signs in on, and each can be shared by a **live link** that shows
 the board as it's saved, until its owner stops sharing it. The site's maintainers can see who has
 signed in and ban accounts. The editor requires a session to publish a snapshot. MCP can publish
-without an account through `make_share_link`. The snapshot
-stays separate from account projects and expires after a year unopened.
+without an account through `make_share_link`. Snapshots are public and expire after a year unopened.
+In **My shared links**, the creator can delete snapshots published from their account on any device.
+
+Each account has a random private owner key generated on demand. Only the server uses it.
+The snapshot holder checks that key before deletion. The project index adds a nullable owner
+column to existing installations. Existing snapshots and anonymous MCP snapshots have no owner.
+Deleting an account discards its key and leaves public snapshots online. Signing up again creates
+a new key. Delete unwanted snapshots before deleting the account.
 
 The welcome card appears for guests on the first direct visit and once more after at least
 30 days. The browser stores the last display time and whether that was the reminder in
@@ -156,6 +162,8 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 | Request | Body | Answer |
 |---|---|---|
 | `POST /projects` | `{project, id?, name?}` | Public snapshot and picture links |
+| `GET /account/snapshots?cursor=…` | | Own `{projects: [{id, name?, storedAt}], nextCursor}` |
+| `DELETE /account/snapshots/<id>` | | `{deleted: true}`, or 404 for a missing or unowned snapshot |
 | `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session cookie |
 | `POST /account/sign-out` | `{everywhere?: true}` | clears the cookie (`everywhere` ends every session) |
 | `GET /account` | | `{user: {email, name?, picture?, admin?, emails?: {news, deals, at}}}`: `emails` is absent until they've answered |

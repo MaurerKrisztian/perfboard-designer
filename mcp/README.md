@@ -275,13 +275,10 @@ never end there, also stops after a set number of steps (`STEPS_PER_MS` in
 hosted server makes quick layouts unless an agent asks for a thorough one (`autoplaceEffort` in
 `src/worker.ts`), as its CPU time is paid for.
 
-So pictures aren't drawn again for every request, each Cloudflare data center keeps a copy of
-every picture and stored project file it serves (the Workers [Cache
-API](https://developers.cloudflare.com/workers/runtime-apis/cache/)), for as long as its
-`Cache-Control` says: a year for `/render.*`, a day for stored projects. Repeat requests there
-are answered from it (`CF-Cache-Status: HIT`) without drawing again or waking the stored project's
-Durable Object (`edgeCached()` in `src/worker.ts`). Only answers that
-worked are kept, so an unknown id is looked up again next time. After a change to how boards are
+The Worker caches rendered pictures using the [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)
+for a year for `/render.*` and a day for snapshot pictures. Each snapshot request checks
+the storage object before looking up any cached picture. The client receives `no-store`
+for snapshot files and pictures so it sees deletions immediately. After a change to how boards are
 drawn, old pictures stay until they expire or the zone's cache is purged in the Cloudflare
 dashboard. The cache does nothing on the `workers.dev` address, only on the custom domains.
 
@@ -312,11 +309,11 @@ MCP clients can publish without signing in. The stdio server calls the hosted
 - **Ids** are lowercase letters, digits and dashes, made from the wanted id or else the name
   (`"Mágneses kapcsoló!"` → `magneses-kapcsolo`), at most 40 characters, ignoring case. If another
   board has that id, a few characters of the board's SHA-256 are added (`led-blinker-08196a`);
-  storing the same board again under the same id gives the same id back. With neither, the id is
+  matching boards can reuse an id only under the same ownership. With neither, the id is
   the hash. Ids shorter than 3 characters or naming the server's own addresses (`mcp`, `render`,
   `projects`…) always get the hash added.
-- **A stored project never changes**: storing again makes a new id. It's deleted after a year
-  unopened (every request for its file or pictures pushes that back).
+- A snapshot is fixed. It expires after a year unopened. The owner of a website snapshot
+  can also delete it from **My shared links**. MCP and legacy snapshots have no owner.
 - Only valid project files are stored, as the editor reads them, up to 1 MB.
 - The snapshot link is a `p=` share link (`…/app/#name=LED%20blinker&p=led-blinker`), which the
   editor opens from this storage without asking. Stored anywhere else (`PERFBOARD_PROJECTS_URL`),
@@ -349,7 +346,7 @@ Listings are not cached and do not extend projects' lifetimes.
 
 The `StoredProjectIndex` Durable Object tracks new saves and removes expired projects. Existing
 projects from before this index was deployed appear when saved again or read from their storage
-object (an edge-cache hit does not reach storage). This is not a complete historical inventory:
+object. This is not a complete historical inventory:
 there was no central index before. Temporary MCP working projects are not included.
 
 For local use, run `npm run worker:dev` and query `http://localhost:8787/projects`.

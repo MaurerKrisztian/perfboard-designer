@@ -35,6 +35,8 @@ declare module "cloudflare:workers" {
     };
     get<T>(key: string): Promise<T | undefined>;
     put<T>(key: string, value: T): Promise<void>;
+    delete(key: string): Promise<boolean>;
+    deleteAlarm(): Promise<void>;
     deleteAll(): Promise<void>;
     getAlarm(): Promise<number | null>;
     setAlarm(scheduledTime: number): Promise<void>;

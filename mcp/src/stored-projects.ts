@@ -20,6 +20,9 @@ export interface StoredProject {
   // The project file's SHA-256, hex: the same board stored twice under one id keeps it.
   hash: string;
   storedAt: number;
+  // Server-only metadata. Older entries lack both fields.
+  owner?: string;
+  source?: "mcp" | "editor";
 }
 
 // Where stored projects are kept: a Durable Object each on the Worker, or the hosted server's HTTP
@@ -71,9 +74,13 @@ export async function storeUnderFreeId(
 ): Promise<string> {
   const hash = await projectHash(project);
   const name = wanted.name?.trim() || undefined;
-  for (const id of candidateIds(idFromName(wanted.id ?? name ?? ""), hash)) {
+  const slug = idFromName(wanted.id ?? name ?? "");
+  for (const id of candidateIds(slug, hash)) {
     if (await put({id, project, ...(name ? {name} : {}), hash, storedAt: Date.now()}) !== "taken") return id;
   }
+  // Several accounts can publish identical boards, and deleted URLs stay reserved.
+  const id = (slug || "board") + "-" + crypto.randomUUID().slice(0, 12);
+  if (await put({id, project, name, hash, storedAt: Date.now()}) !== "taken") return id;
   throw new Error("No free id was left for it.");
 }
 

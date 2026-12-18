@@ -3,10 +3,11 @@ import {notifyEditorChanged} from "../editor-events";
 import {askConfirm, openQuestion, tell} from "../ask-dialog";
 import {reportUsage, SignInSource} from "../analytics";
 import {deleteProjects} from "../project/current-project";
-import {linkNewProjectsTo, listStoredProjects, readSyncRecord, writeSyncRecord} from "../project/project-store";
+import {forgetShortLink} from "../project/short-links";
+import {linkNewProjectsTo, listStoredProjects, readShortLinks, readSyncRecord, writeSyncRecord} from "../project/project-store";
 import {
   ACCOUNTS, deleteAccountOnServer, fetchAccount, setEmailsOnServer, shareRemoteProject, signInWithCredential, signOutOnServer,
-  SignedOutError, storeSnapshot,
+  deleteSnapshotOnServer, fetchSnapshots, SignedOutError, storeSnapshot,
 } from "./account-api";
 import {EMAIL_CONSENT} from "./email-consent";
 import {allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
@@ -203,7 +204,7 @@ export async function deleteAccount() {
   const email = AccountState.user?.email;
   if (!email) return;
   if (!await askConfirm("Delete your account?",
-    "Your account and every project in it are deleted from Perfboard Designer's server for good, and its live links stop working. The projects in this browser stay here, saved in this browser only. This can't be undone.",
+    "Your account, synced projects and live links will be deleted. Local projects stay in this browser. Public snapshots stay online and you’ll lose access to delete them. Remove any you want to take down in My shared links first.",
     "Delete my account", true)) return;
   try {
     await deleteAccountOnServer();
@@ -216,13 +217,25 @@ export async function deleteAccount() {
   void tell("Your account is deleted", "Its projects are still in this browser, saved here only.");
 }
 
-export async function createSnapshot(...args: Parameters<typeof storeSnapshot>): Promise<string> {
-  if (AccountState.status !== "signed-in") throw new Error("Sign in to create a snapshot link.");
+async function snapshotRequest<T>(action: () => Promise<T>): Promise<T> {
+  const account = AccountState.user;
+  if (!account || AccountState.status !== "signed-in") throw new Error("Sign in to manage snapshot links.");
   try {
-    return await storeSnapshot(...args);
+    return await action();
   } catch (err) {
-    if (err instanceof SignedOutError) refused(err);
+    if (err instanceof SignedOutError && account === AccountState.user) refused(err);
     throw err;
+  }
+}
+
+export const createSnapshot = (...args: Parameters<typeof storeSnapshot>) => snapshotRequest(() => storeSnapshot(...args));
+export const listSnapshots = (cursor?: string) => snapshotRequest(() => fetchSnapshots(cursor));
+
+export async function deleteSnapshot(id: string) {
+  await snapshotRequest(() => deleteSnapshotOnServer(id));
+  // One snapshot may have been saved beside several copies of the board.
+  for (const project of listStoredProjects()) {
+    if (readShortLinks(project.id).some(link => link.id === id)) forgetShortLink(project.id, id);
   }
 }
 

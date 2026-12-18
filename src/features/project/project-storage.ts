@@ -60,7 +60,7 @@ export async function fetchStoredProject(id: string): Promise<unknown> {
   } catch {
     throw new ProjectFileError(`${HOST} couldn't be reached, so the board couldn't be downloaded. Try again later, or ask for the full link.`);
   }
-  if (response.status === 404) throw new ProjectFileError(`There's no board "${id}" on ${HOST}. Stored boards are deleted after a year unopened.`);
+  if (response.status === 404) throw new ProjectFileError(`There's no board "${id}" on ${HOST}. The snapshot may have been deleted or expired after a year unopened.`);
   if (!response.ok) throw new ProjectFileError(`${HOST} didn't send it (error ${response.status}).`);
   const text = await response.text();
   if (text.length > MAX_SHARED_PROJECT_BYTES) throw new ProjectFileError("It's too big to open.");

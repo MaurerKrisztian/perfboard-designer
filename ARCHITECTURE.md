@@ -2130,8 +2130,9 @@ boards. It runs two ways:
 - `src/worker.ts`: a Cloudflare Worker with stateless Streamable HTTP at `/mcp`
   (`wrangler.toml`; `npm run worker:dev` / `worker:deploy`), plus `GET /render.svg` and
   `/render.png`, and stored projects: `POST /projects`, `GET /<id>.json`, `.png` and `.svg`,
-  served at `projects.perfboarddesigner.com`. Each data center keeps a copy of every picture and
-  stored file it serves (the Workers Cache API, `edgeCached()`), so repeats aren't drawn again.
+  served at `projects.perfboarddesigner.com`. The Worker checks that a snapshot exists
+  before using any cached picture (`edgeCached()`). `/account/snapshots` lists and deletes
+  account-owned snapshots. The private owner key never enters the public listing.
   Workers Logs are on (`wrangler.toml`'s `[observability]`, 7 days, query strings left out, visitors'
   IP addresses kept, as the privacy policy says), and `request-log.ts` adds a line naming the tools
   each `/mcp` request calls, never their arguments, to find what's slow.

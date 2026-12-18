@@ -729,7 +729,7 @@ the client shows in a sandboxed frame and hands the result; the SVG travels in t
 `_meta.board`, for the page and not the agent. `view.ts` speaks the few MCP Apps messages itself
 (the ext-apps `App` class would make the page ~500 KB); the server side uses
 `@modelcontextprotocol/ext-apps/server`.
-The Worker keeps a copy of every picture and stored project file it serves in each data center's
+The Worker checks snapshot existence before serving pictures from each data center’s
 Cache API (`edgeCached()` in `worker.ts`, only answers that worked, for as long as their
 `Cache-Control` says), so a repeat request isn't drawn again. It has Workers Logs on (`wrangler.toml`'s
 `[observability]`: 7 days, query strings left out, visitors' IP addresses kept, as the privacy policy
@@ -750,7 +750,9 @@ errors. `expectNets` given for a projectId is remembered for later checks and sa
 to `PERFBOARD_EDITOR_URL` (set in the client's MCP config), else the public site. **Stored
 projects** (`mcp/src/stored-projects.ts`) are snapshots created by authenticated editor sessions
 (`POST /projects`) or by anonymous MCP calls (`make_share_link` with `store` or `storeAs`). The Worker serves each at `GET /<id>.json|.png|.svg` from its own
-`StoredProjectHolder`, deleted after a year unopened. Both MCP servers can read public
+`StoredProjectHolder`. Snapshots expire after a year unopened. An account can delete its own
+snapshots through `/account/snapshots/<id>`. Older and MCP snapshots remain unowned.
+Both MCP servers can read public
 snapshot and live links. `make_share_link` always returns a self-contained link on success.
 The stdio server sends snapshot requests through the hosted `/mcp` tool. It can disable
 stored reads and writes or picture URLs with `PERFBOARD_PROJECTS_URL=off` or

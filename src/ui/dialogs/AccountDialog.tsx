@@ -73,7 +73,7 @@ function SignedIn({onClose}: {onClose: () => void}) {
           {kept === 1 ? "1 project" : `${kept} projects`} linked to your account. New projects sync automatically.
         </p>
         <p className={problem ? "share-note is-warning" : "share-note"} aria-live="polite">{syncText(syncing, problem, syncedAt)}</p>
-        <MySharedLinks/>
+        <MySharedLinks key={user.email}/>
         <EmailChoice/>
         <div className="account-actions">
           <button className="btn" disabled={busy || syncing} onClick={() => void syncNow()}>Sync now</button>

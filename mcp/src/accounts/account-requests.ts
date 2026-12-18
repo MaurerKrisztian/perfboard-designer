@@ -1,5 +1,6 @@
 import type {DurableObjectNamespace} from "cloudflare:workers";
-import {ProjectFileError, readProjectFile} from "../editor";
+import type {StoredProjectHolder} from "../worker";
+import {ProjectFileError, readProjectFile, STORED_ID} from "../editor";
 import {MAX_STORED_BYTES} from "../stored-projects";
 import {pngResponse, svgResponse} from "../image-requests";
 import {AccountHolder, AccountProjectMeta, refusalOf, userIndex} from "./account-holder";
@@ -8,11 +9,13 @@ import {makeSessionToken, readSessionToken, Session, sessionCookie, sessionCooki
 import type {UserIndex} from "./user-index";
 import {EmailConsent, unsubscribePage, unsubscribeSub, unsubscribeToken, unsubscribeUrl, WORDING} from "./email-consent";
 import {liveLink, LiveLinkEnv} from "./live-links";
-import {StoredProjectIndex, storedProjectIndex} from "../project-index";
+import {handleListProjectsRequest, StoredProjectIndex, storedProjectIndex} from "../project-index";
 
 // Accounts over HTTP (docs/accounts.md), an optional extra beside stored projects: someone signs in
 // with Google, and the editor keeps their projects in their account as well as in the browser.
 //   POST   /projects                     stores a public snapshot for a signed-in user
+//   GET    /account/snapshots             this account's snapshots, newest first
+//   DELETE /account/snapshots/<id>        permanently retire one of them
 //   POST   /account/sign-in              {credential}: Google's ID token → a session cookie
 //   POST   /account/sign-out             {everywhere?}: clears the cookie (and every device's session)
 //   GET    /account                      who's signed in, with their email choice
@@ -36,6 +39,7 @@ export interface AccountEnv extends LiveLinkEnv {
   ACCOUNTS: DurableObjectNamespace<AccountHolder>;
   USER_INDEX: DurableObjectNamespace<UserIndex>;
   PROJECT_INDEX: DurableObjectNamespace<StoredProjectIndex>;
+  STORED_PROJECTS: DurableObjectNamespace<StoredProjectHolder>;
   // The OAuth client id Sign in with Google uses (the same one the editor is built with).
   GOOGLE_CLIENT_ID?: string;
   // Signs session cookies: a long random string, set with `wrangler secret put SESSION_SECRET`.
@@ -103,7 +107,7 @@ function liveAddresses(base: string, key: string | undefined) {
 const withLive = (base: string) => (meta: AccountProjectMeta) => ({...meta, ...liveAddresses(base, meta.shareKey)});
 
 // Account routes and snapshot creation from an allowed page.
-export async function handleAccountRequest(request: Request, env: AccountEnv, base: string, storeSnapshot?: () => Promise<Response>): Promise<Response> {
+export async function handleAccountRequest(request: Request, env: AccountEnv, base: string, storeSnapshot?: (owner: string) => Promise<Response>): Promise<Response> {
   const origin = request.headers.get("Origin")?.replace(/\/+$/, "");
   if (!origin || !allowedOrigins(env).includes(origin.toLowerCase())) {
     return failure(403, "Accounts can only be used from Perfboard Designer's own pages.");
@@ -123,7 +127,7 @@ export async function handleAccountRequest(request: Request, env: AccountEnv, ba
   }
 }
 
-async function route(request: Request, env: AccountEnv, base: string, storeSnapshot?: () => Promise<Response>): Promise<Response> {
+async function route(request: Request, env: AccountEnv, base: string, storeSnapshot?: (owner: string) => Promise<Response>): Promise<Response> {
   const {pathname, searchParams} = new URL(request.url);
   const {method} = request;
   const secret = env.SESSION_SECRET!;
@@ -149,9 +153,19 @@ async function route(request: Request, env: AccountEnv, base: string, storeSnaps
   const holder = account(env, session.sub);
 
   if (pathname === "/projects" && method === "POST" && storeSnapshot) {
-    // Check revocation, bans and deletion before reading or storing the public snapshot.
-    if (!await holder.profile(session.iat)) return failure(401, "Not signed in.", {reason: "signed-out"});
-    return storeSnapshot();
+    return storeSnapshot(await holder.snapshotOwner(session.iat));
+  }
+  if (pathname === "/account/snapshots" && method === "GET") {
+    const owner = await holder.snapshotOwner(session.iat);
+    return handleListProjectsRequest(request, storedProjectIndex(env.PROJECT_INDEX), {owner});
+  }
+  if (pathname.startsWith("/account/snapshots/") && method === "DELETE") {
+    const id = pathname.slice("/account/snapshots/".length);
+    if (!STORED_ID.test(id) || id.length > 105) return failure(400, "Invalid snapshot id.");
+    const owner = await holder.snapshotOwner(session.iat);
+    const snapshot = env.STORED_PROJECTS.get(env.STORED_PROJECTS.idFromName(id));
+    if (!await snapshot.remove(owner)) return failure(404, "Snapshot not found in your account.");
+    return json(200, {deleted: true});
   }
 
   if (pathname === "/account") {

@@ -23,6 +23,12 @@ signing in from Share keeps the selected tab and target. On both MCP transports,
 `make_share_link` with `store: true` or `storeAs` also returns a public snapshot without a session,
 and that omitting both makes no storage request.
 
+Publish the same board with the same requested id from two accounts and anonymously through
+MCP. Verify the three ids differ. Sign in as the creator in another browser. Cancel a deletion,
+then confirm it. Check the listing, JSON and previously viewed SVG and PNG links, including
+that the other two copies still open. Another user's DELETE must fail. Republishing must leave
+the deleted URL inactive. Check the public listing contains no owner data.
+
 A production build: `npm run build && npm run serve`. It has no `window.__perfboard` (below); the
 ready signal works in both.
 

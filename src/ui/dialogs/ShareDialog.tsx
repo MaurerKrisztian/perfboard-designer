@@ -1,4 +1,4 @@
-import {RefObject, useEffect, useRef, useState} from "react";
+import {ReactNode, RefObject, useEffect, useRef, useState} from "react";
 import {DescriptionState} from "../../state/DescriptionState";
 import {ProjectState} from "../../state/ProjectState";
 import {makeLiveShareFragment, makeShareFragment, makeStoredShareFragment, readingPageUrl} from "../../project-file/share-link";
@@ -14,8 +14,8 @@ import {SegmentedControl} from "../components/SegmentedControl";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {openDialog} from "./dialog-store";
-import {ACCOUNTS} from "../../features/account/account-api";
-import {createSnapshot, inAccount, liveLinkOf, shareProject} from "../../features/account/account";
+import {ACCOUNTS, OwnedSnapshot} from "../../features/account/account-api";
+import {createSnapshot, deleteSnapshot, inAccount, listSnapshots, liveLinkOf, shareProject} from "../../features/account/account";
 import {GoogleButton} from "./SignInDialog";
 import {AccountState} from "../../state/AccountState";
 
@@ -354,12 +354,16 @@ function ShortLinks({target, canCreate}: {target: LinkTarget; canCreate: boolean
         )}
       <NoteText note={info}/>
       {fresh && canCreate && <SavedLinkActions link={fresh} onAnother={() => setMadeNow(undefined)}/>}
+      {canCreate && <p className="share-note">Delete published snapshots from your account under My shared links.</p>}
       {others.length > 0 && (
         <section className="share-saved" aria-label="Snapshot links made for this project">
           <h3 className="share-label">{fresh ? "Earlier links" : "Your snapshot links"}</h3>
           <ul>
             {others.map(link => (
-              <SavedLink key={link.id} link={link} target={target} changedSince={link.board !== boardNow} onForget={() => void forget(link.id)}/>
+              <SavedLink key={link.id} link={link} target={target} changedSince={link.board !== boardNow}>
+                <button type="button" className="btn share-icon-btn" title="Forget in this browser" aria-label={`Forget ${link.id}`}
+                  onClick={() => void forget(link.id)}><Icon name="x"/></button>
+              </SavedLink>
             ))}
           </ul>
         </section>
@@ -369,12 +373,12 @@ function ShortLinks({target, canCreate}: {target: LinkTarget; canCreate: boolean
 }
 
 const confirmForget = (id: string) => askConfirm(`Forget the snapshot link "${id}"?`,
-  "This removes it from this browser’s list. The public link keeps working.", "Forget", true);
+  "This hides it in this browser. To delete a public snapshot you own, use My shared links in your account.", "Forget", true);
 
 const confirmStopSharing = (name: string) => askConfirm(`Stop sharing "${name}"?`,
   "The live link stops working for everyone who has it. Sharing again later makes a new link.", "Stop sharing", true);
 
-// Live links follow the account. Snapshot history stays beside each local project.
+// Load the account list only when opened. Local history alone never grants deletion rights.
 export function MySharedLinks() {
   const [open, setOpen] = useState(false);
   return (
@@ -393,8 +397,27 @@ function SharedLinkList() {
     const key = liveLinkOf(project.id);
     return key ? [{...project, key}] : [];
   });
-  const [snapshots, setSnapshots] = useState(() => projects.flatMap(project =>
-    readShortLinks(project.id).map(link => ({projectId: project.id, link}))));
+  const [snapshots, setSnapshots] = useState<OwnedSnapshot[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [next, setNext] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError("");
+    listSnapshots(next).then(page => {
+      if (!active) return;
+      setSnapshots(previous => next ? [...previous, ...page.projects] : page.projects);
+      setCursor(page.nextCursor);
+    }, (err: unknown) => {
+      if (active) setLoadError(err instanceof Error ? err.message : "Couldn’t load your snapshots.");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [next, retry]);
+
   const stop = async (id: string, name: string) => {
     if (!await confirmStopSharing(name) || !liveLinkOf(id)) return;
     setBusy(true);
@@ -407,15 +430,25 @@ function SharedLinkList() {
       setBusy(false);
     }
   };
-  const forget = async (projectId: string, id: string) => {
-    if (!await confirmForget(id)) return;
-    forgetShortLink(projectId, id);
-    setSnapshots(items => items.filter(item => item.projectId !== projectId || item.link.id !== id));
+  const remove = async (id: string) => {
+    if (!await askConfirm(`Delete snapshot “${id}”?`,
+      "The public link and its pictures will stop working for everyone. Your project and any downloaded copies stay intact. This can’t be undone.",
+      "Delete snapshot", true)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await deleteSnapshot(id);
+      setSnapshots(items => items.filter(item => item.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t delete the snapshot.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="share-saved">
-      {!live.length && !snapshots.length && <p className="share-note">No shared links here yet.</p>}
+    <div className="share-saved account-links">
+      {!live.length && !snapshots.length && !loading && !loadError && <p className="share-note">No shared links here yet.</p>}
       {live.length > 0 && <>
         <h3 className="share-label">Live links</h3>
         <ul>{live.map(({id, name, key}) => (
@@ -428,19 +461,32 @@ function SharedLinkList() {
       </>}
       {error && <p className="share-note is-warning" role="alert">{error}</p>}
       {snapshots.length > 0 && <>
-        <h3 className="share-label">Snapshot links saved in this browser</h3>
-        <ul>{snapshots.map(({projectId, link}) => (
-          <SavedLink key={projectId + ":" + link.id} link={link} target="page" changedSince={false}
-            onForget={() => void forget(projectId, link.id)}/>
+        <h3 className="share-label">Your public snapshots</h3>
+        <ul>{snapshots.map(link => (
+          <SavedLink key={link.id} link={{...link, madeAt: link.storedAt}} target="page">
+            <button type="button" className="btn-danger share-small-btn" disabled={busy}
+              aria-label={`Delete snapshot ${link.id}`} onClick={() => void remove(link.id)}>Delete</button>
+          </SavedLink>
         ))}</ul>
       </>}
+      {loading ? <p className="share-note" role="status">Loading snapshots…</p> : loadError ? (
+        <p className="share-note is-warning" role="alert">{loadError}{" "}
+          <button className="share-text-btn" onClick={() => setRetry(retry + 1)}>Retry</button>
+        </p>
+      ) : cursor && <button className="share-text-btn" onClick={() => setNext(cursor)}>Load more snapshots</button>}
+      <p className="share-note">Older links saved in this browser are in each project’s Share dialog.</p>
     </div>
   );
 }
 
 // One snapshot link made for the project, on a line: its name and date, and buttons to copy it or its pictures.
 // A stored copy never changes, so it's marked once the board has moved on from it.
-function SavedLink({link, target, changedSince, onForget}: {link: SavedShortLink; target: LinkTarget; changedSince: boolean; onForget: () => void}) {
+function SavedLink({link, target, changedSince, children}: {
+  link: Pick<SavedShortLink, "id" | "madeAt" | "name">;
+  target: LinkTarget;
+  changedSince?: boolean;
+  children: ReactNode;
+}) {
   const pictures = storedPictures(link.id);
   return (
     <li className="share-saved-link">
@@ -453,7 +499,7 @@ function SavedLink({link, target, changedSince, onForget}: {link: SavedShortLink
         <CopyButton text={shareUrl(target, makeStoredShareFragment(link.id, link.name))} label="Copy" title="Copy the snapshot link"/>
         <CopyButton text={pictures.svg} label="SVG" title="Copy the address of a picture of the board (SVG)"/>
         <CopyButton text={pictures.png} label="PNG" title="Copy the address of a picture of the board (PNG)"/>
-        <button type="button" className="btn share-icon-btn" title="Forget this link" aria-label={`Forget ${link.id}`} onClick={onForget}><Icon name="x"/></button>
+        {children}
       </span>
     </li>
   );

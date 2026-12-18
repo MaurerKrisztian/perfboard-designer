@@ -115,6 +115,17 @@ export const setEmailsOnServer = (choice: {news: boolean; deals: boolean; wordin
 export const storeSnapshot = (project: ProjectFile, wanted: {id?: string; name?: string}) =>
   call<{id: string}>("POST", "/projects", {project, ...wanted}).then(a => a.id);
 
+export interface OwnedSnapshot {
+  id: string;
+  name?: string;
+  storedAt: number;
+}
+
+export const fetchSnapshots = (cursor?: string) =>
+  call<{projects: OwnedSnapshot[]; nextCursor: string | null}>("GET",
+    "/account/snapshots" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""));
+export const deleteSnapshotOnServer = (id: string) => call<unknown>("DELETE", "/account/snapshots/" + encodeURIComponent(id));
+
 export const listRemoteProjects = () => call<{projects: RemoteProject[]}>("GET", "/account/projects").then(a => a.projects);
 export const fetchRemoteProject = (id: string) => call<RemoteProject & {project: ProjectFile}>("GET", `/account/projects/${id}`);
 export const deleteRemoteProject = (id: string) => call<unknown>("DELETE", `/account/projects/${id}`);

@@ -134,7 +134,7 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&p=led-blinker
 - The project is stored on Perfboard Designer's own server, `https://projects.perfboarddesigner.com`
   (below), and the link names it by its id. It's fetched without asking, since it's the site's own.
 - Without a `name`, the project is named after its id.
-- A stored project never changes, and it's deleted after a year unopened. Anyone with the link
+- A snapshot stays fixed until its owner deletes it or it goes a year unopened. Anyone with the link
   can open it. Unlike the other forms, it needs the server: the Share dialog offers the full link
   beside it, which works without one.
 
@@ -165,10 +165,12 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&live=k7qd3mrw9x2hfpzt
 - **Ids** are lowercase letters, digits and dashes, at most 40 characters, made from the wanted
   `id` or else the `name` (`"Mágneses kapcsoló!"` → `magneses-kapcsolo`). If another board has
   that id, a few characters of the board's SHA-256 are added (`led-blinker-08196a`); storing the
-  same board under the same id again gives the same id back. With neither, the id is the hash.
+  same board can reuse a link only under the same ownership. Deleted account-owned addresses
+  stay reserved. When the usual suffixes are taken, a random suffix is added.
 - Only valid project files are stored, as the editor reads them, up to 1 MB.
-- The Worker checks the editor origin and account cookie on `POST /projects`. GETs remain public, including
-  the listing at `GET /projects`.
+- The Worker checks the editor origin and account cookie on `POST /projects`. Reading files,
+  pictures and the listing at `GET /projects` is public. The creator can use the private
+  [account routes](accounts.md) to list and delete their snapshots.
 - The [MCP server](../mcp/README.md) allows anonymous snapshots through `make_share_link`
   with `store: true` or `storeAs`. By default it creates a self-contained link only.
 
