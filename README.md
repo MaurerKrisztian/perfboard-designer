@@ -228,7 +228,9 @@ one too: the same circuit and the same parts, checked against the same schematic
   you can cut them all before you start. Click one to find it on the board.
 - 🖨️ **Export for the bench**: PNG and SVG images, a component list, shopping list and wire cut
   list (CSV or print), and a project PDF with both sides of the board, the circuit view, the wire
-  lengths, the nets and checks, the build steps, and true-size pages to lay your parts on.
+  lengths, the nets and checks, the build steps, and true-size pages to lay your parts on. The
+  wire cutting guide has 1:1 templates for insulated wires with strip marks and counts by color.
+  A separate optional guide covers bare wire for solder paths.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
   share one by a live link that always shows its latest version. You never need one.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the

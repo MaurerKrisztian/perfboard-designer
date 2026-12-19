@@ -3,7 +3,7 @@ import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
 import {boardSizeMm} from "../../project-file/board-size";
 import {breadboardShape} from "../../project-file/breadboard";
-import {breadboardProject, hasLayoutItems, initialLayout, LayoutKind, layoutProject} from "../../project-file/layouts";
+import {breadboardProject, hasLayoutItems, initialLayout, layoutEntries, LayoutKind, layoutProject} from "../../project-file/layouts";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
 import {groupPartList, billOfMaterials} from "../../project-file/part-list";
 import {BoardProblem, checkBoard} from "../../project-file/board-checks";
@@ -11,9 +11,11 @@ import {problemText} from "../../project-file/problem-text";
 import type {ProjectFile} from "../../project-file/project-file";
 import {requiredNetReports} from "../../project-file/requirements";
 import {isSolderPath} from "../../project-file/wire-path";
+import {isSolderBridge} from "../../project-file/wire-lengths";
 import {BuildItem, buildSteps, buildStepView, describeBuildSteps} from "../../project-file/build-order";
 import {wireList, wireListSum, wireTotalLength} from "../../project-file/wire-list";
 import {BOARD_PRINT_STYLE, boardPicture, checkBar, mm, CIRCUIT_VIEW, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
+import {cuttingGuide, CUTTING_GUIDE_STYLE} from "./print-cutting-guide";
 import {escapeHtml, printInFrame} from "./print-frame";
 import {componentTable, IconFor, shoppingTable, wireLengthsHtml} from "./print-part-list";
 import {facts, iconTile, Paper, PAPERS, plural, PRINT_STYLE, tag, today} from "./print-style";
@@ -26,7 +28,7 @@ import {reportUsage} from "../analytics";
 // the checks, and the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
 // through the browser's own dialog (print-frame.ts), where "Save as PDF" makes the PDF.
 
-export type PdfSection = "overview" | "description" | "schematic" | "breadboard" | "board" | "circuit" | "components" | "shopping" | "wires" | "build" | "nets" | "checks" | "true-size";
+export type PdfSection = "overview" | "description" | "schematic" | "breadboard" | "board" | "circuit" | "components" | "shopping" | "wires" | "build" | "nets" | "checks" | "cutting-guide" | "bare-wire" | "true-size";
 
 // In the order they're printed, with what the dialog says about each.
 export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[] = [
@@ -42,6 +44,8 @@ export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[
   {id: "build", label: "Build steps", description: "The order to solder it in, lowest parts first: a picture and a box to tick for each step"},
   {id: "nets", label: "Nets", description: "Which pins each net joins, to check the build with a meter"},
   {id: "checks", label: "Checks", description: "Short circuits, parts in backwards, missing connections"},
+  {id: "cutting-guide", label: "Wire cutting guide", description: "Insulated wires with strip marks and counts by colour. Print at 100%."},
+  {id: "bare-wire", label: "Bare wire for solder paths", description: "Optional 1:1 cutting guide if you use bare wire along solder paths."},
   {id: "true-size", label: "True size, 1:1", description: "Top and solder side at 2.54 mm a hole, to lay parts on"},
 ];
 
@@ -230,8 +234,11 @@ function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper): {ht
 
 // Only the soldered layout has a reverse side and a soldering order.
 export function pdfSections(file: ProjectFile, layout: LayoutKind) {
+  const {wires} = layoutEntries(file, layout);
   return PDF_SECTIONS.filter(({id}) =>
     (id !== "description" || file.description) && (id !== "schematic" || file.schematic)
+    && (id !== "cutting-guide" || wires.some(wire => !isSolderPath(wire)))
+    && (id !== "bare-wire" || wires.some(wire => isSolderPath(wire) && !isSolderBridge(wire)))
     && (id !== "breadboard" || (file.breadboard && hasLayoutItems(file.breadboard)))
     && (layout === "board" || (id !== "board" && id !== "build" && id !== "true-size")));
 }
@@ -322,8 +329,9 @@ export function projectDocument({project: file, layout = initialLayout(file), na
       ${groups.length ? shoppingTable(groups, iconFor) : `<p class="muted">No parts yet.</p>`}
     </section>`);
   }
+  const guides = order.filter(({id}) => id === "cutting-guide" || id === "bare-wire");
+  const wires = wanted.has("wires") || guides.length ? wireList(project) : [];
   if (wanted.has("wires")) {
-    const wires = wireList(project);
     parts.push(`<section class="section">
       ${sectionHead(numberOf("wires"), "Wire lengths", wires.length
         ? `${plural(wires.length, "piece")} of wire to cut, ${wireTotalLength(wireListSum(wires))} in all, so they're ready before you start. Tick each one as it's cut.`
@@ -351,6 +359,14 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   }
   const trueSize = wanted.has("true-size") ? trueSizePages(project, icons, paper) : undefined;
   const area = printableArea(paper);
+  for (const {id, label} of guides) {
+    const bare = id === "bare-wire";
+    const pieces = wires.filter(row => (row.length.kind === "bare") === bare);
+    const instructions = bare ? "Tick each length when done." : "Strip to the dashed marks. Tick each colour when done.";
+    const heading = sectionHead(numberOf(id), label,
+      `${escapeHtml(name)} · ${plural(pieces.length, "piece")}. Align one end with the left mark and cut at the right mark. ${instructions}`);
+    parts.push(cuttingGuide(pieces, area.width, heading));
+  }
   if (trueSize) parts.push(trueSize.html);
 
   return `<!doctype html>
@@ -363,6 +379,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   @page wide { size: ${PAPERS[paper].css} landscape; }
   ${PRINT_STYLE}
   ${BOARD_PRINT_STYLE}
+  ${CUTTING_GUIDE_STYLE}
 
   /* The overview has its page; the sections then run on, each well apart. True-size pages are
      pages of their own, as they must be. */
@@ -455,7 +472,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
 </head>
 <body>
   ${parts.join("")}
-  ${trueSize ? "" : `<footer><span>${escapeHtml(name)} · ${escapeHtml(today())}</span><span>Made with Perfboard Designer · perfboarddesigner.com</span></footer>`}
+  ${trueSize || guides.length ? "" : `<footer><span>${escapeHtml(name)} · ${escapeHtml(today())}</span><span>Made with Perfboard Designer · perfboarddesigner.com</span></footer>`}
 </body>
 </html>`;
 }

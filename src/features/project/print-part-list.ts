@@ -58,7 +58,7 @@ export function shoppingTable(groups: PartListGroup[], iconFor: IconFor): string
 
 // A wire's colour as a dot: an SVG, since printing leaves CSS backgrounds out, ringed so a pale one
 // still shows on paper. Bare wire is tinned copper.
-function wireSwatch(kind: WireKind, color: string | undefined): string {
+export function wireSwatch(kind: WireKind, color: string | undefined): string {
   const paint = kind === "bare" ? SOLDER_COLOR : color ?? DEFAULT_WIRE_COLOR;
   return `<svg class="wire-swatch" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.3" fill="${escapeHtml(paint)}" stroke="#5d6b64" stroke-width="1.2"/></svg>`;
 }
