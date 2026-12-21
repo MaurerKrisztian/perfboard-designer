@@ -126,7 +126,10 @@ one too: the same circuit and the same parts, checked against the same schematic
 
 - 📐 **Perfboard or stripboard, any size**: start from a common size (2×8 cm up to 8×12 cm) or
   enter your own hole count, and switch the board type at any time. Columns and rows are numbered
-  round the edge like a real board, so every hole has a name such as `C4`.
+  round the edge like a real board, so every hole has a name such as `C4`. If your board prints
+  them another way (lettered along the top, or cut from a bigger board), set **Hole names** in the
+  Board panel, and the board's edge, the build guide, the component list and the checks all use
+  your board's names.
 - **Match the board on your bench** with **Setup → Board → Appearance**. Preview both faces of
   double-sided FR-4, single-sided phenolic or stripboard. Pick the board color, metal finish,
   edge printing and corner shape. Perfboards can have round pads, square pads or square markers
@@ -229,8 +232,9 @@ one too: the same circuit and the same parts, checked against the same schematic
   to strip off each end. Totals by color and gauge show how much wire to get. Click a wire to find
   it on the board.
 - 🖨️ **Export for the bench**: PNG and SVG images, a component list, shopping list and wire cut
-  list (CSV or print), and a project PDF with both sides of the board, the circuit view, the wire
-  lengths, the nets and checks, the build steps, and true-size pages to lay your parts on. The
+  list (CSV or print), and a project PDF with your description, the schematic, the breadboard, both
+  sides of the board, the circuit view, the wire lengths, the nets and checks, the build steps, and
+  true-size pages to lay your parts on. The
   wire cutting guide has 1:1 templates for insulated wires with strip marks and counts by color and gauge.
   A separate optional guide covers bare wire for solder paths.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
@@ -264,8 +268,9 @@ one too: the same circuit and the same parts, checked against the same schematic
 - **Dev boards**: Arduino Nano, Nano 33 IoT, Micro, Pro Micro and Pro Mini; ESP32 DevKit (30 and 38
   pins), ESP32-S3 and ESP32-C3 DevKits, NodeMCU, Wemos D1 Mini and ESP-01; Raspberry Pi Pico; STM32
   Blue Pill and Black Pill; Teensy 4.0 and Seeed XIAO.
-- **Modules**: HC-SR04, HC-SR501 PIR, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05 and NEO-6M
-  radios; DS3231 clock and microSD card modules; LM2596, MP1584, MT3608 and TP4056 power modules;
+- **Modules**: HC-SR04, HC-SR501 PIR, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05, NEO-6M
+  and SIM800L GSM radios and a W5500 Lite Ethernet module; DS3231 clock and microSD card modules (full
+  size and mini); LM2596, MP1584, MT3608 and TP4056 power modules;
   A4988 and DRV8825 stepper drivers and a relay module; a DFPlayer Mini and a PAM8403 amplifier.
 - **Connectors**: header pins, female headers and jumper caps; 5.08 mm and 2.54 mm screw terminals,
   JST XH connectors, DC barrel jacks, a micro USB breakout and a USB-C power breakout; 3.5 mm audio
@@ -280,6 +285,8 @@ one too: the same circuit and the same parts, checked against the same schematic
 - **Power and outputs**: CR2032, 2×AA and 18650 battery holders, a 9 V battery and a PCB
   transformer; buzzers, a DPDT relay and speakers; an SG90 micro servo, a DC motor and a 28BYJ-48
   stepper motor.
+- **Mounting hardware**: M3 brass spacers in ten lengths from 5 to 50 mm, standing in the board's
+  corner holes.
 
 </details>
 
@@ -593,6 +600,8 @@ What the assistant can do with it:
   it back as a reusable circuit description or a picture.
 - Start a perfboard, stripboard or breadboard, place parts (a schematic's by their refs), route
   wires and cut strips, with room round the board for parts on the case.
+- Lay out every part still to place with the editor's own auto-placer, connectors at the edges and
+  decoupling capacitors beside their chips.
 - Wire the board with the editor's own autorouter, from the netlist it meant, and save that
   netlist as the board's required connections, so you see each one ticked off in the editor.
 - Make parts the library doesn't have: a transistor in a known package with its own pinout, a
@@ -652,7 +661,9 @@ with the new version.
 Bug reports, ideas and pull requests are welcome:
 
 - 🐞 [Report a bug or suggest a feature](https://github.com/MaurerKrisztian/perfboard-designer/issues)
-- 🔧 Fork the repo and open a pull request
+- 💬 Ask questions and share your boards on the [Discord server](https://discord.gg/tYYMgDhYC2)
+- 🔧 Fork the repo and open a pull request: [CONTRIBUTING.md](CONTRIBUTING.md) explains how to
+  set up and check a change, and [ARCHITECTURE.md](ARCHITECTURE.md) how the code fits together
 - 👥 See the [people who've already helped](https://perfboarddesigner.com/contributors/)
 
 If Perfboard Designer saved you a desoldering session, a ⭐ on GitHub helps other makers find it.
