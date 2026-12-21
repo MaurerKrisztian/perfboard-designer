@@ -855,7 +855,6 @@ button.symbol-led {
 @media (min-width: 769px) and (max-width: 1399px) {
   .app-layout.is-split {
     --panel-width: 14.5rem;
-    --nets-width: 15rem;
   }
 }
 
