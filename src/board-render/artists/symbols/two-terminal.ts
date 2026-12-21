@@ -170,6 +170,19 @@ export interface TwoTerminalOptions {
   grow?: number;
 }
 
+// The two contacts of a four-leg tactile switch are the rows 1–2 and 4–3.
+export function drawFourPinButton(painter: Painter, pins: Point[], paint: SymbolPaint) {
+  function contact(a: number, b: number) {
+    const first = pins[a - 1], second = pins[b - 1];
+    const center = {x: (first.x + second.x) / 2, y: (first.y + second.y) / 2};
+    painter.line([first, center], {paint: paint.lead(a), width: LEAD_WIDTH});
+    painter.line([second, center], {paint: paint.lead(b), width: LEAD_WIDTH});
+    return center;
+  }
+  const top = contact(1, 2), bottom = contact(4, 3);
+  drawTwoTerminal(painter, "push-button", top, bottom, {...paint, lead: () => paint.line});
+}
+
 // The symbol between `a` and `b` (drawing px), scaled down to fit a short span; a labelled box for a
 // part without one.
 export function drawTwoTerminal(painter: Painter, symbol: TwoTerminalSymbol | undefined, a: Point, b: Point, paint: SymbolPaint, options: TwoTerminalOptions = {}) {

@@ -33,7 +33,7 @@ import {buildLdr} from "./parts/ldr";
 import {buildLedBargraph} from "./parts/led-bargraph";
 import {buildPanelButton} from "./parts/panel-button";
 import {buildPhoneJack} from "./parts/phone-jack";
-import {buildPushButton} from "./parts/push-button";
+import {buildPushButton, buildTactileSwitch} from "./parts/push-button";
 import {buildRcaJack} from "./parts/rca-jack";
 import {buildRelay} from "./parts/relay";
 import {buildRgbLed} from "./parts/rgb-led";
@@ -101,7 +101,8 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "fuse-holder": return buildFuseHolder(kit, definition, part.value);
     case "rotary-encoder": return buildRotaryEncoder(kit, definition);
     case "dc-barrel-jack": return buildDcBarrelJack(kit, definition);
-    case "tactile-6x6": return buildPushButton(kit, definition);
+    case "tactile-6x6":
+    case "tactile-2pin-6mm": return buildTactileSwitch(kit, definition);
     case "latching-switch": return buildLatchingSwitch(kit, definition);
     case "toggle-spdt":
     case "toggle-dpdt": return buildToggleSwitch(kit, definition);

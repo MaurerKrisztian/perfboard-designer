@@ -13,7 +13,7 @@ import {drawPinMark, PIN1_COLOR, PIN1_MARKER_RADIUS, PIN_COLOR, PIN_MARKER_RADIU
 import {drawInlineThree} from "./symbols/inline-three";
 import {drawBox, drawBoxName, drawFootprint} from "./symbols/part-box";
 import {symbolPaint, withGhost} from "./symbols/symbol-style";
-import {drawTwoTerminal} from "./symbols/two-terminal";
+import {drawFourPinButton, drawTwoTerminal} from "./symbols/two-terminal";
 
 // Fixed-pin parts (pots, transistors, switches, header pins…): pin markers, the body (its outline
 // or a box around the pins), the part's icon on it, and the pin numbers.
@@ -185,6 +185,10 @@ function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLo
   if (symbol && isInlineThree(symbol)) {
     drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
     drawn = drawInlineThree(painter, symbol, g.pins, part.rotation, paint);
+  } else if (symbol === "push-button" && g.pins.length === 4) {
+    drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
+    drawFourPinButton(painter, g.pins, paint);
+    drawn = true;
   } else if (symbol && g.pins.length === 2) {
     drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
     // Up to twice its size in a body over two holes across: a battery holder, a buzzer.

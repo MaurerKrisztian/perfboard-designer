@@ -97,7 +97,7 @@ export interface AdvancedComponentDefinition {
   noIcon?: boolean;
   bodyColor?: string;
   // Its schematic symbol in the circuit view (part-symbols.ts): a two-terminal one between pins 1
-  // and 2, or one across three pins in a row. Without one it's a box with its name.
+  // and 2, a push button across two pairs of pins, or one across three pins in a row.
   symbol?: PartSymbol;
   // When it goes in as the board is built, where that isn't its category's (build-stages.ts): a
   // header goes in with the sockets, a TO-220 transistor with the regulators.
@@ -590,9 +590,20 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // Omron B3F-1000: pins 6.5 × 4.5 mm apart, formed to the same 3 × 2 hole span as the KSA.
     id: "tactile-6x6", refPrefix: "SW", category: "switches", name: "Tactile Switch (6 × 6 mm, formed)", fallbackLabel: "BTN",
-    keywords: ["tactile", "momentary", "push button", "tact", "b3f", "6x6"],
+    symbol: "push-button",
+    keywords: ["tactile", "momentary", "push button", "tact", "b3f-1000", "6x6", "6mm button", "6 mm button", "4-pin button", "4 pin button"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 3, dy: 0}, {dx: 3, dy: 2}, {dx: 0, dy: 2}],
-    bodyOutline: rectangularOutline(0.32, -0.18, 2.68, 2.18), iconFillsBody: true
+    // Artwork extends to the formed leads across three pitches, outside the 6 mm body.
+    bodyOutline: rectangularOutline(0.32, -0.18, 2.68, 2.18), iconFillsBody: true, iconSize: 150
+  },
+  {
+    // 5 × 5 mm body, 6 mm to the top of the plunger. Allow one unused hole between the leads.
+    id: "tactile-2pin-6mm", refPrefix: "SW", category: "switches", name: "Tactile Switch (2-pin, 6 mm tall)", fallbackLabel: "BTN",
+    symbol: "push-button",
+    keywords: ["push button", "pushbutton", "6mm button", "6 mm button", "2-pin button", "2 pin button", "two pin", "two lead", "momentary", "normally open", "spst", "5x5"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
+    bodyOutline: rectangularOutline(0.016, -0.984, 1.984, 0.984), iconFillsBody: true,
+    pinLabelOffsets: [{dx: -0.35, dy: 0}, {dx: 0.35, dy: 0}]
   },
   {
     // Self-locking DPDT switch: two rows of three at 2.5 mm, 6 mm apart, formed to 2.54 mm and a

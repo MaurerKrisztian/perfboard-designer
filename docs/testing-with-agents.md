@@ -61,7 +61,7 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `new-components-dip-chips.json` | perfboard 34×25 | 14 | 0 | 0 | 152 |
 | `new-components-displays-leds.json` | perfboard 37×23 | 9 | 0 | 0 | 76 |
 | `new-components-passives-sensors.json` | perfboard 33×18 | 13 | 0 | 0 | 40 |
-| `new-components-switches.json` | perfboard 30×19 | 10 | 0 | 0 | 59 |
+| `new-components-switches.json` | perfboard 30×19 | 11 | 0 | 0 | 61 |
 | `new-components-modules.json` | perfboard 96×67 | 33 | 0 | 0 | 224 |
 | `new-components-boards-chips.json` | perfboard 84×57 | 41 | 0 | 0 | 782 |
 | `new-components-audio.json` | perfboard 62×43 | 22 | 0 | 0 | 95 |

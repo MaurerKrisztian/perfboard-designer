@@ -16,7 +16,8 @@ const config = ({command}: ConfigEnv): UserConfig => ({
   // Bundled up front: found only when the 3D view is first opened, they'd make the dev server
   // reload the page then.
   optimizeDeps: {
-    include: ["three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js"],
+    include: ["three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js",
+      "three/examples/jsm/geometries/RoundedBoxGeometry.js"],
   },
   define: {
     // Where short links' projects are stored (src/features/project/project-storage.ts): the public
