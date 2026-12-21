@@ -1,9 +1,9 @@
 import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
-import {FINISHES, MOUNT_MM, PERFBOARD_COLOR, STRIPBOARD_COLOR} from "../../board-render";
+import {FINISHES, MOUNT_MM} from "../../board-render";
 import {SurfacePreview} from "./SurfacePreview";
 import type {NewBoard} from "../../features/project/new-board";
-import {BOARD_COLORS, BOARD_PRESETS, BoardAppearance, DEFAULT_APPEARANCES, sameAppearance} from "../../project-file/board-appearance";
+import {BOARD_COLORS, BOARD_PRESETS, BoardAppearance, sameAppearance} from "../../project-file/board-appearance";
 import {boardSizeMm} from "../../project-file/board-size";
 import type {SavedHoleNames} from "../../project-file/project-file";
 import {Icon} from "./Icon";
@@ -18,8 +18,7 @@ interface Props {
   onChange: (appearances: NewBoard["appearances"]) => void;
 }
 
-function presetName(board: NewBoard, appearance?: BoardAppearance) {
-  if (!appearance) return "Original";
+function presetName(board: NewBoard, appearance: BoardAppearance) {
   return BOARD_PRESETS[board.type].find(p => sameAppearance(appearance, p.appearance))?.name ?? "Custom";
 }
 
@@ -29,7 +28,7 @@ export function BoardAppearanceButton(props: Props) {
   const {board} = props;
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const current = board.appearances?.[board.type];
+  const current = board.appearances[board.type];
   const close = () => {
     setOpen(false);
     button.current?.focus({preventScroll: true});
@@ -38,7 +37,7 @@ export function BoardAppearanceButton(props: Props) {
     <>
       <button ref={button} className="surface-button" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <span>Appearance</span>
-        {current && <span className="surface-chip" style={{backgroundColor: current.color, color: FINISHES[current.finish].metal}}/>}
+        <span className="surface-chip" style={{backgroundColor: current.color, color: FINISHES[current.finish].metal}}/>
         <span>{presetName(board, current)}</span><Icon name="chevron-right" className="icon"/>
       </button>
       {open && createPortal(<AppearanceDialog {...props} onClose={close}/>, document.body)}
@@ -48,24 +47,19 @@ export function BoardAppearanceButton(props: Props) {
 
 function AppearanceDialog({board, holeNames, mounted, onChange, onClose}: Props & {onClose: () => void}) {
   const type = board.type;
-  const [draft, setDraft] = useState(board.appearances?.[type]);
+  const [surface, setSurface] = useState(board.appearances[type]);
   const [face, setFace] = useState<"top" | "bottom">(type === "stripboard" ? "bottom" : "top");
-  // Editing one field on an original board should leave the others alone.
-  const surface: BoardAppearance = draft ?? {
-    ...DEFAULT_APPEARANCES[type], color: type === "perfboard" ? PERFBOARD_COLOR : STRIPBOARD_COLOR,
-    finish: "copper", mounting: false, rounded: false, silk: "white",
-  };
   const change = (patch: Partial<BoardAppearance>) => {
     if (surface.sides === "single" && (patch.finish || patch.pads || patch.edgePads !== undefined)) setFace("bottom");
-    setDraft({...surface, ...patch});
+    setSurface({...surface, ...patch});
   };
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     dialog.current?.querySelector("button")?.focus({preventScroll: true});
   }, []);
-  const size = boardSizeMm({...board, appearance: draft});
+  const size = boardSizeMm({...board, appearance: surface});
   const apply = () => {
-    onChange({...board.appearances, [type]: draft});
+    onChange({...board.appearances, [type]: surface});
     onClose();
   };
 
@@ -74,16 +68,16 @@ function AppearanceDialog({board, holeNames, mounted, onChange, onClose}: Props 
       <div ref={dialog} className="modal-body">
         <div className="surface-workbench">
           <div className="surface-preview">
-            <SurfacePreview board={board} surface={draft} below={face === "bottom"} holeNames={holeNames}/>
+            <SurfacePreview board={board} surface={surface} below={face === "bottom"} holeNames={holeNames}/>
           </div>
           <div className="surface-preview-info">
             <SegmentedControl value={face} onChange={setFace} options={[
               {value: "top", label: "Component side"}, {value: "bottom", label: "Solder side"},
             ]}/>
             <div className="surface-caption" aria-live="polite">
-              <strong>{presetName(board, draft)} · {type === "perfboard" ? "Perfboard" : "Stripboard"}</strong>
+              <strong>{presetName(board, surface)} · {type === "perfboard" ? "Perfboard" : "Stripboard"}</strong>
               <span>{+size.width.toFixed(2)} × {+size.height.toFixed(2)} mm · {board.cols} × {board.rows} holes</span>
-              <span>{type === "stripboard" ? "Strips visible through the top" : !draft || surface.sides === "double"
+              <span>{type === "stripboard" ? "Strips visible through the top" : surface.sides === "double"
                 ? "Plated holes on both sides" : "Pads on the solder side only"}</span>
             </div>
           </div>
@@ -91,7 +85,7 @@ function AppearanceDialog({board, holeNames, mounted, onChange, onClose}: Props 
         <div className="surface-options">
           <div className="surface-presets" role="group" aria-label="Board presets">
             {BOARD_PRESETS[type].map(({name, appearance}) => (
-              <button type="button" key={name} onClick={() => setDraft(mounted ? {...appearance, mounting: true} : appearance)} aria-pressed={sameAppearance(appearance, draft)}>
+              <button type="button" key={name} onClick={() => setSurface(mounted ? {...appearance, mounting: true} : appearance)} aria-pressed={sameAppearance(appearance, surface)}>
                 <SurfacePreview board={board} surface={appearance} below small/>
                 {name}
               </button>
@@ -155,7 +149,6 @@ function AppearanceDialog({board, holeNames, mounted, onChange, onClose}: Props 
         </div>
       </div>
       <div className="modal-footer">
-        <button type="button" className="btn-quiet" disabled={mounted} aria-pressed={!draft} onClick={() => setDraft(undefined)}>Original look</button>
         <button type="button" onClick={onClose}>Cancel</button>
         <button type="button" className="btn-primary" onClick={apply}>Apply</button>
       </div>

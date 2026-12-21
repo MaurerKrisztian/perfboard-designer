@@ -1,5 +1,6 @@
 import {SURFACE_PAD_RADIUS} from "../board-looks/surface-look";
 import {boardLetters, silkColor} from "../board-surface";
+import {boardAppearance} from "../../project-file/board-appearance";
 import {boardSizeMm} from "../../project-file/board-size";
 import {gridToPx, GRID_PITCH_PX, HOLE_PITCH_MM} from "../../project-file/grid";
 import {columnLabel, rowLabel} from "../../project-file/hole-names";
@@ -18,7 +19,7 @@ const PRINT_FONT = {family: "sans", size: 9, weight: 600} as const;
 // On the bottom face the columns run right to left, with text still readable.
 export function drawHoleLabels(painter: Painter, board: SavedBoard, width: number, height: number, face: "top" | "bottom" | "circuit" = "top") {
   const mirrored = face === "bottom";
-  const appearance = face !== "circuit" && board.type !== "breadboard" ? board.appearance : undefined;
+  const appearance = face !== "circuit" && board.type !== "breadboard" ? boardAppearance(board) : undefined;
   if (appearance?.silk === "none") return;
   const color = appearance ? silkColor(appearance) : PRINT_COLOR;
   if (appearance && boardSizeMm(board).bordered) {

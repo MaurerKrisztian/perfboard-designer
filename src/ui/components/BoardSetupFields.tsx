@@ -27,7 +27,7 @@ export function describeBoard(board: NewBoard): string {
 }
 
 export function boardSpan(board: NewBoard): string {
-  const {width, height, nominal} = boardSizeMm({...board, appearance: board.appearances?.[board.type]});
+  const {width, height, nominal} = boardSizeMm({...board, appearance: board.appearances[board.type]});
   if (nominal) return `${width / 10} × ${height / 10} cm`;
   return `about ${(width / 10).toFixed(1)} × ${(height / 10).toFixed(1)} cm`;
 }

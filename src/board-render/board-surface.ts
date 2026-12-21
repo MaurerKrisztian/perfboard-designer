@@ -1,6 +1,6 @@
 import {MOUNT_INSET, MOUNT_MM, mountingHoles} from "../project-file/mounting-holes";
 import {BoardGrid, boardSizeMm, EDGE_BAND, EDGE_INSET, EDGE_LENGTH} from "../project-file/board-size";
-import type {BoardAppearance} from "../project-file/board-appearance";
+import {boardAppearance, BoardAppearance} from "../project-file/board-appearance";
 import {HOLE_PITCH_MM} from "../project-file/grid";
 import {columnLabel, rowLabel} from "../project-file/hole-names";
 import type {SavedBoard} from "../project-file/project-file";
@@ -59,10 +59,12 @@ export interface BoardLetter {
 // Keep printing out of the pads and screw holes, including on a rotated stock size.
 // Back face lettering reads normally, with the column order reversed.
 export function boardLetters(board: SavedBoard, mirrored: boolean): BoardLetter[] {
-  if (board.type === "breadboard" || !board.appearance || board.appearance.silk === "none") return [];
+  if (board.type === "breadboard") return [];
+  const appearance = boardAppearance(board);
+  if (appearance.silk === "none") return [];
   const {width, height} = boardSizeMm(board);
-  const holes = board.appearance.mounting ? mountingHoles(board) : [];
-  const edged = board.type === "perfboard" && board.appearance.edgePads && (mirrored || board.appearance.sides === "double");
+  const holes = appearance.mounting ? mountingHoles(board) : [];
+  const edged = board.type === "perfboard" && appearance.edgePads && (mirrored || appearance.sides === "double");
   const letters: BoardLetter[] = [];
   const line = (across: boolean, count: number, edge: number, grid: number) => {
     const space = edge - grid;

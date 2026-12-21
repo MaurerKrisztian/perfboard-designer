@@ -1,9 +1,8 @@
 import {SavedBoard} from "../../project-file/project-file";
 import {Painter, Stamp} from "../painter/painter";
 
-// How a bare board is drawn. Each board type has its own look (perfboard-look.ts,
-// stripboard-look.ts), picked by boardLookFor(board) in index.ts. Purely visual: what's connected is
-// the nets code's business (src/project-file/nets.ts), not the look's.
+// How the soldered board surface or breadboard is drawn. Electrical connections
+// are resolved separately in src/project-file/nets.ts.
 export interface BoardLook {
   // The board itself, plus any copper shared by several holes (a stripboard's strips and their
   // cuts). Painted first, under everything else.

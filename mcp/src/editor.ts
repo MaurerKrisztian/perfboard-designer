@@ -12,6 +12,7 @@ export {
   fileVersionFor, PROJECT_FILE_VERSION, type ProjectFile, type Rotation, type SavedAdvancedComponent, type SavedCustomIc, type SavedIc,
   type SavedWire, type SolderedBoardType,
 } from "../../src/project-file/project-file";
+export {DEFAULT_PERFBOARD_GRID} from "../../src/project-file/board-size";
 export {BOARD_COLORS, BOARD_PRESETS, DEFAULT_APPEARANCES, readAppearance, type BoardAppearance} from "../../src/project-file/board-appearance";
 export {holesAlong, isSolderPath, solderPathHoles, wireLegs, wirePoints} from "../../src/project-file/wire-path";
 export {NEW_WIRE_WIDTH, WIRE_GAUGES} from "../../src/project-file/wire-gauge";

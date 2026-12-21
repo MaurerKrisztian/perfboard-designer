@@ -16,12 +16,11 @@ export const appearanceInput = z.strictObject({
   edgePads: z.boolean().optional().describe("Perfboard only. Visual undrilled pads along the short edges. The outline grows as needed. No wiring points."),
   mounting: z.boolean().optional().describe("3 mm corner mounting holes on any perfboard or stripboard. The outline grows without changing the grid."),
   rounded: z.boolean().optional().describe("Round the board corners."),
-}).nullable().optional().describe("Board appearance only. Override individual settings or start with a preset. Use null for the original look.");
+}).nullable().optional().describe("Board appearance only. Override individual settings or start with a preset. Use null to restore the default for this board type.");
 
-// Persist the resolved settings, never a catalogue name. An omitted patch must also
-// preserve the absence of an appearance on older projects.
+// Persist the resolved settings, never a catalogue name.
 export function resolveAppearance(type: SolderedBoardType, input: z.infer<typeof appearanceInput>, current?: BoardAppearance) {
-  if (input === null) return undefined;
+  if (input === null) return {...DEFAULT_APPEARANCES[type]};
   if (!input || !Object.keys(input).length) return readAppearance(type, current);
   const {preset, color, ...settings} = input;
   const base = BOARD_PRESETS[type].find(entry => entry.name === preset);

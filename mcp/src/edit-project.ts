@@ -927,7 +927,7 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
 
   const details = {
     cols, rows, ...(space ? {offBoardSpace: space} : {}),
-    ...(board.holeNames ? {holeNames: board.holeNames} : {}), ...(appearance ? {appearance} : {}),
+    ...(board.holeNames ? {holeNames: board.holeNames} : {}), appearance,
   };
   if (type === "stripboard") {
     const cuts = board.type === "stripboard" ? board.cuts.filter(([c, r]) => c < cols && r < rows) : [];
@@ -939,7 +939,7 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
   const now = project.board;
   const spaceSaid = space ? ` with ${space} holes of space round it for parts off the board (columns ${-space} to ${cols + space - 1}, rows ${-space} to ${rows + space - 1})` : "";
   return `The board is now a ${now.cols}×${now.rows} ${now.type}${now.type === "stripboard" ? ` with ${now.strips} strips` : ""}${spaceSaid}.`
-    + (op.appearance === undefined ? "" : appearance ? ` Board color ${appearance.color}, ${appearance.finish} finish.` : " Original look restored.")
+    + (op.appearance === undefined ? "" : ` Board color ${appearance.color}, ${appearance.finish} finish.`)
     + `${dropped ? ` Its ${dropped} cut${dropped === 1 ? " was" : "s were"} dropped.` : ""}`
     + `${moved.length ? ` ${moved.join(", ")} moved with the board edges.` : ""}`;
 }

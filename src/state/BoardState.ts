@@ -1,5 +1,5 @@
-import type {BoardAppearance} from "../project-file/board-appearance";
-import {BoardType, SolderedBoardType, SavedHoleNames, StripDirection} from "../project-file/project-file";
+import {DEFAULT_APPEARANCES} from "../project-file/board-appearance";
+import {BoardType, SavedHoleNames, StripDirection} from "../project-file/project-file";
 import {BreadboardSize, DEFAULT_BREADBOARD_SIZE} from "../project-file/breadboard";
 
 // What kind of board the layout is on. Change it through setBoardSetup (board-type.ts), which
@@ -10,11 +10,11 @@ export interface BoardSetup {
   // Stripboard only; kept while on a perfboard so switching back restores it.
   strips: StripDirection;
   // Switching types keeps the other surface available until the project closes.
-  appearances?: Partial<Record<SolderedBoardType, BoardAppearance>>;
+  appearances: typeof DEFAULT_APPEARANCES;
 }
 
 export class BoardState {
-  static setup: BoardSetup = {type: "perfboard", strips: "horizontal"};
+  static setup: BoardSetup = {type: "perfboard", strips: "horizontal", appearances: DEFAULT_APPEARANCES};
   // A breadboard's size (breadboard.ts), while the layout open is the breadboard (setup.type
   // "breadboard"); its grid is that size's. Changed like a resize (src/features/breadboard-size.ts).
   static breadboardSize: BreadboardSize = DEFAULT_BREADBOARD_SIZE;

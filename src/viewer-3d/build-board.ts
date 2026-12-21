@@ -7,7 +7,8 @@ import type {StackedWire} from "./wire-stack";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../project-file/stripboard-geometry";
 import {FINISHES, CORNER_MM} from "../board-render";
 import {SavedStripboard} from "../project-file/project-file";
-import {buildStock, COPPER_COLOR} from "./board-stock";
+import {boardAppearance} from "../project-file/board-appearance";
+import {buildStock} from "./board-stock";
 import {HOLE_RADIUS, instanced, PAD_RADIUS, roundedRect, SURFACE_LIFT} from "./board-geometry";
 import {ViewerBoardLayout, ViewerDot, ViewerSolderPath} from "./project-data";
 import {breadboardShape, BreadboardSize} from "../project-file/breadboard";
@@ -35,7 +36,7 @@ function stripRuns(start: number, end: number, cuts: number[]): [number, number]
 /** A stripboard's copper strips, on its bottom face: one per row (or column) of holes. */
 function buildStrips(frame: BoardFrame, board: SavedStripboard, dots: ViewerDot[]): Group {
   const group = new Group();
-  const color = board.appearance ? FINISHES[board.appearance.finish].metal : COPPER_COLOR;
+  const color = FINISHES[boardAppearance(board).finish].metal;
   const material = new MeshStandardMaterial({color, metalness: 1, roughness: 0.38, side: DoubleSide});
   const y = BOARD_BOTTOM_Y - SURFACE_LIFT;
   const horizontal = board.strips === "horizontal";

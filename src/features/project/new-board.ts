@@ -2,14 +2,13 @@ import {DEFAULT_APPEARANCES, readAppearance} from "../../project-file/board-appe
 import type {BoardSetup} from "../../state/BoardState";
 import {ProjectFile, SavedBoard, SolderedBoardType} from "../../project-file/project-file";
 import {MAX_BOARD_SIDE} from "../../project-file/read-project-file";
-import {projectBoardLayout} from "../layouts";
-import {holesAlong} from "../../project-file/grid";
+import {DEFAULT_PERFBOARD_GRID} from "../../project-file/board-size";
 import {switchBoard} from "../board-type";
 import {boardSize, resizeBoard} from "./resize-grid";
 
 // The board a project starts on: perfboard or stripboard, a stripboard's strip direction, and its
 // size in holes. The New project card sets one up, starting from the one picked the last time a
-// project was made (kept in localStorage), else the open board's. The empty board's start card
+// project was made (kept in localStorage), else the default perfboard. The empty board's start card
 // changes the open board the same way.
 
 export interface NewBoard extends BoardSetup {
@@ -33,7 +32,6 @@ function rememberedBoard(): NewBoard | undefined {
     if (strips !== "horizontal" && strips !== "vertical") return undefined;
     if (!isSide(cols) || !isSide(rows)) return undefined;
     const saved = (raw as NewBoard).appearances;
-    // Once an appearance has been picked, a missing entry means Original look.
     const appearances = saved && typeof saved === "object" ? {
       perfboard: readAppearance("perfboard", saved.perfboard, {cols, rows}),
       stripboard: readAppearance("stripboard", saved.stripboard, {cols, rows}),
@@ -45,17 +43,11 @@ function rememberedBoard(): NewBoard | undefined {
   }
 }
 
-// The open board's setup and size.
-export function openBoard(): NewBoard {
-  const board = projectBoardLayout();
-  const type = board.setup.type === "stripboard" ? "stripboard" : "perfboard";
-  const appearances = {...DEFAULT_APPEARANCES, ...board.setup.appearances};
-  return {type, appearances, strips: board.setup.strips, cols: holesAlong(board.gridWidth), rows: holesAlong(board.gridHeight)};
-}
-
 // What the New project card starts with.
 export function lastNewBoard(): NewBoard {
-  return rememberedBoard() ?? openBoard();
+  return rememberedBoard() ?? {
+    type: "perfboard", strips: "horizontal", ...DEFAULT_PERFBOARD_GRID, appearances: DEFAULT_APPEARANCES,
+  };
 }
 
 export function rememberNewBoard(board: NewBoard) {
@@ -69,8 +61,7 @@ export function rememberNewBoard(board: NewBoard) {
 // The board's entry in a project file: a fresh one, so a stripboard has no cuts yet.
 export function savedBoardFor(board: NewBoard): SavedBoard {
   const {type, strips, cols, rows} = board;
-  const appearance = board.appearances?.[type];
-  const grid = {cols, rows, ...(appearance ? {appearance} : {})};
+  const grid = {cols, rows, appearance: {...board.appearances[type]}};
   return type === "stripboard" ? {type, ...grid, strips, cuts: []} : {type, ...grid};
 }
 

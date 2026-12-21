@@ -49,10 +49,10 @@ function savedBoard(layout: LayoutContents): SavedBoard {
   const cols = holesAlong(layout.gridWidth);
   const rows = holesAlong(layout.gridHeight);
   const space = layout.offBoardSpace ? {offBoardSpace: layout.offBoardSpace} : {};
-  const appearance = layout.setup.appearances?.[layout.setup.type];
+  const appearance = layout.setup.appearances[layout.setup.type];
   const details = {
     ...(layout.holeNames ? {holeNames: {...layout.holeNames}} : {}),
-    ...(appearance ? {appearance: {...appearance}} : {}),
+    appearance: {...appearance},
   };
   if (layout.setup.type !== "stripboard") return {type: "perfboard", cols, rows, ...space, ...details};
   const cuts = layout.dots.filter(dot => dot.cut).map(toGridPos);

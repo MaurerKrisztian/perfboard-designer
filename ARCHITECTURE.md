@@ -941,7 +941,8 @@ board (The breadboard, under Requirements above).
 
 The optional `board.appearance` on a soldered board describes its surfaces. The project keeps the
 actual settings so changing the preset list never restyles a saved board. Like `holeNames`, these
-settings leave the file version unchanged. Absence selects the original artwork. The reader and
+settings leave the file version unchanged. Missing settings use Green FR-4 for perfboard
+and Phenolic for stripboard. The reader and
 remembered new-board settings use `readAppearance()` in `src/project-file/board-appearance.ts`.
 Add a stock finish combination to `BOARD_PRESETS` there. The selector and its samples follow it.
 

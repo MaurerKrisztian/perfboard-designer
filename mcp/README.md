@@ -139,7 +139,7 @@ and `auto`, `white`, `black` or `none` for the printed labels. Perfboard also ac
 or double), `pads` (round, square or locator) and `edgePads` (visual undrilled pads on the two
 short edges). Set `mounting` to true for 3 mm corner drills on any perfboard or stripboard.
 The border grows as needed without moving the grid. Resizing keeps these choices. Set `appearance` to `null` to restore
-the original look. Older files keep their original look until edited. Appearance leaves the wiring unchanged.
+the default for that board type. Files without appearance settings use the same defaults. Appearance leaves the wiring unchanged.
 
 For an M3 spacer, `cornerMount: true` on `add_part` or `update_part` selects the separate drill
 at the grid corner given by `at`. On an axis with only one hole, use index 0 for the near end

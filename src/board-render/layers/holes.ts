@@ -67,7 +67,7 @@ export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLoo
 // and placement-start hole (or place off the board), and the notes written under holes.
 export function drawHoleMarks(painter: Painter, project: ProjectFile, view: BoardView) {
   drawHoleRings(painter, view, project.board);
-  const surface = project.board.type !== "breadboard" && project.board.appearance && view.style !== "circuit";
+  const surface = project.board.type !== "breadboard" && view.style !== "circuit";
   for (const pad of project.pads) {
     const hovered = isHovered(view, {kind: "hole", at: pad.at});
     const text = hovered ? pad.note : pad.note.substring(0, NOTE_PREVIEW_LENGTH);
@@ -85,7 +85,7 @@ export function drawHoleMarks(painter: Painter, project: ProjectFile, view: Boar
 function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
   // Not where a breadboard has no hole (its channel, its margins): nothing goes there.
   const onBoard = (at: GridPos) => isInWorkspace(board, at) && (board.type !== "breadboard" || !isOnBoard(board, at) || hasHole(board, at));
-  const radius = board.type === "perfboard" && board.appearance && view.style !== "circuit" ? SURFACE_PAD_RADIUS : PAD_RADIUS;
+  const radius = board.type === "perfboard" && view.style !== "circuit" ? SURFACE_PAD_RADIUS : PAD_RADIUS;
   const sole = soleSelected(view);
   const selected = sole?.kind === "hole" && onBoard(sole.at) ? sole.at : undefined;
   if (selected) {

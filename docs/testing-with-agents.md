@@ -91,7 +91,10 @@ U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.
   Open **Setup → Board → Appearance**. Try a preset and cancel. Check the file is unchanged.
   Apply a different finish. Only `board.appearance` should change. Compare nets and strip cuts,
   undo once, redo and reload.
-- On the 5 × 7 cm preset, check all 18 × 24 holes remain usable with four mounting holes.
+- On a fresh project and the perfboard 555 example, check Green FR-4 is selected with tin on
+  both sides, round pads, white silkscreen, rounded corners, mounting holes and no edge pads.
+  Check the fresh grid is 24 × 18 on a 70 × 50 mm board and the example keeps
+  its saved grid. On the 5 × 7 cm preset, check all 18 × 24 pads remain usable.
   Choose **Single** and **Square**. Only the underside should have square metal pads. Compare
   Layout, Solder side, both 3D faces and a downloaded SVG. Switch to a custom 10 × 10 grid,
   check the corner drills remain visible and undo the resize.

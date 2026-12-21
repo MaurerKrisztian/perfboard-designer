@@ -1,6 +1,7 @@
 import {boardSizePx, drawBoard, iconsUsedBy, PLAIN_VIEW} from "../board-render";
 import {CUSTOM_PART_ID, customPartDefinition, CustomPartSpec} from "../parts/custom-parts";
 import {advancedPartShape} from "../parts/part-geometry";
+import {DEFAULT_APPEARANCES} from "../project-file/board-appearance";
 import type {ProjectFile} from "../project-file/project-file";
 import {CanvasPainter} from "./board-canvas/canvas-painter";
 import {browserIcons} from "./board-canvas/browser-icons";
@@ -27,7 +28,10 @@ function previewProject(spec: CustomPartSpec): ProjectFile {
   const right = Math.ceil(Math.max(...xs) + MARGIN), bottom = Math.ceil(Math.max(...ys) + MARGIN);
   return {
     version: 6,
-    board: {type: "perfboard", cols: right - left + 1, rows: bottom - top + 1},
+    board: {
+      type: "perfboard", cols: right - left + 1, rows: bottom - top + 1,
+      appearance: {...DEFAULT_APPEARANCES.perfboard, mounting: false, edgePads: false, rounded: false},
+    },
     pads: [], wires: [], placedIcs: [], placedStandardComponents: [],
     placedAdvancedComponents: [{ref: "", definitionId: CUSTOM_PART_ID, at: [-left, -top], rotation: 0, rows: 1, cols: 1, custom: spec}],
     customIcs: [],

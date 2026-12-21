@@ -40,7 +40,7 @@ On the hosted server, new_project, create_circuit, read_share_link and get_proje
 
 Positions are [column, row] holes counted from the top-left hole, both from 0. Neighbouring holes are 2.54 mm (0.1") apart.
 
-Choose the board's appearance with new_project, create_circuit or set_board. For example, \`{"op":"set_board","appearance":{"preset":"Black & gold","pads":"locator"}}\` on perfboard. A preset replaces the current look. Without one, only the supplied settings change. Use appearance null for the original look. Appearance has no effect on connections.
+Choose the board's appearance with new_project, create_circuit or set_board. For example, \`{"op":"set_board","appearance":{"preset":"Black & gold","pads":"locator"}}\` on perfboard. A preset replaces the current look. Without one, only the supplied settings change. Use appearance null to restore the default for this board type. Appearance has no effect on connections.
 
 ## Mounting
 

@@ -9,7 +9,7 @@ import {getSaveJson} from "./save-project";
 import {loadProject} from "./load-project";
 import {ProjectState} from "../../state/ProjectState";
 import {ProjectFile} from "../../project-file/project-file";
-import {emptyProjectOn, NewBoard, openBoard, rememberNewBoard} from "./new-board";
+import {emptyProjectOn, lastNewBoard, NewBoard, rememberNewBoard} from "./new-board";
 import {ProjectFileError, readProjectFile, ReadProjectResult} from "../../project-file/read-project-file";
 import {
   createStoredProject, deleteStoredProject, getLastOpenProjectId, getStoredProject, listStoredProjects,
@@ -114,7 +114,7 @@ function createAndOpen(name: string, project: ProjectFile): boolean {
 // Only the reusable IC library carries over. Each layout starts empty.
 export function newProject(name: string, setup?: NewBoard, size?: BreadboardSize): boolean {
   if (setup) rememberNewBoard(setup);
-  const project = emptyProjectOn(setup ?? openBoard());
+  const project = emptyProjectOn(setup ?? lastNewBoard());
   project.customIcs = Ic.customIcEntries();
   if (size) project.breadboard = emptyBreadboard(size);
   return createAndOpen(name, project);

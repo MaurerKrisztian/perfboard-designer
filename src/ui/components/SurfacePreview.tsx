@@ -9,17 +9,17 @@ import type {SavedHoleNames} from "../../project-file/project-file";
 // Render the actual bare board, including its margins and printed coordinates.
 // The little samples show the metal side so single-sided stock is identifiable.
 export function SurfacePreview({board, surface, below, small, holeNames}: {
-  board: NewBoard; surface?: BoardAppearance; below: boolean; small?: boolean; holeNames?: SavedHoleNames;
+  board: NewBoard; surface: BoardAppearance; below: boolean; small?: boolean; holeNames?: SavedHoleNames;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const {type, strips, cols, rows} = board;
+  const {type, strips, cols, rows, appearances} = board;
   useEffect(() => {
     const target = canvas.current;
     const ctx = target?.getContext("2d");
     if (!target || !ctx) return;
     const file = emptyProjectOn({
       type, strips, cols: small ? 9 : cols, rows: small ? 3 : rows,
-      appearances: {[type]: small && surface ? {...surface, mounting: false, edgePads: false} : surface},
+      appearances: {...appearances, [type]: small ? {...surface, mounting: false, edgePads: false} : surface},
     });
     if (file.board.type !== "breadboard") file.board.holeNames = holeNames;
     const size = boardSizePx(file.board);
@@ -30,6 +30,6 @@ export function SurfacePreview({board, surface, below, small, holeNames}: {
     target.height = Math.ceil(height * scale);
     ctx.setTransform(scale, 0, 0, scale, margin.x * scale, margin.y * scale);
     drawBoard(new CanvasPainter(ctx), file, {solderSide: below, holeLabels: !small});
-  }, [type, strips, cols, rows, surface, below, small, holeNames]);
+  }, [type, strips, cols, rows, appearances, surface, below, small, holeNames]);
   return <canvas ref={canvas} aria-hidden="true"/>;
 }

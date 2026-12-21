@@ -1,36 +1,12 @@
 import type {SavedBoard} from "../../project-file/project-file";
 import type {Paint, Painter} from "../painter/painter";
-import {boardMarginPx} from "../../project-file/board-size";
 import {gridToPx, GRID_PITCH_PX} from "../../project-file/grid";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../../project-file/stripboard-geometry";
-import {BoardLook} from "./board-look";
-import {COPPER_COLOR, HOLE_COLOR, HOLE_RADIUS} from "../palette";
 
-// Stripboard: a brown (SRBP) board with long copper strips, one per row or column, each
-// connecting every hole along it. Shown through the board, as stripboard layouts usually are.
-// A cut is a gap of bare board across the strip at the cut hole, breaking the strip in two (the
-// 3D viewer draws the same gap, from the same sizes).
-
-export const STRIPBOARD_COLOR = "#5c3b1e";
+// The copper strips show through the board. A cut leaves a gap of bare board
+// across the strip at the cut hole, the same size as in the 3D viewer.
 const STRIP_WIDTH = STRIP_WIDTH_PITCH * GRID_PITCH_PX;
 const CUT_GAP = CUT_GAP_PITCH * GRID_PITCH_PX;
-
-export const stripboardLook: BoardLook = {
-  paintBoard(painter, board, width, height) {
-    const margin = boardMarginPx(board);
-    painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, {fill: STRIPBOARD_COLOR});
-    paintStrips(painter, board, width, height, STRIPBOARD_COLOR, COPPER_COLOR);
-  },
-
-  // The strip is the copper, so a hole is just the drilled hole.
-  hole: {
-    id: "stripboard-hole",
-    radius: HOLE_RADIUS,
-    draw(painter) {
-      painter.circle(0, 0, HOLE_RADIUS, {fill: HOLE_COLOR});
-    },
-  },
-};
 
 export function paintStrips(painter: Painter, board: SavedBoard, width: number, height: number, base: string, metal: Paint) {
   if (board.type !== "stripboard") return;

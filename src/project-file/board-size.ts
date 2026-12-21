@@ -1,6 +1,9 @@
 import {GRID_PITCH_PX, HOLE_PITCH_MM} from "./grid";
 import type {SavedBoard} from "./project-file";
 
+export const DEFAULT_PERFBOARD_GRID = {cols: 24, rows: 18} as const;
+export const DEFAULT_PERFBOARD_BORDER = {mounting: true} as const;
+
 // Nominal outside dimensions, independent of the number of holes. Some boards (including
 // the earlier presets) have an extra row in the same outline. Never resize a saved grid.
 interface GridPreset {
@@ -43,6 +46,7 @@ export function boardSizeMm({type, cols, rows, appearance}: BoardGrid) {
     GRID_PRESETS.find(p => p.cols === across && (p.rows === down || p.alternateRows === down));
   const short = across * HOLE_PITCH_MM, long = down * HOLE_PITCH_MM;
   const stock = preset?.rows === down;
+  if (type === "perfboard") appearance ??= DEFAULT_PERFBOARD_BORDER;
   const mounts = type !== "breadboard" && appearance?.mounting;
   const edges = type === "perfboard" && appearance?.edgePads;
   const expanded = !stock && !!(mounts || edges);

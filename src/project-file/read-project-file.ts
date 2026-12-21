@@ -266,8 +266,9 @@ class Reader {
   }
 
   // A perfboard of this size. Every version 1 and 2 board is one.
-  perfboard(): SavedPerfboard {
-    return {type: "perfboard", cols: this.cols, rows: this.rows};
+  perfboard(surface?: unknown): SavedPerfboard {
+    const appearance = readAppearance("perfboard", surface, this);
+    return {type: "perfboard", cols: this.cols, rows: this.rows, appearance};
   }
 
   // Version 3's board entry. Anything but a stripboard reads as a perfboard. Any version may name
@@ -277,12 +278,11 @@ class Reader {
     const space = this.space ? {offBoardSpace: this.space} : {};
     if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return breadboardBoard(entry.size, this.space);
     const holeNames = keptHoleNames(entry.holeNames);
-    const type = entry.type === "stripboard" ? "stripboard" : "perfboard";
-    const appearance = readAppearance(type, entry.appearance, this);
-    const details = {...(holeNames ? {holeNames} : {}), ...(appearance ? {appearance} : {})};
-    if (entry.type !== "stripboard") return {...this.perfboard(), ...space, ...details};
+    const details = {...space, ...(holeNames ? {holeNames} : {})};
+    if (entry.type !== "stripboard") return {...this.perfboard(entry.appearance), ...details};
+    const appearance = readAppearance("stripboard", entry.appearance, this);
     return {
-      type: "stripboard", cols: this.cols, rows: this.rows, ...space, ...details,
+      type: "stripboard", cols: this.cols, rows: this.rows, ...details, appearance,
       strips: entry.strips === "vertical" ? "vertical" : "horizontal",
       cuts: this.cuts(entry.cuts),
     };

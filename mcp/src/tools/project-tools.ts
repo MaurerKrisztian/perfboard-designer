@@ -1,6 +1,6 @@
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
-import {DEFAULT_APPEARANCES, fileVersionFor, ProjectFile} from "../editor";
+import {DEFAULT_APPEARANCES, DEFAULT_PERFBOARD_GRID, fileVersionFor, ProjectFile} from "../editor";
 import {appearanceInput, resolveAppearance} from "../board-appearance";
 import {EXAMPLE_IDS, EXAMPLES, exampleProject} from "../examples";
 import {circuitFields, editOp} from "../edit-ops";
@@ -13,16 +13,15 @@ import {failure, reply} from "../reply";
 
 // Making and changing the projects kept here: new_project, edit_project and get_project.
 
-const DEFAULT_COLS = 30;
-const DEFAULT_ROWS = 20;
+const DEFAULT_STRIPBOARD_GRID = {cols: 30, rows: 20};
 
 export function registerProjectTools(server: McpServer) {
   server.registerTool("new_project", {
     title: "New project",
     description: "Start a blank board or copy an example project. Returns the projectId and project file. When previewUrl is present, give it to the user before editing so they can follow live. For a schematic from parts and nets, use create_circuit instead.",
     inputSchema: {
-      cols: z.number().int().min(1).max(500).optional().describe(`Holes across. ${DEFAULT_COLS} when left out.`),
-      rows: z.number().int().min(1).max(500).optional().describe(`Holes down. ${DEFAULT_ROWS} when left out.`),
+      cols: z.number().int().min(1).max(500).optional().describe(`Holes across. Defaults to ${DEFAULT_PERFBOARD_GRID.cols} for perfboard or ${DEFAULT_STRIPBOARD_GRID.cols} for stripboard.`),
+      rows: z.number().int().min(1).max(500).optional().describe(`Holes down. Defaults to ${DEFAULT_PERFBOARD_GRID.rows} for perfboard or ${DEFAULT_STRIPBOARD_GRID.rows} for stripboard.`),
       type: z.enum(["perfboard", "stripboard"]).optional().describe("perfboard (default): a separate pad per hole. stripboard: copper strips joining every hole along each row (or column)."),
       strips: z.enum(["horizontal", "vertical"]).optional().describe("A stripboard's strips: along rows (horizontal, default) or columns."),
       appearance: appearanceInput,
@@ -37,7 +36,8 @@ export function registerProjectTools(server: McpServer) {
       project = exampleProject(example)!;
     } else {
       if (strips && type !== "stripboard") return failure("`strips` is for a stripboard: add type \"stripboard\".");
-      project = blankProject(cols ?? DEFAULT_COLS, rows ?? DEFAULT_ROWS, type === "stripboard" ? strips ?? "horizontal" : undefined);
+      const grid = type === "stripboard" ? DEFAULT_STRIPBOARD_GRID : DEFAULT_PERFBOARD_GRID;
+      project = blankProject(cols ?? grid.cols, rows ?? grid.rows, type === "stripboard" ? strips ?? "horizontal" : undefined);
     }
     try {
       setInitialAppearance(project.board, appearance);
@@ -57,7 +57,7 @@ export function registerProjectTools(server: McpServer) {
   }, async ({name, appearance, ...circuit}) => {
     let result;
     try {
-      const project = blankProject(DEFAULT_COLS, DEFAULT_ROWS);
+      const project = blankProject(DEFAULT_PERFBOARD_GRID.cols, DEFAULT_PERFBOARD_GRID.rows);
       setInitialAppearance(project.board, appearance);
       result = applyEdits(project, [{op: "set_schematic", ...circuit}]);
     } catch (error) {
@@ -133,7 +133,5 @@ function blankProject(cols: number, rows: number, strips?: "horizontal" | "verti
 
 function setInitialAppearance(board: ProjectFile["board"], input: z.infer<typeof appearanceInput>) {
   if (board.type === "breadboard" || input === undefined) return;
-  const appearance = resolveAppearance(board.type, input, board.appearance);
-  if (appearance) board.appearance = appearance;
-  else delete board.appearance;
+  board.appearance = resolveAppearance(board.type, input, board.appearance);
 }

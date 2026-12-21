@@ -1,8 +1,8 @@
-import {BoardGrid, boardSizeMm} from "./board-size";
-import type {SolderedBoardType} from "./project-file";
+import {BoardGrid, boardSizeMm, DEFAULT_PERFBOARD_BORDER} from "./board-size";
+import type {SavedPerfboard, SavedStripboard, SolderedBoardType} from "./project-file";
 
 // Optional, descriptive project data. The electrical pattern is always the board type.
-// No appearance at all means the original renderer, including on old share links.
+// Missing settings, including those in older project files, use the board type's default.
 export interface BoardAppearance {
   color: string;
   finish: "tin" | "copper" | "gold";
@@ -26,6 +26,8 @@ const standard: BoardAppearance = {
   silk: "auto", autoMargins: true, mounting: true, rounded: true,
 };
 
+const green: BoardAppearance = {...standard, ...DEFAULT_PERFBOARD_BORDER, silk: "white"};
+
 const phenolic: BoardAppearance = {
   ...standard, color: BOARD_COLORS.Brown, finish: "copper", sides: "single",
   silk: "none", mounting: false, rounded: false,
@@ -35,7 +37,7 @@ const phenolic: BoardAppearance = {
 // an index into a catalogue whose contents may change.
 export const BOARD_PRESETS: Record<SolderedBoardType, {name: string; appearance: BoardAppearance}[]> = {
   perfboard: [
-    {name: "Green FR-4", appearance: standard},
+    {name: "Green FR-4", appearance: green},
     {name: "Phenolic", appearance: phenolic},
     {name: "Black & gold", appearance: {...standard, color: BOARD_COLORS.Black, finish: "gold"}},
     {name: "Blue FR-4", appearance: {...standard, color: BOARD_COLORS.Blue}},
@@ -50,16 +52,21 @@ export const BOARD_PRESETS: Record<SolderedBoardType, {name: string; appearance:
 };
 
 export const DEFAULT_APPEARANCES: Readonly<Record<SolderedBoardType, BoardAppearance>> = {
-  perfboard: standard, stripboard: phenolic,
+  perfboard: green, stripboard: phenolic,
 };
+
+// Renderers may also receive a board assembled in memory, without going through the file reader.
+export function boardAppearance(board: SavedPerfboard | SavedStripboard): BoardAppearance {
+  return board.appearance ?? DEFAULT_APPEARANCES[board.type];
+}
 
 // Project files and remembered preferences are untrusted. In particular, never
 // forward arbitrary CSS (URLs, etc.) into the SVG or canvas painter.
-export function readAppearance(type: SolderedBoardType, value: unknown, grid?: Pick<BoardGrid, "cols" | "rows">): BoardAppearance | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return;
-  const a = value as Record<string, unknown>;
-  if (typeof a.color !== "string" || !/^#[0-9a-f]{6}$/i.test(a.color)) return;
+export function readAppearance(type: SolderedBoardType, value: unknown, grid?: Pick<BoardGrid, "cols" | "rows">): BoardAppearance {
   const base = DEFAULT_APPEARANCES[type];
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {...base};
+  const a = value as Record<string, unknown>;
+  if (typeof a.color !== "string" || !/^#[0-9a-f]{6}$/i.test(a.color)) return {...base};
   // Preserve the old outline on load. A preset used to save options even
   // on grids where the controls were disabled and the options had no effect.
   const legacy = grid && a.autoMargins !== true && boardSizeMm({...grid, type, appearance: {mounting: true}}).expanded;
@@ -76,8 +83,7 @@ export function readAppearance(type: SolderedBoardType, value: unknown, grid?: P
   };
 }
 
-export function sameAppearance(a?: BoardAppearance, b?: BoardAppearance): boolean {
-  if (!a || !b) return a === b;
+export function sameAppearance(a: BoardAppearance, b: BoardAppearance): boolean {
   return a.color === b.color && a.finish === b.finish && a.sides === b.sides && a.pads === b.pads
     && !!a.edgePads === !!b.edgePads && a.silk === b.silk && a.mounting === b.mounting && a.rounded === b.rounded;
 }

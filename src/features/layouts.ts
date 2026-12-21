@@ -87,7 +87,7 @@ export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
     setup: {
       type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal",
       appearances: board.type !== "breadboard" && board.appearance
-        ? {...DEFAULT_APPEARANCES, [board.type]: board.appearance} : undefined,
+        ? {...DEFAULT_APPEARANCES, [board.type]: board.appearance} : DEFAULT_APPEARANCES,
     },
     breadboardSize,
     offBoardSpace: space,

@@ -1,3 +1,4 @@
+import {boardAppearance} from "../project-file/board-appearance";
 import {boardSizeMm} from "../project-file/board-size";
 import {Box3, Intersection, Mesh, Object3D, Raycaster, Vector2, Vector3} from "three";
 import type {GridPos} from "../project-file/grid";
@@ -128,9 +129,8 @@ export class BoardEditor3d {
     const changed = this.model.update(project);
     const board = project.board;
     // Boards with margins carry their own printed labels. Bare grids use
-    // the external guides, which also serve original files and breadboards.
-    const surface = board.type !== "breadboard" && board.appearance;
-    const external = !surface || (surface.silk !== "none" && !boardSizeMm(board).bordered);
+    // the external guides, which also serve breadboards.
+    const external = board.type === "breadboard" || (boardAppearance(board).silk !== "none" && !boardSizeMm(board).bordered);
     this.marks.setHoleLabels(external ? board : undefined);
     const sizeKey = this.model.frame.sizeKey;
     if (sizeKey !== this.sizeKey) {
