@@ -73,6 +73,7 @@ export function placedPartPlan(placed: PlacedEntry): RequiredPart {
   return {
     kind: "advanced-component", definitionId,
     ...(rotation ? {rotation} : {}),
+    ...(placed.entry.upright ? {upright: true} : {}),
     ...(catalogDefinitionFor({definitionId, custom})?.gridSizable ? {rows, cols} : {}),
     ...(value ? {value} : {}),
     ...(pinDescription ? {pinDescription: {...pinDescription}} : {}),

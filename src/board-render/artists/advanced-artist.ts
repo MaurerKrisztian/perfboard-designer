@@ -3,7 +3,8 @@ import {PIN_TILE_HALF} from "../../parts/advanced-component-definitions";
 import {catalogDefinitionFor} from "../../parts/custom-parts";
 import {isInlineThree, symbolReversed} from "../../parts/part-symbols";
 import {rotateOffset} from "../../parts/rotate-offset";
-import {GRID_PITCH_PX, gridToPx} from "../../project-file/grid";
+import {UPRIGHT_FACE_MM, UPRIGHT_PIN_TIP_MM} from "../../parts/part-geometry";
+import {GRID_PITCH_PX, HOLE_PITCH_MM, gridToPx} from "../../project-file/grid";
 import {SavedAdvancedComponent} from "../../project-file/project-file";
 import {Painter, Point, ShapeStyle} from "../painter/painter";
 import {GHOST_DASH, GHOST_OPACITY, LABEL_HALO, SELECTION_COLOR} from "../palette";
@@ -126,6 +127,48 @@ function iconBox(painter: Painter, g: AdvancedGeometry, rect: Rect, quarterTurne
   return {w: side, h: side};
 }
 
+// From above, show the row, the PCB edge and the depth of the components
+// on its front. Keep the name readable when the pin row runs vertically.
+function drawUpright(painter: Painter, g: AdvancedGeometry, part: SavedAdvancedComponent, look: PartLook) {
+  const body = g.def.uprightBody;
+  if (!g.upright || !body) return;
+  const {left, right, direction} = g.upright;
+  const pitch = GRID_PITCH_PX;
+  const mm = pitch / HOLE_PITCH_MM;
+  const width = (right - left) * pitch;
+  const face = UPRIGHT_FACE_MM * mm;
+  const depth = face + body.depthMm * mm;
+  const bodyWidth = body.widthMm * mm;
+  const bodyLeft = (left + right) * pitch / 2 - bodyWidth / 2;
+  const wire = part.mounting === "wire-legs";
+  painter.group({translate: [g.pins[0].x, g.pins[0].y], rotate: part.rotation * Math.PI / 180}, () => {
+    const strip = (x: number, start: number, end: number, w: number, fill: string) =>
+      painter.rect(x, direction > 0 ? start : -end, w, end - start, {fill}, 2);
+    strip(left * pitch, pitch / 2, face, width, g.def.bodyColor ?? BODY_COLOR);
+    strip(left * pitch, face - 3, face, width, "rgba(255,255,255,0.32)");
+    for (const {dx} of g.def.pinOffsets) {
+      const x = dx * pitch;
+      const half = pitch / 2 - 1;
+      const pin = wire ? PIN_COLOR : TILE_PAD_COLOR;
+      if (!wire) strip(x - half, -half, half, 2 * half, TILE_BODY_COLOR);
+      strip(x - 5, -5, pitch / 2, 10, pin);
+      strip(x - 5, face, UPRIGHT_PIN_TIP_MM * mm, 10, pin);
+      painter.circle(x, 0, 5, {fill: dx === 0 ? PIN1_COLOR : PIN_COLOR});
+    }
+    strip(bodyLeft, face, depth, bodyWidth, body.color ?? "#272d36");
+    strip(bodyLeft, face, face + 4, bodyWidth, "rgba(0,0,0,0.28)");
+    strip(bodyLeft, depth - 4, depth, bodyWidth, "rgba(255,255,255,0.32)");
+  });
+  painter.group({translate: [g.iconAnchor.x, g.iconAnchor.y], rotate: part.rotation % 180 ? -Math.PI / 2 : 0}, () => {
+    painter.text(g.def.fallbackLabel, 0, 0, {font: {family: "sans", size: 15, weight: 700},
+      color: "#fff", align: "center", baseline: "middle", maxWidth: width - 8});
+  });
+  if (look.selected || look.ghost) drawBodyShape(painter, g, {
+    stroke: {paint: SELECTION_COLOR, width: 3, ...(look.ghost ? {dash: GHOST_DASH} : {})},
+  });
+  for (const label of shownPinLabels(g, part.rotation)) drawPinLabel(painter, label);
+}
+
 function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look: PartLook) {
   const {def} = g;
   // Shaded (covered-but-unconnected) holes, drawn dimmer and underneath the real pin markers.
@@ -224,6 +267,7 @@ export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
     if (!g) return;
     painter.group(look.ghost ? {opacity: GHOST_OPACITY} : {}, () => {
       if (g.def.perPinIcon) drawTiledPins(painter, g, part.rotation, look);
+      else if (g.upright) drawUpright(painter, g, part, look);
       else drawBody(painter, g, part.rotation, look);
     });
   },

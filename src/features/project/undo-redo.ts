@@ -70,7 +70,9 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     return;
   }
   if (change.kind === "mounting") {
-    change.part.mounting = direction === "apply" ? change.to : change.from;
+    const settings = direction === "apply" ? change.to : change.from;
+    change.part.mounting = settings.mounting;
+    if (change.part.kind === "advanced-component") change.part.upright = settings.upright;
     buildChanged();
     return;
   }

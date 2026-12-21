@@ -1,7 +1,8 @@
 import {Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {PITCH, paintedTexture, SceneKit, textPlane} from "../scene-kit";
-import {buildCustomModule, MODULE_BOARD_THICKNESS, MODULE_BOARD_TOP, modulePost} from "./custom-module";
+import {MODULE_BOARD_THICKNESS, uprightProfile} from "../../parts/part-geometry";
+import {buildModuleBoard, MODULE_BOARD_TOP, modulePost} from "./custom-module";
 import {addTopLabel, bodyBounds, cylinder} from "./part-geometry";
 
 // The catalog's breakout modules: a board on header pins, as a custom module is, with what makes
@@ -201,7 +202,7 @@ const LOOKS: Record<string, Mark[]> = {
     label(0, 9.2, 9, 2.4, "HC-05"), chip(-3.8, 12.9, 2.4, 1.5, 1), metal(3.8, 12.9, 2.8, 2.4, 1.2),
   ],
   "gps-neo6m": [
-    ...holes(1.5, [-11, -16], [11, -16], [-11, 13.2], [11, 13.2]),
+    ...holes(1.5, [-10.6, -15.6], [10.6, -15.6], [-10.6, 13.2], [10.6, 13.2]),
     metal(0, -5.4, 12.6, 12.2, 2.4), label(0, -5.4, 9, 2.2, "NEO-6M", 2.4, DARK_INK), metal(-3, 4.7, 5, 3.2, 1.6),
     box(5.9, 4.4, 2.6, 2.6, 0.5, BRASS), can(5.9, 4.4, 0.8, 0.8, METAL, true, 0.5), label(0, 12.3, 7, 2.2, "GPS"),
   ],
@@ -229,7 +230,7 @@ const LOOKS: Record<string, Mark[]> = {
     ...smd([-7.4, 10], [-5.3, 10], [5.3, 10], [7.4, 10]), label(0, 13.2, 7, 2.2, "RTC"),
   ],
   "microsd-module": [
-    ...holes(1.3, [-10.4, -19.4], [10.4, -19.4], [-10.4, 13.2], [10.4, 13.2]),
+    ...holes(1.3, [-10.3, -19.3], [10.3, -19.3], [-10.3, 13.2], [10.3, 13.2]),
     metal(0, -11.6, 15.2, 17.2, 1.8), box(0, -12.6, 11.2, 10.6, 0.06, "#20242a", 1.8), label(0, -12.6, 8.5, 2.4, "microSD", 1.87),
     box(0, -4.6, 13.2, 2.6, 0.06, "#8b949e", 1.8), chip(-3, 3.9, 4.6, 2.8, 1.2), chip(4.6, 3.9, 3, 1.8, 1.1), ...smd([-3, 8.4], [1.5, 8.4], [5, 8.4]),
     label(0, 12.8, 12, 2.6, "SD CARD"),
@@ -270,7 +271,7 @@ const LOOKS: Record<string, Mark[]> = {
     metal(0, -10.5, 4, 2.8, 1.3), can(0, -10.5, 0.85, 0.4, "#2a2f36", false, 1.3), metal(0, 10.8, 3.4, 1.8, 0.9), ...smd([-2, 13.3], [0, 13.3], [2, 13.3]),
     ...Array.from({length: 6}, (_, i) => can((i - 2.5) * PITCH, -15.2, 0.6, 0.03, BRASS, true)), label(0, 6.6, 8, 1.9, "PRO MINI"),
   ],
-  "micro-usb-breakout": [metal(0, -4.7, 6.9, 5.3, 2.7), box(0, -7.4, 5.2, 0.12, 1.3, "#20242a", 0.7), ...holes(1.3, [-6, 0.1], [6, 0.1]), label(0, 2, 6, 2.2, "USB")],
+  "micro-usb-breakout": [metal(0, -4.7, 6.9, 5.3, 2.7), box(0, -7.4, 5.2, 0.12, 1.3, "#20242a", 0.7), ...holes(1.3, [-5.9, 0.1], [5.9, 0.1]), label(0, 2, 6, 2.2, "USB")],
   "pir-hc-sr501": [
     ...holes(1, [-14, 0], [14, 0]), box(0, 0, 24.2, 24.2, 3, "#ecece5"),
     {kind: "dome", x: 0, z: 0, r: 11.5, h: 11, color: "#f8f8f3", on: 3},
@@ -293,8 +294,8 @@ export function isBreakoutModule(id: string): boolean {
   return id in LOOKS;
 }
 
-export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition, wireLegs: boolean): Group {
-  const group = buildCustomModule(kit, def, "", wireLegs, SOCKET_OVERHANG[id]);
+export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition, wireLegs: boolean, upright = false): Group {
+  const {group, pcb} = buildModuleBoard(kit, def, "", wireLegs, SOCKET_OVERHANG[id], upright ? uprightProfile(def) : undefined);
   const bounds = bodyBounds(def);
   const at = (x: number, y: number, z: number) => new Vector3(bounds.centerX + x, MODULE_BOARD_TOP + y, bounds.centerZ + z);
   const materialFor = (color: string, isMetal = false) => kit.standard(`breakout:${color}:${isMetal}`, isMetal
@@ -305,38 +306,38 @@ export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComp
     if (mark.kind === "box") {
       const part = kit.box(mark.w, mark.h, mark.d, materialFor(mark.color, mark.metal), at(mark.x, on + mark.h / 2, mark.z));
       if (mark.turn) part.rotation.y = mark.turn;
-      group.add(part);
+      pcb.add(part);
     } else if (mark.kind === "can") {
-      group.add(cylinder(mark.r, mark.h, materialFor(mark.color, mark.metal), at(mark.x, on + mark.h / 2, mark.z)));
+      pcb.add(cylinder(mark.r, mark.h, materialFor(mark.color, mark.metal), at(mark.x, on + mark.h / 2, mark.z)));
     } else if (mark.kind === "screen") {
       const pixelsPerMm = 24;
       const texture = paintedTexture(mark.w * pixelsPerMm, mark.d * pixelsPerMm, mark.paint);
       const screen = new Mesh(new PlaneGeometry(mark.w, mark.d), new MeshStandardMaterial({map: texture, roughness: 0.3, emissive: "#ffffff", emissiveMap: texture, emissiveIntensity: 0.25}));
       screen.rotation.x = -Math.PI / 2;
       screen.position.copy(at(mark.x, on + 0.02, mark.z));
-      group.add(screen);
+      pcb.add(screen);
     } else if (mark.kind === "rod") {
       const rod = cylinder(mark.r, mark.length, materialFor(mark.color, mark.metal), at(mark.x + mark.length / 2, on, mark.z));
       rod.rotation.z = Math.PI / 2;
-      group.add(rod);
+      pcb.add(rod);
     } else if (mark.kind === "dome") {
       const material = kit.standard(`breakout-dome:${mark.color}`, {color: mark.color, roughness: 0.4, flatShading: true});
       const dome = new Mesh(new SphereGeometry(mark.r, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), material);
       dome.scale.y = mark.h / mark.r;
       dome.position.copy(at(mark.x, on, mark.z));
       dome.castShadow = true;
-      group.add(dome);
+      pcb.add(dome);
     } else if (mark.kind === "pill") {
       const material = materialFor(mark.color, mark.metal);
       const radius = mark.h / 2, straight = Math.max(0, mark.w - mark.h);
-      group.add(kit.box(straight, mark.h, mark.d, material, at(mark.x, on + radius, mark.z)));
+      pcb.add(kit.box(straight, mark.h, mark.d, material, at(mark.x, on + radius, mark.z)));
       for (const side of [-1, 1]) {
         const end = cylinder(radius, mark.d, material, at(mark.x + side * straight / 2, on + radius, mark.z));
         end.rotation.x = Math.PI / 2;
-        group.add(end);
+        pcb.add(end);
       }
     } else {
-      addTopLabel(group, mark.text, mark.w, mark.d, at(mark.x, on + 0.02, mark.z), mark.color ?? "#eef3f8");
+      addTopLabel(pcb, mark.text, mark.w, mark.d, at(mark.x, on + 0.02, mark.z), mark.color ?? "#eef3f8");
     }
   }
   return group;

@@ -1,7 +1,7 @@
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {advancedDefinitionFor, CustomPartSpec} from "../../parts/custom-parts";
 import {PinNames} from "../../parts/pin-names";
-import {advancedPartShape, AdvancedPlacement, GridPoint} from "../../parts/part-geometry";
+import {advancedPartShape, AdvancedPlacement, GridPoint, UprightProfile} from "../../parts/part-geometry";
 import {GRID_PITCH_PX, gridToPx} from "../../project-file/grid";
 import {Point} from "../painter/painter";
 
@@ -16,6 +16,7 @@ export interface Rect {
 }
 
 export interface AdvancedGeometry {
+  upright?: UprightProfile;
   def: AdvancedComponentDefinition;
   pins: Point[];
   // Holes the body covers that aren't pins, drawn dimmed.
@@ -47,7 +48,7 @@ export function advancedPartGeometry(
   const shape = advancedPartShape(def, part);
   const {left, top, right, bottom} = shape.body;
   return {
-    def,
+    def, upright: shape.upright,
     pins: shape.pins.map(toPx),
     shaded: shape.covered.map(toPx),
     outline: shape.outline.map(toPx),

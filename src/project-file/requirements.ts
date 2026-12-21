@@ -22,6 +22,7 @@ export type RequiredPart =
       kind: "advanced-component";
       definitionId: string;
       rotation?: Rotation;
+      upright?: true;
       // A pin block's (header pins') size; pins numbered row by row, as placed.
       rows?: number;
       cols?: number;

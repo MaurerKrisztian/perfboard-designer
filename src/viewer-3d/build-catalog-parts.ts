@@ -55,7 +55,7 @@ import {buildTrimmer} from "./parts/trimmer";
 export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, definition: AdvancedComponentDefinition | undefined, offsets: PinOffset[]): Group | null {
   if (!definition) return null;
   if (definition.spacerHeightMm) return buildBrassSpacer(kit, definition.spacerHeightMm, bodyBounds(definition).width / 2);
-  if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs");
+  if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs", part.upright);
   switch (part.definitionId) {
     case "hc-sr04": return buildUltrasonicSensor(kit, definition, part.mounting === "wire-legs");
     case "bridge-rectifier": return buildBridgeRectifier(kit, definition);

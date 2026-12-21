@@ -20,21 +20,56 @@ const choices: Record<Mounting, [string, string]> = {
   "wire-legs": ["Wire legs", "Use short lengths of bare wire in place of header pins."],
 };
 
+const uprightInstructions: Partial<Record<Mounting, string>> = {
+  headers: "Solder right-angle male headers to the module and board.",
+  removable: "Fit right-angle male headers to the module and straight female headers to the board.",
+  "wire-legs": "Bend short, stiff wire legs at right angles to support the module.",
+};
+
+function Orientation({upright, select}: {upright: boolean; select: (value: boolean) => void}) {
+  return (
+    <div className="pdf-sections">
+      <strong id="mount-orientation">Orientation</strong>
+      <div className="board-switch mount-orientation" role="group" aria-labelledby="mount-orientation">
+        {[false, true].map(vertical => (
+          <button type="button" key={String(vertical)} aria-pressed={upright === vertical}
+            className={upright === vertical ? "active-mode" : ""} onClick={() => select(vertical)}>
+            <svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M2 21H26" strokeLinecap="round"/>
+              <path d={vertical ? "M10 21V15H15" : "M8 21V12"}/>
+              <rect x={vertical ? 14 : 4} y={vertical ? 2 : 8} width={vertical ? 4 : 20} height={vertical ? 16 : 4} rx="1" fill="currentColor"/>
+            </svg>
+            {vertical ? "Upright" : "Flat"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function MountingDialog({part, onClose}: {part: RotatablePart; onClose: () => void}) {
   const options = mountingChoices(part);
-  const [selected, select] = useState(part.mounting ?? options[0]);
+  const current = part.mounting ?? options[0];
+  const [selected, select] = useState(current);
+  const orientable = part.kind === "advanced-component" && !!part.getDefinition()?.uprightBody;
+  const wasUpright = part.kind === "advanced-component" ? part.upright : undefined;
+  const [upright, setUpright] = useState(!!wasUpright);
   const [blocked] = useState(() => {
     const plugged = pluggedParts(boardSnapshot());
     const headers = plugged.get(part.ref);
+    if (headers && orientable) return `${part.ref} plugs into ${headers.join(", ")}.`;
     if (headers) return `${part.ref} plugs into ${headers.join(", ")}. Move it off those headers to choose a different mounting.`;
     const users = [...plugged].filter(([, refs]) => refs.includes(part.ref)).map(([ref]) => ref);
     if (users.length) return `Move ${users.join(", ")} off ${part.ref} before changing its mounting side.`;
   });
+  const editable = !blocked || orientable;
   const save = () => {
-    if (!blocked && selected !== (part.mounting ?? options[0])) {
-      const from = part.mounting;
-      const to = selected === options[0] ? undefined : selected;
-      part.mounting = to;
+    if (editable && (selected !== current || upright !== !!wasUpright)) {
+      const mounting = selected === current ? part.mounting : selected === options[0] ? undefined : selected;
+      const from = {mounting: part.mounting, upright: wasUpright};
+      const to = {mounting, upright: upright ? true as const : undefined};
+      part.mounting = mounting;
+      if (part.kind === "advanced-component") part.upright = to.upright;
       HistoryState.record({type: "set", kind: "mounting", part, from, to});
       buildChanged();
       redrawCanvas();
@@ -44,22 +79,27 @@ export function MountingDialog({part, onClose}: {part: RotatablePart; onClose: (
   return (
     <Modal title={`${part.ref} Mounting${options.includes("bottom") ? " Side" : ""}`} onClose={onClose} onSubmit={save}>
       <div className="modal-body">
+        {orientable && <Orientation upright={upright} select={setUpright}/>}
         {blocked ? (
-          <p className="share-note">{blocked}</p>
+          <p className="share-note">{blocked}{orientable && ` Use ${upright ? "right-angle" : "straight"} male headers on the module.`}</p>
         ) : (
           <div className="pdf-sections">
+            {orientable && <strong>Hardware</strong>}
             {options.map(option => (
               <label className={cx("pdf-section", selected === option && "is-on")} key={option}>
                 <input type="radio" name="mounting" checked={selected === option} onChange={() => select(option)}/>
-                <span className="pdf-section-text"><strong>{choices[option][0]}</strong><span>{choices[option][1]}</span></span>
+                <span className="pdf-section-text">
+                  <strong>{choices[option][0]}</strong>
+                  <span>{upright ? uprightInstructions[option] : choices[option][1]}</span>
+                </span>
               </label>
             ))}
           </div>
         )}
       </div>
       <div className="modal-footer">
-        {!blocked && <button type="button" className="btn" onClick={onClose}>Cancel</button>}
-        <button type="submit" className="btn-primary">{blocked ? "Close" : "Save"}</button>
+        {editable && <button type="button" className="btn" onClick={onClose}>Cancel</button>}
+        <button type="submit" className="btn-primary">{editable ? "Save" : "Close"}</button>
       </div>
     </Modal>
   );

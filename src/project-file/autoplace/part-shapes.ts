@@ -206,21 +206,24 @@ export function partKind(plan: RequiredPart, refPrefix: string): PartKindInfo {
     return {shapes: distinct(shapes), chip: true, twoLead: false, capacitor: false, pinCount: plan.heightPin * 2};
   }
   const def = advancedDefinitionFor(plan);
+  // An upright card slot or USB socket opens above the board.
+  const front = plan.upright ? undefined : def?.front;
   const rows = plan.rows ?? 1, cols = plan.cols ?? 1;
   // A pin block keeps its rows and columns as planned: turning one renumbers its pins.
   const rotations = def?.gridSizable ? [0 as Rotation] : ROTATIONS;
   const shapes = rotations.flatMap(rotation => {
     const entry: SavedAdvancedComponent = {
       ref: "X0", definitionId: plan.definitionId, at: [0, 0], rotation, rows, cols,
+      ...(plan.upright ? {upright: true} : {}),
       ...(plan.value ? {value: plan.value} : {}),
       ...(plan.pinDescription ? {pinDescription: {...plan.pinDescription}} : {}),
       ...(plan.custom ? {custom: structuredClone(plan.custom)} : {}),
     };
-    return shapeOf({kind: "advanced-component", entry}, def?.front ? turnedSide(def.front.side, rotation) : undefined) ?? [];
+    return shapeOf({kind: "advanced-component", entry}, front ? turnedSide(front.side, rotation) : undefined) ?? [];
   });
   const pinCount = shapes[0]?.pins.length ?? 0;
   const connector = def?.category === "connectors" && def.connector !== "socket";
-  const edge = def?.front ? "front" as const : connector || def?.powerSource ? "near" as const : undefined;
+  const edge = front ? "front" as const : connector || def?.powerSource ? "near" as const : undefined;
   return {
     shapes: distinct(shapes), chip: pinCount >= 6, twoLead: false, capacitor: refPrefix === "C",
     ...(edge ? {edge} : {}), pinCount,

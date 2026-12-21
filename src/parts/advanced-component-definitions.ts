@@ -106,6 +106,9 @@ export interface AdvancedComponentDefinition {
   connector?: ConnectorKind;
   // A daughterboard usually fitted with male headers, including displays and USB breakouts.
   breakout?: boolean;
+  // Single header row on the top or bottom edge. The main feature seen
+  // edge-on, with its maximum projection from the PCB face in mm.
+  uprightBody?: {depthMm: number; widthMm: number; color?: string};
   // The side that has to face out of the board, on a part that has one: a socket's or jack's
   // opening, a screw terminal's wire openings (where its leads are drawn going in:
   // src/project-file/wire-fittings.ts), a card slot, a shaft or a sensor lying along the board. The
@@ -184,7 +187,7 @@ const POT_BODY_OUTLINE: PinOffset[] = [
 // stretches potentiometer.svg across. That box's 4.6 x 3.6 ratio matches the SVG's viewBox.
 const POT_ICON_CENTER: PinOffset = {dx: 2, dy: 0.5};
 
-function rectangularOutline(left: number, top: number, right: number, bottom: number): PinOffset[] {
+export function rectangularOutline(left: number, top: number, right: number, bottom: number): PinOffset[] {
   return [{dx: left, dy: top}, {dx: right, dy: top}, {dx: right, dy: bottom}, {dx: left, dy: bottom}];
 }
 
@@ -857,6 +860,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // Micro-B breakout (SparkFun BOB-12035, Adafruit 1833), socket at the top, pins in the socket's own order.
     id: "micro-usb-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "Micro USB Breakout (5-pin)", fallbackLabel: "USB",
+    uprightBody: {depthMm: 2.8, widthMm: 6.9, color: "#bbc3cd"},
     keywords: ["usb", "micro usb", "micro-b", "power input", "5v", "module"],
     pinOffsets: inlinePins(5), pinLabels: ["VCC", "D-", "D+", "ID", "GND"], bodyColor: "#4d2a7c",
     ...moduleBoard(-1, -5.5, 5, 0.5), pinLabelOffset: LABEL_ABOVE_PINS,
@@ -874,6 +878,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // 0.96" module, 27.3 × 27.8 mm, header centred along the top edge. Some makers swap VCC and GND.
     id: "oled-ssd1306-i2c", breakout: true, refPrefix: "DS", category: "displays", name: "OLED Display (0.96\", SSD1306, I2C 4-pin)", fallbackLabel: "OLED",
+    uprightBody: {depthMm: 1.1, widthMm: 26.6},
     keywords: ["oled", "ssd1306", "sh1106", "128x64", "i2c", "screen", "module"],
     pinOffsets: inlinePins(4), pinLabels: ["GND", "VCC", "SCL", "SDA"], bodyColor: "#0f3d7a",
     ...moduleBoard(-3.875, -0.5, 6.875, 10.445), pinLabelOffset: LABEL_BELOW_PINS
@@ -881,6 +886,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // The same 0.96" module wired for SPI: D0 is the clock, D1 the data.
     id: "oled-ssd1306-spi", breakout: true, refPrefix: "DS", category: "displays", name: "OLED Display (0.96\", SSD1306, SPI 7-pin)", fallbackLabel: "OLED",
+    uprightBody: {depthMm: 1.1, widthMm: 26.6},
     keywords: ["oled", "ssd1306", "128x64", "spi", "screen", "module"],
     pinOffsets: inlinePins(7), pinLabels: ["GND", "VCC", "D0", "D1", "RES", "DC", "CS"], bodyColor: "#0f3d7a",
     ...moduleBoard(-2.375, -0.5, 8.375, 10.445), pinLabelOffset: LABEL_BELOW_PINS
@@ -905,6 +911,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // GY-521 breakout, about 21 × 16 mm, header along a long edge.
     id: "mpu6050-gy521", breakout: true, refPrefix: "M", category: "modules.sensors", name: "Accelerometer & Gyro (MPU6050, GY-521)", fallbackLabel: "6050",
+    uprightBody: {depthMm: 1.1, widthMm: 4},
     keywords: ["mpu6050", "gy-521", "imu", "gyroscope", "accelerometer", "i2c", "motion", "module"],
     pinOffsets: inlinePins(8), pinLabels: ["VCC", "GND", "SCL", "SDA", "XDA", "XCL", "AD0", "INT"], bodyColor: "#1a3f8a",
     ...moduleBoard(-0.63, -5.8, 7.63, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
@@ -912,6 +919,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // GY-BME280 I2C breakout, about 11.5 × 15 mm, with its own 3.3 V regulator.
     id: "bme280-i2c", breakout: true, refPrefix: "M", category: "modules.sensors", name: "Weather Sensor (BME280, I2C 4-pin)", fallbackLabel: "BME280",
+    uprightBody: {depthMm: 0.9, widthMm: 2.5, color: "#bbc3cd"},
     keywords: ["bme280", "temperature", "humidity", "pressure", "barometer", "i2c", "module"],
     pinOffsets: inlinePins(4), pinLabels: ["VIN", "GND", "SCL", "SDA"], bodyColor: "#56308f",
     ...moduleBoard(-0.76, -5.4, 3.76, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
@@ -919,6 +927,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // GY-BMP280 breakout, about 15 × 11.5 mm, for I2C or SPI. 3.3 V only unless yours has a regulator.
     id: "bmp280-6pin", breakout: true, refPrefix: "M", category: "modules.sensors", name: "Pressure Sensor (BMP280, 6-pin)", fallbackLabel: "BMP280",
+    uprightBody: {depthMm: 0.8, widthMm: 2, color: "#bbc3cd"},
     keywords: ["bmp280", "temperature", "pressure", "barometer", "i2c", "spi", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["VCC", "GND", "SCL", "SDA", "CSB", "SDO"], bodyColor: "#56308f",
     ...moduleBoard(-0.45, -4.03, 5.45, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
@@ -935,6 +944,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // ADS1115 breakout, about 28 × 18 mm, header along a long edge.
     id: "ads1115-module", breakout: true, refPrefix: "M", category: "modules.sensors", name: "16-bit ADC (ADS1115)", fallbackLabel: "ADS1115",
+    uprightBody: {depthMm: 1, widthMm: 3.6},
     keywords: ["ads1115", "adc", "analog to digital", "i2c", "16 bit", "module"],
     pinOffsets: inlinePins(10), pinLabels: ["VDD", "GND", "SCL", "SDA", "ADDR", "ALRT", "A0", "A1", "A2", "A3"], bodyColor: "#1f4fa3",
     ...moduleBoard(-1.01, -6.5, 10.01, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
@@ -961,6 +971,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // HC-05 on its usual carrier, about 15.5 × 37 mm, header on a short edge. RXD is 3.3 V logic.
     id: "hc-05", breakout: true, refPrefix: "M", category: "modules.wireless", name: "Bluetooth Serial (HC-05)", fallbackLabel: "HC-05",
+    uprightBody: {depthMm: 1.7, widthMm: 12.7, color: "#307f61"},
     keywords: ["bluetooth", "hc-06", "serial", "uart", "wireless", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["EN", "VCC", "GND", "TXD", "RXD", "STATE"], bodyColor: "#1a4fa0",
     ...moduleBoard(-0.55, -14.2, 5.55, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
@@ -968,6 +979,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // GY-NEO6MV2, about 25 × 35 mm. Its antenna hangs from a lead on the U.FL socket.
     id: "gps-neo6m", breakout: true, refPrefix: "M", category: "modules.wireless", name: "GPS Receiver (NEO-6M, GY-NEO6MV2)", fallbackLabel: "GPS",
+    uprightBody: {depthMm: 2.5, widthMm: 12.6, color: "#bbc3cd"},
     keywords: ["gps", "gnss", "neo-6m", "ublox", "uart", "location", "module"],
     pinOffsets: inlinePins(4), pinLabels: ["VCC", "RX", "TX", "GND"], bodyColor: "#1a4fa0",
     ...moduleBoard(-3.42, -13.28, 6.42, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
@@ -992,9 +1004,9 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     front: {side: "up", what: "RJ45 socket"}
   },
   {
-    // ZS-042 module, 38 × 22 mm, drawn lying flat. Its right-angle pins stand it up instead unless
-    // they're swapped for straight ones.
+    // ZS-042 module, 38 × 22 mm, with straight or right-angle pins.
     id: "ds3231-module", breakout: true, refPrefix: "M", category: "modules.storage", name: "Real-Time Clock (DS3231, ZS-042)", fallbackLabel: "DS3231",
+    uprightBody: {depthMm: 3.3, widthMm: 15.6, color: "#bbc3cd"},
     keywords: ["rtc", "clock", "ds3231", "zs-042", "i2c", "timekeeping", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["32K", "SQW", "SCL", "SDA", "VCC", "GND"], bodyColor: "#15509c",
     ...moduleBoard(-1.83, -14.46, 6.83, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
@@ -1002,6 +1014,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // Catalex-style card socket board, 42 × 24 mm, header on a short edge, runs from 5 V.
     id: "microsd-module", breakout: true, refPrefix: "M", category: "modules.storage", name: "MicroSD Card Module (SPI)", fallbackLabel: "SD",
+    uprightBody: {depthMm: 1.9, widthMm: 15.2, color: "#bbc3cd"},
     keywords: ["sd card", "microsd", "tf card", "storage", "logger", "spi", "catalex", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["GND", "VCC", "MISO", "MOSI", "SCK", "CS"], bodyColor: "#1a4fa0",
     ...moduleBoard(-2.22, -16.04, 7.22, 0.5), pinLabelOffset: LABEL_ABOVE_PINS,
@@ -1010,6 +1023,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // 18 mm square 3.3 V board plus the socket lip. Its header differs from the Catalex board.
     id: "microsd-mini", breakout: true, refPrefix: "M", category: "modules.storage", name: "MicroSD Card Module (Mini, 3.3 V SPI)", fallbackLabel: "microSD",
+    uprightBody: {depthMm: 1.82, widthMm: 13, color: "#bbc3cd"},
     keywords: ["micro sd", "microsd", "sd card", "tf card", "3v3", "3.3v", "spi", "storage", "logger", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["3V3", "CS", "MOSI", "CLK", "MISO", "GND"], bodyColor: "#185591",
     ...moduleBoardMm(18, 20, 2.65, 18.73), pinLabelOffset: LABEL_ABOVE_PINS,

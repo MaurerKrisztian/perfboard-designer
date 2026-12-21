@@ -11,7 +11,7 @@ import {buildPotentiometer} from "./parts/potentiometer";
 import {buildTo126, buildTo220} from "./parts/to220";
 import {buildTransistor} from "./parts/transistor";
 import {buildUnknown} from "./parts/unknown";
-import {buildCustomModule} from "./parts/custom-module";
+import {buildModuleBoard} from "./parts/custom-module";
 
 // Parts are modelled in a local frame where the anchor pin is the origin and the definition's
 // pin offsets (dx, dy) sit at (dx * PITCH, 0, dy * PITCH), then swung by the part's rotation -
@@ -54,7 +54,7 @@ export function buildAdvancedPart(kit: SceneKit, part: ViewerAdvancedPart): Obje
     case "potentiometer": group = buildPotentiometer(kit, part.value); break;
     case "header-pins": group = buildHeaderPins(kit, part.rows, part.cols); break;
     default: group = modelId === CUSTOM_PART_ID && def
-      ? buildCustomModule(kit, def, def.name, part.mounting === "wire-legs")
+      ? buildModuleBoard(kit, def, def.name, part.mounting === "wire-legs").group
       : buildCatalogPart(kit, {...part, definitionId: modelId}, def, offsets) ?? buildUnknown(kit, offsets);
   }
   if (part.mounting === "removable") {

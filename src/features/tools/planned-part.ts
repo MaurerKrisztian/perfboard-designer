@@ -20,6 +20,7 @@ export function applyPlan(part: Part, planned: PlannedPlacement) {
     part.value = plan.value;
     part.color = plan.color;
   } else if (part.kind === "advanced-component" && plan.kind === "advanced-component") {
+    part.upright = plan.upright;
     if (plan.value) part.value = plan.value;
     if (plan.pinDescription) part.pinDescription = {...plan.pinDescription};
     if (planned.rows && planned.cols) {

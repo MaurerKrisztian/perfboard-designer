@@ -116,6 +116,7 @@ export function partList(project: ProjectFile): PartListRow[] {
     const def = advancedDefinitionFor(entry);
     const location = place(entry.ref);
     if (entry.cornerMount) location.position = cornerName(entry.at);
+    if (entry.upright) location.position += " (upright)";
     if (entry.mounting === "bottom" && !location.offBoard && project.board.type !== "breadboard") location.position += " (solder side)";
     const size = def?.gridSizable ? ` (${entry.rows} × ${entry.cols})` : "";
     rows.push({
@@ -130,6 +131,7 @@ export function partList(project: ProjectFile): PartListRow[] {
 // without creating extra parts, pins or requirements in the electrical model.
 export function billOfMaterials(project: ProjectFile): PartListRow[] {
   const mounts = boardMountings(project);
+  const upright = new Set(project.placedAdvancedComponents.filter(part => part.upright).map(part => part.ref));
   const chips = new Map(project.placedIcs.map(ic => [ic.ref, ic]));
   return partList(project).flatMap(row => {
     const mounting = mounts.get(row.ref);
@@ -146,7 +148,8 @@ export function billOfMaterials(project: ProjectFile): PartListRow[] {
     }
     if (mounting === "headers" || mounting === "removable") {
       const size = `2.54 mm, ${row.pins} positions`;
-      const male = hardware(`Male header set (${size})`, "header-pins");
+      const type = upright.has(row.ref) ? "Right-angle male" : "Male";
+      const male = hardware(`${type} header set (${size})`, "header-pins");
       return mounting === "removable" ? [row, male, hardware(`Female header set (${size})`, "female-header")] : [row, male];
     }
     return [row];

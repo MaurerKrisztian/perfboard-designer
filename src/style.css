@@ -3097,6 +3097,13 @@ button.modal-back {
   accent-color: var(--copper);
 }
 
+.mount-orientation button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
 .pdf-paper {
   display: flex;
   align-items: center;

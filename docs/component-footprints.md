@@ -150,7 +150,7 @@ These stand on header pins, drawn top view. Their holes aren't covered: wires ca
 | nRF24L01 | Two rows of four, numbered row by row: `GND`, `VCC`, `CE`, `CSN`, `SCK`, `MOSI`, `MISO`, `IRQ` | 29 × 15.25 mm | [KiCad footprint](https://gitlab.com/kicad/libraries/kicad-footprints), [pinout](https://components101.com/wireless/nrf24l01-pinout-features-datasheet). `VCC` is 3.3 V; the signal pins take 5 V. |
 | HC-05 | `EN`, `VCC`, `GND`, `TXD`, `RXD`, `STATE` | about 15.5 × 37 mm | `RXD` is 3.3 V logic: divide a 5 V signal down. |
 | NEO-6M | `VCC`, `RX`, `TX`, `GND` | about 25 × 35 mm | The antenna hangs from the U.FL socket on a lead. |
-| DS3231 (ZS-042) | `32K`, `SQW`, `SCL`, `SDA`, `VCC`, `GND` | 38 × 22 mm | Drawn lying flat, so its right-angle pins need swapping for straight ones. It charges its cell: with a non-rechargeable CR2032, remove the charging resistor. |
+| DS3231 (ZS-042) | `32K`, `SQW`, `SCL`, `SDA`, `VCC`, `GND` | 38 × 22 mm | Choose **Mounting → Upright** for right-angle pins or **Flat** for straight pins. It charges its cell: with a non-rechargeable CR2032, remove the charging resistor. |
 | MicroSD card | `GND`, `VCC`, `MISO`, `MOSI`, `SCK`, `CS` | 42 × 24 mm | The Catalex-style board, which runs from 5 V. |
 | A4988 | `EN`, `MS1`, `MS2`, `MS3`, `RST`, `SLP`, `STEP`, `DIR`; `VMOT`, `GND`, `2B`, `2A`, `1A`, `1B`, `VDD`, `GND` | 15.2 × 20.3 mm | [KiCad symbol and footprint](https://gitlab.com/kicad/libraries/kicad-footprints), rows 12.7 mm apart. `RST` and `SLP` are usually tied together. |
 | DRV8825 | `EN`, `M0`, `M1`, `M2`, `RST`, `SLP`, `STEP`, `DIR`; `VMOT`, `GND`, `B2`, `B1`, `A1`, `A2`, `FLT`, `GND` | 15.2 × 20.3 mm | The same board, with `FLT` where the A4988 has `VDD`: don't feed logic power to it. |

@@ -172,6 +172,7 @@ export function readRequiredPart(value: unknown): RequiredPart | undefined {
       kind: "advanced-component", definitionId: custom ? CUSTOM_PART_ID : definitionId,
       ...(entry.rotation === undefined ? {} : {rotation: rotation(entry.rotation)}),
       ...(def.gridSizable ? {rows, cols} : {}),
+      ...(entry.upright === true && def?.uprightBody ? {upright: true as const} : {}),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
     };
@@ -474,6 +475,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
       rows, cols,
       ...(drill ? {cornerMount: true as const} : {}),
       ...optional("mounting", readMounting({definitionId, custom}, board.type === "breadboard" && def?.gridSizable ? undefined : entry.mounting)),
+      ...(entry.upright === true && def?.uprightBody ? {upright: true as const} : {}),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
     };

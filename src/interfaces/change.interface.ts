@@ -20,6 +20,11 @@ export interface PartFacts {
   pinDescription?: PinNames;
 }
 
+export interface MountingSettings {
+  mounting?: RotatablePart["mounting"];
+  upright?: true;
+}
+
 // A drag records the part's anchor dots before and after (see PlacedPart.getAnchorDots), so one
 // from/to shape covers every kind of part.
 export type IChange =
@@ -48,7 +53,7 @@ export type IChange =
   // linePoints) before and after. Same shape, so the wire stays the same object.
   | { type: "move"; kind: "line"; line: ILine; from: IDot[]; to: IDot[] }
   // A fixed-pin part's own pin names, as SavedAdvancedComponent.pinDescription holds them.
-  | { type: "set"; kind: "mounting"; part: RotatablePart; from?: RotatablePart["mounting"]; to?: RotatablePart["mounting"] }
+  | { type: "set"; kind: "mounting"; part: RotatablePart; from: MountingSettings; to: MountingSettings }
   | { type: "set"; kind: "pin-names"; part: PlacedAdvancedComponent; from?: PinNames; to?: PinNames }
   // `cut` is the hole's state after the change.
   | { type: "set"; kind: "cut"; dot: IDot; cut: boolean }

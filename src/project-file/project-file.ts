@@ -218,6 +218,8 @@ export interface SavedStandardComponent {
 }
 
 export interface SavedAdvancedComponent {
+  // Stand a compatible module on its pin row. Omitted for flat boards.
+  upright?: true;
   // A spacer in a mounting drill. "at" identifies the corner (see cornerIndex),
   // but the spacer occupies no electrical hole.
   cornerMount?: true;

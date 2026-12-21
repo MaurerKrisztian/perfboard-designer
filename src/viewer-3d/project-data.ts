@@ -53,6 +53,7 @@ export interface ViewerStandardPart {
 }
 
 export interface ViewerAdvancedPart {
+  upright?: true;
   mounting?: SavedAdvancedComponent["mounting"];
   label: string;
   definitionId: string;
@@ -125,7 +126,7 @@ export function viewerAdvancedPart(part: SavedAdvancedComponent, label = part.re
   const anchor = px(part.at);
   return {
     label,
-    definitionId: part.definitionId, mounting: part.mounting, ...(part.custom ? {custom: part.custom} : {}),
+    definitionId: part.definitionId, mounting: part.mounting, upright: part.upright, ...(part.custom ? {custom: part.custom} : {}),
     ...(part.pinDescription ? {pinDescription: part.pinDescription} : {}),
     value: part.value, rotationAngle: part.rotation,
     anchorX: anchor.x, anchorY: anchor.y, rows: part.rows, cols: part.cols,

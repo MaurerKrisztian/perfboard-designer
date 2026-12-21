@@ -64,7 +64,7 @@ export function statusMessage(): StatusMessage {
     if (part.kind === "advanced-component") {
       const def = part.getDefinition();
       const size = def?.gridSizable ? ` ${part.rows}×${part.cols}` : "";
-      const side = part.mounting === "bottom" && !part.anchorDot.offBoard ? " · Solder side" : "";
+      const side = part.upright ? " · Upright" : part.mounting === "bottom" && !part.anchorDot.offBoard ? " · Solder side" : "";
       return {text: `${part.ref} ${def?.name ?? "Part"}${size}${side}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     }
     return {text: `${part.ref} ${part.getDefinition()?.name ?? "Part"}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};

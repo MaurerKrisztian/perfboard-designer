@@ -688,16 +688,20 @@ export function describeBuildItem(
   const pins = partPins(project).find(part => part.ref === item.ref)?.pins ?? [];
   const entry = partEntry(project, item.ref);
   const definitionId = entry && "definitionId" in entry ? entry.definitionId : undefined;
+  const upright = entry && "upright" in entry && entry.upright;
   if (item.kind === "chip" && item.into) {
     const where = orientation(project.board, row, pins, definitionId);
-    return {name: item.ref, what: `${what}, into ${andList(item.into)}`, ...(where ? {where} : {})};
+    return {name: item.ref, what: `${what}${upright ? " upright on right-angle male headers" : ""}, into ${andList(item.into)}`, ...(where ? {where} : {})};
   }
   if (item.kind === "chip" && item.removable) {
-    return {name: item.ref, what: `Plug ${what} into its female headers`, where: orientation(project.board, row, pins, definitionId)};
+    return {name: item.ref, what: `Plug ${what}${upright ? " upright" : ""} into its female headers`, where: orientation(project.board, row, pins, definitionId)};
   }
   if (item.kind === "chip") return {name: item.ref, what: `${row?.part ?? "Chip"}, into its socket`, where: "its notch to the socket's notch"};
   const where = orientation(project.board, row, pins, definitionId, item.stage === "offboard");
   const description = item.mounting === "bottom" ? `${what}, mounted on the solder side`
+    : upright && item.mounting === "removable" ? `Female headers for ${what}. Fit right-angle male headers to the module`
+    : upright && item.mounting === "headers" ? `${what}, upright on right-angle male headers`
+    : upright && item.mounting === "wire-legs" ? `${what}, upright on wire legs bent at right angles`
     : item.mounting === "removable" ? `Female headers for ${what}. Fit male pins to the module`
     : item.mounting === "socket" ? `Socket for ${what} (${pins.length} pins)`
     : item.mounting === "direct" ? `${what}, solder directly`

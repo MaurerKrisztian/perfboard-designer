@@ -1,4 +1,5 @@
-import {AdvancedComponentDefinition, PartSide, PIN_TILE_HALF, PinOffset} from "./advanced-component-definitions";
+import {AdvancedComponentDefinition, PartSide, PIN_TILE_HALF, PinOffset, rectangularOutline} from "./advanced-component-definitions";
+import {HOLE_PITCH_MM} from "../project-file/grid";
 import {Rotation, rotateOffset} from "./rotate-offset";
 
 // Where a placed part's pins and body are, worked out once from its placement, in grid units:
@@ -32,6 +33,7 @@ export function boxAround(points: GridPoint[], pad: number): GridBox {
 
 // A fixed-pin (advanced) part, as a project file places it.
 export interface AdvancedPlacement {
+  upright?: true;
   // A corner drill sits in the bare rim, outside the electrical grid.
   cornerMount?: true;
   // The anchor pin (the definition's first pin), or a grid-sizable block's top-left pin.
@@ -42,7 +44,35 @@ export interface AdvancedPlacement {
   cols: number;
 }
 
+// Shared by the top view and 3D assembly. The vertical pin rises through the
+// insulator, then bends towards the PCB. Turning about the pin row leaves
+// pin 1 in place even for displays with the header along the opposite edge.
+export const MODULE_BOARD_THICKNESS = 1.6;
+export const MODULE_STANDOFF_MM = 2.5;
+export const UPRIGHT_FACE_MM = HOLE_PITCH_MM / 2 + MODULE_BOARD_THICKNESS;
+export const UPRIGHT_PIN_TIP_MM = UPRIGHT_FACE_MM + 1.1;
+
+export interface UprightProfile extends GridBox {
+  direction: 1 | -1;
+  bendHeightMm: number;
+}
+
+export function uprightProfile(def: AdvancedComponentDefinition): UprightProfile | undefined {
+  if (!def.uprightBody || !def.bodyOutline) return;
+  const {left, top, right, bottom} = boxAround(def.bodyOutline.map(({dx, dy}) => ({x: dx, y: dy})), 0);
+  const direction = -top > bottom ? 1 : -1;
+  const reach = Math.max(UPRIGHT_PIN_TIP_MM, UPRIGHT_FACE_MM + def.uprightBody.depthMm) / HOLE_PITCH_MM;
+  const back = -direction * 0.5;
+  const front = direction * reach;
+  return {
+    left: Math.min(left, -0.5), right: Math.max(right, def.pinOffsets.length - 0.5),
+    top: Math.min(back, front), bottom: Math.max(back, front), direction,
+    bendHeightMm: MODULE_STANDOFF_MM + Math.min(-top, bottom) * HOLE_PITCH_MM,
+  };
+}
+
 export interface AdvancedShape {
+  upright?: UprightProfile;
   // In the definition's pin order (pin 1 first).
   pins: GridPoint[];
   // Holes the body covers that aren't pins (e.g. a pot's skipped holes).
@@ -90,19 +120,26 @@ export function advancedPartShape(def: AdvancedComponentDefinition, part: Advanc
   const pins = place(advancedPinOffsets(def, part.rows, part.cols));
   const covered = part.cornerMount ? [] : place(def.shadedOffsets ?? []);
 
+  const upright = part.upright ? uprightProfile(def) : undefined;
   let outline: GridPoint[] = [];
-  if (def.gridSizable) {
+  if (upright) {
+    const {left, top, right, bottom} = upright;
+    outline = place(rectangularOutline(left, top, right, bottom));
+  } else if (def.gridSizable) {
     // The block's footprint is its pin lattice grown by half a tile on every side, so the
     // outline traces the outer edge of the drawn tiles rather than their pin centers.
     const left = -PIN_TILE_HALF, top = -PIN_TILE_HALF;
     const right = part.cols - 1 + PIN_TILE_HALF, bottom = part.rows - 1 + PIN_TILE_HALF;
-    outline = place([{dx: left, dy: top}, {dx: right, dy: top}, {dx: right, dy: bottom}, {dx: left, dy: bottom}]);
+    outline = place(rectangularOutline(left, top, right, bottom));
   } else if (def.bodyOutline) {
     outline = place(def.bodyOutline);
   }
 
   let iconAnchor: GridPoint;
-  if (def.iconOffset) {
+  if (upright) {
+    const center = 0.5 + MODULE_BOARD_THICKNESS / (2 * HOLE_PITCH_MM);
+    iconAnchor = place([{dx: (upright.left + upright.right) / 2, dy: upright.direction * center}])[0];
+  } else if (def.iconOffset) {
     iconAnchor = place([def.iconOffset])[0];
   } else {
     const box = boxAround(pins, 0);
@@ -110,7 +147,7 @@ export function advancedPartShape(def: AdvancedComponentDefinition, part: Advanc
   }
 
   const body = outline.length >= 3 ? boxAround(outline, 0) : boxAround([...pins, ...covered], BODY_PAD);
-  return {pins, covered, outline, iconAnchor, body};
+  return {pins, covered, outline, iconAnchor, body, ...(upright ? {upright} : {})};
 }
 
 // One hole's step toward a side of a part as drawn unturned: "down" is toward the last row.

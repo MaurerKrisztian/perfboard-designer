@@ -12,6 +12,7 @@ import {PinNames, transposedPinNames} from "../../parts/pin-names";
 export class PlacedAdvancedComponent implements PlacedPart {
   public ref = "";
   public mounting?: Mounting;
+  public upright?: true;
   public instanceId: string = crypto.randomUUID();
   public value?: string;
   public rotationAngle: 0 | 90 | 180 | 270 = 0;
@@ -52,6 +53,7 @@ export class PlacedAdvancedComponent implements PlacedPart {
   private geometry(): AdvancedGeometry | undefined {
     return advancedPartGeometry({
       definitionId: this.definitionId,
+      upright: this.upright,
       cornerMount: this.anchorDot.mount ? true : undefined,
       at: this.anchorDot.mount?.center ?? toGridPos(this.anchorDot),
       rotation: this.rotationAngle,
@@ -110,6 +112,7 @@ export class PlacedAdvancedComponent implements PlacedPart {
     return {
       ref: this.ref,
       instanceId: this.instanceId,
+      ...(this.upright ? {upright: true} : {}),
       ...(this.mounting ? {mounting: this.mounting} : {}),
       definitionId: this.definitionId,
       at: this.anchorDot.mount?.corner ?? toGridPos(this.anchorDot),

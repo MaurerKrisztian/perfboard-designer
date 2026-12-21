@@ -147,7 +147,8 @@ one too: the same circuit and the same parts, checked against the same schematic
   diodes sit flat across the pads of two neighboring holes on the copper side: faded from the top,
   and as you'll solder them in the solder side view and in 3D from below.
 - 🪛 **Mounting**: put a chip in a socket or solder it straight in, fit a module on female headers
-  or short wire legs, or turn header pins and sockets to the solder side for a shield. The 3D view,
+  or short wire legs, or turn header pins and sockets to the solder side for a shield. Stand compatible
+  single-row modules upright on right-angle headers to save space without moving their pins. The 3D view,
   the component list and the build guide follow your choice.
 - 📥 **Import from KiCad**: export the netlist from KiCad's Schematic Editor, then open it with
   **File → Import KiCad Netlist** or drop the `.net` file on the page. Each KiCad part is matched

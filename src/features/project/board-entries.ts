@@ -49,6 +49,7 @@ export function partFromEntry(saved: PartEntry, dotAt: (at: GridPos) => IDot): P
   const {entry} = saved;
   const component = new PlacedAdvancedComponent(entry.definitionId, dotAt(entry.at), entry.rotation);
   component.mounting = entry.mounting;
+  component.upright = entry.upright;
   if (entry.custom) component.custom = entry.custom;
   if (entry.pinDescription) component.pinDescription = entry.pinDescription;
   component.ref = entry.ref;
