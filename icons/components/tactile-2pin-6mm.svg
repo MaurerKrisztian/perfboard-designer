@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Two-pin tactile switch, top view">
+  <defs>
+    <linearGradient id="plate" x2="1" y2="0.7">
+      <stop stop-color="#98a1ac"/>
+      <stop offset=".35" stop-color="#eef1f4"/>
+      <stop offset=".7" stop-color="#a1aab5"/>
+      <stop offset="1" stop-color="#d8dde3"/>
+    </linearGradient>
+    <radialGradient id="plastic" cx=".35" cy=".25" r=".75">
+      <stop stop-color="#464b51"/>
+      <stop offset=".85" stop-color="#26292d"/>
+      <stop offset="1" stop-color="#121519"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" rx="7" fill="#14171b"/>
+  <rect x="3" y="3" width="94" height="94" rx="5" fill="url(#plate)" stroke="#eff3f6" stroke-width="2"/>
+  <g fill="url(#plastic)">
+    <circle cx="14" cy="14" r="9"/>
+    <circle cx="86" cy="14" r="9"/>
+    <circle cx="14" cy="86" r="9"/>
+    <circle cx="86" cy="86" r="9"/>
+  </g>
+  <circle cx="50" cy="50" r="36" fill="#141619"/>
+  <circle cx="50" cy="50" r="30" fill="url(#plastic)" stroke="#555b62" stroke-width="1.5"/>
+</svg>
