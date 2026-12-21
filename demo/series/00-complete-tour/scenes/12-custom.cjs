@@ -35,7 +35,7 @@ module.exports = async (d) => {
   await n.line("custom_1");
   await d.openParts();
   await d.wait(1500);
-  await d.click(page.locator(".part-browser-foot button", { hasText: "Custom part" }));
+  await d.click(page.locator(".part-search button", { hasText: "Custom part" }));
   await d.wait(1400);
   await d.click(page.locator(".custom-kind", { has: page.locator(".custom-kind-name", { hasText: "Module, pins anywhere" }) }));
   await page.waitForSelector("#customPartName");

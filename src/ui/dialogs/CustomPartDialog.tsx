@@ -3,7 +3,7 @@ import {customPartIconSvg, dipIconSvg, moduleIconSvg} from "../../board-render";
 import {getAdvancedIconPath} from "../../parts/advanced-component-definitions";
 import {CUSTOM_PART_SHAPES, customPartShape} from "../../parts/custom-parts";
 import {Modal} from "../components/Modal";
-import {OpenDialog, openDialog} from "./dialog-store";
+import {CustomPartChooser, CustomPartEditor, openDialog} from "./dialog-store";
 
 // The parts list's one way in to making a part of your own: pick what kind of part it is, and its
 // editor opens (with a way back here).
@@ -18,34 +18,34 @@ const MODULE_PICTURE = customPartIconSvg({
 });
 const TRANSISTOR = customPartShape("transistor") ?? CUSTOM_PART_SHAPES[0];
 
-const KINDS: {key: string; name: string; text: string; picture: string; open: OpenDialog}[] = [
+const KINDS: {key: string; name: string; text: string; picture: string; open: CustomPartEditor}[] = [
   {
     key: "ic", name: "IC chip",
     text: "A DIP chip: two rows of pins, named from pin 1 at the notch, like an LM358 or ATtiny85.",
     picture: svgDataUri(dipIconSvg()),
-    open: {kind: "ic-editor", type: "ic", fromChooser: true},
+    open: {kind: "ic-editor", type: "ic"},
   },
   {
     key: "dev-board", name: "Dev board",
     text: "A board with two rows of pins, like an ESP32, Arduino Nano or Pi Pico.",
     picture: svgDataUri(moduleIconSvg()),
-    open: {kind: "ic-editor", type: "module", fromChooser: true},
+    open: {kind: "ic-editor", type: "module"},
   },
   {
     key: "module", name: "Module, pins anywhere",
     text: "A sensor breakout, a relay board, a display or a connector with an odd layout: click its pins.",
     picture: svgDataUri(MODULE_PICTURE),
-    open: {kind: "custom-module", fromChooser: true},
+    open: {kind: "custom-module"},
   },
   {
     key: "package", name: "Transistor or other package",
     text: "A part in a package the library has, with its own name and pinout: a BC337 is a TO-92.",
     picture: getAdvancedIconPath(TRANSISTOR),
-    open: {kind: "custom-shape", fromChooser: true},
+    open: {kind: "custom-shape"},
   },
 ];
 
-export function CustomPartDialog({onClose}: {onClose: () => void}) {
+export function CustomPartDialog({chooser, onClose}: {chooser: CustomPartChooser; onClose: () => void}) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
 
@@ -56,7 +56,7 @@ export function CustomPartDialog({onClose}: {onClose: () => void}) {
         <ul className="custom-kind-grid">
           {KINDS.map((kind, i) => (
             <li key={kind.key}>
-              <button ref={i === 0 ? first : undefined} type="button" className="custom-kind" onClick={() => openDialog(kind.open)}>
+              <button ref={i === 0 ? first : undefined} type="button" className="custom-kind" onClick={() => openDialog({...kind.open, fromChooser: chooser})}>
                 <span className="custom-kind-picture"><img src={kind.picture} alt=""/></span>
                 <span className="custom-kind-name">{kind.name}</span>
                 <span className="custom-kind-text">{kind.text}</span>

@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from "react";
-import {CUSTOM_PART_ID, CUSTOM_REF_PREFIX, CustomPartPin, CustomPartSpec, MAX_CUSTOM_PART_SIDE} from "../../parts/custom-parts";
+import {CUSTOM_REF_PREFIX, CustomPartPin, CustomPartSpec, MAX_CUSTOM_PART_SIDE} from "../../parts/custom-parts";
 import {CustomParts} from "../../features/custom-parts";
-import {setActiveTool} from "../../features/active-tool";
+import {placeNewPart} from "../catalog/catalog-items";
 import {reportUsage} from "../../features/analytics";
 import {Modal} from "../components/Modal";
 import {NumberField} from "../components/NumberField";
@@ -41,8 +41,8 @@ function startingPins(spec: CustomPartSpec | undefined, cols: number, rows: numb
   return Array.from({length: Math.max(0, cols - 2)}, (_, i) => ({at: [i + 1, rows - 1]}));
 }
 
-export function CustomModuleDialog({editing, onBack, onClose}: {editing?: CustomPartSpec; onBack?: () => void; onClose: () => void}) {
-  const [name, setName] = useState(editing?.name ?? "");
+export function CustomModuleDialog({editing, initialName, onBack, onClose}: {editing?: CustomPartSpec; initialName?: string; onBack?: () => void; onClose: () => void}) {
+  const [name, setName] = useState(editing?.name ?? initialName ?? "");
   const [refPrefix, setRefPrefix] = useState(editing?.refPrefix ?? CUSTOM_REF_PREFIX);
   const [cols, setCols] = useState(editing?.cols ?? 6);
   const [rows, setRows] = useState(editing?.rows ?? 3);
@@ -105,7 +105,7 @@ export function CustomModuleDialog({editing, onBack, onClose}: {editing?: Custom
     // Ready to place straight away.
     const part = CustomParts.add(spec);
     reportUsage({name: "create_custom_part", part_kind: "module"});
-    setActiveTool({kind: "advanced-component", definitionId: CUSTOM_PART_ID, rotation: 0, custom: part});
+    placeNewPart(part);
   };
 
   // A hole's tooltip: its pin's number and name, or how to add one.

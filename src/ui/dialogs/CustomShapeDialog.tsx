@@ -1,10 +1,10 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import type {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {CATALOG_CATEGORIES, getCategoryPath} from "../../parts/catalog-categories";
-import {CUSTOM_PART_ID, CUSTOM_PART_SHAPES, customPartShape, CustomPartSpec, shapedPartSpec} from "../../parts/custom-parts";
+import {CUSTOM_PART_SHAPES, customPartShape, CustomPartSpec, shapedPartSpec} from "../../parts/custom-parts";
 import {CustomParts} from "../../features/custom-parts";
 import {drawCustomPartPreview} from "../../features/custom-part-preview";
-import {setActiveTool} from "../../features/active-tool";
+import {placeNewPart} from "../catalog/catalog-items";
 import {reportUsage} from "../../features/analytics";
 import {Modal} from "../components/Modal";
 
@@ -32,11 +32,11 @@ function shapeLabels(shape: AdvancedComponentDefinition): string[] {
   return shape.pinOffsets.map((_, i) => shape.pinLabels?.[i] ?? "");
 }
 
-export function CustomShapeDialog({editing, onBack, onClose}: {editing?: CustomPartSpec; onBack?: () => void; onClose: () => void}) {
+export function CustomShapeDialog({editing, initialName, onBack, onClose}: {editing?: CustomPartSpec; initialName?: string; onBack?: () => void; onClose: () => void}) {
   const groups = useMemo(shapeGroups, []);
   const [shapeId, setShapeId] = useState(() => customPartShape(editing?.shape)?.id ?? DEFAULT_SHAPE);
   const shape = customPartShape(shapeId) ?? CUSTOM_PART_SHAPES[0];
-  const [name, setName] = useState(editing?.name ?? "");
+  const [name, setName] = useState(editing?.name ?? initialName ?? "");
   const [refPrefix, setRefPrefix] = useState(editing?.refPrefix ?? shape.refPrefix);
   const [labels, setLabels] = useState(() => editing
     ? shape.pinOffsets.map((_, i) => editing.pins[i]?.label ?? "")
@@ -85,7 +85,7 @@ export function CustomShapeDialog({editing, onBack, onClose}: {editing?: CustomP
     // Ready to place straight away.
     const part = CustomParts.add(spec);
     reportUsage({name: "create_custom_part", part_kind: "package"});
-    setActiveTool({kind: "advanced-component", definitionId: CUSTOM_PART_ID, rotation: 0, custom: part});
+    placeNewPart(part);
   };
 
   const isTransistor = shape.category === "semiconductors.transistors" && shape.pinOffsets.length === 3;

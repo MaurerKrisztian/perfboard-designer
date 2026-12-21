@@ -2,6 +2,7 @@ import {useEffect, useRef} from "react";
 import {getCategoryPath} from "../../parts/catalog-categories";
 import {cx} from "../lib/class-names";
 import type {CatalogSearchResult} from "./catalog-search";
+import {CustomPartButton} from "./CustomPartButton";
 import {CatalogIcon} from "./CatalogIcon";
 
 // The search results, ranked: parts and categories, each with where it sits in the tree. The
@@ -25,7 +26,10 @@ export function CatalogResults({query, results, activeIndex, onHover, onPick}: C
 
   return (
     <div id="catalog-results" className="catalog-results" ref={list}>
-      {results.length === 0 && <span className="catalog-empty">No components match "{query.trim()}"</span>}
+      {results.length === 0 && <>
+        <span className="catalog-empty">No parts match this search.</span>
+        <CustomPartButton query={query} showName/>
+      </>}
       {results.map((result, index) => (
         <button key={result.type === "item" ? result.item.key : `category:${result.category.id}`} type="button"
           className={cx("catalog-row catalog-result-row", index === activeIndex && "catalog-result-active",

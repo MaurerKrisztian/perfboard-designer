@@ -241,7 +241,7 @@ export function saveCustomIc(spec: CustomIcSpec, editing?: Ic) {
     const ic = new Ic(spec.widthPin, spec.heightPin, spec.pinDescription, spec.name, true);
     ic.category = spec.category;
     Ic.add(ic, true);
-    return;
+    return ic;
   }
   editing.name = spec.name;
   editing.widthPin = spec.widthPin;

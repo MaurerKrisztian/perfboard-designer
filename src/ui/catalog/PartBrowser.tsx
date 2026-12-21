@@ -3,6 +3,7 @@ import {getRecentKeys} from "../../features/catalog/recent-components";
 import {getCategoryPath, getChildCategories} from "../../parts/catalog-categories";
 import {Icon} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
+import {CustomPartButton} from "./CustomPartButton";
 import {CatalogIcon} from "./CatalogIcon";
 import {CatalogItemActions} from "./CatalogItemRow";
 import {CatalogItem, catalogItems} from "./catalog-items";
@@ -34,8 +35,8 @@ function matchingParts(items: CatalogItem[], query: string, schematic: boolean) 
 
 // The board's floating catalog and the schematic's Add dialog share search and browsing.
 // Each side still decides how to place a part.
-export function PartBrowser({schematic, onPick, onCustom}: {
-  schematic: boolean; onPick: (item: CatalogItem) => void; onCustom?: () => void;
+export function PartBrowser({schematic, onPick, onClose, popover}: {
+  schematic: boolean; onPick: (item: CatalogItem) => void; onClose: () => void; popover?: boolean;
 }) {
   const catalog = useEditor(catalogItems);
   const [query, setQuery] = useState("");
@@ -69,10 +70,15 @@ export function PartBrowser({schematic, onPick, onCustom}: {
     list.current?.querySelector(".is-current")?.scrollIntoView({block: "nearest"});
   }, [active, query, filter, category]);
 
+  const pick = (item: CatalogItem) => {
+    onClose();
+    onPick(item);
+  };
   const resetSelection = () => {
     setIndex(0);
     search.current?.focus();
   };
+  const missing = !matches.length && filter === "All" && !category && query.trim() ? query : undefined;
   const emptyList = !pool.length && filter !== "All";
   return (
     <div className="part-browser" onKeyDown={event => {
@@ -81,19 +87,20 @@ export function PartBrowser({schematic, onPick, onCustom}: {
     }}>
       <div className="part-search">
         <Icon name="search"/>
-        <input ref={search} id={onCustom ? "catalogSearch" : undefined} type="search" autoFocus autoComplete="off" spellCheck={false}
-          aria-label="Search parts" placeholder={schematic ? "Try 10k resistor, 100nF or red LED" : "Search parts, e.g. LED or NE555"}
+        <input ref={search} id={popover ? "catalogSearch" : undefined} type="search" autoFocus autoComplete="off" spellCheck={false}
+          aria-label="Search parts" placeholder={schematic ? "Try 10k, 100nF or red LED" : "Search parts, e.g. NE555"}
           value={query} onChange={event => {setQuery(event.target.value); setIndex(0);}}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing || !matches.length) return;
             if (event.key === "Enter") {
               event.preventDefault();
-              onPick(matches[active]);
+              pick(matches[active]);
             } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               setIndex((active + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
             }
           }}/>
+        <CustomPartButton query={missing} onClose={onClose}/>
       </div>
       <div className="part-filters">
         {FILTERS.map(label => <button key={label} type="button" aria-pressed={filter === label}
@@ -109,23 +116,24 @@ export function PartBrowser({schematic, onPick, onCustom}: {
       <div className="part-matches" ref={list}>
         {!matches.length && <div className="part-empty">
           {emptyList ? (filter === "Recent" ? "Parts you place will appear here." : "Star a part to save it here.") : "No parts match this search."}
-          <button type="button" onClick={() => {setQuery(""); setFilter("All"); setCategory(""); resetSelection();}}>Show all parts</button>
+          {missing && <CustomPartButton query={missing} showName onClose={onClose}/>}
+          <button type="button" className="btn-quiet" onClick={() => {setQuery(""); setFilter("All"); setCategory(""); resetSelection();}}>Show all parts</button>
         </div>}
         {matches.map((item, i) => <div key={item.key} className={i === active ? "is-current" : undefined}>
-          <button type="button" className="part-choice" onClick={() => onPick(item)} title={item.name}>
+          <button type="button" className="part-choice" onClick={() => pick(item)} title={item.name}>
             <CatalogIcon item={item}/>
             <span>{item.name}<small>{categories(item).map(c => c.name).join(" › ")}</small></span>
           </button>
-          {onCustom ? <CatalogItemActions item={item}/> : <FavouriteButton item={item}/>}
+          {popover ? <CatalogItemActions item={item}/> : <FavouriteButton item={item}/>}
         </div>)}
       </div>
       <div className="part-browser-foot">
-        {onCustom && <button type="button" onClick={onCustom}><Icon name="plus"/>Custom part</button>}
         <span role="status">{matches.length} {matches.length === 1 ? "part" : "parts"}
           {matches[active] && <span className="sr-only">, {matches[active].name} selected</span>}
         </span>
         <span className="part-keys">
-          <kbd>↑</kbd><kbd>↓</kbd> Choose <kbd>Enter</kbd> Pick{!onCustom && <> <kbd>Esc</kbd> Close</>}
+          {!!matches.length && <><kbd>↑</kbd><kbd>↓</kbd> Choose <kbd>Enter</kbd> Pick </>}
+          <kbd>Esc</kbd> Close
         </span>
       </div>
     </div>

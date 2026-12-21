@@ -10,6 +10,17 @@ import type {NetlistImport} from "../integrations/import-netlist";
 
 export type CustomIcType = "ic" | "module";
 
+export type CustomPartChooser = {kind: "custom-part"; initialName?: string};
+
+export type CustomPartEditor =
+  // A new chip of `type`, or a custom one being edited. `fromChooser`: opened from custom-part,
+  // so it offers a way back there.
+  | {kind: "ic-editor"; type: CustomIcType; editing?: Ic; fromChooser?: CustomPartChooser}
+  // A new custom module, or one being edited.
+  | {kind: "custom-module"; editing?: CustomPartSpec; fromChooser?: CustomPartChooser}
+  // A new custom part in a built-in part's package (a transistor's, say), or one being edited.
+  | {kind: "custom-shape"; editing?: CustomPartSpec; fromChooser?: CustomPartChooser};
+
 export type OpenDialog =
   | {kind: "projects"; startNew: boolean}
   | {kind: "share"}
@@ -37,14 +48,8 @@ export type OpenDialog =
   | {kind: "mounting"; part: Ic | PlacedAdvancedComponent}
   | {kind: "pin-names"; part: PlacedAdvancedComponent}
   // The parts list's one way to make a part of your own: pick what kind, then its editor below.
-  | {kind: "custom-part"}
-  // A new chip of `type`, or a custom one being edited. `fromChooser`: opened from custom-part,
-  // so it offers a way back there.
-  | {kind: "ic-editor"; type: CustomIcType; editing?: Ic; fromChooser?: boolean}
-  // A new custom module, or one being edited.
-  | {kind: "custom-module"; editing?: CustomPartSpec; fromChooser?: boolean}
-  // A new custom part in a built-in part's package (a transistor's, say), or one being edited.
-  | {kind: "custom-shape"; editing?: CustomPartSpec; fromChooser?: boolean}
+  | CustomPartChooser
+  | CustomPartEditor
   // A schematic's netlist read, its parts to match before it's imported (NetlistImportDialog.tsx).
   | {kind: "netlist-import"; imported: NetlistImport};
 

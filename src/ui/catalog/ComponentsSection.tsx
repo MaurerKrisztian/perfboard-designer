@@ -139,9 +139,7 @@ export function ComponentsSection({floating}: {floating: boolean}) {
   }, [adding, sectionCollapsed, phone]);
 
   if (floating) {
-    const custom = items.find(item => item.isAction);
-    return <PartBrowser schematic={schematic} onPick={item => {setSheet(undefined); item.activate();}}
-      onCustom={custom && (() => {setSheet(undefined); custom.activate();})}/>;
+    return <PartBrowser popover schematic={schematic} onPick={item => item.activate()} onClose={() => setSheet(undefined)}/>;
   }
 
   return (

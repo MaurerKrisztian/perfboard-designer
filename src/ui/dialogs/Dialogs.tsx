@@ -26,7 +26,8 @@ import {NetlistImportDialog} from "../integrations/NetlistImportDialog";
 export function Dialogs() {
   const open = useStore(dialogStore, state => state.open);
   // An editor picked in the custom part chooser goes back to it.
-  const back = open && "fromChooser" in open && open.fromChooser ? () => openDialog({kind: "custom-part"}) : undefined;
+  const chooser = open && "fromChooser" in open ? open.fromChooser : undefined;
+  const editorProps = {initialName: chooser?.initialName, onBack: chooser && (() => openDialog(chooser)), onClose: closeDialog};
   return (
     <>
       {open?.kind === "projects" && <ProjectsDialog startNew={open.startNew} onClose={closeDialog}/>}
@@ -41,13 +42,13 @@ export function Dialogs() {
       {open?.kind === "tour" && <TourDialog chapter={open.chapter} openedBy={open.openedBy} onClose={closeDialog}/>}
       {open?.kind === "demo-video" && <DemoVideoDialog firstVisit={open.firstVisit} onClose={closeDialog}/>}
       {open?.kind === "discord" && <DiscordInviteDialog onClose={closeDialog}/>}
-      {open?.kind === "custom-part" &&<CustomPartDialog onClose={closeDialog}/>}
+      {open?.kind === "custom-part" && <CustomPartDialog chooser={open} onClose={closeDialog}/>}
       {open?.kind === "mounting" && <MountingDialog part={open.part} onClose={closeDialog}/>}
       {open?.kind === "pin-names" && <PinNamesDialog part={open.part} onClose={closeDialog}/>}
       {open?.kind === "hole-names" && <HoleNamesDialog onClose={closeDialog}/>}
-      {open?.kind === "ic-editor" && <IcEditorDialog type={open.type} editing={open.editing} onBack={back} onClose={closeDialog}/>}
-      {open?.kind === "custom-module" && <CustomModuleDialog editing={open.editing} onBack={back} onClose={closeDialog}/>}
-      {open?.kind === "custom-shape" && <CustomShapeDialog editing={open.editing} onBack={back} onClose={closeDialog}/>}
+      {open?.kind === "ic-editor" && <IcEditorDialog type={open.type} editing={open.editing} {...editorProps}/>}
+      {open?.kind === "custom-module" && <CustomModuleDialog editing={open.editing} {...editorProps}/>}
+      {open?.kind === "custom-shape" && <CustomShapeDialog editing={open.editing} {...editorProps}/>}
       {open?.kind === "netlist-import" && <NetlistImportDialog imported={open.imported} onClose={closeDialog}/>}
       <AskDialog/>
     </>

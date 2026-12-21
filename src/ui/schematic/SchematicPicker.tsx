@@ -91,9 +91,8 @@ function AddPartDialog({anchor}: {anchor?: {clientX: number; clientY: number}}) 
   return (
     <Modal title="Add a part" className="schematic-picker add-part-dialog" onClose={close}>
       <div ref={results} className="part-dialog-body">
-        <PartBrowser schematic onPick={item => {
+        <PartBrowser schematic onClose={close} onPick={item => {
           if (item.plan) void armSymbol(item.plan(), undefined, item.key);
-          close();
         }}/>
       </div>
     </Modal>

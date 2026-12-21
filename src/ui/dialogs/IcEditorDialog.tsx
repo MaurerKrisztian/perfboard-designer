@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {Ic, saveCustomIc} from "../../features/ic";
+import {placeNewPart} from "../catalog/catalog-items";
 import {reportUsage} from "../../features/analytics";
 import {CategoryId} from "../../parts/catalog-categories";
 import {Modal} from "../components/Modal";
@@ -26,13 +27,14 @@ interface IcEditorDialogProps {
   type: CustomIcType;
   // The catalog entry being edited; undefined when making a new one.
   editing?: Ic;
+  initialName?: string;
   // Back to the custom part chooser, when it was opened from there.
   onBack?: () => void;
   onClose: () => void;
 }
 
-export function IcEditorDialog({type: initialType, editing, onBack, onClose}: IcEditorDialogProps) {
-  const [name, setName] = useState(editing?.name ?? "Custom Chip");
+export function IcEditorDialog({type: initialType, editing, initialName, onBack, onClose}: IcEditorDialogProps) {
+  const [name, setName] = useState(editing?.name ?? initialName ?? "Custom Chip");
   const [type, setType] = useState<CustomIcType>(initialType);
   const [width, setWidth] = useState(String(editing?.widthPin ?? 4));
   const [height, setHeight] = useState(String(editing?.heightPin ?? 4));
@@ -48,7 +50,7 @@ export function IcEditorDialog({type: initialType, editing, onBack, onClose}: Ic
       const label = labels[pin]?.trim();
       if (label) pinDescription[pin] = label;
     }
-    saveCustomIc({
+    const created = saveCustomIc({
       name: name.trim() || "Custom IC",
       widthPin: readDimension(width),
       heightPin: pinsPerSide,
@@ -57,6 +59,7 @@ export function IcEditorDialog({type: initialType, editing, onBack, onClose}: Ic
     }, editing);
     reportUsage({name: editing ? "edit_custom_part" : "create_custom_part", part_kind: type === "module" ? "dev_board" : "ic"});
     onClose();
+    if (created) placeNewPart(created);
   };
 
   return (

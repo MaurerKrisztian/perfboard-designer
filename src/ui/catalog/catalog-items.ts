@@ -7,7 +7,7 @@ import {ToolState} from "../../state/ToolState";
 import {setActiveTool} from "../../features/active-tool";
 import {CategoryId} from "../../parts/catalog-categories";
 import {advancedKey, customPartKey, icKey, standardKey} from "../../features/catalog/catalog-keys";
-import {CUSTOM_PART_ID, customPartShape} from "../../parts/custom-parts";
+import {CUSTOM_PART_ID, customPartShape, CustomPartSpec} from "../../parts/custom-parts";
 import {CustomParts, isArmed as isCustomPartArmed} from "../../features/custom-parts";
 import {openDialog} from "../dialogs/dialog-store";
 import {catalogVersion} from "../../features/catalog/catalog-events";
@@ -60,6 +60,20 @@ function onSchematicToo(item: CatalogItem, plan: () => RequiredPart, matches: (p
     },
     isArmed: () => forSchematic() ? schematicArmedWith(matches) : armedOnBoard(),
   };
+}
+
+// A newly created part goes straight to the current canvas, even when a similar
+// symbol was already selected. Editing a library entry never starts placement.
+export function placeNewPart(part: Ic | CustomPartSpec) {
+  const schematic = WorkspaceState.focus === "schematic";
+  if (part instanceof Ic) {
+    if (schematic) void armSymbol(icPlan(part), undefined, icKey(part));
+    else selectIc(part.id);
+  } else if (schematic) {
+    void armSymbol(advancedPlan(CUSTOM_PART_ID, part), undefined, customPartKey(part.id));
+  } else {
+    setActiveTool({kind: "advanced-component", definitionId: CUSTOM_PART_ID, rotation: 0, custom: part});
+  }
 }
 
 // Every kind the custom part chooser makes, so a search for any of them finds it.

@@ -2348,8 +2348,23 @@ button.catalog-category-row {
   padding: 0 0.4rem;
 }
 
-button.catalog-action {
-  color: var(--copper);
+button.catalog-action,
+button.custom-part-button {
+  background: var(--copper-wash);
+  border-color: var(--copper-line);
+  color: var(--copper-hi);
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 0.55rem 0.75rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+button.catalog-action:hover,
+button.custom-part-button:hover {
+  background: var(--copper);
+  border-color: var(--copper);
+  color: var(--copper-ink);
 }
 
 @keyframes catalog-flash {

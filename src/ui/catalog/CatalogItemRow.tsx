@@ -2,6 +2,7 @@ import type {CSSProperties} from "react";
 import {askConfirm} from "../../features/ask-dialog";
 import {cx} from "../lib/class-names";
 import type {CatalogItem} from "./catalog-items";
+import {Icon} from "../components/Icon";
 import {CatalogIcon} from "./CatalogIcon";
 import {FavouriteButton} from "./Favourites";
 
@@ -15,7 +16,7 @@ export function CatalogItemRow({item, depth}: {item: CatalogItem; depth: number}
     <div className="catalog-item">
       <button type="button" style={depthStyle(depth)} onClick={() => item.activate()}
         className={cx("catalog-row catalog-item-btn", item.isAction && "catalog-action", item.isArmed() && "active-mode")}>
-        <CatalogIcon item={item}/>
+        {item.isAction ? <Icon name="plus"/> : <CatalogIcon item={item}/>}
         <span className="catalog-name">{item.name}</span>
       </button>
       <CatalogItemActions item={item}/>

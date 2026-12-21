@@ -187,10 +187,10 @@ const CHAPTERS: {id: TourChapterId; name: string; slides: Slide[]}[] = [
       {
         title: "Make your own parts",
         clip: "custom-part",
-        text: "Missing a part? Custom part… at the top of the parts list makes a module, a chip or a part in a "
-          + "package the library has: name it, click its pins, save it and place it.",
-        touch: "Missing a part? Custom part… at the top of the parts list makes a module, a chip or a part in a "
-          + "package the library has: name it, tap its pins, save it and place it.",
+        text: "Press A on the board or schematic and choose Custom part beside the search box. "
+          + "Pick a type, name the part and set up its pins. Save it, then click to place it.",
+        touch: "Tap Add, then Custom part below the search box. Pick a type, name the part and set up its pins. "
+          + "Save it, then tap to place it.",
       },
       {
         title: "Parts on the case",
