@@ -1,5 +1,6 @@
 import type {AutoplaceOutcome} from "../../state/AutoplaceState";
 import {AutoplaceState} from "../../state/AutoplaceState";
+import {AutorouteState} from "../../state/AutorouteState";
 import {BoardState} from "../../state/BoardState";
 import {
   canUndoAutoplace, dismissAutoplaceResult, placeAgain, stopAutoplace, undoAutoplace,
@@ -38,7 +39,7 @@ const SPACING_TEXT = {
 
 export function AutoplaceResult({last}: {last: AutoplaceOutcome}) {
   const undoable = useEditor(canUndoAutoplace);
-  const busy = useEditor(() => !!AutoplaceState.running);
+  const busy = useEditor(() => !!AutoplaceState.running || !!AutorouteState.running);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   const space = useEditor(() => BoardState.offBoardSpace > 0);
   if (last.stale) {

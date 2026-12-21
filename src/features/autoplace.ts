@@ -5,23 +5,28 @@ import {GridPos, gridToPx} from "../project-file/grid";
 import type {ProjectFile} from "../project-file/project-file";
 import type {AutoplaceResult} from "../project-file/autoplace/autoplace";
 import {AutoplaceOptions, DEFAULT_AUTOPLACE_OPTIONS, readAutoplaceOptions} from "../project-file/autoplace/options";
+import {forWholeLayout} from "../project-file/autoplace/from-scratch";
+import {withPlacement} from "../project-file/autoplace/placement";
+import {partsToPlace, placedIds} from "../project-file/requirements";
 import type {AutorouteOptions} from "../project-file/autoroute/options";
 import {AutoplaceOutcome, AutoplaceState} from "../state/AutoplaceState";
 import {AutorouteState} from "../state/AutorouteState";
 import {BoardState} from "../state/BoardState";
 import {HistoryState} from "../state/HistoryState";
+import {PartState} from "../state/PartState";
 import {ProjectState} from "../state/ProjectState";
 import {RequirementsState} from "../state/RequirementsState";
 import {SelectionState} from "../state/SelectionState";
 import {isPlacementTool, ToolState} from "../state/ToolState";
 import {reportUsage} from "./analytics";
-import {tell} from "./ask-dialog";
+import {askConfirm, tell} from "./ask-dialog";
 import {routeRequiredNets} from "./autoroute";
 import {setActiveTool} from "./active-tool";
 import {buildDotIndex, dotPositionKey} from "./dot-lookup";
 import {redrawCanvas} from "./draw-canvas";
 import {notifyEditorChanged} from "./editor-events";
-import {requiredPartsToPlace} from "./parts-to-place";
+import {heldParts, layoutFromEntries, replaceLayout} from "./layouts";
+import {applyPartFacts, partFacts} from "./part-facts";
 import {placeNewParts} from "./placed-parts";
 import {partFromEntry} from "./project/board-entries";
 import {boardSnapshot} from "./project/save-project";
@@ -140,22 +145,46 @@ export function stopAutoplace() {
 // The board as far as placing parts on it goes, to tell whether it changed while the placer worked.
 function boardKey(project: ProjectFile): string {
   const {board, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, requirements} = project;
-  return JSON.stringify([board, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, requirements]);
+  return JSON.stringify([board, project.pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, requirements]);
+}
+
+// Only switch layouts once the placer has a complete result. Stop, a failed run or a
+// concurrent edit must leave even hand-drawn wiring and strip cuts intact.
+export async function redoWholeLayout() {
+  if (AutoplaceState.running || AutorouteState.running) return;
+  const project = boardSnapshot();
+  const openProject = ProjectState.current;
+  const source = project.schematic ? "schematic" : "parts list";
+  const wiring = BoardState.isStripboard ? "wiring and strip cuts" : "wiring";
+  const route = AutoplaceState.thenRoute && project.requirements?.nets.length
+    ? "Autoroute will try to wire the required connections again." : "The board will be left unwired.";
+  if (!await askConfirm("Redo the whole layout?",
+    `Auto-place will clear all ${wiring} and lay out the existing and new parts together. Your ${source} stays intact. Board-only parts stay in place, but lose their wiring. ${route} Undo restores the previous layout.`,
+    "Redo layout")) return;
+  if (ProjectState.current?.id !== openProject?.id || boardKey(boardSnapshot()) !== boardKey(project)) return;
+  await runAutoplace("whole", (AutoplaceState.last?.seed ?? 1) + 1);
 }
 
 // Places the required parts `ids` (every part waiting, when absent) on the board for you, laid out
 // with `seed` (another seed, another layout), then wires the board if Wire it too is on.
-export async function autoplaceParts(ids?: string[], seed = 1) {
+export function autoplaceParts(ids?: string[], seed = 1) {
+  return runAutoplace(ids, seed);
+}
+
+// A subset is always incremental. Replacing the layout must include every planned part.
+async function runAutoplace(scope: string[] | "whole" | undefined, seed: number) {
+  const wholeLayout = scope === "whole";
+  const ids = wholeLayout ? undefined : scope;
   if (AutoplaceState.running || AutorouteState.running) return;
-  const waitingParts = requiredPartsToPlace().filter(part => !ids || ids.includes(part.id));
-  if (!waitingParts.length) {
+  const original = boardSnapshot();
+  const project = wholeLayout ? forWholeLayout(original) : original;
+  if (!partsToPlace(project.requirements, placedIds(project)).some(part => !ids || ids.includes(part.id))) {
     await tell("Nothing to place", "Auto-place puts the parts waiting in To place on the board: a schematic's parts, or an imported netlist's. Draw the schematic or import a netlist first.");
     return;
   }
   // Out of placing a part by hand: the placer places them all.
   if (isPlacementTool(ToolState.active)) setActiveTool({kind: "select"});
-  const project = boardSnapshot();
-  const before = boardKey(project);
+  const before = boardKey(original);
   const openProject = ProjectState.current;
   AutoplaceState.running = {...(ids ? {parts: ids} : {}), progress: 0};
   AutoplaceState.last = undefined;
@@ -181,13 +210,19 @@ export async function autoplaceParts(ids?: string[], seed = 1) {
     notifyEditorChanged();
     return;
   }
-  const outcome: AutoplaceOutcome = {...(ids ? {parts: ids} : {}), stats: result.stats, unplaced: result.unplaced, seed};
+  const outcome: AutoplaceOutcome = {wholeLayout, ...(ids ? {parts: ids} : {}), stats: result.stats, unplaced: result.unplaced, seed};
   if (boardKey(boardSnapshot()) !== before) {
     AutoplaceState.last = {...outcome, stale: true};
     notifyEditorChanged();
     return;
   }
-  const {change, placed} = addToBoard(result);
+  if (wholeLayout && (result.unplaced.length || !result.parts.length)) {
+    const refs = result.unplaced.map(part => part.ref).join(", ");
+    void tell("Layout unchanged", `Auto-place couldn't place ${refs || "all the parts"}. Try a larger board, more compact spacing or placing those parts by hand.`);
+    notifyEditorChanged();
+    return;
+  }
+  const {change, placed} = wholeLayout ? applyWholeLayout(project, result) : addToBoard(result);
   AutoplaceState.last = {...outcome, ...(change ? {change} : {})};
   const route = AutoplaceState.thenRoute && placed.length > 0 && !!RequirementsState.current?.nets.length;
   reportUsage({
@@ -199,6 +234,29 @@ export async function autoplaceParts(ids?: string[], seed = 1) {
   });
   redrawCanvas();
   if (route) await routeRequiredNets();
+}
+
+// Use a separate grid so Undo restores the exact original parts, wires and cuts.
+function applyWholeLayout(project: ProjectFile, result: AutoplaceResult) {
+  const layout = layoutFromEntries(withPlacement(project, result));
+  layout.setup = BoardState.setup;
+  const previous = new Map(PartState.parts.map(part => [part.instanceId, part]));
+  const twins = new Map(heldParts().map(part => [part.instanceId, part]));
+  for (const part of layout.parts) {
+    const old = previous.get(part.instanceId);
+    if (old) {
+      // Retain mounting choices for headers and modules. As with Another layout,
+      // Auto-place settings control the mounting of DIP chips.
+      if (old.kind === "advanced-component" && part.kind === old.kind) part.mounting = old.mounting;
+      if (old.kind === "ic" && part.kind === old.kind && old.mounting && old.mounting !== "direct" && old.mounting !== "socket") {
+        part.mounting = old.mounting;
+      }
+      continue;
+    }
+    const twin = twins.get(part.instanceId);
+    if (twin?.kind === part.kind) applyPartFacts(part, partFacts(twin));
+  }
+  return {change: replaceLayout(layout), placed: result.parts};
 }
 
 // Adds the placer's parts and cuts to the board, as one undoable step.
@@ -261,6 +319,10 @@ export function undoAutoplace() {
 export async function placeAgain() {
   if (AutoplaceState.running || AutorouteState.running) return;
   const last = AutoplaceState.last;
+  if (last?.wholeLayout) {
+    if (!canUndoAutoplace()) return redoWholeLayout();
+    return runAutoplace("whole", last.seed + 1);
+  }
   if (canUndoAutoplace()) undoAutoplace();
   await autoplaceParts(last?.parts, (last?.seed ?? 0) + 1);
 }

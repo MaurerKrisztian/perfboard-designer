@@ -8,7 +8,7 @@ import {getComponentDefinition} from "../../parts/component-definitions";
 import {advancedDefinitionFor} from "../../parts/custom-parts";
 import {placeRequiredParts, placingRequiredPart} from "../../features/parts-to-place";
 import {forgetRequiredPart} from "../../features/required-nets";
-import {autoplaceParts, shownAutoplaceOutcome} from "../../features/autoplace";
+import {autoplaceParts, redoWholeLayout, shownAutoplaceOutcome} from "../../features/autoplace";
 import {AutoplaceState} from "../../state/AutoplaceState";
 import {AutorouteState} from "../../state/AutorouteState";
 import {Icon} from "../components/Icon";
@@ -63,7 +63,10 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
   const routing = useEditor(() => !!AutorouteState.running);
   const last = useEditor(shownAutoplaceOutcome);
   const phone = usePhoneLayout();
-  if (!parts.length && !running && !last) return null;
+  const planned = project.requirements?.components.filter(part => part.part).length ?? 0;
+  const canRedo = planned > parts.length || (planned > 0 && (project.wires.length > 0 ||
+    (project.board.type === "stripboard" && project.board.cuts.length > 0)));
+  if (!parts.length && !running && !last && !canRedo) return null;
 
   // On a phone the Nets sheet covers the board: put it away so the part can be tapped into place.
   const place = (componentId?: string) => {
@@ -71,27 +74,40 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
     placeRequiredParts(componentId);
     if (phone) setSheet(undefined);
   };
-  const autoPlace = () => {
+  const autoPlace = (wholeLayout = false) => {
     if (WorkspaceState.focus !== "board") bringForward("board");
-    void autoplaceParts();
+    void (wholeLayout ? redoWholeLayout() : autoplaceParts());
   };
+
+  const settings = (
+    <button className="reqs-route-settings" title="Auto-place settings" aria-label="Auto-place settings"
+      onClick={() => openDialog({kind: "autoplace"})}>
+      <Icon name="settings"/>
+    </button>
+  );
+  const redo = canRedo && !running && (
+    <div className="reqs-to-place-actions">
+      <button disabled={routing} title="Clear the wiring and auto-place both existing and new parts"
+        onClick={() => autoPlace(true)}>
+        <Icon name="rotate"/>Redo whole layout…
+      </button>
+      {!parts.length && settings}
+    </div>
+  );
 
   return (
     <>
-      {(parts.length > 0 || running) && (
+      {parts.length > 0 ? (
         <section className="reqs-to-place" aria-label="Parts to place">
           <div className="reqs-to-place-head">
             <span className="reqs-to-place-title">To place <span className="reqs-count">{parts.length}</span></span>
-            <button className="reqs-route-settings" title="Auto-place settings" aria-label="Auto-place settings"
-              onClick={() => openDialog({kind: "autoplace"})}>
-              <Icon name="settings"/>
-            </button>
+            {settings}
           </div>
           {running ? <AutoplaceProgress/> : (
             <div className="reqs-to-place-actions">
               <button className="btn-accent" disabled={routing}
                 title="Put them all on the board for you, each near what it's wired to, laid out so the autorouter can wire it"
-                onClick={autoPlace}>
+                onClick={() => autoPlace()}>
                 <Icon name="sparkle"/>Auto-place
               </button>
               <button title="Place them one after another: click where each one goes on the board" onClick={() => place()}>
@@ -99,6 +115,7 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
               </button>
             </div>
           )}
+          {redo}
           <ul className="reqs-to-place-list">
             {parts.map(part => {
               const plan = planForLayout(part.part as RequiredPart, project.board.type === "breadboard");
@@ -122,11 +139,11 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
             })}
           </ul>
           <p className="reqs-muted">
-            Auto-place lays them all out for you{phone ? "" : ", each near what it's wired to"}; or place them by hand: click where
-            each part goes, and the next one follows (Esc stops). The dashed lines show what each placed pin is to be wired to.
+            Auto-place adds the waiting parts and keeps existing parts in place. By hand lets you click where
+            each part goes (Esc stops).
           </p>
         </section>
-      )}
+      ) : running ? <AutoplaceProgress/> : redo}
       {last && !running && <AutoplaceResult last={last}/>}
     </>
   );

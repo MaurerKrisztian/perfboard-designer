@@ -8,6 +8,7 @@ const vite = await createServer({configFile: false, server: {middlewareMode: tru
 after(() => vite.close());
 const load = name => vite.ssrLoadModule(`/src/project-file/${name}.ts`);
 const {autoplace, withPlacement} = await load("autoplace/autoplace");
+const {forWholeLayout} = await load("autoplace/from-scratch");
 const {readAutoplaceOptions} = await load("autoplace/options");
 const {autoroute, withAdditions} = await load("autoroute/autoroute");
 const {readAutorouteOptions, routeCosts} = await load("autoroute/options");
@@ -43,6 +44,45 @@ function board({type = "perfboard", rotation = 0, tight = false, mounting, categ
 const quick = {effort: "fast"};
 const jumpers = {...quick, wires: "jumpers"};
 const clearance = project => checkBoard(project).filter(problem => problem.kind === "wire-under-ic");
+
+test("Redo whole layout places existing and waiting parts together without changing the source project", () => {
+  const file = new URL("../examples/perfboard-555-blinker.json", import.meta.url);
+  const {project} = readProjectFile(JSON.parse(readFileSync(file, "utf8")));
+  const waiting = project.placedStandardComponents.shift();
+  const original = structuredClone(project);
+  const fresh = forWholeLayout(project);
+  assert.deepEqual(fresh.wires, []);
+  assert.deepEqual(fresh.placedIcs, []);
+  assert.deepEqual(fresh.placedStandardComponents, []);
+  assert.deepEqual(fresh.placedAdvancedComponents, []);
+  const result = autoplace(fresh, {...quick, spacing: "compact"});
+  assert.equal(result.parts.length, 11);
+  assert.ok(result.parts.some(part => part.entry.instanceId === waiting.instanceId));
+  const next = withPlacement(fresh, result);
+  assert.deepEqual(next.schematic, original.schematic);
+  assert.deepEqual(next.breadboard, original.breadboard);
+  assert.deepEqual(next.pads, original.pads);
+  assert.deepEqual(project, original);
+});
+
+test("Redo whole layout clears manual cuts and solder paths even with no waiting parts, keeping board-only parts fixed", () => {
+  const project = board({type: "stripboard"});
+  project.board.cuts = [[0, 0], [1, 0]];
+  project.wires = [{from: [2, 1], to: [2, 2], kind: "solder"}];
+  const fixed = {ref: "R1", instanceId: "extra", definitionId: "resistor", from: [0, 3], to: [0, 6]};
+  project.placedStandardComponents.push(fixed);
+  const original = structuredClone(project);
+  const fresh = forWholeLayout(project);
+  assert.deepEqual(fresh.board.cuts, []);
+  assert.deepEqual(fresh.wires, []);
+  assert.deepEqual(fresh.placedStandardComponents, [fixed]);
+  const result = autoplace(fresh, quick);
+  assert.deepEqual(result.parts.map(part => part.entry.instanceId), ["u1"]);
+  const next = withPlacement(fresh, result);
+  assert.deepEqual(next.board.cuts, result.cuts);
+  assert.deepEqual(next.placedStandardComponents, [fixed]);
+  assert.deepEqual(project, original);
+});
 
 test("Auto-place defaults to sockets for existing settings and ignores invalid mounting choices", () => {
   for (const raw of [{}, {spacing: "normal"}, {icMounting: "headers"}]) {

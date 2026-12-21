@@ -13,6 +13,8 @@ export interface AutoplaceRun {
 }
 
 export interface AutoplaceOutcome {
+  // Another layout and settings should repeat the same scope.
+  wholeLayout?: boolean;
   parts?: string[];
   stats: AutoplaceStats;
   // The parts it couldn't place, and why.

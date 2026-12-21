@@ -45,6 +45,7 @@ export function AutoplaceDialog({onClose}: {onClose: () => void}) {
   const [thenRoute, setThenRoute] = useState(() => AutoplaceState.thenRoute);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   const again = useEditor(canUndoAutoplace);
+  const wholeLayout = useEditor(() => !!AutoplaceState.last?.wholeLayout);
   const waiting = useEditor(() => requiredPartsToPlace().length);
   const busy = useEditor(() => !!AutoplaceState.running || !!AutorouteState.running);
   const set = (change: Partial<AutoplaceOptions>) => setSettings(current => ({...current, ...change}));
@@ -62,8 +63,9 @@ export function AutoplaceDialog({onClose}: {onClose: () => void}) {
     <Modal title="Auto-place settings" className="autoroute-card" onClose={onClose} onSubmit={save}>
       <div className="modal-body">
         <p className="share-note">
-          {again ? "Save and place again replaces the last Auto-place layout and its wiring. Parts you placed separately stay in place."
-            : "How Auto-place lays out the parts waiting to be placed. It never moves a part already on the board."}
+          {again && wholeLayout ? "Save and place again redoes the whole layout with these settings. Board-only parts stay in place."
+            : again ? "Save and place again replaces the last Auto-place layout and its wiring. Parts you placed separately stay in place."
+            : "Auto-place adds waiting parts. Redo whole layout also moves parts already placed from the list."}
         </p>
         <div className="autoroute-row">
           <span className="autoroute-label">Spacing</span>

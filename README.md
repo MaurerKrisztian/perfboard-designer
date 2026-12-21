@@ -159,7 +159,9 @@ one too: the same circuit and the same parts, checked against the same schematic
   stripboard each net's pins along one strip, with the cuts between nets. It tries compact, normal
   and roomy layouts, has the autorouter wire each and keeps the best, then wires the board too if
   you like. It never moves a part you've placed, and what won't fit can go off the board, on the
-  case. **By hand** still places them one click at a time.
+  case. **By hand** still places them one click at a time. To start over after changing the
+  schematic, choose **Redo whole layout** in Nets. It clears the wiring and strip cuts and
+  places all the schematic parts together. Parts outside the schematic stay in place.
 - 🎛️ **Parts on the case**: keep space round the board for the pots, jacks, switches, keypads,
   speakers, motors and batteries that sit on the case, and wire them in with leads that end in a
   plug, a screw terminal or a solder joint. In 3D the leads hang in the air from board to case, and

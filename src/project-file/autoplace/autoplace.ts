@@ -1,4 +1,4 @@
-import {fileVersionFor, type ProjectFile} from "../project-file";
+import type {ProjectFile} from "../project-file";
 import type {GridPos} from "../grid";
 import type {PlacedEntry} from "../part-plans";
 import {computeNets} from "../nets";
@@ -12,8 +12,11 @@ import {readAutorouteOptions, type AutorouteOptions} from "../autoroute/options"
 import {readAutoplaceOptions, SPACING_GAPS, type AutoplaceOptions, type PlaceSpacing} from "./options";
 import {preparePlacement, type PlaceModel} from "./place-model";
 import {entryAt} from "./part-shapes";
+import {withParts} from "./placement";
 import {Placer} from "./placer";
 import {anneal, construct, placeLeftovers, polish, recentre, repairRoute} from "./search";
+
+export {withParts, withPlacement} from "./placement";
 
 // The auto-placer: puts a board's parts still to place (the required parts with something to place,
 // requirements.ts's partsToPlace(): an imported netlist's, a schematic's symbols') on it for you, each
@@ -274,23 +277,6 @@ function checkLayout(project: ProjectFile, placer: Placer, spacing: Layout["spac
     rank.push(["roomy", "normal", "compact"].indexOf(spacing), placer.total);
   }
   return layout;
-}
-
-// The project with the parts and cuts added, saying the version that holds them.
-export function withParts(project: ProjectFile, parts: PlacedEntry[], cuts: GridPos[] = []): ProjectFile {
-  const next: ProjectFile = {
-    ...project,
-    board: project.board.type === "stripboard" && cuts.length ? {...project.board, cuts: [...project.board.cuts, ...cuts]} : project.board,
-    placedIcs: [...project.placedIcs, ...parts.flatMap(part => part.kind === "ic" ? [part.entry] : [])],
-    placedStandardComponents: [...project.placedStandardComponents, ...parts.flatMap(part => part.kind === "standard-component" ? [part.entry] : [])],
-    placedAdvancedComponents: [...project.placedAdvancedComponents, ...parts.flatMap(part => part.kind === "advanced-component" ? [part.entry] : [])],
-  };
-  return {...next, version: fileVersionFor(next)};
-}
-
-// The project with an auto-placer's result on it.
-export function withPlacement(project: ProjectFile, result: Pick<AutoplaceResult, "parts" | "cuts">): ProjectFile {
-  return withParts(project, result.parts, result.cuts);
 }
 
 // On a stripboard, a cut between each two things of different owners on one run of strip, where at

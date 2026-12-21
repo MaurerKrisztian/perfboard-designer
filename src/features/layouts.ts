@@ -125,11 +125,13 @@ export function putLayout(layout: LayoutContents) {
 // Resize swaps whole grids. Older undo entries still point to the original live objects.
 export function replaceLayout(layout: LayoutContents, record = true) {
   resetInteraction();
-  if (record) HistoryState.record({type: "set", kind: "layout", from: activeLayout(), to: layout});
+  const change = {type: "set", kind: "layout", from: activeLayout(), to: layout} as const;
+  if (record) HistoryState.record(change);
   putLayout(layout);
   NetHighlightState.current = undefined;
   AutorouteState.last = undefined;
   AutoplaceState.last = undefined;
+  return change;
 }
 
 // Opening a project also resets any view specific to the previous layout.
