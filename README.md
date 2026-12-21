@@ -635,6 +635,18 @@ It's also listed in the [MCP Registry](https://registry.modelcontextprotocol.io)
 [MCP server page](https://perfboarddesigner.com/mcp-server/), and
 [mcp/README.md](mcp/README.md) covers the tools, settings and hosting your own copy.
 
+### Publishing the MCP package, Worker and registry listing
+
+Run these commands from the repo root after installing the MCP dependencies with
+`npm ci --prefix mcp`. When releasing both, publish to npm first so the Worker builds
+with the new version.
+
+| Target | Check | Publish or deploy |
+| --- | --- | --- |
+| [npm package](mcp/README.md#publishing-a-release) | `npm run release:check` | `npm run release` (asks for confirmation) |
+| Cloudflare Worker | `npm run worker:check` | `npm run worker:deploy` |
+| [MCP Registry](mcp/README.md#publishing-a-release) | `npm run registry:check` | `npm run registry:publish` |
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome:

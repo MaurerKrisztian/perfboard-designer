@@ -5,9 +5,15 @@
 // to them as dist/resvg.wasm.
 import {build} from "esbuild";
 import {copyFileSync, readdirSync, readFileSync} from "node:fs";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const {version} = JSON.parse(read("./package.json"));
+// A release builds against a temporary manifest so its version is baked into the
+// bundle without changing the working tree or the normal development build.
+const root = fileURLToPath(new URL(".", import.meta.url));
+const output = process.argv[2] === "--release-dir" ? process.argv[3] : root;
+const {version} = JSON.parse(readFileSync(join(output, "package.json"), "utf8"));
 // The example projects it serves (src/server.ts describes them), by id.
 const EXAMPLES = {
   "555-led-blinker": "perfboard-555-blinker.json",
@@ -32,7 +38,7 @@ const PNG_FONTS = readdirSync(new URL(FONT_DIR, import.meta.url))
 // for the browser into view.html.
 const {outputFiles: [viewScript]} = await build({
   entryPoints: ["src/board-view/view.ts"],
-  absWorkingDir: new URL(".", import.meta.url).pathname,
+  absWorkingDir: root,
   bundle: true,
   write: false,
   minify: true,
@@ -46,7 +52,7 @@ const {outputFiles: [viewScript]} = await build({
 const BOARD_VIEW_HTML = read("./src/board-view/view.html").replace("/*VIEW_SCRIPT*/", () => viewScript.text.replaceAll("</script", "<\\/script"));
 
 const shared = {
-  absWorkingDir: new URL(".", import.meta.url).pathname,
+  absWorkingDir: root,
   bundle: true,
   format: "esm",
   define: {
@@ -70,7 +76,7 @@ const shared = {
 await build({
   ...shared,
   entryPoints: ["src/server.ts"],
-  outfile: "dist/server.js",
+  outfile: join(output, "dist/server.js"),
   platform: "node",
   target: "node22",
   // Bundled CommonJS dependencies may still `require` Node built-ins.
@@ -81,7 +87,7 @@ await build({
 await build({
   ...shared,
   entryPoints: ["src/worker.ts"],
-  outfile: "dist/worker.js",
+  outfile: join(output, "dist/worker.js"),
   platform: "neutral",
   target: "es2022",
   mainFields: ["module", "main"],
@@ -90,4 +96,4 @@ await build({
   external: ["cloudflare:*", "*.wasm"],
 });
 
-copyFileSync(new URL("./node_modules/@resvg/resvg-wasm/index_bg.wasm", import.meta.url), new URL("./dist/resvg.wasm", import.meta.url));
+copyFileSync(new URL("./node_modules/@resvg/resvg-wasm/index_bg.wasm", import.meta.url), join(output, "dist/resvg.wasm"));

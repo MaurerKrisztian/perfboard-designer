@@ -384,14 +384,39 @@ by `server.json`: the hosted address (`remotes`) and the npm package (`packages`
 checks that `package.json`'s `mcpName` is that name, and that you own `perfboarddesigner.com`, by a
 DNS TXT record on the apex domain holding a public key.
 
-1. Bump the version: `npm version patch` (or `minor`), and set the same `version` in `server.json`,
-   both at the top and in its npm package entry.
-2. `npm publish` (it builds first; npm asks for 2FA). Wait until `npm view perfboard-designer-mcp
-   version` shows the new version.
-3. Deploy the Worker if the server changed: `npm run worker:deploy`.
-4. Publish to the registry with [`mcp-publisher`](https://github.com/modelcontextprotocol/registry/releases):
-   `mcp-publisher validate`, then `mcp-publisher login dns --domain perfboarddesigner.com
-   --private-key "$PRIVATE_KEY"` and `mcp-publisher publish`, run in `mcp/`.
+With Node.js 22+ and the MCP dependencies installed (`npm ci --prefix mcp` from the repo root),
+run these commands from the repo root or `mcp/`:
+
+```bash
+npm run release:check  # optional local preview of the next patch
+npm run release        # preview, then ask before publishing to npm
+```
+
+For a feature release use `npm run release -- minor`. For a breaking change use
+`npm run release -- major`. Keep the space between `--` and the version type.
+The same options work with `release:check`. The preview type-checks, builds and packs your current
+working files in a temporary directory, then lists what will ship. It leaves `dist/` alone.
+
+For a real release, the script checks `npm whoami` and the published version before building.
+If npm returns `E401`, run `npm login` with a package maintainer account and retry.
+Check the account, package, version and registry at the prompt. Press Enter to cancel.
+Answer `y` to publish the tarball shown and complete npm's 2FA prompt if requested. Only after
+npm succeeds does the script update `mcp/package.json`, `mcp/package-lock.json` and both versions
+in `mcp/server.json`. It never commits, tags or pushes.
+
+The hosted Worker and MCP Registry are separate. After an npm release, follow these steps.
+
+1. Wait until `npm view perfboard-designer-mcp version` shows the new version.
+2. If the server changed, preview the Worker with `npm run worker:check` from the repo root.
+   Run `npm run worker:deploy` from the root or `mcp/` to deploy using `mcp/wrangler.toml`.
+3. Run `npm run registry:check` from the repo root or `mcp/` to validate `server.json`, check
+   the public npm package and test DNS login. Run `npm run registry:publish` to repeat these
+   checks and immediately publish the listing. Both commands require
+   [`mcp-publisher`](https://github.com/modelcontextprotocol/registry/releases) for validation.
+
+Each command signs a timestamp using `~/.config/mcp-registry/key.pem` and gets a fresh
+MCP Registry token for that run. It keeps the token in memory and leaves the CLI's cached
+login alone. An expired token does not require a new key or a DNS change.
 
 The key pair is made once with OpenSSL 3, its public half added as a TXT record on
 `perfboarddesigner.com` (Cloudflare DNS); keep `key.pem` outside the repo:
@@ -399,7 +424,6 @@ The key pair is made once with OpenSSL 3, its public half added as a TXT record 
 ```bash
 openssl genpkey -algorithm Ed25519 -out ~/.config/mcp-registry/key.pem
 echo "v=MCPv1; k=ed25519; p=$(openssl pkey -in ~/.config/mcp-registry/key.pem -pubout -outform DER | tail -c 32 | base64)"
-PRIVATE_KEY="$(openssl pkey -in ~/.config/mcp-registry/key.pem -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
 ```
 
 ## How things connect
@@ -452,7 +476,10 @@ says how to remake them).
 | `npm run typecheck` | Type-check the server and the editor code it imports |
 | `npm run worker:dev` | Run the Cloudflare Worker locally, at http://localhost:8787/mcp |
 | `npm run worker:deploy` | Publish the Worker to Cloudflare |
-| `npm version patch`, then `npm publish` | Release a new version to npm (`prepublishOnly` builds first; npm asks for 2FA) |
+| `npm run release:check` | Preview the next npm package locally |
+| `npm run release` | Preview and confirm an npm release (defaults to patch) |
+| `npm run registry:check` | Validate the listing, npm version and MCP Registry login |
+| `npm run registry:publish` | Run the checks and publish the MCP Registry listing |
 | `npm run inspect` | Open the server in the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) to try the tools by hand |
 
 ### Requirements and component identities

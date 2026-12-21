@@ -9,6 +9,12 @@
   },
   "scripts": {
     "start": "vite",
+    "release": "node mcp/release.mjs",
+    "release:check": "node mcp/release.mjs --dry-run",
+    "registry:check": "node mcp/registry.mjs",
+    "registry:publish": "node mcp/registry.mjs --publish",
+    "worker:deploy": "npm --prefix mcp run worker:deploy --",
+    "worker:check": "npm --prefix mcp run worker:deploy -- --dry-run",
     "test": "node --test tests/*.test.mjs",
     "build": "tsc && node tools/learn-share-links.mjs --check && vite build",
     "typecheck": "tsc",

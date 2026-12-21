@@ -1,6 +1,6 @@
 {
   "name": "perfboard-designer-mcp",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Create schematics, design perfboard and stripboard layouts, check wiring and open the project in Perfboard Designer through MCP.",
   "license": "AGPL-3.0-only",
   "mcpName": "com.perfboarddesigner/mcp",
@@ -24,6 +24,10 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "release": "node release.mjs",
+    "release:check": "node release.mjs --dry-run",
+    "registry:check": "node registry.mjs",
+    "registry:publish": "node registry.mjs --publish",
     "prepublishOnly": "npm run build",
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
