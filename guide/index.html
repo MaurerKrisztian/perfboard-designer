@@ -1146,6 +1146,14 @@
             matter to you first (a connector where the case needs it) and let it place the rest.
             <strong>By hand</strong>, beside it, places them one click at a time as before.</p>
           <ul>
+            <li>Added a part and want to start over? In <strong>Nets → Required connections</strong>,
+              choose <strong>Redo whole layout</strong>, even if every part is already on the board.
+              After you confirm, Auto-place clears the wiring and strip cuts on this layout and
+              places the existing and new parts together. Your schematic or imported parts list
+              stays intact. Parts outside that list stay in place, but their wiring is cleared too.
+              <strong>Wire it too</strong> routes the required connections again. If a part won't fit
+              or you stop placement, the original layout stays intact. Once placement and routing
+              finish, <strong>Undo</strong> in the placement summary restores the previous layout.</li>
             <li>It lays the board out as you would: the chips first, each other part close to the pins
               it's wired to, so the wires come out short. Screw terminals, jacks and USB sockets go at
               the board's edge with their openings facing out, other connectors near an edge, and a
