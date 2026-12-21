@@ -1,11 +1,10 @@
 # Testing the editor with a coding agent
 
-There's no test suite here on purpose (see CLAUDE.md): changes are checked by using the editor in a
-real browser. This page is for a coding agent doing that: how to start the editor, put a known board
+Run `npm test` for the Auto-place and Autoroute regression tests. Check the editor in a
+real browser too. This page covers how to start the editor, put a known board
 on it, wait for it, drive it, and read back what it holds, without guessing from pixels.
 
-Keep any scripts you write for this outside the repo (in a temp folder): the repo takes no test
-tooling.
+Keep temporary browser scripts outside the repo. No extra test dependencies are needed.
 
 ## Start it
 
@@ -157,6 +156,14 @@ Ctrl+Y twice puts both back. With **Wire it too** off, only the parts appear and
 shows what's left. Repeat on a half-size breadboard (U1 across the channel) and on a copy with
 the board changed to a 20×15 horizontal stripboard with no cuts.
 
+- **IC mounting.** In Auto-place settings select Direct solder. Save and place, then check
+  `project().placedIcs` for `mounting: "direct"` on U1. Undo the placement, reload and verify
+  the preference survives.
+  Restore Defaults and check that newly placed DIP chips use sockets. On breadboard the
+  mounting choice is hidden.
+- **Jumper clearance.** On a soldered board, draw a top jumper between the pin rows of U1.
+  Click the warning in Nets and check that it highlights U1 and that wire. Check both mounting
+  styles. A solder path or solder-side jumper there should leave the warning clear.
 - **Existing copper.** On a 10×4 horizontal stripboard put R1 from [0,0] to [0,3] and R2 from
   [9,0] to [9,3]. Require both pairs of corresponding pins to stay connected. Plan R3 with both
   pins unused. Auto-place R3 with wiring off. Rows 0 and 3 must stay intact. Repeat with board

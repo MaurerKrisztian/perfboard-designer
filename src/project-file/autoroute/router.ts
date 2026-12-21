@@ -1,6 +1,6 @@
 import {RouteCosts} from "./options";
 import {
-  BEND, BOTTOM, COPPER, diagonalCorners, edgeIndex, Island, Layer, lineClass, otherDiagonal, RouteModel, RouteNet,
+  BEND, BOTTOM, COPPER, diagonalCorners, DIP_BODY, edgeIndex, Island, Layer, lineClass, otherDiagonal, RouteModel, RouteNet,
   SOLDER, stepsPassingBy, STRAIGHT, TOP,
 } from "./route-model";
 
@@ -374,6 +374,7 @@ export class Router {
   // of the part, at a little cost; under another part's, only when that's allowed.
   underCost(part: number, net: number): number {
     if (part === -1) return 0;
+    if (part === DIP_BODY) return Infinity;
     return part >= 0 && this.netParts[net].has(part) ? this.costs.underOwn : this.costs.underPart;
   }
 

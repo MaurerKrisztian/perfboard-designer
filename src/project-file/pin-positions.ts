@@ -6,6 +6,7 @@ import {SMD_PACKAGES, smdCoveredHoles} from "../parts/smd-packages";
 import {advancedDefinitionFor} from "../parts/custom-parts";
 import {advancedPartShape, BODY_PAD, boxAround, GridBox, GridPoint, icPins} from "../parts/part-geometry";
 import {PartKind} from "./part-refs";
+import {isModulePart} from "../parts/ic-package";
 
 // Where each placed part's pins land on the board, in grid [column, row] holes: the facts a
 // project file leaves out because they follow from it, for the nets (nets.ts) and for any program
@@ -24,6 +25,8 @@ export type Box = GridBox;
 export interface PartPins {
   ref: string;
   kind: PartKind;
+  // An IC entry can also be a module standing on headers.
+  dip?: true;
   // definitionId, or a chip's or a custom part's name.
   part: string;
   known: boolean;
@@ -79,6 +82,7 @@ export function partPins(project: Pick<ProjectFile, "placedIcs" | "placedStandar
     }
     parts.push({
       ref: ic.ref, kind: "ic", part: ic.name, known: true, pins, coveredHoles,
+      ...(!isModulePart(ic.category, ic.name) ? {dip: true as const} : {}),
       body: boxAround(pins.map(p => ({x: p.at[0], y: p.at[1]})), BODY_PAD),
     });
   }

@@ -30,6 +30,11 @@ const SPACING_TEXT: Record<PlaceSpacing, string> = {
   roomy: "A free hole round every part: the easiest to wire and to solder.",
 };
 
+const IC_MOUNTINGS: {value: AutoplaceOptions["icMounting"]; label: string}[] = [
+  {value: "socket", label: "IC socket"},
+  {value: "direct", label: "Direct solder"},
+];
+
 const EFFORTS: {value: PlaceEffort; label: string}[] = [
   {value: "thorough", label: "Thorough"},
   {value: "fast", label: "Quick"},
@@ -57,13 +62,21 @@ export function AutoplaceDialog({onClose}: {onClose: () => void}) {
     <Modal title="Auto-place settings" className="autoroute-card" onClose={onClose} onSubmit={save}>
       <div className="modal-body">
         <p className="share-note">
-          How Auto-place lays out the parts waiting to be placed. It never moves a part already on the board.
+          {again ? "Save and place again replaces the last Auto-place layout and its wiring. Parts you placed separately stay in place."
+            : "How Auto-place lays out the parts waiting to be placed. It never moves a part already on the board."}
         </p>
         <div className="autoroute-row">
           <span className="autoroute-label">Spacing</span>
           <SegmentedControl id="autoplaceSpacing" options={SPACINGS} value={settings.spacing} onChange={spacing => set({spacing})}/>
           <p className="autoroute-help">{SPACING_TEXT[settings.spacing]}</p>
         </div>
+        {!breadboard && (
+          <div className="autoroute-row">
+            <span className="autoroute-label">IC mounting</span>
+            <SegmentedControl id="autoplaceIcMounting" options={IC_MOUNTINGS} value={settings.icMounting} onChange={icMounting => set({icMounting})}/>
+            <p className="autoroute-help">Auto-place remembers this choice for new DIP chips.</p>
+          </div>
+        )}
         <div className="pdf-sections">
           {!breadboard && (
             <Toggle checked={settings.connectorsAtEdges} onChange={connectorsAtEdges => set({connectorsAtEdges})} title="Connectors at the edges"

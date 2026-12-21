@@ -23,7 +23,8 @@ npm run start     # http://localhost:3000/app/ is the editor
 
 - **Read [ARCHITECTURE.md](ARCHITECTURE.md)** for the part you're changing. It explains how the
   editor is built and where new code goes.
-- **Check it in the browser.** There are no automated tests yet. [docs/testing-with-agents.md](docs/testing-with-agents.md) shows how to open a known
+- **Run `npm test` for Auto-place and Autoroute.** Also check the editor in the browser.
+  [docs/testing-with-agents.md](docs/testing-with-agents.md) shows how to open a known
   board and read back what the editor holds.
 - **Run `npm run lint` and `npm run build`.** Both must pass. Lint also enforces which folders may
   import which. If it stops an import, move the code to the right place rather than silencing it.

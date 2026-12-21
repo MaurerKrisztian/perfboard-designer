@@ -96,7 +96,7 @@ const SIGNAL_COLORS = ["#10b981", "#eab308", "#3b82f6", "#f97316", "#a855f7", "#
 // Problems the router's own wires must never have: a wire would be wrong or untidy where it is.
 const ROUTING_FAULTS = new Set<ProblemKind>([
   "zero-length-wire", "duplicate-wire", "wire-end-loose", "wire-end-in-cut", "socket-taken", "pin-plugged-twice",
-  "wire-over-pin", "wire-over-wire-end", "stray-wires", "wire-end-no-hole", "hole-crowded",
+  "wire-over-pin", "wire-under-ic", "wire-over-wire-end", "stray-wires", "wire-end-no-hole", "hole-crowded",
 ]);
 
 function seededRandom(seed: number): () => number {

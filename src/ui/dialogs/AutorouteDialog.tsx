@@ -113,7 +113,8 @@ export function AutorouteDialog({onClose}: {onClose: () => void}) {
             text="Wires may also run at 45° from hole to hole."/>
           {(stripboard || settings.wires !== "solder") && (
             <Toggle checked={settings.underParts} onChange={underParts => set({underParts})} title="Jumpers under parts"
-              text="Jumpers on top may pass under other parts, which then go in after them. This never frees a hole occupied by a header or socket."/>
+              text={breadboard ? "Jumpers may pass under other parts, which then go in after them."
+                : "Top jumpers may pass under other parts, such as resistors. DIP chips and their sockets always stay clear."}/>
           )}
           {(stripboard || settings.wires !== "solder" || settings.bottomJumpers) && (
             <Toggle checked={settings.crossings === "never"} onChange={never => set({crossings: never ? "never" : "avoid"})} title="No crossings"

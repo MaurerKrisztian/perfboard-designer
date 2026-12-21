@@ -47,8 +47,8 @@ export interface AutorouteOptions {
   crossings: RouteCrossings;
   // Wires may run at 45° between holes.
   diagonals: boolean;
-  // Jumpers on the component side may run under parts (a chip's middle, between a resistor's
-  // leads), which then have to go in after them. Off: only under parts on their own net.
+  // Top jumpers may run under other parts, e.g. between a resistor's leads. Off: only under
+  // parts on their own net. Neither setting allows them under a DIP or socket on a soldered board.
   underParts: boolean;
   // Stripboard: strips may be cut to keep nets apart (under a chip, between parts). Off: only the
   // cuts the board has.
@@ -123,7 +123,7 @@ export interface RouteCosts {
   // The joint at the free end of a bridge next to a pin.
   bridgeJoint: number;
   // Each step a top jumper runs under a part's body (Infinity: never), and under the body of a part
-  // it goes to a pin of (a standing capacitor's, a screw terminal's), which it may always do.
+  // it goes to a pin of (a standing capacitor's, a screw terminal's). DIP_BODY overrides both.
   underPart: number;
   underOwn: number;
   // Stripboard: each hole of strip a net takes, and each cut made.

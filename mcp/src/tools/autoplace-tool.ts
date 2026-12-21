@@ -2,7 +2,7 @@ import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import {
   autoplace, type AutoplaceResult, type UnplacedReason, DEFAULT_AUTOPLACE_OPTIONS, DEFAULT_AUTOROUTE_OPTIONS, partsToPlace, placedIds, PLACE_EFFORTS, PLACE_SPACINGS,
-  type PlaceEffort, type ProjectFile, readAutoplaceOptions,
+  DIP_MOUNTINGS, type PlaceEffort, type ProjectFile, readAutoplaceOptions,
 } from "../editor";
 import {applyEdits, isEditError, pinsOf} from "../edit-project";
 import type {EditOp} from "../edit-ops";
@@ -24,6 +24,7 @@ const byDefault = (value: unknown) => ` Default ${JSON.stringify(value)}.`;
 
 // The settings, with `effort` the server's own default.
 const settingsInput = (effort: PlaceEffort) => z.object({
+  icMounting: z.enum(DIP_MOUNTINGS).optional().describe(`How to mount new DIP chips on a perfboard or stripboard. Modules and existing parts keep their mounting.${byDefault(d.icMounting)}`),
   spacing: z.enum(PLACE_SPACINGS).optional().describe(`Room between parts: "compact" (as close as they fit: the smallest board, hardest to wire), "normal" (a free hole round each chip and module), "roomy" (a free hole round every part: easiest to wire and solder), or "auto" (lays it out all three ways, has the autorouter try each, and keeps the one it wires best, the most compact of equals).${byDefault(d.spacing)}`),
   connectorsAtEdges: z.boolean().optional().describe(`Parts whose front has to face out (screw terminals, jacks, USB sockets: get_part's front) go at the board's edge facing out; other connectors and battery holders near an edge.${byDefault(d.connectorsAtEdges)}`),
   decouplingNearChips: z.boolean().optional().describe(`A capacitor between a chip's supply and ground goes right beside that chip's supply pins.${byDefault(d.decouplingNearChips)}`),
@@ -143,7 +144,10 @@ export function registerAutoplaceTool(server: McpServer, effort: PlaceEffort = d
 function placingOps(result: AutoplaceResult): EditOp[] {
   const ops: EditOp[] = result.parts.map(part => {
     if (part.kind === "standard-component") return {op: "add_part", ref: part.entry.ref, from: part.entry.from, to: part.entry.to};
-    if (part.kind === "ic") return {op: "add_part", ref: part.entry.ref, at: part.entry.at, rotation: part.entry.rotation};
+    if (part.kind === "ic") {
+      const {ref, at, rotation, mounting} = part.entry;
+      return {op: "add_part", ref, at, rotation, ...(mounting ? {mounting} : {})};
+    }
     const {ref, at, rotation, rows, cols} = part.entry;
     return {op: "add_part", ref, at, rotation, ...(rows > 1 || cols > 1 ? {rows, cols} : {})};
   });

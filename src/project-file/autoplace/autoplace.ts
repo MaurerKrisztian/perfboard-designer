@@ -3,6 +3,7 @@ import type {GridPos} from "../grid";
 import type {PlacedEntry} from "../part-plans";
 import {computeNets} from "../nets";
 import {partPins} from "../pin-positions";
+import {readMounting} from "../mounting";
 import {checkBoard, type BoardProblem, type ProblemKind} from "../board-checks";
 import {validateRequirements} from "../requirements";
 import {ratsnest} from "../ratsnest";
@@ -82,7 +83,7 @@ export interface AutoplaceResult {
 const PLACING_FAULTS = new Set<ProblemKind>([
   "custom-without-spec", "unknown-part", "across-edge", "pin-off-board", "leads-in-one-hole", "smd-span", "smd-no-pads",
   "hole-shared", "parts-overlap", "smd-pad-shared", "wire-end-on-pin", "pin-in-cut", "pin-no-hole", "hole-crowded",
-  "wire-over-pin", "part-shorted", "rails-shorted", "strip-joins-pins",
+  "wire-over-pin", "wire-under-ic", "part-shorted", "rails-shorted", "strip-joins-pins",
 ]);
 
 function seededRandom(seed: number): () => number {
@@ -179,13 +180,14 @@ function search(
       const placer = new Placer(model, {
         chipGap: gaps.chips, otherGap: gaps.others, connectorsAtEdges: settings.connectorsAtEdges,
         decouplingNearChips: settings.decouplingNearChips,
+        preferDipClearance: model.type === "perfboard" && !!route && route.wires !== "solder" && !route.bottomJumpers,
       });
       const unplaced = construct(placer);
       anneal(placer, steps, random, fraction => progress((tries + fraction * 0.8) / attempts * 0.95));
       polish(placer);
       recentre(placer);
       if (unplaced.length) placeLeftovers(placer, unplaced);
-      const layout = checkLayout(project, placer, spacing, known, route);
+      const layout = checkLayout(project, placer, spacing, settings.icMounting, known, route);
       if (!best || better(layout, best)) best = layout;
       tries++;
       progress(tries / attempts * 0.95);
@@ -204,7 +206,7 @@ function search(
       retries--;
       tries++;
       progress(0.95 + 0.05 * (limit - retries) / limit);
-      const candidate = checkLayout(project, current.placer, current.spacing, known, route);
+      const candidate = checkLayout(project, current.placer, current.spacing, settings.icMounting, known, route);
       // A retry must make a new connection. Cosmetic improvements can exhaust the retries
       // before reaching another pin of the failed net.
       if (candidate.missing >= current.missing || !better(candidate, current)) return false;
@@ -218,7 +220,8 @@ function search(
 
 // Validate each candidate before ranking it. Every failed round removes at least one part.
 // Rebuild cuts after each removal, so the router judges exactly what the caller will receive.
-function checkLayout(project: ProjectFile, placer: Placer, spacing: Layout["spacing"], known: Set<string>, route?: AutorouteOptions): Layout {
+function checkLayout(project: ProjectFile, placer: Placer, spacing: Layout["spacing"], icMounting: AutoplaceOptions["icMounting"],
+  known: Set<string>, route?: AutorouteOptions): Layout {
   const model = placer.model;
   const entries = new Map<number, PlacedEntry>();
   const unplaced: AutoplaceResult["unplaced"] = [];
@@ -230,6 +233,11 @@ function checkLayout(project: ProjectFile, placer: Placer, spacing: Layout["spac
     const placed = entryAt(part.info.shapes[placer.shape[p]], [placer.col[p], placer.row[p]]);
     placed.entry.ref = part.ref;
     placed.entry.instanceId = part.id;
+    // Trial routes need the same pin access as the final board. Omit the default socket.
+    if (placed.kind === "ic" && model.type !== "breadboard" && !placer.isOffBoard(p)) {
+      const mounting = readMounting(placed.entry, icMounting);
+      if (mounting === "direct") placed.entry.mounting = mounting;
+    }
     entries.set(p, placed);
   });
   let cuts = cutsFor(placer);
@@ -370,6 +378,7 @@ function problemRefs(problem: BoardProblem): string[] {
     case "smd-span":
     case "smd-no-pads":
     case "wire-end-on-pin":
+    case "wire-under-ic":
     case "pin-in-cut":
     case "pin-no-hole":
     case "strip-joins-pins":

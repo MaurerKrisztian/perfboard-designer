@@ -61,6 +61,8 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
       ? `${at} The pin blocks top access. Use a free hole on the same uncut strip.`
       : `${at} The pin blocks top access. End the wire in a free adjacent hole with a solder bridge to the pin, or use side "bottom".`;
   }
+  case "wire-under-ic":
+    return `${wire(problem.wire)} runs under ${problem.ref} and may obstruct the chip or socket. Route it around the chip or on the solder side.`;
   case "wire-end-loose": {
     const off = problem.offBoard;
     return `${wire(problem.wire)} ends at ${showHole(problem.at)}, ${off ? "off the board, " : ""}which has no pin and no other wire: that end connects to nothing.${off ? " Off the board a wire is soldered to a part's pin: end it on one." : ""}`;

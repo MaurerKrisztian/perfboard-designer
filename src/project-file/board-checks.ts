@@ -5,14 +5,13 @@ import {ProjectFile} from "./project-file";
 import {Box, partPins, PartPins, PlacedPin} from "./pin-positions";
 import {isFemaleHeader, pluggedParts} from "./plugged-parts";
 import {isInWorkspace, isOnBoard, offBoardSpace, straddlesEdge} from "./off-board";
-import {isBottomWire, isSolderPath, solderPathHoles} from "./wire-path";
-import {wireFittings} from "./wire-fittings";
+import {isBottomWire, isSolderPath, solderPathHoles, WireLeg, wireLegs, wirePoints} from "./wire-path";
+import {isLead, wireFittings} from "./wire-fittings";
 import {layoutProjectWires} from "./wire-crossings";
 import {RailLevel, ShortedRails, shortedRails, supplyRails} from "./rails";
 import {breadboardHole, breadboardShape, singleContact, railName} from "./breadboard";
 import {ShortedPart, shortedParts} from "./shorted-parts";
 import {PolarityWarning, polarityWarnings} from "./polarity";
-import {isModulePart} from "../parts/ic-package";
 import {CUSTOM_PART_ID} from "../parts/custom-parts";
 import {smdPackageOf} from "../parts/component-definitions";
 import {smdPadsFit} from "../parts/smd-packages";
@@ -68,6 +67,7 @@ export type BoardProblem = {level: CheckLevel} & (
   | {kind: "zero-length-wire"; wire: number; at: GridPos}
   | {kind: "duplicate-wire"; wire: number; first: number; from: GridPos; to: GridPos}
   | {kind: "wire-end-on-pin"; wire: number; at: GridPos; ref: string; pin: number; bottomHeader?: boolean}
+  | {kind: "wire-under-ic"; wire: number; ref: string}
   | {kind: "wire-end-loose"; wire: number; at: GridPos; offBoard: boolean}
   | {kind: "socket-taken"; wire: number; header: string; pin: number; part: string}
   | {kind: "pin-plugged-twice"; wires: number[]; ref: string; pin: number}
@@ -123,6 +123,7 @@ export function checkBoard(project: ProjectFile, netlist: Netlist = computeNets(
   checkParts(board);
   checkHoles(board);
   checkWireEnds(board);
+  if (project.board.type !== "breadboard") checkDipClearance(board);
   checkPlugs(board);
   if (project.board.type === "stripboard") checkStrips(board);
   if (project.board.type === "breadboard") checkBreadboard(board);
@@ -177,6 +178,8 @@ export function problemPlaces(problem: BoardProblem, project: ProjectFile): {hol
     return {holes: [problem.at], wires: [problem.wire]};
   case "duplicate-wire":
     return {holes: [problem.from, problem.to], wires: [problem.first, problem.wire]};
+  case "wire-under-ic":
+    return {holes: pinsOf(problem.ref), wires: [problem.wire]};
   case "socket-taken":
     return {holes: [project.wires[problem.wire].from, project.wires[problem.wire].to], wires: [problem.wire]};
   case "pin-plugged-twice":
@@ -332,8 +335,7 @@ function checkCopperSide(at: GridPos, users: {part: PartPins; user: HoleUser}[],
 
 // Wires of no length, running between the same holes as another, or (on a perfboard, or off the
 // board) ending in an empty hole. A solder path joins all its holes, so only the first two apply to
-// it (the nets show one joining nothing). A wire ending under a part's body isn't judged: a part
-// may stand over the board (plugged into female headers, or on long leads) with wiring under it.
+// it (the nets show one joining nothing).
 function checkWireEnds({project, parts, plugged, problems, badEnds}: Board) {
   const access = project.board.type === "breadboard" ? undefined : topPinAccess(project, parts, plugged);
   const fittings = wireFittings(project);
@@ -375,6 +377,46 @@ function checkWireEnds({project, parts, plugged, problems, badEnds}: Board) {
       if ((project.board.type === "perfboard" || !isOnBoard(project.board, end)) && !pinHoles.has(holeKey(end)) && (wireConnections.get(holeKey(end)) ?? 0) < 2) {
         problems.push({level: "warning", kind: "wire-end-loose", wire: i, at: end, offBoard: !isOnBoard(project.board, end)});
         badEnds.add(i);
+      }
+    }
+  });
+}
+
+// Clip the leg to the rectangle between the outermost pin centres. A manual wire can cross
+// between holes at any angle. Just touching a pin from outside takes no room under the chip.
+function runsUnderDip({from, to}: WireLeg, box: Box): boolean {
+  let start = 0, end = 1;
+  for (const axis of [0, 1] as const) {
+    const min = Math.ceil(axis === 0 ? box.left : box.top);
+    const max = Math.floor(axis === 0 ? box.right : box.bottom);
+    const delta = to[axis] - from[axis];
+    if (!delta) {
+      if (from[axis] < min || from[axis] > max) return false;
+      continue;
+    }
+    const a = (min - from[axis]) / delta, b = (max - from[axis]) / delta;
+    start = Math.max(start, Math.min(a, b));
+    end = Math.min(end, Math.max(a, b));
+  }
+  return start < end;
+}
+
+function checkDipClearance({project, parts, holes, problems}: Board) {
+  const chips = parts.filter(part => part.dip && part.pins.every(pin => isOnBoard(project.board, pin.at)));
+  if (!chips.length) return;
+  project.wires.forEach((wire, i) => {
+    if (isSolderPath(wire) || isBottomWire(wire) || sameHole(wire.from, wire.to)) return;
+    // A lead to the case hangs above the board. Only its landing needs clearance.
+    const lead = isLead(wire, project.board);
+    const points = lead ? [wire.from, wire.to] : wirePoints(wire);
+    const covered = new Set<PartPins>();
+    for (const at of points) {
+      for (const {part, user} of holes.get(holeKey(at)) ?? []) if (user.body) covered.add(part);
+    }
+    const legs = lead ? [] : wireLegs(wire);
+    for (const chip of chips) {
+      if (covered.has(chip) || legs.some(leg => chip.body && runsUnderDip(leg, chip.body))) {
+        problems.push({level: "warning", kind: "wire-under-ic", wire: i, ref: chip.ref});
       }
     }
   });
@@ -528,14 +570,14 @@ function checkWiresOverHoles({project, parts, nets, problems}: Board) {
 // Pins on no net with another pin: a two-lead part's can't be left so, and a chip's seldom are.
 // Other parts' (headers, modules, connectors) often are, so they're left to the nets' list of
 // unconnected pins, as are a chip's no-connect pins. Returns the pins reported.
-function checkLoosePins({project, nets, problems}: Board): Set<NetPin> {
-  const modules = new Set(project.placedIcs.filter(ic => isModulePart(ic.category, ic.name)).map(ic => ic.ref));
+function checkLoosePins({parts, nets, problems}: Board): Set<NetPin> {
+  const chips = new Set(parts.filter(part => part.dip).map(part => part.ref));
   const loose = nets.nets
     .filter(net => net.pins.length === 1)
     .map(net => net.pins[0])
     // In a cut hole is reported already; a no-connect pin is meant to be left alone.
     .filter(pin => nets.netAt(pin.at) && (pin.kind === "standard-component"
-      || pin.kind === "ic" && !modules.has(pin.ref) && !NO_CONNECT.test(pin.label ?? "")))
+      || pin.kind === "ic" && chips.has(pin.ref) && !NO_CONNECT.test(pin.label ?? "")))
     .sort(comparePins);
   const byPart = new Map<string, NetPin[]>();
   for (const pin of loose) byPart.set(pin.ref, [...(byPart.get(pin.ref) ?? []), pin]);

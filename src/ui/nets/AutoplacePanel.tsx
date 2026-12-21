@@ -85,7 +85,7 @@ export function AutoplaceResult({last}: {last: AutoplaceOutcome}) {
       <div className="reqs-actions">
         {undoable && <button disabled={busy} onClick={undoAutoplace}><Icon name="undo"/>Undo</button>}
         {undoable && <button disabled={busy} title="Take these parts back off and lay them out another way" onClick={() => void placeAgain()}>Another layout</button>}
-        {unplaced.length > 0 && <button onClick={() => openDialog({kind: "autoplace"})}>Settings</button>}
+        {(undoable || unplaced.length > 0) && <button onClick={() => openDialog({kind: "autoplace"})}>Settings</button>}
         <button className="reqs-link" onClick={dismissAutoplaceResult}>OK</button>
       </div>
     </div>

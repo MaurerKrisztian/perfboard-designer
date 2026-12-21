@@ -20,6 +20,7 @@ export interface PlacerSettings {
   otherGap: number;
   connectorsAtEdges: boolean;
   decouplingNearChips: boolean;
+  preferDipClearance: boolean;
 }
 
 // How much each thing counts, in holes of wire.
@@ -532,6 +533,14 @@ export class Placer {
     const box = this.boxes[p] as GridBox;
     if (this.isOffBoard(p)) return shape.penalty + OFF_BOARD;
     let cost = shape.penalty;
+    // A row flush with the edge has no free holes for jumpers on either side of its pins.
+    // Charge one hole per pin in that row, but still let the chip fit on a crowded board.
+    if (this.settings.preferDipClearance && shape.dipRows && part.nets.length) {
+      const atEdge = shape.dipRows === "horizontal"
+        ? box.top < 0 || box.bottom >= m.rows - 1
+        : box.left < 0 || box.right >= m.cols - 1;
+      if (atEdge) cost += shape.pins.length / 2;
+    }
     if (m.type === "stripboard" && part.info.twoLead) {
       const [a, b] = shape.pins.map(pin => this.hole(this.col[p] + pin.dx, this.row[p] + pin.dy));
       if (m.group[a] >= 0 && m.group[a] === m.group[b]) cost += ALONG_STRIP;

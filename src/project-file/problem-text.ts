@@ -109,6 +109,12 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
       refs: [problem.ref],
     };
   }
+  case "wire-under-ic":
+    return {
+      title: `${Wire(problem.wire)} runs under ${problem.ref}`,
+      detail: "The jumper can prevent the chip or socket from sitting flat. Route it around the chip or on the solder side.",
+      refs: [problem.ref],
+    };
   case "wire-end-loose":
     if (project.board.type === "breadboard" && !problem.offBoard) {
       return {title: "A wire ends in an empty strip", detail: `${Wire(problem.wire)} ends at ${hole(problem.at)}, and nothing else is in that strip, so that end connects to nothing.`, refs: []};

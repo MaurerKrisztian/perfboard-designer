@@ -1,3 +1,5 @@
+import {DIP_MOUNTINGS} from "../mounting";
+
 // What the auto-placer is asked for: the Auto-place settings in the editor, or a program's. Pure
 // data, read by readAutoplaceOptions(), which fills in whatever is missing or not understood. Each
 // choice's values are listed once here, for the reader below and for anything that offers them (the
@@ -16,6 +18,8 @@ export type PlaceEffort = typeof PLACE_EFFORTS[number];
 
 export interface AutoplaceOptions {
   spacing: PlaceSpacing;
+  // Only for new DIP chips on a soldered board.
+  icMounting: typeof DIP_MOUNTINGS[number];
   // Connectors that face out (screw terminals, jacks, USB sockets: a definition's `front`) go at the
   // board's edge with their opening outwards, and other connectors and battery holders near an edge.
   connectorsAtEdges: boolean;
@@ -26,6 +30,7 @@ export interface AutoplaceOptions {
 
 export const DEFAULT_AUTOPLACE_OPTIONS: AutoplaceOptions = {
   spacing: "auto",
+  icMounting: DIP_MOUNTINGS[0],
   connectorsAtEdges: true,
   decouplingNearChips: true,
   effort: "thorough",
@@ -42,6 +47,7 @@ export function readAutoplaceOptions(value: unknown): AutoplaceOptions {
   const d = DEFAULT_AUTOPLACE_OPTIONS;
   return {
     spacing: oneOf(raw.spacing, PLACE_SPACINGS, d.spacing),
+    icMounting: oneOf(raw.icMounting, DIP_MOUNTINGS, d.icMounting),
     connectorsAtEdges: flag(raw.connectorsAtEdges, d.connectorsAtEdges),
     decouplingNearChips: flag(raw.decouplingNearChips, d.decouplingNearChips),
     effort: oneOf(raw.effort, PLACE_EFFORTS, d.effort),

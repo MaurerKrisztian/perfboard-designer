@@ -375,11 +375,12 @@ npm run start        # dev server: http://localhost:3000 (landing), /app/ is the
 npm run build        # production build to dist/ (stops if learn/'s example links are stale)
 npm run learn-links  # rewrite learn/'s example share links from examples/*.json
 npm run lint         # eslint ./src
+npm test             # Auto-place and Autoroute regression tests
 npm run format       # prettier
 npm run deploy       # build + publish to GitHub Pages
 ```
 
-There are no automated tests: changes are checked by hand in the browser (section 13).
+Also check changes by hand in the browser (section 13).
 
 ## 2. Map of the code
 
@@ -1343,8 +1344,8 @@ they never disagree.
 - **Notes** are worth a look but often meant: a wire passing or bending over a pin or a wire's end
   it doesn't join, a strip joining a chip's own pins, wires crossing, two surface-mount parts'
   pads on one pad.
-- A wire ending under a part's body isn't judged: a part may stand over the board, plugged into
-  female headers or on long leads, with wiring under it.
+- On perfboard and stripboard, a top jumper under a DIP chip or socket raises a warning.
+  Other parts may stand above wiring on headers or long leads.
 - Only the words differ. `problem-text.ts` words each problem for people (hole names, "the wire
   from A3 to C3"); the MCP server's `mcp/src/problem-messages.ts` words it for agents ([col, row],
   `wires[i]`, what to change in the file). `problemPlaces()` gives the holes and wires to light up.
@@ -1446,7 +1447,8 @@ on the board. `withAdditions()` puts them on the board, with the file version th
   the others (kept when no worse), and a net that didn't fit may push aside the nets in its way when
   they still fit elsewhere. A top jumper may run under a part's body to that part's own pin (a
   standing capacitor's, a screw terminal's), and under any other part's only with the setting on,
-  each at a cost (`underCost()`).
+  each at a cost (`underCost()`). On perfboard and stripboard, `DIP_BODY` blocks top jumper ends,
+  bends and steps regardless of net or setting. The solder side remains available.
 - `assemble.ts`: the routes as file entries: each net's steps as wires from an end, junction or
   branch to the next, bending where they turn (`chainsOf()`, `wireOf()`); leads to pins off the
   board (`leadsFor()`, nearest first, preferring a connector's pin, never more than `plugRoom`
@@ -1505,7 +1507,8 @@ puts them on, with the file version that holds them.
 
 - `options.ts`: what it's asked (`AutoplaceOptions`: `spacing`, the room it leaves between parts
   (`compact`, none; `normal`, a free hole round each chip and module; `roomy`, round every part; or
-  `auto`, below), whether connectors go at the edges and decoupling capacitors by their chips, and
+  `auto`, below), `icMounting` (socket or direct solder for new DIP chips on a soldered board),
+  whether connectors go at the edges and decoupling capacitors by their chips, and
   `effort`), each choice's values listed once (`PLACE_SPACINGS`…) for the reader and the MCP tool's
   schema. `readAutoplaceOptions()` fills in whatever's missing or not understood.
 - `part-shapes.ts`: every way a part to place can lie, each a shape: its pins, the holes under its
@@ -1535,7 +1538,9 @@ puts them on, with the file version that holds them.
   leanings (a front's distance from the edge it faces, another connector's or a battery holder's from
   the nearest edge, a lead spacing other than its usual one, a two-lead part along a stripboard's
   strip, a gentle pull to the middle), and a decoupling capacitor's distance from its chip's supply
-  pins. A stripboard keeps the copper between existing contacts intact, including wire ends.
+  pins. When judging perfboard layouts with jumpers only on top, a DIP pin row against the board
+  edge costs one hole per pin. A stripboard keeps the copper between existing contacts
+  intact, including wire ends.
   Moving a part can split a different net or reunite it, so `affectedNets()` includes the nets
   on the strips at both the old and new positions in each trial and committed move.
 - `search.ts` starts with the biggest and most connected parts. If that leaves parts out, `pack()`
@@ -2215,8 +2220,8 @@ Check server changes with a throwaway script outside the repo that drives the bu
 - **Checks before a change is done:**
   - editor: `npx tsc --noEmit` and `npm run lint`;
   - server: `cd mcp && npm run typecheck && npm run build`.
-- **Testing:** there's no test suite, and none should be added. Check changes by hand in the
-  browser (`npm run start`, `/app/`), e.g. by opening `examples/*.json` through File › Import.
+- **Testing:** `npm test` runs the Auto-place and Autoroute tests with Node's built-in runner and Vite.
+  Check UI changes in the browser (`npm run start`, `/app/`) with `examples/*.json` through File › Import.
 - **Videos:** `tools/demo-video/` films the editor from scripted scenes (the tour's clips, demo and
   tutorial videos). It isn't test tooling and adds no dependency: it uses a Playwright and ffmpeg
   already on the machine. The narrated demo video is made by `demo/` (`demo/README.md`): its scenes

@@ -32,6 +32,8 @@ export interface PartShape {
   box: GridBox;
   // On the copper side (a surface-mount part): it meets only what's on that face.
   bottom: boolean;
+  // A DIP needs space outside its two rows for jumper ends.
+  dipRows?: "horizontal" | "vertical";
   // Which way its front faces (a definition's `front`: a jack's opening, a screw terminal's wire
   // openings), once turned.
   front?: PartSide;
@@ -174,7 +176,9 @@ function shapeOf(entry: PlacedEntry, front?: PartSide): PartShape | undefined {
   const box = placed.body ?? boxAround(pins);
   const cells = cellsIn(box, pins);
   for (const [dx, dy] of placed.coveredHoles) if (!cells.some(c => c.dx === dx && c.dy === dy)) cells.push({dx, dy});
-  return {entry, pins, cells, box, bottom: false, ...(front ? {front} : {}), penalty: 0};
+  const shape: PartShape = {entry, pins, cells, box, bottom: false, ...(front ? {front} : {}), penalty: 0};
+  if (placed.dip && entry.kind === "ic") shape.dipRows = entry.entry.rotation % 180 ? "horizontal" : "vertical";
+  return shape;
 }
 
 function boxAround(pins: ShapePin[]): GridBox {

@@ -8,13 +8,13 @@ import {isOnBoard} from "./off-board";
 import {pluggedParts} from "./plugged-parts";
 
 type Package = Pick<SavedIc, "category" | "name"> | Pick<SavedAdvancedComponent, "definitionId" | "custom">;
-const DIP: readonly Mounting[] = ["socket", "direct"];
+export const DIP_MOUNTINGS = ["socket", "direct"] as const;
 const HEADER: readonly Mounting[] = ["top", "bottom"];
 const MODULE: readonly Mounting[] = ["headers", "removable", "wire-legs"];
 
 // First choice is the default for files without a mounting preference.
 export function mountingChoices(entry: Package): readonly Mounting[] {
-  if ("name" in entry) return isModulePart(entry.category, entry.name) ? MODULE : DIP;
+  if ("name" in entry) return isModulePart(entry.category, entry.name) ? MODULE : DIP_MOUNTINGS;
   if (entry.definitionId === "header-pins" || entry.definitionId === "female-header") return HEADER;
   return catalogDefinitionFor(entry)?.breakout ? MODULE : [];
 }

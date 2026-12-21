@@ -1,5 +1,5 @@
 export {cornerHole, cornerName} from "../../src/project-file/mounting-holes";
-export {mountingChoices, boardMountings} from "../../src/project-file/mounting";
+export {mountingChoices, boardMountings, DIP_MOUNTINGS} from "../../src/project-file/mounting";
 // Everything this server takes from the editor (../../src): its project file format, parts
 // definitions, the shared code that reads a board (pins, nets, wire crossings, share links), the
 // board renderer and the autorouter.

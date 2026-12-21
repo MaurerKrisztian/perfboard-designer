@@ -369,7 +369,7 @@
           <h3 id="mounting">Mounting ICs, modules and headers</h3>
           <p>
             Select a chip or module on the board and choose <strong>Mounting</strong>. ICs start in a
-            socket and modules on male headers. You can solder an IC directly, fit a removable module
+            socket by default and modules on male headers. You can solder an IC directly, fit a removable module
             with female headers on the board, or give a module short wire legs. The 3D view, component
             list and build guide follow your choice. If you already placed female headers under the
             part, the editor uses those and counts them only once.
@@ -902,7 +902,7 @@
             female headers into theirs. A link goes in earlier
             only when it has to, and its line says so: one that fits beside a thin exposed lead goes in
             with that part, as the two go through the hole together and are soldered as one joint (a hole
-            already full of solder takes no second lead), and one that a part sits over, under a chip say,
+            already full of solder takes no second lead), and one that a part sits over, such as a resistor,
             is laid just before that part. Each
             line says what the part is and which way round it goes: a diode's band, an LED's flat side, an
             electrolytic capacitor's stripe or a chip's pin 1, by the hole. A wire's line says how long a
@@ -1159,6 +1159,11 @@
               round every part), connectors at the edges, decoupling capacitors by their chips, whether
               to wire it too, and a quick or a thorough search. It works in the background;
               <strong>Stop</strong> ends it without placing anything.</li>
+            <li>On perfboard and stripboard, choose <strong>IC mounting</strong> in Auto-place settings.
+              Pick <strong>IC socket</strong> (the default) or <strong>Direct solder</strong>.
+              The editor remembers your choice for new DIP chips. Modules and parts already on the
+              board keep their mounting. To redo the last run, open <strong>Settings</strong> in
+              the Auto-place result and choose <strong>Save and place again</strong>.</li>
           </ul>
         </section>
         <section id="autoroute">
@@ -1190,6 +1195,10 @@
               all, colours by net or the Wire section's colour, and a quick or a thorough search. Wires are
               as wide as the Wire section says. <strong>Save and route again</strong> takes back what it
               just added and tries the new settings, so you can compare.</li>
+            <li>On perfboard and stripboard, top jumpers always go around DIP chips and sockets,
+              even with <strong>Jumpers under parts</strong> on. Solder paths and solder-side jumpers
+              can still run underneath. If an existing jumper could get in the way, the Nets panel
+              flags it so you can move it.</li>
             <li><strong>Use separate holes for jumpers</strong> is on by default. Even in
               <strong>Jumpers</strong> mode the router can bridge neighboring pads at a pin. On
               stripboard it uses the strip. Turn the setting off to allow sharing with thin, exposed

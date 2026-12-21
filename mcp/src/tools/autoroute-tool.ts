@@ -30,7 +30,7 @@ const settingsInput = z.object({
   look: z.enum(ROUTE_LOOKS).optional().describe(`What it prefers: "straight" (few bends and square corners, even where a wire gets longer), "balanced" (short wires with few bends and crossings) or "short" (the shortest wires, bending wherever that saves length).${byDefault(d.look)}`),
   crossings: z.enum(ROUTE_CROSSINGS).optional().describe(`"avoid": a jumper crosses another only where there's no other way; "never": not at all, even if a net then can't be wired.${byDefault(d.crossings)}`),
   diagonals: z.boolean().optional().describe(`Wires may also run at 45° from hole to hole.${byDefault(d.diagonals)}`),
-  underParts: z.boolean().optional().describe(`Jumpers on top may pass under other parts' bodies (a chip's middle, between a resistor's leads), which then go in after them. A wire may always reach under a part to that part's own pin.${byDefault(d.underParts)}`),
+  underParts: z.boolean().optional().describe(`Top jumpers may pass under other parts, such as resistors. On perfboard and stripboard they never run under DIP chips or sockets, even on their own net.${byDefault(d.underParts)}`),
   cuts: z.boolean().optional().describe(`Stripboard: strips may be cut to keep nets apart. false: only the board's own cuts, which fromScratch then keeps.${byDefault(d.cuts)}`),
   colors: z.enum(ROUTE_COLORS).optional().describe(`"by-net": supplies red, ground black, every other net a colour of its own; "single": every jumper in \`color\`.${byDefault(d.colors)}`),
   color: z.string().regex(ROUTE_COLOR).optional().describe(`With colors "single", the jumpers' colour, "#rrggbb".${byDefault(d.color)}`),

@@ -44,6 +44,9 @@ export const lineClass = (dir: number) => [H, D1, V, D2][dir & 3];
 // A pin no requirement mentions: no net's, so neither joined to one nor kept from one.
 export const NEUTRAL = -1;
 
+// Neither a DIP nor its socket leaves reliable clearance for a top jumper.
+export const DIP_BODY = -3;
+
 export interface Island {
   // Holes on the board it already holds: pins, wire ends, solder paths' holes and, on a stripboard,
   // the copper between them. Any of them will do to connect it.
@@ -109,7 +112,7 @@ export interface RouteModel {
   // Jumpers passing or bending over it, by face: line classes and BEND.
   pass: [Uint8Array, Uint8Array];
   // Under a part's body on the component side: the part's index (in partPins() order), -1 none,
-  // -2 several.
+  // -2 several, DIP_BODY always blocked (even where bodies overlap).
   covered: Int32Array;
   // Steps (n*4: from each hole east, south-east, south and south-west) under a part's body, the same.
   under: Int32Array;
@@ -501,12 +504,15 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
 
   // What the parts' bodies cover, on the component side, by part (its index in `parts`).
   const covered = new Int32Array(n).fill(-1), under = new Int32Array(n * 4).fill(-1);
-  const cover = (list: Int32Array, i: number, part: number) => list[i] = list[i] === -1 || list[i] === part ? part : -2;
-  parts.forEach((part, index) => {
+  const cover = (list: Int32Array, i: number, part: number) => {
+    if (list[i] !== DIP_BODY) list[i] = part === DIP_BODY ? DIP_BODY : mergeOwner(list[i], part);
+  };
+  parts.forEach((part, partIndex) => {
     if (part.pins.some(p => !isOnBoard(board, p.at))) return;
     // A surface-mount part lies on the copper side, and one on neighbouring holes covers nothing there
     // but the step between its own pads.
     if (part.side === "bottom" || part.bottomHeader) return;
+    const index = part.dip && !breadboard ? DIP_BODY : partIndex;
     const pinHoles = new Set(part.pins.map(p => holeAt(p.at)));
     for (const at of part.coveredHoles) if (holeAt(at) >= 0) cover(covered, holeAt(at), index);
     // Steps whose middle is inside `inside` (and holes, but its pins), in a box round the part.
