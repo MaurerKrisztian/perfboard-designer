@@ -251,6 +251,11 @@ function moduleBoard(left: number, top: number, right: number, bottom: number): 
   };
 }
 
+// Overall envelope including any socket overhang, with the first pin measured from its top left.
+function moduleBoardMm(width: number, depth: number, pinX: number, pinY: number) {
+  return moduleBoard(-pinX / 2.54, -pinY / 2.54, (width - pinX) / 2.54, (depth - pinY) / 2.54);
+}
+
 // Where a module's pin names sit: on the board beside a header along its edge.
 const LABEL_ABOVE_PINS: PinOffset = {dx: 0, dy: -0.62};
 const LABEL_BELOW_PINS: PinOffset = {dx: 0, dy: 0.62};
@@ -957,6 +962,25 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     ...moduleBoard(-3.42, -13.28, 6.42, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
   },
   {
+    // Blue EVB V2.2. The SIM holder is underneath, the header on the right when looking down
+    // on the modem. Pin 1's edge offsets are estimated from the photo.
+    id: "sim800l-evb", breakout: true, refPrefix: "M", category: "modules.wireless", name: "SIM800L EVB (GSM/GPRS)", fallbackLabel: "SIM800L",
+    keywords: ["sim800l", "evb", "v2.2", "gsm", "gprs", "cellular", "2g", "sms", "modem", "uart", "module"],
+    pinOffsets: Array.from({length: 7}, (_, dy) => ({dx: 0, dy})),
+    pinLabels: ["5VIN", "GND", "VDD", "TXD", "RXD", "GND", "RST"], bodyColor: "#164875",
+    ...moduleBoardMm(39, 27, 37.1, 8.1), pinLabelOffset: {dx: -0.8, dy: 0},
+    front: {side: "up", what: "SIM card slot underneath"}
+  },
+  {
+    // 23 × 25 mm PCB plus the 3 mm RJ45 overhang. Number both rows from the jack end.
+    id: "w5500-lite", breakout: true, refPrefix: "M", category: "modules.networking", name: "W5500 Lite Ethernet (SPI)", fallbackLabel: "W5500",
+    keywords: ["w5500", "wiznet", "ethernet", "rj45", "spi", "lan", "tcp/ip", "hw-884", "module"],
+    pinOffsets: [0, 8].flatMap(dx => Array.from({length: 6}, (_, dy) => ({dx, dy}))),
+    pinLabels: ["GND", "GND", "MOSI", "SCK", "CS", "INT", "GND", "3V3", "3V3", "NC", "RST", "MISO"], bodyColor: "#18764e",
+    ...moduleBoardMm(23, 28, 1.34, 9.5), pinLabelOffsets: dualRowLabelSpots(6),
+    front: {side: "up", what: "RJ45 socket"}
+  },
+  {
     // ZS-042 module, 38 × 22 mm, drawn lying flat. Its right-angle pins stand it up instead unless
     // they're swapped for straight ones.
     id: "ds3231-module", breakout: true, refPrefix: "M", category: "modules.storage", name: "Real-Time Clock (DS3231, ZS-042)", fallbackLabel: "DS3231",
@@ -970,6 +994,14 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["sd card", "microsd", "tf card", "storage", "logger", "spi", "catalex", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["GND", "VCC", "MISO", "MOSI", "SCK", "CS"], bodyColor: "#1a4fa0",
     ...moduleBoard(-2.22, -16.04, 7.22, 0.5), pinLabelOffset: LABEL_ABOVE_PINS,
+    front: {side: "up", what: "card slot"}
+  },
+  {
+    // 18 mm square 3.3 V board plus the socket lip. Its header differs from the Catalex board.
+    id: "microsd-mini", breakout: true, refPrefix: "M", category: "modules.storage", name: "MicroSD Card Module (Mini, 3.3 V SPI)", fallbackLabel: "microSD",
+    keywords: ["micro sd", "microsd", "sd card", "tf card", "3v3", "3.3v", "spi", "storage", "logger", "module"],
+    pinOffsets: inlinePins(6), pinLabels: ["3V3", "CS", "MOSI", "CLK", "MISO", "GND"], bodyColor: "#185591",
+    ...moduleBoardMm(18, 20, 2.65, 18.73), pinLabelOffset: LABEL_ABOVE_PINS,
     front: {side: "up", what: "card slot"}
   },
   // Power modules have bare pads, not a header, and their spacing varies by maker: these spans are

@@ -33,6 +33,7 @@ const CATEGORY_LIST = [
   {id: "modules.dev-boards", parentId: "modules", name: "Dev Boards", keywords: ["development board", "microcontroller", "mcu"]},
   {id: "modules.sensors", parentId: "modules", name: "Sensors", keywords: ["sensor", "i2c", "measure"]},
   {id: "modules.wireless", parentId: "modules", name: "Wireless", keywords: ["radio", "rf", "bluetooth", "gps"]},
+  {id: "modules.networking", parentId: "modules", name: "Networking", keywords: ["ethernet", "lan", "network"]},
   {id: "modules.storage", parentId: "modules", name: "Clocks & Storage", keywords: ["rtc", "real time clock", "sd card", "logger"]},
   {id: "modules.power", parentId: "modules", name: "Power", keywords: ["buck", "boost", "charger", "dc-dc", "step down", "step up", "converter"]},
   {id: "modules.motor", parentId: "modules", name: "Motor Drivers & Relays", keywords: ["stepper", "motor", "relay"]},

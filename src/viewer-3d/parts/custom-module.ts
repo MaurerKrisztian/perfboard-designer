@@ -8,8 +8,8 @@ import {addTopLabel, bodyBounds} from "./part-geometry";
 
 const DEFAULT_BOARD_COLOR = "#1f2937";
 const HOUSING_HEIGHT = 2.5;
-const BOARD_THICKNESS = 1.6;
-export const MODULE_BOARD_TOP = HOUSING_HEIGHT + BOARD_THICKNESS;
+export const MODULE_BOARD_THICKNESS = 1.6;
+export const MODULE_BOARD_TOP = HOUSING_HEIGHT + MODULE_BOARD_THICKNESS;
 
 // All module models share the same standoff and pin geometry.
 export function modulePost(kit: SceneKit, group: Group, x: number, z: number, wireLegs: boolean, top = MODULE_BOARD_TOP + 1.1) {
@@ -23,7 +23,9 @@ export function modulePost(kit: SceneKit, group: Group, x: number, z: number, wi
 }
 
 // `label` is what's printed on the board: its name, unless the caller has its own markings.
-export function buildCustomModule(kit: SceneKit, def: AdvancedComponentDefinition, label = def.name, wireLegs = false): Group {
+// A socket may project past the PCB at the top of the artwork. Keep its overhang in the
+// footprint but leave that much off the board itself.
+export function buildCustomModule(kit: SceneKit, def: AdvancedComponentDefinition, label = def.name, wireLegs = false, overhang = 0): Group {
   const group = new Group();
   const solder = kit.standard("module-solder", {color: "#d7dbe0", metalness: 1, roughness: 0.22});
   const color = def.bodyColor ?? DEFAULT_BOARD_COLOR;
@@ -40,7 +42,8 @@ export function buildCustomModule(kit: SceneKit, def: AdvancedComponentDefinitio
   }
 
   const bounds = bodyBounds(def);
-  group.add(kit.box(bounds.width, BOARD_THICKNESS, bounds.depth, board, new Vector3(bounds.centerX, boardBottom + BOARD_THICKNESS / 2, bounds.centerZ)));
+  group.add(kit.box(bounds.width, MODULE_BOARD_THICKNESS, bounds.depth - overhang, board,
+    new Vector3(bounds.centerX, boardBottom + MODULE_BOARD_THICKNESS / 2, bounds.centerZ + overhang / 2)));
   const labelWidth = Math.max(2, bounds.width * 0.8);
   if (label) addTopLabel(group, label, labelWidth, Math.min(2.4, bounds.depth * 0.5), new Vector3(bounds.centerX, boardTop + 0.01, bounds.centerZ), "#f1f5f9");
   return group;

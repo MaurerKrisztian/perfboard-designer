@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 354 394" width="354" height="394" role="img" aria-label="Mini 3.3 V microSD card module, top view">
+  <defs>
+    <linearGradient id="shell" x2=".95" y2=".5">
+      <stop stop-color="#acb7c1"/><stop offset=".6" stop-color="#eef2f5"/><stop offset="1" stop-color="#b0b9c3"/>
+    </linearGradient>
+    <g id="resistor">
+      <rect width="34" height="16" x="-17" y="-8" rx="2" fill="#ced4db"/>
+      <rect width="22" height="16" x="-11" y="-8" fill="#282c33"/>
+    </g>
+  </defs>
+  <rect x="2" y="42" width="350" height="350" rx="6" fill="#185591" stroke="#508cc7" stroke-width="3"/>
+  <path d="M52 369V335L108 279M102 369V329L144 287M152 369V316L168 300M202 369V302M252 369V329L222 299M302 369V335L252 285" fill="none" stroke="#2365a8" stroke-width="6"/>
+  <g fill="#111a24" stroke="#b3bdcb" stroke-width="4">
+    <circle cx="36" cy="292" r="21"/><circle cx="318" cy="292" r="21"/>
+  </g>
+  <path d="M95 218V268M117 218V268M139 218V268M161 218V268M183 218V268M205 218V268M227 218V268M249 218V268" stroke="#d6dbe0" stroke-width="9"/>
+  <rect x="54" y="10" width="246" height="227" rx="6" fill="#202830"/>
+  <path d="M34 61H320V94H34ZM34 203H320V232H34Z" fill="#aab4bf"/>
+  <path d="M49 4H91Q177 51 263 4H305V240H49Z" fill="url(#shell)" stroke="#8e99a5" stroke-width="3"/>
+  <path d="M57 15V222M297 15V222" stroke="#f6f7fa" stroke-width="3"/>
+  <rect x="76" y="48" width="117" height="46" rx="4" fill="#353c43"/>
+  <path d="M77 58H166L191 76M77 72H159L187 93" fill="none" stroke="#d9b45b" stroke-width="5"/>
+  <text x="177" y="176" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="34" fill="#616c79">microSD</text>
+  <use href="#resistor" x="95" y="293"/><use href="#resistor" x="149" y="293"/>
+  <use href="#resistor" x="203" y="293"/><use href="#resistor" x="257" y="293"/>
+  <g fill="#242933" stroke="#d9b45b" stroke-width="7">
+    <rect x="42" y="359" width="20" height="20" rx="2"/>
+    <circle cx="102" cy="369" r="10"/><circle cx="152" cy="369" r="10"/><circle cx="202" cy="369" r="10"/>
+    <circle cx="252" cy="369" r="10"/><circle cx="302" cy="369" r="10"/>
+  </g>
+</svg>
