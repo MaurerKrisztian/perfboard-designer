@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 532" width="768" height="532" role="img" aria-label="SIM800L EVB V2.2, modem side">
+  <defs>
+    <linearGradient id="can" x2="1" y2=".6">
+      <stop stop-color="#8d939d"/><stop offset=".5" stop-color="#f2f2eb"/><stop offset="1" stop-color="#a1a7ad"/>
+    </linearGradient>
+    <g id="passive">
+      <rect x="-18" y="-10" width="36" height="20" rx="3" fill="#bec8ce"/>
+      <rect x="-11" y="-10" width="22" height="20" fill="#bc926c"/>
+    </g>
+    <g id="diode">
+      <rect x="-26" y="-53" width="52" height="106" rx="5" fill="#c6ced5"/>
+      <rect x="-30" y="-37" width="60" height="74" rx="5" fill="#202327"/>
+      <path d="M-30-24H30" stroke="#828790" stroke-width="8"/>
+    </g>
+  </defs>
+  <rect x="2" y="2" width="764" height="528" rx="20" fill="#164875" stroke="#4785af" stroke-width="4"/>
+  <path d="M731 160H648L617 125H542M731 260H631L598 223H512M731 310H661L609 358H492M731 360H659L597 418H464M731 460H643L587 512H450M145 260L213 192V124L250 87" stroke="#205888" stroke-width="9" fill="none"/>
+  <g fill="#0c1722" stroke="#d3d7dd" stroke-width="9">
+    <circle cx="58" cy="58" r="41"/><circle cx="710" cy="58" r="41"/>
+    <circle cx="58" cy="474" r="41"/>
+  </g>
+  <g transform="translate(-.4 3.6)" stroke="#d9b45b" stroke-width="7" fill="#303541">
+    <rect x="721" y="146" width="20" height="20" rx="2"/>
+    <circle cx="731" cy="206" r="10"/><circle cx="731" cy="256" r="10"/><circle cx="731" cy="306" r="10"/>
+    <circle cx="731" cy="356" r="10"/><circle cx="731" cy="406" r="10"/><circle cx="731" cy="456" r="10"/>
+  </g>
+  <path transform="translate(-.4 3.6)" d="M708 131H754V481H708ZM700 156L690 148V164Z" stroke="#eff4fa" stroke-width="3" fill="none"/>
+  <rect x="223" y="23" width="66" height="62" rx="6" fill="#d2d7d9"/>
+  <circle cx="256" cy="54" r="24" fill="#fff5ce" stroke="#dfb459" stroke-width="7"/>
+  <circle cx="256" cy="54" r="7" fill="#b28b42"/>
+  <rect x="315" y="37" width="51" height="25" rx="3" fill="#f3cf83"/>
+  <rect x="390" y="37" width="51" height="25" rx="3" fill="#a2e3be"/>
+  <use href="#diode" x="540" y="75"/><use href="#diode" x="615" y="75"/>
+  <use href="#passive" x="354" y="95"/><use href="#passive" x="419" y="95"/>
+  <use href="#passive" x="142" y="148"/><use href="#passive" x="142" y="185"/>
+  <use href="#passive" x="564" y="181"/><use href="#passive" x="623" y="181"/>
+  <use href="#passive" x="564" y="320"/><use href="#passive" x="623" y="320"/>
+  <use href="#passive" x="623" y="367"/><use href="#passive" x="623" y="403"/>
+  <path d="M546 244H640M546 273H640" stroke="#c1cad2" stroke-width="12"/>
+  <rect x="562" y="228" width="62" height="62" rx="5" fill="#21272d"/>
+  <rect x="546" y="375" width="40" height="100" rx="5" fill="#c2c8ce"/>
+  <rect x="546" y="392" width="40" height="65" fill="#b98a5f"/>
+  <rect x="77" y="215" width="75" height="166" rx="8" fill="url(#can)"/>
+  <rect x="72" y="238" width="85" height="120" rx="6" fill="#20242a"/>
+  <rect x="72" y="244" width="85" height="18" fill="#858d94"/>
+  <rect x="181" y="191" width="344" height="308" rx="10" fill="url(#can)" stroke="#858e96" stroke-width="4"/>
+  <rect x="195" y="206" width="316" height="278" rx="4" fill="#f5f4ed"/>
+  <path d="M195 206H511V218H294V279H195Z" fill="#c63849"/>
+  <g font-family="Arial,sans-serif" text-anchor="middle" fill="#eef3f8" font-weight="bold">
+    <text x="114" y="305" font-size="24">1000</text><text x="114" y="336" font-size="24">6V</text>
+    <text x="350" y="172" font-size="42">SIM800L EVB</text>
+    <text x="340" y="29" font-size="18">NET</text><text x="416" y="29" font-size="18">RING</text>
+    <text x="244" y="259" font-size="28">SIM</text>
+    <text x="400" y="261" font-size="36" fill="#333940">SIM800L</text>
+    <text x="268" y="379" font-size="42" fill="#535860">CE</text>
+  </g>
+  <path d="M214 305H482M214 321H361M214 427H333M214 443H304" stroke="#888e91" stroke-width="7"/>
+  <path d="M379 338H411V370H379ZM450 338H482V370H450ZM379 410H411V442H379ZM428 333V382H378M475 387H449V410H429V446H452V429H478V446M412 394H429" fill="none" stroke="#454b51" stroke-width="10"/>
+</svg>

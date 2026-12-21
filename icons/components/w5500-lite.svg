@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 453 551" width="453" height="551" role="img" aria-label="W5500 Lite Ethernet, RJ45 facing up">
+  <defs>
+    <linearGradient id="shield" x2="1" y2="0.35">
+      <stop stop-color="#a1acb6"/><stop offset=".36" stop-color="#eef2f4"/><stop offset="1" stop-color="#b3bdc6"/>
+    </linearGradient>
+    <g id="header" stroke="#d9b45b" stroke-width="7" fill="#39414c">
+      <rect x="-10" y="-10" width="20" height="20" rx="2"/>
+      <circle cy="50" r="10"/><circle cy="100" r="10"/><circle cy="150" r="10"/>
+      <circle cy="200" r="10"/><circle cy="250" r="10"/>
+    </g>
+    <g id="spring">
+      <path d="M-39 112V23Q-39 17-33 17H-26V96H26V17H33Q39 17 39 23V112Z" fill="#343d46"/>
+      <path d="M-29 17H29V97L20 108H-20L-29 97Z" fill="url(#shield)" stroke="#8895a2" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect x="2" y="61" width="449" height="488" rx="8" fill="#18764e" stroke="#4ea57e" stroke-width="3"/>
+  <path d="M25 108H428M26 489H427M26 505H427" stroke="#29895f" stroke-width="6"/>
+  <use href="#header" x="26.5" y="187"/><use href="#header" x="426.5" y="187"/>
+  <rect x="66" y="2" width="321" height="503" rx="9" fill="#242b33"/>
+  <path d="M68 4H385V300L393 314V467L382 485H71L60 467V314L68 300Z" fill="url(#shield)" stroke="#7c8792" stroke-width="3"/>
+  <path d="M71 10H382M71 16V292M382 16V292" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+  <use href="#spring" x="139"/><use href="#spring" x="314"/>
+  <path d="M65 326H388M65 462H388" stroke="#96a1ab" stroke-width="2"/>
+  <g font-family="Arial,sans-serif" text-anchor="middle" font-weight="bold">
+    <text x="226.5" y="224" fill="#64717d" font-size="41" font-style="italic">HanRun</text>
+    <text x="226.5" y="262" fill="#737e86" font-size="26">HR961160C</text>
+    <text x="226.5" y="540" fill="#f3faf6" font-size="28">W5500 Lite</text>
+  </g>
+</svg>
