@@ -1,4 +1,7 @@
 import {useState} from "react";
+import {DEFAULT_WIRE_WIDTH, WIRE_GAUGES, wireGauge} from "../../../project-file/wire-gauge";
+import {BoardState} from "../../../state/BoardState";
+import {SelectionState} from "../../../state/SelectionState";
 import {ToolState} from "../../../state/ToolState";
 import {setWireWidth} from "../../../features/wire";
 import {useEditor} from "../../hooks/use-editor";
@@ -7,33 +10,43 @@ import {SidebarSection} from "../SidebarSection";
 import {ColorPalette} from "./ColorPalette";
 import {SpectrumPicker} from "./SpectrumPicker";
 
-// The Wire section: the thickness and colour new wires get, and the selected wire's. The wire and
-// solder path tools themselves are on the tool rail (on a phone, the bottom toolbar).
+// Show the selected jumpers' gauge, leaving all buttons unpressed for a mixed selection.
+// Selecting an existing wire doesn't change the gauge of the next one drawn.
+function displayedWidth() {
+  const wires = SelectionState.lines.filter(line => line.kind !== "solder");
+  if (!wires.length) return ToolState.selectedWireWidth;
+  const width = wires[0].width ?? DEFAULT_WIRE_WIDTH;
+  return wires.every(line => (line.width ?? DEFAULT_WIRE_WIDTH) === width) ? width : undefined;
+}
 
-const GAUGES = [
-  {width: 2, label: "Thin", line: "gauge-thin"},
-  {width: 4, label: "Normal", line: "gauge-normal"},
-  {width: 7, label: "Thick", line: "gauge-thick"},
-];
+function breadboardHint(awg: number | undefined) {
+  if (awg === undefined) return;
+  if (awg >= 28) return `${awg} AWG wire may make poor contact in a breadboard. Try 22–26 AWG solid wire.`;
+  if (awg <= 20) return `${awg} AWG wire may damage breadboard contacts. Try 22–26 AWG solid wire.`;
+}
 
 export function WireSection() {
   const color = useEditor(() => ToolState.activeWireColor);
-  const width = useEditor(() => ToolState.selectedWireWidth);
+  const width = useEditor(displayedWidth);
+  const breadboard = useEditor(() => BoardState.isBreadboard);
+  const hint = breadboard && width !== undefined ? breadboardHint(wireGauge(width)?.awg) : undefined;
   const [customColorOpen, setCustomColorOpen] = useState(false);
 
   const badge = <span id="activeColorBadge" className="active-color-dot" title="The colour new wires get" style={{background: color}}/>;
 
   return (
     <SidebarSection id="wire" bodyId="wireSection" icon="wire" title="Wire" extra={badge} remember>
-      <div className="gauge-selector" id="wireGaugeSelector" role="group" aria-label="Thickness">
-        {GAUGES.map(gauge => (
+      <div className="gauge-selector" id="wireGaugeSelector" role="group" aria-label="Wire gauge (AWG)">
+        {WIRE_GAUGES.map((gauge, index) => (
           <button key={gauge.width} className={cx("gauge-btn", width === gauge.width && "active-mode")} aria-pressed={width === gauge.width}
+            title={`${gauge.awg} AWG · ${gauge.diameterMm} mm bare conductor diameter`}
             onClick={() => setWireWidth(gauge.width)}>
-            <span className={`gauge-line ${gauge.line}`}/>
-            <span>{gauge.label}</span>
+            <span className="gauge-line" style={{height: index + 1}}/>
+            <span>{gauge.awg} AWG</span>
           </button>
         ))}
       </div>
+      {hint && <p className="gauge-hint" role="status">{hint}</p>}
       <ColorPalette active={color} onToggleCustomColor={() => setCustomColorOpen(open => !open)}/>
       {customColorOpen && <SpectrumPicker/>}
     </SidebarSection>

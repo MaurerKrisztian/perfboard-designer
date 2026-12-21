@@ -44,7 +44,7 @@ export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[
   {id: "build", label: "Build steps", description: "The order to solder it in, lowest parts first: a picture and a box to tick for each step"},
   {id: "nets", label: "Nets", description: "Which pins each net joins, to check the build with a meter"},
   {id: "checks", label: "Checks", description: "Short circuits, parts in backwards, missing connections"},
-  {id: "cutting-guide", label: "Wire cutting guide", description: "Insulated wires with strip marks and counts by colour. Print at 100%."},
+  {id: "cutting-guide", label: "Wire cutting guide", description: "Insulated wires with strip marks and counts by colour and gauge. Print at 100%."},
   {id: "bare-wire", label: "Bare wire for solder paths", description: "Optional 1:1 cutting guide if you use bare wire along solder paths."},
   {id: "true-size", label: "True size, 1:1", description: "Top and solder side at 2.54 mm a hole, to lay parts on"},
 ];
@@ -362,7 +362,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   for (const {id, label} of guides) {
     const bare = id === "bare-wire";
     const pieces = wires.filter(row => (row.length.kind === "bare") === bare);
-    const instructions = bare ? "Tick each length when done." : "Strip to the dashed marks. Tick each colour when done.";
+    const instructions = bare ? "Tick each length when done." : "Strip to the dashed marks. Tick each colour and gauge when done.";
     const heading = sectionHead(numberOf(id), label,
       `${escapeHtml(name)} · ${plural(pieces.length, "piece")}. Align one end with the left mark and cut at the right mark. ${instructions}`);
     parts.push(cuttingGuide(pieces, area.width, heading));

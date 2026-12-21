@@ -3,6 +3,8 @@ import type {Ic} from "../features/ic";
 import type {PlacedStandardComponent} from "../features/standard-components/placed-standard-component";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {GridPos} from "../project-file/grid";
+import {NEW_WIRE_WIDTH} from "../project-file/wire-gauge";
+import {BoardState} from "./BoardState";
 import type {RequiredPart, RequiredPin} from "../project-file/requirements";
 
 export type Rotation = 0 | 90 | 180 | 270;
@@ -69,8 +71,19 @@ export function isPlacementTool(tool: ActiveTool): boolean {
 
 export class ToolState {
   static active: ActiveTool = {kind: "select"};
-  static selectedWireWidth = 4;
   static activeWireColor = "#3b82f6";
+
+  // Keep the last choice for each board type. This only affects new wires, never how an
+  // existing wire with no saved width is interpreted.
+  private static wireWidths = {...NEW_WIRE_WIDTH};
+
+  static get selectedWireWidth(): number {
+    return ToolState.wireWidths[BoardState.setup.type];
+  }
+
+  static set selectedWireWidth(width: number) {
+    ToolState.wireWidths[BoardState.setup.type] = width;
+  }
 
   // The placement tool's first click, while it waits for the second.
   static get pendingStart(): IDot | undefined {

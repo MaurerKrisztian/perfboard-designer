@@ -1,3 +1,6 @@
+import type {BoardType} from "../project-file";
+import {DEFAULT_WIRE_WIDTH, NEW_WIRE_WIDTH} from "../wire-gauge";
+
 // What the autorouter may lay and what it prefers: the Autoroute dialog's settings, or a program's.
 // Pure data, read by readAutorouteOptions(), which fills in whatever is missing or not understood,
 // and turned into the router's costs by routeCosts().
@@ -71,7 +74,7 @@ export const DEFAULT_AUTOROUTE_OPTIONS: AutorouteOptions = {
   cuts: true,
   colors: "by-net",
   color: "#3b82f6",
-  width: 4,
+  width: DEFAULT_WIRE_WIDTH,
   effort: "thorough",
 };
 
@@ -81,12 +84,12 @@ const flag = (value: unknown, fallback: boolean) => typeof value === "boolean" ?
 
 // Options from anything (stored settings, a program's request): what's missing or not understood
 // is the default.
-export function readAutorouteOptions(value: unknown): AutorouteOptions {
+export function readAutorouteOptions(value: unknown, boardType: BoardType = "perfboard"): AutorouteOptions {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const d = DEFAULT_AUTOROUTE_OPTIONS;
   const width = typeof raw.width === "number" && Number.isFinite(raw.width)
     ? Math.min(MAX_ROUTE_WIDTH, Math.max(MIN_ROUTE_WIDTH, raw.width))
-    : d.width;
+    : NEW_WIRE_WIDTH[boardType];
   return {
     wires: oneOf(raw.wires, ROUTE_WIRE_KINDS, d.wires),
     separateHoles: flag(raw.separateHoles, d.separateHoles),

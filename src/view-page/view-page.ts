@@ -168,7 +168,7 @@ function partsTable(groups: PartListGroup[], icons: Map<string, string>): HTMLEl
 function wiresTable(wires: WireListRow[]): HTMLElement {
   const table = element("table", "view-table view-wires");
   const head = table.createTHead().insertRow();
-  for (const [title, className] of [["Wire", ""], ["Colour", ""], ["Cut", "view-col-qty"], ["Strip", "view-col-qty"], ["Hole to hole", "view-col-qty"]]) {
+  for (const [title, className] of [["Wire", ""], ["Colour", ""], ["AWG", "view-col-qty"], ["Cut", "view-col-qty"], ["Strip", "view-col-qty"], ["Hole to hole", "view-col-qty"]]) {
     head.append(element("th", className, title));
   }
   const body = table.createTBody();
@@ -187,6 +187,7 @@ function wiresTable(wires: WireListRow[]): HTMLElement {
     swatch.style.background = length.kind === "bare" ? SOLDER_COLOR : wire.color ?? DEFAULT_WIRE_COLOR;
     color.append(swatch, wireColorText(wire));
     const cells: [string, string][] = [
+      [String(length.awg ?? "—"), ""],
       [`${length.asDrawn ? "≥ " : ""}${length.cut} mm`, "view-wire-cut"],
       [length.strip ? `${stripCell(length)} mm` : "—", ""],
       [`${length.span} mm${length.asDrawn ? " as drawn" : ""}`, ""],

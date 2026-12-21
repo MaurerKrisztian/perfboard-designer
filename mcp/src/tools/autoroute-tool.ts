@@ -34,7 +34,7 @@ const settingsInput = z.object({
   cuts: z.boolean().optional().describe(`Stripboard: strips may be cut to keep nets apart. false: only the board's own cuts, which fromScratch then keeps.${byDefault(d.cuts)}`),
   colors: z.enum(ROUTE_COLORS).optional().describe(`"by-net": supplies red, ground black, every other net a colour of its own; "single": every jumper in \`color\`.${byDefault(d.colors)}`),
   color: z.string().regex(ROUTE_COLOR).optional().describe(`With colors "single", the jumpers' colour, "#rrggbb".${byDefault(d.color)}`),
-  width: z.number().min(MIN_ROUTE_WIDTH).max(MAX_ROUTE_WIDTH).optional().describe(`The jumpers' thickness, as add_wire's width.${byDefault(d.width)}`),
+  width: z.number().min(MIN_ROUTE_WIDTH).max(MAX_ROUTE_WIDTH).optional().describe("Drawing width in px, as for add_wire. Defaults to 5 (22 AWG) on breadboards and 4 (24 AWG) elsewhere."),
   effort: z.enum(ROUTE_EFFORTS).optional().describe(`"thorough": tries the nets in several orders and keeps the neatest layout; "fast": one try, for a quick look.${byDefault(d.effort)}`),
 }).optional().describe("How it wires: the editor's Autoroute settings. Each one left out is its default; the reply gives them all as used.");
 
@@ -72,7 +72,7 @@ export function registerAutorouteTool(server: McpServer) {
     const chosen = only ? onlyNets(current, wanted.requirements, only) : undefined;
     if (chosen && "error" in chosen) return failure(chosen.error, chosen.details);
 
-    const options = readAutorouteOptions(settings ?? {});
+    const options = readAutorouteOptions(settings ?? {}, current.board.type);
     // The board as the router sees it, and as it's kept: with the nets to route as its required
     // connections (expectNets saved in it, as withExpectedNets saves them for every tool).
     const routing: ProjectFile = {...current, requirements: wanted.requirements};

@@ -58,7 +58,7 @@ Title card.
 - **Shows:** a drag from a pin to a hole: an L with one bend; / flipping it; Shift for a straight one;
   let go where it started, dropped; the red jumper for +9V; W, the wire tool: empty holes as bends,
   a pin ending it, the ring on holes a click would connect, Esc taking back a bend, Enter ending on an
-  empty hole; Thin, Normal, Thick; C recolouring a selected wire.
+  empty hole; six wire gauges from 30 to 20 AWG; C recolouring a selected wire.
 - **Says:** "An empty hole bends the wire. A hole with a pin or a wire in it ends it, and connects."
   **Bench tip:** red for power, and one colour per job, so you can follow a wire later.
 

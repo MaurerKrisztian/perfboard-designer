@@ -1,5 +1,6 @@
 import {Vector3} from "three";
 import {GridPos, gridToPx} from "../project-file/grid";
+import {DEFAULT_WIRE_WIDTH} from "../project-file/wire-gauge";
 import type {ProjectFile, SavedWire} from "../project-file/project-file";
 import {partPins} from "../project-file/pin-positions";
 import {isBottomWire, isSolderPath, solderPathHoles, wirePoints} from "../project-file/wire-path";
@@ -77,7 +78,6 @@ const LANDING = 3.5;
 const LEAD_BEND_RADIUS = 2.5;
 
 const DEFAULT_WIRE_COLOR = "#777676";
-const DEFAULT_WIRE_WIDTH = 4;
 // The clear space between a wire and one it goes over, in mm.
 const GAP = 0.15;
 // How high (mm, above the board, to the wire's underside) a wire passes over a hole holding a pin,

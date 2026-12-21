@@ -12,6 +12,7 @@ import {HOLE_RADIUS, instanced, PAD_RADIUS, roundedRect, SURFACE_LIFT} from "./b
 import {ViewerBoardLayout, ViewerDot, ViewerSolderPath} from "./project-data";
 import {breadboardShape, BreadboardSize} from "../project-file/breadboard";
 import {gridToPx} from "../project-file/grid";
+import {wireGauge} from "../project-file/wire-gauge";
 
 // A stripboard's strips and the gap at each cut, the same sizes the editor draws (in mm here).
 // Strips stop just short of the grid edges, leaving the board margins bare.
@@ -180,8 +181,8 @@ export function buildSolderJoints(kit: SceneKit, holes: SolderedHole[] = Array.f
 // though never more than this share of the wire, so a short one keeps some insulation.
 const STRIP_LENGTH = 0.8;
 const MAX_STRIP_SHARE = 0.3;
-// The bare tinned copper inside.
-const CONDUCTOR_RADIUS = 0.26;
+// Keep the original conductor size for custom drawing widths without a known gauge.
+const CUSTOM_CONDUCTOR_RADIUS = 0.26;
 // How far (mm) a lead's bare end goes into a screw terminal's clamp.
 const SCREW_BARE_END = 2.6;
 
@@ -207,14 +208,16 @@ function lineLength(line: Vector3[]): number {
  *  that's a plain bend (`joined`, two wires making one bend in a hole) runs on to the hole's middle
  *  and rounds off there, meeting the other wire's as one bent wire. A lead's end fastened to a
  *  connector (`fitted`) isn't soldered: it comes out of the top of a plug's housing standing on the
- *  pin, or goes into a screw terminal's opening, its bare end in the clamp. Thickness follows the
- *  editor's thin/normal/thick gauges. Meshes: the insulation, the bare ends, and any plugs. */
+ *  pin, or goes into a screw terminal's opening, its bare end in the clamp.
+ *  Meshes: the insulation, the bare ends, and any plugs. */
 export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   const {frame} = kit;
   const group = new Group();
   const conductor = kit.standard("wire-conductor", {color: "#d0d4d8", metalness: 1, roughness: 0.3});
   const insulation = kit.standard(`wire:${wire.color}`, {color: wire.color, roughness: 0.45});
   const {line: points, radius, joined, fitted, onPin} = wire;
+  const gauge = wireGauge(wire.width);
+  const conductorRadius = gauge ? gauge.diameterMm / 2 : CUSTOM_CONDUCTOR_RADIUS;
   const tube = (lines: Vector3[][], r: number, material: MeshStandardMaterial, segments: number) => {
     const mesh = new Mesh(tubeGeometry(lines, r, segments), material);
     mesh.castShadow = true;
@@ -240,13 +243,13 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   ];
   const isOnPin = (i: number) => ends[i].hole === points[0] ? onPin.from : onPin.to;
   const bare = ends.map(({hole, stripped}, i) => isOnPin(i)
-    ? [stripped, new Vector3(hole.x, wire.bottom ? BOARD_BOTTOM_Y - CONDUCTOR_RADIUS : stripped.y, hole.z)]
+    ? [stripped, new Vector3(hole.x, wire.bottom ? BOARD_BOTTOM_Y - conductorRadius : stripped.y, hole.z)]
     : [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]);
   // Into a screw terminal: the bare end on into the clamp.
   for (const end of [fitted.from, fitted.to]) {
     if (end?.kind === "screw") bare.push([end.opening, end.opening.clone().addScaledVector(end.inward, SCREW_BARE_END)]);
   }
-  if (bare.length) group.add(tube(bare, CONDUCTOR_RADIUS, conductor, 8));
+  if (bare.length) group.add(tube(bare, conductorRadius, conductor, 8));
   // A plug on a header's pin, the wire coming out of its top.
   for (const end of [fitted.from, fitted.to]) {
     if (end?.kind !== "plug") continue;

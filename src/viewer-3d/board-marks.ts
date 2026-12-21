@@ -9,6 +9,7 @@ import {BOARD_BOTTOM_Y, BoardFrame, LABEL_FONT, paintedTexture, PITCH, SceneKit,
 import {solderPathHoles} from "../project-file/wire-path";
 import {BoardModel, buildPart, isUnderBoard, partLook} from "./board-model";
 import {flatWireLine} from "./wire-stack";
+import {DEFAULT_WIRE_WIDTH} from "../project-file/wire-gauge";
 import {wireRadius} from "./wire-paths";
 
 // What the editor marks on the 3D board, over the board model (board-model.ts): the 3D side of
@@ -362,7 +363,7 @@ export class BoardMarksLayer {
         add(bead, see("#f1f5f9", 0.95), 8);
       }
     } else {
-      const radius = wireRadius(route.width ?? 4);
+      const radius = wireRadius(route.width ?? DEFAULT_WIRE_WIDTH);
       const line = flatWireLine(this.frame, route.points, radius).map(p => p.setY(this.faceY(radius)));
       add(tubeGeometry([line], radius, 12), see(route.color ?? "#3b82f6", 0.7), 6);
     }

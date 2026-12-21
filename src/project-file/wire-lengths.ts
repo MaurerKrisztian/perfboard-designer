@@ -4,6 +4,7 @@ import {isOnBoard} from "./off-board";
 import {isBottomWire, isSolderPath, solderPathHoles, wireLegs} from "./wire-path";
 import {isLead, WireFitting, wireFittings} from "./wire-fittings";
 import {layoutProjectWires} from "./wire-crossings";
+import {wireGauge} from "./wire-gauge";
 
 // How long each wire is, so it can be cut to length before it goes on the board: worked out from a
 // project file alone (like the nets), so the build guide (the editor's build mode, the view page and
@@ -74,6 +75,8 @@ export interface WireLength {
   // The wire's index in the project's wires.
   index: number;
   kind: WireKind;
+  // Only for jumpers with a known gauge. Solder paths have no wire size.
+  awg?: number;
   // Along its route, hole centre to hole centre, as drawn (mm).
   route: number;
   // How many times it rises over something on its way.
@@ -107,6 +110,7 @@ export function wireLengths(project: ProjectFile): (WireLength | undefined)[] {
     if (isSolderBridge(wire)) return undefined;
     const lead = isLead(wire, board);
     const kind: WireKind = isSolderPath(wire) ? "bare" : lead ? "lead" : isBottomWire(wire) ? "copper-link" : "link";
+    const gauge = kind === "bare" ? undefined : wireGauge(wire.width);
     const endAt = (at: GridPos, fitting: WireFitting | undefined): WireEnd => {
       if (kind === "bare") return "bare";
       if (fitting) return fitting.kind === "screw" ? "screw" : "plug";
@@ -120,7 +124,7 @@ export function wireLengths(project: ProjectFile): (WireLength | undefined)[] {
     const count = humps.get(index) ?? 0;
     const span = Math.round(route) + count * HUMP_MM;
     return {
-      index, kind, route, humps: count, ends, span, cut: span + from.extra + to.extra,
+      index, kind, ...(gauge ? {awg: gauge.awg} : {}), route, humps: count, ends, span, cut: span + from.extra + to.extra,
       ...(from.strip && to.strip ? {strip: [from.strip, to.strip]} : {}),
       ...(lead ? {asDrawn: true} : {}),
     };
@@ -180,13 +184,14 @@ export function wireStripText([a, b]: [number, number], ends?: [string, string])
   return ends ? `strip ${mm(a)} at ${ends[0]} and ${mm(b)} at ${ends[1]}` : `strip ${mm(a)} and ${mm(b)}`;
 }
 
-// The piece to cut, in words: "cut 33 mm, strip 4 mm at each end", "cut 22 mm" (bare wire), and for a
+// The piece to cut, in words: "cut 33 mm of 24 AWG wire, strip 4 mm at each end", "cut 22 mm" (bare wire), and for a
 // lead, "cut at least 46 mm, more to reach the case; strip ...". `ends` names its ends, as the build
 // guide does.
 export function wireLengthText(length: WireLength, ends?: [string, string]): string {
   const strip = length.strip ? wireStripText(length.strip, ends) : "";
-  if (length.asDrawn) return `cut at least ${mm(length.cut)}, more to reach the case${strip ? `; ${strip}` : ""}`;
-  return strip ? `cut ${mm(length.cut)}, ${strip}` : `cut ${mm(length.cut)}`;
+  const piece = `${mm(length.cut)}${length.awg ? ` of ${length.awg} AWG wire` : ""}`;
+  if (length.asDrawn) return `cut at least ${piece}, more to reach the case${strip ? `; ${strip}` : ""}`;
+  return strip ? `cut ${piece}, ${strip}` : `cut ${piece}`;
 }
 
 // How long it is on the board, in words: "25 mm between its holes", or as drawn for a lead.

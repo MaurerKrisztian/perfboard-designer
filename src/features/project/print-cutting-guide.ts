@@ -42,8 +42,10 @@ function template({cut, strip}: WireLength, width: number): string {
 
 function cuttingRow(group: WireListRow[], width: number): string {
   const {length, name, stripText} = group[0];
-  const colors = wireListTotals(group).map(({kind, color, colorName, count}) =>
-    `<span class="cut-color"><span class="box"></span>${wireSwatch(kind, color)}<b>${count}×</b> ${kind === "bare" ? "Bare wire" : escapeHtml(colorName ?? "Other")}</span>`).join("");
+  const colors = wireListTotals(group).map(({kind, color, colorName, count, awg}) => {
+    const label = kind === "bare" ? "Bare wire" : `${colorName ?? "Other"}${awg ? ` ${awg} AWG` : ""}`;
+    return `<span class="cut-color"><span class="box"></span>${wireSwatch(kind, color)}<b>${count}×</b> ${escapeHtml(label)}</span>`;
+  }).join("");
   const detail = length.asDrawn ? escapeHtml(name) : length.kind === "copper-link" ? "Copper side" : "";
   return `<tr><td>
     <div class="cut-label">

@@ -168,9 +168,9 @@ one too: the same circuit and the same parts, checked against the same schematic
   value like a silkscreen (`R1 10k`). Rename a connector's pins (`+5V`, `GND`) and put a note on
   any hole.
 - ✏️ **Wires the way you solder them**: drag from hole to hole for an L-shaped jumper, or click a
-  route with the wire tool, in any color and three thicknesses. Bend, straighten or recolor a wire
-  later, or move it to the solder side. A wire joins only its two ends, so crossing wires stay
-  apart.
+  route with the wire tool, in any color and six gauges from 30 to 20 AWG. New wires default to
+  24 AWG on perfboard and stripboard and 22 AWG on breadboards. Bend, straighten or recolor a wire
+  later, or move it to the solder side. A wire joins only its two ends, so crossing wires stay apart.
 - 🔩 **Solder paths**: draw solder bridges from pad to pad on the copper side. Unlike a wire, a
   solder path joins every hole it covers.
 - ✂️ **Strip cuts**: on a stripboard, cut a strip at any hole, and click the cut again to mend it.
@@ -223,13 +223,13 @@ one too: the same circuit and the same parts, checked against the same schematic
   board (top, circuit view or solder side), your description, its parts and its nets.
 - 🔧 **Build mode**: build the board a step at a time, in the order to solder it, ticking each part
   off as you solder it ([see below](#build-it-step-by-step)).
-- ✂️ **Wire lengths**: every piece of wire to cut, with its color, the length to cut and how much to
-  strip off each end, measured along its route, and how much wire of each color the board takes, so
-  you can cut them all before you start. Click one to find it on the board.
+- ✂️ **Wire lengths**: every piece of wire to cut, with its color, gauge, cut length and how much
+  to strip off each end. Totals by color and gauge show how much wire to get. Click a wire to find
+  it on the board.
 - 🖨️ **Export for the bench**: PNG and SVG images, a component list, shopping list and wire cut
   list (CSV or print), and a project PDF with both sides of the board, the circuit view, the wire
   lengths, the nets and checks, the build steps, and true-size pages to lay your parts on. The
-  wire cutting guide has 1:1 templates for insulated wires with strip marks and counts by color.
+  wire cutting guide has 1:1 templates for insulated wires with strip marks and counts by color and gauge.
   A separate optional guide covers bare wire for solder paths.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
   share one by a live link that always shows its latest version. You never need one.

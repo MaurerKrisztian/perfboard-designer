@@ -17,7 +17,7 @@ import {resolveAppearance} from "./board-appearance";
 import {editSchematic, syncPlacedSymbols, updatePlannedSymbol} from "./edit-schematic";
 import {
   breadboardHole, breadboardHoleName, breadboardShape, breadboardStripAt, hasHole, isBreadboardSize, placedEntries, type PlacedEntry,
-  resizedBreadboard,
+  NEW_WIRE_WIDTH, resizedBreadboard,
 } from "./editor";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
@@ -707,6 +707,7 @@ function addWire(project: ProjectFile, op: Op<"add_wire">): string {
   if (op.path && (op.from || op.to)) throw new OpError("Give either `path` or `from` and `to`, not both.");
   checkSide(project, op);
   if (op.solder) return addSolderPath(project, op);
+  if (project.board.type === "breadboard" && op.width === undefined) op = {...op, width: NEW_WIRE_WIDTH.breadboard};
   if (op.path && op.via) throw new OpError("`via` goes with `from` and `to`; a `path`'s corners are wire ends instead.");
   if (op.via && op.from && op.to) return addBentWire(project, op, op.from, op.to, op.via);
   const given = op.path ?? (op.from && op.to ? [op.from, op.to] : undefined);

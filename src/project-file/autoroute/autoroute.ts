@@ -111,7 +111,7 @@ function seededRandom(seed: number): () => number {
 }
 
 export function autoroute(project: ProjectFile, options: Partial<AutorouteOptions> = {}, request: AutorouteRequest = {}): AutorouteResult {
-  const settings = readAutorouteOptions(options);
+  const settings = readAutorouteOptions(options, project.board.type);
   const now = request.now ?? (() => Date.now());
   const started = now();
   const model = prepareRoute(project, settings, request.nets);

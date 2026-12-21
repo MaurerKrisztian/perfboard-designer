@@ -22,7 +22,7 @@ export const SOLDER_PATH_WIDTH = 9;
 // What's selected, and the edge of a selected part.
 export const SELECTION_COLOR = "#38bdf8";
 
-export const DEFAULT_WIRE_WIDTH = 4;
+export {DEFAULT_WIRE_WIDTH} from "../project-file/wire-gauge";
 export const DEFAULT_WIRE_COLOR = "#777676";
 
 // Light text with a dark halo, readable over the board, wires and bodies alike.

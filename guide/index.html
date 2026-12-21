@@ -563,8 +563,9 @@
           </p>
           <ul>
             <li>Open <strong>Setup → Wire</strong> and pick a <strong>color</strong> before you draw (red for power and black for ground keeps a board readable), or add your own with the <strong>+</strong> button. Every color a wire on the board already has shows up there too, so it's easy to match.</li>
-            <li>Choose <strong>Thin</strong>, <strong>Normal</strong> or <strong>Thick</strong> wire.</li>
-            <li>Start or end a wire at another wire's free end (a hole with nothing else in it), in the same color and thickness, and it carries that wire on: the two become one wire, bending where they met.</li>
+            <li>Choose <strong>30, 28, 26, 24, 22 or 20 AWG</strong>. A lower number means a thicker conductor. The gauge applies to selected wires and new wires. Each board type remembers your choice while the editor is open.</li>
+            <li>Perfboard and stripboard start at <strong>24 AWG</strong>. Breadboards start at <strong>22 AWG</strong>. On a breadboard, 28 and 30 AWG may make poor contact, and 20 AWG may damage the contacts. You can still select any gauge.</li>
+            <li>Start or end a wire at another wire's free end (a hole with nothing else in it), in the same color and gauge, and it carries that wire on: the two become one wire, bending where they met.</li>
             <li>End a wire on another wire and the two are joined: the wire running past is split at that hole, and a solder dot marks the joint. A wire only joins at its own ends, though: drawn over another wire's end, or across another wire, it passes over and they stay apart.</li>
             <li>To recolor a wire, select it and click a color.</li>
           </ul>
@@ -711,7 +712,7 @@
             <li>To draw a wire, press and hold a hole or a pin and choose <strong>Start Wire Here</strong>, then tap the holes it bends at and the one it goes to. Or keep your finger down after the menu appears and drag to that hole: the wire bends once, as an L, and a tap with a second finger flips it. Tapping a hole also gives a <strong>Wire</strong> button in the bar along the bottom.</li>
             <li>To draw a <a href="#solder-paths">solder path</a>, tap <strong>Solder</strong> in the bottom toolbar, then tap the holes it runs through; tap the last one again to end it. Pressing and holding a hole also offers <strong>Start Solder Path Here</strong>, and a selected hole has a <strong>Solder</strong> button.</li>
             <li>Pinch with two fingers to zoom, and drag with two fingers to pan with any tool.</li>
-            <li><strong>More</strong> slides up the other tools (Eraser, Note, Cut), the board type and size, and the wire colors and thicknesses.</li>
+            <li><strong>More</strong> slides up the other tools (Eraser, Note, Cut), the board type and size, and the wire colors and gauges.</li>
             <li><strong>Nets</strong> slides up the Nets panel.</li>
           </ul>
         </section>
@@ -1414,7 +1415,7 @@
             <li><strong>Build steps:</strong> the <a href="#build-mode">order to solder it in</a>, each step with a picture of the board as it stands then, what goes in marked, and a box to tick for each part.</li>
             <li><strong>Nets:</strong> which pins each net joins, to check the finished board with a meter.</li>
             <li><strong>Checks:</strong> short circuits, parts in backwards, required connections not yet wired, and pins left unconnected.</li>
-            <li><strong>Wire cutting guide</strong> groups insulated wires by cut length and how much to strip, with a count for each colour. Print at 100% (Actual size) and check the 50 mm bar with a ruler. Lay a straight wire between the solid marks and strip to the dashed marks. Use a ruler for pieces too long for the sheet. For leads off the board, the listed length is a minimum. Check the fit in the case before cutting.</li>
+            <li><strong>Wire cutting guide</strong> groups insulated wires by cut length and how much to strip, with a count for each colour and gauge. Print at 100% (Actual size) and check the 50 mm bar with a ruler. Lay a straight wire between the solid marks and strip to the dashed marks. Use a ruler for pieces too long for the sheet. For leads off the board, the listed length is a minimum. Check the fit in the case before cutting.</li>
             <li><strong>Bare wire for solder paths</strong> adds a separate 1:1 cutting guide for bare wire. Leave it unchecked if you use solder alone. Two-hole solder bridges need no wire and are always left out.</li>
             <li><strong>True size, 1:1:</strong> the top and the solder side at 2.54 mm from hole to hole, to lay your parts on or tape to the board while you solder. Line up the holes first, as edge margins can vary. Print at 100% (Actual size). Measure the 50 mm bar on each page with a ruler to check the scale. These pages crop the picture at the board edge. Other views include any parts that extend past it.</li>
           </ul>
@@ -1444,9 +1445,9 @@
           <p>
             <strong>Wire lengths</strong>, the Component List's third view, lists every piece of wire to
             cut, so you can cut them all before you start: which wire it is (by its end holes, as the
-            build guide names it), its colour, the length to cut, how much insulation to strip off each
-            end, and its length from hole to hole. Above the table, how much wire of each colour the board
-            takes. Click a wire to find it on the board; selecting a wire on the board shows its length
+            build guide names it), its colour and gauge, the length to cut, how much insulation to strip off
+            each end, and its length from hole to hole. Totals above the table show how much wire you need
+            in each colour and gauge. Click a wire to find it on the board; selecting a wire on the board shows its length
             beside it, above the board, too.
           </p>
           <ul>

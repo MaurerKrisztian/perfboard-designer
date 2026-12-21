@@ -164,12 +164,12 @@ function WireSwatch({kind, color}: {kind: WireKind; color?: string}) {
   return <span className="wire-swatch" style={{background: kind === "bare" ? SOLDER_COLOR : color ?? DEFAULT_WIRE_COLOR}}/>;
 }
 
-// How much of each kind and colour of wire the pieces take.
+// How much of each kind, colour and gauge of wire the pieces take.
 function WireTotals({wires}: {wires: WireListRow[]}) {
   return (
-    <ul className="wire-totals" aria-label="Wire to cut, by kind and colour">
+    <ul className="wire-totals" aria-label="Wire to cut, by kind, colour and gauge">
       {wireListTotals(wires).map(total => (
-        <li key={`${total.kind}|${total.colorName ?? ""}`}>
+        <li key={`${total.kind}|${total.colorName ?? ""}|${total.awg ?? ""}`}>
           <WireSwatch kind={total.kind} color={total.color}/>
           <span>{wireTotalName(total)}</span>
           <strong>{wireTotalLength(total)}</strong>
@@ -190,7 +190,7 @@ function WireTable({wires, onFind, onRowKey}: {
     <table className="part-list-table">
       <thead>
         <tr>
-          <th>Wire</th><th>Colour</th><th className="part-list-number">Cut</th><th className="part-list-number">Strip</th>
+          <th>Wire</th><th>Colour</th><th className="part-list-number">AWG</th><th className="part-list-number">Cut</th><th className="part-list-number">Strip</th>
           <th className="part-list-number">Hole to hole</th><th>Kind</th>
         </tr>
       </thead>
@@ -204,6 +204,7 @@ function WireTable({wires, onFind, onRowKey}: {
               onClick={() => onFind(row.index)} onKeyDown={e => onRowKey(e, () => onFind(row.index))}>
               <td className="part-list-ref">{row.name}</td>
               <td><span className="wire-color"><WireSwatch kind={length.kind} color={row.color}/>{wireColorText(row)}</span></td>
+              <td className="part-list-number">{length.awg ?? "—"}</td>
               <td className="part-list-number part-list-ref" title={length.asDrawn ? "Measured as drawn: cut it longer, to reach the part where it sits on the case" : undefined}>
                 {length.asDrawn ? "≥ " : ""}{length.cut} mm
               </td>

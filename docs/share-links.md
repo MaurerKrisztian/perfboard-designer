@@ -242,8 +242,11 @@ editors open too. It's documented field by field in
   `"strips": "horizontal" | "vertical"` and `"cuts": [[col, row], ...]`.
 - `pads`: holes with a `note` (like `+9V` or `GND`), as `{"at": [c, r], "note": "+9V"}`. Purely
   a label: it doesn't connect anything.
-- `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`. A
-  wire joins only its two end holes. With `"via": [[c, r], ...]` (version 4) it bends at those
+- `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`.
+  The drawing width is in pixels. Use `2`, `2.5`, `3.2`, `4`, `5` or `7` for 30, 28, 26, 24, 22 or
+  20 AWG respectively. Omitted widths still mean 24 AWG on all boards. New breadboard wires
+  default to an explicit width of `5` (22 AWG). Other positive widths have no assigned gauge.
+  A wire joins only its two end holes. With `"via": [[c, r], ...]` (version 4) it bends at those
   holes on its way, in order; a bend joins nothing. With `"kind": "solder"` (version 5) it's a
   solder path instead: a trail of solder on the copper side, with no `color` or `width`, that
   joins every hole it runs over (ends, bends and the holes between) and any solder path it

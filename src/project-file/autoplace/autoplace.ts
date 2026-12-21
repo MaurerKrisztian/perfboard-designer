@@ -119,7 +119,7 @@ function better(layout: Layout, best: Layout): boolean {
 
 export function autoplace(project: ProjectFile, options: Partial<AutoplaceOptions> = {}, request: AutoplaceRequest = {}): AutoplaceResult {
   const settings = readAutoplaceOptions(options);
-  const routeOptions = readAutorouteOptions(request.route ?? {});
+  const routeOptions = readAutorouteOptions(request.route ?? {}, project.board.type);
   const now = request.now ?? (() => Date.now());
   const started = now();
   const model = preparePlacement(project, {cuts: routeOptions.cuts}, request.ids);

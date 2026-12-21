@@ -1605,6 +1605,11 @@ piece of wire to cut for each wire, and how much insulation to strip off each en
 project file like the nets, so a builder can cut every wire before fitting it. `wireLengths(project)` gives each wire's `WireLength` (none for a solder bridge, which is
 only solder):
 
+- `awg` for standard jumpers. `wire-gauge.ts` maps saved drawing widths of 2, 2.5, 3.2, 4, 5
+  and 7 px to 30, 28, 26, 24, 22 and 20 AWG. Missing widths still mean 24 AWG. New jumpers
+  default to 22 AWG on breadboards and 24 AWG elsewhere. `ToolState` keeps each board type's
+  last choice. The 3D view uses the bare conductor diameter at stripped ends.
+  Custom widths and solder paths have no assigned gauge.
 - its `route`, along its legs from hole centre to hole centre, 2.54 mm apart (`HOLE_PITCH_MM`), each
   bend taken as a corner (a real bend's curve is a fraction of a millimetre shorter, within what
   the ends are given);
@@ -1626,13 +1631,13 @@ only solder):
 - `strip`, each end's stripping, and `asDrawn` for a lead running off the board (`isLead()`): the
   part it goes to sits somewhere on the case, so its length is only as drawn, to cut longer.
 
-`wireLengthText()` says it in words ("cut 28 mm, strip 4 mm at each end", naming the ends where
+`wireLengthText()` says it in words ("cut 28 mm of 24 AWG wire, strip 4 mm at each end", naming the ends where
 they differ). The build guide's `describeWire()` (build-order.ts, which `describeBuildItem()` uses
 for a wire) puts it on each wire's line as `BuildItemText.length`, so the editor's build mode, the
 `view/` page's guide, the project PDF's Build steps and the MCP server's `get_build_steps` all give
 it. `wireList()` makes the cut list: each wire to cut named as the build guide names it, with its
 colour's name (`wireColorName()`: "Red", "Black"... from any colour) and its length, the pieces cut
-from one reel (a kind of wire in one colour) together, the reels in the order their first piece goes
+from one reel (one kind, colour and gauge) together, the reels in the order their first piece goes
 on and each reel's in build order; `wireListTotals()` adds up each reel, `wireListCsv()` writes it
 and `wireListNote()` says how the lengths on it are measured, with `END_ALLOWANCES`' numbers. A
 colour only goes on the list as plain colour syntax, never markup or `url()` (it's drawn in pages and

@@ -3,6 +3,7 @@ import {SelectionState} from "../../state/SelectionState";
 import {ViewState} from "../../state/ViewState";
 import {behaviorOf} from "../../features/tools";
 import {toGridPos} from "../../project-file/grid";
+import {wireGauge} from "../../project-file/wire-gauge";
 import {openHoleName} from "../../features/hole-names";
 import {SOLDER_COLOR} from "../../board-render";
 import {selectionLabel} from "./selection-actions";
@@ -75,7 +76,9 @@ export function statusMessage(): StatusMessage {
     const unbend = tool.kind === "select" && line.via?.length ? ["Double-click a bend to remove it"] : [];
     const tips = hints(...reshape, ...unbend, "Del to remove");
     if (line.kind === "solder") return {text: `Solder path${lengthText(line)}${tips}`, swatch: SOLDER_COLOR};
-    return {text: `Wire, ${line.width || 4} px${lengthText(line)}${tips}`, swatch: line.color || "#777676"};
+    const gauge = wireGauge(line.width);
+    const size = gauge ? `${gauge.awg} AWG` : `${line.width} px`;
+    return {text: `Wire, ${size}${lengthText(line)}${tips}`, swatch: line.color || "#777676"};
   }
   if (selection?.kind === "dot" && selection.dot.offBoard) return {text: `Off the board${hints("Drag from it to draw a wire")}`};
   if (selection?.kind === "dot") return {text: `Pad ${openHoleName(toGridPos(selection.dot))}${hints("D to add a note")}`};

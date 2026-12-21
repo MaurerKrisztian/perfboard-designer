@@ -71,6 +71,7 @@ export function wireTable(rows: WireListRow[]): string {
       <td class="tick"><span class="box"></span></td>
       <td>${tag(row.name)}</td>
       <td class="wire-color">${wireSwatch(row.length.kind, row.color)}${escapeHtml(wireColorText(row))}</td>
+      <td class="number">${row.length.awg ?? "—"}</td>
       <td class="number value">${row.length.asDrawn ? "≥ " : ""}${row.length.cut} mm</td>
       <td class="number">${row.length.strip ? `${escapeHtml(stripCell(row.length))} mm` : "—"}</td>
       <td class="number">${row.length.span} mm</td>
@@ -78,7 +79,7 @@ export function wireTable(rows: WireListRow[]): string {
         row.stripText && stripCell(row.length).includes("/") ? `<span class="type">${escapeHtml(row.stripText)}</span>` : ""}</td>
     </tr>`).join("");
   return `<table class="wires">
-    <thead><tr><th></th><th>Wire</th><th>Colour</th><th class="number">Cut</th><th class="number">Strip</th><th class="number">Hole to hole</th><th>Kind</th></tr></thead>
+    <thead><tr><th></th><th>Wire</th><th>Colour</th><th class="number">AWG</th><th class="number">Cut</th><th class="number">Strip</th><th class="number">Hole to hole</th><th>Kind</th></tr></thead>
     <tbody>${body}</tbody>
   </table>`;
 }

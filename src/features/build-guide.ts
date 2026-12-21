@@ -1,5 +1,5 @@
 import type {BoardPart, BoardView, Painter} from "../board-render";
-import {drawPart, roundedWireLine} from "../board-render";
+import {DEFAULT_WIRE_WIDTH, drawPart, roundedWireLine} from "../board-render";
 import {GridPos, gridToPx} from "../project-file/grid";
 import {partPins} from "../project-file/pin-positions";
 import type {ProjectFile, SavedWire} from "../project-file/project-file";
@@ -168,7 +168,7 @@ export function drawBuildExtras(painter: Painter, drawing: BuildDrawing) {
       for (const wire of drawing.ghosts?.wires ?? []) {
         const points = wirePoints(wire).map(([col, row]) => ({x: gridToPx(col), y: gridToPx(row)}));
         painter.line(isSolderPath(wire) ? points : roundedWireLine(points), {
-          paint: isSolderPath(wire) ? "#d6dbe1" : wire.color ?? "#777676", width: isSolderPath(wire) ? 9 : wire.width ?? 4, cap: "round", join: "round",
+          paint: isSolderPath(wire) ? "#d6dbe1" : wire.color ?? "#777676", width: isSolderPath(wire) ? 9 : wire.width ?? DEFAULT_WIRE_WIDTH, cap: "round", join: "round",
         });
       }
     });

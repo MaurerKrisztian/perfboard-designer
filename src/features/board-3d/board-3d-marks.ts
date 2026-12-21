@@ -36,7 +36,7 @@ const sameWire = (a: SavedWire, b: SavedWire) => JSON.stringify(a) === JSON.stri
 function route(points: IDot[], kind: "wire" | "solder", ringEnd: boolean): BoardMarks["route"] {
   return {
     points: points.map(toGridPos), kind, ringEnd,
-    ...(kind === "wire" ? {color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth || 4} : {}),
+    ...(kind === "wire" ? {color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth} : {}),
   };
 }
 

@@ -8,7 +8,7 @@ import {END_ALLOWANCES, HUMP_MM, WireKind, WireLength, wireLengths, wireStripTex
 
 // The board's wires as a cut list: every piece of wire to cut, with how long and how much to strip at
 // each end (wire-lengths.ts), named as the build guide names it, the pieces from one reel together (a
-// kind of wire in one colour) and each reel's in the order they go on the board. Worked out from a
+// kind of wire in one colour and gauge) and each reel's in the order they go on the board. Worked out from a
 // project file alone, like the nets, so the editor's Component List, the project PDF and the view
 // page agree. Solder bridges are only solder, so they aren't on it.
 
@@ -34,9 +34,10 @@ export interface WireListRow {
   length: WireLength;
 }
 
-// The pieces cut from one reel: one kind of wire in one colour.
+// The pieces cut from one reel: one kind of wire in one colour and gauge.
 export interface WireListTotal {
   kind: WireKind;
+  awg?: number;
   color?: string;
   colorName?: string;
   count: number;
@@ -77,7 +78,7 @@ export function wireColorName(color: string | undefined): string | undefined {
 }
 
 // Which reel a piece comes from.
-const reelOf = (row: Pick<WireListRow, "length" | "colorName">) => `${row.length.kind}|${row.colorName ?? ""}`;
+const reelOf = (row: WireListRow) => `${row.length.kind}|${row.colorName ?? ""}|${row.length.awg ?? ""}`;
 
 // Every wire to cut: the pieces from one reel together, the reels in the order their first piece goes
 // on the board, and each reel's pieces in the build guide's order.
@@ -120,7 +121,7 @@ export function wireListTotals(rows: WireListRow[]): WireListTotal[] {
       continue;
     }
     totals.set(reel, {
-      kind: row.length.kind, ...(row.color ? {color: row.color} : {}), ...(row.colorName ? {colorName: row.colorName} : {}),
+      kind: row.length.kind, awg: row.length.awg, ...(row.color ? {color: row.color} : {}), ...(row.colorName ? {colorName: row.colorName} : {}),
       count: 1, length: row.length.cut, ...(row.length.asDrawn ? {atLeast: true} : {}),
     });
   }
@@ -129,14 +130,15 @@ export function wireListTotals(rows: WireListRow[]): WireListTotal[] {
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-// What a reel's pieces are, in words: "3 red wire links", "2 pieces of bare wire".
+// What a reel's pieces are, in words: "3 red 24 AWG wire links", "2 pieces of bare wire".
 export function wireTotalName(total: WireListTotal): string {
   const color = total.colorName ? `${total.colorName.toLowerCase()} ` : "";
+  const wire = `${color}${total.awg ? `${total.awg} AWG ` : ""}wire`;
   switch (total.kind) {
-    case "link": return `${total.count} ${color}${total.count === 1 ? "wire link" : "wire links"}`;
-    case "copper-link": return `${total.count} ${color}${total.count === 1 ? "wire link" : "wire links"} on the copper side`;
+    case "link": return plural(total.count, `${wire} link`);
+    case "copper-link": return `${plural(total.count, `${wire} link`)} on the copper side`;
     case "bare": return plural(total.count, "piece", "pieces") + " of bare wire";
-    case "lead": return `${total.count} ${color}${total.count === 1 ? "wire" : "wires"} off the board`;
+    case "lead": return `${plural(total.count, wire)} off the board`;
   }
 }
 
@@ -165,9 +167,9 @@ export function stripCell(length: WireLength): string {
 // lead's says to cut it longer, its length being as drawn).
 export function wireListCsv(rows: WireListRow[]): string {
   return csvText([
-    ["Wire", "Colour", "Cut (mm)", "Strip (mm)", "Hole to hole (mm)", "Kind", "Connects", "How to cut"],
+    ["Wire", "Colour", "AWG", "Cut (mm)", "Strip (mm)", "Hole to hole (mm)", "Kind", "Connects", "How to cut"],
     ...rows.map(row => [
-      row.name, wireColorText(row), row.length.cut, stripCell(row.length), row.length.span, row.what, row.where ?? "", row.cutText,
+      row.name, wireColorText(row), row.length.awg ?? "", row.length.cut, stripCell(row.length), row.length.span, row.what, row.where ?? "", row.cutText,
     ]),
   ]);
 }

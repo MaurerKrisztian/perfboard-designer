@@ -674,22 +674,32 @@ svg.tool-icon {
   color: var(--copper-hi);
 }
 
-/* Each thickness beside its name: a short line as thick as the wire. */
+.gauge-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.gauge-hint {
+  margin: 0;
+  color: var(--warn);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* A short sample beside each wire gauge. */
 .gauge-selector .gauge-btn {
-  gap: 0.45rem;
+  gap: 0.3rem;
+  padding-inline: 0.15rem;
+  white-space: nowrap;
 }
 
 .gauge-line {
   display: block;
   flex-shrink: 0;
-  width: 1.1rem;
+  width: 0.9rem;
   border-radius: 2px;
   background-color: var(--silk-faint);
 }
-
-.gauge-thin { height: 1px; }
-.gauge-normal { height: 3px; }
-.gauge-thick { height: 5px; }
 
 .gauge-btn.active-mode .gauge-line {
   background-color: var(--copper);

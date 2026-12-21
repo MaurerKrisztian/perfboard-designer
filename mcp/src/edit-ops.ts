@@ -1,12 +1,15 @@
 import * as z from "zod";
 import {appearanceInput} from "./board-appearance";
 import {holeInput as hole} from "./project-source";
+import {WIRE_GAUGES} from "./editor";
 
 // The ops edit_project takes, as the schema agents see. Applied by edit-project.ts.
 
 // A wire end: a hole, or a pin by name, which stands for the hole it's in.
 const wireEnd = z.union([z.array(z.number().int()).length(2), z.string()])
   .describe('A hole [column, row], or a pin by name: "U1.7", "U1.DISCH", "D1.K", "R2.1" (the hole that pin is in).');
+const wireWidth = z.number().positive().optional()
+  .describe(`Drawing width in px. Presets: ${WIRE_GAUGES.map(g => `${g.width} for ${g.awg} AWG`).join(", ")}.`);
 const wireSide = z.enum(["top", "bottom"]).optional()
   .describe('Which face a jumper lies on: "top" (default) or "bottom", the solder side (format version 9). Use a free hole and a short solder bridge for a top wire at a pin. A bottom wire can solder directly to the pin and is shown faded in the top view. Not for solder paths.');
 const rotation = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
@@ -153,7 +156,7 @@ export const editOp = z.discriminatedUnion("op", [
     solder: z.boolean().optional()
       .describe("true: a solder path instead of a jumper wire, a trail of solder on the copper side, made as one path (a `path`'s corners and any `via` are its bends). Bare solder joins every hole it runs over, ends, bends and all, and every solder path it touches: run it only over holes it should connect. No color or width."),
     color: z.string().optional(),
-    width: z.number().positive().optional(),
+    width: wireWidth,
     side: wireSide,
   }),
   z.object({
@@ -163,7 +166,7 @@ export const editOp = z.discriminatedUnion("op", [
     to: wireEnd.optional(),
     via: z.array(hole).optional().describe("Its bends, replacing the ones it has; [] makes it straight. Left out, its bends stay."),
     color: z.string().optional(),
-    width: z.number().positive().optional(),
+    width: wireWidth,
     side: wireSide,
   }),
   z.object({

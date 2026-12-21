@@ -35,7 +35,7 @@ export function drawsOnSolderSide(): boolean {
 export function newWireStyle(tool: RouteTool["kind"]): WireStyle {
   if (tool === "solder") return {kind: "solder"};
   return {
-    color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth || 4,
+    color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth,
     ...(drawsOnSolderSide() ? {side: "bottom" as const} : {}),
   };
 }
@@ -121,7 +121,7 @@ export function drawWirePreview(painter: Painter, points: IDot[], ringEnd = fals
       return;
     }
     painter.line(roundedWireLine(points), {
-      paint: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth || 4, cap: "round", join: "round", dash: [6, 4],
+      paint: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth, cap: "round", join: "round", dash: [6, 4],
     });
   });
   const end = points[points.length - 1];
