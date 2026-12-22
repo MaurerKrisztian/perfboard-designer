@@ -126,14 +126,28 @@ export const fetchSnapshots = (cursor?: string) =>
     "/account/snapshots" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""));
 export const deleteSnapshotOnServer = (id: string) => call<unknown>("DELETE", "/account/snapshots/" + encodeURIComponent(id));
 
-export const listRemoteProjects = () => call<{projects: RemoteProject[]}>("GET", "/account/projects").then(a => a.projects);
+// The account's projects, and how many it may hold (`limit`: absent from servers before it was said).
+export const listRemoteProjects = () => call<{projects: RemoteProject[]; limit?: number}>("GET", "/account/projects").then(a => ({
+  projects: a.projects,
+  limit: typeof a.limit === "number" && a.limit > 0 ? a.limit : undefined,
+}));
 export const fetchRemoteProject = (id: string) => call<RemoteProject & {project: ProjectFile}>("GET", `/account/projects/${id}`);
 export const deleteRemoteProject = (id: string) => call<unknown>("DELETE", `/account/projects/${id}`);
 export const shareRemoteProject = (id: string, shared: boolean) =>
   call<{shared: boolean; shareKey?: string; live?: LiveAddresses}>("POST", `/account/projects/${id}/share`, {shared});
 
+// Why the account wouldn't take a project (a 413 from saving one): it holds as many projects as it
+// may, it's out of space, or the project is too big. "other" for a server that didn't say.
+export type RefusedReason = "project-limit" | "storage-full" | "too-big" | "other";
+
+export function refusedReason(err: AccountError): RefusedReason {
+  const reason = err.body?.reason;
+  return reason === "project-limit" || reason === "storage-full" || reason === "too-big" ? reason : "other";
+}
+
 // Saves a project over `baseRevision`. Resolves with its new revision, or with what the account
-// holds now when it was saved meanwhile from elsewhere.
+// holds now when it was saved meanwhile from elsewhere. A project the account won't take throws an
+// AccountError with status 413 (refusedReason() says why).
 export async function putRemoteProject(id: string, name: string, project: unknown, baseRevision: number): Promise<{revision: number} | {conflict: RemoteProject}> {
   try {
     return await call<{revision: number}>("PUT", `/account/projects/${id}`, {name, project, baseRevision});

@@ -9,6 +9,7 @@ import {importProjectFromFile} from "../header/AppHeader";
 import {openDialog} from "./dialog-store";
 import {ProjectCard} from "./ProjectCard";
 import {ACCOUNTS} from "../../features/account/account-api";
+import {accountRoom} from "../../features/account/account-sync";
 import {readStored, writeStored} from "../lib/local-storage";
 import {AccountState} from "../../state/AccountState";
 
@@ -17,6 +18,8 @@ import {AccountState} from "../../state/AccountState";
 
 // The search box appears once there are this many projects to look through.
 const SEARCH_FROM = 7;
+// How full the account is before the dialog says how many it holds, of how many it may.
+const NEAR_FULL = 0.9;
 
 // What the dialog is in the middle of, beyond listing. One thing at a time.
 export type ProjectsMode =
@@ -42,6 +45,9 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
   const signedIn = useEditor(() => AccountState.status !== "signed-out");
   const [hideTip, setHideTip] = useState(() => readStored("hide_sync_tip", false));
   const syncedAt = useEditor(() => AccountState.syncedAt);
+  const inAccount = useEditor(() => accountRoom()?.count ?? 0);
+  const limit = useEditor(() => (AccountState.status === "signed-in" ? AccountState.projectLimit ?? 0 : 0));
+  const full = limit > 0 && inAccount >= limit;
   // Another project opened, the open one renamed, or projects came from the account.
   useEffect(() => setProjects(listStoredProjects()), [openId, openName, syncedAt]);
 
@@ -85,6 +91,13 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
             }}>×</button>
           </div>
         )}
+        {limit > 0 && inAccount >= Math.floor(limit * NEAR_FULL) && (
+          <div className="projects-sync-tip" role="status">
+            <span>{full
+              ? `Your account is full (${inAccount} of ${limit} projects). New projects are saved in this browser only until you delete some you no longer need.`
+              : `${inAccount} of ${limit} projects in your account. When it's full, new ones are saved in this browser only.`}</span>
+          </div>
+        )}
         {searchable && (
           <input type="search" className="projects-search" placeholder="Search projects..." aria-label="Search projects"
             value={query} onChange={e => setQuery(e.target.value)}/>
@@ -98,7 +111,7 @@ export function ProjectsDialog({startNew, onClose}: {startNew: boolean; onClose:
           {shown.map(project => (
             <ProjectCard key={project.id} project={project} isOpen={project.id === openId} mode={mode} setMode={setMode}
               menuOpen={menuFor === project.id} onToggleMenu={() => setMenuFor(id => id === project.id ? undefined : project.id)}
-              onChanged={refresh} onOpened={onClose}/>
+              onChanged={refresh} onOpened={onClose} accountLimit={full ? limit : undefined}/>
           ))}
           {needle && shown.length === 0 && <li className="projects-empty">No projects match "{query.trim()}".</li>}
         </ul>

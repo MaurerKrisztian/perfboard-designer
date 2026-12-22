@@ -31,7 +31,7 @@ export function AccountDialog({source = "account", onClose}: {
 
 function syncText(syncing: boolean, problem: string | undefined, syncedAt: number | undefined): string {
   if (syncing) return "Saving to your account...";
-  if (problem) return `Not in step with your account: ${problem} Your projects are safe in this browser, and are sent once it can be reached.`;
+  if (problem) return `Not in step with your account: ${problem} Your projects are safe in this browser, and changes are sent as soon as they can be.`;
   if (syncedAt) return `In step with your account, as of ${new Date(syncedAt).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}.`;
   return "Checking your account...";
 }
@@ -42,6 +42,8 @@ function SignedIn({onClose}: {onClose: () => void}) {
   const problem = useEditor(() => AccountState.problem);
   const syncedAt = useEditor(() => AccountState.syncedAt);
   const kept = useEditor(() => (AccountState.user ? linkedProjectIds(AccountState.user.email).length : 0));
+  // How many projects the account may hold, once a sync has asked.
+  const limit = useEditor(() => (AccountState.status === "signed-in" ? AccountState.projectLimit ?? 0 : 0));
   const [busy, setBusy] = useState(false);
   if (!user) return null;
 
@@ -70,7 +72,9 @@ function SignedIn({onClose}: {onClose: () => void}) {
           </div>
         </div>
         <p className="share-note">
-          {kept === 1 ? "1 project" : `${kept} projects`} linked to your account. New projects sync automatically.
+          {limit && kept >= limit
+            ? `${kept} of ${limit} projects linked to your account, so it's full: new projects stay in this browser only until you delete some.`
+            : `${limit ? `${kept} of ${limit} projects` : kept === 1 ? "1 project" : `${kept} projects`} linked to your account. New projects sync automatically.`}
         </p>
         <p className={problem ? "share-note is-warning" : "share-note"} aria-live="polite">{syncText(syncing, problem, syncedAt)}</p>
         <MySharedLinks key={user.email}/>

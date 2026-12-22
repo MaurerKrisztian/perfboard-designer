@@ -77,9 +77,21 @@ site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
   client id, is current, and has a verified email. Then it sets an `HttpOnly`, `SameSite=Lax`
   session cookie signed with `SESSION_SECRET`, good for 30 days. The page can't read it.
 - **Storage.** Each account is one Durable Object (`AccountHolder`, named by Google's `sub` id). It
-  holds the profile and a SQLite table of projects (name, file, revision, share key). Limits: 300
-  projects, 50 MB per account, 1 MB per project. Projects are kept as the reader reads them, as
-  stored projects are.
+  holds the profile and a SQLite table of projects (name, file, revision, share key). Limits: 150
+  projects, 50 MB per account, 1 MB per project (`MAX_ACCOUNT_PROJECTS` and `MAX_ACCOUNT_BYTES` in
+  `account-holder.ts`, `MAX_STORED_BYTES` in `stored-projects.ts`). Projects are kept as the reader
+  reads them, as stored projects are.
+- **A full account.** Only a new project is refused, so an account holding more than the limit
+  (after it was lowered) keeps them all and keeps saving their changes. The editor never stops
+  anyone making a project, since guests make as many as they like in the browser: a project the
+  account won't take stays in the browser only (its sync record is dropped, so its card offers
+  *Keep in account* again), the user is told why, and the other projects carry on syncing. Changes
+  to a project the account already holds that no longer fit (the account out of space, or the
+  project over 1 MB) wait in the browser, and the account button says so. From 90% of the limit the
+  Projects dialog says how many the account holds, of how many; full, *Keep in account* says why it
+  can't, and so does making a live link for a project not in the account. The Account dialog
+  always says how many, of how many. The limit was 300 until December 2026, when the most projects
+  in one account was 115.
 - **Sync** (`src/features/account/account-sync.ts`). The browser's storage stays the working copy.
   Each project kept in an account has a sync record in `localStorage` (`project-sync:<id>`): which
   account it belongs to, the revision it last had from there, and whether it has changed since. A
@@ -169,9 +181,9 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 | `GET /account` | | `{user: {email, name?, picture?, admin?, emails?: {news, deals, at}}}`: `emails` is absent until they've answered |
 | `PUT /account/emails` | `{news, deals, wording, source: "account" \| "prompt"}` | `{emails}`: the full record |
 | `DELETE /account` | | deletes the account and its projects |
-| `GET /account/projects` | | `{projects: [{id, name, revision, updatedAt, shareKey?, live?}]}` |
+| `GET /account/projects` | | `{projects: [{id, name, revision, updatedAt, shareKey?, live?}], limit}`: `limit`, how many projects the account may hold |
 | `GET /account/projects/<id>` | | the same for one, plus `project`: its file |
-| `PUT /account/projects/<id>` | `{name, project, baseRevision}` | `{revision}`, or `409` with `current` when it was saved meanwhile from elsewhere |
+| `PUT /account/projects/<id>` | `{name, project, baseRevision}` | `{revision}`, or `409` with `current` when it was saved meanwhile from elsewhere, or `413` with `reason`: `project-limit` (a new project, the account holding `limit` already), `storage-full` or `too-big` |
 | `DELETE /account/projects/<id>` | | |
 | `POST /account/projects/<id>/share` | `{shared: true \| false}` | `{shared, shareKey?, live?: {file, svg, png}}` |
 | `GET /unsubscribe?u=&t=` | | the unsubscribe page, for anyone with the link; a `POST` with `action=deals` or `action=all` (its buttons) or `List-Unsubscribe=One-Click` changes it |

@@ -3865,6 +3865,10 @@ button.project-menu-btn[aria-expanded="true"] {
   color: var(--danger);
 }
 
+.project-menu button.is-muted {
+  color: var(--silk-faint);
+}
+
 .project-menu button.is-danger:hover {
   background-color: var(--danger-wash);
 }

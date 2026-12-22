@@ -15,6 +15,7 @@ import {cx} from "../lib/class-names";
 import type {ProjectsMode} from "./ProjectsDialog";
 import {inAccount, liveLinkOf} from "../../features/account/account";
 import {keepInAccount} from "../../features/account/account-sync";
+import {tell} from "../../features/ask-dialog";
 import {AccountState} from "../../state/AccountState";
 import {useEditor} from "../hooks/use-editor";
 
@@ -86,9 +87,11 @@ interface ProjectCardProps {
   onChanged: () => void;
   // The project was opened: the dialog's work is done.
   onOpened: () => void;
+  // The account holds as many projects as it may: Keep in account says so instead (accountRoom()).
+  accountLimit?: number;
 }
 
-export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleMenu, onChanged, onOpened}: ProjectCardProps) {
+export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleMenu, onChanged, onOpened, accountLimit}: ProjectCardProps) {
   const file = storedFile(project);
   const renaming = mode.kind === "rename" && mode.id === project.id;
   const confirmingDelete = mode.kind === "confirm-delete" && mode.id === project.id;
@@ -155,7 +158,11 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
           onChanged();
         })}/>
         <CardMenuItem icon="⤓" label="Download file" onClick={fromMenu(download)}/>
-        {signedIn && !kept && <CardMenuItem icon="☁" label="Keep in account" onClick={fromMenu(() => {
+        {signedIn && !kept && <CardMenuItem icon="☁" label="Keep in account" muted={!!accountLimit} onClick={fromMenu(() => {
+          if (accountLimit) {
+            void tell("Your account is full", `It holds up to ${accountLimit} projects. To keep this one there too, delete projects you no longer need, then choose Keep in account again.`);
+            return;
+          }
           keepInAccount(project.id);
           onChanged();
         })}/>}
@@ -173,9 +180,10 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
   );
 }
 
-function CardMenuItem({icon, label, className, onClick}: {icon: string; label: string; className?: string; onClick: () => void}) {
+// `muted`: looks unavailable, but still clicks, to say why it can't be done.
+function CardMenuItem({icon, label, className, muted, onClick}: {icon: string; label: string; className?: string; muted?: boolean; onClick: () => void}) {
   return (
-    <button role="menuitem" className={className} onClick={onClick}>
+    <button role="menuitem" className={cx(className, muted && "is-muted")} aria-disabled={muted || undefined} onClick={onClick}>
       <span className="project-menu-icon">{icon}</span>{label}
     </button>
   );

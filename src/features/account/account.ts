@@ -10,7 +10,7 @@ import {
   deleteSnapshotOnServer, fetchSnapshots, SignedOutError, storeSnapshot,
 } from "./account-api";
 import {EMAIL_CONSENT} from "./email-consent";
-import {allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
+import {accountFull, allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
 
 // Signing in with Google, an optional extra (docs/accounts.md): signed in, the projects in this
 // browser that are linked to the account are kept there too (account-sync.ts) and can be shared by
@@ -245,9 +245,17 @@ export async function deleteSnapshot(id: string) {
 export async function shareProject(id: string, shared: boolean): Promise<string | undefined> {
   const email = AccountState.user?.email;
   if (!email || AccountState.status !== "signed-in") throw new Error("Sign in to share by a live link.");
-  if (readSyncRecord(id)?.account !== email) writeSyncRecord(id, {account: email, revision: 0, changed: true});
+  if (readSyncRecord(id)?.account !== email) {
+    if (accountFull()) {
+      throw new Error(`Your account holds up to ${AccountState.projectLimit} projects, so this one can't go there to be shared. Delete projects you no longer need first.`);
+    }
+    writeSyncRecord(id, {account: email, revision: 0, changed: true});
+  }
   await sendChangesNow();
-  if (AccountState.problem) throw new Error(AccountState.problem);
+  // Its latest changes didn't reach the account (a problem with another project doesn't matter).
+  if (AccountState.problem && readSyncRecord(id)?.changed) throw new Error(AccountState.problem);
+  // Not taken by the account after all (account-sync.ts's refuse() said why).
+  if (readSyncRecord(id)?.account !== email) throw new Error("Your account didn't take this project, so it can't be shared by a live link.");
   const {shareKey} = await shareRemoteProject(id, shared);
   const record = readSyncRecord(id);
   if (record) writeSyncRecord(id, {...record, shareKey});

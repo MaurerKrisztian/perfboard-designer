@@ -3,7 +3,7 @@ import type {StoredProjectHolder} from "../worker";
 import {ProjectFileError, readProjectFile, STORED_ID} from "../editor";
 import {MAX_STORED_BYTES} from "../stored-projects";
 import {pngResponse, svgResponse} from "../image-requests";
-import {AccountHolder, AccountProjectMeta, refusalOf, userIndex} from "./account-holder";
+import {AccountHolder, AccountProjectMeta, MAX_ACCOUNT_PROJECTS, refusalOf, userIndex} from "./account-holder";
 import {verifyGoogleIdToken} from "./google-id-token";
 import {makeSessionToken, readSessionToken, Session, sessionCookie, sessionCookieFrom} from "./session";
 import type {UserIndex} from "./user-index";
@@ -191,7 +191,7 @@ async function route(request: Request, env: AccountEnv, base: string, storeSnaps
   }
 
   if (pathname === "/account/projects" && method === "GET") {
-    return json(200, {projects: (await holder.list(session.iat)).map(withLive(base))});
+    return json(200, {projects: (await holder.list(session.iat)).map(withLive(base)), limit: MAX_ACCOUNT_PROJECTS});
   }
 
   const projectPath = /^\/account\/projects\/([^/]+)(\/share)?$/.exec(pathname);
@@ -290,7 +290,8 @@ export async function handleUnsubscribeRequest(request: Request, env: AccountEnv
 
 async function putProject(request: Request, holder: AccountHolder, session: Session, id: string, base: string): Promise<Response> {
   const body = await readBody(request, MAX_STORED_BYTES + 10_000);
-  if (body instanceof Response) return body;
+  // Too big to read is too big to keep: said the same way, so the editor keeps it in the browser.
+  if (body instanceof Response) return body.status === 413 ? failure(413, "That project is too big to keep.", {reason: "too-big"}) : body;
   const name = typeof body.name === "string" ? body.name.trim().slice(0, MAX_NAME) : "";
   const baseRevision = typeof body.baseRevision === "number" && Number.isInteger(body.baseRevision) ? body.baseRevision : 0;
   if (!name) return failure(400, "Give the project a name.");
@@ -301,10 +302,10 @@ async function putProject(request: Request, holder: AccountHolder, session: Sess
   } catch (err) {
     return failure(400, err instanceof ProjectFileError ? err.message : "That isn't a project.");
   }
-  if (file.length > MAX_STORED_BYTES) return failure(413, "That project is too big to keep.");
+  if (file.length > MAX_STORED_BYTES) return failure(413, "That project is too big to keep.", {reason: "too-big"});
   const outcome = await holder.put(session.iat, id, name, file, baseRevision);
   if (outcome.kind === "conflict") return json(409, {error: "It was saved meanwhile from somewhere else.", current: withLive(base)(outcome.current)});
-  if (outcome.kind === "full") return failure(413, outcome.message);
+  if (outcome.kind === "full") return failure(413, outcome.message, {reason: outcome.reason, limit: MAX_ACCOUNT_PROJECTS});
   return json(200, {revision: outcome.revision});
 }
 

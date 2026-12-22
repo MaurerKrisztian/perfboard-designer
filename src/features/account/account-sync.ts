@@ -1,6 +1,6 @@
 import {AccountState} from "../../state/AccountState";
 import {notifyEditorChanged} from "../editor-events";
-import {tell} from "../ask-dialog";
+import {openQuestion, tell} from "../ask-dialog";
 import {ProjectState} from "../../state/ProjectState";
 import {deleteProjects, reloadOpenProject, saveNow} from "../project/current-project";
 import {
@@ -8,7 +8,8 @@ import {
   readStoredProjectFile, readSyncRecord, SyncRecord, unusedProjectName, writeProjectFromAccount, writeSyncRecord,
 } from "../project/project-store";
 import {
-  AccountError, deleteRemoteProject, fetchRemoteProject, listRemoteProjects, putRemoteProject, RemoteProject, SignedOutError,
+  AccountError, deleteRemoteProject, fetchRemoteProject, listRemoteProjects, putRemoteProject, RefusedReason, refusedReason,
+  RemoteProject, SignedOutError,
 } from "./account-api";
 
 // Keeping the projects of this browser that are linked to the signed-in account (project-store.ts's
@@ -17,7 +18,9 @@ import {
 // projects saved from other devices are fetched when the editor starts, after signing in, and when
 // the tab comes back into view. Each project has a revision on the account that goes up with every
 // save; one changed both here and elsewhere since it was last in step keeps both versions, the
-// other as a new project, rather than losing either. One tab syncs at a time (Web Locks).
+// other as a new project, rather than losing either. One tab syncs at a time (Web Locks). A project
+// the account won't take (it holds as many as it may, or the project's too big) never holds up the
+// others: one it doesn't have stays in this browser only, and the user is told (refuse()).
 
 const PUSH_DELAY_MS = 3000;
 const REFRESH_AFTER_MS = 60_000;
@@ -26,6 +29,19 @@ const LOCK = "perfboard-account-sync";
 let pushTimer: number | undefined;
 let running: Promise<void> = Promise.resolve();
 let onRefused: (err: SignedOutError) => void = () => undefined;
+
+// A project the account wouldn't take in the sync running (syncs run one at a time).
+interface Refusal {
+  name: string;
+  reason: RefusedReason;
+  // The server's own words, for a reason it didn't name.
+  message: string;
+  // It wasn't in the account, so it's now in this browser only; else the account keeps the version
+  // it had, and the changes wait here.
+  keptHere: boolean;
+}
+
+let refusals: Refusal[] = [];
 
 const signedInAs = () => (AccountState.status === "signed-in" ? AccountState.user?.email : undefined);
 
@@ -78,6 +94,20 @@ export function keepInAccount(id: string) {
   void sendChangesNow();
 }
 
+// How many projects the account holds and may hold, as far as this browser knows: undefined until a
+// sync has asked how many it may.
+export function accountRoom(): {count: number; limit: number} | undefined {
+  const email = signedInAs();
+  const limit = AccountState.projectLimit;
+  return email && limit ? {count: linkedProjectIds(email).length, limit} : undefined;
+}
+
+// Whether the account holds as many projects as it may, so a new one would be refused.
+export function accountFull(): boolean {
+  const room = accountRoom();
+  return !!room && room.count >= room.limit;
+}
+
 // Whether every change of this browser's linked projects has reached the account.
 export function allSent(account: string): boolean {
   return linkedProjectIds(account).every(id => !readSyncRecord(id)?.changed) && deletedForAccount(account).length === 0;
@@ -99,6 +129,7 @@ async function syncAs(email: string, full: boolean) {
   saveNow();
   AccountState.syncing = true;
   notifyEditorChanged();
+  refusals = [];
   try {
     for (const id of deletedForAccount(email)) {
       await deleteRemoteProject(id).catch(err => {
@@ -115,7 +146,7 @@ async function syncAs(email: string, full: boolean) {
     }
     if (needsFull) await reconcile(email);
     AccountState.syncedAt = Date.now();
-    AccountState.problem = undefined;
+    AccountState.problem = waitingChanges();
   } catch (err) {
     if (err instanceof SignedOutError) {
       onRefused(err);
@@ -126,20 +157,80 @@ async function syncAs(email: string, full: boolean) {
   } finally {
     AccountState.syncing = false;
     notifyEditorChanged();
+    tellKeptHere();
   }
 }
 
 // Sends one project over the revision it last had. Its record says it's still changed if it was
 // edited while on its way.
-async function send(id: string, record: SyncRecord): Promise<"sent" | "conflict" | "gone"> {
+async function send(id: string, record: SyncRecord): Promise<"sent" | "conflict" | "gone" | "refused"> {
   const json = readStoredProjectFile(id);
   const meta = getStoredProject(id);
   if (json === null || !meta) return "gone";
-  const result = await putRemoteProject(id, meta.name, JSON.parse(json), record.revision);
+  let result: Awaited<ReturnType<typeof putRemoteProject>>;
+  try {
+    result = await putRemoteProject(id, meta.name, JSON.parse(json), record.revision);
+  } catch (err) {
+    if (!(err instanceof AccountError && err.status === 413)) throw err;
+    refuse(id, meta.name, record, err);
+    return "refused";
+  }
   if ("conflict" in result) return "conflict";
   const unchanged = readStoredProjectFile(id) === json && getStoredProject(id)?.name === meta.name;
   writeSyncRecord(id, {...(readSyncRecord(id) ?? record), revision: result.revision, changed: !unchanged});
   return "sent";
+}
+
+// The account wouldn't take a project. One it doesn't hold (sent from revision 0) is unlinked: it's
+// kept in this browser only, its card offers Keep in account again, and the user is told why once
+// this sync is done. One it holds keeps its changes here, sent again with the next sync, and the
+// account's button says so meanwhile (waitingChanges()).
+function refuse(id: string, name: string, record: SyncRecord, err: AccountError) {
+  const keptHere = record.revision === 0;
+  if (keptHere) writeSyncRecord(id, undefined);
+  const limit = err.body?.limit;
+  if (typeof limit === "number" && limit > 0) AccountState.projectLimit = limit;
+  refusals.push({name, reason: refusedReason(err), message: err.message, keptHere});
+}
+
+function whyRefused(refusal: Refusal, one: boolean): string {
+  const limit = AccountState.projectLimit;
+  if (refusal.reason === "project-limit" && limit) return `Your account holds up to ${limit} projects.`;
+  if (refusal.reason === "storage-full") return "Your account is full.";
+  if (refusal.reason === "too-big") return one ? "It's too big to keep in an account." : "They're too big to keep in an account.";
+  return refusal.message;
+}
+
+// What AccountState.problem says while changes to projects the account holds won't fit there.
+function waitingChanges(): string | undefined {
+  const waiting = refusals.filter(refusal => !refusal.keptHere);
+  if (!waiting.length) return undefined;
+  const one = waiting.length === 1;
+  return `${one ? `Changes to "${waiting[0].name}" aren't` : `Changes to ${waiting.length} projects aren't`} saved there. ${whyRefused(waiting[0], one)}`;
+}
+
+// Tells which new projects stayed in this browser only, and how to keep them in the account too.
+// Those of one sync were nearly always refused for one reason: the first one's is said.
+function tellKeptHere() {
+  const kept = refusals.filter(refusal => refusal.keptHere);
+  if (!kept.length) return;
+  const one = kept.length === 1;
+  const it = one ? "it" : "them";
+  const {reason} = kept[0];
+  const advice = reason === "project-limit" || reason === "storage-full"
+    ? ` To keep ${it} there too, delete projects you no longer need, then choose Keep in account on ${it} in Projects.`
+    : reason === "too-big" ? ` ${one ? "It stays" : "They stay"} here, and Download file in Projects saves a copy.` : "";
+  tellWhenFree(one ? `"${kept[0].name}" is saved in this browser only` : `${kept.length} projects are saved in this browser only`,
+    `${whyRefused(kept[0], one)}${advice}`);
+}
+
+// Tells the user something from a sync, which runs in the background, once they've answered any
+// question that's open: asking anything closes an open question (ask-dialog.ts), which would lose
+// what they're typing or answer it for them. A notice waits its turn behind another anyway.
+function tellWhenFree(title: string, message: string) {
+  const question = openQuestion();
+  if (question && question.kind !== "notice") window.setTimeout(() => tellWhenFree(title, message), 1000);
+  else void tell(title, message);
 }
 
 // Writes the account's version of a project over this browser's (or as a new one here).
@@ -161,12 +252,14 @@ async function keepBoth(id: string, remote: RemoteProject) {
   createStoredProject(name, JSON.stringify(held.project));
   const record = readSyncRecord(id);
   if (record) await send(id, {...record, revision: remote.revision});
-  void tell(`Two versions of "${getStoredProject(id)?.name ?? held.name}"`,
+  tellWhenFree(`Two versions of "${getStoredProject(id)?.name ?? held.name}"`,
     `It was changed here and on another device since they were last in step. Both are kept: the other one as "${name}".`);
 }
 
 async function reconcile(email: string) {
-  const remote = new Map((await listRemoteProjects()).map(project => [project.id, project]));
+  const {projects, limit} = await listRemoteProjects();
+  if (limit) AccountState.projectLimit = limit;
+  const remote = new Map(projects.map(project => [project.id, project]));
   for (const id of linkedProjectIds(email)) {
     const record = readSyncRecord(id);
     if (!record) continue;

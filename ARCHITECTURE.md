@@ -1240,7 +1240,13 @@ be shared by a live link:
   Every write marks the record changed and tells the sync (`onStoredProjectsChanged`), which sends
   it a few seconds later. A full sync (at startup, after signing in, when the tab is back in view)
   also fetches what other devices saved, using `reloadOpenProject()` when that's the open project.
-  A project changed on both sides keeps both versions. One tab syncs at a time (Web Locks).
+  A project changed on both sides keeps both versions. One tab syncs at a time (Web Locks). The
+  account holds at most 150 projects (`MAX_ACCOUNT_PROJECTS`; `GET /account/projects` says how
+  many, kept as `AccountState.projectLimit`), refusing only new ones. A project it won't take (a
+  `413`, `refuse()`) never holds up the others: one it doesn't hold is unlinked, so it stays in the
+  browser only and the user is told; changes to one it holds wait, and `AccountState.problem` says
+  so. `accountRoom()`/`accountFull()` say how full it is, for the Projects and Account dialogs, Keep
+  in account and `shareProject()`. Making a project is never refused: guests make any number.
 - The UI: the header's `AccountButton.tsx` and `AccountDialog.tsx`. Google’s button in the welcome, account and Share dialogs is
   drawn by `src/ui/lib/google-sign-in.ts` (its script loads only then). Also the Share dialog's
   live link (`LiveLink`), the project cards' "in account" mark and Keep in account, and, for the
