@@ -21,6 +21,14 @@ Beside the video, `perfboard-designer-demo.srt` is its subtitles (also in the vi
 player can turn on) and `perfboard-designer-demo.chapters.txt` its chapters, ready for a video page's
 description.
 
+## 3D enclosure walkthrough
+
+[`3d-enclosure-designer-full.mp4`](3d-enclosure-designer-full.mp4) follows the 555 blinker from
+the initial case fit through cutouts and STL export. To refresh the
+[watch page](../watch/3d-enclosure-designer/index.html), run
+`node demo/make.cjs web --enclosure`. It reads chapters from the finished MP4 and the transcript
+from the matching SRT, then generates the web video, posters, captions and sitemap entry.
+
 ## Schematic editor videos
 
 [`schematic-to-perfboard.mp4`](schematic-to-perfboard.mp4) takes the same 555 LED blinker

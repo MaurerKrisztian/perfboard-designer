@@ -1092,13 +1092,13 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 15 (the board's own hole names, `holeNames`: section 6, and
-  the schematic described under Requirements above;
-  version 14 added what to place for a required part, and a required net's
-  name: Requirements above; version 13 added parts and wires off the board, in the space the board's
-  `offBoardSpace` keeps round it: section 6; version 12 the board's own build order, `build`,
-  version 11 a fixed-pin part's own pin names and version 10 an optional `description`), with its shared types
-  in `requirements.ts`. It holds grid
+- `project-file.ts` defines version 17, which adds the soldered board's optional `enclosure`
+  settings (section 11). Version 16 added the breadboard. Version 15 added the board's own
+  `holeNames` (section 6) and the schematic described under Requirements above. Version 14
+  added what to place for a required part and a required net's name. Version 13 allowed
+  parts and wires in the `offBoardSpace` around a board (section 6). Versions 12, 11 and 10
+  added the board's own build order (`build`), a fixed-pin part's own pin names and an
+  optional `description`, respectively. The format shares types with `requirements.ts`. It holds grid
   `[col, row]` positions, the board type with a stripboard's strips and cuts, only holes with notes,
   wires with the corners they bend at (`via`) and what they are (`kind`: absent for a jumper,
   whose corners are bends and never joints, `"solder"` for a solder path), per-kind part arrays
@@ -1109,7 +1109,8 @@ MCP server.
   board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
   a wire bends, else 3. So a board without them still opens in editors and MCP servers from before.
   The description doesn't raise it (nor do part identities, a part's own pin names, the build
-  order, version 14's parts to place and nets' names or version 15's hole names or schematic): older readers skip
+  order, version 14's parts to place and nets' names, version 15's hole names or schematic,
+  the breadboard or the enclosure): older readers skip
   the field, and the board is the same without it, its pins going by the part's own names, its build
   by the automatic order and its holes by the usual names. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
   and the Worker are released together for these (and for version 13, which older readers refuse).
@@ -2150,6 +2151,23 @@ turned into plain meshes, since not every program reads glTF instancing. three.j
 loaded only when it's used. Each part is its own object, named as the component list names it ("R1
 Resistor 10kΩ", from `partList()`), beside Board, Wires, Solder paths and Solder joints, so other
 programs' outliners read like the board.
+
+### Enclosure designer
+
+`src/ui/dialogs/EnclosureDialog.tsx` opens the lazy-loaded `src/ui/enclosure/` workspace with
+a snapshot of `getSaveJson()` so it always uses the soldered layout. `src/project-file/enclosure.ts`
+owns the optional settings, their limits and their reader. Only choices go into the file.
+`ProjectState.enclosure` and `saveEnclosure()` keep a saved design as one undoable change.
+The workspace keeps its own draft and local undo history until saved.
+
+`src/viewer-3d/enclosure/` reads the project and builds the case in mm. In `fit.ts`,
+`measureBoard()` takes bounds from the existing `BoardModel` before it moves into the preview.
+`planCase()` places the board, mounts, closure and cutouts. A linked cutout follows a part's
+instance ID. For a round opening, meshes that fit through it can extend outside the shell.
+`solids.ts` uses Manifold (WebAssembly, loaded on demand) for solid unions and differences,
+then frees the native objects. The preview and STL export share those two meshes and
+`printLayout()`. The solids are Z-up with positive Y towards the back. `preview.ts` rotates
+them into the 3D board's Y-up frame. The STL contains only the requested printable parts.
 
 ## 12. MCP server
 

@@ -56,6 +56,7 @@ share them or choose to sign in.
 - [Circuit view](#circuit-view)
 - [Stripboard (Veroboard) layout](#stripboard-veroboard-layout)
 - [3D board preview](#3d-board-preview)
+- [3D enclosure designer](#3d-enclosure-designer)
 - [Build it step by step](#build-it-step-by-step)
 - [How to plan a perfboard layout](#how-to-plan-a-perfboard-layout)
 - [Keyboard shortcuts and mouse controls](#keyboard-shortcuts-and-mouse-controls)
@@ -393,6 +394,17 @@ galleries: [connectors](examples/new-components-connectors.json),
   <img src="assets/images/board-3d-detail.webp" width="49%"
        alt="Close-up of the 3D view of a stereo amplifier board: a red RCA jack, a dual potentiometer, TDA2030A power amplifier chips, a fuse holder, electrolytic capacitors, resistors and jumper wires" />
 </p>
+
+## 3D enclosure designer
+
+Open **Case** or **View › 3D Enclosure Designer** to fit a two-piece enclosure around your
+perfboard or stripboard. Adjust clearance, standoffs, vents and lid fastening, add panel
+cutouts and inspect the assembly in 3D. Linked openings follow supported parts when you
+edit the board. **Save to project** keeps these choices in the project file.
+
+**Print** shows the base and inverted lid as **Download STL** lays them out in millimetres.
+You can also download each piece separately. Check the model dimensions against the actual
+hardware before printing. See the [enclosure guide](guide/index.html#enclosure).
 
 ## Build it step by step
 

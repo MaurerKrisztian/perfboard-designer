@@ -108,6 +108,9 @@ export function BoardSection() {
           <Icon name="pencil"/>{topLeft} at top left
         </button>
       </div>
+      <button className="board-enclosure-btn" onClick={() => openDialog({kind: "enclosure"})}>
+        <Icon name="enclosure"/>Design 3D enclosure
+      </button>
     </SidebarSection>
   );
 }

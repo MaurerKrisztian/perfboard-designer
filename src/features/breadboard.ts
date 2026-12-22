@@ -59,9 +59,10 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export function otherLayoutProject(): ProjectFile | undefined {
   const held = LayoutState.held;
   if (!held) return undefined;
-  // The project's circuit as it is (a board's build order is the board's own: left out).
+  // Only the circuit crosses between layouts. The build order and enclosure belong to the board.
   const project: ProjectFile = {...boardSnapshot(), ...savedLayout(held)};
   delete project.build;
+  delete project.enclosure;
   return {...project, version: fileVersionFor(project)};
 }
 

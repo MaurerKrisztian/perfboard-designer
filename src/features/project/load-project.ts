@@ -6,6 +6,7 @@ import {resetForNewBoard} from "../reset-interaction";
 import {readProjectFile} from "../../project-file/read-project-file";
 import {CustomParts} from "../custom-parts";
 import {layoutFromEntries, openLayouts, rememberedLayout} from "../layouts";
+import {ProjectState} from "../../state/ProjectState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {RequirementsState} from "../../state/RequirementsState";
@@ -28,6 +29,7 @@ export function loadProject(raw: unknown): {skipped: number} {
   }
   RequirementsState.current = project.requirements;
   DescriptionState.current = project.description;
+  ProjectState.enclosure = project.enclosure;
   BuildState.plan = project.build;
   schematicOpened(project.schematic);
   // Prefer the populated layout when the project only has one build.

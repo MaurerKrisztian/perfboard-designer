@@ -1,3 +1,4 @@
+import type {Enclosure} from "./enclosure";
 import type {BoardAppearance} from "./board-appearance";
 import {GridPos} from "./grid";
 import type {CustomPartSpec} from "../parts/custom-parts";
@@ -7,9 +8,10 @@ import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
 import type {BreadboardSize} from "./breadboard";
 
-// The project file format, version 16. Positions are grid [column, row] pairs counted from the
+// The project file format, version 17. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
+// - version 16: the same, minus the optional enclosure design (older readers skip it).
 // - version 15: the same, minus the breadboard (`breadboard`), the circuit built a second way.
 // - version 14: the same, minus the names the board's own printing gives its holes (the board's
 //   `holeNames`) and the schematic (`schematic`).
@@ -28,7 +30,7 @@ import type {BreadboardSize} from "./breadboard";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 16;
+export const PROJECT_FILE_VERSION = 17;
 
 // A file says the oldest version that holds everything in it: 13 with a part or wire off the
 // board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
@@ -316,6 +318,9 @@ export interface SavedBreadboardLayout {
 }
 
 export interface ProjectFile {
+  // The enclosure of the soldered board (version 17). As with the build order this does not
+  // raise the minimum reader version.
+  enclosure?: Enclosure;
   requirements?: CircuitRequirements;
   // The circuit drawn as a schematic, when its maker drew one (version 15): symbols, wires, net
   // labels and power ports on a sheet of its own (schematic/schematic-file.ts). While there is one,

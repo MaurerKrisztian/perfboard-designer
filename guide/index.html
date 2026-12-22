@@ -146,6 +146,7 @@
           <li><a href="#autoplace">Auto-place</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
+          <li><a href="#enclosure">Design a 3D enclosure</a></li>
           <li><a href="#saving">Save, share and export</a></li>
           <li><a href="#ai">Design with AI</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
@@ -1297,6 +1298,47 @@
             <figcaption>The 3D view shows how tall parts and wires sit on the finished board.</figcaption>
           </figure>
           <p>The 3D view needs WebGL. If it doesn't open, turn on hardware acceleration in your browser's settings or try another browser.</p>
+        </section>
+
+        <section id="enclosure">
+          <h2>Design a 3D enclosure</h2>
+          <p><a href="../watch/3d-enclosure-designer/">Watch the 3D enclosure walkthrough</a> to follow the 555 blinker from board layout to STL export.</p>
+          <p>
+            Choose <strong>Case</strong> on the tool rail, <strong>Enclosure</strong> in the 3D board
+            or <strong>View › 3D Enclosure Designer</strong>. The case fits the project's
+            perfboard or stripboard, even if you're looking at the breadboard. It includes overhanging
+            parts, off-board parts where you placed them, and wires on both sides.
+          </p>
+          <ol>
+            <li><strong>Design</strong> sets the walls, corner radius and space around and above the assembly
+              in millimetres. Board lift is the space under the board, increased if needed for parts
+              underneath. Printed standoffs use the board's free corner drills. If you have none,
+              check <strong>Board › Appearance</strong> or plan separate supports.</li>
+            <li>Choose <strong>M3 screws</strong> for four lid screws with 3.4 mm clearance holes
+              and 2.5 mm pilot holes in posts beside the board. <strong>Inset rim</strong> uses
+              a 2 mm locating lip instead. Set the clearance per side to suit your printer.
+              Set vent slots to zero for a solid lid.</li>
+            <li>Under <strong>Cutouts</strong> add a round hole, rectangle or slot on a wall or the lid.
+              Drag the crosshair to move it and the dots to resize it, or enter exact values in
+              millimetres. Front is the bottom edge of the
+              flat layout. Right and front offsets start at the centre, wall heights at the outside bottom.</li>
+            <li>For supported parts, <strong>Align to a part</strong> links the opening to the part,
+              including after you move or rotate it. Offsets now start at the part axis. A linked
+              round opening can let a shaft or lens project through the panel. Check the reported
+              reach. The designer leaves out vent slots that would cross an opening and marks
+              cutouts that need fixing before export.</li>
+            <li>Drag to turn, scroll or pinch to zoom, and right-drag or use two fingers to pan.
+              Inspect the assembly in <strong>Open</strong>, <strong>Closed</strong> or <strong>X-ray</strong>.
+              Choose <strong>Print</strong> to preview the pieces on the bed. <strong>Download STL</strong>
+              saves the base, lid or both, with the lid upside down for printing and the two pieces
+              5 mm apart. Import the file into a slicer in millimetres. Preview colour stays in the project.</li>
+          </ol>
+          <p>
+            <strong>Save to project</strong> keeps the design with the board. The editor's Undo takes back
+            that save in one step. Reopen the designer after changing the board to check the fit.
+            The 3D parts are estimates. Measure the actual board, components, cable plugs and fasteners
+            and check your printer's tolerances before printing.
+          </p>
         </section>
 
         <section id="saving">

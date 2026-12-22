@@ -1,3 +1,5 @@
+import {BoardState} from "../../state/BoardState";
+import {openDialog} from "../dialogs/dialog-store";
 import {useEffect, useRef} from "react";
 import type {CameraView} from "../../viewer-3d/board-editor-3d";
 import {
@@ -40,6 +42,7 @@ export function Board3dView() {
 
 function CameraDock() {
   const current = useEditor(current3dView);
+  const breadboard = useEditor(() => BoardState.isBreadboard);
   return (
     <div className="board3d-dock" role="toolbar" aria-label="3D view">
       {VIEWS.map(({view, label, name, icon, title}) => (
@@ -49,6 +52,10 @@ function CameraDock() {
         </button>
       ))}
       <div className="board3d-dock-sep" role="separator"/>
+      {!breadboard && <button type="button" className="board3d-dock-btn" title="Design a printable enclosure for the soldered board"
+        aria-label="3D Enclosure Designer" onClick={() => openDialog({kind: "enclosure"})}>
+        <Icon name="enclosure"/><span>Enclosure</span>
+      </button>}
       <button type="button" className="board3d-dock-btn" title="Save a picture of the board as it's seen now (PNG)"
         aria-label="Save a picture" onClick={saveBoard3dScreenshot}>
         <Icon name="camera"/><span>Picture</span>
