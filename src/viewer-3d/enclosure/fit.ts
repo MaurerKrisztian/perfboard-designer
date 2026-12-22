@@ -10,6 +10,7 @@ import type {ProjectFile} from "../../project-file/project-file";
 import {BoardModel} from "../board-model";
 import {BOARD_THICKNESS, LEAD_TIP_Y, PITCH} from "../scene-kit";
 import {bodyBounds} from "../parts/part-geometry";
+import {edgeSupports, measureObstacles, Obstacles, PEG_RADIUS} from "./edge-supports";
 
 export type Point = {x: number; z: number};
 export type Port = Point & {id: string; ref: string; name: string; y: number; face: Face; width: number; height: number};
@@ -98,7 +99,7 @@ export function measureBoard(project: ProjectFile, model: BoardModel) {
   const bounds = new Box3(new Vector3(-width / 2, LEAD_TIP_Y, -depth / 2), new Vector3(width / 2, 0, depth / 2));
   let tallest = "";
   const targets = model.pickTargets();
-  const fixed = bounds.clone();
+  const fixed = new Box3();
   const ports = portsFor(project, model).map(port => portProfile(port, model));
   const linked = new Set(ports.map(port => port.ref));
   for (const {bounds: box, item} of targets) {
@@ -107,13 +108,14 @@ export function measureBoard(project: ProjectFile, model: BoardModel) {
     if (item.kind === "wire" || !linked.has(item.ref)) fixed.union(box);
   }
   const holes = board.type !== "breadboard" && boardAppearance(board).mounting ? mountingHoles(board) : [];
-  const free = holes.filter(({x, y}) => !targets.some(({item, bounds: box, bottom}) => {
-    if (item.kind === "wire" ? project.wires[item.index].side !== "bottom" && project.wires[item.index].kind !== "solder"
-      : !bottom && box.min.y >= LEAD_TIP_Y - 0.5) return false;
-    return Math.hypot(Math.max(box.min.x - x, 0, x - box.max.x), Math.max(box.min.z - y, 0, y - box.max.z)) < 2.6;
-  }));
+  // What a standoff would run into under the board.
+  const underneath = targets.filter(({item, bounds: box, bottom}) => item.kind === "wire"
+    ? project.wires[item.index].side === "bottom" || project.wires[item.index].kind === "solder"
+    : bottom || box.min.y < LEAD_TIP_Y - 0.5).map(({bounds: box}) => box);
   return {
-    width, depth, fixed, tallest, holes: holes.length, free, ports,
+    width, depth, fixed, tallest, holes: holes.length, ports, underneath,
+    holeWidth: holes.length ? 2 * Math.abs(holes[0].x) : 0, holeDepth: holes.length ? 2 * Math.abs(holes[0].y) : 0,
+    obstacles: measureObstacles(project, model),
     offBoard: offBoardRefs(project).size, above: Math.ceil(bounds.max.y * 10) / 10,
     minLift: Math.ceil((-bounds.min.y - BOARD_THICKNESS + 0.8) * 10) / 10,
   };
@@ -127,10 +129,29 @@ export const POST_RADIUS = 3.4;
 export const RIM_DEPTH = 2;
 export const RIM_WIDTH = 1.4;
 
-export function planCase(board: BoardMeasurements, settings: Enclosure) {
+// The board as the user measured it. Its grid, and so its parts, stay in the middle.
+function realBoard(layout: BoardMeasurements, settings: Enclosure) {
+  const size = (mm: number, offset: number, least: number) => Math.max(least, Math.round((mm + offset) * 100) / 100);
+  const board = {
+    ...layout,
+    width: size(layout.width, settings.widthOffset, 5), depth: size(layout.depth, settings.depthOffset, 5),
+    holeWidth: size(layout.holeWidth, settings.holeWidthOffset, 0), holeDepth: size(layout.holeDepth, settings.holeDepthOffset, 0),
+  };
+  const {width, depth, holeWidth, holeDepth} = board;
+  const drills = layout.holes ? [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => ({x: sx * holeWidth / 2, z: sz * holeDepth / 2})) : [];
+  return {
+    ...board, drills,
+    fixed: layout.fixed.clone().union(new Box3(new Vector3(-width / 2, LEAD_TIP_Y, -depth / 2), new Vector3(width / 2, 0, depth / 2))),
+    free: drills.filter(({x, z}) => !layout.underneath.some(box =>
+      Math.hypot(Math.max(box.min.x - x, 0, x - box.max.x), Math.max(box.min.z - z, 0, z - box.max.z)) < 2.6)),
+  };
+}
+
+export function planCase(layout: BoardMeasurements, settings: Enclosure) {
+  const board = realBoard(layout, settings);
   const {wall, gap, closure, tolerance} = settings;
   const screws = closure === "screws";
-  const bounds = board.fixed.clone();
+  const bounds = board.fixed;
   for (const port of board.ports) {
     const box = port.bounds.clone();
     const hole = settings.openings.find(item => item.follow === port.id);
@@ -145,8 +166,10 @@ export function planCase(board: BoardMeasurements, settings: Enclosure) {
     bounds.union(box);
   }
   const x = -(bounds.min.x + bounds.max.x) / 2, z = -(bounds.min.z + bounds.max.z) / 2;
-  const lift = Math.max(board.minLift, settings.lift);
-  const boardY = wall + lift + BOARD_THICKNESS;
+  // Pins of a fixed length reach further out below a board thinner than the 3D model's.
+  const thinner = Math.max(0, BOARD_THICKNESS - settings.boardThickness);
+  const lift = Math.max(Math.round((board.minLift + thinner) * 100) / 100, settings.lift);
+  const boardY = wall + lift + settings.boardThickness;
   // Leave two channels for lid posts outside the assembly. An inset rim instead needs room
   // above the components. Round upwards, keeping nominal stock sizes exact.
   const up = (n: number) => Math.ceil(n * 100 - 1e-6) / 100;
@@ -162,7 +185,8 @@ export function planCase(board: BoardMeasurements, settings: Enclosure) {
       posts.push({x: sx * (width / 2 - wall - 3.1), z: sz * (depth / 2 - wall - 3.1)});
     }
   }
-  const mounts = settings.supports ? board.free.map(hole => ({x: x + hole.x, z: z + hole.y})) : [];
+  const byEdges = settings.supports && (settings.edges || !board.holes);
+  const mounts = settings.supports && !byEdges ? board.free.map(hole => ({x: x + hole.x, z: z + hole.z})) : [];
   const rim = screws ? 0 : RIM_WIDTH + tolerance;
   const slots: Opening[] = [];
   const count = Math.max(0, Math.min(settings.vents, Math.floor((width - 2 * (wall + (screws ? 8 : rim + 2))) / 4)));
@@ -209,10 +233,46 @@ export function planCase(board: BoardMeasurements, settings: Enclosure) {
     }
     return "";
   });
+  // Held by its edges, the board rests on ledges and the lid's pegs hold it down. Both keep
+  // clear of the cutouts, and of what a cutout lets in.
+  const edges = byEdges
+    ? edgeSupports(board.width, board.depth, settings.clearance, {
+      left: width / 2 - wall - (screws ? 6.5 : 0) - board.width / 2 + x,
+      right: width / 2 - wall - (screws ? 6.5 : 0) - board.width / 2 - x,
+      back: depth / 2 - wall - board.depth / 2 + z, front: depth / 2 - wall - board.depth / 2 - z,
+    }, withOpenings(board, openings.filter((_, i) => !errors[i]), {x, z, width, depth, boardY})) : undefined;
+  const supports = (edges?.supports ?? []).map(r => ({x0: r.x0 + x, x1: r.x1 + x, z0: r.z0 + z, z1: r.z1 + z}));
+  const pegs = (edges?.pegs ?? []).map(p => ({x: p.x + x, z: p.z + z}));
+
   // Suppress individual slots around panel openings, preserving a printable web between them.
   const vents = slots.filter(slot => !openings.some((hole, index) => !errors[index] && hole.face === "lid"
-    && Math.abs(slot.u - hole.u) < hole.width / 2 + 1.8 && Math.abs(hole.v) < (openingHeight(hole) + slot.height) / 2 + 0.8));
-  return {settings, width, depth, height, radius, seam, boardY, lift, x, z, posts, mounts, openings, vents, errors, reach};
+    && Math.abs(slot.u - hole.u) < hole.width / 2 + 1.8 && Math.abs(hole.v) < (openingHeight(hole) + slot.height) / 2 + 0.8)
+    && !pegs.some(p => Math.abs(slot.u - p.x) < PEG_RADIUS + 1.8 && Math.abs(p.z) < PEG_RADIUS + slot.height / 2 + 0.8));
+  return {settings, width, depth, height, boardWidth: board.width, boardDepth: board.depth, holeWidth: board.holeWidth, holeDepth: board.holeDepth, radius, seam, boardY, lift, x, z, posts, mounts, supports, pegs, corners: edges?.corners ?? 0,
+    openings, vents, errors, reach};
+}
+
+// The cutouts as things in the way, in from the board's centre like the rest: a wall's from the wall
+// to a little inside the board's edge, room for a plug.
+function withOpenings(board: Pick<BoardMeasurements, "width" | "depth" | "obstacles">, openings: Opening[],
+  at: {x: number; z: number; width: number; depth: number; boardY: number}): Obstacles {
+  const below = [...board.obstacles.below], above = [...board.obstacles.above];
+  for (const hole of openings) {
+    const w = hole.width / 2 + 0.6, h = openingHeight(hole) / 2 + 0.6;
+    if (hole.face === "lid") {
+      above.push({x0: hole.u - w - at.x, x1: hole.u + w - at.x, z0: hole.v - h - at.z, z1: hole.v + h - at.z});
+      continue;
+    }
+    const inset = 5;
+    const rect = isEnd(hole.face)
+      ? {x0: hole.face === "left" ? -at.width : board.width / 2 - inset, x1: hole.face === "left" ? inset - board.width / 2 : at.width,
+        z0: hole.u - w - at.z, z1: hole.u + w - at.z}
+      : {x0: hole.u - w - at.x, x1: hole.u + w - at.x,
+        z0: hole.face === "back" ? -at.depth : board.depth / 2 - inset, z1: hole.face === "back" ? inset - board.depth / 2 : at.depth};
+    if (hole.v - h < at.boardY) below.push(rect);
+    if (hole.v + h > at.boardY) above.push(rect);
+  }
+  return {below, above};
 }
 
 export type CasePlan = ReturnType<typeof planCase>;

@@ -10,7 +10,7 @@
 
 .case-designer .modal-header { padding: .8rem 1.15rem; gap: .75rem; }
 .case-designer .modal-title,
-.case-actions, .case-link, .case-check, .case-sizing p {
+.case-actions, .case-link, .case-sizing p {
   display: flex;
   align-items: center;
   gap: .55rem;
@@ -178,8 +178,6 @@
 .case-colors .icon { filter: drop-shadow(0 1px 2px #000); }
 .case-colors button[aria-pressed=true], .case-colors label:focus-within { outline: 2px solid var(--copper-hi); outline-offset: 3px; }
 .case-colors input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
-.case-check { min-height: 36px; accent-color: var(--copper); }
-.case-check input { width: 16px; height: 16px; }
 .case-pair p { align-self: center; }
 .case-add { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .case-add button { flex-direction: column; padding: .65rem 0; font-size: .82rem; }

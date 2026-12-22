@@ -10,7 +10,7 @@ const {DEFAULT_ENCLOSURE, readEnclosure} = await vite.ssrLoadModule("/src/projec
 const {readProjectFile} = await vite.ssrLoadModule("/src/project-file/read-project-file.ts");
 const {BoardModel} = await vite.ssrLoadModule("/src/viewer-3d/board-model.ts");
 const {measureBoard, planCase} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/fit.ts");
-const {buildCase, printSTL} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/solids.ts");
+const {buildCase, printLayout, printSTL} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/solids.ts");
 const cad = await Module();
 cad.setup();
 
@@ -49,6 +49,19 @@ test("Fit uses stock size, honours physical corner holes and bottom clearance", 
   const noDrills = measure({...stock, board: {...stock.board, type: "stripboard"}});
   assert.equal(planCase(noDrills, DEFAULT_ENCLOSURE).mounts.length, 0);
   assert.equal(planCase({...board, minLift: 10}, DEFAULT_ENCLOSURE).lift, 10);
+});
+
+test("A board measured to differ from its layout resizes the case, supports and standoffs", () => {
+  const board = measure(stock);
+  const design = {...DEFAULT_ENCLOSURE, closure: "rim", widthOffset: 1.5, depthOffset: -1, holeWidthOffset: 1, holeDepthOffset: -0.4};
+  const plan = planCase(board, design);
+  assert.deepEqual([plan.boardWidth, plan.boardDepth, plan.width, plan.depth], [71.5, 49, 79.5, 57]);
+  assert.deepEqual(plan.mounts[0], {x: 33.1, z: 22.4});
+  assert.deepEqual(readEnclosure(JSON.parse(JSON.stringify(design))), design);
+  const [as, resized] = [0, 1.5].map(widthOffset => planCase(board, {...DEFAULT_ENCLOSURE, edges: true, widthOffset}));
+  assert.ok(Math.abs(as.supports[0].x0 - resized.supports[0].x0 - 0.75) < 1e-6);
+  const parts = buildCase(cad, resized);
+  checkMesh(printSTL(parts, resized, "both"), parts.volume);
 });
 
 test("A brass spacer in the top left drill replaces the printed standoff and raises the board", () => {
@@ -143,6 +156,47 @@ test("The smallest board prints with a thick wall, rounded rim and maximum reque
   assert.ok(plan.vents.length < 24);
   const parts = buildCase(cad, plan);
   checkMesh(printSTL(parts, plan, "both"), parts.volume);
+});
+
+test("A board without mounting holes rests on ledges under pegs, clear of joints and cutouts", () => {
+  // A size with no blank margin, so the outer holes are at the edge.
+  const strip = {...stock, board: {type: "stripboard", cols: 20, rows: 15}};
+  const board = measure(strip);
+  const bare = planCase(board, DEFAULT_ENCLOSURE);
+  assert.deepEqual([bare.corners, bare.supports.length, bare.pegs.length], [4, 8, 4]);
+  const off = planCase(board, {...DEFAULT_ENCLOSURE, supports: false});
+  assert.deepEqual([off.supports.length, off.pegs.length], [0, 0]);
+  // A board with mounting holes gets standoffs unless its edges are asked for.
+  const drilled = measure(stock);
+  assert.equal(planCase(drilled, DEFAULT_ENCLOSURE).supports.length, 0);
+  const held = planCase(drilled, {...DEFAULT_ENCLOSURE, edges: true});
+  assert.deepEqual([held.mounts.length, held.corners, held.pegs.length], [0, 4, 4]);
+  const heldParts = buildCase(cad, held);
+  checkMesh(printSTL(heldParts, held, "both"), heldParts.volume);
+
+  // A joint in the corner hole moves that corner's supports along, a cutout in the lid its peg.
+  const joint = planCase(measure({...strip, wires: [{from: [0, 0], to: [4, 4], color: "#ff0000"}]}), DEFAULT_ENCLOSURE);
+  assert.equal(joint.corners, 4);
+  assert.ok(joint.supports[0].x0 > bare.supports[0].x0 + 2);
+  const [peg] = bare.pegs;
+  const cut = {face: "lid", shape: "round", width: 5, height: 5, u: peg.x + 1, v: peg.z + 3};
+  const moved = planCase(board, {...DEFAULT_ENCLOSURE, closure: "rim", openings: [cut]});
+  assert.equal(moved.errors[0], "");
+  assert.ok(moved.pegs.every(p => Math.hypot(p.x - cut.u, p.z - cut.v) >= 5));
+
+  // The pegs keep their gap to the board's top, whatever its thickness.
+  const thin = planCase(board, {...DEFAULT_ENCLOSURE, boardThickness: 1});
+  assert.ok(Math.abs(bare.boardY - thin.boardY - 0.6) < 1e-6);
+  assert.ok(Math.abs(bare.height - thin.height - 0.6) < 0.011);
+  assert.equal(readEnclosure({boardThickness: 1}).boardThickness, 1);
+  assert.equal(readEnclosure({}).boardThickness, 1.6);
+
+  for (const [closure, boardThickness] of [["rim", 1.6], ["screws", 1.6], ["screws", 0.8], ["rim", 2.4]]) {
+    const plan = planCase(board, {...DEFAULT_ENCLOSURE, closure, boardThickness});
+    const parts = buildCase(cad, plan);
+    checkMesh(printSTL(parts, plan, "both"), parts.volume);
+    assert.ok(Math.abs(checkMesh(printSTL(parts, plan, "lid")) - printLayout(plan, "lid").height) < 0.001);
+  }
 });
 
 test("Linked lens fits through a matching aperture and stays inside if the aperture moves", () => {

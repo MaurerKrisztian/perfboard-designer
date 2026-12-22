@@ -2,6 +2,7 @@ import type {Manifold, ManifoldToplevel, Vec2, Vec3} from "manifold-3d";
 import {BufferAttribute, BufferGeometry, Group, Mesh} from "three";
 import {STLExporter} from "three/examples/jsm/exporters/STLExporter.js";
 import type {Opening} from "../../project-file/enclosure";
+import {PEG_GAP, PEG_RADIUS, Rect} from "./edge-supports";
 import {CasePlan, isEnd, openingHeight, POST_RADIUS, RIM_DEPTH, RIM_WIDTH} from "./fit";
 
 // CAD + STL coordinates: X right, Y back, Z up. The preview rotates these same two solids
@@ -26,8 +27,8 @@ function outline(width: number, depth: number, radius: number): Vec2[] {
 
 export function buildCase(cad: ManifoldToplevel, plan: CasePlan): CaseSolids {
   const {Manifold: M} = cad;
-  const {width, depth, seam, height, radius, settings, lift, posts, mounts} = plan;
-  const {wall, tolerance} = settings;
+  const {width, depth, seam, height, radius, settings, lift, boardY, posts, mounts, supports, pegs} = plan;
+  const {wall, tolerance, clearance} = settings;
   // Embind owns native memory even for intermediate transforms. Free it after copying the two
   // meshes, including when a boolean operation fails.
   const shapes: Manifold[] = [];
@@ -78,6 +79,16 @@ export function buildCase(cad: ManifoldToplevel, plan: CasePlan): CaseSolids {
       baseParts.push(bore(x, z, wall - 0.5, 2.5, lift + 0.5));
       baseCuts.push(bore(x, z, wall, 1.25, lift + 1));
     }
+    if (supports.length) {
+      const block = ({x0, x1, z0, z1}: Rect, y: number, h: number) =>
+        at(keep(M.cube([x1 - x0, z1 - z0, h], true)), (x0 + x1) / 2, (z0 + z1) / 2, y + h / 2);
+      // Level with the board's top face, less the board itself. Kept inside a rounded corner's wall.
+      const reach = plan.boardWidth / 2 + clearance, across = plan.boardDepth / 2 + clearance;
+      const board = block({x0: plan.x - reach, x1: plan.x + reach, z0: plan.z - across, z1: plan.z + across}, wall + lift, height);
+      const blocks = keep(M.union(supports.map(rect => block(rect, wall - 0.5, boardY - wall + 0.5))));
+      baseParts.push(keep(keep(blocks.subtract(board)).intersect(inset(wall / 2, 0, seam))));
+    }
+    for (const {x, z} of pegs) lidParts.push(bore(x, z, boardY + PEG_GAP, PEG_RADIUS, seam - boardY - PEG_GAP + 0.5));
     if (settings.closure === "rim") {
       const edge = wall + tolerance;
       lidParts.push(keep(M.difference(inset(edge, seam - RIM_DEPTH, RIM_DEPTH + 0.5),
@@ -101,7 +112,8 @@ export function printLayout(plan: CasePlan, parts: PrintParts) {
   const {width, depth} = plan;
   const dx = parts === "both" && width <= depth ? width + 5 : 0;
   const dz = parts === "both" && width > depth ? depth + 5 : 0;
-  const lidHeight = plan.settings.wall + (plan.settings.closure === "rim" ? RIM_DEPTH : 0);
+  const lidHeight = plan.settings.wall + Math.max(plan.settings.closure === "rim" ? RIM_DEPTH : 0,
+    plan.pegs.length ? plan.seam - plan.boardY - PEG_GAP : 0);
   // Put the shorter lid in front so the base never hides it in the print preview.
   return {x: dx / 2, z: -dz / 2, width: width + dx, depth: depth + dz, height: parts === "lid" ? lidHeight : plan.seam};
 }

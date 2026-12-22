@@ -162,7 +162,7 @@ function Workspace({project, name, onCancel, onSave, onDownload, model, board, c
               <span>{["W", "D", "H"][i]}</span>{Number(n.toFixed(2))}
             </div>)}
           </div>
-          <p><Icon name="board"/>{Number(board.width.toFixed(2))} × {Number(board.depth.toFixed(2))} mm {project.board.type}
+          <p><Icon name="board"/>{Number(plan.boardWidth.toFixed(2))} × {Number(plan.boardDepth.toFixed(2))} mm {project.board.type}
             {board.tallest && <> · {board.tallest} {board.above} mm high</>}</p>
         </div>
         <div className="case-tabs">

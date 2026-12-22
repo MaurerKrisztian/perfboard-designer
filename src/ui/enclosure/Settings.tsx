@@ -15,13 +15,15 @@ interface FieldProps {
   field: keyof typeof LIMITS;
   value: number;
   step?: number;
+  // The value is this plus what's stored.
+  base?: number;
   onEdit: (n: number) => void;
 }
 
 // Keep intermediate input (a minus sign or decimal point) while the model uses valid mm values.
-export function Field({label, field, value, step = 0.1, onEdit}: FieldProps) {
+export function Field({label, field, value, step = 0.1, base = 0, onEdit}: FieldProps) {
   const [draft, setDraft] = useState<string>();
-  const [min, max] = LIMITS[field];
+  const [min, max] = LIMITS[field].map(n => Math.round((base + n) * 100) / 100);
   useEffect(() => setDraft(undefined), [field, label]);
   return <label className="case-field">
     {label}
@@ -31,7 +33,7 @@ export function Field({label, field, value, step = 0.1, onEdit}: FieldProps) {
         onChange={e => {
           const {valueAsNumber, value: text} = e.currentTarget;
           setDraft(text);
-          if (Number.isFinite(valueAsNumber)) onEdit(limit(field, valueAsNumber));
+          if (Number.isFinite(valueAsNumber)) onEdit(limit(field, valueAsNumber - base));
         }}
         onBlur={() => setDraft(undefined)}/>
       {field !== "vents" && <small>mm</small>}
@@ -45,9 +47,30 @@ const colors = {
 
 export function Settings({board, plan, change}: PanelProps) {
   const s = plan.settings;
-  const field = (key: Exclude<keyof typeof LIMITS, "width" | "height" | "u" | "v">, label: string, step?: number) =>
+  // Without mounting holes the edges are all there is to hold the board by.
+  const mounting = !s.supports ? "none" : s.edges || !board.holes ? "edges" : "standoffs";
+  const edges = mounting === "edges";
+  const field = (key: "wall" | "radius" | "gap" | "headroom" | "vents" | "tolerance" | "lift" | "boardThickness" | "clearance", label: string, step?: number) =>
     <Field label={label} field={key} value={s[key]} step={step} onEdit={value => change({[key]: value})}/>;
+  const measured = (key: "widthOffset" | "depthOffset" | "holeWidthOffset" | "holeDepthOffset", label: string, base: number, value: number) =>
+    <Field label={label} field={key} base={base} value={Number(value.toFixed(2))} onEdit={offset => change({[key]: offset})}/>;
+  const resized = s.widthOffset || s.depthOffset || s.holeWidthOffset || s.holeDepthOffset;
   return <>
+    <section>
+      <h3>Your board</h3>
+      <p>These come from your layout. Measure your board and correct what differs.</p>
+      <div className="case-pair">
+        {measured("widthOffset", "Board width", board.width, plan.boardWidth)}
+        {measured("depthOffset", "Board depth", board.depth, plan.boardDepth)}
+        {board.holes > 0 && measured("holeWidthOffset", "Hole spacing, width", board.holeWidth, plan.holeWidth)}
+        {board.holes > 0 && measured("holeDepthOffset", "Hole spacing, depth", board.holeDepth, plan.holeDepth)}
+        {field("boardThickness", "Board thickness")}
+      </div>
+      {board.holes > 0 && <p>Hole spacing is between the centres of the mounting holes.</p>}
+      {board.holes > 0 && (plan.holeWidth > plan.boardWidth - 3 || plan.holeDepth > plan.boardDepth - 3)
+        && <p className="case-warning">The mounting holes don’t fit on a board this size.</p>}
+      {!!resized && <button className="btn-quiet" onClick={() => change({widthOffset: 0, depthOffset: 0, holeWidthOffset: 0, holeDepthOffset: 0})}>Use the layout’s size</button>}
+    </section>
     <section>
       <h3>Shell <span>Preview color</span></h3>
       <div className="case-colors">
@@ -80,19 +103,24 @@ export function Settings({board, plan, change}: PanelProps) {
     </section>
     <section>
       <h3>Board mounting</h3>
+      <SegmentedControl value={mounting} onChange={value => change(value === "none" ? {supports: false} : {supports: true, edges: value === "edges"})}
+        options={[
+          ...(board.holes ? [{value: "standoffs" as const, label: "Standoffs"}] : []),
+          {value: "edges", label: "Edge supports"}, {value: "none", label: "None"},
+        ]}/>
       <div className="case-pair">
         {field("lift", "Board lift", 0.5)}
-        <label className="case-check">
-          <input type="checkbox" checked={s.supports && board.free.length > 0} disabled={!board.free.length}
-            onChange={e => change({supports: e.target.checked})}/>
-          {board.free.length} {board.free.length === 1 ? "standoff" : "standoffs"}
-        </label>
+        {edges && field("clearance", "Edge clearance", 0.05)}
       </div>
       {plan.lift > s.lift && <p>Lift increased to {plan.lift} mm to clear the underside.</p>}
-      {board.free.length < board.holes && <p>Skipped {board.holes - board.free.length} occupied mounting holes.</p>}
-      <p>{plan.mounts.length ? "Ø2.5 mm pilot holes align with the board’s mounting holes."
-        : board.holes ? "Provide separate board supports."
-          : "Provide separate board supports or enable mounting holes in Board appearance."}</p>
+      {mounting === "standoffs" && plan.mounts.length < board.holes && <p>Skipped {board.holes - plan.mounts.length} occupied mounting holes.</p>}
+      <p>{plan.mounts.length ? `${plan.mounts.length} ${plan.mounts.length === 1 ? "standoff" : "standoffs"} with Ø2.5 mm pilot holes, under the board’s mounting holes.`
+        : mounting === "standoffs" ? "No mounting hole is free. Try edge supports."
+        : mounting === "none" ? "Provide separate board supports."
+          : plan.corners ? "The board rests on ledges at its edges. Pegs under the lid hold it down."
+            : "Joints, parts or cutouts are in the way all along the edges. Provide separate board supports."}</p>
+      {edges && plan.corners > 0 && plan.corners < 4 && <p>Only {plan.corners} of 4 corners have a clear edge to rest on.</p>}
+      {edges && plan.corners > 0 && plan.pegs.length < 3 && <p>{plan.pegs.length ? `Only ${plan.pegs.length} lid ${plan.pegs.length === 1 ? "peg fits" : "pegs fit"}.` : "No room for lid pegs."} Check the board can’t lift.</p>}
     </section>
   </>;
 }

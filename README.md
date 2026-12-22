@@ -398,7 +398,7 @@ galleries: [connectors](examples/new-components-connectors.json),
 ## 3D enclosure designer
 
 Open **Case** or **View › 3D Enclosure Designer** to fit a two-piece enclosure around your
-perfboard or stripboard. Adjust clearance, standoffs, vents and lid fastening, add panel
+perfboard or stripboard, on standoffs under its mounting holes or held by its edges. Adjust clearance, supports, vents and lid fastening, add panel
 cutouts and inspect the assembly in 3D. Linked openings follow supported parts when you
 edit the board. **Save to project** keeps these choices in the project file.
 

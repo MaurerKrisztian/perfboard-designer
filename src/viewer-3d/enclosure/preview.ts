@@ -1,12 +1,14 @@
 import {
-  Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, Plane, PlaneGeometry, Raycaster, ShaderMaterial,
+  BufferAttribute, Color, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Plane, PlaneGeometry, Raycaster, ShaderMaterial,
   ShadowMaterial, Vector2, Vector3,
 } from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 import {Face, limit, Opening} from "../../project-file/enclosure";
+import {MOUNT_MM} from "../../project-file/mounting-holes";
 import {BoardStage} from "../board-stage";
 import type {BoardModel} from "../board-model";
 import {disposeObject} from "../dispose";
+import {BOARD_THICKNESS} from "../scene-kit";
 import {CasePlan, isEnd, openingHeight} from "./fit";
 import {CaseSolids, printLayout, PrintParts} from "./solids";
 
@@ -75,10 +77,23 @@ export class CasePreview {
   private size = 1;
   private totalHeight = 1;
   private footprint = {width: 1, depth: 1};
+  // What lies on the board's underside, moved with it when the board is thinner or thicker.
+  private underside: {object: Object3D; y: number}[];
+  private slab?: {positions: BufferAttribute; original: ArrayLike<number>};
 
   constructor(private host: HTMLElement, private model: BoardModel,
     private editOpening: (from: Opening, to: Opening) => void) {
     const {scene, camera, canvas} = this.stage;
+    const joints = model.root.getObjectByName("Solder joints");
+    this.underside = [
+      ...model.pickTargets().filter(({bounds}) => bounds.min.y + bounds.max.y < -2 * BOARD_THICKNESS).map(({object}) => object),
+      ...(joints ? [joints] : []),
+    ].map(object => ({object, y: object.position.y}));
+    model.root.getObjectByName("Board")?.traverse(child => {
+      if (!(child instanceof Mesh) || !(child.geometry instanceof ExtrudeGeometry)) return;
+      const positions = child.geometry.getAttribute("position") as BufferAttribute;
+      this.slab = {positions, original: positions.array.slice()};
+    });
     this.host.append(canvas, this.marks);
     this.marks.style.pointerEvents = "none";
     canvas.style.cursor = "grab";
@@ -103,6 +118,26 @@ export class CasePreview {
     this.stage.onAfterRender(() => this.annotate());
     this.resize();
     this.stage.start();
+  }
+
+  // Draws the board at its measured size: its outline and mounting holes move, its grid stays put.
+  private resizeSlab(plan: CasePlan) {
+    if (!this.slab) return;
+    const {positions, original} = this.slab;
+    const {width, depth, gridWidth, gridDepth} = this.model.frame;
+    const {settings} = plan;
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+    for (let i = 0; i < positions.count; i++) {
+      const x = original[3 * i], z = original[3 * i + 2];
+      const drill = plan.holeWidth > 0 && Math.hypot(Math.abs(x) - (plan.holeWidth - settings.holeWidthOffset) / 2,
+        Math.abs(z) - (plan.holeDepth - settings.holeDepthOffset) / 2) < MOUNT_MM / 2 + 0.01;
+      const grid = near(Math.abs(x), gridWidth / 2) && near(Math.abs(z), gridDepth / 2) && !(near(width, gridWidth) && near(depth, gridDepth));
+      const dx = drill ? settings.holeWidthOffset : grid ? 0 : plan.boardWidth - width;
+      const dz = drill ? settings.holeDepthOffset : grid ? 0 : plan.boardDepth - depth;
+      positions.setX(i, x + Math.sign(x) * dx / 2);
+      positions.setZ(i, z + Math.sign(z) * dz / 2);
+    }
+    positions.needsUpdate = true;
   }
 
   private resize() {
@@ -138,6 +173,9 @@ export class CasePreview {
     this.model.root.visible = !bed && display.board;
     this.base.visible = !bed || display.parts !== "lid";
     this.lid.visible = bed ? display.parts !== "base" : view !== "Open";
+    this.resizeSlab(plan);
+    this.model.root.getObjectByName("Board")?.scale.setY(settings.boardThickness / BOARD_THICKNESS);
+    for (const {object, y} of this.underside) object.position.y = y + BOARD_THICKNESS - settings.boardThickness;
     const gap = Math.max(12, Math.min(0.65 * depth, 0.45 * width));
     const rise = exploded ? seam - boardY + gap : 0;
     this.model.root.position.set(plan.x, boardY + rise, plan.z);

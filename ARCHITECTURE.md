@@ -2162,8 +2162,12 @@ The workspace keeps its own draft and local undo history until saved.
 
 `src/viewer-3d/enclosure/` reads the project and builds the case in mm. In `fit.ts`,
 `measureBoard()` takes bounds from the existing `BoardModel` before it moves into the preview.
-`planCase()` places the board, mounts, closure and cutouts. A linked cutout follows a part's
+`planCase()` places the board, mounts, closure and cutouts. The design keeps how the real board differs
+from its layout (`widthOffset` and the like), which `realBoard()` applies. A linked cutout follows a part's
 instance ID. For a round opening, meshes that fit through it can extend outside the shell.
+`edge-supports.ts` holds a board by its edges (one without mounting holes, or any with `edges` set):
+ledges in the base and pegs under the lid,
+each slid along the edge from a corner to the first place clear of joints, wires, parts and cutouts.
 `solids.ts` uses Manifold (WebAssembly, loaded on demand) for solid unions and differences,
 then frees the native objects. The preview and STL export share those two meshes and
 `printLayout()`. The solids are Z-up with positive Y towards the back. `preview.ts` rotates
