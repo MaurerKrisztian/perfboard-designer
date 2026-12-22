@@ -198,7 +198,7 @@
           <ul>
             <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download), the <strong>View</strong> menu (fullscreen, the 3D board and the full-window 3D viewer, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D view</strong> buttons.</li>
             <li>The <strong>tool rail</strong> on the left has Select, Erase, Note, Wire, Solder and, on stripboard, Cut. Choose <strong>Part</strong> or press <kbd>A</kbd> to add a part. <strong>Setup</strong> opens the wire and board settings. To keep the panel open, choose <strong>View → Pin Tools Sidebar</strong>.</li>
-            <li><strong>Board:</strong> the hole grid you design on. The toolbar shows icons alone when space is tight. Hover over one for its name. While placing a part, the toolbar shows a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, the views (<strong>Layout</strong>, the normal view you design in, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>3D</strong>: one at a time, so <strong>Layout</strong> always takes you back), <strong>Labels</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
+            <li><strong>Board:</strong> the hole grid you design on. The toolbar shows icons alone when space is tight. Hover over one for its name. While placing a part, the toolbar shows a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, the views (<strong>Layout</strong>, the normal view you design in, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>3D</strong>: one at a time, so <strong>Layout</strong> always takes you back), <strong>Labels</strong>, <strong>See through</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
             <li><strong>Right sidebar:</strong> the live <strong>Nets</strong> panel and the list of keyboard shortcuts.</li>
           </ul>
           <div class="tip">
@@ -443,6 +443,19 @@
             For an LED, <strong>Change Color</strong> picks red, green, blue, yellow or RGB. Click
             <strong>Labels</strong> above the board to show every part's name and value right on the
             board (for example "R1 10k"), handy when you print the layout to solder from.
+          </p>
+          <p id="see-through">
+            A big module or chip hides the wires, holes and parts under it. Right-click it and choose
+            <strong>See Through</strong> (also in the bar along the bottom of the board): its body turns to
+            glass, its pins stay, and you can click, wire and move what's under it, on the flat board and in
+            3D. Click the part's pins or edge to select it and drag its edge to
+            move it (the edge lights up under the pointer), and choose <strong>Make Solid</strong> to
+            turn it back. <strong>See through</strong> above the board (or <kbd>X</kbd>; on a phone it's in
+            <strong>More</strong>) does it for every chip and module at once. Two-lead parts still have
+            their own switch. Turn the board switch off to return to your individual settings.
+            This browser remembers those settings for each project. Saved files, share links, 2D images
+            and 3D models stay unchanged. <strong>Picture</strong> in 3D captures the view as you see it,
+            including see-through parts.
           </p>
           <p>
             A connector's pins often mean something on your board: a JST whose pin 1 is +5V and pin 2
@@ -1541,6 +1554,7 @@
                 <tr><td><kbd>B</kbd></td><td>Show or hide the solder side</td></tr>
                 <tr><td><kbd>3</kbd></td><td>Show the board in 3D, or flat again</td></tr>
                 <tr><td><kbd>V</kbd></td><td>Turn the circuit view on or off</td></tr>
+                <tr><td><kbd>X</kbd></td><td>See through chips and modules, or show them solid again</td></tr>
                 <tr><td><kbd>G</kbd></td><td>Turn build mode on or off: the board a step at a time as you build it</td></tr>
                 <tr><td><kbd>←</kbd> <kbd>→</kbd> in build mode</td><td>The step before or after</td></tr>
                 <tr><td><kbd>Space</kbd> + drag</td><td>Pan the board with any tool</td></tr>
