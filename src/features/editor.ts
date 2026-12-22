@@ -18,6 +18,7 @@ import {trackSolderSide} from "./solder-view";
 import {restoreBoard3d, trackBoard3d} from "./board-3d/board-3d";
 import {trackBoardNets} from "./board-nets";
 import {trackBuildMode} from "./build-mode";
+import {trackSeeThrough} from "./see-through";
 import {listenForPlannedPlacements} from "./parts-to-place";
 import {DEFAULT_PERFBOARD_GRID} from "../project-file/board-size";
 import {createDotGrid} from "./project/resize-grid";
@@ -69,6 +70,7 @@ export function startEditor() {
   trackBoardNets();
   trackLayouts();
   trackBuildMode();
+  trackSeeThrough();
   listenForPlannedPlacements();
   // Before the projects, so a first project made then is kept in the signed-in account too.
   startAccount();

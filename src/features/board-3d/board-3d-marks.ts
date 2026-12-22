@@ -63,6 +63,7 @@ export function marks3d(project: ProjectFile): BoardMarks {
         wires: project.wires.flatMap((wire, index) => view.highlight?.wires.some(lit => sameWire(lit, wire)) ? [index] : []),
       },
     } : {}),
+    ...(view.seeThrough ? {seeThrough: view.seeThrough} : {}),
     ...(view.ratsnest ? {ratsnest: view.ratsnest} : {}),
   };
 

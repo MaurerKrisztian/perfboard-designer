@@ -449,6 +449,7 @@ comes up.
 | Change the selected wire's color | `C` |
 | Add / remove / move the selected hole's note | `D` / `Shift` + `D` / `M` |
 | Circuit view / solder side / 3D board | `V` / `B` / `3` |
+| See through chips and modules | `X` |
 | Show or hide the ratsnest | `L` |
 | Build mode / previous or next step | `G` / `←` `→` |
 | Focus on the board | `F` |

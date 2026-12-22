@@ -66,6 +66,9 @@ export type UsageEvent =
   | {name: "view_solder_side"}
   // The board bar's Circuit view turned on.
   | {name: "view_circuit"}
+  // Parts made see-through, to look under them: the selected ones, or every large one (the board
+  // bar's switch).
+  | {name: "see_through"; see_through_scope: "part" | "all"}
   // A Board section switch to the other board type.
   | {name: "switch_board"; board_type: BoardType}
   // The Board section's Off-board parts turned on (space kept round the board for parts off it) or

@@ -559,7 +559,7 @@ text from `status-text.ts`, "what [hint • hint]": the toolbar shows what's sel
 tool does, in copper while something waits to be placed, and `StatusHints` the hints along the
 board's foot; with a cancel button, and a rotate one for chips and fixed-pin parts, while a
 placement tool is armed), undo/redo (greyed out when `canUndo()`/
-`canRedo()` say there's nothing to do), zoom, Fit, the view picker and Labels and Focus. The picker shows the board's
+`canRedo()` say there's nothing to do), zoom, Fit, the view picker and Labels, See through and Focus. The picker shows the board's
 views one at a time: Layout (the normal view you design in), Circuit view, Solder side and 3D (`shownBoardView()` and
 `showBoardView()` in `src/features/board-style.ts`); the one showing, clicked again, goes back to Layout, and V, B and
 3 turn their own view on and off. The ratsnest's switch isn't here but in the Nets panel, at the top of Required
@@ -569,6 +569,19 @@ done to the selection lives in `src/ui/board/selection-actions.ts`: the context 
 (`BoardMenus.tsx`, opened by the board's input through the core's `board-menus.ts`) and the
 selection bar over the board's bottom edge (`SelectionBar.tsx`) show only the actions
 `availableActions()` lists.
+
+**See through.** A large part can be shown as glass, to look and work under it:
+`src/features/see-through.ts` has the switches (the selection's See through and Make solid, kept per
+project in this browser as `project-see-through:<id>`; the toolbar's See through or <kbd>X</kbd>, for
+every part but two-lead ones, never remembered), `SeeThroughState` what they hold.
+`part-see-through.ts` says which parts are see-through (none in build mode; never a pin block or a part
+under the board) and where one is still clicked: its pins and edge (`catchesClick()`, asked by
+`topPartAt()`), so every tool reaches what's under the rest; the edge reaches further in on a board
+shown small, and lights up under the pointer (`SeeThroughState.hovered`). Its name and pin names stay
+at full strength (`PartArtist.drawGlassText`). The renderer draws them from
+`BoardView.seeThrough` (`drawGlass()` in `draw-board.ts`), the 3D board from the same list
+(`viewer-3d/glass.ts` swaps their materials; `BoardEditor3d.pick()` hits only pins and edges, and a
+model export is solid). Nothing goes into the file, undo or 2D downloads.
 
 **Phone layout.** On a small or touch screen (one media query, shared by the end of `src/style.css`
 and `PHONE_QUERY` in `src/ui/hooks/use-media-query.ts`) the board fills the screen and a toolbar

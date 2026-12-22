@@ -11,6 +11,7 @@ import {LineState} from "../state/LineState";
 import {PartState} from "../state/PartState";
 import {ViewState} from "../state/ViewState";
 import {SelectionState} from "../state/SelectionState";
+import {SeeThroughState} from "../state/SeeThroughState";
 import {NetHighlightState} from "../state/NetHighlightState";
 import {AutorouteState} from "../state/AutorouteState";
 import {AutoplaceState} from "../state/AutoplaceState";
@@ -118,6 +119,7 @@ export function putLayout(layout: LayoutContents) {
   LineState.lines = layout.lines;
   LineState.hoverLine = undefined;
   PartState.parts = layout.parts;
+  SeeThroughState.hovered = undefined;
   ViewState.hoverValue = undefined;
   if (Canvas.isAttached) applyCanvasResolution(ViewState.zoom);
 }

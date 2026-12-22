@@ -16,6 +16,7 @@ import {buildAdvancedPart} from "./build-advanced-parts";
 import {holeKey} from "./wire-paths";
 import {stackWires} from "./wire-stack";
 import {disposeObject} from "./dispose";
+import {turnToGlass} from "./glass";
 
 // The board as a three.js scene, kept up to date with a project file piece by piece, so the 3D
 // board can follow an edit at once: update() rebuilds only what changed. A part is known by how it
@@ -47,6 +48,8 @@ interface PlacedPartModel {
   // How high it's lifted: OFF_BOARD_LIFT off the board, FEMALE_HEADER_HEIGHT plugged into female
   // headers, else 0.
   lift: number;
+  // While it's see-through: puts its own materials back.
+  glass?: () => void;
 }
 
 interface WireModel {
@@ -64,6 +67,8 @@ export interface PickTarget {
   item: ModelItem;
   // Under the board: a surface-mount part, seen only from below.
   bottom?: boolean;
+  // See-through: only its pins and edge are picked, and what's under it through the rest.
+  glass?: boolean;
 }
 
 export const isUnderBoard = onCopperSide;
@@ -152,7 +157,7 @@ export class BoardModel {
   }
 
   /** Brings the scene up to date with `project`. Returns whether anything in it changed. */
-  update(project: ProjectFile): boolean {
+  update(project: ProjectFile, seeThrough: readonly string[] = []): boolean {
     let changed = false;
     const frame = new BoardFrame(project.board);
     if (frame.sizeKey !== this.frame.sizeKey) {
@@ -175,6 +180,7 @@ export class BoardModel {
     if (this.updateParts(project)) changed = true;
     if (this.updateWires(project)) changed = true;
     if (this.updateJoints()) changed = true;
+    if (this.updateGlass(new Set(seeThrough))) changed = true;
     return changed;
   }
 
@@ -208,7 +214,7 @@ export class BoardModel {
       }
     }
     let changed = unused.size > 0;
-    for (const gone of unused) this.dispose3d(gone.holder);
+    for (const gone of unused) this.disposePart(gone);
     let labels: Map<string, string> | undefined;
     const labelOf = (ref: string) => (labels ??= partLabels(project)).get(ref) ?? ref;
     const next: PlacedPartModel[] = [];
@@ -251,6 +257,39 @@ export class BoardModel {
     }
     this.parts = next;
     return changed;
+  }
+
+  // Turns the bodies of the parts named to glass, and the others' back to what they were.
+  private updateGlass(refs: ReadonlySet<string>): boolean {
+    let changed = false;
+    for (const model of this.parts) {
+      const on = refs.has(model.ref) && !model.bottom;
+      if (on === !!model.glass) continue;
+      if (on) model.glass = turnToGlass(model.holder, material => this.kit.isPinMaterial(material));
+      else this.makeSolid(model);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private makeSolid(model: PlacedPartModel) {
+    model.glass?.();
+    model.glass = undefined;
+  }
+
+  private disposePart(model: PlacedPartModel) {
+    // Its own materials are what's to be disposed of, not the glass.
+    this.makeSolid(model);
+    this.dispose3d(model.holder);
+  }
+
+  /** A copy of the board with every part solid, for a model file. */
+  solidCopy(): Object3D {
+    const glass = this.parts.filter(model => model.glass);
+    glass.forEach(model => this.makeSolid(model));
+    const copy = this.root.clone();
+    for (const model of glass) model.glass = turnToGlass(model.holder, material => this.kit.isPinMaterial(material));
+    return copy;
   }
 
   // A part's soldered holes where it is now.
@@ -332,7 +371,7 @@ export class BoardModel {
   /** The parts and wires a click can land on. */
   pickTargets(): PickTarget[] {
     return [
-      ...this.parts.map(model => ({object: model.holder, bounds: model.bounds, item: {kind: "part", ref: model.ref} as ModelItem, bottom: model.bottom})),
+      ...this.parts.map(model => ({object: model.holder, bounds: model.bounds, item: {kind: "part", ref: model.ref} as ModelItem, bottom: model.bottom, glass: !!model.glass})),
       ...this.wires.map(wire => ({object: wire.object, bounds: wire.bounds, item: {kind: "wire", index: wire.index} as ModelItem})),
     ];
   }
@@ -398,7 +437,7 @@ export class BoardModel {
   }
 
   private clear() {
-    for (const model of this.parts) this.dispose3d(model.holder);
+    for (const model of this.parts) this.disposePart(model);
     for (const wire of this.wires) this.dispose3d(wire.object);
     for (const object of [this.boardGroup, this.joints]) if (object) this.dispose3d(object);
     this.parts = [];

@@ -11,8 +11,11 @@ export function SelectionBar() {
   const adding = useEditor(() => SelectionState.adding);
   const label = useEditor(selectionLabel);
   const actions = useEditor(() => availableActions().filter(action => !MENU_ONLY.includes(action)), shallowEqual);
+  // On narrow screens, balance long selections over two rows, including the close button.
+  const columns = Math.ceil((actions.length + 1) / 2);
   return (
-    <div id="selectionBar" className="selection-bar" role="toolbar" aria-label="Selected item" hidden={!shown}>
+    <div id="selectionBar" className="selection-bar" role="toolbar" aria-label="Selected item" hidden={!shown}
+      style={{gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`}}>
       <span className="selection-bar-label">{label}</span>
       {actions.map(action => {
         const {icon, label, title} = ACTIONS[action];

@@ -8,6 +8,8 @@
 //   project-deleted:<id> a project of an account deleted here, until the account hears of it
 //   project-build:<id>  build mode's progress on it (build-mode.ts): whether it's on, the step
 //                       showing and what's been ticked off (only once it's been built a bit)
+//   project-see-through:<id>  the parts shown see-through (see-through.ts), by instanceId (only
+//                       while some are)
 // "current-project" holds the id of the project open last, to reopen on the next visit.
 // Storage only, no editor state. Writes throw when storage is turned off or full.
 
@@ -26,6 +28,7 @@ const LINKS_PREFIX = "project-links:";
 const SYNC_PREFIX = "project-sync:";
 const DELETED_PREFIX = "project-deleted:";
 const BUILD_PREFIX = "project-build:";
+const SEE_THROUGH_PREFIX = "project-see-through:";
 const LAST_OPEN_KEY = "current-project";
 // Where the one board was kept before there were projects.
 const LEGACY_SAVE_KEY = "save";
@@ -121,6 +124,7 @@ export function deleteStoredProject(id: string, forAccount = true) {
   localStorage.removeItem(LINKS_PREFIX + id);
   localStorage.removeItem(SYNC_PREFIX + id);
   localStorage.removeItem(BUILD_PREFIX + id);
+  localStorage.removeItem(SEE_THROUGH_PREFIX + id);
   if (sync && forAccount && sync.revision > 0) {
     try {
       localStorage.setItem(DELETED_PREFIX + id, JSON.stringify({account: sync.account}));
@@ -291,4 +295,20 @@ export function readBuildProgress(id: string): BuildProgress | undefined {
 export function writeBuildProgress(id: string, progress: BuildProgress) {
   if (!progress.on && !progress.done.length && !progress.showNext) localStorage.removeItem(BUILD_PREFIX + id);
   else localStorage.setItem(BUILD_PREFIX + id, JSON.stringify(progress));
+}
+
+// The parts of a project shown see-through (see-through.ts), by instanceId: how someone looks at the
+// board, so it's this browser's and not in the file.
+export function readSeeThroughParts(id: string): string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SEE_THROUGH_PREFIX + id) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((part): part is string => typeof part === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeSeeThroughParts(id: string, parts: string[]) {
+  if (parts.length) localStorage.setItem(SEE_THROUGH_PREFIX + id, JSON.stringify(parts));
+  else localStorage.removeItem(SEE_THROUGH_PREFIX + id);
 }

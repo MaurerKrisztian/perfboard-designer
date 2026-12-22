@@ -264,6 +264,14 @@ selection bar floating over the board (`SelectionBar.tsx`) show only the actions
 (`availableActions()`). Icons are `<Icon name="…"/>` (`src/ui/components/Icon.tsx`, one SVG sprite
 that `App` renders); use them, not emoji.
 
+**See through**: a chip's, module's or any part's body as glass, to work on what's under it: one by one
+(the selection's See through / Make solid, `project-see-through:<id>` in localStorage) or all but
+two-lead parts (the toolbar's See through, X; `SeeThroughState.all`, not remembered; in the phone's More
+sheet). `src/features/see-through.ts` switches them, `part-see-through.ts` says which are (`isSeeThrough()`)
+and that only their pins and edge take a click (`catchesClick()`, in `topPartAt()`); drawn from
+`BoardView.seeThrough` (`drawGlass()`) and `viewer-3d/glass.ts`. A way of looking only: never in the file,
+undo, 2D downloads or the 3D model export.
+
 **Questions**: ask with `askText`/`askConfirm`, and tell with `tell` (`src/features/ask-dialog.ts`,
 which holds the open question; `src/ui/dialogs/AskDialog.tsx` shows it), never
 `prompt()`/`confirm()`/`alert()` (embedding pages may block them, and they freeze the page). Placing a part returns to Select with it selected; Shift-click

@@ -17,6 +17,7 @@ import {deleteSelection} from "../../features/delete-selection";
 import {setSelectedComponentValue} from "../../features/standard-components/standard-component-actions";
 import {straightenWire} from "../../features/wire-reshape";
 import {hideBoardMenus, showBoardMenu} from "../../features/board-menus";
+import {seeThroughChoices, setSelectionSeeThrough} from "../../features/see-through";
 import {duplicateSelection} from "../../features/clipboard";
 import {toggleSelectMore} from "../../features/select";
 import {canTurnRound, turnSelectedPartRound} from "../../features/part-polarity";
@@ -33,7 +34,7 @@ import {addBoardPartToSchematic, showPartsInSchematic} from "../../features/sche
 // bar over the board and the context menu offer the same actions, each only where it applies.
 
 export type SelectionAction = "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "mounting" | "note"
-  | "in-schematic" | "to-schematic" | "duplicate" | "select-more" | "delete";
+  | "in-schematic" | "to-schematic" | "see-through" | "make-solid" | "duplicate" | "select-more" | "delete";
 
 // How each action shows: its icon, and its labels in the selection bar and the context menu.
 export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; title: string; menuLabel: string; key?: string}> = {
@@ -56,6 +57,8 @@ export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; ti
   "to-schematic": {icon: "schematic", label: "To schematic", title: "It isn't in the schematic: place its symbol there", menuLabel: "Add to Schematic"},
   duplicate: {icon: "duplicate", label: "Duplicate", title: "Duplicate (Ctrl+D)", menuLabel: "Duplicate", key: "Ctrl+D"},
   "select-more": {icon: "select-more", label: "Select more", title: "Click or tap more parts and wires to add them (or Shift-click)", menuLabel: "Select More"},
+  "see-through": {icon: "see-through", label: "See through", title: "See through it, to work on what's under it: clicks go through its body", menuLabel: "See Through"},
+  "make-solid": {icon: "make-solid", label: "Make solid", title: "Show it solid again", menuLabel: "Make Solid"},
   delete: {icon: "trash", label: "Delete", title: "Delete (Del)", menuLabel: "Delete", key: "Del"},
 };
 
@@ -68,10 +71,16 @@ export function routeActions(dot: IDot): SelectionAction[] {
   return dot.offBoard ? ["wire"] : ["wire", "solder"];
 }
 
+// Offer both actions for a mix of solid and individually see-through parts.
+function seeThroughActions(): SelectionAction[] {
+  const {solid, seeThrough} = seeThroughChoices();
+  return [...(solid.length ? ["see-through" as const] : []), ...(seeThrough.length ? ["make-solid" as const] : [])];
+}
+
 export function availableActions(): SelectionAction[] {
   const selection = SelectionState.current;
   if (!selection) return SelectionState.adding ? ["select-more"] : [];
-  if (selection.kind === "many") return ["duplicate", "select-more", "delete"];
+  if (selection.kind === "many") return [...seeThroughActions(), "duplicate", "select-more", "delete"];
   if (selection.kind === "line") {
     // A solder path has no colour.
     const jumper = selection.line.kind !== "solder";
@@ -101,7 +110,7 @@ export function availableActions(): SelectionAction[] {
   if (schematic && WorkspaceState.layout !== "split" && (part.kind !== "advanced-component" || part.getDefinition()?.pinOffsets.length)) {
     actions.push(schematic.symbols.some(symbol => symbol.id === part.instanceId) ? "in-schematic" : "to-schematic");
   }
-  actions.push("duplicate", "select-more", "delete");
+  actions.push(...seeThroughActions(), "duplicate", "select-more", "delete");
   return actions;
 }
 
@@ -193,6 +202,9 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
     case "to-schematic":
       if (part) addBoardPartToSchematic(part);
       return;
+    case "see-through":
+    case "make-solid":
+      return setSelectionSeeThrough(action === "see-through");
     case "duplicate":
       return duplicateSelection();
     case "select-more":

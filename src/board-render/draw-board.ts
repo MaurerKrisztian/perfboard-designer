@@ -23,6 +23,7 @@ import {gridToPx} from "../project-file/grid";
 import {Painter} from "./painter/painter";
 import {buildWires, drawBuildMarks, drawBuildPart, drawBuildRest, drawBuildWire} from "./layers/build-marks";
 import {artistFor, boardParts, onCopperSide} from "./artists";
+import {SELECTION_COLOR} from "./palette";
 import {BoardPart, PartLook} from "./artists/part-artist";
 
 // A whole board, drawn from its project file: the one place that knows what goes on top of what.
@@ -56,6 +57,30 @@ function drawHeaders(painter: Painter, headers: ReturnType<typeof emptyHeaders>)
   }
 }
 
+// How strongly a see-through part's body shows, and the edge round it.
+const GLASS_OPACITY = 0.22;
+const GLASS_EDGE = {paint: "rgba(203,213,225,0.75)", width: 1.5, dash: [7, 5]};
+// While the pointer is where a click would pick it up.
+const GLASS_EDGE_LIT = {paint: "#f1f5f9", width: 3};
+
+// Which parts are see-through (view.seeThrough): those above the board, not on its copper side.
+function glassParts(view: BoardView): (part: BoardPart) => boolean {
+  const refs = new Set(view.seeThrough);
+  return part => refs.has(part.entry.ref) && !onCopperSide(part);
+}
+
+// The see-through parts of a layer, over its solid ones: each faded as one piece, so what's under it
+// shows, with its edge drawn round it. Their pins are marked later, as every part's are.
+function drawGlass(painter: Painter, parts: BoardPart[], view: BoardView, draw: (part: BoardPart) => void) {
+  if (!parts.length) return;
+  painter.group({opacity: GLASS_OPACITY, isolate: true}, () => parts.forEach(draw));
+  for (const part of parts) {
+    const item = {kind: "part", ref: part.entry.ref} as const;
+    const edge = isSelected(view, item) ? {paint: SELECTION_COLOR, width: 3} : isHovered(view, item) ? GLASS_EDGE_LIT : GLASS_EDGE;
+    artistFor(part).drawOutline?.(painter, part.entry, edge);
+  }
+}
+
 export function drawBoard(painter: Painter, project: ProjectFile, view: BoardView = PLAIN_VIEW) {
   // A breadboard has no solder side: it's never turned over.
   if (view.solderSide && project.board.type !== "breadboard") {
@@ -72,16 +97,19 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const wireLayout = layoutProjectWires(project);
   const {onBoard, leads, fittings} = wiresByPlace(project);
   const headers = emptyHeaders(project, view.build);
+  const isGlass = glassParts(view);
   const lookOf = (part: BoardPart): PartLook => ({
     selected: isSelected(view, {kind: "part", ref: part.entry.ref}),
     showRef: view.partLabels,
+    ...(isGlass(part) ? {glass: true} : {}),
     ...(view.build?.sockets?.includes(part.entry.ref) ? {socket: true} : {}),
   });
   const drawLayer = (layer: "under-board" | "over-wires") => {
     for (const part of parts) {
       const artist = artistFor(part);
-      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref)) artist.draw(painter, part.entry, lookOf(part));
+      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref) && !isGlass(part)) artist.draw(painter, part.entry, lookOf(part));
     }
+    drawGlass(painter, parts.filter(part => artistFor(part).layer === layer && isGlass(part)), view, part => artistFor(part).draw(painter, part.entry, lookOf(part)));
   };
   // Parts on the copper side: picked out (selected) or not.
   const copperParts = (picked: boolean) => parts.filter(part => onCopperSide(part) && isSelected(view, {kind: "part", ref: part.entry.ref}) === picked);
@@ -96,7 +124,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // 2. Chips, lying flat under the holes.
   drawLayer("under-board");
   // 3. Holes, except those a chip's body covers.
-  drawHoles(painter, project, look, holesUnderChips(project), view);
+  drawHoles(painter, project, look, holesUnderChips(project, view), view);
   // 3b. Solder paths, on the copper side but shown through the board: they join what they cover.
   drawSolderPaths(painter, project.wires, view);
   // 4. Jumper wires, each with dark edges where it goes over something it doesn't join. Those on
@@ -128,6 +156,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   if (view.partLabels) drawPartLabels(painter, parts, width, height, offBoardLabels(project, view));
   // 8. What goes over everything: a chip's pin numbers.
   for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
+  for (const part of parts) if (isGlass(part)) artistFor(part).drawGlassText?.(painter, part.entry, lookOf(part));
   // 9. The ratsnest, then a net lit up, then what a build guide's step still has to do.
   if (view.ratsnest?.length) drawRatsnest(painter, view.ratsnest);
   if (view.highlight) drawNetHighlight(painter, view.highlight);
@@ -221,9 +250,11 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // Jumpers in their nets' colours, not their own.
   const wires = project.wires.map((wire, index) => ({...wire, color: coloring.wireColors[index]}));
   const headers = emptyHeaders(project, view.build);
+  const isGlass = glassParts(view);
   const lookOf = (part: BoardPart): PartLook => ({
     selected: isSelected(view, {kind: "part", ref: part.entry.ref}),
     showRef: view.partLabels,
+    ...(isGlass(part) ? {glass: true} : {}),
     ...(view.build?.sockets?.includes(part.entry.ref) ? {socket: true} : {}),
     pinsMarked: true,
     pinColor: pin => coloring.pinColor(part.entry.ref, pin),
@@ -231,8 +262,9 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const drawLayer = (layer: "under-board" | "over-wires") => {
     for (const part of parts) {
       const artist = artistFor(part);
-      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref)) artist.drawSymbol(painter, part.entry, lookOf(part));
+      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref) && !isGlass(part)) artist.drawSymbol(painter, part.entry, lookOf(part));
     }
+    drawGlass(painter, parts.filter(part => artistFor(part).layer === layer && isGlass(part)), view, part => artistFor(part).drawSymbol(painter, part.entry, lookOf(part)));
   };
   const copperParts = (picked: boolean) => parts.filter(part => onCopperSide(part) && isSelected(view, {kind: "part", ref: part.entry.ref}) === picked);
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
@@ -269,6 +301,7 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // realistic board.
   if (view.partLabels) drawPartLabels(painter, parts, width, height, offBoardLabels(project, view));
   for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
+  for (const part of parts) if (isGlass(part)) artistFor(part).drawGlassText?.(painter, part.entry, lookOf(part));
   if (view.ratsnest?.length) drawRatsnest(painter, view.ratsnest);
   if (view.highlight) drawNetHighlight(painter, view.highlight);
   if (view.build) drawBuildMarks(painter, project, view.build);
@@ -306,11 +339,11 @@ function junctionsUnderParts(parts: BoardPart[], junctions: GridPos[]): {under: 
   return {under, over};
 }
 
-// Holes under a chip's body that aren't its pins, by "col,row".
-function holesUnderChips(project: ProjectFile): Set<string> {
+// Holes under a chip's body (a see-through one hides none) that aren't its pins, by "col,row".
+function holesUnderChips(project: ProjectFile, view: BoardView): Set<string> {
   const hidden = new Set<string>();
   for (const part of partPins(project)) {
-    if (part.kind === "ic") for (const [col, row] of part.coveredHoles) hidden.add(`${col},${row}`);
+    if (part.kind === "ic" && !view.seeThrough?.includes(part.ref)) for (const [col, row] of part.coveredHoles) hidden.add(`${col},${row}`);
   }
   return hidden;
 }

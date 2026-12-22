@@ -4,9 +4,12 @@ import {DotState} from "../../state/DotState";
 import {LineState} from "../../state/LineState";
 import {NetHighlightState} from "../../state/NetHighlightState";
 import {SelectionState} from "../../state/SelectionState";
+import {SeeThroughState} from "../../state/SeeThroughState";
 import {ToolState} from "../../state/ToolState";
 import {ViewState} from "../../state/ViewState";
 import type {ProjectFile} from "../../project-file/project-file";
+import {PartState} from "../../state/PartState";
+import {isSeeThrough} from "../part-see-through";
 import {ratsnestView} from "../ratsnest-view";
 import type {BuildDrawing} from "../build-guide";
 import {BoardState} from "../../state/BoardState";
@@ -31,6 +34,8 @@ function hoveredItems(): BoardItem[] {
   if (DotState.hoverDot) items.push({kind: "hole", at: toGridPos(DotState.hoverDot)});
   const line = LineState.hoverLine ? LineState.lines.indexOf(LineState.hoverLine) : -1;
   if (line >= 0) items.push({kind: "wire", index: line});
+  const glass = SeeThroughState.hovered;
+  if (glass && !ViewState.board3d && isSeeThrough(glass)) items.push({kind: "part", ref: glass.ref});
   return items;
 }
 
@@ -49,6 +54,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
     ? {holes: tool.picked.flatMap(pin => pin.at ? [pin.at] : []), wires: []}
     : NetHighlightState.current;
   const ratsnest = ratsnestView(project);
+  const seeThrough = PartState.parts.filter(isSeeThrough).map(part => part.ref);
   return {
     zoom: ViewState.zoom, style: ViewState.boardStyle,
     partLabels: ViewState.showPartLabels,
@@ -56,6 +62,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
     ...(BoardState.offBoardSpace ? {offBoardSpace: true} : {}),
     selected: selectedItems(),
     hovered: hoveredItems(),
+    ...(seeThrough.length ? {seeThrough} : {}),
     ...(start ? {startHole: toGridPos(start)} : {}),
     ...(net ? {highlight: {holes: net.holes, wires: net.wires}} : {}),
     ...(ratsnest ? {ratsnest} : {}),

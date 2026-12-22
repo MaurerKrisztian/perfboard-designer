@@ -35,6 +35,11 @@ export interface BoardPick {
 }
 
 const MM_PER_PX = PITCH / 50;
+// How far in from its edge a see-through part is still picked: at least this (mm), and more on a board
+// seen small, to stay this wide on screen (CSS px), up to a limit.
+const GLASS_EDGE_MM = 0.8;
+const GLASS_EDGE_ON_SCREEN = 10;
+const GLASS_EDGE_MAX_MM = 1.8;
 
 export class BoardEditor3d {
   private readonly stage = new BoardStage();
@@ -126,7 +131,7 @@ export class BoardEditor3d {
   /** Shows `project` with the editor's `marks` over it, `labels` over its parts and `pins`' names
    *  by them. */
   show(project: ProjectFile, marks: BoardMarks, labels: BoardLabel[] = [], pins: PinLabel[] = []) {
-    const changed = this.model.update(project);
+    const changed = this.model.update(project, marks.seeThrough);
     const board = project.board;
     // Boards with margins carry their own printed labels. Bare grids use
     // the external guides, which also serve breadboards.
@@ -196,7 +201,7 @@ export class BoardEditor3d {
       if (target.item.kind === "part" && fromBelow !== !!target.bottom) continue;
       if (!ray.intersectsBox(target.bounds)) continue;
       const hits = this.raycaster.intersectObject(target.object, true).filter(hit => !hit.object.userData.mark);
-      const first = hits[0];
+      const first = target.glass ? hits.find(hit => this.catchesClick(hit, target.bounds)) : hits[0];
       if (first && first.distance < faceDistance && (!best || first.distance < best.hit.distance)) best = {hit: first, item: target.item};
     }
     if (best) {
@@ -209,6 +214,14 @@ export class BoardEditor3d {
       };
     }
     return pick;
+  }
+
+  // Whether a see-through part is hit where it's picked: on a pin, or along the edge of its body. The
+  // rest lets the pointer through to what's under it, as on the flat board (part-see-through.ts).
+  private catchesClick({object, point}: Intersection, bounds: Box3): boolean {
+    if (this.model.isPinMaterial((object as Mesh).material)) return true;
+    const reach = Math.max(GLASS_EDGE_MM, Math.min(GLASS_EDGE_MAX_MM, GLASS_EDGE_ON_SCREEN * this.drawingPerCssPx() * MM_PER_PX));
+    return Math.min(point.x - bounds.min.x, bounds.max.x - point.x, point.z - bounds.min.z, bounds.max.z - point.z) <= reach;
   }
 
   /** Drawing px per CSS px, about the middle of the view: how big things look. */
@@ -332,7 +345,7 @@ export class BoardEditor3d {
 
   /** The board as a .glb file, for other 3D programs (export-model.ts). */
   exportModel(): Promise<Blob> {
-    return exportGlb(this.model.root);
+    return exportGlb(this.model.solidCopy());
   }
 
   /** A part's or wire's model (for a test or a look). */

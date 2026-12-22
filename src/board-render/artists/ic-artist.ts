@@ -3,10 +3,11 @@ import {isModulePart} from "../../parts/ic-package";
 import {icPins} from "../../parts/part-geometry";
 import {SavedIc} from "../../project-file/project-file";
 import {Painter, TextStyle} from "../painter/painter";
-import {SELECTION_COLOR} from "../palette";
+import {LABEL_HALO, SELECTION_COLOR} from "../palette";
 import {DIP_INSET, DIP_OVERHANG, drawDip} from "./ic-package/dip-shape";
 import {drawModule, MODULE_EDGE, MODULE_END, USB_OVERHANG} from "./ic-package/module-shape";
-import {PartArtist} from "./part-artist";
+import {PartArtist, PartLook} from "./part-artist";
+import {drawGlassName} from "./glass-name";
 import {boundingRect, Rect} from "./advanced-geometry";
 import {drawBox} from "./symbols/part-box";
 import {BOX_TEXT, symbolPaint, withGhost} from "./symbols/symbol-style";
@@ -21,7 +22,7 @@ const GHOST_OPACITY = 0.65;
 
 const isModule = (chip: SavedIc) => isModulePart(chip.category, chip.name);
 
-function drawPinLabels(painter: Painter, chip: SavedIc) {
+function drawPinLabels(painter: Painter, chip: SavedIc, look: PartLook) {
   const module = isModule(chip);
   const left = gridToPx(chip.at[0]), top = gridToPx(chip.at[1]);
   const right = left + GRID_PITCH_PX * (chip.widthPin - 1);
@@ -39,7 +40,7 @@ function drawPinLabels(painter: Painter, chip: SavedIc) {
     return nameFirst ? `${name}:${pin}` : `${pin}:${name}`;
   };
   const text = (content: string, x: number, y: number, style: Pick<TextStyle, "align" | "maxWidth">) =>
-    painter.text(content, x, y, {...PIN_LABEL, ...style});
+    painter.text(content, x, y, {...PIN_LABEL, ...style, ...(look.glass ? {halo: LABEL_HALO} : {})});
 
   // Each row's labels read inwards from its side: the number on the outside, the name towards the
   // middle.
@@ -96,8 +97,19 @@ export const icArtist: PartArtist<SavedIc> = {
     withGhost(painter, look, () => {
       drawBox(painter, [], box, paint, 6);
       if (!isModule(chip)) drawNotch(painter, box, chip.rotation, paint.edge);
-      drawChipName(painter, box, look.showRef && chip.ref ? `${chip.ref} ${chip.name}` : chip.name, !!look.selected);
+      if (!look.glass) drawChipName(painter, box, look.showRef && chip.ref ? `${chip.ref} ${chip.name}` : chip.name, !!look.selected);
     });
+  },
+
+  // Its pins' names are in the overlay.
+  drawGlassText(painter, chip) {
+    drawGlassName(painter, [chip.ref, chip.name].filter(Boolean).join(" "), chipBox(chip),
+      icPins(chip).map(({at}) => ({x: gridToPx(at[0]), y: gridToPx(at[1])})));
+  },
+
+  drawOutline(painter, chip, stroke) {
+    const {x, y, w, h} = chipBox(chip);
+    painter.rect(x, y, w, h, {stroke}, 6);
   },
 
   // The package round its pins: past both ends of its rows, and a board's USB socket further still.
@@ -119,7 +131,7 @@ export const icArtist: PartArtist<SavedIc> = {
       rotation: chip.rotation,
       selected: !!look.selected,
       // Chips and boards print their name on the package itself, with the ref when labels are on.
-      title: look.showRef && chip.ref ? `${chip.ref} ${chip.name}` : chip.name,
+      title: look.glass ? "" : look.showRef && chip.ref ? `${chip.ref} ${chip.name}` : chip.name,
       socket: !!look.socket,
     };
     painter.group(look.ghost ? {opacity: GHOST_OPACITY} : {}, () => {
@@ -134,6 +146,6 @@ export const icArtist: PartArtist<SavedIc> = {
         painter.circle(gridToPx(at[0]), gridToPx(at[1]), PIN_RING_RADIUS, {stroke: {paint: SELECTION_COLOR, width: 1.5}});
       }
     }
-    drawPinLabels(painter, chip);
+    drawPinLabels(painter, chip, look);
   },
 };

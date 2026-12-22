@@ -1283,7 +1283,7 @@ button.board3d-dock-btn.is-on {
 }
 
 /* Give the controls room before wrapping. Keep the board views labelled longest. */
-@container (width < 66rem) {
+@container (width < 69rem) {
   #boardBar .view-switches .btn-text {
     display: none;
   }
@@ -4912,6 +4912,12 @@ button.has-badge {
   display: none;
 }
 
+/* Keep the board actions inside a narrow pane, including in split view. */
+#selectionBar {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 @keyframes selection-bar-in {
   from {
     opacity: 0;
@@ -5225,6 +5231,8 @@ button.ask-chip:hover {
   #toggleSidebarBtn,
   #toggleShortcutsBtn,
   #canvasFullscreenTrigger,
+  /* In the More sheet instead (ToolModes.tsx). */
+  #seeThroughBtn,
   #zoomInBtn,
   #zoomOutBtn,
   .zoom-level,
@@ -5358,12 +5366,20 @@ button.ask-chip:hover {
     height: 20px;
   }
 
+  /* Keep short selections on one line. Longer ones get two rows of equal touch targets. */
+  #selectionBar button {
+    flex: 1 1 54px;
+    min-height: 48px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+
   /* The 3D board's dock sits higher, clear of the selection bar, and its hint under the buttons
      floating over the board. */
   .board3d-dock {
     top: auto;
     right: 8px;
-    bottom: 76px;
+    bottom: 86px;
     transform: none;
   }
 
@@ -5707,10 +5723,39 @@ button.ask-chip:hover {
   }
 }
 
+@media (max-width: 640px) {
+  #selectionBar:not([hidden]):has(button:nth-of-type(6)) {
+    display: grid;
+    width: min(100% - 12px, 30rem);
+    align-items: stretch;
+  }
+
+  #selectionBar button {
+    min-width: 0;
+  }
+
+  /* With an odd number of buttons the close control gets the last column to itself. */
+  #selectionBar:has(button:nth-of-type(6)) .selection-bar-close:nth-of-type(odd) {
+    grid-column: -2;
+    grid-row: 1 / 3;
+  }
+
+  .board-stage:has(#selectionBar:not([hidden]) button:nth-of-type(6)) .board3d-dock {
+    bottom: 154px;
+  }
+}
+
+/* The eight toolbar buttons share the space left by the four groups and their gaps. */
+@media (max-width: 385px) {
+  .board-stage .bar-groups { gap: 3px; }
+  .board-stage .bar-groups button.bar-btn {
+    min-width: min(40px, (100vw - 56px) / 8);
+    padding-inline: 5px;
+  }
+}
+
 @media (max-width: 355px) {
   .app-header .brand-logo { display: none; }
-  .board-stage .bar-groups { gap: 3px; }
-  .board-stage .bar-groups button.bar-btn { min-width: 36px; padding-inline: 5px; }
   .app-header .header-actions button { padding-inline: 0.35rem; }
   .empty-breadboard .board-switch button { padding-inline: 0.25rem; }
 }

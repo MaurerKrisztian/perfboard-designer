@@ -29,6 +29,8 @@ export interface BoardMarks {
   hovered?: BoardItem[];
   // How the part or wire under the pointer is lit: as a click would select it, or erase it.
   hoverTone?: "select" | "erase";
+  // Parts whose bodies are glass, by ref (board-model.ts draws them so).
+  seeThrough?: string[];
   // The first click of a two-click placement.
   startHole?: GridPos;
   // A net lit up: its holes, and its wires by index.
@@ -135,6 +137,13 @@ export class BoardMarksLayer {
     hover: onTop(glowMaterial(HOVER_COLOR, 0.2, 0.3)),
     erase: onTop(glowMaterial(ERASE_COLOR, 0.36, 0.3)),
   };
+  // And for a see-through part's body.
+  private readonly glassGlows: Record<Tone, ShaderMaterial> = {
+    selected: glowMaterial(SELECT_COLOR, 0.07, 0.15),
+    net: glowMaterial(NET_COLOR, 0.07, 0.15),
+    hover: glowMaterial(HOVER_COLOR, 0.04, 0.12),
+    erase: glowMaterial(ERASE_COLOR, 0.1, 0.2),
+  };
   // Objects of the model wearing a glow, and which.
   private glowing = new Map<Object3D, {glow: ShaderMaterial; overlays: Mesh[]}>();
   private readonly ringMaterials = new Map<string, MeshBasicMaterial>();
@@ -145,6 +154,8 @@ export class BoardMarksLayer {
   // Rebuilt each update: rings, handles, the box.
   private readonly transient = new Group();
   private routeKey = "";
+  // The parts see-through when the glows were made.
+  private seeThrough = "";
   // The face the camera looks at: the marks lying on the board go on it.
   private fromBelow = false;
   private route?: Group;
@@ -197,6 +208,11 @@ export class BoardMarksLayer {
   }
 
   private updateGlows(marks: BoardMarks) {
+    const seeThrough = (marks.seeThrough ?? []).join();
+    if (seeThrough !== this.seeThrough) {
+      this.seeThrough = seeThrough;
+      this.forgetGlows();
+    }
     const wanted = new Map<Object3D, Tone>();
     const hidden = new Set<Object3D>();
     const want = (object: Object3D | undefined, tone: Tone) => {
@@ -235,7 +251,8 @@ export class BoardMarksLayer {
         meshes.push(mesh);
       });
       for (const mesh of meshes) {
-        const overlay = new Mesh(mesh.geometry, glow);
+        // A see-through body is lit by a hint of it, so what's under it still shows.
+        const overlay = new Mesh(mesh.geometry, mesh.userData.glass ? this.glassGlows[tone] : glow);
         overlay.userData.mark = true;
         overlay.renderOrder = 5;
         overlay.raycast = () => undefined;
@@ -587,7 +604,7 @@ export class BoardMarksLayer {
     this.updateRatsnest([]);
     this.updateTransient({});
     this.root.removeFromParent();
-    for (const material of [...Object.values(this.glows), ...Object.values(this.throughGlows)]) material.dispose();
+    for (const material of [...Object.values(this.glows), ...Object.values(this.throughGlows), ...Object.values(this.glassGlows)]) material.dispose();
     for (const material of this.ringMaterials.values()) material.dispose();
     for (const geometry of [this.ring, this.wideRing, this.disc, this.discRim]) geometry.dispose();
   }

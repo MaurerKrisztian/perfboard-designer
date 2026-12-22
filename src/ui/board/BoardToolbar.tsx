@@ -7,6 +7,8 @@ import {fitBoard, zoomIn, zoomOut} from "../../features/zoom";
 import {primaryModifierLabel} from "../../features/shortcut-keys";
 import {BoardViewName, showBoardView, shownBoardView} from "../../features/board-style";
 import {togglePartLabels} from "../../features/part-labels";
+import {toggleSeeThroughAll} from "../../features/see-through";
+import {SeeThroughState} from "../../state/SeeThroughState";
 import {toggleBuildMode} from "../../features/build-mode";
 import {BuildState} from "../../state/BuildState";
 import {BoardState} from "../../state/BoardState";
@@ -39,6 +41,7 @@ export function BoardToolbar() {
   const zoom = useEditor(() => Math.round(ViewState.zoom * 100));
   const fitMode = useEditor(() => ViewState.fitMode);
   const labels = useEditor(() => ViewState.showPartLabels);
+  const seeThrough = useEditor(() => SeeThroughState.all);
   const building = useEditor(() => BuildState.on);
   // A breadboard has no solder side, and no build guide.
   const breadboard = useEditor(() => BoardState.isBreadboard);
@@ -82,6 +85,8 @@ export function BoardToolbar() {
           <BarButton id="buildModeBtn" icon="iron" title="Build mode: the board a step at a time as you build it, ticking off each part (G)"
             label={building ? "Building" : "Build"} on={building} hidden={breadboard} onClick={toggleBuildMode}/>
           <BarButton id="toggleValuesBtn" icon="tag" title="Show part names and values" label="Labels" on={labels} onClick={togglePartLabels}/>
+          <BarButton id="seeThroughBtn" icon="see-through" title="See through chips and modules, to work on what's under them: click one by its pins or edge, drag it by its edge (X)"
+            label="See through" on={seeThrough} hidden={solderSide || building} onClick={toggleSeeThroughAll}/>
           <BarButton id="canvasFullscreenTrigger" icon="focus" title="Focus on the board (F)" label={focusMode ? "Exit Focus" : "Focus"}
             on={focusMode} onClick={toggleFocusMode}/>
         </div>

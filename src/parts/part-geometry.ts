@@ -1,5 +1,5 @@
 import {AdvancedComponentDefinition, PartSide, PIN_TILE_HALF, PinOffset, rectangularOutline} from "./advanced-component-definitions";
-import {HOLE_PITCH_MM} from "../project-file/grid";
+import {HOLE_PITCH_MM} from "./pitch";
 import {Rotation, rotateOffset} from "./rotate-offset";
 
 // Where a placed part's pins and body are, worked out once from its placement, in grid units:

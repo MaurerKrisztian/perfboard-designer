@@ -4,6 +4,7 @@ import type {IChange} from "../interfaces/change.interface";
 import {PartState} from "../state/PartState";
 import {Canvas} from "../state/Canvas";
 import {LineState} from "../state/LineState";
+import {catchesClick} from "./part-see-through";
 import {HistoryState} from "../state/HistoryState";
 import {SelectionState} from "../state/SelectionState";
 import {BoardRefs, refPrefixFor} from "../project-file/part-refs";
@@ -150,12 +151,13 @@ export function findPartAt(x: number, y: number, accept?: (part: Part) => boolea
   return topPartAt(x, y, part => (!accept || accept(part)) && (!seen || part.ref === seen.ref));
 }
 
-// The flat board's own hit test, whatever a pointer on the 3D board sees there.
+// The flat board's own hit test, whatever a pointer on the 3D board sees there. A see-through part is
+// found only by its pins and edge (part-see-through.ts), so what's under it is found instead.
 export function topPartAt(x: number, y: number, accept?: (part: Part) => boolean): Part | undefined {
   for (const layer of ["over-wires", "under-board", "solder-side"] as const) {
     for (let i = PartState.parts.length - 1; i >= 0; i--) {
       const part = PartState.parts[i];
-      if (part.layer === layer && part.containsPoint(x, y) && (!accept || accept(part))) return part;
+      if (part.layer === layer && part.containsPoint(x, y) && catchesClick(part, x, y) && (!accept || accept(part))) return part;
     }
   }
   return undefined;

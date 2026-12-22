@@ -1,6 +1,8 @@
 import {isPlacementTool, isRouteTool, ToolState} from "../../state/ToolState";
 import {SelectionState} from "../../state/SelectionState";
 import {ViewState} from "../../state/ViewState";
+import {isSeeThrough} from "../../features/part-see-through";
+import {SeeThroughState} from "../../state/SeeThroughState";
 import {behaviorOf} from "../../features/tools";
 import {toGridPos} from "../../project-file/grid";
 import {wireGauge} from "../../project-file/wire-gauge";
@@ -60,14 +62,15 @@ export function statusMessage(): StatusMessage {
   // A selected part outranks a placement tool, which outranks a selected wire or pad.
   if (selection?.kind === "part") {
     const part = selection.part;
-    if (part.kind === "ic") return {text: `${part.ref} ${part.name}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+    const moving = isSeeThrough(part) ? "Drag its edge to move" : "Drag to move";
+    if (part.kind === "ic") return {text: `${part.ref} ${part.name}${hints(moving, "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     if (part.kind === "advanced-component") {
       const def = part.getDefinition();
       const size = def?.gridSizable ? ` ${part.rows}×${part.cols}` : "";
       const side = part.upright ? " · Upright" : part.mounting === "bottom" && !part.anchorDot.offBoard ? " · Solder side" : "";
-      return {text: `${part.ref} ${def?.name ?? "Part"}${size}${side}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+      return {text: `${part.ref} ${def?.name ?? "Part"}${size}${side}${hints(moving, "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     }
-    return {text: `${part.ref} ${part.getDefinition()?.name ?? "Part"}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+    return {text: `${part.ref} ${part.getDefinition()?.name ?? "Part"}${hints(moving, "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
   }
   if (isPlacementTool(tool)) return {text: behaviorOf(tool).statusText(tool), armed: true};
   if (selection?.kind === "line") {
@@ -82,6 +85,9 @@ export function statusMessage(): StatusMessage {
   }
   if (selection?.kind === "dot" && selection.dot.offBoard) return {text: `Off the board${hints("Drag from it to draw a wire")}`};
   if (selection?.kind === "dot") return {text: `Pad ${openHoleName(toGridPos(selection.dot))}${hints("D to add a note")}`};
+  if (SeeThroughState.all && tool.kind === "select") {
+    return {text: `Select${hints("Click through chips and modules to what's under them", "Drag one by its edge to move it")}`};
+  }
   return {text: behaviorOf(tool).statusText(tool), armed: isRouteTool(tool)};
 }
 

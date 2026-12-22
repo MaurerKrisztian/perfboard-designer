@@ -7,6 +7,7 @@ import {deleteSelection} from "./delete-selection";
 import {addDescriptionToDot, moveNoteToHoveredHole, removeNoteFromSelectedHole} from "./dot-notes";
 import {toggleSolderSide} from "./solder-view";
 import {toggleCircuitView} from "./board-style";
+import {toggleSeeThroughAll} from "./see-through";
 import {toggleBoard3d} from "./board-3d/board-3d";
 import {toggleRatsnest} from "./ratsnest-view";
 import {finishActiveTool, stepBack} from "./select";
@@ -68,6 +69,7 @@ export function registerEditorShortcuts() {
   add("b", "Show the solder side (the board from below).", toggleSolderSide, {when: soldered});
   add("v", "Show the circuit view: every net in its own colour.", toggleCircuitView);
   add("3", "Show the board in 3D, to edit it there.", toggleBoard3d);
+  add("x", "See through chips and modules, to work on what's under them.", toggleSeeThroughAll, {when: onBoard});
   add("l", "Show or hide the ratsnest: lines for the required connections not wired yet.", toggleRatsnest);
   add("g", "Build mode: the board a step at a time as you build it, ticking off each part.", toggleBuildMode, {when: soldered});
   add("ArrowLeft", "In build mode, the step before or after.", previousBuildStep, {when: building});

@@ -14,6 +14,9 @@ import {ToolState} from "../state/ToolState";
 import {isDragging, updateDrag} from "./component-drag";
 import {ViewState} from "../state/ViewState";
 import {findPartAt} from "./placed-parts";
+import {isSeeThrough} from "./part-see-through";
+import type {Part} from "../interfaces/placed-part.interface";
+import {SeeThroughState} from "../state/SeeThroughState";
 import {wireDragFrom, wireDragStartDot} from "./wire-drag";
 import {lineLegs} from "./line-path";
 import {isReshaping, reshapeTo, wireGripAt} from "./wire-reshape";
@@ -54,6 +57,14 @@ function updateDragCursor(x: number, y: number) {
   } else {
     Canvas.c.style.cursor = isOverPlacedPart(x, y) ? 'move' : 'grab';
   }
+}
+
+// The see-through part a click at (x, y) would be on, with the tools that act on parts. The 3D board
+// lights the part under the pointer itself.
+function glassUnder(x: number, y: number): Part | undefined {
+  if (ViewState.board3d || (!canPickUpParts() && ToolState.active.kind !== "eraser")) return undefined;
+  const part = findPartAt(x, y);
+  return part && isSeeThrough(part) ? part : undefined;
 }
 
 function findHoveredComponentValue(x: number, y: number): string | undefined {
@@ -141,7 +152,9 @@ export function hoverAt(e: MouseEvent) {
   const textChanged = hoverValue !== ViewState.hoverValue;
   ViewState.hoverValue = hoverValue;
 
-  if (dragMoved || DotState.hoverTarget !== previousHoverDot || LineState.hoverLine !== previousHoverLine) {
+  const previousGlass = SeeThroughState.hovered;
+  SeeThroughState.hovered = glassUnder(x, y);
+  if (SeeThroughState.hovered !== previousGlass || dragMoved || DotState.hoverTarget !== previousHoverDot || LineState.hoverLine !== previousHoverLine) {
     redrawCanvas();
   } else if (textChanged) {
     notifyEditorChanged();
@@ -165,10 +178,11 @@ let pointerOffBoard = false;
 function clearHover() {
   // Build mode's: what a click would tick, standing out on the board and lit up in the panel.
   setBuildHovered(undefined);
-  if (!DotState.hoverTarget && !LineState.hoverLine && ViewState.hoverValue === undefined) return;
+  if (!DotState.hoverTarget && !LineState.hoverLine && !SeeThroughState.hovered && ViewState.hoverValue === undefined) return;
   DotState.hoverTarget = undefined;
   LineState.hoverLine = undefined;
   ViewState.hoverValue = undefined;
+  SeeThroughState.hovered = undefined;
   redrawCanvas();
 }
 

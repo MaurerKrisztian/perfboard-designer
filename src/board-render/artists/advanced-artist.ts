@@ -9,6 +9,7 @@ import {SavedAdvancedComponent} from "../../project-file/project-file";
 import {Painter, Point, ShapeStyle} from "../painter/painter";
 import {GHOST_DASH, GHOST_OPACITY, LABEL_HALO, SELECTION_COLOR} from "../palette";
 import {AdvancedGeometry, advancedPartGeometry, boundingRect, Rect} from "./advanced-geometry";
+import {drawGlassName} from "./glass-name";
 import {labelText, PartArtist, PartLook} from "./part-artist";
 import {drawPinMark, PIN1_COLOR, PIN1_MARKER_RADIUS, PIN_COLOR, PIN_MARKER_RADIUS} from "./pin-mark";
 import {drawInlineThree} from "./symbols/inline-three";
@@ -200,7 +201,7 @@ function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look:
       drawn = painter.image(icon, -w / 2, -h / 2, w, h);
     });
   }
-  if (!drawn) {
+  if (!drawn && !look.glass) {
     painter.text(def.fallbackLabel, g.iconAnchor.x, g.iconAnchor.y, {
       font: {family: "sans", size: def.noIcon ? 13 : 11, weight: 700}, color: "#ffffff", align: "center", baseline: "middle",
       // A user-made part's name is as long as its maker wrote it: kept within the body.
@@ -244,7 +245,7 @@ function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLo
     if (g.def.perPinIcon) drawBox(painter, [], boundingRect(g.pins, PIN_TILE_HALF * GRID_PITCH_PX), paint);
     else drawBox(painter, g.outline, g.bodyRect, paint);
     // A part of the user's own by its own name: one in a catalog package keeps the package's label.
-    if (!g.def.perPinIcon) drawBoxName(painter, part.custom ? g.def.name : g.def.fallbackLabel, g.bodyRect, g.iconAnchor, selected, g.pins);
+    if (!g.def.perPinIcon && !look.glass) drawBoxName(painter, part.custom ? g.def.name : g.def.fallbackLabel, g.bodyRect, g.iconAnchor, selected, g.pins);
     for (const label of shownPinLabels(g, part.rotation)) drawPinLabel(painter, label);
     return;
   }
@@ -270,6 +271,20 @@ export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
       else if (g.upright) drawUpright(painter, g, part, look);
       else drawBody(painter, g, part.rotation, look);
     });
+  },
+
+  // The board's Labels print its ref below it already. An upright module's body is too thin for a name.
+  drawGlassText(painter, part, look) {
+    const g = advancedPartGeometry(part);
+    if (!g) return;
+    for (const label of shownPinLabels(g, part.rotation)) drawPinLabel(painter, label);
+    if (g.upright) return;
+    drawGlassName(painter, [look.showRef ? "" : part.ref, g.def.name].filter(Boolean).join(" "), g.bodyRect, g.pins);
+  },
+
+  drawOutline(painter, part, stroke) {
+    const g = advancedPartGeometry(part);
+    if (g) drawBodyShape(painter, g, {stroke});
   },
 
   // Each pin marked, so the pins show where the body covers them: a blue ring with the pin's dot
