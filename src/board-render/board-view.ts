@@ -24,6 +24,9 @@ export interface BoardView {
   // "realistic" unless it says "circuit". Everything below applies to both, but the solder side has
   // a look of its own.
   style?: BoardStyle;
+  // "mono" draws it for a black and white printer (ink.ts): white, its empty holes faint, its wires
+  // black. Not the circuit view, whose colours are what it shows, nor a breadboard.
+  ink?: "mono";
   // Each part's ref and value next to it ("R1 10kΩ"); a chip's ref goes on its body.
   partLabels?: boolean;
   // Column numbers and row letters printed round the board's edge, as on a real board.

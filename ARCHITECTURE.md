@@ -1747,7 +1747,14 @@ its own (`CIRCUIT_VIEW`, with the nets table then dotting each net with its colo
 Print the steps prints them alone), the nets
 (`computeNets()`), the checks (`shortedRails()`,
 `polarityWarnings()`, `requiredNetReports()`, unconnected pins, wires connecting no pins) and
-true-size pages with a 50 mm check bar (`print-board.ts`). All printed pages share one look,
+true-size pages with a 50 mm check bar (`print-board.ts`). A page can't stop a print dialog shrinking
+it, so the dialog takes what the bar measured (`pdf_bar_measured`), and `printScale()` makes everything
+drawn 1:1 (true-size pages, cutting guides, the bar) that much bigger. For a black and white printer
+(`PrintInk` "mono", `pdf_ink`) the pictures are drawn with `BoardView.ink` "mono"
+(`src/board-render/ink.ts`, the board by `board-looks/ink-look.ts`): white, empty holes open rings, every line pure black
+and at least 0.15 mm (poor printers break up grey and thin ones), the other face's wires dashed, wires black with white gaps where they cross, solder grey with a black edge, larger black labels. The same
+drawing code runs, through a painter that swaps the shared colours in `palette.ts`; the circuit view
+and breadboards keep theirs. All printed pages share one look,
 `print-style.ts`, and print through `print-frame.ts`.
 
 ## 10. Rendering

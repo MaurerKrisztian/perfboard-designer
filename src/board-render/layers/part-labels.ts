@@ -25,9 +25,9 @@ export interface LabelArea {
 // At the first spot whose box fits in `area`, so parts along an edge get their label flipped
 // to the other side instead of cut off. If none fits (a part in a corner of a tiny board), the
 // preferred spot is nudged inside the edges.
-function drawBeside(painter: Painter, label: Extract<PartLabel, {spots: unknown}>, area: LabelArea) {
-  const w = painter.measureText(label.text, LABEL_FONT);
-  const h = LABEL_FONT.size;
+function drawBeside(painter: Painter, label: Extract<PartLabel, {spots: unknown}>, area: LabelArea, style: TextStyle) {
+  const w = painter.measureText(label.text, style.font);
+  const h = style.font.size;
   const minX = area.left + LABEL_EDGE_MARGIN, minY = area.top + LABEL_EDGE_MARGIN;
   const maxX = area.right - LABEL_EDGE_MARGIN - w, maxY = area.bottom - LABEL_EDGE_MARGIN - h;
   const boxes = label.spots.map(spot => spot(w, h));
@@ -35,24 +35,25 @@ function drawBeside(painter: Painter, label: Extract<PartLabel, {spots: unknown}
     x: Math.min(Math.max(boxes[0].x, minX), maxX),
     y: Math.min(Math.max(boxes[0].y, minY), maxY),
   };
-  painter.text(label.text, box.x, box.y + h / 2, {...STYLE, align: "left"});
+  painter.text(label.text, box.x, box.y + h / 2, {...style, align: "left"});
 }
 
 // Printed on the package, turned with it to stay along the body, but never upside down.
-function drawOnBody(painter: Painter, label: Extract<PartLabel, {at: unknown}>) {
+function drawOnBody(painter: Painter, label: Extract<PartLabel, {at: unknown}>, style: TextStyle) {
   painter.group({translate: [label.at.x, label.at.y], rotate: label.vertical ? -Math.PI / 2 : 0}, () => {
-    painter.text(label.text, 0, 0, {...STYLE, align: "center", baseline: "alphabetic"});
+    painter.text(label.text, 0, 0, {...style, align: "center", baseline: "alphabetic"});
   });
 }
 
 export function drawPartLabels(
-  painter: Painter, parts: BoardPart[], width: number, height: number, offBoard?: {refs: Set<string>; area: LabelArea},
+  painter: Painter, parts: BoardPart[], width: number, height: number, offBoard?: {refs: Set<string>; area: LabelArea}, size: number = LABEL_FONT.size,
 ) {
+  const style: TextStyle = {...STYLE, font: {...LABEL_FONT, size}};
   const board: LabelArea = {left: 0, top: 0, right: width, bottom: height};
   for (const part of parts) {
     const label = artistFor(part).label?.(part.entry);
     if (!label) continue;
-    if ("spots" in label) drawBeside(painter, label, offBoard?.refs.has(part.entry.ref) ? offBoard.area : board);
-    else drawOnBody(painter, label);
+    if ("spots" in label) drawBeside(painter, label, offBoard?.refs.has(part.entry.ref) ? offBoard.area : board, style);
+    else drawOnBody(painter, label, style);
   }
 }

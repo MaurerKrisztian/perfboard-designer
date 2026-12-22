@@ -3118,6 +3118,33 @@ button.modal-back {
   min-width: 14rem;
 }
 
+.pdf-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+}
+
+.pdf-bar-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pdf-bar-field span:first-child {
+  flex: 1;
+}
+
+.pdf-bar-field input[type="number"] {
+  width: 5.5rem;
+}
+
+.pdf-bar p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
 .pdf-section-text {
   display: flex;
   flex-direction: column;

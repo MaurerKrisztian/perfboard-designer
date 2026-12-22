@@ -3,7 +3,7 @@ import {symbolReversed} from "../../parts/part-symbols";
 import {gridToPx} from "../../project-file/grid";
 import {SavedStandardComponent} from "../../project-file/project-file";
 import {Painter} from "../painter/painter";
-import {GHOST_DASH, GHOST_OPACITY, PAD_RADIUS, SELECTION_COLOR} from "../palette";
+import {GHOST_DASH, GHOST_OPACITY, LEAD_COLOR, PAD_RADIUS, SELECTION_COLOR} from "../palette";
 import {boundingRect} from "./advanced-geometry";
 import {labelText, PartArtist} from "./part-artist";
 import {drawPinMark} from "./pin-mark";
@@ -19,7 +19,6 @@ import {SMD_PACKAGES} from "../../parts/smd-packages";
 // drawn at its real size between its pads (smd-chip.ts), and it lies on the copper side, which the
 // board draws it on (draw-board.ts).
 
-const LEAD_COLOR = "#cbd5e1";
 // Lead weight tracks the body so bigger parts don't end up with hairline leads: 4px at the
 // 64px default body, matching the 4-viewBox-unit outline the icons are drawn with, up to 6px (a
 // 96px body's), so a big can's leads stay leads.

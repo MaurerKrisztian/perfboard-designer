@@ -6,7 +6,7 @@ import {holesAlong, isBottomWire, isSolderPath, solderPathHoles, wireLegs, wireP
 import {BoardView, isHovered, isSameItem, isSelected, soleSelected} from "../board-view";
 import {Painter, Point} from "../painter/painter";
 import {
-  DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS,
+  DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, HOLE_RADIUS, OVER_EDGE_COLOR, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS,
   SOLDER_PATH_WIDTH,
 } from "../palette";
 
@@ -19,7 +19,6 @@ import {
 // the jumpers: a trail of solder with a bead on each of its holes, its corners left square.
 
 const HOVER_COLOR = "#94a3b8";
-const OVER_EDGE_COLOR = "#0b1120";
 // A junction's blob of solder over the wire ends: the hole's own solder (layers/holes.ts), only
 // bigger, covering it whole so there's one outline, not two a pixel apart.
 const JUNCTION_RADIUS = HOLE_RADIUS + 2;

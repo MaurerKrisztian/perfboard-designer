@@ -7,6 +7,7 @@ import {BoardView, isHovered, isSelected, soleSelected} from "../board-view";
 import {BoardLook} from "../board-looks/board-look";
 import {Painter, Point, Stamp} from "../painter/painter";
 import {HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE} from "../palette";
+import {INK_NOTE_SIZE, isInk} from "../ink";
 import {solderJoints} from "./solder-side";
 import {buildJoints, waitsForSolder} from "./build-marks";
 import {boardHoles, hasHole} from "../../project-file/board-holes";
@@ -68,13 +69,14 @@ export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLoo
 export function drawHoleMarks(painter: Painter, project: ProjectFile, view: BoardView) {
   drawHoleRings(painter, view, project.board);
   const surface = project.board.type !== "breadboard" && view.style !== "circuit";
+  const ink = isInk(project, view);
   for (const pad of project.pads) {
     const hovered = isHovered(view, {kind: "hole", at: pad.at});
     const text = hovered ? pad.note : pad.note.substring(0, NOTE_PREVIEW_LENGTH);
     const roomBelow = pad.at[1] < project.board.rows - 1;
-    const offset = surface && roomBelow ? SURFACE_PAD_RADIUS + 12 : PAD_RADIUS + 11;
+    const offset = surface && roomBelow ? SURFACE_PAD_RADIUS + (ink ? 14 : 12) : PAD_RADIUS + 11;
     painter.text(text, gridToPx(pad.at[0]), gridToPx(pad.at[1]) + offset, {
-      font: NOTE_FONT, color: surface ? "#ffffff" : NOTE_COLOR, align: "center",
+      font: ink ? {...NOTE_FONT, size: INK_NOTE_SIZE, weight: 600} : NOTE_FONT, color: surface ? "#ffffff" : NOTE_COLOR, align: "center",
       ...(surface ? {halo: {color: "#101914", width: 2}} : {}),
     });
   }

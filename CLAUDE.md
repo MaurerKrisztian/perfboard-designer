@@ -395,7 +395,7 @@ Rendering below.
 **Rendering** (`src/board-render/`): one renderer draws every 2D board — the editor's canvas, PNG
 and SVG export, the project PDF (File › Export PDF, `project/project-document.ts`: its sections
 picked in `ExportPdfDialog.tsx`, the board scaled to the page or, by `print-board.ts`, sized in mm
-for true size; printed from `print-frame.ts`'s hidden frame, in `print-style.ts`'s look),
+for true size, corrected by what its 50 mm bar measured on paper, `printScale()`, and drawn for a black and white printer with `BoardView.ink` "mono", `src/board-render/ink.ts`; printed from `print-frame.ts`'s hidden frame, in `print-style.ts`'s look),
 Projects-dialog thumbnails, the catalog's chip icons, the MCP server's pictures —
 as `drawBoard(painter, project, view)`: a project file in, shapes out onto a `Painter`
 (`painter/painter.ts`: circle/arc/rect/line/polygon/path/text/image/group/stamp, each call carrying

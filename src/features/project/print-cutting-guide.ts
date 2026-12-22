@@ -25,14 +25,14 @@ function cuttingGroups(rows: WireListRow[]): WireListRow[][] {
 
 // Absolute SVG lengths, with no viewBox to scale them. The ticks extend beyond the wire
 // so both cuts and the insulation edges are visible with a real wire laid over the line.
-function template({cut, strip}: WireLength, width: number): string {
-  const start = 1, end = start + cut;
+function template({cut, strip}: WireLength, width: number, scale: number): string {
+  const start = 1, end = start + cut * scale;
   if (end + 1 > width) return `<div class="muted">Too long for this sheet. Measure with a ruler.</div>`;
   const line = (a: number, b: number, thickness: number, color: string) =>
     `<line x1="${a}mm" x2="${b}mm" y1="2.5mm" y2="2.5mm" stroke="${color}" stroke-width="${thickness}mm"/>`;
   const tick = (x: number, dashed = false) =>
     `<line x1="${x}mm" x2="${x}mm" y1="0" y2="5mm"${dashed ? ' stroke-dasharray="0.7mm 0.4mm"' : ""}/>`;
-  const left = strip ? start + strip[0] : start, right = strip ? end - strip[1] : end;
+  const left = strip ? start + strip[0] * scale : start, right = strip ? end - strip[1] * scale : end;
   return `<svg class="cut-template" width="100%" height="5mm" stroke="#16201c" stroke-width="0.3mm">
     ${line(start, end, 0.6, "#a45b25")}
     ${strip ? line(left, right, 1.4, "#344b44") + tick(left, true) + tick(right, true) : ""}
@@ -40,7 +40,7 @@ function template({cut, strip}: WireLength, width: number): string {
   </svg>`;
 }
 
-function cuttingRow(group: WireListRow[], width: number): string {
+function cuttingRow(group: WireListRow[], width: number, scale: number): string {
   const {length, name, stripText} = group[0];
   const colors = wireListTotals(group).map(({kind, color, colorName, count, awg}) => {
     const label = kind === "bare" ? "Bare wire" : `${colorName ?? "Other"}${awg ? ` ${awg} AWG` : ""}`;
@@ -53,18 +53,18 @@ function cuttingRow(group: WireListRow[], width: number): string {
       <span class="muted">${[detail, escapeHtml(stripText ?? "")].filter(Boolean).join(" · ")}</span>
       <div class="cut-colors">${colors}</div>
     </div>
-    ${length.asDrawn ? "" : template(length, width)}
+    ${length.asDrawn ? "" : template(length, width, scale)}
   </td></tr>`;
 }
 
 // Repeat the instructions and the scale check on every sheet, even when printed separately.
-export function cuttingGuide(rows: WireListRow[], width: number, heading: string): string {
+export function cuttingGuide(rows: WireListRow[], width: number, heading: string, scale = 1): string {
   const leads = rows.some(row => row.length.asDrawn)
     ? '<p class="lead-note">Lengths marked ≥ are minimums. Allow extra wire to reach the part on the case.</p>' : "";
   return `<section class="page">
     <table class="cut-guide">
-      <thead><tr><td>${heading}${leads}${checkBar()}</td></tr></thead>
-      <tbody>${cuttingGroups(rows).map(group => cuttingRow(group, width)).join("")}</tbody>
+      <thead><tr><td>${heading}${leads}${checkBar(scale)}</td></tr></thead>
+      <tbody>${cuttingGroups(rows).map(group => cuttingRow(group, width, scale)).join("")}</tbody>
     </table>
   </section>`;
 }

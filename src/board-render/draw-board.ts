@@ -5,6 +5,8 @@ import {ProjectFile, SavedBoard} from "../project-file/project-file";
 import {layoutProjectWires} from "../project-file/wire-crossings";
 import {BoardView, isHovered, isSelected, PLAIN_VIEW} from "./board-view";
 import {boardLookFor} from "./board-looks";
+import {inkLook} from "./board-looks/ink-look";
+import {farWirePainter, INK_LABEL_SIZE, INK_REF_SIZE, inkPainter, inkProject, isInk} from "./ink";
 import {drawHoleLabels} from "./layers/hole-labels";
 import {drawHoleMarks, drawHoles, stampHoles} from "./layers/holes";
 import {drawNetDots, paintCircuitBoard} from "./layers/circuit-view";
@@ -82,9 +84,14 @@ function drawGlass(painter: Painter, parts: BoardPart[], view: BoardView, draw: 
 }
 
 export function drawBoard(painter: Painter, project: ProjectFile, view: BoardView = PLAIN_VIEW) {
+  if (isInk(project, view)) drawBoardIn(inkPainter(painter), inkProject(project), view, true);
+  else drawBoardIn(painter, project, view, false);
+}
+
+function drawBoardIn(painter: Painter, project: ProjectFile, view: BoardView, ink: boolean) {
   // A breadboard has no solder side: it's never turned over.
   if (view.solderSide && project.board.type !== "breadboard") {
-    drawSolderSide(painter, project, !!view.holeLabels, view.highlight, view.build);
+    drawSolderSide(painter, project, !!view.holeLabels, view.highlight, view.build, ink);
     return;
   }
   if (view.style === "circuit") {
@@ -92,7 +99,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
     return;
   }
   const {width, height} = boardSizePx(project.board);
-  const look = boardLookFor(project.board);
+  const look = ink ? inkLook(project.board) : boardLookFor(project.board);
   const parts = boardParts(project);
   const wireLayout = layoutProjectWires(project);
   const {onBoard, leads, fittings} = wiresByPlace(project);
@@ -133,8 +140,9 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
   painter.group({opacity: GHOST_BOTTOM_WIRES}, () => {
     for (const part of copperParts(false)) artistFor(part).draw(painter, part.entry, lookOf(part));
-    drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index));
+    if (!ink) drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index));
   });
+  if (ink) drawWires(farWirePainter(painter), project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index));
   for (const part of copperParts(true)) artistFor(part).draw(painter, part.entry, lookOf(part));
   drawWires(painter, project.wires, wireLayout.hops, view, "bottom", index => onBoard(index) && isPicked(index));
   drawWires(painter, project.wires, wireLayout.hops, view, "top", onBoard);
@@ -153,7 +161,7 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   // fastened to a connector: into a screw terminal, a plug on a header (wire-fittings.ts).
   if (leads.size) drawLeads(painter, project.wires, fittings, index => leads.has(index), view);
   // 7. Refs and values.
-  if (view.partLabels) drawPartLabels(painter, parts, width, height, offBoardLabels(project, view));
+  if (view.partLabels) drawPartLabels(painter, parts, width, height, offBoardLabels(project, view), ink ? INK_LABEL_SIZE : undefined);
   // 8. What goes over everything: a chip's pin numbers.
   for (const part of parts) artistFor(part).drawOverlay?.(painter, part.entry, lookOf(part));
   for (const part of parts) if (isGlass(part)) artistFor(part).drawGlassText?.(painter, part.entry, lookOf(part));
@@ -176,9 +184,9 @@ const GHOST_BOTTOM_WIRES = 0.35;
 // over, so it's plain which joints it's soldered into. A lit net (`highlight`) is lit from below too,
 // where its joints are. During a build guide's step (`build`), the joints it still has to solder are
 // rings round bare pads rather than solder.
-function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: boolean, highlight: BoardView["highlight"], build: BoardView["build"]) {
+function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: boolean, highlight: BoardView["highlight"], build: BoardView["build"], ink: boolean) {
   const {width, height} = boardSizePx(project.board);
-  const look = boardLookFor(project.board, true);
+  const look = ink ? inkLook(project.board) : boardLookFor(project.board, true);
   const parts = boardParts(project);
   const headers = emptyHeaders(project, build);
   const plainLook: PartLook = {selected: false, showRef: false};
@@ -197,7 +205,8 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
     look.paintBoard(painter, project.board, width, height);
     stampHoles(painter, project.board, look);
     painter.group({opacity: GHOST_PARTS}, () => drawLayer("under-board"));
-    painter.group({opacity: GHOST_WIRES}, () => drawWiresFromBelow(painter, project.wires, hops, joints, "top"));
+    if (ink) drawWiresFromBelow(farWirePainter(painter), project.wires, hops, joints, "top");
+    else painter.group({opacity: GHOST_WIRES}, () => drawWiresFromBelow(painter, project.wires, hops, joints, "top"));
     painter.group({opacity: GHOST_PARTS}, () => {
       drawLayer("over-wires");
       drawHeaders(painter, headers);
@@ -229,7 +238,7 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
   if (holeLabels) drawHoleLabels(painter, project.board, width, height, "bottom");
   if (project.board.type === "stripboard") drawCutMarks(painter, project.board.cuts, width);
   drawSolderJoints(painter, project, width, build);
-  drawSolderRefs(painter, project, width);
+  drawSolderRefs(painter, project, width, ink ? INK_REF_SIZE : undefined);
   if (highlight) painter.group({flipX: width}, () => drawNetHighlight(painter, highlight));
 }
 

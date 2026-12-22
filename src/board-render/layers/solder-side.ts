@@ -4,7 +4,7 @@ import {ProjectFile} from "../../project-file/project-file";
 import {isOnBoard} from "../../project-file/off-board";
 import {solderedHoles, wireFittings} from "../../project-file/wire-fittings";
 import {Painter} from "../painter/painter";
-import {LABEL_COLOR, LABEL_HALO, PAD_RADIUS, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS} from "../palette";
+import {CUT_COLOR, LABEL_COLOR, LABEL_HALO, PAD_RADIUS, PIN1_SQUARE_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS} from "../palette";
 import {BoardView} from "../board-view";
 import {buildJoints, buildMarkHoles, drawBuildRest, drawBuildRing, sameBoardItem, waitsForSolder} from "./build-marks";
 
@@ -14,8 +14,6 @@ import {buildJoints, buildMarkHoles, drawBuildRest, drawBuildRing, sameBoardItem
 // cuts. Drawn outside the mirrored group, at mirrored positions, so the text reads the right way.
 
 const SOLDER_SHINE = "#ffffff";
-const CUT_COLOR = "#ef4444";
-const PIN1_COLOR = "#fbbf24";
 const REF_FONT = {family: "sans", size: 11, weight: 700} as const;
 
 const key = ([col, row]: GridPos) => `${col},${row}`;
@@ -78,7 +76,7 @@ function drawJoint(painter: Painter, x: number, y: number, shineSide: 1 | -1 = -
 export function drawSolderJoints(painter: Painter, project: ProjectFile, width: number, build?: BoardView["build"]) {
   const half = PAD_RADIUS + 5;
   for (const [col, row] of firstPins(project)) {
-    painter.rect(mirroredX(col, width) - half, gridToPx(row) - half, half * 2, half * 2, {stroke: {paint: PIN1_COLOR, width: 2.5}}, 2);
+    painter.rect(mirroredX(col, width) - half, gridToPx(row) - half, half * 2, half * 2, {stroke: {paint: PIN1_SQUARE_COLOR, width: 2.5}}, 2);
   }
   const joints = build && buildJoints(project, build);
   const pads = copperPads(project);
@@ -101,13 +99,13 @@ export function drawSolderJoints(painter: Painter, project: ProjectFile, width: 
 }
 
 // Each part's ref at the middle of its pins, so a joint can be told from its neighbours.
-export function drawSolderRefs(painter: Painter, project: ProjectFile, width: number) {
+export function drawSolderRefs(painter: Painter, project: ProjectFile, width: number, size: number = REF_FONT.size) {
   for (const part of partPins(project)) {
     if (!part.pins.length) continue;
     const col = part.pins.reduce((sum, pin) => sum + pin.at[0], 0) / part.pins.length;
     const row = part.pins.reduce((sum, pin) => sum + pin.at[1], 0) / part.pins.length;
-    painter.text(part.ref, mirroredX(col, width), gridToPx(row) + 4, {
-      font: REF_FONT, color: LABEL_COLOR, align: "center", halo: LABEL_HALO,
+    painter.text(part.ref, mirroredX(col, width), gridToPx(row) + size * 4 / REF_FONT.size, {
+      font: {...REF_FONT, size}, color: LABEL_COLOR, align: "center", halo: LABEL_HALO,
     });
   }
 }

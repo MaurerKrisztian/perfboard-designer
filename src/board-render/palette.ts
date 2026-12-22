@@ -17,6 +17,14 @@ export const SOLDER_JOINT_RADIUS = PAD_RADIUS + 1.5;
 export const SOLDER_PATH_WIDTH = 9;
 
 
+// A two-lead part's leads, a stripboard's cuts and the square round pin 1 on the solder side.
+export const LEAD_COLOR = "#cbd5e1";
+export const CUT_COLOR = "#ef4444";
+export const PIN1_SQUARE_COLOR = "#fbbf24";
+
+// The edges either side of a wire where it goes over something it doesn't join.
+export const OVER_EDGE_COLOR = "#0b1120";
+
 // What's selected, and the edge of a selected part.
 export const SELECTION_COLOR = "#38bdf8";
 
