@@ -31,6 +31,19 @@
     </video:video>
   </url>
   <url>
+    <loc>https://perfboarddesigner.com/watch/community-builds/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/community-builds.jpg</video:thumbnail_loc>
+      <video:title>How to publish your perfboard build</video:title>
+      <video:description>See how to give your perfboard or stripboard project a page of its own, with a 3D view, the layout, its parts list and your story, and how others can open a copy and build it.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/community-builds.mp4</video:content_loc>
+      <video:duration>38</video:duration>
+      <video:publication_date>2026-12-23T16:00:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
     <loc>https://perfboarddesigner.com/app/</loc>
     <priority>0.8</priority>
   </url>
