@@ -24,6 +24,11 @@ export type CustomPartEditor =
 export type OpenDialog =
   | {kind: "projects"; startNew: boolean}
   | {kind: "share"}
+  // The open project published as a build with its own page, or the published one named changed (../posts/). `built`:
+  // every step of its build guide is ticked off, so it says so.
+  | {kind: "publish"; postId?: string; built?: boolean}
+  // The builds this account has published.
+  | {kind: "my-builds"}
   // The project's description; `fromShare`: opened from the Share dialog, so it goes back there.
   | {kind: "description"; fromShare?: boolean}
   | {kind: "part-list"}

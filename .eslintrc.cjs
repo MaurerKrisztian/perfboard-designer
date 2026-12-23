@@ -114,5 +114,40 @@ module.exports = {
       ],
       message: "The shared board's page must not import the editor: move what it needs to a module without editor state.",
     })}},
+    // The 3D board other sites show in a frame: the viewer, and the project storage's address.
+    {files: ["src/embed-page/**"], rules: {"no-restricted-imports": imports({
+      group: [
+        ...EDITOR.group.filter(path => path !== "**/viewer-3d/**"),
+        "!**/features/project",
+        "**/features/project/*",
+        "!**/features/project/hosted-project",
+        "!**/features/project/project-storage",
+      ],
+      message: "The embedded 3D board must not import the editor: move what it needs to a module without editor state.",
+    })}},
+    // The moderation page borrows the editor's account and its plain components, nothing that knows a board.
+    {files: ["src/moderate-page/**"], rules: {"no-restricted-imports": imports({
+      group: [
+        ...EDITOR.group,
+        "!**/features/ask-dialog",
+        "!**/features/account",
+        "**/features/account/*",
+        "!**/features/account/account-api",
+        "!**/features/project",
+        "**/features/project/*",
+        "!**/features/project/hosted-project",
+        "!**/features/project/project-storage",
+        "!**/ui/components",
+        "!**/ui/lib",
+        "!**/ui/lib/**",
+        "**/ui/components/*",
+        "!**/ui/components/Icon",
+        "!**/ui/components/Modal",
+        "!**/ui/dialogs",
+        "**/ui/dialogs/*",
+        "!**/ui/dialogs/AskDialog",
+      ],
+      message: "The moderation page must not import the editor: move what it needs to a module without editor state.",
+    })}},
   ],
 };

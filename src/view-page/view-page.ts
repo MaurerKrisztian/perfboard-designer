@@ -3,7 +3,7 @@ import {breadboardShape} from "../project-file/breadboard";
 import {initialLayout, layoutProject, LayoutKind} from "../project-file/layouts";
 import {DEFAULT_WIRE_COLOR, partIcons, SOLDER_COLOR, solderJoints} from "../board-render";
 import {embeddedIcons} from "../features/project/embedded-icons";
-import {downloadHostedProject, hostedProjectAddress} from "../features/project/hosted-project";
+import {downloadHostedProject, hostedProjectAddress, isPublishedBoard} from "../features/project/hosted-project";
 import {exportProjectPdf, PdfSection} from "../features/project/project-document";
 import {regionalPaper} from "../features/project/print-style";
 import {fetchLiveProject, fetchStoredProject} from "../features/project/project-storage";
@@ -398,13 +398,20 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   content.push(layout);
   page.replaceChildren(...content);
   document.title = `${name} | Perfboard Designer`;
-  // Being built here last time: carry on.
-  if (guide.resume && picture.view !== "breadboard") guide.open(false);
+  // Being built here last time: carry on. A link may ask for the guide itself (a published build's Build it
+  // step by step).
+  const wanted = guide.resume || new URLSearchParams(location.hash.slice(1)).get("guide") === "1";
+  if (wanted && picture.view !== "breadboard") guide.open(false);
 }
 
-// A hosted project is downloaded only once the visitor agrees, as that shows the other site the visit.
-function askBeforeDownloading(link: Extract<ShareLink, {kind: "hosted"}>, isCurrent: () => boolean) {
+// A hosted project is downloaded only once the visitor agrees, as that shows the other site the visit: but for a
+// published build's board, which comes from Perfboard Designer's own builds site.
+function showHosted(link: Extract<ShareLink, {kind: "hosted"}>, isCurrent: () => boolean) {
   const url = hostedProjectAddress(link);
+  if (isPublishedBoard(url)) {
+    void show(link, () => downloadHostedProject(url), isCurrent);
+    return;
+  }
   const download = element("button", "button", "Download and show it");
   download.type = "button";
   download.addEventListener("click", () => void show(link, () => downloadHostedProject(url), isCurrent));
@@ -613,7 +620,7 @@ function showLinkedBoard() {
     return;
   }
   try {
-    if (link.kind === "hosted") askBeforeDownloading(link, isCurrent);
+    if (link.kind === "hosted") showHosted(link, isCurrent);
     else void show(link, () => link.kind === "stored" ? fetchStoredProject(link.id) : link.kind === "live" ? fetchLiveProject(link.key) : decodeEmbeddedProject(link), isCurrent);
   } catch (err) {
     console.error(err);

@@ -46,7 +46,7 @@ function readStoredFile(id: string): ProjectFile | undefined {
 // it's edited.
 const readFiles = new Map<string, {updatedAt: number; file?: ProjectFile}>();
 
-function storedFile(project: StoredProject): ProjectFile | undefined {
+export function storedFile(project: StoredProject): ProjectFile | undefined {
   const cached = readFiles.get(project.id);
   if (cached?.updatedAt === project.updatedAt) return cached.file;
   const file = readStoredFile(project.id);
@@ -189,7 +189,7 @@ function CardMenuItem({icon, label, className, muted, onClick}: {icon: string; l
   );
 }
 
-function ProjectThumbnail({file}: {file: ProjectFile}) {
+export function ProjectThumbnail({file}: {file: ProjectFile}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvas.current) drawProjectThumbnail(canvas.current, layoutProject(file, initialLayout(file)));

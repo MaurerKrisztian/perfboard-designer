@@ -2,7 +2,7 @@ import {askConfirm, tell} from "../ask-dialog";
 import {ProjectFileError} from "../../project-file/read-project-file";
 import {decodeEmbeddedProject, linkedProjectName, readShareFragment, ShareLink} from "../../project-file/share-link";
 import {importSharedProject} from "./current-project";
-import {downloadHostedProject, hostedProjectAddress} from "./hosted-project";
+import {downloadHostedProject, hostedProjectAddress, isPublishedBoard} from "./hosted-project";
 import {fetchLiveProject, fetchStoredProject} from "./project-storage";
 import {fitToScreen} from "../zoom";
 import {reportUsage} from "../analytics";
@@ -12,10 +12,11 @@ import {reportUsage} from "../analytics";
 // (src/ui/dialogs/ShareDialog.tsx).
 
 // A link's `src` project, after the user agrees to it being downloaded: fetching it tells that
-// site about the visit. Undefined when they decline.
+// site about the visit. Undefined when they decline. A board published on the builds site is
+// Perfboard Designer's own, so it's fetched without asking.
 async function fetchHostedProject(link: Extract<ShareLink, {kind: "hosted"}>): Promise<unknown> {
   const url = hostedProjectAddress(link);
-  if (!await askConfirm("Open a project from another site?", `This link opens a project file from ${url.host}: ${url.href}. Download and open it?`, "Download and open")) return undefined;
+  if (!isPublishedBoard(url) && !await askConfirm("Open a project from another site?", `This link opens a project file from ${url.host}: ${url.href}. Download and open it?`, "Download and open")) return undefined;
   return downloadHostedProject(url);
 }
 
@@ -30,8 +31,12 @@ function linkedProject(link: ShareLink): Promise<unknown> {
 }
 
 // The link's kind as its fragment says it, for counting (analytics.ts).
-const linkType = (link: ShareLink) =>
-  link.kind === 'embedded' ? link.format : link.kind === 'hosted' ? 'src' : link.kind === 'live' ? 'live' : 'p';
+function linkType(link: ShareLink) {
+  if (link.kind === 'embedded') return link.format;
+  if (link.kind === 'live') return 'live';
+  if (link.kind === 'stored') return 'p';
+  return isPublishedBoard(hostedProjectAddress(link)) ? 'build' : 'src';
+}
 
 // Opens the project in the address bar's fragment, if it holds a share link.
 async function openLinkedProject() {

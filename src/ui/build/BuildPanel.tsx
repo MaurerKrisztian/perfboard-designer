@@ -1,3 +1,5 @@
+import {PUBLISHING} from "../../features/build-posts/build-posts";
+import {openPublishDialog} from "../posts/PublishDialog";
 import {BuildItem, BuildItemText, BuildStep} from "../../project-file/build-order";
 import {BuildState} from "../../state/BuildState";
 import {BuildGuide, currentBuildGuide, isStepDone} from "../../features/build-guide";
@@ -85,6 +87,11 @@ function BuildDone() {
         <strong>Board built</strong>
         <p>Every step is ticked off. Before it goes in a box, give it a last look and power it up the careful way.</p>
         <a href={TESTING_GUIDE} target="_blank" rel="noopener">Testing your board<Icon name="external"/></a>
+        {PUBLISHING && (
+          <button type="button" className="btn build-done-publish" onClick={() => openPublishDialog("build_done")}>
+            <Icon name="camera"/>It works? Show it off
+          </button>
+        )}
       </div>
     </div>
   );

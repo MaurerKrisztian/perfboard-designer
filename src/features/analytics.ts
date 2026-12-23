@@ -29,13 +29,21 @@ export type ExportFormat =
 // module with pins anywhere, or a built-in part's package with its own pinout.
 export type CustomPartKind = "ic" | "dev_board" | "module" | "package";
 
-export type SignInSource = "welcome" | "reminder" | "account" | "projects" | "live" | "snapshot";
+export type SignInSource = "welcome" | "reminder" | "account" | "projects" | "live" | "snapshot" | "publish";
+
+// Where the Publish dialog was opened from: the Share dialog, the File menu, My builds, a finished build guide, or a
+// link on the builds site.
+export type PublishOpenedFrom = "share" | "menu" | "my_builds" | "build_done" | "link";
 
 export type UsageEvent =
   | {name: "export"; export_format: ExportFormat}
   // The Share dialog: the full link copied (opening the editor, or the page to read), or a short
   // link made.
   | {name: "share"; method: "full_link" | "page_link" | "short_link" | "live_link"}
+  // The Publish dialog opened, and a build published on the builds site, changed there or taken down
+  // (src/features/build-posts/), by how many photos it has: "3d" for only the editor's own picture of the board.
+  | {name: "publish_open"; publish_from: PublishOpenedFrom}
+  | {name: "publish_build"; publish_action: "publish" | "update" | "delete"; publish_photos: "none" | "3d" | "one" | "several"}
   // Signed in with Google (src/features/account/).
   | {name: "sign_in"; sign_in_source: SignInSource}
   | {name: "login_prompt"; sign_in_source: SignInSource; prompt_action: "shown" | "google" | "guest" | "dismiss" | "demo"}
@@ -45,8 +53,8 @@ export type UsageEvent =
   // The project's description changed. Says only that it did, never what it says.
   | {name: "edit_description"}
   // A share link opened in the editor, by the kind of link: z= / json= (the board in the link),
-  // src= (a file elsewhere) or p= (a short link).
-  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "p" | "live"}
+  // src= (a file elsewhere, or "build" for one published on the builds site) or p= (a short link).
+  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "build" | "p" | "live"}
   // A project file opened: picked (File › Import Project from File, or the Projects dialog) or
   // dropped on the page.
   | {name: "import_project"; import_from: "picker" | "drop"}

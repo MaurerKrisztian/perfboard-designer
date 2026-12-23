@@ -53,6 +53,7 @@
             "Auto-placer: lays out the schematic's parts in one click, connectors at the edges",
             "Autorouter: wires the connections your circuit needs in one click, on perfboard or stripboard",
             "Save, load and PNG export",
+            "Publish a build as a page of its own, with photos, a 3D view, parts list and build steps, for others to react to and copy",
             "MCP server for designing boards with AI agents"
           ],
           "applicationCategory": "DesignApplication",
@@ -89,10 +90,11 @@
       <a class="nav-extra" href="#circuit-view">Circuit view</a>
       <a class="nav-extra" href="#stripboard">Stripboard</a>
       <a class="nav-extra" href="#3d-view">3D view</a>
-      <a href="#how-it-works">How it works</a>
+      <a class="nav-extra" href="#how-it-works">How it works</a>
       <a href="#faq">FAQ</a>
       <a href="guide/">Guide</a>
       <a href="learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
       <a href="mcp-server/">AI agents</a>
       <a class="nav-extra" href="contributors/">Contributors</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
@@ -379,6 +381,39 @@
       </figure>
     </section>
 
+    <section id="community-builds" class="section showcase showcase-reverse">
+      <div class="showcase-text">
+        <p class="eyebrow">New · Community builds</p>
+        <h2>Built it? Show it off</h2>
+        <p>
+          Publish your board as a page of its own, with your photos and the story behind it. The 3D
+          view, the wiring, the parts list and the step by step build guide come straight from your
+          project, so it takes about five minutes.
+        </p>
+        <ul class="showcase-list">
+          <li>Readers light up its LEDs: <strong>Nice work</strong>, <strong>Clean wiring</strong>, <strong>Clever</strong> or <strong>I'd build it</strong>.</li>
+          <li>Anyone can open a copy in the designer and build it too, with your name on it.</li>
+          <li>Every build has an address of its own to share, and one worth finding in a search.</li>
+        </ul>
+        <div class="hero-actions">
+          <a class="button" href="https://builds.perfboarddesigner.com/">See community builds →</a>
+          <a class="button button-ghost" href="app/#publish">Publish yours</a>
+        </div>
+      </div>
+      <div class="showcase-media">
+        <figure class="hero-shot">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">A published build</span></div>
+          <img src="images/community-build.webp" width="1440" height="1175" loading="lazy" decoding="async"
+               alt="A published build's page: an LM386 mini amplifier on a perfboard, with its title, its author and a large 3D picture of the board with its speaker, jacks and switch" />
+        </figure>
+        <figure class="hero-shot showcase-inset">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Reactions</span></div>
+          <img src="images/community-build-reactions.webp" width="676" height="318" loading="lazy" decoding="async"
+               alt="Four LEDs to light up under a build: Nice work, Clean wiring, Clever and I'd build it, three of them lit" />
+        </figure>
+      </div>
+    </section>
+
     <section id="how-it-works" class="section">
       <h2>How it works</h2>
       <ol class="steps">
@@ -414,7 +449,7 @@
         </details>
         <details>
           <summary>Where are my designs saved?</summary>
-          <p>On your own device. Your projects are saved in this browser automatically as you edit: open, rename, duplicate or delete them from File → Open Project. "Save Project to File" downloads a project file you can import again or share. Nothing is uploaded to a server unless you ask for it: a short share link stores a copy of the board so the link can be short, and if you sign in with Google (optional), the projects you keep in your account are stored there too. If you accept analytics cookies, Google Analytics counts which pages are visited and which features are used, never what's on your boards; Cookie settings at the foot of the page changes that. The <a href="privacy/">privacy policy</a> has the details.</p>
+          <p>On your own device. Your projects are saved in this browser automatically as you edit: open, rename, duplicate or delete them from File → Open Project. "Save Project to File" downloads a project file you can import again or share. Nothing is uploaded to a server unless you ask for it: a short share link stores a copy of the board so the link can be short, a build you publish gets a public page, and if you sign in with Google (optional), the projects you keep in your account are stored there too. If you accept analytics cookies, Google Analytics counts which pages are visited and which features are used, never what's on your boards; Cookie settings at the foot of the page changes that. The <a href="privacy/">privacy policy</a> has the details.</p>
         </details>
         <details>
           <summary>Does it work for stripboard (Veroboard)?</summary>
@@ -433,15 +468,15 @@
           <p>Please do! Bug reports, ideas and pull requests are welcome on <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>, and you can talk them over on <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>. See the <a href="contributors/">contributors</a> who already helped.</p>
         </details>
         <details>
-          <summary>Where can I ask a question or show my build?</summary>
-          <p>Join the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a>. Show your boards and finished builds, ask about circuits, layouts and soldering, and tell us what you'd like the editor to do next. Beginners are very welcome.</p>
+          <summary>Where can I show my build, or ask a question?</summary>
+          <p>Publish it: <strong>File › Publish Build…</strong> in the designer gives your board a page of its own among the <a href="https://builds.perfboarddesigner.com/">community builds</a>, where people react to it and can build their own copy. For questions and a chat, join the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a>: ask about circuits, layouts and soldering, and tell us what you'd like the editor to do next. Beginners are very welcome.</p>
         </details>
       </div>
     </section>
 
     <section class="cta">
       <h2>Ready to plan your next build?</h2>
-      <p>Open the designer and lay out your first board in a few minutes. New to perfboard or soldering? Start with the <a href="learn/">guides</a>: <a href="learn/perfboard-layout/">how to plan a perfboard layout</a>, <a href="learn/how-to-solder/">how to solder</a>, or <a href="learn/555-led-blinker/">build a 555 LED blinker</a> step by step. Stuck, or want to show what you made? Come say hi on <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>.</p>
+      <p>Open the designer and lay out your first board in a few minutes. New to perfboard or soldering? Start with the <a href="learn/">guides</a>: <a href="learn/perfboard-layout/">how to plan a perfboard layout</a>, <a href="learn/how-to-solder/">how to solder</a>, or <a href="learn/555-led-blinker/">build a 555 LED blinker</a> step by step. Want ideas? Look through what others <a href="https://builds.perfboarddesigner.com/">have built</a>. Stuck? Come say hi on <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>.</p>
       <a class="button" href="app/">Open the designer →</a>
     </section>
   </main>
@@ -457,6 +492,7 @@
       <a href="watch/">Demo video</a>
       <a href="guide/">Guide</a>
       <a href="learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
       <a href="mcp-server/">MCP server</a>
       <a href="contributors/">Contributors</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>

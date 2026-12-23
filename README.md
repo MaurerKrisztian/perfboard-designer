@@ -44,6 +44,7 @@ share them or choose to sign in.
 
 **▶ Try it now: [perfboarddesigner.com/app](https://perfboarddesigner.com/app/)** ·
 📖 [User guide](https://perfboarddesigner.com/guide/) ·
+🏆 [Community builds](https://builds.perfboarddesigner.com/) ·
 🔧 [Learn layout & soldering](https://perfboarddesigner.com/learn/) ·
 🤖 [Design boards with AI](https://perfboarddesigner.com/mcp-server/)
 
@@ -240,6 +241,9 @@ one too: the same circuit and the same parts, checked against the same schematic
   A separate optional guide covers bare wire for solder paths.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
   share one by a live link that always shows its latest version. You never need one.
+- 🏆 **Publish your build**: show it off on [Community builds](https://builds.perfboarddesigner.com/) with
+  your photos, its story and the board itself, which others can spin in 3D, react to, build step by step
+  or open a copy of. You choose the name on it, and can change or delete it at any time.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the
   [MCP server](#design-boards-with-ai-mcp-server), describe a circuit, and get back a link that
   opens the finished board in the editor.
@@ -482,7 +486,8 @@ project file you can import again (or just drag onto the editor) or share, and *
 link with the board inside the link itself. Nothing is uploaded to a server unless you ask for it.
 Signed in, you can publish a fixed snapshot at `projects.perfboarddesigner.com` so the link can open
 it, deleted after a year unopened. If you sign in with Google (optional), the projects you keep in
-your account are stored there too, until you delete them or the account. If you accept analytics
+your account are stored there too, until you delete them or the account, and so are the builds you
+publish, which anyone can read. If you accept analytics
 cookies, Google Analytics counts which pages are visited and which features are used, never what's
 on your boards; **Cookie settings** (in the site's footer, or the editor's Help menu) changes that.
 The [privacy policy](https://perfboarddesigner.com/privacy/) has the details.
@@ -544,6 +549,13 @@ and points out problems such as two parts' pins in one hole, shorted supply rail
 out, pins left unconnected, wires that connect nothing and polarized parts in backwards. The circuit
 view gives every net its own color, and **Required connections** ticks off the nets of your
 schematic as you wire them. It doesn't simulate how the circuit behaves.
+
+### Can I show other people what I built?
+
+Yes. Send a share link, or sign in and choose **Share → Publish build** to give it a page of its own
+on [Community builds](https://builds.perfboarddesigner.com/): your photos, how you made it and the
+board, in 3D and to build step by step. Readers can react to it and open a copy of the board. You
+pick the name shown with it, and can change or delete it whenever you like.
 
 ### Is there a guide?
 

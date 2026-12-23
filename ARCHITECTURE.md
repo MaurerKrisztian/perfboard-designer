@@ -335,8 +335,14 @@ at https://perfboarddesigner.com.
 | `/mcp-server/` | `mcp-server/index.html`, `src/mcp-page/` | How to connect AI agents to the hosted MCP server. Keep its steps in step with `mcp/README.md`. |
 | `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board (and its schematic, if it has one) with its description, parts, wire lengths and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
 | `/watch/` | `watch/index.html`, `src/watch/` | The demo video's own page (SEO): the video is its main content, so search can show it as a video, with its chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web --series 00` (the series' complete tour, `demo/series/`) writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
+| `/moderate/` | `moderate/index.html`, `src/moderate-page/` | Looking after the builds people publish, for the site's maintainers (Build posts, section 8). `noindex`; the server refuses anyone else. A small React page that borrows the editor's account, plain components and look, and knows nothing of a board. |
+| `/embed/` | `embed/index.html`, `src/embed-page/` | One board in 3D and nothing else, for a frame on another page: a published build's *Spin it in 3D*. `noindex`. Takes the same fragment as the editor, but a `src=` board only from the builds site, since a frame can't ask. |
 | `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
+
+The builds people publish are a site of their own, `https://builds.perfboarddesigner.com`, made by the Worker
+and not by this build (Build posts, section 8). As it's another host, the pages here link to it with its
+whole address, in the header, the footer, and the landing's and the guide's sections about it.
 
 A page's own stylesheet (one no other page uses, like `src/watch/watch.css`) goes into its entry's CSS,
 which the build links *before* the shared stylesheets (`landing.css`, `guide.css`), while the dev
@@ -347,7 +353,8 @@ same specificity, wins on the dev server and loses in the build: name the shared
 Every page loads `assets/consent.js` with a plain script tag at the top of its head (`/consent.js`
 on the 404 page): Google Analytics behind a consent banner. Nothing loads from Google, and no
 cookie is set, until the visitor accepts (Consent Mode's basic setup); the choice is kept in
-localStorage (`analytics_consent`) for the whole site, and anything with a `data-consent-settings`
+localStorage (`analytics_consent`), and in a cookie of the same name that the builds site, whose storage is
+its own, reads too, so nobody is asked twice. In a frame on another page nothing is asked. Anything with a `data-consent-settings`
 attribute reopens the banner: the footers' Cookie settings, and the editor's Help › Cookie
 Settings (`src/ui/lib/consent-settings.ts`). It reports each page without its `#fragment`, where
 the editor's share links carry a whole board. A new page loads it too.
@@ -375,7 +382,7 @@ npm run start        # dev server: http://localhost:3000 (landing), /app/ is the
 npm run build        # production build to dist/ (stops if learn/'s example links are stale)
 npm run learn-links  # rewrite learn/'s example share links from examples/*.json
 npm run lint         # eslint ./src
-npm test             # Auto-place and Autoroute regression tests
+npm test             # regression tests of pure code: Auto-place, Autoroute, build posts…
 npm run format       # prettier
 npm run deploy       # build + publish to GitHub Pages
 ```
@@ -392,6 +399,7 @@ src/
     components/, hooks/, lib/   shared components (Modal, Icon…), hooks (useEditor…), helpers
     integrations/      the schematic import's dialog and its ways in, for the rest of the UI
     schematic/         the schematic editor's UI: its workspace, panel, palette and dialogs
+    posts/             publishing a build: the Publish dialog, the card's preview, My builds
   state/               the editor core's state, as static fields on plain classes (the "stores")
   interfaces/          shared editor types: dots, lines, placed parts, undo changes
   features/            the editor core: one concern per module, as plain functions
@@ -405,16 +413,22 @@ src/
     project/           save/load, local projects, share links, export, undo/redo
     board-canvas/      the editor's side of drawing: canvas painter, icons, what to mark
     board-3d/          the 3D board: showing it, aiming its input at the board, what to mark on it
+    account/           signing in and keeping projects in step with an account
+    build-posts/       publishing a build: its draft, photos, link picture and the HTTP API
   parts/               PURE: part definitions, categories, values, and where a placed part's pins and body are
   project-file/        PURE: the project file format, its reader, pins, nets, rails and polarity, crossings, share links,
                        the auto-placer (autoplace/), the autorouter (autoroute/),
-                       the schematic (schematic/: format, symbols, connections, layout)
+                       the schematic (schematic/: format, symbols, connections, layout),
+                       what a published build has to be (build-post.ts, build-post-moderation.ts)
   board-render/        PURE: draws a board (and a schematic, schematic/) from a project file onto any Painter
   integrations/        PURE: schematics from other programs (kicad/…) as a board's requirements
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
-  landing/, contributors/, mcp-page/, view-page/   the other pages' own code
-mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker)
-docs/                  share-links.md (the link format for outside writers), component-footprints.md
+  landing/, contributors/, mcp-page/, view-page/, embed-page/, moderate-page/   the other pages' own code
+mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker), whose Worker also has
+                       accounts (src/accounts/) and the builds site (src/build-posts/)
+docs/                  share-links.md (the link format for outside writers), accounts.md, build-posts.md,
+                       testing-with-agents.md, component-footprints.md
+tests/                 tests of pure code, for Node's own runner (npm test)
 examples/              project files; double as compatibility fixtures and MCP examples
 assets/                static files served from the site root (icons, 404 page, CNAME…)
 ```
@@ -1282,6 +1296,29 @@ be shared by a live link:
   `LiveLinkHolder` per key says which account it belongs to, so the link names no account.
 - The server side is in `mcp/src/accounts/` (section 12).
 
+**Build posts** (optional; `docs/build-posts.md` has the setup, moderating, the rules, the HTTP API and the
+costs). Someone signed in can publish what they built: a page with photos, its story and a copy of the board,
+on the builds site, which readers react to and search engines find. In the code it's a *build post*, so it
+isn't taken for the build guide; on screen it's a *community build*, or just a build.
+- `src/project-file/build-post.ts` is what the editor and the Worker agree on, pure: the limits, what a post
+  needs (`postProblem()`), how big its board may be (`boardProblem()`), its tags and address, the words suggested from a project,
+  `publicBoard()` (the board as it's published) and the shapes the two send each other. `build-post-moderation.ts` is the same for looking after posts.
+- `src/features/build-posts/build-posts.ts` holds the draft that the Publish dialog edits
+  (`BuildPostState.draft`). Its words are kept beside the project (`project-post:<id>`, with the post's id
+  and a fingerprint of the board it has, to say when the project has moved on) and never in the project's
+  file: a shared copy of a board isn't its author's post. `photos.ts` draws each photo again, smaller, which
+  leaves its metadata behind, and `link-picture.ts` draws the 1200 × 630 picture for links.
+- Its first picture is the board in 3D, by `src/viewer-3d/turntable.ts`: a board on a stage of its own, also
+  the `embed/` page's, and posed by hand in the dialog (`BoardPoser.tsx`). `makerMark()`
+  (`src/board-render/maker-mark.ts`) draws an author's mark from their name, on the site and in the preview.
+- The UI is `src/ui/posts/`: `PublishDialog.tsx`, with the card as the gallery will show it beside the
+  fields, and `MyBuildsDialog.tsx`. It's opened from the Share dialog, the File menu, a finished build guide,
+  a project's card and the builds site's links (`open-from-address.ts`: `#publish`, `#my-builds`).
+- `BUILDS_SITE` (`src/features/project/hosted-project.ts`) is where the site is: the public one, or
+  `PERFBOARD_BUILDS_URL` when the editor is built or run (`off` for an editor that publishes nothing). A
+  `src=` link to a board there (`isPublishedBoard()`) opens without asking, as it's the site's own.
+- The server side, the site included, is in `mcp/src/build-posts/` (section 12).
+
 > **Extend: change the format.** Bump `PROJECT_FILE_VERSION`, document the new fields in
 > `project-file.ts`, and add an upgrade path in the reader. **Old files must keep opening.**
 > `examples/*.json` (mostly v1) are the compatibility fixtures; the two `*-555-blinker.json` (v9
@@ -1970,6 +2007,7 @@ definition's `iconFile`, else `<id>.svg`). Painters ask for icons by file name:
 | Thumbnails | `src/features/project/project-thumbnail.ts` | `CanvasPainter`, scaled to fit | `PLAIN_VIEW` |
 | Catalog chip icons | `dipIconSvg()` / `moduleIconSvg()` in `artists/ic-package/` | `SvgPainter` | n/a |
 | MCP pictures | `mcp/src/board-image.ts`, Worker `GET /render.svg` | `renderBoardSvg`, icons baked in | labels on |
+| Published builds | `mcp/src/build-posts/board-details.ts`, once when a build is published | `renderBoardSvg` and `renderSchematicSvg`, icons baked in | the top, the circuit view, the solder side, the breadboard and the schematic |
 | MCP board view | `mcp/src/tools/show-board-tool.ts`, `show_board` (an MCP App) | that SVG, as a `data:` image in the client's frame | labels on |
 | MCP PNGs | `mcp/src/board-png.ts`, `render_board` with `format: "png"` and Worker `GET /render.png` | that SVG, rasterized by resvg (WebAssembly) with fonts baked in; an `area` is cut from the grid (`crop: "grid"`) | labels on |
 
@@ -2149,6 +2187,10 @@ the same model (`build-scene.ts`, joining old-style bends of two wires into one)
 toolbar (screenshot, 3D export, open file, close; icons only on a phone) and an Angled/Top/Bottom
 switch over the bottom of the view.
 
+`src/viewer-3d/turntable.ts` is a board to look at with nothing round it: it spins slowly until somebody takes
+hold of it. The `embed/` page shows it in a frame, and a build post's picture of the board is taken with it
+(Build posts, section 8), always the same way for the same pose.
+
 ### Export
 
 Export 3D saves the board as a glTF binary (`.glb`, `export-model.ts`): a copy of the scene's board
@@ -2202,6 +2244,7 @@ dependency is listed in one place.
 | `stored-projects.ts` | stored projects: a frozen copy under a short id from a name, a hash added when it's taken; `ProjectStorage` is a Durable Object each on the Worker (`StoredProjectHolder`, deleted after a year unopened), the hosted server's HTTP API on stdio |
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
 | `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban, email choice), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `email-consent.ts` the email choice, unsubscribe links and page, `account-requests.ts` the `/account`, `/admin`, `/live/` and `/unsubscribe` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
+| `build-posts/` | the Worker's optional builds site and what publishes to it (`docs/build-posts.md`): `publish.ts` an author's own posts (`/account/builds`), `moderation.ts` the maintainers' (`/admin/builds…`), `readers.ts` reactions, reports and counts, `posts.ts` reading posts, `database.ts` the D1 tables, which it makes and updates itself (`VERSIONS`), `files.ts` the photos and pictures in R2, up to a storage limit (`storageLimit()`), `flags.ts` what looks suspicious, `photo-check.ts` a photo's type and size, its metadata taken out, `board-details.ts` what a page says of its board and its pictures, made once (`DETAILS_VERSION`), `page-cache.ts` pages kept for 2 minutes, `webhook.ts`; in `site/` the pages, each a function to whole HTML (`html.ts`'s `html` escapes whatever it's given), their style, their one script (`browser/site-page.ts`) and the sitemap and feed. Worker only, off without its two bindings |
 | `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op (`set_board`'s `offBoardSpace` and parts and jumpers off the board follow `src/project-file/off-board.ts`) |
 | `validate.ts`, `problem-messages.ts`, `expected-nets.ts` | the checks: the file as written, then the shared board checks (`src/project-file/board-checks.ts`) in agents' words; `expectNets`, and `expectedRequirements()`, the required connections they're saved as |
 | `project-source.ts` | how tools are given a project (`projectId` or the whole file) and their shared inputs; `keptProject()` keeps a given one to change it, `readBack()` refuses a change the editor's reader would lose part of, `keepExpectNets()` remembers `expectNets` and saves them as the project's required connections (`withExpectedNets()`) |
@@ -2213,7 +2256,8 @@ dependency is listed in one place.
 `dist/worker.js`. It also bakes in the docs, the example projects, `show_board`'s page (`board-view/view.ts`
 bundled for the browser into `view.html`) and the part icons, the icons
 with their `<metadata>` stripped, and the fonts in `mcp/fonts/` that PNG pictures draw text with
-(Noto, cut down to the characters boards use). It copies resvg's WebAssembly to
+(Noto, cut down to the characters boards use). The Worker's bundle also has the builds site's own style, script,
+consent banner and fonts (`SITE_ASSETS`), each named with a fingerprint of what's in it. It copies resvg's WebAssembly to
 `dist/resvg.wasm`: the stdio server reads it the first time it draws a PNG, and the Worker is
 uploaded with it as a compiled module (Workers can't compile WebAssembly at run time).
 
@@ -2252,7 +2296,7 @@ Check server changes with a throwaway script outside the repo that drives the bu
 - **Checks before a change is done:**
   - editor: `npx tsc --noEmit` and `npm run lint`;
   - server: `cd mcp && npm run typecheck && npm run build`.
-- **Testing:** `npm test` runs the Auto-place and Autoroute tests with Node's built-in runner and Vite.
+- **Testing:** `npm test` runs the tests of pure code (Auto-place, Autoroute, build posts…) with Node's built-in runner and Vite.
   Check UI changes in the browser (`npm run start`, `/app/`) with `examples/*.json` through File › Import.
 - **Videos:** `tools/demo-video/` films the editor from scripted scenes (the tour's clips, demo and
   tutorial videos). It isn't test tooling and adds no dependency: it uses a Playwright and ffmpeg

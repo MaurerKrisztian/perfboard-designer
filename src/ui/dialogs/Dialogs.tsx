@@ -20,6 +20,8 @@ import {DemoVideoDialog} from "./DemoVideoDialog";
 import {DiscordInviteDialog} from "./DiscordInviteDialog";
 import {AccountDialog} from "./AccountDialog";
 import {UsersDialog} from "./UsersDialog";
+import {PublishDialog} from "../posts/PublishDialog";
+import {MyBuildsDialog} from "../posts/MyBuildsDialog";
 import {NetlistImportDialog} from "../integrations/NetlistImportDialog";
 
 // The open dialog (dialog-store.ts), and over it any question the editor asks.
@@ -32,6 +34,8 @@ export function Dialogs() {
     <>
       {open?.kind === "projects" && <ProjectsDialog startNew={open.startNew} onClose={closeDialog}/>}
       {open?.kind === "share" && <ShareDialog onClose={closeDialog}/>}
+      {open?.kind === "publish" && <PublishDialog key={open.postId} postId={open.postId} built={open.built} onClose={closeDialog}/>}
+      {open?.kind === "my-builds" && <MyBuildsDialog onClose={closeDialog}/>}
       {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share"}) : closeDialog}/>}
       {open?.kind === "part-list" && <PartListDialog onClose={closeDialog}/>}
       {open?.kind === "export-pdf" && <ExportPdfDialog onClose={closeDialog}/>}

@@ -1,7 +1,7 @@
 # Testing the editor with a coding agent
 
-Run `npm test` for the Auto-place and Autoroute regression tests. Check the editor in a
-real browser too. This page covers how to start the editor, put a known board
+Run `npm test` for the regression tests of the pure code (Auto-place, Autoroute, build posts). Check the
+editor in a real browser too. This page covers how to start the editor, put a known board
 on it, wait for it, drive it, and read back what it holds, without guessing from pixels.
 
 Keep temporary browser scripts outside the repo. No extra test dependencies are needed.
@@ -348,7 +348,47 @@ the middle button pans; the wheel zooms toward the pointer. It's remembered (loc
 `board_3d`), so a page reloaded with it on opens in 3D.
 
 Storage: `current-project` holds the open project's id, `project:<id>` its file,
-`project-meta:<id>` its name and `project-links:<id>` the snapshot links made for it.
+`project-meta:<id>` its name, `project-links:<id>` the snapshot links made for it and
+`project-post:<id>` the build published from it.
+
+## Check published builds
+
+The builds site, publishing and the moderation page ([build posts](build-posts.md)) need the Worker and an
+account. Run both as "On your own computer" there says; everything stays in `mcp/.wrangler`.
+
+Google's sign-in button can't be driven, and its token can't be made up. Outside the repo, wrap the Worker
+in a throwaway entry with a sign-in of its own, with `mcp/wrangler.toml` copied beside it and `main`
+pointed at it:
+
+```ts
+import worker from "<repo>/mcp/dist/worker.js";
+import {makeSessionToken, sessionCookie} from "<repo>/mcp/src/accounts/session.ts";
+export * from "<repo>/mcp/dist/worker.js";   // the Durable Objects
+
+export default {
+  async fetch(request, env, ctx) {
+    const {pathname, searchParams} = new URL(request.url);
+    if (pathname !== "/__test/sign-in") return worker.fetch(request, env, ctx);
+    const [sub, email, name] = ["sub", "email", "name"].map(key => searchParams.get(key));
+    await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(sub)).signIn({sub, email, name});
+    const token = await makeSessionToken(env.SESSION_SECRET, {sub, email});
+    return new Response(token, {headers: {"Set-Cookie": sessionCookie(request, token)}});
+  },
+};
+```
+
+Open `/__test/sign-in?sub=1&email=…&name=…` in the browser, then set localStorage `account_user` on the
+editor's page to `{"email": …, "name": …}`: the editor asks the server about nobody it doesn't remember.
+Worth checking after a change:
+
+- A guest, an author, another author and a maintainer each see and may do only what's theirs. Requests
+  without an allowed `Origin` are refused.
+- Publish with and without photos, without tags, with a title in letters an address can't spell, and with
+  markup in every field: it shows as text, and the page has one `<h1>`.
+- `noindex` on a waiting build and one by link only, 410 for one that's taken down or deleted, one canonical
+  address, valid JSON-LD, and the sitemap listing only what's live.
+- A build's page works without JavaScript, and its console has no Content-Security-Policy errors.
+- Pages are kept for 2 minutes, so a change made straight in the database shows only after that.
 
 ## Check a board with the MCP server
 

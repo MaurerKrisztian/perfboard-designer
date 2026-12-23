@@ -25,7 +25,7 @@ export {
 } from "../../src/project-file/nets";
 export {layoutProjectWires, type WireLayout} from "../../src/project-file/wire-crossings";
 export {type BoardProblem, checkBoard, type CheckLevel, problemPlaces} from "../../src/project-file/board-checks";
-export {MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
+export {descriptionHtml, MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
 export {
   decodeEmbeddedProject, makeHostedShareFragment, makeShareFragment, makeStoredShareFragment, MAX_SHARED_PROJECT_BYTES,
   readingPageUrl, readShareFragment, STORED_ID, STORED_PROJECTS_URL,
@@ -102,7 +102,19 @@ export {
 } from "../../src/project-file/breadboard";
 export {resizedBreadboard} from "../../src/project-file/breadboard-size";
 export {
-  emptyBreadboard, LAYOUT_KINDS, type LayoutKind, layoutEntries, layoutProject, projectParts, withLayout, withTwinsInStep,
+  breadboardProject, emptyBreadboard, hasLayoutItems, initialLayout, LAYOUT_KINDS, type LayoutKind, layoutEntries, layoutProject, projectParts,
+  withLayout, withTwinsInStep,
 } from "../../src/project-file/layouts";
 export {hasHole} from "../../src/project-file/board-holes";
 export {placedEntries, type PlacedEntry} from "../../src/project-file/part-plans";
+
+// Build posts (src/build-posts/): the rules the editor and the site share, and what a post's page says of
+// its board.
+export * from "../../src/project-file/build-post";
+export * from "../../src/project-file/build-post-moderation";
+export {partMentions} from "../../src/project-file/part-mentions";
+export {billOfMaterials, groupPartList, partList} from "../../src/project-file/part-list";
+export {wireColorText, wireList, wireListNote, wireListSum, wireTotalLength} from "../../src/project-file/wire-list";
+export {supplyRails} from "../../src/project-file/rails";
+export {boardSizeMm} from "../../src/project-file/board-size";
+export {boardSizePx, type BoardView, makerMark, partIcons, solderJoints} from "../../src/board-render";

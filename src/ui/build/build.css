@@ -233,6 +233,10 @@
   height: 12px;
 }
 
+.build-done-publish {
+  margin-top: 0.6rem;
+}
+
 /* The steps */
 .build-steps {
   display: flex;

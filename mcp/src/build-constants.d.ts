@@ -14,3 +14,6 @@ declare const COMPONENT_ICONS: Record<string, string>;
 declare const PNG_FONTS: string[];
 // board-view/view.html with board-view/view.ts bundled into it: show_board's page.
 declare const BOARD_VIEW_HTML: string;
+// The builds site's own files (build-posts/site/), by name: a fingerprint of each, and its text, or base64 for one that
+// isn't text.
+declare const SITE_ASSETS: Record<string, {hash: string; type: string; text?: string; base64?: string}>;

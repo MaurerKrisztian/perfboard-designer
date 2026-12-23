@@ -27,6 +27,7 @@ import {startOpeningSharedLinks} from "./project/open-shared-link";
 import {startAccount} from "./account/account";
 import {startSchematicEditor} from "./schematic/schematic-editor";
 import {trackLayouts} from "./layouts";
+import {trackBuildPosts} from "./build-posts/build-posts";
 
 // The editor core's two entry points for the UI (src/ui/). Everything else the UI does goes through
 // the functions of the feature modules, and it hears about changes through editor-events.ts.
@@ -74,6 +75,7 @@ export function startEditor() {
   listenForPlannedPlacements();
   // Before the projects, so a first project made then is kept in the signed-in account too.
   startAccount();
+  trackBuildPosts();
   startProjects();
   requestAnimationFrame(() => fitToScreen(true));
   startOpeningSharedLinks();

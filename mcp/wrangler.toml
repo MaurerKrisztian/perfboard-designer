@@ -11,11 +11,12 @@ find_additional_modules = true
 rules = [{ type = "CompiledWasm", globs = ["**/*.wasm"], fallthrough = false }]
 # Served at its own domains and its workers.dev address: projects.perfboarddesigner.com is the
 # address stored projects' links use, so their storage could move to a Worker of its own without
-# breaking them. The domains must be on the deploying Cloudflare account: remove `routes` to deploy
-# a copy to your own account.
+# breaking them, and builds.perfboarddesigner.com is the builds site (src/build-posts/). The domains
+# must be on the deploying Cloudflare account: remove `routes` to deploy a copy to your own account.
 routes = [
   { pattern = "mcp.perfboarddesigner.com", custom_domain = true },
   { pattern = "projects.perfboarddesigner.com", custom_domain = true },
+  { pattern = "builds.perfboarddesigner.com", custom_domain = true },
 ]
 workers_dev = true
 
@@ -39,7 +40,7 @@ head_sampling_rate = 1
 
 [build]
 command = "node build.mjs"
-watch_dir = ["src", "fonts","../src/parts", "../src/project-file", "../src/board-render", "../assets/icons/components", "../docs", "../examples"]
+watch_dir = ["src", "fonts","../src/parts", "../src/project-file", "../src/board-render", "../assets/icons/components", "../assets/consent.js", "../docs", "../examples"]
 
 # One Durable Object per kept project, named by its projectId.
 [[durable_objects.bindings]]
@@ -69,6 +70,27 @@ class_name = "UserIndex"
 [[durable_objects.bindings]]
 name = "LIVE_LINKS"
 class_name = "LiveLinkHolder"
+
+# Build posts (src/build-posts/, docs/build-posts.md): the posts in a D1 database, their photos and board
+# pictures in an R2 bucket. Both are made by the first deploy, which finds them again by these names
+# afterwards; the tables make themselves. R2 has to be turned on for the account once, in the dashboard,
+# before that. Without these two bindings the builds site and publishing are off, and all else works.
+[[d1_databases]]
+binding = "BUILDS_DB"
+database_name = "perfboard-builds"
+
+[[r2_buckets]]
+binding = "BUILDS_FILES"
+bucket_name = "perfboard-builds"
+
+# How often one address may react, report and be counted on the builds site.
+[[ratelimits]]
+name = "BUILDS_LIMITER"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 40
+period = 60
 
 [[migrations]]
 tag = "v1"
@@ -100,3 +122,10 @@ new_sqlite_classes = ["AccountHolder", "UserIndex", "LiveLinkHolder"]
 GOOGLE_CLIENT_ID = "948437971111-tjjclq5gsaachbilim3gvvf0sp8jhdnp.apps.googleusercontent.com"
 # The pages that may use accounts, comma-separated; https://perfboarddesigner.com when unset.
 # ACCOUNT_ORIGINS = "https://perfboarddesigner.com"
+# How many GB the builds' photos and boards may take before no more are stored. 8 when unset, inside the 10 GB
+# R2 stores for nothing: Cloudflare bills what's above that and can't be told to stop there.
+# BUILDS_STORAGE_GB = "8"
+# Where the builds site is. Leave unset for https://builds.perfboarddesigner.com; `npm run worker:dev` sets it to
+# http://localhost:8787/builds. With `wrangler secret put BUILDS_WEBHOOK_URL`, a Discord or Slack webhook hears of
+# builds waiting for a moderator and of reports (docs/build-posts.md).
+# PERFBOARD_BUILDS_URL = "http://localhost:8787/builds"

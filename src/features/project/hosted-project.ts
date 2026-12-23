@@ -1,9 +1,21 @@
+import {BUILDS_URL} from "../../project-file/build-post";
 import {ProjectFileError} from "../../project-file/read-project-file";
 import {MAX_SHARED_PROJECT_BYTES, ShareLink} from "../../project-file/share-link";
 
 // A project file hosted elsewhere, which a src= share link points at. Fetching it tells that site
-// about the visit, so whoever calls this asks the user first. Touches no editor state, as the shared
-// board's page (src/view-page/) uses it too.
+// about the visit, so whoever calls this asks the user first, but for a board from Perfboard Designer's
+// own builds site. Touches no editor state, as the shared board's page (src/view-page/) and the 3D
+// board's (src/embed-page/) use it too.
+
+// Where the builds people publish are shown (docs/build-posts.md): the public site, unless the editor was
+// built or run with PERFBOARD_BUILDS_URL (vite.config.ts): another copy, or "off" for an editor that
+// publishes none.
+const configured = __PERFBOARD_BUILDS_URL__.trim();
+export const BUILDS_SITE = configured === "off" ? undefined : (configured || BUILDS_URL).replace(/\/+$/, "");
+
+// Whether a link's board is one published on the builds site: Perfboard Designer's own, so nobody else
+// hears of it being fetched.
+export const isPublishedBoard = (url: URL) => BUILDS_SITE !== undefined && url.href.startsWith(`${BUILDS_SITE}/boards/`);
 
 // Where a link's `src` project is. Throws ProjectFileError when it isn't a web address.
 export function hostedProjectAddress(link: Extract<ShareLink, {kind: "hosted"}>): URL {

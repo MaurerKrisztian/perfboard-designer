@@ -36,7 +36,8 @@ description, its parts and its nets, with buttons that open a copy in the editor
 project PDF and show it in 3D. Part names in the description, and the parts and nets listed,
 light up on the picture. It takes every form of the fragment below. It keeps
 nothing and changes nothing: the receiver's projects stay as they are, and the link stays in the
-address bar. A `src` project is downloaded only once the reader agrees, as in the editor.
+address bar. A `src` project is downloaded only once the reader agrees, as in the editor. With `guide=1`
+as a parameter before the project's own, it opens on its build guide, to build the board step by step.
 
 ## Format
 
@@ -120,7 +121,8 @@ https://perfboarddesigner.com/app/#src=https%3A%2F%2Fexample.com%2Fmy-board.json
   the file (CORS). Raw GitHub Gist and raw GitHub file addresses
   (`gist.githubusercontent.com`, `raw.githubusercontent.com`) do. A gist's normal page does not.
 - The user is asked before anything is downloaded, since fetching the file shows that site the
-  visit.
+  visit. The boards of published builds (`https://builds.perfboarddesigner.com/boards/<id>.json`,
+  [build posts](build-posts.md)) are Perfboard Designer's own, so they open without asking.
 - Without a `name`, the project is named after the file (`my-board.json` → "my-board").
 - There's no size limit to worry about here, so this suits large boards and programs that can
   publish files.

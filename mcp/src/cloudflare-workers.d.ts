@@ -16,6 +16,37 @@ interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+// A D1 database (SQLite), an R2 bucket (files) and a rate limiter, as far as build posts use them
+// (build-posts/). A batch is one transaction.
+interface D1Result<T> {
+  results: T[];
+  meta: {changes?: number};
+}
+interface D1PreparedStatement {
+  bind(...values: (string | number | null)[]): D1PreparedStatement;
+  first<T>(): Promise<T | null>;
+  all<T>(): Promise<D1Result<T>>;
+  run(): Promise<D1Result<unknown>>;
+}
+interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+  batch<T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
+}
+interface R2ObjectBody {
+  body: ReadableStream;
+  size: number;
+}
+interface R2Bucket {
+  get(key: string): Promise<R2ObjectBody | null>;
+  put(key: string, value: Uint8Array | string, options?: {httpMetadata?: {contentType?: string}}): Promise<unknown>;
+  // Up to 1000 at a time.
+  delete(keys: string[]): Promise<void>;
+  list(options: {prefix: string; cursor?: string}): Promise<{objects: {key: string}[]; truncated: boolean; cursor?: string}>;
+}
+interface RateLimit {
+  limit(options: {key: string}): Promise<{success: boolean}>;
+}
+
 // Cloudflare's WebSocket Hibernation API.
 declare const WebSocketPair: new () => {0: WebSocket; 1: WebSocket};
 declare class WebSocketRequestResponsePair {

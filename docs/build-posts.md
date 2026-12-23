@@ -1,0 +1,238 @@
+# Build posts
+
+People can publish what they built: a page with photos, the story of the build and the board itself, for
+others to find, react to and open a copy of. The site calls them **community builds**; the code calls one a
+**build post**, so it isn't mistaken for the build guide (how to solder a board).
+
+- **The builds site**, `https://builds.perfboarddesigner.com`, shows them: a gallery, a page for each build,
+  lists by tag, board type and author. The Worker in `mcp/` serves it as whole HTML pages.
+- **Publishing** is in the editor: **Share › Publish build**, **File › Publish Build…**, or the build
+  guide's *Show it off* once every step is ticked. It needs an account ([accounts](accounts.md)).
+- **Moderating** is at `https://perfboarddesigner.com/moderate/` for admins and the moderators they appoint.
+
+Like accounts and snapshot links, it's an optional extra: no feature of the editor needs it. Without its two
+storage bindings the Worker turns it off, and everything else works.
+
+## Setting it up
+
+1. **Turn on R2** for the Cloudflare account, once, in the dashboard (*Storage & databases › R2*). It has a
+   checkout of its own, though the free amount covers this for a long time (see Costs). A deploy fails until
+   it's on.
+2. **Accounts** must be on: `SESSION_SECRET` and `ADMIN_EMAILS` ([accounts](accounts.md)).
+3. **Deploy the Worker**: `npm run worker:deploy`. The first deploy makes the D1 database and the R2 bucket
+   (both `perfboard-builds`, from `mcp/wrangler.toml`) and connects the domain
+   `builds.perfboarddesigner.com`. The Worker makes the tables itself, the first time it needs them.
+4. **Deploy the site** after that: `npm run deploy`. Its pages link to the builds site, so it has to be there
+   first.
+5. Publish a build and check `https://builds.perfboarddesigner.com/`. If it needs review it will be in **To look at**.
+6. Tell Google: add `https://builds.perfboarddesigner.com/sitemap.xml` in Search Console. A property for the
+   whole domain (`perfboarddesigner.com`) already covers the subdomain.
+
+Optional:
+- **Hear of new builds and reports** in a Discord or Slack channel: `npx wrangler secret put
+  BUILDS_WEBHOOK_URL` in `mcp/`, with the channel's webhook address.
+- **Analytics**: `publish_from`, `publish_action` and `publish_photos` need registering in GA4 as custom
+  dimensions, like the editor's other event parameters.
+
+### On your own computer
+
+```bash
+cd mcp && npm run worker:dev        # the Worker, with a database and bucket of its own in mcp/.wrangler
+PERFBOARD_PROJECTS_URL=http://localhost:8787 PERFBOARD_BUILDS_URL=http://localhost:8787/builds \
+  PERFBOARD_GOOGLE_CLIENT_ID=<the client id in mcp/wrangler.toml> npm run start
+```
+
+The builds site is then at `http://localhost:8787/builds/`, and the moderation page at
+`http://localhost:3000/moderate/`. `mcp/.dev.vars` needs `SESSION_SECRET=…` and `ADMIN_EMAILS=<your
+email>`. `PERFBOARD_BUILDS_URL=off` runs or builds an editor that publishes nothing.
+
+## Moderation
+
+A new build has a working link at once. Live builds appear in the gallery and sitemap and can be indexed.
+The default for new sites is **Only suspicious ones wait for me**. Saved settings are preserved.
+
+- **Only suspicious ones wait for me** publishes ordinary builds immediately. Flagged submissions wait for review.
+- **I look at every build first** keeps each new build in *To look at* until it's approved.
+
+Either way, builds of an author you **trust** go live at once.
+
+**Reviewed** means a moderator or admin approved this version of the post. On a live build use
+**Mark reviewed**. Editing the post clears the badge until the next review. **Built and working**
+is a separate claim made by the author.
+
+Admins can grant or remove the **Moderator** role under **Account › Users and stats › Users**.
+The role follows the signed-in account and adds a public badge beside its author name.
+Moderators can review, feature, unlist or take down other people's builds and handle reports.
+Their own posts are excluded from their lists, and the server rejects an entire batch if it contains one.
+Only admins see account emails and the moderation log (**What was done**) or manage users,
+author trust, settings, undo and permanent deletion. Removing a role takes effect on the next
+request. Banning or deleting an account also revokes the role.
+
+| A build is | Its link | Gallery, sitemap, search engines |
+|---|---|---|
+| waiting | works, `noindex` | no |
+| live | works | yes |
+| by link only | works, `noindex` | no |
+| taken down | answers 410 | no |
+
+J and K move, A approves, L keeps a build to its link, X takes it down, S selects it and / searches.
+Admins can also press T to approve and trust an author or Z to undo the last moderation action.
+
+**What the server points out** (`mcp/src/build-posts/flags.ts`), none of which refuses a build:
+- suspicious, so it waits under either setting: links to sites it doesn't know, words spam uses, an email
+  address or phone number, a public name that could be taken for the site's own, the same board as somebody
+  else's earlier build, a title in capitals;
+- only worth knowing: no photo, little text, the author's first build.
+
+**Changes.** A live build its author changes stays live, and comes back to *To look at* marked as changed. It
+waits again only if it gained something suspicious. One that was taken down and is sent in again waits.
+
+**Reports.** Any reader can report a build. After three reports from different networks (a setting) a live
+one leaves the gallery until you've looked. *Nothing wrong with it* closes the reports, and puts a build they
+took off back in the gallery; after that they can't take it off again unless it's changed.
+
+**Authors.** Trust one, or block one: a blocked author's builds disappear and they can't publish. Banning
+the whole account (in the users list, or from the same page) does that too, and ends their sessions.
+
+**Settings** also pauses publishing altogether; what's published stays. *What was done* lists every decision,
+whose it was and when.
+
+## The rules a build has to meet
+
+They're in `src/project-file/build-post.ts`, which the editor and the Worker share, so what the dialog allows
+is what the server takes. The server checks everything again.
+
+- A title of 5 to 90 characters, a summary of 20 to 170, a public name of 2 to 40, up to 5 tags, a board with
+  at least 2 parts.
+- At least one real photo, or a story of 200 characters: a page with neither is of no use to a reader or a
+  search engine. (The editor's own 3D picture is offered as the cover, but isn't a photo.)
+- At most 40,000 holes, 1,000 parts and 1,000 wires, and pictures of 5 MB each: far more than anybody solders.
+  Past that, drawing the board takes the Worker too long and showing it takes a reader's browser too long.
+- Up to 6 photos. The browser makes each 1600 px at most, with a copy of 800 px for cards.
+- 5 new builds and 60 changes a day, and 100 builds, for one account.
+- One project is one build: publishing it again changes the build that's there.
+
+A build keeps **a copy of the board as it was published**. Changing the project changes nothing on the site
+until its author presses *Update*; the dialog says when the two differ.
+
+## The site
+
+Every page is complete HTML with nothing to load before it can be read; its one script adds the lightbox, the
+switch between board pictures, reactions, reports and the counts.
+
+| Address | What it is |
+|---|---|
+| `/`, `/top/` | newest, and most loved |
+| `/perfboard/`, `/stripboard/`, `/breadboard/`, `/tag/<tag>/` | lists, each with `/page/<n>/`, 24 to a page |
+| `/<title>-<id>/` | a build. Only the id counts: a changed title redirects the old address |
+| `/by/<author>/`, `/search/?q=`, `/rules/` | an author, a search, what belongs here |
+| `/media/<id>/<file>`, `/boards/<id>.json` | a build's pictures, and its board (CORS `*`) |
+| `/sitemap.xml`, `/feed.xml`, `/robots.txt` | for programs |
+
+**What search engines get**: a title, description and canonical address for every page; `BlogPosting`,
+`BreadcrumbList`, `CollectionPage` and `ProfilePage` structured data; a 1200 × 630 picture for links; image
+entries in the sitemap; and plain links between everything. Pages with nothing much to find are `noindex` and
+left out of the sitemap: builds that aren't live, searches, tags with fewer than 3 builds, authors with fewer
+than 2. A deleted build answers 410 for good, and its id is never used again.
+
+**Opening the board.** *Open a copy* is a `src=` [share link](share-links.md) to `/boards/<id>.json`, whose
+description is the build's story and says whose it is. *Build it step by step* opens the same link on `view/`
+with `&guide=1`, and *Spin it in 3D* loads `embed/` in a frame only when it's pressed. The editor, `view/` and
+`embed/` fetch the builds site's boards without asking, as they're the site's own.
+
+## How it works
+
+- **Shared**: `src/project-file/build-post.ts` (limits, checks, tags, addresses, the shapes the editor and
+  the Worker send each other) and `build-post-moderation.ts` (the same for moderating). Pure, like the rest of
+  that folder.
+- **The editor**: `src/features/build-posts/` (`build-posts.ts` drafts and publishing, `build-posts-api.ts`
+  the HTTP API, `photos.ts` shrinking them, `link-picture.ts` the picture for links), `BuildPostState`, and the
+  UI in `src/ui/posts/`. What's written for a project and not sent yet stays in the browser, beside the
+  project (`project-post:<id>`), without its photos.
+- **The moderation page**: `moderate/index.html` and `src/moderate-page/`.
+- **The Worker**: `mcp/src/build-posts/`. `publish.ts`, `moderation.ts` and `readers.ts` are the three ways in
+  (authors, maintainers, readers), `posts.ts` reads posts, `database.ts` makes the tables, `files.ts` keeps the
+  files, and `site/` makes the pages.
+
+**Where things are kept.** Posts, authors, reactions, reports, settings and the log are rows in D1. Photos,
+the board file and its pictures are in R2, as `<post id>/<kind>-<random>.<type>`. A file never changes: a
+changed build gets files with new names, so a browser may keep one for good. Board pictures are drawn once, when
+the build is published. What a page says of its board (parts, wires, nets, build steps) is worked out then too,
+and again on the next visit when `DETAILS_VERSION` in `board-details.ts` goes up.
+
+**To change a table**, add an entry to `VERSIONS` in `database.ts` and never edit one that's been deployed.
+The Worker brings the tables up to date when a question finds something missing. D1 can go back to any minute
+of the last 30 days (`npx wrangler d1 time-travel restore perfboard-builds --timestamp=…`).
+
+**Caching.** Pages are kept for 2 minutes in each of Cloudflare's data centres, the sitemap and the feed for
+10, so what a moderator does shows at once near them and within that time elsewhere. A photo of a build
+that's taken down can linger for 10 minutes. Counts on a page are brought up to date by its script.
+
+**Safety.**
+- The site is an origin of its own, and the account cookie belongs to `projects.perfboarddesigner.com`, so a
+  page there can't act for anyone. Its Content-Security-Policy lets only its own script run, and Google
+  Analytics' once a visitor allows it.
+- What people write is a small part of Markdown (`description.ts`), escaped, with links marked
+  `nofollow ugc noopener`. There's no HTML in it.
+- A photo is drawn again in the browser, and the server strips everything from the file but the picture
+  (`photo-check.ts`), so where it was taken never gets there, whatever sent it.
+- A reaction is kept under a hash of a random key the browser made and the post, a report under a hash of the
+  post, the network and `SESSION_SECRET`: each counts once, and neither says who it was.
+- Reacting, reporting and being counted are limited to 40 a minute for one address.
+
+**Leaving.** An author can delete a build in My Builds. Deleting the account deletes all of its builds, with
+their files, reactions and reports, and what the moderation log says of them.
+
+## The API
+
+On the project storage (`https://projects.perfboarddesigner.com`), under the same rules as the rest of the
+account API ([accounts](accounts.md), HTTP API): JSON, the session cookie, and only from `ACCOUNT_ORIGINS`.
+
+**Authors**
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET /account/builds` | | `{author?: {name, url}, posts}`: their own builds (`OwnPost`), with reactions and views |
+| `POST /account/builds` | multipart: `post` (a `SentPost`), `board` (the project file), `preview` (the picture for links), and `photo-0`, `small-0`, `photo-1`… | `{post, author}`. A project published before changes its build |
+| `POST /account/builds/seen` | | they've looked at their new reactions |
+| `GET /account/builds/<id>` | | `{post}`: everything it takes to change it (`EditablePost`) |
+| `PUT /account/builds/<id>` | as for `POST`; `board` and `preview` only when they're new | `{post, author}` |
+| `DELETE /account/builds/<id>` | | `{deleted: true}` |
+
+**Moderation** (see `build-post-moderation.ts`). Moderators can list and update builds and fetch their
+files. Only admins can set `trust`, receive an undo record or use the other routes below.
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET /admin/builds?list=&q=&offset=` | | `{posts, total, counts, settings}`, 20 at a time. `list`: `queue`, `reported`, `live`, `unlisted`, `removed` or `all` |
+| `POST /admin/builds` | `{ids, status?, note?, featured?, closeReports?, trust?}`, up to 50 ids | `{posts, counts, undo?}` |
+| `POST /admin/builds/undo` | the `undo` a change was answered with | `{posts, counts}` |
+| `DELETE /admin/builds/<id>` | | deletes it for good |
+| `GET /admin/builds/<id>/files/<name>` | | a picture of it, also of one that's taken down |
+| `GET /admin/build-authors?q=&offset=` | | `{authors}`, 50 at a time |
+| `POST /admin/build-authors/<id>` | `{trusted?, blocked?}` | `{author}` |
+| `GET`, `PUT /admin/build-settings` | `{open, approval: "all" \| "flagged", reportLimit}` | `{settings, webhook, storage: {used, limit}}`, the last two for `GET` |
+| `GET /admin/build-log?offset=` | | `{entries}`, 100 at a time |
+
+**Readers**, on the builds site itself, only from its own pages: `POST /api/seen`, `/api/opened`,
+`/api/react` and `/api/report` (`mcp/src/build-posts/readers.ts`).
+
+## Costs
+
+It runs on the Workers Paid plan the Worker already needs ($5 a month), which includes far more than it uses:
+
+| | Included each month | What one use takes |
+|---|---|---|
+| Worker requests | 10 million, then $0.30 a million | a build read to its end by a new reader: about 20 (the page, its pictures, the site's style, script and fonts, the count). So about half a million readers |
+| D1 | 25 billion rows read, 50 million written, 5 GB | a page made: tens to hundreds of rows, then kept for 2 minutes |
+| R2 | 10 GB, 10 million reads; nothing for traffic | a build: about 1 to 3 MB with its photos, so a few thousand builds |
+
+**The storage limit.** Cloudflare bills what's above the free 10 GB and has no limit of its own to set on R2, so
+the Worker has one: once all the builds' files take 8 GB (`BUILDS_STORAGE_GB` in `mcp/wrangler.toml` for another
+number), new builds, new photos and changed boards are refused. What's published stays, its words can still be
+changed, and deleting builds makes room. Each file's size is noted in D1 as it's stored (`storedFiles`,
+`mcp/src/build-posts/files.ts`), and **Settings** on the moderation page shows how much is used. It limits storage
+only: reads past 10 million a month are still billed, $0.36 a million. A budget alert (*Manage account › Billing ›
+Billable usage*) emails you if anything is.
+
+Nothing here is drawn or worked out again for each visitor, which is what would cost processor time.

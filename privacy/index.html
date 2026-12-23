@@ -6,7 +6,7 @@
     <script src="../consent.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Privacy Policy | Perfboard Designer</title>
-    <meta name="description" content="What Perfboard Designer keeps about you and why: projects saved in your browser, optional Google sign-in, share links, the MCP server and analytics only with your consent." />
+    <meta name="description" content="What Perfboard Designer keeps about you and why: projects saved in your browser, optional Google sign-in, share links, builds you publish, the MCP server and analytics only with your consent." />
     <link rel="canonical" href="https://perfboarddesigner.com/privacy/" />
     <meta name="theme-color" content="#0b1220" />
     <link rel="icon" type="image/png" href="../favicon.png" />
@@ -43,6 +43,7 @@
     <nav class="site-nav" aria-label="Main">
       <a href="../guide/">Guide</a>
       <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
       <a href="../mcp-server/">AI agents</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
       <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
@@ -62,10 +63,10 @@
       <h1>Your data in Perfboard Designer</h1>
       <p class="lead">
         Perfboard Designer works without an account, and your boards stay in your own browser unless
-        you choose to share them or sign in. This page says what's kept, where, why, for how long,
-        and how to delete it.
+        you choose to share or publish them or sign in. This page says what's kept, where, why, for how
+        long, and how to delete it.
       </p>
-      <p class="guide-meta">Last updated 18 December 2026</p>
+      <p class="guide-meta">Last updated 23 December 2026</p>
     </div>
 
     <div class="guide-layout">
@@ -77,6 +78,8 @@
           <li><a href="#account">If you sign in</a></li>
           <li><a href="#emails">Emails</a></li>
           <li><a href="#sharing">Share links</a></li>
+          <li><a href="#builds">Builds you publish</a></li>
+          <li><a href="#reacting">Reactions and reports</a></li>
           <li><a href="#mcp">The MCP server</a></li>
           <li><a href="#analytics">Analytics and cookies</a></li>
           <li><a href="#others">Other services</a></li>
@@ -109,7 +112,8 @@
             server, your cookie choice) are saved in your
             browser's own storage, and so is how far you've got building a board with its build guide,
             in the editor or on a shared board's page (which keeps the ticks of the last 30 boards you
-            built there). They're never sent anywhere unless you share a board or sign in.
+            built there), and what you've written about a build you haven't published yet and which projects you've
+            published. They're never sent anywhere unless you share or publish a board or sign in.
             Clearing this site's data in your browser deletes them, so keep copies with
             <strong>File › Save Project to File</strong>.
           </p>
@@ -125,7 +129,8 @@
           <ul>
             <li>from Google: your account's id, email address, name and profile picture address (nothing else is asked for, and nothing else in your Google account is read);</li>
             <li>the projects you keep in your account: their names, board files and when they were saved, and which of them you've shared by a live link;</li>
-            <li>a private identifier that lets you manage the snapshots you publish from your account,</li>
+            <li>a private identifier that lets you manage the snapshots you publish from your account;</li>
+            <li>the <a href="#builds">builds you publish</a>, and the name you choose to show with them;</li>
             <li>when you joined and when you last used your account, and how many projects it holds;</li>
             <li>whether you'd like emails from Perfboard Designer, and when and how you said so (<a href="#emails">below</a>).</li>
           </ul>
@@ -143,7 +148,7 @@
           <p>
             Your account is kept until you delete it. <strong>Delete account</strong> (click your
             initial at the top right of the designer, then <strong>More</strong>) deletes the account,
-            its projects and its live links from the server at once; copies may remain in the hosting
+            its projects, its live links and the builds it published from the server at once; copies may remain in the hosting
             provider's backups for up to 30 days. The projects in your browser stay there. A live link
             stops working as soon as you make the project private.
           </p>
@@ -206,6 +211,68 @@
           </p>
         </section>
 
+        <section id="builds">
+          <h2>Builds you publish</h2>
+          <p>
+            When you're signed in, you can publish a build as a page of its own on
+            <a href="https://builds.perfboarddesigner.com/">builds.perfboarddesigner.com</a>. The page is
+            public. It shows what you send for it: the title, what you write, your photos, the name you
+            choose and a copy of the board. Your Google name, email address and picture are never on it.
+            Anyone with its link can read it from the start. Most builds appear in the gallery immediately
+            and can appear in search results. Builds awaiting review stay out of both.
+            If you're a community moderator, a badge appears next to your public name.
+          </p>
+          <p>
+            Your photos are drawn anew in your browser before they're sent, which leaves behind what a
+            camera writes into them, such as where and when they were taken. What can be seen in them
+            stays, so check that they don't show anything you'd rather keep to yourself.
+          </p>
+          <p>
+            With a build the server keeps which account and which project it came from, when it was
+            published and changed, how many times its page was opened and its board copied, and what the
+            site's admins and moderators did with it. They can review reports and take builds down
+            to keep the gallery free of spam and abuse. Only admins can see the account email address,
+            manage moderator access or stop an account from publishing. Admins can see who made each
+            moderation decision. They may be told of a new build or a report by a
+            message in a private channel of their own on Discord or Slack, which has the build's title
+            and link, the name you chose and what a report says.
+          </p>
+          <p>
+            You can change or delete a build at any time: open <strong>File › My Builds</strong> in the
+            designer. Deleting one deletes its page, its photos, its board and its reactions and reports
+            from the server at once, and deleting your account deletes all of yours. Pictures can stay in
+            the server's caches for up to ten minutes, and copies in the hosting provider's backups for up
+            to 30 days. Search engines drop the page after they next visit it, and whoever made a copy of
+            your board still has it. The server keeps the deleted page's address to prevent reuse, and a
+            note of what a maintainer did with a build stays until you delete your account.
+          </p>
+          <p>
+            The legal basis is that you asked for the page to be published, and the site's legitimate
+            interest in keeping the gallery free of abuse.
+          </p>
+        </section>
+
+        <section id="reacting">
+          <h2>Reactions and reports</h2>
+          <p>
+            You can read, react to and report builds without signing in. The first time you react, your
+            browser makes a random key and keeps it, with which builds you've reacted to, so they show as
+            yours when you come back. The server keeps a code worked out from that key and the build, to
+            count you once. The code can't be turned back into the key and is a different one for every
+            build, so it doesn't tell which reactions are from the same person.
+          </p>
+          <p>
+            When you report a build, the server keeps the reason you picked, what you wrote and a code
+            worked out from your network address and the build, so that nobody can take a build down by
+            reporting it again and again. It doesn't keep the address with the report. Reports are seen by
+            the site's admins and moderators, and are deleted with the build.
+          </p>
+          <p>
+            The legal basis is the site's legitimate interest in counting reactions fairly and in hearing
+            about builds that shouldn't be there.
+          </p>
+        </section>
+
         <section id="mcp">
           <h2>The MCP server</h2>
           <p>
@@ -227,6 +294,8 @@
             (also in the designer's Help menu). The legal basis is your consent.
           </p>
           <p>
+            Your answer is kept for a year in a cookie, <code>analytics_consent</code>, that
+            perfboarddesigner.com and builds.perfboarddesigner.com share, so you're asked only once.
             Apart from these and the sign-in cookie above, the site sets no cookies.
           </p>
         </section>
@@ -235,7 +304,7 @@
           <h2>Other services the site uses</h2>
           <ul>
             <li><strong>GitHub Pages</strong> hosts the website, and the contributors page reads the list of contributors from GitHub. GitHub may log your IP address when pages are served.</li>
-            <li><strong>Cloudflare</strong> runs Perfboard Designer's server (accounts, snapshot links, pictures of boards and the MCP server) and stores what's described above. It also keeps a log of each request to that server for seven days, used only to find faults and slow requests: when it was made, the address asked for (without the part after its <code>?</code>, where a picture's address carries the board), how long it took, your IP address and rough location, and for the MCP server which of its tools were used. The legal basis for the log is the site's legitimate interest in keeping its server working.</li>
+            <li><strong>Cloudflare</strong> runs Perfboard Designer's server (accounts, snapshot links, published builds, pictures of boards and the MCP server) and stores what's described above. To stop floods of reactions and reports it counts requests by network address, a minute at a time. It also keeps a log of each request to that server for seven days, used only to find faults and slow requests: when it was made, the address asked for (without the part after its <code>?</code>, where a picture's address carries the board), how long it took, your IP address and rough location, and for the MCP server which of its tools were used. The legal basis for the log is the site's legitimate interest in keeping its server working.</li>
             <li><strong>Google</strong> provides sign-in, the web fonts the pages use (your browser fetches them from Google, which sees your IP address) and, only with your consent, Analytics.</li>
           </ul>
           <p>Each of them handles data under its own privacy policy.</p>
@@ -276,6 +345,7 @@
       <a href="../app/">Designer</a>
       <a href="../guide/">Guide</a>
       <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
       <a href="../mcp-server/">MCP server</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
       <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>

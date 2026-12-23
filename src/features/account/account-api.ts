@@ -40,11 +40,14 @@ export interface UserEntry {
   projects: number;
   bytes: number;
   banned: boolean;
+  admin?: boolean;
+  moderator?: boolean;
   emails?: {news: boolean; deals: boolean; at: number};
 }
 
 export interface UserList {
   users: UserEntry[];
+  moderationEnabled?: boolean;
   total: number;
   matching: number;
   banned: number;
@@ -80,7 +83,7 @@ export class AccountError extends Error {
 
 const HOST = STORAGE_URL ? new URL(STORAGE_URL).host : "";
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (!STORAGE_URL) throw new AccountError("Accounts are turned off in this copy of Perfboard Designer.", 0);
   let response: Response;
   try {
@@ -93,15 +96,45 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   } catch {
     throw new AccountError(`${HOST} couldn't be reached.`, 0);
   }
+  return read<T>(response.status, await response.text().catch(() => ""));
+}
+
+// Sends a form with files in it, telling `onProgress` how much of it has gone (0 to 1), which fetch can't.
+export function sendForm<T>(method: "POST" | "PUT", path: string, form: FormData, {onProgress, signal}: {onProgress?: (sent: number) => void; signal?: AbortSignal} = {}): Promise<T> {
+  if (!STORAGE_URL) return Promise.reject(new AccountError("Accounts are turned off in this copy of Perfboard Designer.", 0));
+  if (signal?.aborted) return Promise.reject(new DOMException("Cancelled.", "AbortError"));
+  return new Promise<T>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(method, `${STORAGE_URL}${path}`);
+    request.withCredentials = true;
+    request.upload.addEventListener("progress", e => {
+      if (e.lengthComputable && e.total) onProgress?.(e.loaded / e.total);
+    });
+    request.addEventListener("load", () => {
+      try {
+        resolve(read<T>(request.status, request.responseText));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    request.addEventListener("error", () => reject(new AccountError(`${HOST} couldn't be reached.`, 0)));
+    request.addEventListener("abort", () => reject(new DOMException("Cancelled.", "AbortError")));
+    signal?.addEventListener("abort", () => request.abort());
+    request.send(form);
+  });
+}
+
+// What the account answered, or the error it answered with.
+function read<T>(status: number, text: string): T {
   let answer: Record<string, unknown> = {};
   try {
-    answer = await response.json() as Record<string, unknown>;
+    answer = JSON.parse(text) as Record<string, unknown>;
   } catch {
     // Not JSON: the status says enough.
   }
-  const message = typeof answer.error === "string" ? answer.error : `${HOST} answered with error ${response.status}.`;
-  if (response.status === 401) throw new SignedOutError(message, answer.reason === "banned" ? "banned" : "signed-out");
-  if (!response.ok) throw new AccountError(message, response.status, answer);
+  const message = typeof answer.error === "string" ? answer.error : `${HOST} answered with error ${status}.`;
+  if (status === 401) throw new SignedOutError(message, answer.reason === "banned" ? "banned" : "signed-out");
+  if (status < 200 || status > 299) throw new AccountError(message, status, answer);
   return answer as T;
 }
 
@@ -180,3 +213,5 @@ export const listUsers = (query: string, offset: number) =>
 export const listSubscribers = () => call<{subscribers: Subscriber[]}>("GET", "/admin/subscribers").then(a => a.subscribers);
 export const setUserBanned = (sub: string, banned: boolean) =>
   call<{sub: string; banned: boolean}>("POST", `/admin/users/${encodeURIComponent(sub)}`, {banned});
+export const setUserModerator = (sub: string, moderator: boolean) =>
+  call<{sub: string; moderator: boolean}>("POST", `/admin/users/${encodeURIComponent(sub)}`, {moderator});

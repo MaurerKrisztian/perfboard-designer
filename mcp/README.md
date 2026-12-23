@@ -223,6 +223,12 @@ live in memory: each is kept in its own Durable Object (`ProjectHolder`), named 
 `projectId`, and forgotten after 30 days unused. Project ids are random, so they can't be guessed.
 There's no sign-in: anyone with the address can use it.
 
+The same Worker also serves two extras for the website, each off unless it's set up: accounts
+([docs/accounts.md](../docs/accounts.md)) and the builds site, `https://builds.perfboarddesigner.com`
+([docs/build-posts.md](../docs/build-posts.md)). `wrangler.toml` lists the D1 database and the R2 bucket the
+builds site keeps its posts in. The first deploy makes both, but R2 has to be turned on for the Cloudflare
+account before that. To host a copy without the builds site, remove those two bindings and the `builds.` route.
+
 ### Watching AI edits
 
 The hosted MCP returns a read-only `previewUrl` from `new_project`, `create_circuit`,
@@ -456,7 +462,8 @@ editor's Nets panel, so they agree with what you see there.
 the documents it serves, `project-handles.ts` the kept projects (and where they're stored), `edit-ops.ts` and
 `edit-project.ts` `edit_project`'s ops, `tools/autoplace-tool.ts` `autoplace` (the editor's auto-placer, `../src/project-file/autoplace/`, placing what it finds as `edit_project`'s `add_part` by ref), `tools/autoroute-tool.ts` `autoroute` (the editor's autorouter, `../src/project-file/autoroute/`, with only its words here), `validate.ts` the checks (the board's own from the editor's shared checker, `src/project-file/board-checks.ts`, worded for agents by `problem-messages.ts`), `guide.ts` its instructions and
 guide, `board-view/` the page `show_board` shows the board in (an MCP App; `view.ts` runs in the
-client's frame and speaks the few MCP Apps messages it needs itself, so the page stays a few KB). It builds on the editor's own pure code, all of it taken through `editor.ts`, the one file
+client's frame and speaks the few MCP Apps messages it needs itself, so the page stays a few KB). Only the
+Worker has `accounts/` and `build-posts/`, the website's two extras, which no tool uses. It builds on the editor's own pure code, all of it taken through `editor.ts`, the one file
 that imports from `../src/`: the project file reader, share-link code, pin positions, nets
 (`nets.ts`), wire crossings (`wire-crossings.ts`), the auto-placer (`autoplace/`) and the autorouter (`autoroute/`) in `../src/project-file/`, the part
 definitions and part geometry in `../src/parts/`, and the board renderer (`../src/board-render/`)
@@ -468,7 +475,8 @@ and bakes in the docs and examples it serves, the part icons its pictures embed 
 also need resvg's WebAssembly, which the build copies beside them as `dist/resvg.wasm` (uploaded
 with the Worker), and fonts, since resvg can't use the system's: Noto Sans and Noto Sans Mono,
 cut down to the characters boards use, in `fonts/` (SIL Open Font License; `fonts/README.md`
-says how to remake them).
+says how to remake them). The Worker's bundle also has the builds site's style, script and fonts
+(`fonts/site/`), so it serves them itself.
 
 | Command | What it does |
 | --- | --- |

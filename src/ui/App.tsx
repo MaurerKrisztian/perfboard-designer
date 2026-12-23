@@ -12,6 +12,7 @@ import {MobileNav} from "./mobile/MobileNav";
 import {Dialogs} from "./dialogs/Dialogs";
 import {showWelcome} from "./dialogs/SignInDialog";
 import {offerDiscordInvite} from "./dialogs/DiscordInviteDialog";
+import {openFromAddress} from "./posts/open-from-address";
 import {layoutStore, setFocusMode, setSheet, toggleFocusMode} from "./layout/layout-store";
 import {ProjectFileDrop} from "./layout/ProjectFileDrop";
 import {useStore} from "./lib/store";
@@ -32,6 +33,8 @@ import {SchematicWorkspace} from "./schematic/SchematicWorkspace";
 // as the core keeps its canvas: it's hidden while the schematic shows alone.
 export function App() {
   useEffect(startEditor, []);
+  // Before the welcome, which waits for another visit when a dialog is open.
+  useEffect(openFromAddress, []);
   useEffect(showWelcome, []);
   useEffect(offerDiscordInvite, []);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);

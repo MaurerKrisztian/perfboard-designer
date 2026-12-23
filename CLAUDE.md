@@ -164,6 +164,8 @@ stylesheet (one no other page uses) is linked before the shared ones (`landing.c
 after them on the dev server, so a rule there changing a shared class names that class too.
 - `index.html` — static SEO landing page, JS-free but for the consent banner (styles in `src/landing/`).
   Its Demo section (`#demo`) plays the demo video (the series' complete tour) from `assets/video/` and links to `watch/`.
+  Its Community builds section (`#community-builds`) shows a published build and links to the builds site
+  (Build posts below), another host, so by its whole address here, as in every page's header and footer.
 - `watch/index.html` — the demo video's own page, where it's the main content so search can show it
   as a video: the video, its chapters, its transcript and its `VideoObject` (each chapter a `Clip`
   whose `?t=` link `src/watch/watch.ts`, the page's one script beside the consent banner, plays
@@ -218,14 +220,21 @@ after them on the dev server, so a rule there changing a shared class names that
   description, the parts list's refs and the nets and their pins light up on that picture
   (`board-picture.ts`: the board drawn again with `view.selected` and `view.highlight`, which the
   solder side draws too, the `<img>`s changed once it's decoded).
+- `embed/index.html` — one board in 3D and nothing else, `noindex`, for a frame on another page: a published
+  build's Spin it in 3D (`src/embed-page/`, `src/viewer-3d/turntable.ts`). The same fragment as the editor,
+  but a `src=` board only from the builds site, as a frame can't ask first. ESLint keeps the editor out of it.
+- `moderate/index.html` — looking after published builds, for the site's maintainers, `noindex`
+  (`src/moderate-page/`, Build posts below). ESLint lets it import the editor's account, ask dialog and plain
+  components, nothing that knows a board.
 - `privacy/index.html` — the privacy policy, JS-free but for the consent banner (on the landing's
   and the guide's styles), linked from every page's footer, the editor's Help menu and the Sign in
   dialog, and named in the Google sign-in's consent screen. When a change alters what the site
-  keeps about people, where, or for how long (accounts, stored projects, analytics, a new service),
+  keeps about people, where, or for how long (accounts, stored projects, published builds, analytics, a new service),
   update it and its date.
 - `assets/consent.js` — Google Analytics behind a consent banner, for every page: each loads it
   with a plain script tag at the top of its head (copied as is, not bundled). GA loads, and sets
-  cookies, only after the visitor accepts; the choice is localStorage `analytics_consent`;
+  cookies, only after the visitor accepts; the choice is localStorage `analytics_consent`, and a cookie of
+  that name the builds site reads too, so nobody is asked twice (never asked in a frame on another page);
   anything with `data-consent-settings` (the footers' Cookie settings, the editor's Help ›
   Cookie Settings via `src/ui/lib/consent-settings.ts`) reopens the banner. It reports pages
   without their #fragment, where share links carry a board. A new page loads it too. The editor
@@ -681,7 +690,7 @@ fingerprint of the board it copied, to say when the board has changed since) and
 (documented in `docs/share-links.md`), never the MCP server behind it. `PERFBOARD_PROJECTS_URL` when
 building or running the editor (`vite.config.ts`'s `define`, `__PERFBOARD_PROJECTS_URL__`) points it
 at another copy, e.g. a local Worker, or `off` builds it without snapshot links. **The project must
-work without snapshot links, accounts and the Worker**: they're optional extras, contacted only when a
+work without snapshot links, accounts, published builds and the Worker**: they're optional extras, contacted only when a
 user makes or opens a snapshot link or has signed in on that browser, and the full link is always
 offered beside them. No feature may need them. A format change means a new version number plus an upgrade path in the reader —
 old files must keep opening. `examples/*.json` are mostly v1 files and double as compatibility
@@ -813,6 +822,37 @@ write a board check in `mcp/`. Its optional `expectNets` (`mcp/src/expected-nets
 Check server changes with a throwaway script outside the repo that drives the built
 `dist/server.js`. `.mcp.json` runs that file as the `perfboard` server, so rebuild after a change; a
 running Claude session keeps the old build until it reconnects.
+
+**Build posts** (optional, `docs/build-posts.md`: setup, moderating, rules, API, costs): a signed-in user
+publishes what they built as a page with photos, its story and a copy of the board, on
+`https://builds.perfboarddesigner.com`, for readers to react to and search engines to find. "Build post" in the
+code, so it isn't mistaken for the build guide; "community build" or "build" on screen. What the editor and
+the Worker agree on is pure, in `src/project-file/build-post.ts` (limits, `postProblem()`, `boardProblem()`, tags, addresses,
+suggested words, `publicBoard()`, the shapes sent; tested by `tests/build-post.test.mjs`) and
+`build-post-moderation.ts`: never check or word a rule anywhere else. **In the editor**
+`src/features/build-posts/` holds the draft the Publish dialog edits (`BuildPostState.draft`; its words kept
+beside the project, `project-post:<id>`, never in its file), draws photos again smaller (`photos.ts`, which
+leaves their metadata behind), draws the picture for links (`link-picture.ts`) and sends it all
+(`build-posts-api.ts`); the UI is `src/ui/posts/` (`PublishDialog.tsx`, `MyBuildsDialog.tsx`,
+`open-from-address.ts` for the site's `#publish` and `#my-builds` links). One project is one build:
+publishing again changes it, and its board on the site changes only then. `BUILDS_SITE`
+(`hosted-project.ts`; `PERFBOARD_BUILDS_URL`, `off` for none) says where the site is; its boards are `src=`
+links opened without asking (`isPublishedBoard()`). **The Worker** (`mcp/src/build-posts/`) keeps posts in D1
+and files in R2 (`BUILDS_DB`, `BUILDS_FILES`; without both it's all off), makes its tables itself
+(`database.ts`: a change to them is a new entry in `VERSIONS`, never an edit of a deployed one), draws a board's
+pictures and works out what the page says of it once, when it's published (`board-details.ts`; raise
+`DETAILS_VERSION` when that changes), and serves the site as whole HTML pages (`site/`: write HTML only with
+`html.ts`'s `html`, which escapes; `raw()` only for what the server made), kept for 2 minutes
+(`page-cache.ts`), under a strict Content-Security-Policy, with one script (`browser/site-page.ts`) that a page
+can do without. All the files together stay under a storage limit
+(`storageLimit()`, 8 GB, inside R2's free 10): store and delete them only through `files.ts`, which notes each one's
+size in D1. Only live posts are in the gallery, the sitemap and search engines; waiting and unlisted ones
+work by link, `noindex`; removed and deleted ones answer 410. A page nobody would search for (a tag with fewer
+than 3 posts) stays `noindex`. **Moderating** is the `moderate/` page over `/admin/builds…` (`moderation.ts`),
+for `ADMIN_EMAILS`: every post waits until it's approved, or, by its Settings, only those with something
+suspicious (`flags.ts`); a trusted author's go live at once; every change can be undone. Readers react and
+report without an account (`readers.ts`, `visitors.ts`: counted by hashes that say nothing of who they are). What a post
+keeps about people is in the privacy policy: change the two together.
 
 **Nets** (`src/project-file/nets.ts`): which pins the board connects, computed from a project file
 and nothing else (`computeNets(project)`), so the editor and any program reading the file (the MCP

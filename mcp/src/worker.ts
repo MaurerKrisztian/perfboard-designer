@@ -12,6 +12,8 @@ import {
 } from "./stored-projects";
 import {PUBLIC_EDITOR_URL} from "./tools/share-link-tools";
 import {handleListProjectsRequest, StoredProjectIndex, storedProjectIndex} from "./project-index";
+import {buildsPath} from "./build-posts/env";
+import {handleBuildsRequest} from "./build-posts/site/site-requests";
 import {
   AccountEnv, handleAccountRequest, handleLiveRequest, handleUnsubscribeRequest, isAccountPath, isLivePath, isUnsubscribePath, loadLiveProject,
 } from "./accounts/account-requests";
@@ -29,7 +31,8 @@ import resvgWasm from "./resvg.wasm";
 // projects (stored-projects.ts) are Durable Objects too (StoredProjectHolder), named by their id,
 // and served over HTTP beside /mcp. So are accounts (accounts/, docs/accounts.md), when turned on:
 // one AccountHolder per signed-in user, the UserIndex listing them, and a LiveLinkHolder per live
-// link saying whose it is.
+// link saying whose it is. The builds site (build-posts/, docs/build-posts.md), another extra, is a site
+// of its own at its own address: what people publish about boards they made.
 
 interface Env extends AccountEnv {
   PROJECTS: DurableObjectNamespace<ProjectHolder>;
@@ -279,6 +282,10 @@ async function edgeCached(request: Request, ctx: ExecutionContext, respond: () =
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const {pathname, origin} = new URL(request.url);
+    const later = (work: Promise<unknown>) => ctx.waitUntil(work);
+    // First of all, and nothing else at that address: accounts, projects and the MCP server aren't on it.
+    const builds = buildsPath(request, env);
+    if (builds !== undefined) return handleBuildsRequest(request, env, builds, later);
     // A watch link carries the viewing key in the fragment. The browser sends it in the
     // WebSocket handshake, keeping it out of request URLs. Pass the upgrade through unchanged.
     if (pathname === "/watch") {
@@ -299,10 +306,10 @@ export default {
     // Accounts answer with their own CORS: for their own pages only, with the session cookie.
     if (pathname === "/projects" && (request.method === "POST" ||
       (request.method === "OPTIONS" && request.headers.get("Access-Control-Request-Method") === "POST"))) {
-      return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL),
+      return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL), later,
         owner => handleStoreRequest(request, durableProjectStorage(env, owner), editorBase(env)));
     }
-    if (isAccountPath(pathname)) return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL));
+    if (isAccountPath(pathname)) return handleAccountRequest(request, env, projectsBaseUrl(env.PERFBOARD_PROJECTS_URL), later);
     if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: CORS_HEADERS});
     if (isLivePath(pathname)) return withCors(await handleLiveRequest(request, env));
     // A page of its own, opened from an email: no CORS, since no other page calls it.

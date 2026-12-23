@@ -36,6 +36,9 @@ export {moduleIconSvg} from "./artists/ic-package/module-shape";
 // Each placed part's catalog artwork, and a custom module's.
 export {customPartIconSvg, partIcons, svgDataUri} from "./part-icons";
 
+// The picture beside an author's name on the builds site.
+export {makerMark} from "./maker-mark";
+
 // Colours and sizes the editor needs too.
 export {DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "./palette";
 // A wire's line through holes, its bends rounded off as the board draws them (placement previews).

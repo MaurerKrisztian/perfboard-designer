@@ -32,7 +32,7 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "inspect": "npx @modelcontextprotocol/inspector node dist/server.js",
-    "worker:dev": "wrangler dev --var PERFBOARD_PROJECTS_URL:http://localhost:8787 --var ACCOUNT_ORIGINS:http://localhost:3000",
+    "worker:dev": "wrangler dev --local-upstream localhost:8787 --var PERFBOARD_PROJECTS_URL:http://localhost:8787 --var PERFBOARD_BUILDS_URL:http://localhost:8787/builds --var PERFBOARD_EDITOR_URL:http://localhost:3000/app/ --var ACCOUNT_ORIGINS:http://localhost:3000",
     "worker:deploy": "wrangler deploy"
   },
   "devDependencies": {

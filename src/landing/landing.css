@@ -429,6 +429,10 @@ h1, h2, h3 {
   margin-top: 0.4rem;
 }
 
+.showcase-list + .hero-actions {
+  margin-top: 1.75rem;
+}
+
 /* Picture on the left, text on the right; the text still comes first in the page. */
 .showcase-reverse {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
@@ -627,7 +631,7 @@ a.showcase-media {
 
 /* --- Small screens --- */
 
-/* Too narrow for every nav link: keep the main ones (below 900px the nav hides altogether). */
+/* Too narrow for every nav link: keep the main ones (below 970px the nav hides altogether). */
 @media (max-width: 1180px) {
   .site-nav .nav-extra {
     display: none;
@@ -635,9 +639,19 @@ a.showcase-media {
 }
 
 /* The landing's nav is the longest: its extras need the most room. */
-@media (max-width: 1460px) {
+@media (max-width: 1500px) {
   .landing .site-nav .nav-extra {
     display: none;
+  }
+}
+
+@media (max-width: 970px) {
+  .site-nav {
+    display: none;
+  }
+
+  .site-header .button-small {
+    margin-left: auto;
   }
 }
 
@@ -664,14 +678,6 @@ a.showcase-media {
   .showcase:not(.showcase-reverse) .showcase-inset {
     left: auto;
     right: 0.75rem;
-  }
-
-  .site-nav {
-    display: none;
-  }
-
-  .site-header .button-small {
-    margin-left: auto;
   }
 
   .feature-wide {

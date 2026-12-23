@@ -5,11 +5,16 @@ import {MAX_STORED_BYTES} from "../stored-projects";
 import {pngResponse, svgResponse} from "../image-requests";
 import {AccountHolder, AccountProjectMeta, MAX_ACCOUNT_PROJECTS, refusalOf, userIndex} from "./account-holder";
 import {verifyGoogleIdToken} from "./google-id-token";
+import {failure, json, readBody} from "./replies";
 import {makeSessionToken, readSessionToken, Session, sessionCookie, sessionCookieFrom} from "./session";
 import type {UserIndex} from "./user-index";
 import {EmailConsent, unsubscribePage, unsubscribeSub, unsubscribeToken, unsubscribeUrl, WORDING} from "./email-consent";
 import {liveLink, LiveLinkEnv} from "./live-links";
 import {handleListProjectsRequest, StoredProjectIndex, storedProjectIndex} from "../project-index";
+import {BuildPostsEnv, buildPostsOn, Later} from "../build-posts/env";
+import {deleteAuthor, handleOwnBuilds, setAuthorBanned} from "../build-posts/publish";
+import {handleModeration, isModerationPath} from "../build-posts/moderation";
+import {isModerator, moderatorsOnPage, setModerator} from "../build-posts/roles";
 
 // Accounts over HTTP (docs/accounts.md), an optional extra beside stored projects: someone signs in
 // with Google, and the editor keeps their projects in their account as well as in the browser.
@@ -30,12 +35,14 @@ import {handleListProjectsRequest, StoredProjectIndex, storedProjectIndex} from 
 //   GET    /admin/users?q=&offset=&subscribed=1  the users list, for ADMIN_EMAILS
 //   GET    /admin/subscribers             everyone who gets emails, with their unsubscribe links
 //   GET    /admin/stats                   counts and their timeline: users, projects, snapshot links
-//   POST   /admin/users/<sub>            {banned}: bans or lets back in
+//   POST   /admin/users/<sub>            {banned} or {moderator}, admin only
 //   GET    /unsubscribe?u=&t=            an email's unsubscribe page (POST changes it; one-click too)
+//   /account/builds...                   the builds they've published (../build-posts/publish.ts)
+//   /admin/build...                      builds for moderators, all actions for admins (../build-posts/moderation.ts)
 // Only pages at ACCOUNT_ORIGINS may create snapshots or call /account and /admin (with the cookie); anyone may read a
 // live link or open an unsubscribe link. Turned off unless GOOGLE_CLIENT_ID and SESSION_SECRET are set.
 
-export interface AccountEnv extends LiveLinkEnv {
+export interface AccountEnv extends LiveLinkEnv, BuildPostsEnv {
   ACCOUNTS: DurableObjectNamespace<AccountHolder>;
   USER_INDEX: DurableObjectNamespace<UserIndex>;
   PROJECT_INDEX: DurableObjectNamespace<StoredProjectIndex>;
@@ -68,12 +75,6 @@ const allowedOrigins = (env: AccountEnv) => listOf(env.ACCOUNT_ORIGINS || DEFAUL
 const isAdmin = (env: AccountEnv, session: Session) => listOf(env.ADMIN_EMAILS).includes(session.email);
 const account = (env: AccountEnv, sub: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(sub));
 
-function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
-  return Response.json(body, {status, headers: {"Cache-Control": "no-store", ...headers}});
-}
-
-const failure = (status: number, error: string, extra: Record<string, unknown> = {}) => json(status, {error, ...extra});
-
 // Credentialed CORS for one allowed page, never "*".
 function withAccountCors(response: Response, origin: string): Response {
   const headers = new Headers(response.headers);
@@ -83,18 +84,6 @@ function withAccountCors(response: Response, origin: string): Response {
   headers.set("Access-Control-Allow-Headers", "Content-Type");
   headers.append("Vary", "Origin");
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
-}
-
-async function readBody(request: Request, limit: number): Promise<Record<string, unknown> | Response> {
-  if (Number(request.headers.get("Content-Length")) > limit) return failure(413, "That's too big.");
-  const text = await request.text();
-  if (text.length > limit) return failure(413, "That's too big.");
-  try {
-    const body: unknown = JSON.parse(text || "{}");
-    return typeof body === "object" && body !== null && !Array.isArray(body) ? body as Record<string, unknown> : failure(400, "Send a JSON object.");
-  } catch {
-    return failure(400, "That isn't JSON.");
-  }
 }
 
 // A shared project's live link key and the addresses of its file and pictures.
@@ -107,7 +96,7 @@ function liveAddresses(base: string, key: string | undefined) {
 const withLive = (base: string) => (meta: AccountProjectMeta) => ({...meta, ...liveAddresses(base, meta.shareKey)});
 
 // Account routes and snapshot creation from an allowed page.
-export async function handleAccountRequest(request: Request, env: AccountEnv, base: string, storeSnapshot?: (owner: string) => Promise<Response>): Promise<Response> {
+export async function handleAccountRequest(request: Request, env: AccountEnv, base: string, later: Later, storeSnapshot?: (owner: string) => Promise<Response>): Promise<Response> {
   const origin = request.headers.get("Origin")?.replace(/\/+$/, "");
   if (!origin || !allowedOrigins(env).includes(origin.toLowerCase())) {
     return failure(403, "Accounts can only be used from Perfboard Designer's own pages.");
@@ -115,7 +104,7 @@ export async function handleAccountRequest(request: Request, env: AccountEnv, ba
   if (request.method === "OPTIONS") return withAccountCors(new Response(null, {status: 204}), origin);
   if (!accountsOn(env)) return withAccountCors(failure(404, "Accounts are turned off on this server."), origin);
   try {
-    return withAccountCors(await route(request, env, base, storeSnapshot), origin);
+    return withAccountCors(await route(request, env, base, later, storeSnapshot), origin);
   } catch (err) {
     const reason = refusalOf(err);
     if (reason) {
@@ -127,7 +116,7 @@ export async function handleAccountRequest(request: Request, env: AccountEnv, ba
   }
 }
 
-async function route(request: Request, env: AccountEnv, base: string, storeSnapshot?: (owner: string) => Promise<Response>): Promise<Response> {
+async function route(request: Request, env: AccountEnv, base: string, later: Later, storeSnapshot?: (owner: string) => Promise<Response>): Promise<Response> {
   const {pathname, searchParams} = new URL(request.url);
   const {method} = request;
   const secret = env.SESSION_SECRET!;
@@ -139,7 +128,7 @@ async function route(request: Request, env: AccountEnv, base: string, storeSnaps
     if (!identity) return failure(401, "Google's sign-in couldn't be checked. Try again.");
     const profile = await account(env, identity.sub).signIn(identity);
     const token = await makeSessionToken(secret, identity);
-    return json(200, {user: publicUser(env, profile.email, profile)}, {"Set-Cookie": sessionCookie(request, token)});
+    return json(200, {user: await publicUser(env, profile.email, profile)}, {"Set-Cookie": sessionCookie(request, token)});
   }
 
   const cookie = sessionCookieFrom(request);
@@ -171,9 +160,12 @@ async function route(request: Request, env: AccountEnv, base: string, storeSnaps
   if (pathname === "/account") {
     if (method === "GET") {
       const profile = await holder.profile(session.iat);
-      return profile ? json(200, {user: publicUser(env, session.email, profile)}) : failure(401, "Not signed in.", {reason: "signed-out"});
+      return profile ? json(200, {user: await publicUser(env, session.email, profile)}) : failure(401, "Not signed in.", {reason: "signed-out"});
     }
     if (method === "DELETE") {
+      // What it published first: should that fail, there's still an account to try again from.
+      await holder.profile(session.iat);
+      if (buildPostsOn(env)) await deleteAuthor(env, session.sub, later);
       await holder.deleteAccount(session.iat);
       return json(200, {deleted: true}, {"Set-Cookie": sessionCookie(request, undefined)});
     }
@@ -218,12 +210,31 @@ async function route(request: Request, env: AccountEnv, base: string, storeSnaps
     if (method === "PUT") return putProject(request, holder, session, id, base);
   }
 
+  if (pathname === "/account/builds" || pathname.startsWith("/account/builds/")) {
+    if (!await holder.profile(session.iat)) return failure(401, "Not signed in.", {reason: "signed-out"});
+    return buildPostsOn(env) ? handleOwnBuilds(request, env, session.sub, later) : failure(404, "Publishing builds is turned off on this server.");
+  }
+  if (isModerationPath(pathname)) {
+    if (!await holder.profile(session.iat)) return failure(401, "Not signed in.", {reason: "signed-out"});
+    if (!buildPostsOn(env)) return failure(404, "Publishing builds is turned off on this server.");
+    if (isAdmin(env, session)) {
+      return handleModeration(request, env, session.email, {admin: true, emailsOf: subs => userIndex(env).emails(subs)}, later);
+    }
+    if (!await isModerator(env, session.sub)) return failure(403, "You need moderator access.");
+    return handleModeration(request, env, session.email, {admin: false, sub: session.sub}, later);
+  }
+
   if (pathname === "/admin/users" && method === "GET") {
     if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can see this.");
     await holder.profile(session.iat);
     const offset = Math.max(0, Math.floor(Number(searchParams.get("offset")) || 0));
     const query = (searchParams.get("q") ?? "").trim().slice(0, 200);
-    return json(200, await userIndex(env).list({query, subscribed: searchParams.get("subscribed") === "1", offset, limit: 100}));
+    const page = await userIndex(env).list({query, subscribed: searchParams.get("subscribed") === "1", offset, limit: 100});
+    const admins = listOf(env.ADMIN_EMAILS);
+    const moderators = buildPostsOn(env) ? await moderatorsOnPage(env, page.users) : undefined;
+    return json(200, {...page, moderationEnabled: !!moderators, users: page.users.map(user => ({
+      ...user, admin: admins.includes(user.email), moderator: moderators?.has(user.sub) ?? false,
+    }))});
   }
   if (pathname === "/admin/subscribers" && method === "GET") {
     if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can see this.");
@@ -244,23 +255,37 @@ async function route(request: Request, env: AccountEnv, base: string, storeSnaps
     if (!isAdmin(env, session)) return failure(403, "Only the site's maintainers can do this.");
     await holder.profile(session.iat);
     const sub = decodeURIComponent(userPath[1]);
-    if (sub === session.sub) return failure(400, "You can't ban yourself.");
+    if (sub === session.sub) return failure(400, "You can't change your own access.");
     const body = await readBody(request, 1000);
     if (body instanceof Response) return body;
-    const banned = body.banned === true;
+    if ("moderator" in body) {
+      if (typeof body.moderator !== "boolean" || "banned" in body) return failure(400, "Send {moderator: true or false} on its own.");
+      if (!buildPostsOn(env)) return failure(404, "Publishing builds is turned off on this server.");
+      const target = await userIndex(env).roleTarget(sub);
+      if (!target) return failure(404, "There's no such user.");
+      if (listOf(env.ADMIN_EMAILS).includes(target.email)) return failure(400, "Admins can already moderate builds.");
+      if (target.banned && body.moderator) return failure(400, "A banned user can't moderate builds.");
+      await setModerator(env, session.email, sub, target.email, body.moderator, later);
+      return json(200, {sub, moderator: body.moderator});
+    }
+    if (typeof body.banned !== "boolean") return failure(400, "Send {banned: true or false}.");
+    const banned = body.banned;
     if (!await userIndex(env).setBanned(sub, banned)) return failure(404, "There's no such user.");
     await account(env, sub).setBanned(banned);
+    if (buildPostsOn(env)) await setAuthorBanned(env, sub, banned, later);
     return json(200, {sub, banned});
   }
 
   return failure(404, "There's nothing here.");
 }
 
-function publicUser(env: AccountEnv, email: string, profile: {name?: string; picture?: string; emails?: EmailConsent}) {
+async function publicUser(env: AccountEnv, email: string, profile: {sub: string; name?: string; picture?: string; emails?: EmailConsent}) {
   const emails = profile.emails && {news: profile.emails.news, deals: profile.emails.deals, at: profile.emails.at};
+  const admin = listOf(env.ADMIN_EMAILS).includes(email);
+  const moderator = !admin && buildPostsOn(env) && await isModerator(env, profile.sub);
   return {
     email, ...(profile.name ? {name: profile.name} : {}), ...(profile.picture ? {picture: profile.picture} : {}),
-    ...(listOf(env.ADMIN_EMAILS).includes(email) ? {admin: true} : {}),
+    ...(admin ? {admin: true} : moderator ? {moderator: true} : {}),
     ...(emails ? {emails} : {}),
   };
 }

@@ -30,6 +30,10 @@ const config = ({command}: ConfigEnv): UserConfig => ({
     // local Worker has no accounts) unless PERFBOARD_GOOGLE_CLIENT_ID says otherwise, and `off` for an
     // editor without accounts. They're offered only while the project storage is on too.
     __PERFBOARD_GOOGLE_CLIENT_ID__: JSON.stringify(process.env.PERFBOARD_GOOGLE_CLIENT_ID ?? (command === "build" ? PUBLIC_GOOGLE_CLIENT_ID : "")),
+    // Where the builds people publish are shown (src/features/project/hosted-project.ts, docs/build-posts.md):
+    // the public site unless PERFBOARD_BUILDS_URL is set, e.g. `http://localhost:8787/builds` with a local
+    // Worker, or `off` for an editor that publishes none.
+    __PERFBOARD_BUILDS_URL__: JSON.stringify(process.env.PERFBOARD_BUILDS_URL ?? ""),
     // Dev-only code (window.__perfboard, src/features/test-handle.ts) runs on the dev server only.
     __DEV_SERVER__: JSON.stringify(command === "serve"),
   },
@@ -38,7 +42,8 @@ const config = ({command}: ConfigEnv): UserConfig => ({
       // Multi-page build: the landing page at the root, the designer at /app/ and the
       // standalone user guide (/guide/), learn articles (/learn/), contributors
       // (/contributors/), MCP server (/mcp-server/), shared board (/view/), privacy (/privacy/) and demo
-      // video (/watch/) pages.
+      // video (/watch/) pages, the 3D board other pages show in a frame (/embed/) and the maintainers'
+      // page for the builds people publish (/moderate/).
       input: {
         main: "index.html",
         app: "app/index.html",
@@ -57,6 +62,8 @@ const config = ({command}: ConfigEnv): UserConfig => ({
         contributors: "contributors/index.html",
         mcpServer: "mcp-server/index.html",
         view: "view/index.html",
+        embed: "embed/index.html",
+        moderate: "moderate/index.html",
         privacy: "privacy/index.html",
         watch: "watch/index.html",
         schematicShowcase: "watch/schematic-editor/index.html",
