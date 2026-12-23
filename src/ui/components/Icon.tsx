@@ -55,6 +55,7 @@ const ICONS = {
   "view-top": <><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></>,
   "view-front": <><path d="M2 17h20"/><path d="M3 20h18" opacity=".5"/><rect x="5" y="9" width="6" height="8" rx="1"/><path d="M14.5 17v-4.5a2.5 2.5 0 0 1 5 0V17"/></>,
   "view-bottom": <><path d="M2 7h20"/><path d="M3 4h18" opacity=".5"/><path d="M7 7v3.5M12 7v3.5M17 7v3.5"/><circle cx="7" cy="13" r="1.8"/><circle cx="12" cy="13" r="1.8"/><circle cx="17" cy="13" r="1.8"/></>,
+  "enclosure": <><path d="m2 6 10-4 10 4-10 4zM2 11l10 4 10-4v7l-10 4-10-4zM12 15v7M2 11l4-1.6M22 11l-4-1.6"/><path d="m8 5 4 1.6M12 4l4 1.6"/></>,
   "cube": <><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></>,
   "ground": <path d="M12 3v9M5 12h14M8 16h8M10.5 20h3"/>,
   "bolt": <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>,

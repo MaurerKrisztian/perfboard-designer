@@ -202,6 +202,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <MenuItem id="toggleFullscreenBtn" onClick={toggleFocusMode}>{focusMode ? "Exit Fullscreen" : "Fullscreen"}</MenuItem>
       <Board3dMenuItem/>
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
+      <MenuItem id="enclosureMenuBtn" onClick={() => openDialog({kind: "enclosure"})}>3D Enclosure Designer...</MenuItem>
       <BuildModeMenuItem/>
       <MenuDivider/>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>

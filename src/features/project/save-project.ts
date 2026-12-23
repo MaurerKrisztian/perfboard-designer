@@ -120,10 +120,12 @@ function circuit() {
 // The project's board as a file has it, from a layout (its build order with it).
 function asProject(entries: LayoutEntries, withBuild: boolean): ProjectFile {
   const build = withBuild ? BuildState.plan : undefined;
+  const enclosure = withBuild ? ProjectState.enclosure : undefined;
   return {
     version: fileVersionFor({...entries, requirements: RequirementsState.current}),
     ...circuit(),
     ...(build ? {build} : {}),
+    ...(enclosure ? {enclosure} : {}),
     ...entries,
     customIcs: Ic.customIcEntries(),
   };

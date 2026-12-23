@@ -1,3 +1,4 @@
+import {EnclosureDialog} from "./EnclosureDialog";
 import {MountingDialog} from "./MountingDialog";
 import {useStore} from "../lib/store";
 import {closeDialog, dialogStore, openDialog} from "./dialog-store";
@@ -38,6 +39,7 @@ export function Dialogs() {
       {open?.kind === "my-builds" && <MyBuildsDialog onClose={closeDialog}/>}
       {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share"}) : closeDialog}/>}
       {open?.kind === "part-list" && <PartListDialog onClose={closeDialog}/>}
+      {open?.kind === "enclosure" && <EnclosureDialog onClose={closeDialog}/>}
       {open?.kind === "export-pdf" && <ExportPdfDialog onClose={closeDialog}/>}
       {open?.kind === "autoroute" && <AutorouteDialog onClose={closeDialog}/>}
       {open?.kind === "autoplace" && <AutoplaceDialog onClose={closeDialog}/>}

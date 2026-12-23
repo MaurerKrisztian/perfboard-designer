@@ -6,7 +6,7 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/watch/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <priority>0.8</priority>
     <video:video>
       <video:thumbnail_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.jpg</video:thumbnail_loc>
@@ -28,6 +28,19 @@
       <video:content_loc>https://perfboarddesigner.com/video/schematic-showcase.mp4</video:content_loc>
       <video:duration>234</video:duration>
       <video:publication_date>2026-12-13T16:44:41+00:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/watch/3d-enclosure-designer/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <priority>0.8</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/3d-enclosure-designer.jpg</video:thumbnail_loc>
+      <video:title>Design a 3D-printable enclosure</video:title>
+      <video:description>Fit a case around a 555 LED blinker, choose a lid, add openings for the LED and screw terminal, then export the base and lid as an STL file.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/3d-enclosure-designer.mp4</video:content_loc>
+      <video:duration>224</video:duration>
+      <video:publication_date>2026-12-22T11:07:20+00:00</video:publication_date>
     </video:video>
   </url>
   <url>

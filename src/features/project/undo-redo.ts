@@ -6,6 +6,7 @@ import {ILine} from "../../interfaces/line.interface";
 import {addToBoard, takeOffBoard} from "../placed-parts";
 import {setBoardSetup} from "../board-type";
 import {BoardState} from "../../state/BoardState";
+import {ProjectState} from "../../state/ProjectState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {buildChanged} from "../build-guide";
@@ -58,6 +59,10 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     // The same part on the other layout, so both stay one part whichever is open.
     const twin = twinOf(change.part);
     if (twin) applyPartFacts(twin, facts);
+    return;
+  }
+  if (change.kind === "enclosure") {
+    ProjectState.enclosure = direction === "apply" ? change.to : change.from;
     return;
   }
   if (change.kind === "description") {

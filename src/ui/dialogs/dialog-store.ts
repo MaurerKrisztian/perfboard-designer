@@ -33,6 +33,7 @@ export type OpenDialog =
   | {kind: "description"; fromShare?: boolean}
   | {kind: "part-list"}
   | {kind: "export-pdf"}
+  | {kind: "enclosure"}
   // The autorouter's settings (AutorouteDialog.tsx).
   | {kind: "autoroute"}
   // The auto-placer's settings (AutoplaceDialog.tsx).

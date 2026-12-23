@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <!-- Google Analytics, only once the visitor accepts it: consent.js -->
+    <script src="../../consent.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D enclosure walkthrough | Perfboard Designer</title>
+    <meta name="description" content="Fit a case around a 555 LED blinker, choose a lid, add openings for the LED and screw terminal, then export the base and lid as an STL file." />
+    <link rel="canonical" href="https://perfboarddesigner.com/watch/3d-enclosure-designer/" />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="icon" type="image/png" href="../../favicon.png" />
+
+    <!-- Link previews (Facebook, LinkedIn, Discord, Slack, X...) -->
+    <meta property="og:type" content="video.other" />
+    <meta property="og:site_name" content="Perfboard Designer" />
+    <meta property="og:title" content="Design a 3D-printable enclosure" />
+    <meta property="og:description" content="Fit a case around a 555 LED blinker, choose a lid, add openings for the LED and screw terminal, then export the base and lid as an STL file." />
+    <meta property="og:url" content="https://perfboarddesigner.com/watch/3d-enclosure-designer/" />
+    <meta property="og:image" content="https://perfboarddesigner.com/video/3d-enclosure-designer.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta property="og:image:alt" content="Exploded view of a 555 blinker board between the lid and base of an orange enclosure" />
+    <meta property="og:video" content="https://perfboarddesigner.com/video/3d-enclosure-designer.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="1920" />
+    <meta property="og:video:height" content="1080" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    <link rel="stylesheet" href="/src/watch/watch.css" />
+    <!-- demo:jsonld (written by node demo/make.cjs web --enclosure) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      "name": "Design a 3D-printable enclosure",
+      "description": "Fit a case around a 555 LED blinker, choose a lid, add openings for the LED and screw terminal, then export the base and lid as an STL file.",
+      "thumbnailUrl": [
+        "https://perfboarddesigner.com/video/3d-enclosure-designer.jpg",
+        "https://perfboarddesigner.com/video/3d-enclosure-designer.webp"
+      ],
+      "contentUrl": "https://perfboarddesigner.com/video/3d-enclosure-designer.mp4",
+      "uploadDate": "2026-12-22T11:07:20+00:00",
+      "duration": "PT3M44S",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "name": "Krisztian Maurer",
+        "url": "https://github.com/MaurerKrisztian"
+      },
+      "transcript": "Let’s build a case for this little LED blinker, starting with just the project file. In Perfboard Designer, choose Case on the left. You can also find it in the View menu. The exploded view separates the lid, board, and base. The size comes from the board and everything mounted on it. Drag to orbit. Right-drag to pan. Scroll to zoom, or use the plus and minus buttons. Fit brings everything back into view. The ruler turns the measurements on and off. Open takes the lid off. Try the top, front, and right views, then return to 3D. With the lid closed, let’s try the six finishes. You can pick a custom color, too. This only changes the preview. I’ll set the walls to 2.4 mm. Watch the outside dimensions change in the corner. A radius of zero gives square corners. I’ll round them off with a 6 mm radius. Side clearance leaves room around the board. Top clearance adds space above the tallest part. The screw lid has four holes for M3 screws. Hide the board to see the posts they go into. The shorter standoffs line up with free mounting holes. Switch them off if you’re using your own supports. Board lift sets the space underneath. The designer raises it if parts on the underside need more room. Switch to Inset rim and the screw posts disappear. A lip on the lid now fits inside the base. Rim clearance adjusts the gap on each side. I’ll try a third of a millimeter. Set vent slots to zero for a solid lid. Now let’s try nine. Under Cutouts, choose Align to a part. Select the LED. The opening is centered over the lens. Linked holes follow the part when it moves. Here the lens sits behind the lid. Check the distance against your actual hardware. The screw terminal gets a rectangular opening on the left wall. The offsets let me fine-tune it without losing the link. Unlink turns it into a fixed cutout. I’ll undo that to keep it aligned. For a cable, I’ll add a round hole on the front. Drag the crosshair to move it, and the dot on the edge to resize it. For an exact fit, type the diameter, the offset from center, and the height from the bottom. Let’s add a rectangle. Use the panel menu to move it to the right wall, the back, or the lid. Change the rectangle to a slot, set its width and depth, and move it toward the back edge. Too close to the rim, and export stops. Move the slot back in. Notice how the vents leave space around it. Select any cutout in the list to edit it. The trash button removes it. Undo and Redo let you compare. In X-ray view, check how the board sits inside the case. Look from the side for clearance under the lid. Reset restores the defaults. Undo brings back the entire design. Save to project keeps the settings with your board. When I reopen Case, all my cutouts are still here. If I close without saving, I can keep editing or discard just the latest changes. Remove saved enclosure clears the design from the project. The editor’s Undo restores it. Print shows the exact layout for export. The base sits flat, with the lid upside down beside it. Choose the base alone, the lid alone, or both together. Check the space they’ll need on your print bed. Download the STL. In your slicer, use millimeters. Check the fit against your parts before printing.",
+      "hasPart": [
+        {
+          "@type": "Clip",
+          "name": "View controls",
+          "startOffset": 0,
+          "endOffset": 36.54,
+          "url": "https://perfboarddesigner.com/watch/3d-enclosure-designer/?t=0"
+        },
+        {
+          "@type": "Clip",
+          "name": "Shell & size",
+          "startOffset": 36.54,
+          "endOffset": 62.6,
+          "url": "https://perfboarddesigner.com/watch/3d-enclosure-designer/?t=36.54"
+        },
+        {
+          "@type": "Clip",
+          "name": "Lid & mounts",
+          "startOffset": 62.6,
+          "endOffset": 98.44,
+          "url": "https://perfboarddesigner.com/watch/3d-enclosure-designer/?t=62.6"
+        },
+        {
+          "@type": "Clip",
+          "name": "Panel cutouts",
+          "startOffset": 98.44,
+          "endOffset": 167.17,
+          "url": "https://perfboarddesigner.com/watch/3d-enclosure-designer/?t=98.44"
+        },
+        {
+          "@type": "Clip",
+          "name": "Project edits",
+          "startOffset": 167.17,
+          "endOffset": 198.44,
+          "url": "https://perfboarddesigner.com/watch/3d-enclosure-designer/?t=167.17"
+        },
+        {
+          "@type": "Clip",
+          "name": "STL export",
+          "startOffset": 198.44,
+          "endOffset": 224,
+          "url": "https://perfboarddesigner.com/watch/3d-enclosure-designer/?t=198.44"
+        }
+      ]
+    }
+    </script>
+    <!-- /demo:jsonld -->
+</head>
+
+<body>
+  <header class="site-header">
+    <a class="brand" href="../../" aria-label="Perfboard Designer home">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+          <circle cx="6" cy="6" r="2" />
+          <circle cx="18" cy="6" r="2" />
+          <circle cx="6" cy="18" r="2" />
+          <circle cx="18" cy="18" r="2" />
+          <path d="M8 6h8M6 8v8M18 8v8M8 18h8" />
+        </svg>
+      </span>
+      <span class="brand-title">Perfboard Designer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="#chapters">Chapters</a>
+      <a href="#transcript">Transcript</a>
+      <a href="../../guide/">Guide</a>
+      <a href="../../learn/">Learn</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+    </nav>
+    <a class="button button-small" href="../../app/">Open the designer</a>
+  </header>
+
+  <main>
+    <section class="watch-hero">
+      <p class="eyebrow">3D enclosure designer · <!-- demo:length -->3:44<!-- /demo:length --></p>
+      <h1>Design a 3D-printable enclosure</h1>
+      <p class="lead">Fit a case around a 555 LED blinker, choose a lid, add openings for the LED and screw terminal, then export the base and lid as an STL file.</p>
+    </section>
+
+    <figure class="hero-shot watch-video">
+      <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">3D enclosure designer</span></div>
+      <video id="demoVideo" controls preload="metadata" playsinline width="1920" height="1080" poster="../../video/3d-enclosure-designer.webp"
+             aria-label="3D enclosure walkthrough, with English captions">
+        <source src="../../video/3d-enclosure-designer.mp4" type="video/mp4" />
+        <track kind="captions" src="../../video/3d-enclosure-designer.vtt" srclang="en" label="English" />
+        <a href="../../video/3d-enclosure-designer.mp4">Download the demo video (MP4, <!-- demo:size -->23 MB<!-- /demo:size -->)</a>
+      </video>
+    </figure>
+
+    <div class="watch-actions">
+      <a class="button" href="../../app/">Open the designer →</a>
+      <a class="button button-ghost" href="../../guide/#enclosure">Enclosure guide</a>
+      <a class="button button-ghost" href="../../learn/555-led-blinker/">Build the 555 blinker yourself</a>
+    </div>
+
+    <section id="chapters" class="section watch-section">
+      <h2>Chapters</h2>
+      <p class="section-lead">To follow along, open the 555 LED blinker example in the designer and select <strong>Case</strong> on the left.</p>
+      <!-- demo:chapters (written by node demo/make.cjs web --enclosure) -->
+      <ol class="watch-chapters">
+        <li><a href="?t=0" data-seek><span class="chapter-time">0:00</span> View controls</a></li>
+        <li><a href="?t=36.54" data-seek><span class="chapter-time">0:36</span> Shell &amp; size</a></li>
+        <li><a href="?t=62.6" data-seek><span class="chapter-time">1:02</span> Lid &amp; mounts</a></li>
+        <li><a href="?t=98.44" data-seek><span class="chapter-time">1:38</span> Panel cutouts</a></li>
+        <li><a href="?t=167.17" data-seek><span class="chapter-time">2:47</span> Project edits</a></li>
+        <li><a href="?t=198.44" data-seek><span class="chapter-time">3:18</span> STL export</a></li>
+      </ol>
+      <!-- /demo:chapters -->
+    </section>
+
+    <section id="transcript" class="section watch-section">
+      <h2>Transcript</h2>
+      <p class="section-lead">Everything the video says, chapter by chapter.</p>
+      <!-- demo:transcript (written by node demo/make.cjs web --enclosure) -->
+      <div class="watch-transcript">
+        <h3 id="view-controls"><a href="?t=0" data-seek>0:00</a> View controls</h3>
+        <p>Let’s build a case for this little LED blinker, starting with just the project file. In Perfboard Designer, choose Case on the left. You can also find it in the View menu. The exploded view separates the lid, board, and base. The size comes from the board and everything mounted on it. Drag to orbit. Right-drag to pan. Scroll to zoom, or use the plus and minus buttons. Fit brings everything back into view. The ruler turns the measurements on and off. Open takes the lid off. Try the top, front, and right views, then return to 3D.</p>
+        <h3 id="shell-size"><a href="?t=36.54" data-seek>0:36</a> Shell &amp; size</h3>
+        <p>With the lid closed, let’s try the six finishes. You can pick a custom color, too. This only changes the preview. I’ll set the walls to 2.4 mm. Watch the outside dimensions change in the corner. A radius of zero gives square corners. I’ll round them off with a 6 mm radius. Side clearance leaves room around the board. Top clearance adds space above the tallest part.</p>
+        <h3 id="lid-mounts"><a href="?t=62.6" data-seek>1:02</a> Lid &amp; mounts</h3>
+        <p>The screw lid has four holes for M3 screws. Hide the board to see the posts they go into. The shorter standoffs line up with free mounting holes. Switch them off if you’re using your own supports. Board lift sets the space underneath. The designer raises it if parts on the underside need more room. Switch to Inset rim and the screw posts disappear. A lip on the lid now fits inside the base. Rim clearance adjusts the gap on each side. I’ll try a third of a millimeter. Set vent slots to zero for a solid lid. Now let’s try nine.</p>
+        <h3 id="panel-cutouts"><a href="?t=98.44" data-seek>1:38</a> Panel cutouts</h3>
+        <p>Under Cutouts, choose Align to a part. Select the LED. The opening is centered over the lens. Linked holes follow the part when it moves. Here the lens sits behind the lid. Check the distance against your actual hardware. The screw terminal gets a rectangular opening on the left wall. The offsets let me fine-tune it without losing the link. Unlink turns it into a fixed cutout. I’ll undo that to keep it aligned. For a cable, I’ll add a round hole on the front. Drag the crosshair to move it, and the dot on the edge to resize it. For an exact fit, type the diameter, the offset from center, and the height from the bottom. Let’s add a rectangle. Use the panel menu to move it to the right wall, the back, or the lid. Change the rectangle to a slot, set its width and depth, and move it toward the back edge. Too close to the rim, and export stops. Move the slot back in. Notice how the vents leave space around it. Select any cutout in the list to edit it. The trash button removes it. Undo and Redo let you compare.</p>
+        <h3 id="project-edits"><a href="?t=167.17" data-seek>2:47</a> Project edits</h3>
+        <p>In X-ray view, check how the board sits inside the case. Look from the side for clearance under the lid. Reset restores the defaults. Undo brings back the entire design. Save to project keeps the settings with your board. When I reopen Case, all my cutouts are still here. If I close without saving, I can keep editing or discard just the latest changes. Remove saved enclosure clears the design from the project. The editor’s Undo restores it.</p>
+        <h3 id="stl-export"><a href="?t=198.44" data-seek>3:18</a> STL export</h3>
+        <p>Print shows the exact layout for export. The base sits flat, with the lid upside down beside it. Choose the base alone, the lid alone, or both together. Check the space they’ll need on your print bed. Download the STL. In your slicer, use millimeters. Check the fit against your parts before printing.</p>
+      </div>
+      <!-- /demo:transcript -->
+    </section>
+
+    <section class="cta">
+      <h2>Ready to plan your next build?</h2>
+      <p>It's free, open source and runs in your browser.</p>
+      <a class="button" href="../../app/">Open the designer →</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Perfboard Designer is open source, made by
+      <a href="https://github.com/MaurerKrisztian" target="_blank" rel="noopener">@MaurerKrisztian</a>
+      and <a href="../../contributors/">contributors</a>.
+    </p>
+    <nav aria-label="Footer">
+      <a href="../../">Home</a>
+      <a href="../">Full demo</a>
+      <a href="../../app/">Designer</a>
+      <a href="../../guide/">Guide</a>
+      <a href="../../learn/">Learn</a>
+      <a href="../../mcp-server/">MCP server</a>
+      <a href="../../contributors/">Contributors</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">Report a bug</a>
+      <a href="../../privacy/">Privacy</a>
+      <a href="#cookie-settings" data-consent-settings>Cookie settings</a>
+    </nav>
+  </footer>
+
+  <script type="module" src="/src/watch/watch.ts"></script>
+</body>
+</html>

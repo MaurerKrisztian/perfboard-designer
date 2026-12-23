@@ -15,6 +15,7 @@ import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
 import {readRequirements, RequiredPart} from "./requirements";
 import {getComponentDefinition, samePartAnyPackage} from "../parts/component-definitions";
+import {readEnclosure} from "./enclosure";
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
@@ -355,10 +356,10 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 16: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard. A version 2 board
+// Versions 2 to 17: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard and version 17 the enclosure. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
 
 function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
@@ -377,13 +378,15 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
     throw new ProjectFileError(error instanceof Error ? error.message : "Invalid requirements.");
   }
   const description = readDescription(data.description);
+  const enclosure = board.type !== "breadboard" && readEnclosure(data.enclosure);
   // Any version may have one: older editors leave it be, and a file without the field is the same.
   const build = readBuildPlan(data.build, (value: unknown) => r.place(value));
   // Any version may have one too, as older readers skip it.
   const {schematic, skipped: schematicSkipped} = readSchematic(data.schematic, readRequiredPart);
   const result = r.result(board, {
     pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
-    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
+    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}),
+    ...(enclosure ? {enclosure} : {}), ...(build ? {build} : {}),
     ...(schematic ? {schematic} : {}),
   });
   // Any version may have one as well (version 16), older readers skipping it.

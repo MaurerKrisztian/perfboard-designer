@@ -5901,3 +5901,9 @@ button.ask-chip:hover {
     left: auto;
   }
 }
+
+button.board-enclosure-btn {
+  width: 100%;
+  color: var(--copper-hi);
+  font-size: .84rem;
+}

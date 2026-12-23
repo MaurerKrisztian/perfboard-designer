@@ -1,0 +1,329 @@
+WEBVTT
+
+1
+00:00:00.125 --> 00:00:03.078
+Let’s build a case for this little LED blinker,
+
+2
+00:00:03.078 --> 00:00:05.230
+starting with just the project file.
+
+3
+00:00:05.425 --> 00:00:08.614
+In Perfboard Designer, choose Case on the left.
+
+4
+00:00:08.614 --> 00:00:11.029
+You can also find it in the View menu.
+
+5
+00:00:11.225 --> 00:00:15.058
+The exploded view separates the lid, board, and base.
+
+6
+00:00:15.058 --> 00:00:18.328
+The size comes from the board and everything mounted on it.
+
+7
+00:00:18.526 --> 00:00:19.681
+Drag to orbit.
+
+8
+00:00:19.681 --> 00:00:21.497
+Right-drag to pan.
+
+9
+00:00:21.497 --> 00:00:24.727
+Scroll to zoom, or use the plus and minus buttons.
+
+10
+00:00:24.915 --> 00:00:27.486
+Fit brings everything back into view.
+
+11
+00:00:27.486 --> 00:00:30.207
+The ruler turns the measurements on and off.
+
+12
+00:00:30.390 --> 00:00:32.134
+Open takes the lid off.
+
+13
+00:00:32.134 --> 00:00:34.684
+Try the top, front, and right views,
+
+14
+00:00:34.684 --> 00:00:36.465
+then return to 3D.
+
+15
+00:00:36.658 --> 00:00:40.003
+With the lid closed, let’s try the six finishes.
+
+16
+00:00:40.003 --> 00:00:42.233
+You can pick a custom color, too.
+
+17
+00:00:42.233 --> 00:00:44.362
+This only changes the preview.
+
+18
+00:00:44.548 --> 00:00:47.245
+I’ll set the walls to 2.4 mm.
+
+19
+00:00:47.245 --> 00:00:50.340
+Watch the outside dimensions change in the corner.
+
+20
+00:00:50.521 --> 00:00:53.501
+A radius of zero gives square corners.
+
+21
+00:00:53.501 --> 00:00:56.336
+I’ll round them off with a 6 mm radius.
+
+22
+00:00:56.526 --> 00:00:59.509
+Side clearance leaves room around the board.
+
+23
+00:00:59.509 --> 00:01:02.527
+Top clearance adds space above the tallest part.
+
+24
+00:01:02.730 --> 00:01:06.237
+The screw lid has four holes for M3 screws.
+
+25
+00:01:06.237 --> 00:01:08.821
+Hide the board to see the posts they go into.
+
+26
+00:01:09.023 --> 00:01:12.405
+The shorter standoffs line up with free mounting holes.
+
+27
+00:01:12.405 --> 00:01:14.932
+Switch them off if you’re using your own supports.
+
+28
+00:01:15.129 --> 00:01:17.680
+Board lift sets the space underneath.
+
+29
+00:01:17.680 --> 00:01:21.422
+The designer raises it if parts on the underside need more room.
+
+30
+00:01:21.626 --> 00:01:25.096
+Switch to Inset rim and the screw posts disappear.
+
+31
+00:01:25.096 --> 00:01:28.228
+A lip on the lid now fits inside the base.
+
+32
+00:01:28.416 --> 00:01:31.098
+Rim clearance adjusts the gap on each side.
+
+33
+00:01:31.098 --> 00:01:33.073
+I’ll try a third of a millimeter.
+
+34
+00:01:33.304 --> 00:01:36.453
+Set vent slots to zero for a solid lid.
+
+35
+00:01:36.453 --> 00:01:38.281
+Now let’s try nine.
+
+36
+00:01:38.564 --> 00:01:41.389
+Under Cutouts, choose Align to a part.
+
+37
+00:01:41.389 --> 00:01:43.139
+Select the LED.
+
+38
+00:01:43.139 --> 00:01:45.252
+The opening is centered over the lens.
+
+39
+00:01:45.456 --> 00:01:48.011
+Linked holes follow the part when it moves.
+
+40
+00:01:48.011 --> 00:01:50.016
+Here the lens sits behind the lid.
+
+41
+00:01:50.016 --> 00:01:52.467
+Check the distance against your actual hardware.
+
+42
+00:01:52.668 --> 00:01:54.931
+The screw terminal gets a rectangular opening
+
+43
+00:01:54.931 --> 00:01:56.340
+on the left wall.
+
+44
+00:01:56.340 --> 00:01:59.711
+The offsets let me fine-tune it without losing the link.
+
+45
+00:01:59.921 --> 00:02:02.162
+Unlink turns it into a fixed cutout.
+
+46
+00:02:02.162 --> 00:02:04.236
+I’ll undo that to keep it aligned.
+
+47
+00:02:04.418 --> 00:02:07.930
+For a cable, I’ll add a round hole on the front.
+
+48
+00:02:07.930 --> 00:02:09.361
+Drag the crosshair to move it,
+
+49
+00:02:09.361 --> 00:02:11.973
+and the dot on the edge to resize it.
+
+50
+00:02:12.149 --> 00:02:14.706
+For an exact fit, type the diameter,
+
+51
+00:02:14.706 --> 00:02:17.907
+the offset from center, and the height from the bottom.
+
+52
+00:02:18.312 --> 00:02:20.225
+Let’s add a rectangle.
+
+53
+00:02:20.225 --> 00:02:22.862
+Use the panel menu to move it to the right wall,
+
+54
+00:02:22.862 --> 00:02:24.839
+the back, or the lid.
+
+55
+00:02:25.633 --> 00:02:27.475
+Change the rectangle to a slot,
+
+56
+00:02:27.475 --> 00:02:29.425
+set its width and depth,
+
+57
+00:02:29.425 --> 00:02:31.596
+and move it toward the back edge.
+
+58
+00:02:31.929 --> 00:02:34.795
+Too close to the rim, and export stops.
+
+59
+00:02:34.795 --> 00:02:36.990
+Move the slot back in.
+
+60
+00:02:36.990 --> 00:02:39.321
+Notice how the vents leave space around it.
+
+61
+00:02:39.674 --> 00:02:42.325
+Select any cutout in the list to edit it.
+
+62
+00:02:42.325 --> 00:02:44.313
+The trash button removes it.
+
+63
+00:02:44.313 --> 00:02:46.831
+Undo and Redo let you compare.
+
+64
+00:02:47.283 --> 00:02:51.006
+In X-ray view, check how the board sits inside the case.
+
+65
+00:02:51.006 --> 00:02:53.573
+Look from the side for clearance under the lid.
+
+66
+00:02:53.750 --> 00:02:55.915
+Reset restores the defaults.
+
+67
+00:02:55.915 --> 00:02:58.307
+Undo brings back the entire design.
+
+68
+00:02:58.503 --> 00:03:01.353
+Save to project keeps the settings with your board.
+
+69
+00:03:01.353 --> 00:03:05.042
+When I reopen Case, all my cutouts are still here.
+
+70
+00:03:05.478 --> 00:03:08.321
+If I close without saving, I can keep editing
+
+71
+00:03:08.321 --> 00:03:10.910
+or discard just the latest changes.
+
+72
+00:03:12.157 --> 00:03:16.062
+Remove saved enclosure clears the design from the project.
+
+73
+00:03:16.062 --> 00:03:18.365
+The editor’s Undo restores it.
+
+74
+00:03:18.562 --> 00:03:21.426
+Print shows the exact layout for export.
+
+75
+00:03:21.426 --> 00:03:24.623
+The base sits flat, with the lid upside down beside it.
+
+76
+00:03:25.045 --> 00:03:26.395
+Choose the base alone,
+
+77
+00:03:26.395 --> 00:03:27.349
+the lid alone,
+
+78
+00:03:27.349 --> 00:03:29.235
+or both together.
+
+79
+00:03:29.235 --> 00:03:31.636
+Check the space they’ll need on your print bed.
+
+80
+00:03:33.933 --> 00:03:35.528
+Download the STL.
+
+81
+00:03:35.528 --> 00:03:37.968
+In your slicer, use millimeters.
+
+82
+00:03:37.968 --> 00:03:40.825
+Check the fit against your parts before printing.
