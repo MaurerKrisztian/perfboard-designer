@@ -67,6 +67,7 @@ const config = ({command}: ConfigEnv): UserConfig => ({
         privacy: "privacy/index.html",
         watch: "watch/index.html",
         schematicShowcase: "watch/schematic-editor/index.html",
+        communityBuildsVideo: "watch/community-builds/index.html",
       },
     },
   },
