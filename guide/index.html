@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-22",
+          "dateModified": "2026-12-23",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -67,13 +67,14 @@
             {"@type": "Question", "name": "Does it work on a phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. On a phone or tablet the board fills the screen, with the tools on a toolbar along the bottom. Tap + to add a part, tap the board to place it, drag to pan and pinch to zoom. Tap a part to select it, and a bar shows what you can do to it."}},
             {"@type": "Question", "name": "Where are my projects saved?", "acceptedAnswer": {"@type": "Answer", "text": "In your own browser, automatically as you edit. Use File, Save Project to File to keep a copy on disk, or Share Link to send the board to someone."}},
             {"@type": "Question", "name": "Can I share a board without an account?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. File, Share Link makes a link that carries the whole board. Whoever opens it gets their own copy as a new project. No account is needed."}},
-            {"@type": "Question", "name": "Where can I ask a question or show my build?", "acceptedAnswer": {"@type": "Answer", "text": "On the Perfboard Designer Discord server (Help, Join the Discord in the editor): show your boards and builds, ask about circuits, layouts and soldering, and suggest features. Bugs can go there or on GitHub."}}
+            {"@type": "Question", "name": "How do I show my build to other people?", "acceptedAnswer": {"@type": "Answer", "text": "Choose File, Publish Build in the editor. Your board gets a page of its own among the community builds, with your photos and story, the board in 3D, its parts list and its build steps. Others can react to it and open a copy to build it too. Publishing needs a free account."}},
+            {"@type": "Question", "name": "Where can I ask a question?", "acceptedAnswer": {"@type": "Answer", "text": "On the Perfboard Designer Discord server (Help, Join the Discord in the editor): ask about circuits, layouts and soldering, show what you're working on, and suggest features. Bugs can go there or on GitHub."}}
           ]
         }
       ]
     }
     </script>
-  <link rel="stylesheet" href="../assets/landing.7abd9116.css">
+  <link rel="stylesheet" href="../assets/landing.04c8f2cc.css">
   <link rel="stylesheet" href="../assets/guide.b8903659.css">
 </head>
 
@@ -98,6 +99,7 @@
       <a href="#stripboard">Stripboard</a>
       <a href="#shortcuts">Shortcuts</a>
       <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
       <a href="../mcp-server/">AI agents</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
       <a class="nav-extra" href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
@@ -118,8 +120,8 @@
       <p class="lead">
         Everything you need to plan a perfboard (protoboard) or stripboard (Veroboard) circuit in
         Perfboard Designer: setting up the board, placing parts, routing jumper wires, cutting
-        strips, checking what's connected, building and checking the board in 3D, and sharing or exporting the
-        finished layout.
+        strips, checking what's connected, building and checking the board in 3D, sharing or exporting the
+        finished layout, and publishing what you've built.
       </p>
       <p class="guide-meta">About 10 minutes to read · Works in any modern desktop browser · Free, no sign-up · <a href="../watch/">Or watch the demo video</a></p>
     </div>
@@ -149,6 +151,7 @@
           <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
           <li><a href="#saving">Save, share and export</a></li>
+          <li><a href="#publish">Publish your build</a></li>
           <li><a href="#ai">Design with AI</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
           <li><a href="#tips">Layout tips</a></li>
@@ -944,6 +947,7 @@
             <li><strong>What's next</strong> shows the parts of the steps to come, faintly. <strong>Start again</strong> takes every tick off.</li>
             <li>Your ticks are kept in this browser with the project, so you can close it and carry on later. If you change a part after ticking it, it comes back to do again.</li>
             <li><strong>Print the steps</strong> makes a PDF of the build steps, each with a picture and a box to tick, to take to the bench. The <a href="#export-pdf">project PDF</a> can include them too.</li>
+            <li>Once every step is ticked off, <strong>It works? Show it off</strong> <a href="#publish">publishes your build</a> as a page of its own.</li>
             <li>The board can't be changed while it's on: pick any tool, press <kbd>Esc</kbd> or click <strong>Leave build mode</strong> to go back to editing.</li>
           </ul>
           <h3 id="build-order">Change the order</h3>
@@ -1348,7 +1352,7 @@
             sync now, or sign out. When you sign out, you can also remove your projects from that
             browser, which is a good idea on a computer that isn't yours. They stay in your account.
             <strong>More › Delete account</strong> deletes your account and everything in it from
-            the server for good.
+            the server for good, the <a href="#publish">builds you've published</a> too.
           </p>
           <p>
             After you sign in, you're asked once whether you'd like a few emails a year: new
@@ -1499,6 +1503,47 @@
           </ul>
         </section>
 
+        <section id="publish">
+          <h2>Publish your build</h2>
+          <p>
+            <strong>File › Publish Build…</strong> (also in <strong>Share</strong>, and at the end of the
+            <a href="#build-mode">build guide</a>) gives your board a page of its own among the
+            <a href="https://builds.perfboarddesigner.com/">community builds</a>: your photos and your
+            story, with the board in 3D, its wiring, its parts list, its wire lengths and its build steps
+            made for you from the project. People light up its LEDs to say what they think, and can open
+            a copy to build it themselves.
+          </p>
+          <figure class="hero-shot">
+            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Publish your build</span></div>
+            <img src="../images/publish-build.webp" width="1080" height="810" loading="lazy" decoding="async"
+                 alt="The Publish your build dialog with an LM386 amplifier: its pictures, title, one-line summary and story on the left, and on the right the card it becomes in the gallery with a checklist of what it needs" />
+            <figcaption>The words start from your project's name and description. The card on the right shows how it will look.</figcaption>
+          </figure>
+          <ol>
+            <li><strong>Add photos</strong> of the real thing: drop them anywhere on the dialog, paste them, or pick up to six. The first is the cover. The board's 3D picture is there already; <strong>Turn it</strong> picks its best side.</li>
+            <li><strong>Say what it is:</strong> a title and one line for the gallery and search results.</li>
+            <li><strong>Tell its story:</strong> how it works, what went wrong, what you'd do differently. It takes the same Markdown as a <a href="#description">description</a>, and a part's name, like <code>R1</code> or <code>U1.8</code>, lights it up on the page's picture of the board.</li>
+            <li><strong>Sign in and publish it.</strong> You choose the name shown with your builds. Your Google name and email never are.</li>
+          </ol>
+          <p>
+            A build needs a photo of it, or a few sentences about it if nobody has soldered it yet.
+            What you write is kept in this browser until you publish, so you can close the dialog and
+            come back to it.
+          </p>
+          <h3 id="publish-after">After you publish</h3>
+          <ul>
+            <li>The link works right away, for anyone you send it to. A new build joins the gallery and search engines once it's been checked, which usually takes a maintainer's quick look.</li>
+            <li><strong>File › My Builds…</strong> has all your builds: the reactions they've had, how often they were read and copied, and <strong>Edit</strong> and <strong>Delete</strong>. When there are new reactions, your initial at the top right shows how many.</li>
+            <li>The page keeps its own copy of the board, so what you change in the project afterwards doesn't show there. To bring it up to date, open the project, choose <strong>File › Publish Build…</strong> again and save the changes with <strong>Update the board too</strong> on. The link stays the same.</li>
+            <li>Whoever opens a copy of your board gets a project of their own, with your name and a link back to your page in its description.</li>
+          </ul>
+          <p>
+            <a href="https://builds.perfboarddesigner.com/rules/">What belongs here</a> says what makes a
+            good post, and what doesn't belong. For a board you only want to show a few people, use a
+            <a href="#saving">share link</a> instead.
+          </p>
+        </section>
+
         <section id="ai">
           <h2>Design boards with an AI assistant</h2>
           <p>
@@ -1644,8 +1689,12 @@
               <p>Yes. Choose Share › Self-contained to put the whole board in the link. Whoever opens it gets their own copy as a new project. No account is needed.</p>
             </details>
             <details>
-              <summary>Where can I ask a question or show my build?</summary>
-              <p>On the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a> (Help › Join the Discord in the editor): show your boards and builds, ask about circuits, layouts and soldering, and suggest features. Bugs can go there or on <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+              <summary>How do I show my build to other people?</summary>
+              <p>Choose File › Publish Build… in the editor. Your board gets a page of its own among the <a href="https://builds.perfboarddesigner.com/">community builds</a>, with your photos and story, the board in 3D, its parts list and its build steps. Others can react to it and open a copy to build it too. Publishing needs a free account. <a href="#publish">More on publishing a build</a>.</p>
+            </details>
+            <details>
+              <summary>Where can I ask a question?</summary>
+              <p>On the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a> (Help › Join the Discord in the editor): ask about circuits, layouts and soldering, show what you're working on, and suggest features. Bugs can go there or on <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">GitHub</a>.</p>
             </details>
           </div>
         </section>
@@ -1669,6 +1718,7 @@
       <a href="../">Home</a>
       <a href="../app/">Designer</a>
       <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
       <a href="../mcp-server/">MCP server</a>
       <a href="../contributors/">Contributors</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
