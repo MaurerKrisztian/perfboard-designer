@@ -26,6 +26,86 @@ const {WorkspaceState} = await load("state/WorkspaceState");
 const {readProjectFile} = await load("project-file/read-project-file");
 const example = readProjectFile(JSON.parse(readFileSync("examples/perfboard-555-blinker.json", "utf8"))).project;
 
+test("Circuit details are included until they're turned off in this browser", async () => {
+  const name = "features/assistant/circuit-details";
+  const {detailsIncluded, setDetailsIncluded, hasCircuit} = await load(name);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const {error} = console;
+  const saved = new Map();
+  const reopen = async () => {
+    vite.moduleGraph.invalidateModule(await vite.moduleGraph.getModuleByUrl("/src/" + name + ".ts", true));
+    return (await load(name)).detailsIncluded();
+  };
+  try {
+    Object.defineProperty(globalThis, "localStorage", {configurable: true, value: {
+      getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value),
+    }});
+    assert.equal(detailsIncluded(), true);
+    setDetailsIncluded(false);
+    assert.equal(detailsIncluded(), false);
+    assert.equal(await reopen(), false);
+    setDetailsIncluded(true);
+    assert.equal(await reopen(), true);
+    // Without its saved choice, it can't tell whether it was turned off.
+    console.error = () => {};
+    Object.defineProperty(globalThis, "localStorage", {configurable: true, get() {throw new Error("blocked");}});
+    assert.equal(await reopen(), false);
+    setDetailsIncluded(false);
+    assert.equal(detailsIncluded(), false);
+  } finally {
+    console.error = error;
+    Object.defineProperty(globalThis, "localStorage", previous);
+  }
+  const empty = {...example, wires: [], pads: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [],
+    requirements: undefined, schematic: undefined, breadboard: undefined, description: undefined};
+  assert.equal(hasCircuit(empty), false);
+  assert.equal(hasCircuit(example), true);
+  assert.equal(hasCircuit({...empty, breadboard: empty}), false);
+  assert.equal(hasCircuit({...empty, breadboard: example}), true);
+  assert.equal(hasCircuit({...empty, description: "A blinker"}), true);
+});
+
+test("An applied change isn't called undone once another project is open", async () => {
+  const {followChange} = await load("features/assistant/apply");
+  const {HistoryState} = await load("state/HistoryState");
+  const make = () => {
+    const change = {type: "add", kind: "line", line: {}};
+    HistoryState.record(change);
+    return followChange(change);
+  };
+  HistoryState.clear();
+  const [first, second] = [make(), make()];
+  assert.deepEqual([first(), second()], ["applied", "latest"]);
+  HistoryState.changeIndex--;
+  assert.deepEqual([first(), second()], ["latest", "undone"]);
+  HistoryState.clear();
+  assert.deepEqual([first(), second()], ["applied", "undone"]);
+  make();
+  assert.deepEqual([first(), second()], ["applied", "undone"]);
+  HistoryState.clear();
+});
+
+test("The chat shows 10 credits for each dollar and still sends the service its own units", async () => {
+  const {creditsToNano, creditSummary, remainingNano} = await load("features/assistant/credits");
+  const dollar = 1e9;
+  const now = new Date("2026-12-31T23:30:00Z");
+  const show = (limitNano, costNano = 0, heldNano = 0) => creditSummary({limitNano, costNano, heldNano}, now);
+  assert.deepEqual(show(dollar), {left: "10 of 10 credits left", details: "0 used this month. Resets January 1 (UTC).", blocked: undefined});
+  // A small cost never disappears, and used and left still add up to the limit.
+  assert.deepEqual(show(dollar, 330_000), {left: "9.99 of 10 credits left", details: "0.01 used this month. Resets January 1 (UTC).", blocked: undefined});
+  assert.equal(show(1000 * dollar, 0.25 * dollar).left, "9,997.5 of 10,000 credits left");
+  // Before, during and after a reply: what the service holds meanwhile isn't spent, so it never goes back up.
+  const reply = [show(2 * dollar), show(2 * dollar, 0, 0.6 * dollar), show(2 * dollar, 0.04 * dollar)];
+  assert.deepEqual(reply.map(it => it.left), ["20 of 20 credits left", "20 of 20 credits left", "19.6 of 20 credits left"]);
+  assert.match(reply[1].details, /^0 used this month, 6 of the rest reserved/);
+  assert.match(show(dollar, 0.4 * dollar, 0.6 * dollar).blocked, /reserved/);
+  assert.equal(show(dollar, dollar).blocked, "No credits left this month.");
+  // The limit was lowered below what was already spent.
+  assert.equal(show(dollar, 2 * dollar).left, "0 of 10 credits left");
+  assert.equal(remainingNano({limitNano: dollar, costNano: 2 * dollar, heldNano: 0}), 0);
+  assert.deepEqual(["7.5", "0.1", "10000"].map(creditsToNano), [0.75 * dollar, 0.01 * dollar, 1000 * dollar]);
+});
+
 test("Shopping lists preserve copied row markers, alignment, inline formatting and links", () => {
   const [before, table, after] = answerBlocks([
     "### Shopping list", "",

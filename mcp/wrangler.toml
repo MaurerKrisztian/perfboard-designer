@@ -122,6 +122,9 @@ new_sqlite_classes = ["AccountHolder", "UserIndex", "LiveLinkHolder"]
 GOOGLE_CLIENT_ID = "948437971111-tjjclq5gsaachbilim3gvvf0sp8jhdnp.apps.googleusercontent.com"
 # The pages that may use accounts, comma-separated; https://perfboarddesigner.com when unset.
 # ACCOUNT_ORIGINS = "https://perfboarddesigner.com"
+# The domain whose subdomains may ask who's signed in, by a cookie good for nothing else (docs/accounts.md).
+# Every host of it receives that cookie. Leave unset for none. Does nothing on a server outside the domain.
+SHARED_COOKIE_DOMAIN = "perfboarddesigner.com"
 # How many GB the builds' photos and boards may take before no more are stored. 8 when unset, inside the 10 GB
 # R2 stores for nothing: Cloudflare bills what's above that and can't be told to stop there.
 # BUILDS_STORAGE_GB = "8"

@@ -31,9 +31,16 @@
 }
 
 .ai-heading h2 {
-  flex: 1;
   font-size: 1rem;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.ai-credits {
+  flex: 1;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--silk-dim);
 }
 
 .ai-heading button { padding: 0.4rem; }
@@ -48,8 +55,6 @@
   font-size: 0.8rem;
   color: var(--silk-dim);
 }
-
-.ai-account > span:last-child::first-letter { text-transform: uppercase; }
 
 .ai-log {
   flex: 1;

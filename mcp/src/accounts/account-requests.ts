@@ -6,7 +6,9 @@ import {pngResponse, svgResponse} from "../image-requests";
 import {AccountHolder, AccountProjectMeta, MAX_ACCOUNT_PROJECTS, refusalOf, userIndex} from "./account-holder";
 import {verifyGoogleIdToken} from "./google-id-token";
 import {failure, json, readBody} from "./replies";
-import {makeSessionToken, readSessionToken, Session, sessionCookie, sessionCookieFrom} from "./session";
+import {
+  identityCookie, identityCookieFrom, makeIdentityToken, newSession, readSessionToken, Session, sessionCookie, sessionCookieFrom, signSession,
+} from "./session";
 import type {UserIndex} from "./user-index";
 import {EmailConsent, unsubscribePage, unsubscribeSub, unsubscribeToken, unsubscribeUrl, WORDING} from "./email-consent";
 import {liveLink, LiveLinkEnv} from "./live-links";
@@ -24,6 +26,7 @@ import {isModerator, moderatorsOnPage, setModerator} from "../build-posts/roles"
 //   POST   /account/sign-in              {credential}: Google's ID token → a session cookie
 //   POST   /account/sign-out             {everywhere?}: clears the cookie (and every device's session)
 //   GET    /account                      who's signed in, with their email choice
+//   GET    /account/identity             the same for our services on other subdomains, by their own cookie
 //   PUT    /account/emails               {news, deals, wording, source}: their email choice
 //   DELETE /account                      deletes the account and its projects
 //   GET    /account/projects             the account's projects (no files)
@@ -55,6 +58,8 @@ export interface AccountEnv extends LiveLinkEnv, BuildPostsEnv {
   ADMIN_EMAILS?: string;
   // Comma-separated: the pages that may use accounts; https://perfboarddesigner.com when unset.
   ACCOUNT_ORIGINS?: string;
+  // The domain whose subdomains may ask who's signed in (session.ts, the identity cookie); none when unset.
+  SHARED_COOKIE_DOMAIN?: string;
 }
 
 const DEFAULT_ORIGINS = "https://perfboarddesigner.com";
@@ -86,6 +91,20 @@ function withAccountCors(response: Response, origin: string): Response {
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
 }
 
+function setCookies(response: Response, ...cookies: (string | undefined)[]): Response {
+  for (const cookie of cookies) if (cookie) response.headers.append("Set-Cookie", cookie);
+  return response;
+}
+
+// An answer that also signs the browser out, here and in the services that go by the identity cookie.
+const signedOut = (request: Request, env: AccountEnv, response: Response) =>
+  setCookies(response, sessionCookie(request, undefined), identityCookie(request, env.SHARED_COOKIE_DOMAIN));
+
+async function sharedIdentity(request: Request, env: AccountEnv, session: Session): Promise<string | undefined> {
+  const token = await makeIdentityToken(env.SESSION_SECRET!, session);
+  return identityCookieFrom(request) === token ? undefined : identityCookie(request, env.SHARED_COOKIE_DOMAIN, token, session);
+}
+
 // A shared project's live link key and the addresses of its file and pictures.
 function liveAddresses(base: string, key: string | undefined) {
   if (!key) return {};
@@ -109,7 +128,7 @@ export async function handleAccountRequest(request: Request, env: AccountEnv, ba
     const reason = refusalOf(err);
     if (reason) {
       const error = reason === "banned" ? "This account has been banned." : "Signed out. Sign in again.";
-      return withAccountCors(json(401, {error, reason}, {"Set-Cookie": sessionCookie(request, undefined)}), origin);
+      return withAccountCors(signedOut(request, env, json(401, {error, reason})), origin);
     }
     console.error(err);
     return withAccountCors(failure(500, "Something went wrong on the server. Try again later."), origin);
@@ -127,8 +146,17 @@ async function route(request: Request, env: AccountEnv, base: string, later: Lat
     const identity = typeof body.credential === "string" ? await verifyGoogleIdToken(body.credential, env.GOOGLE_CLIENT_ID!.trim()) : undefined;
     if (!identity) return failure(401, "Google's sign-in couldn't be checked. Try again.");
     const profile = await account(env, identity.sub).signIn(identity);
-    const token = await makeSessionToken(secret, identity);
-    return json(200, {user: await publicUser(env, profile.email, profile)}, {"Set-Cookie": sessionCookie(request, token)});
+    const session = newSession(identity);
+    return setCookies(json(200, {user: await publicUser(env, profile.email, profile)}),
+      sessionCookie(request, await signSession(secret, session)), await sharedIdentity(request, env, session));
+  }
+
+  if (pathname === "/account/identity" && method === "GET") {
+    const token = identityCookieFrom(request);
+    const who = token ? await readSessionToken(secret, token, "identity") : undefined;
+    // The account has the last word, as for a session: signed out everywhere, banned or deleted.
+    if (!who || !await account(env, who.sub).profile(who.iat)) return failure(401, "Not signed in.", {reason: "signed-out"});
+    return json(200, {sub: who.sub, user: {email: who.email, ...(isAdmin(env, who) ? {admin: true} : {})}});
   }
 
   const cookie = sessionCookieFrom(request);
@@ -136,9 +164,9 @@ async function route(request: Request, env: AccountEnv, base: string, later: Lat
   if (pathname === "/account/sign-out" && method === "POST") {
     const body = await readBody(request, 1000);
     if (session && !(body instanceof Response) && body.everywhere === true) await account(env, session.sub).endSessions();
-    return json(200, {signedOut: true}, {"Set-Cookie": sessionCookie(request, undefined)});
+    return signedOut(request, env, json(200, {signedOut: true}));
   }
-  if (!session) return json(401, {error: "Not signed in.", reason: "signed-out"}, {"Set-Cookie": sessionCookie(request, undefined)});
+  if (!session) return signedOut(request, env, failure(401, "Not signed in.", {reason: "signed-out"}));
   const holder = account(env, session.sub);
 
   if (pathname === "/projects" && method === "POST" && storeSnapshot) {
@@ -160,14 +188,16 @@ async function route(request: Request, env: AccountEnv, base: string, later: Lat
   if (pathname === "/account") {
     if (method === "GET") {
       const profile = await holder.profile(session.iat);
-      return profile ? json(200, {user: await publicUser(env, session.email, profile)}) : failure(401, "Not signed in.", {reason: "signed-out"});
+      if (!profile) return failure(401, "Not signed in.", {reason: "signed-out"});
+      // Also gives the identity cookie to a session from before there was one.
+      return setCookies(json(200, {user: await publicUser(env, session.email, profile)}), await sharedIdentity(request, env, session));
     }
     if (method === "DELETE") {
       // What it published first: should that fail, there's still an account to try again from.
       await holder.profile(session.iat);
       if (buildPostsOn(env)) await deleteAuthor(env, session.sub, later);
       await holder.deleteAccount(session.iat);
-      return json(200, {deleted: true}, {"Set-Cookie": sessionCookie(request, undefined)});
+      return signedOut(request, env, json(200, {deleted: true}));
     }
   }
 

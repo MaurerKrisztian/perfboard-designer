@@ -14,8 +14,19 @@ function session() {
   return AccountState.status === "signed-in" ? AccountState.user?.email : undefined;
 }
 
-const panel = createStore<{account?: string; user?: Profile; open?: boolean; revision: number}>({revision: 0});
+const panel = createStore<{account?: string; user?: Profile; open?: boolean; revision: number;
+  moved?: {project?: string; key?: string}}>({revision: 0});
 const Chat = __PERFBOARD_AI_URL__ ? lazy(() => import("./Chat")) : undefined;
+
+// Each project has a conversation of its own, so opening another starts a new one.
+const conversation = (project?: string, moved = panel.get().moved) => moved && moved.project === project ? moved.key : project;
+
+// A design from the chat that opens as a new project takes the conversation with it.
+export function openFromChat(open: () => void) {
+  const key = conversation(ProjectState.current?.id);
+  open();
+  panel.set({moved: {project: ProjectState.current?.id, key}});
+}
 
 export function useAssistantProfile() {
   const account = useEditor(session);
@@ -110,6 +121,7 @@ class PanelBoundary extends Component<{children: ReactNode}> {
 export function Assistant() {
   useAccessCheck();
   const open = useStore(panel, state => state.open);
+  const moved = useStore(panel, state => state.moved);
   const project = useEditor(() => ProjectState.current?.id);
   const user = useAssistantProfile();
   if (!user || !Chat || open === undefined) return null;
@@ -121,7 +133,7 @@ export function Assistant() {
       }}>
       <PanelBoundary>
         <Suspense fallback={<button onClick={close}>Loading assistant…</button>}>
-          <Chat key={JSON.stringify([project, user.email, user.plan])} user={user} refresh={refresh} open={open} close={close}/>
+          <Chat key={JSON.stringify([conversation(project, moved), user.email, user.plan])} user={user} refresh={refresh} open={open} close={close}/>
         </Suspense>
       </PanelBoundary>
     </aside>

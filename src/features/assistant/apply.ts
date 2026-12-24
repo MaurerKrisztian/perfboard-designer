@@ -67,8 +67,22 @@ export function latestChange() {
   return HistoryState.changes[HistoryState.changeIndex];
 }
 
-export function changeStatus(change: IChange) {
+type ChangeStatus = "latest" | "applied" | "undone";
+
+function changeStatus(change: IChange): ChangeStatus {
   const index = HistoryState.changes.indexOf(change);
   if (index < 0 || index > HistoryState.changeIndex) return "undone";
   return index === HistoryState.changeIndex ? "latest" : "applied";
+}
+
+// Follows a change just made for as long as Undo can reach it. Opening another project starts a new
+// history, which leaves the change as it was in the project it belongs to.
+export function followChange(change: IChange) {
+  const history = HistoryState.changes;
+  let status: ChangeStatus = "latest";
+  return () => {
+    if (HistoryState.changes === history) status = changeStatus(change);
+    else if (status === "latest") status = "applied";
+    return status;
+  };
 }

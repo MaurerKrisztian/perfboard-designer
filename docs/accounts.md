@@ -73,12 +73,22 @@ cookie belongs to `projects.perfboarddesigner.com`, which is the same site as th
 first-party cookie. A copy on another domain, such as the `github.io` address, would be a different
 site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
 
+That cookie reaches no other host. `SHARED_COOKIE_DOMAIN` (`mcp/wrangler.toml`) turns on a second one,
+`pd_identity`, for services on other subdomains to know who's signed in. Every host of the domain
+receives it, so it's good only for `GET /account/identity`: it can't read or change an account or its
+projects. Leave the setting unset for a server that has no such services.
+
 ## How it works
 
 - **Signing in.** Google's button (Google Identity Services, loaded when a sign-in option is visible) gives the page an ID token. The page posts it to `/account/sign-in`. The Worker checks
   the token's signature against Google's published keys, and checks that it was made for this
   client id, is current, and has a verified email. Then it sets an `HttpOnly`, `SameSite=Lax`
-  session cookie signed with `SESSION_SECRET`, good for 30 days. The page can't read it.
+  session cookie signed with `SESSION_SECRET`, good for 30 days. The page can't read it. The identity
+  cookie comes with it and ends with it. A session from before there was one gets it from `GET /account`,
+  which the editor asks when it opens.
+- **Other services** pass the `pd_identity` cookie they were sent to `GET /account/identity`, with an
+  allowed `Origin`. The Worker checks the signature and asks the account, so signing out everywhere, a
+  ban and deleting the account count there at once. `npm --prefix mcp test` covers both cookies.
 - **Storage.** Each account is one Durable Object (`AccountHolder`, named by Google's `sub` id). It
   holds the profile and a SQLite table of projects (name, file, revision, share key). Limits: 150
   projects, 50 MB per account, 1 MB per project (`MAX_ACCOUNT_PROJECTS` and `MAX_ACCOUNT_BYTES` in
@@ -140,6 +150,12 @@ site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
   - **Subscribers**: everyone who agreed to be emailed (see Emails below), banned accounts left
     out, with *Download CSV*.
 
+- **The list for other Workers** (`UserDirectory`, `mcp/src/accounts/user-directory.ts`). A Worker on
+  the same Cloudflare account can read ids and emails through a service binding to this entrypoint:
+  `GET /users?q=&offset=&limit=` answers `{users: [{sub, email}], more}`, at most 100 at a time, and
+  `GET /users/<sub>` one of them. No route leads to it, so it isn't on the internet, and it checks no
+  session: the Worker bound to it must show the list to maintainers only.
+
 ## Emails
 
 Perfboard Designer may email someone news only if they asked for it. Signing in with Google isn't
@@ -187,8 +203,9 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 | `POST /projects` | `{project, id?, name?}` | Public snapshot and picture links |
 | `GET /account/snapshots?cursor=…` | | Own `{projects: [{id, name?, storedAt}], nextCursor}` |
 | `DELETE /account/snapshots/<id>` | | `{deleted: true}`, or 404 for a missing or unowned snapshot |
-| `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session cookie |
-| `POST /account/sign-out` | `{everywhere?: true}` | clears the cookie (`everywhere` ends every session) |
+| `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session and identity cookies |
+| `POST /account/sign-out` | `{everywhere?: true}` | clears the cookies (`everywhere` ends every session) |
+| `GET /account/identity` | | by the identity cookie alone: `{sub, user: {email, admin?}}` |
 | `GET /account` | | `{user: {email, name?, picture?, admin?, emails?: {news, deals, at}}}`: `emails` is absent until they've answered |
 | `PUT /account/emails` | `{news, deals, wording, source: "account" \| "prompt"}` | `{emails}`: the full record |
 | `DELETE /account` | | deletes the account, its projects and its published builds |

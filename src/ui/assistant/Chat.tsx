@@ -1,6 +1,8 @@
 import {useEffect, useRef, useState} from "react";
 import {chat, chatBody, Entry, errorMessage, Profile, Reply, Results} from "../../features/assistant/api";
 import {canEditBoard, editBase} from "../../features/assistant/apply";
+import {detailsIncluded, hasCircuit, setDetailsIncluded} from "../../features/assistant/circuit-details";
+import {creditsToNano, creditSummary, remainingNano} from "../../features/assistant/credits";
 import {reviewData, reviewPasses} from "../../features/assistant/review";
 import {previewEdits, Preview, Quality} from "../../features/assistant/edits";
 import {SelectionState} from "../../state/SelectionState";
@@ -70,17 +72,13 @@ function Matches({results, close}: {results: Results; close: () => void}) {
   );
 }
 
-function remaining(user: Profile) {
-  return Math.max(0, user.limitNano - user.costNano - user.heldNano) / 1e9;
-}
-
 export default function Chat({open, close, user, refresh}: {
   open: boolean; close: () => void; user: Profile; refresh: () => void;
 }) {
   const [quality, setQuality] = useState<Quality>("balanced");
-  const [limits, setLimits] = useState({fast: "0.75", balanced: "0.75", thorough: "0.75"});
+  const [limits, setLimits] = useState({fast: "7.5", balanced: "7.5", thorough: "7.5"});
   const [draft, setDraft] = useState("");
-  const [include, setInclude] = useState(false);
+  const [include, setInclude] = useState(detailsIncluded);
   const [webSearch, setWebSearch] = useState(true);
   const [turns, setTurns] = useState<Turn[]>([]);
   const request = useRef<AbortController | null>(null);
@@ -94,7 +92,8 @@ export default function Chat({open, close, user, refresh}: {
   const phone = usePhoneLayout();
   const running = turns[turns.length - 1]?.status === "running";
   const editTask = user.plan === "pro";
-  const available = remaining(user) > 0;
+  const credits = creditSummary(user);
+  const available = !credits.blocked;
   const passes = reviewPasses[quality];
 
   useEffect(() => () => request.current?.abort(), []);
@@ -112,7 +111,10 @@ export default function Chat({open, close, user, refresh}: {
     const controller = new AbortController();
     request.current = controller;
     const key = crypto.randomUUID();
-    const turn: Turn = {key, question, text: "", status: "running", attachment: include ? label : undefined};
+    const task = editTask ? "design" : /\b(?:find|search for|look up|catalog)\b/i.test(question) ? "find" : "help";
+    // An empty board has nothing to include. The assistant starts a new design there.
+    let newDesign = task === "design" && perfboard && canEditBoard() && !(include && hasCircuit(getSaveJson()));
+    const turn: Turn = {key, question, text: "", status: "running", attachment: include && !newDesign ? label : undefined};
     const update = (patch: Partial<Turn>) => setTurns(list =>
       list.map(item => item.key === key ? {...item, ...patch} : item));
     follow.current = true;
@@ -120,19 +122,15 @@ export default function Chat({open, close, user, refresh}: {
     setDraft("");
     if (!phone) input.current?.focus();
     try {
-      const lookup = !editTask && /\b(?:find|search for|look up|catalog)\b/i.test(question);
-      const task = editTask ? "design" : lookup ? "find" : "help";
-      let newDesign = !include && task === "design" && perfboard && canEditBoard();
       const base = task === "design" && canEditBoard() ? editBase() : undefined;
       const details = () => base
         ? boardContext(base.project, SelectionState.parts.map(p => p.ref), true) : circuitContext();
-      let context = include ? details() : undefined;
+      let context = include && !newDesign ? details() : undefined;
       const entries = history(turns, include).slice(user.editorFeedback ? -12 : -6);
       // Older Workers reject unknown keys. Snapshot this choice for the whole message.
       const search = user.webSearch ? webSearch : undefined;
       const webSources = new Set<string>();
-      let budget = editTask ? Math.min(Math.round(Number(limits[quality]) * 1e9),
-        user.limitNano - user.costNano - user.heldNano) : undefined;
+      let budget = editTask ? Math.min(creditsToNano(limits[quality]), remainingNano(user)) : undefined;
       const account = (result: Reply) => {
         if (result.sources?.length) {
           for (const url of result.sources) webSources.add(url);
@@ -151,7 +149,7 @@ export default function Chat({open, close, user, refresh}: {
       account(reply);
       if (snapshot && reply.steps && user.editorFeedback) {
         const outcome = await followTools(reply, {
-          snapshot, signal: controller.signal, shared: !!context, visuals: passes > 0, schematic,
+          snapshot, signal: controller.signal, shared: include, visuals: passes > 0, schematic,
           stage: stage => update({stage}),
           consent: async actions => {
             const allow = await new Promise<boolean>(resolve => {
@@ -177,8 +175,13 @@ export default function Chat({open, close, user, refresh}: {
             return true;
           },
           next: async review => {
+            // Follow-ups work on a draft, even one that started from an empty board.
+            if (include && newDesign) {
+              context = details();
+              newDesign = false;
+            }
             if (!context || budget === undefined) return "Usage could not be confirmed. No further requests sent.";
-            if (budget < 1) return "Spending limit reached. No further requests sent.";
+            if (budget < 1) return "This message reached its credit limit. No further requests sent.";
             try {
               const body = chatBody("design", question, entries, context, false, budget, review, search);
               const result = await chat(crypto.randomUUID(), body, controller.signal, update, true);
@@ -219,7 +222,7 @@ export default function Chat({open, close, user, refresh}: {
           }
           if (pass === reviews) break;
           if (!reply.usage || !budget || budget < 1) {
-            problem += " Review skipped. Spending limit reached.";
+            problem += " Review skipped. This message reached its credit limit.";
             break;
           }
           update({stage: "Reviewing schematic · " + (pass + 1) + " of " + reviews + "…"});
@@ -265,7 +268,7 @@ export default function Chat({open, close, user, refresh}: {
           controller.signal.throwIfAborted();
           update({stage: `Reviewing board layout · ${pass + 1} of ${passes}…`});
           try {
-            if (!reply.usage || !budget || budget < 1) {note = "Review skipped. Spending limit reached."; break;}
+            if (!reply.usage || !budget || budget < 1) {note = "Review skipped. This message reached its credit limit."; break;}
             const review = await reviewData(reply, preview, problem);
             controller.signal.throwIfAborted();
             const next = chatBody("design", question, entries, context, newDesign, budget, review, search);
@@ -292,7 +295,7 @@ export default function Chat({open, close, user, refresh}: {
       update({status: "done", ...reply});
     } catch (error) {
       update({status: "failed", error: controller.signal.aborted
-        ? "Reply stopped. This request may still use credit." : errorMessage(error)});
+        ? "Reply stopped. This request may still use credits." : errorMessage(error)});
       setDraft(text => text || question);
     } finally {
       request.current = null;
@@ -305,13 +308,13 @@ export default function Chat({open, close, user, refresh}: {
     <>
       <div className="ai-heading">
         <Icon name="sparkle"/><h2>AI assistant</h2>
+        <span className="ai-credits" title={credits.details}>{credits.left}</span>
         {!!turns.length && <button className="btn-quiet" disabled={running} title="New chat" aria-label="New chat"
-          onClick={() => {setTurns([]); setDraft(""); setInclude(false); input.current?.focus();}}><Icon name="plus"/></button>}
+          onClick={() => {setTurns([]); setDraft(""); input.current?.focus();}}><Icon name="plus"/></button>}
         <button className="btn-quiet" title="Close assistant" aria-label="Close assistant" onClick={close}><Icon name="x"/></button>
       </div>
       {user.trial && <div className="ai-account">
         <span><b>{user.trial === "live" ? "Live" : "Simulated"}</b> · {user.email}</span>
-        <span>${remaining(user).toFixed(5)} left</span>
       </div>}
       <div className="ai-log" ref={log} role="log" aria-label="Conversation" aria-busy={running}
         onScroll={e => {
@@ -321,7 +324,7 @@ export default function Chat({open, close, user, refresh}: {
         {!turns.length && <div className="ai-welcome">
           <h3>What are you working on?</h3>
           <p>{editTask && schematic ? "Ask about the circuit, change connections or tidy the drawing." : editTask && editable
-            ? "Describe a circuit to build, ask a question or search for parts. Include circuit details to work on an existing board."
+            ? "Describe a circuit to build, ask about the one on your board or search for parts."
             : "Ask about the editor or search for a part by name."}</p>
         </div>}
         {turns.map(turn => <div className="ai-turn" key={turn.key}>
@@ -338,7 +341,7 @@ export default function Chat({open, close, user, refresh}: {
             : !turn.text && <p role="status">Thinking…</p>)}
           {turn.status === "running" && turn.consent && <section className="ai-review" aria-label="Share circuit details">
             <p>Let the AI use parts, wiring, checks and notes from this project
-              {passes ? ", including layout images after edits," : ""} for this message? Follow-ups use the remaining message budget.</p>
+              {passes ? ", including layout images after edits," : ""} for this message? Follow-ups count toward this message’s credit limit.</p>
             <div className="ai-controls">
               <button onClick={() => turn.consent?.(false)}>Keep local</button>
               <button className="btn-accent" onClick={() => turn.consent?.(true)}>Share and continue</button>
@@ -348,7 +351,7 @@ export default function Chat({open, close, user, refresh}: {
           {turn.status === "done" && turn.tools && <EditorTools request={turn.tools} close={close}/>}
           {turn.status === "done" && turn.link && <EditorTools request={turn.link} close={close}/>}
           {turn.status === "done" && turn.review && <Proposal review={turn.review}/>}
-          {turn.searchSkipped && <p className="ai-attached">A review skipped web search to stay within budget.</p>}
+          {turn.searchSkipped && <p className="ai-attached">A review skipped web search to stay within the credit limit.</p>}
           {turn.error && <p className="ai-warning" role="alert">{turn.error}</p>}
         </div>)}
       </div>
@@ -358,13 +361,16 @@ export default function Chat({open, close, user, refresh}: {
             ? "Restart the trial to enable AI follow-ups. Trial usage and settings will reset."
             : "Update the service to enable AI follow-ups."}
         </p>}
-        {!available && <div className="ai-access" role="status">
-          AI budget used up. <button type="button" onClick={refresh}>Refresh</button>
+        {credits.blocked && !running && <div className="ai-access" role="status">
+          {credits.blocked} <button type="button" onClick={refresh}>Refresh</button>
         </div>}
         <div className="ai-options">
-          <label className="ai-context"><input type="checkbox" checked={include} disabled={running} onChange={e => setInclude(e.target.checked)}/>
+          <label className="ai-context"><input type="checkbox" checked={include} disabled={running} onChange={e => {
+            setInclude(e.target.checked);
+            setDetailsIncluded(e.target.checked);
+          }}/>
             Include circuit details</label>
-          <label className="ai-context" title="Let OpenAI search public sources when useful. Search fees count toward your budget.">
+          <label className="ai-context" title="Let OpenAI search public sources when useful. Searches use credits too.">
             <input type="checkbox" checked={!!user.webSearch && webSearch} disabled={running || !user.webSearch}
               onChange={e => setWebSearch(e.target.checked)}/>Web search
           </label>
@@ -404,13 +410,13 @@ export default function Chat({open, close, user, refresh}: {
           </div>
         </div>
         {editTask && <details className="ai-budget">
-          <summary>{passes ? "Up to " + passes + " layout reviews" : "No visual review"} · ${limits[quality]} limit</summary>
-          <label>Max USD per message <input type="number" min="0.01" max="1000" step="0.01"
+          <summary>{passes ? "Up to " + passes + " layout reviews" : "No visual review"} · up to {limits[quality]} credits</summary>
+          <label>Max credits per message <input type="number" min="0.1" max="10000" step="0.1"
             required disabled={running} value={limits[quality]} onChange={e => setLimits({...limits, [quality]: e.target.value})}/></label>
-          <p>Web searches, tool follow-ups and reviews share this budget. The service reserves estimated costs before each call.</p>
+          <p>Web searches, tool follow-ups and reviews count toward this limit. Estimated credits are reserved before each call.</p>
         </details>}
-        <p className="ai-disclosure">{editTask && passes > 0 && "Review shares the proposed circuit diagram and checks. " }{user.trial === "mock" ? "Simulated replies. No API credit used."
-          : "Send shares your message, recent chat and any included details with OpenAI. Usage counts toward your assigned budget."}
+        <p className="ai-disclosure">{editTask && passes > 0 && "Review shares the proposed circuit diagram and checks. " }{user.trial === "mock" ? "Simulated replies. Nothing is billed."
+          : "Send shares your message, recent chat and any included details with OpenAI. Each reply uses credits."}
           {user.webSearch && webSearch && user.trial !== "mock" && " Search queries may go to third parties."}</p>
       </form>
     </>

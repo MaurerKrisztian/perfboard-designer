@@ -87,6 +87,13 @@ declare module "cloudflare:workers" {
     constructor(ctx: DurableObjectState, env: Env);
   }
 
+  // A named export other Workers can bind to (a service binding); no route leads to it.
+  export abstract class WorkerEntrypoint<Env = unknown> {
+    protected ctx: ExecutionContext;
+    protected env: Env;
+    constructor(ctx: ExecutionContext, env: Env);
+  }
+
   interface DurableObjectId {
     toString(): string;
   }

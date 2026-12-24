@@ -30,6 +30,7 @@
     "registry:publish": "node registry.mjs --publish",
     "prepublishOnly": "npm run build",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
     "start": "node dist/server.js",
     "inspect": "npx @modelcontextprotocol/inspector node dist/server.js",
     "worker:dev": "wrangler dev --local-upstream localhost:8787 --var PERFBOARD_PROJECTS_URL:http://localhost:8787 --var PERFBOARD_BUILDS_URL:http://localhost:8787/builds --var PERFBOARD_EDITOR_URL:http://localhost:3000/app/ --var ACCOUNT_ORIGINS:http://localhost:3000",

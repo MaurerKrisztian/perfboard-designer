@@ -20,6 +20,7 @@ import {
 export {StoredProjectIndex} from "./project-index";
 export {AccountHolder} from "./accounts/account-holder";
 export {UserIndex} from "./accounts/user-index";
+export {UserDirectory} from "./accounts/user-directory";
 export {LiveLinkHolder} from "./accounts/live-links";
 // Uploaded with the Worker: build.mjs copies it next to worker.js.
 import resvgWasm from "./resvg.wasm";

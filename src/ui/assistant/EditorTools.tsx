@@ -11,6 +11,8 @@ import {changeSchematic, wantFit} from "../../features/schematic/schematic-docum
 import {showWorkspace} from "../../features/schematic/workspace";
 import type {ProjectFile} from "../../project-file/project-file";
 import {useEditor} from "../hooks/use-editor";
+import {usePhoneLayout} from "../hooks/use-media-query";
+import {openFromChat} from "./Assistant";
 
 function Picture({project, schematic}: {project: ProjectFile; schematic: boolean}) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -29,7 +31,8 @@ export function EditorTools({request, close}: {request: EditorRequest; close: ()
   const [result, setResult] = useState(request.result);
   const [error, setError] = useState("");
   const [dismissed, dismiss] = useState(false);
-  const [applied, setApplied] = useState(false);
+  const [applied, setApplied] = useState("");
+  const phone = usePhoneLayout();
   const [link, setLink] = useState("");
   const readLink = steps.some(s => s.tool === "read_share_link");
   const [run, setRun] = useState(!readLink && !steps.some(s => s.tool === "make_share_link"));
@@ -63,7 +66,7 @@ export function EditorTools({request, close}: {request: EditorRequest; close: ()
   }, [request, steps, link, run, dismissed, result]);
 
   if (dismissed) return <small>Dismissed</small>;
-  if (applied) return <small>Schematic created. Use Undo to restore the previous circuit.</small>;
+  if (applied) return <small>{applied}</small>;
   if (error) return <p role="alert" className="ai-warning">{error}</p>;
   const drawing = result?.project.schematic;
   const replace = !!(project.schematic || project.requirements?.components.length || project.requirements?.nets.length);
@@ -75,13 +78,14 @@ export function EditorTools({request, close}: {request: EditorRequest; close: ()
       }
       changeSchematic(drawing, [], true);
       wantFit();
-      setApplied(true);
+      setApplied("Schematic created. Use Undo to restore the previous circuit.");
       showWorkspace("schematic");
-      close();
     } else {
-      importSharedProject(result.project, result.name || "Assistant draft");
-      close();
+      openFromChat(() => importSharedProject(result.project, result.name || "Assistant draft"));
+      setApplied("Opened as a new project. The one it came from is unchanged.");
     }
+    // The chat covers the result on a phone. The conversation is still there when it's opened again.
+    if (phone) close();
   };
   return <section className="ai-review ai-tools" aria-label="Editor tools">
     <strong>{result?.schematicOnly ? "Schematic from wiring" : steps.map(s => s.tool.replace(/_/g, " ")).join(" → ")}</strong>
@@ -117,6 +121,7 @@ export interface LayoutDraft {
 
 export function LayoutPreview({draft, close}: {draft: LayoutDraft; close: () => void}) {
   const [status, setStatus] = useState<"ready" | "dismissed" | "applied">("ready");
+  const phone = usePhoneLayout();
   const stale = useEditor(() => status === "ready" && editBase().stamp !== draft.stamp);
   if (status !== "ready") return <small>{status === "applied" ? "Layout applied. Use Undo to restore the previous drawing." : "Dismissed"}</small>;
   return <section className="ai-review ai-tools" aria-label="Schematic layout">
@@ -132,7 +137,7 @@ export function LayoutPreview({draft, close}: {draft: LayoutDraft; close: () => 
         wantFit();
         showWorkspace("schematic");
         setStatus("applied");
-        close();
+        if (phone) close();
       }}>Apply layout</button>
     </div>
   </section>;

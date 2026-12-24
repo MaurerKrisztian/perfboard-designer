@@ -1,5 +1,5 @@
 import {memo, useEffect, useRef, useState} from "react";
-import {applyEdits, canEditBoard, changeStatus, editBase, latestChange} from "../../features/assistant/apply";
+import {applyEdits, canEditBoard, editBase, followChange, latestChange} from "../../features/assistant/apply";
 import type {Preview} from "../../features/assistant/edits";
 import {drawProjectThumbnail} from "../../features/project/project-thumbnail";
 import {undo} from "../../features/project/undo-redo";
@@ -50,11 +50,12 @@ function BoardPicture({preview}: {preview: Preview}) {
 // Recheck a pending proposal when history moves, and again in applyEdits at the point of use.
 // Typing in the composer and hovering the board need no new snapshot.
 export const Proposal = memo(function Proposal({review}: {review: Review}) {
-  const [change, setChange] = useState<IChange>();
+  const [applied, setApplied] = useState<{change: IChange; status: ReturnType<typeof followChange>}>();
+  const change = applied?.change;
   const [dismissed, dismiss] = useState(false);
   const [error, setError] = useState("");
   const board = useEditor(() => canEditBoard() ? BoardState.setup.type : undefined);
-  const status = useEditor(() => change ? changeStatus(change) : latestChange());
+  const status = useEditor(() => applied ? applied.status() : latestChange());
   if (dismissed) return <small>Proposal dismissed</small>;
   if (status === "undone") return <small>Changes undone</small>;
   const otherBoard = board && board !== review.preview.project.board.type;
@@ -74,7 +75,10 @@ export const Proposal = memo(function Proposal({review}: {review: Review}) {
       <div className="ai-controls">
         <button type="button" onClick={() => dismiss(true)}>Dismiss</button>
         <button type="button" className="btn-accent" disabled={!!error || stale || !board || otherBoard} onClick={() => {
-          try {setChange(applyEdits(review.preview, review.stamp));}
+          try {
+            const change = applyEdits(review.preview, review.stamp);
+            if (change) setApplied({change, status: followChange(change)});
+          }
           catch (e) {setError(e instanceof Error ? e.message : "Couldn’t apply changes.");}
         }}>Apply changes</button>
       </div></>}
