@@ -2,6 +2,7 @@ import {Icon} from "../components/Icon";
 import {Menu, MenuBar, MenuCheckbox, MenuControl, MenuDivider, MenuItem, MenuLink} from "./Menu";
 import {ProjectNameButton} from "./ProjectNameButton";
 import {AccountButton} from "./AccountButton";
+import {AssistantButton} from "../assistant/Assistant";
 import {openDialog} from "../dialogs/dialog-store";
 import {openProjectsDialog} from "../dialogs/ProjectsDialog";
 import {DISCORD_INVITE_URL} from "../dialogs/DiscordInviteDialog";
@@ -114,6 +115,7 @@ export function AppHeader() {
 
       <div className="header-actions">
         <WorkspaceSwitch/>
+        {!!__PERFBOARD_AI_URL__ && <AssistantButton/>}
         <DescriptionButton/>
         <button className="btn btn-quiet" title="Share this board" onClick={() => openDialog({kind: "share"})}>
           <Icon name="link"/><span className="btn-label">Share</span>

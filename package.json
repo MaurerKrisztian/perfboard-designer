@@ -28,10 +28,12 @@
   },
   "license": "AGPL-3.0-only",
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.160.1",
-    "vanilla-picker": "2.12.1"
+    "vanilla-picker": "2.12.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

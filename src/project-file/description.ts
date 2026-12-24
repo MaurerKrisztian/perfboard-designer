@@ -109,7 +109,7 @@ const ADDRESS = String.raw`https?:\/\/(?:[^\s()<>"]|\([^\s()<>"]*\))+`;
 // part stops at the next mark it can't hold, so a long hostile line can't make this crawl.
 const INLINE = new RegExp(String.raw`\`([^\`\n]+)\`|\[([^[\]\n]+)\]\((${ADDRESS})\)|\*\*(.+?)\*\*|\*(?=\S)([^*]*?\S)\*|(${ADDRESS})`, "gi");
 
-function inlineHtml(text: string, find?: FindMention): string {
+export function inlineHtml(text: string, find?: FindMention): string {
   let html = "";
   let at = 0;
   for (const match of text.matchAll(INLINE)) {

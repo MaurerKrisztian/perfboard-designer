@@ -4980,6 +4980,16 @@ svg.tool-icon {
   gap: 0.45rem;
 }
 
+/* Leave the menus and project name usable when the optional assistant is in the header.
+   The phone layout gives the workspace buttons a separate row. */
+@media (min-width: 1201px) and (max-width: 1480px) {
+  .header-actions:has(#assistantButton) .workspace-switch .btn-label { display: none; }
+}
+
+@media (min-width: 769px) and (max-width: 1120px) {
+  .header-actions:has(#assistantButton) > button:not(#assistantButton) .btn-label { display: none; }
+}
+
 /* A tag on a button's corner for a new feature people should spot ("New"):
    silkscreen white, ringed in the panel's colour so it reads as cut out of what's behind it. */
 button.has-badge {

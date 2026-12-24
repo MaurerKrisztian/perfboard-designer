@@ -1,4 +1,4 @@
-import {boardOverhang, boardSizePx, drawBoard, iconsUsedBy, PLAIN_VIEW} from "../../board-render";
+import {boardOverhang, boardSizePx, BoardView, drawBoard, iconsUsedBy, PLAIN_VIEW} from "../../board-render";
 import type {ProjectFile} from "../../project-file/project-file";
 import {CanvasPainter} from "../board-canvas/canvas-painter";
 import {browserIcons} from "../board-canvas/browser-icons";
@@ -12,18 +12,18 @@ const WIDTH = 480;
 const HEIGHT = 300;
 const MARGIN = 22;
 
-function draw(canvas: HTMLCanvasElement, project: ProjectFile) {
+function draw(canvas: HTMLCanvasElement, project: ProjectFile, view: BoardView) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const {width, height} = boardSizePx(project.board);
-  const overhang = boardOverhang(project, PLAIN_VIEW);
+  const overhang = boardOverhang(project, view);
   const wholeWidth = width + overhang.left + overhang.right, wholeHeight = height + overhang.top + overhang.bottom;
-  const scale = Math.min((WIDTH - 2 * MARGIN) / wholeWidth, (HEIGHT - 2 * MARGIN) / wholeHeight);
+  const scale = Math.min((canvas.width - 2 * MARGIN) / wholeWidth, (canvas.height - 2 * MARGIN) / wholeHeight);
   // Where the board's corner goes, so the board and what passes its edges are centred together.
-  const left = (WIDTH - wholeWidth * scale) / 2 + overhang.left * scale;
-  const top = (HEIGHT - wholeHeight * scale) / 2 + overhang.top * scale;
+  const left = (canvas.width - wholeWidth * scale) / 2 + overhang.left * scale;
+  const top = (canvas.height - wholeHeight * scale) / 2 + overhang.top * scale;
 
-  ctx.clearRect(0, 0, WIDTH, HEIGHT);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
   ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
   ctx.shadowBlur = 16;
@@ -33,15 +33,16 @@ function draw(canvas: HTMLCanvasElement, project: ProjectFile) {
   ctx.restore();
 
   ctx.setTransform(scale, 0, 0, scale, left, top);
-  drawBoard(new CanvasPainter(ctx), project, PLAIN_VIEW);
+  drawBoard(new CanvasPainter(ctx), project, view);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-export function drawProjectThumbnail(canvas: HTMLCanvasElement, project: ProjectFile) {
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
-  draw(canvas, project);
+export function drawProjectThumbnail(canvas: HTMLCanvasElement, project: ProjectFile,
+  {width = WIDTH, height = HEIGHT, view = PLAIN_VIEW} = {}) {
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas, project, view);
   // Parts whose icon hasn't loaded yet got their stand-in box: draw it again once they have.
   const icons = iconsUsedBy(project);
-  if (icons.some(icon => !browserIcons.image(icon))) void browserIcons.ready(icons).then(() => draw(canvas, project));
+  if (icons.some(icon => !browserIcons.image(icon))) void browserIcons.ready(icons).then(() => draw(canvas, project, view));
 }

@@ -79,7 +79,7 @@ export function comparePins(a: NetPin, b: NetPin): number {
 }
 
 // A pin as people and programs name it: "D1.K" for a polarized lead, else "U1.8".
-export function pinId(pin: NetPin): string {
+export function pinId(pin: Pick<NetPin, "ref" | "kind" | "label" | "pin">): string {
   return pin.kind === "standard-component" && pin.label ? `${pin.ref}.${pin.label}` : `${pin.ref}.${pin.pin}`;
 }
 

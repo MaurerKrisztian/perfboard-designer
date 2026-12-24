@@ -1,25 +1,46 @@
-import type { ConfigEnv, UserConfig } from "vite";
+import type { ConfigEnv, Plugin, UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // Perfboard Designer's own OAuth client for Sign in with Google (docs/accounts.md), which only
 // perfboarddesigner.com (and localhost) may use. Public: every page that signs in carries it.
 const PUBLIC_GOOGLE_CLIENT_ID = "948437971111-tjjclq5gsaachbilim3gvvf0sp8jhdnp.apps.googleusercontent.com";
 
-const config = ({command}: ConfigEnv): UserConfig => ({
+// The optional assistant's API: the local trial's in `--mode ai`, else PERFBOARD_AI_URL. Empty, the
+// default, for an editor without the assistant.
+const assistantUrl = ({command, mode}: ConfigEnv) => command === "serve" && mode === "ai"
+  ? "http://127.0.0.1:8791/ai/v1" : process.env.PERFBOARD_AI_URL?.trim() ?? "";
+
+// Without the assistant its chat is never opened, but the bundler would still read it and all it
+// imports, mcp/ included. An empty module in its place keeps the editor independent of both.
+const withoutAssistant = (): Plugin => ({
+  name: "without-assistant",
+  enforce: "pre",
+  resolveId: (id, importer) => id === "./Chat" && importer?.includes("/src/ui/assistant/") ? "\0without-assistant" : undefined,
+  load: id => id === "\0without-assistant" ? "export default undefined;" : undefined,
+});
+
+const config = ({command, mode}: ConfigEnv): UserConfig => ({
   base: "",
   // The editor's UI is React (src/ui/); the other pages are static HTML.
-  plugins: [react()],
+  plugins: [react(), ...(assistantUrl({command, mode}) ? [] : [withoutAssistant()])],
   publicDir: 'assets',
   server: {
     port: 3000,
+    // Generated videos, Python environments and build output can exhaust Linux file
+    // watchers when running the standalone editor and a trial side by side.
+    watch: {ignored: ["**/demo/build/**", "**/dist/**"]},
   },
   // Bundled up front: found only when the 3D view is first opened, they'd make the dev server
   // reload the page then.
   optimizeDeps: {
-    include: ["three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js",
+    include: [...(assistantUrl({command, mode}) ? ["zod", "@resvg/resvg-wasm"] : []),
+      "three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js",
       "three/examples/jsm/geometries/RoundedBoxGeometry.js"],
   },
   define: {
+    // Optional HTTP client only. Normal builds and dev servers have no assistant.
+    __PERFBOARD_AI_TRIAL__: JSON.stringify(command === "serve" && mode === "ai"),
+    __PERFBOARD_AI_URL__: JSON.stringify(assistantUrl({command, mode})),
     // Where short links' projects are stored (src/features/project/project-storage.ts): the public
     // service unless PERFBOARD_PROJECTS_URL is set when the editor is built or run, e.g.
     // `PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start` with a local Worker
