@@ -68,7 +68,7 @@
         you choose to share or publish them or sign in. This page says what's kept, where, why, for how
         long, and how to delete it.
       </p>
-      <p class="guide-meta">Last updated 23 December 2026</p>
+      <p class="guide-meta">Last updated 24 December 2026</p>
     </div>
 
     <div class="guide-layout">
@@ -82,6 +82,7 @@
           <li><a href="#sharing">Share links</a></li>
           <li><a href="#builds">Builds you publish</a></li>
           <li><a href="#reacting">Reactions and reports</a></li>
+          <li><a href="#assistant">The AI assistant</a></li>
           <li><a href="#mcp">The MCP server</a></li>
           <li><a href="#analytics">Analytics and cookies</a></li>
           <li><a href="#others">Other services</a></li>
@@ -115,7 +116,8 @@
             browser's own storage, and so is how far you've got building a board with its build guide,
             in the editor or on a shared board's page (which keeps the ticks of the last 30 boards you
             built there), and what you've written about a build you haven't published yet and which projects you've
-            published. They're never sent anywhere unless you share or publish a board or sign in.
+            published. They're never sent anywhere unless you share or publish a board, sign in or
+            include your circuit in a message to the <a href="#assistant">AI assistant</a>.
             Clearing this site's data in your browser deletes them, so keep copies with
             <strong>File › Save Project to File</strong>.
           </p>
@@ -143,16 +145,19 @@
             time, and can ban an account that misuses the service. A ban keeps the account's projects but stops it signing in.
           </p>
           <p>
-            Signing in sets one cookie, <code>pd_session</code>, on projects.perfboarddesigner.com. It
-            keeps you signed in for up to 30 days, is needed for the account to work, and isn't used
-            for anything else.
+            Signing in sets two cookies, which last up to 30 days and go when you sign out.
+            <code>pd_session</code>, on projects.perfboarddesigner.com, keeps you signed in.
+            <code>pd_identity</code>, shared by perfboarddesigner.com and its subdomains, tells the
+            site's other services which account is asking, and can't open or change your projects.
+            They're needed for the account to work and aren't used for anything else.
           </p>
           <p>
             Your account is kept until you delete it. <strong>Delete account</strong> (click your
             initial at the top right of the designer, then <strong>More</strong>) deletes the account,
             its projects, its live links and the builds it published from the server at once; copies may remain in the hosting
             provider's backups for up to 30 days. The projects in your browser stay there. A live link
-            stops working as soon as you make the project private.
+            stops working as soon as you make the project private. The
+            <a href="#assistant">AI assistant's</a> record of your account is deleted separately, when you ask.
           </p>
           <p>
             The legal basis is that you asked for the service (signing in is your choice), and the
@@ -275,6 +280,55 @@
           </p>
         </section>
 
+        <section id="assistant">
+          <h2>The AI assistant in the designer</h2>
+          <p>
+            The designer has an optional AI assistant, <strong>Ask AI</strong>, which is being tried out
+            with a few signed-in people. If you don't see its button, you don't have access to it, and
+            none of your boards or messages are sent to it.
+          </p>
+          <p>
+            When you send it a message, Perfboard Designer's server passes the message to
+            <strong>OpenAI</strong>, whose AI models write the answer. OpenAI also receives
+          </p>
+          <ul>
+            <li>the recent messages and answers in the same chat;</li>
+            <li>details of your circuit, only if you tick <strong>Include circuit details</strong> or choose <strong>Share and continue</strong>: parts and their values, connections, problems found, notes and pictures of the board or schematic;</li>
+            <li>when it designs something for you, its own draft and, depending on the design quality you choose, pictures of it, so it can check its work.</li>
+          </ul>
+          <p>
+            The site doesn't tell OpenAI your name, email address or account id. Leave personal details out
+            of your messages and boards, since those are sent as you wrote them. While <strong>Web search</strong> is on, which it is
+            until you turn it off, OpenAI may look things up on the web, and the search terms can reach
+            other companies.
+          </p>
+          <p>
+            The site asks OpenAI not to store the conversation. OpenAI can still keep what it receives for
+            up to 30 days to check for misuse, or longer if the law requires it, and says it doesn't train
+            its models on it by default
+            (<a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener">OpenAI's explanation</a>).
+            It may handle it outside your country, including in the United States.
+          </p>
+          <p>
+            Perfboard Designer's server doesn't keep your messages, the answers or your circuits. The chat
+            is only in the open page and is gone when you close it. The server does keep
+          </p>
+          <ul>
+            <li>for everyone who signs in, since the designer asks whether they have access: their email address, a code worked out from their account's id, and whether they have access and up to what monthly limit;</li>
+            <li>for each request: when it was made, what kind it was, which AI model answered, how much text and how many searches it took, and what it cost;</li>
+            <li>which maintainer changed someone's access or limit, and when.</li>
+          </ul>
+          <p>
+            This is used only to decide who can use the assistant, keep its costs within limits and find
+            faults. Deleting your account doesn't delete this record yet: email
+            <a href="mailto:maurerkrisztian@gmail.com">maurerkrisztian@gmail.com</a> and it will be deleted.
+          </p>
+          <p>
+            The legal basis for handling your messages is that you asked for the answer, and for the record,
+            the site's legitimate interest in controlling who can use the assistant and what it costs.
+          </p>
+        </section>
+
         <section id="mcp">
           <h2>The MCP server</h2>
           <p>
@@ -298,7 +352,7 @@
           <p>
             Your answer is kept for a year in a cookie, <code>analytics_consent</code>, that
             perfboarddesigner.com and builds.perfboarddesigner.com share, so you're asked only once.
-            Apart from these and the sign-in cookie above, the site sets no cookies.
+            Apart from these and the sign-in cookies above, the site sets no cookies.
           </p>
         </section>
 
@@ -306,7 +360,8 @@
           <h2>Other services the site uses</h2>
           <ul>
             <li><strong>GitHub Pages</strong> hosts the website, and the contributors page reads the list of contributors from GitHub. GitHub may log your IP address when pages are served.</li>
-            <li><strong>Cloudflare</strong> runs Perfboard Designer's server (accounts, snapshot links, published builds, pictures of boards and the MCP server) and stores what's described above. To stop floods of reactions and reports it counts requests by network address, a minute at a time. It also keeps a log of each request to that server for seven days, used only to find faults and slow requests: when it was made, the address asked for (without the part after its <code>?</code>, where a picture's address carries the board), how long it took, your IP address and rough location, and for the MCP server which of its tools were used. The legal basis for the log is the site's legitimate interest in keeping its server working.</li>
+            <li><strong>Cloudflare</strong> runs Perfboard Designer's server (accounts, snapshot links, published builds, pictures of boards, the MCP server and the AI assistant's part of it) and stores what's described above. To stop floods of reactions and reports it counts requests by network address, a minute at a time. It also keeps a log of each request to that server for seven days, used only to find faults and slow requests: when it was made, the address asked for (without the part after its <code>?</code>, where a picture's address carries the board), how long it took, your IP address and rough location, and for the MCP server which of its tools were used. The legal basis for the log is the site's legitimate interest in keeping its server working.</li>
+            <li><strong>OpenAI</strong> answers messages sent to the <a href="#assistant">AI assistant</a>, for those who use it.</li>
             <li><strong>Google</strong> provides sign-in, the web fonts the pages use (your browser fetches them from Google, which sees your IP address) and, only with your consent, Analytics.</li>
           </ul>
           <p>Each of them handles data under its own privacy policy.</p>
