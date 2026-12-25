@@ -1,6 +1,6 @@
 {
   "name": "perfboard-designer-mcp",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Create schematics, design perfboard and stripboard layouts, check wiring and open the project in Perfboard Designer through MCP.",
   "license": "AGPL-3.0-only",
   "mcpName": "com.perfboarddesigner/mcp",
