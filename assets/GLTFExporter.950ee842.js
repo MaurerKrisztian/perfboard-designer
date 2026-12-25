@@ -1,4 +1,4 @@
-import{j as oe,e as ae,a0 as ce,O as se,a as le,s as ue,r as K,W as he,N as fe,g as pe,V as P,a1 as k,a2 as de,a3 as xe,$ as W,a4 as ge,D as Te,a5 as S,a6 as z,a7 as me,c as te,Z as Me,a8 as ye,a9 as we,aa as Ee,ab as Ie,ac as Ae,ad as Re,ae as be,af as Ne,ag as Se,ah as Le}from"./board-model.57c873bb.js";import"./project-storage.49942b93.js";import"./lead-parts.dd55e06b.js";import"./board-holes.89b97a9a.js";let F,H,_,G;function V(a,e=1/0,s=null){H||(H=new oe(2,2,1,1)),_||(_=new ae({uniforms:{blitTexture:new ce(a)},vertexShader:`
+import{j as oe,e as ae,a0 as ce,O as se,a as le,s as ue,r as K,W as he,N as fe,g as pe,V as P,a1 as k,a2 as de,a3 as xe,$ as W,a4 as ge,D as Te,a5 as S,a6 as z,a7 as me,c as te,Z as Me,a8 as ye,a9 as we,aa as Ee,ab as Ie,ac as Ae,ad as Re,ae as be,af as Ne,ag as Se,ah as Le}from"./board-model.bdd5d238.js";import"./project-storage.d1252260.js";import"./lead-parts.5abedbf4.js";import"./board-holes.fff4fe8e.js";let F,H,_,G;function V(a,e=1/0,s=null){H||(H=new oe(2,2,1,1)),_||(_=new ae({uniforms:{blitTexture:new ce(a)},vertexShader:`
 			varying vec2 vUv;
 			void main(){
 				vUv = uv;
