@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 195 46" width="195" height="46" role="img" aria-label="TO-220 MOSFET, seen from above">
-  <defs>
-    <clipPath id="to220Top">
-      <rect x="1" y="2" width="193" height="42" rx="8"/>
-    </clipPath>
-  </defs>
-  <rect x="1" y="2" width="193" height="42" rx="8" fill="#2a2e33"/>
-  <g clip-path="url(#to220Top)">
-    <rect x="1" y="2" width="193" height="15" fill="#9aa5b1"/>
-    <rect x="1" y="2" width="193" height="6" fill="#c4ced8"/>
-    <rect x="1" y="15" width="193" height="2" fill="#78828d"/>
-    <path d="M1 17h193" fill="none" stroke="#12151a" stroke-width="2"/>
-    <path d="M1 37h193" fill="none" stroke="#e2e8f0" stroke-width="2" stroke-opacity="0.12"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 195 46" width="195" height="46"><defs><linearGradient id="g0" x1="0" y1=".5" x2="1" y2=".5"><stop offset="0" stop-color="#8f979f"/><stop offset=".12" stop-color="#e9ecef"/><stop offset=".4" stop-color="#c2c9cf"/><stop offset=".55" stop-color="#f8f9fa"/><stop offset=".78" stop-color="#bcc3ca"/><stop offset="1" stop-color="#7e868e"/></linearGradient><linearGradient id="g1" x1=".41" y1="0" x2=".59" y2="1"><stop offset="0" stop-color="#555b62"/><stop offset=".5" stop-color="#2a2d31"/><stop offset="1" stop-color="#0f1113"/></linearGradient><linearGradient id="g2" x1=".27" y1="0" x2=".73" y2="1"><stop offset="0" stop-color="#3d4146"/><stop offset=".5" stop-color="#292c30"/><stop offset="1" stop-color="#212327"/></linearGradient></defs><g transform="scale(19.685) translate(4.953 1.1684)"><rect x="-4.9" y="-1.17" width="9.81" height=".86" rx=".12" fill="url(#g0)" stroke="#4c535a" stroke-width=".08"/><rect x="-4.7" y="-1.07" width="9.41" height=".12" fill="#fff" opacity=".75"/><rect x="-4.93" y="-.45" width="9.87" height="1.6" rx=".24" fill="url(#g1)" stroke="#090a0b" stroke-width=".08"/><rect x="-4.65" y="-.22" width="9.31" height="1.14" rx=".12" fill="url(#g2)"/><rect x="-4.16" y="-.13" width="5.94" height=".09" fill="#fff" opacity=".22"/><rect x="-4.96" y="-.46" width=".62" height=".42" rx=".06" fill="#0d0f11"/><rect x="4.34" y="-.46" width=".62" height=".42" rx=".06" fill="#0d0f11"/></g></svg>
