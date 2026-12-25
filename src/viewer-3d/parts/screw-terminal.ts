@@ -1,39 +1,95 @@
 import {Group, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
+import {alongX, cut, lining, section} from "../moulding";
 import {PITCH, SceneKit} from "../scene-kit";
-import {addLeads, bodyBounds, cylinder} from "./part-geometry";
+import {circle, outline, prism, rectangle, roundCorners, strip} from "../shapes";
+import {screwHead} from "./hardware";
+import {addLeads, bodyBounds} from "./part-geometry";
 
-// The sizes below are a 5.08 mm block's. On a 2.54 mm block each pole's screw and wire opening shrink
-// to fit their half of the pitch, the block is lower, and a groove marks where each pole ends.
-const FINE_POLE_SCALE = 0.54;
-const FINE_HEIGHT_SCALE = 0.8;
+// A terminal block, a pole at a time: moulded with a step in its front, a screw down a well in its top
+// and, behind an opening in its front, the metal cage the screw closes on a wire.
+
+interface Block {
+  pole: number;
+  height: number;
+  // The wire opening, width and height, round `entry`: SCREW_ENTRY and FINE_SCREW_ENTRY in wire-stack.ts,
+  // where the wires are drawn going in.
+  opening: [number, number];
+  entry: number;
+  well: number;
+  screw: number;
+  // The front from the top down to its ledge, back from the front edge.
+  step: [z: number, y: number][];
+  // How far its edges are broken, which is what shows where one pole ends and the next begins.
+  edge: number;
+}
+
+const WIDE: Block = {
+  pole: 5.08, height: 8.8, opening: [4.1, 4.1], entry: 3.6, well: 1.95, screw: 1.72,
+  step: [[-2.35, 8.8], [-0.95, 6.35], [0, 6.15]], edge: 0.22,
+};
+const FINE: Block = {
+  pole: 2.54, height: 7.1, opening: [2.02, 2.9], entry: 2.9, well: 1, screw: 0.88,
+  step: [[-1.75, 7.1], [-0.7, 4.95], [0, 4.8]], edge: 0.13,
+};
+// How high the block stands on its feet.
+const FOOT = 0.35;
 
 export function buildScrewTerminal(kit: SceneKit, definition: AdvancedComponentDefinition): Group {
   const group = new Group();
-  const bounds = bodyBounds(definition);
+  const {front, back, left} = bodyBounds(definition);
   const [first, second] = definition.pinOffsets;
-  const fine = Math.abs(second.dx - first.dx) === 1;
-  const pole = fine ? FINE_POLE_SCALE : 1, tall = fine ? FINE_HEIGHT_SCALE : 1;
-  const bottom = 0.3, height = 8.5 * tall, top = bottom + height;
-  const plastic = kit.standard("terminal-green", {color: "#218454", roughness: 0.48});
-  const recess = kit.standard("terminal-recess", {color: "#0b261b", roughness: 0.8});
-  group.add(kit.box(bounds.width, height, bounds.depth, plastic,
-    new Vector3(bounds.centerX, bottom + height / 2, bounds.centerZ)));
-  definition.pinOffsets.forEach((offset, i) => {
-    const centerX = offset.dx * PITCH;
-    const screwZ = bounds.back + bounds.depth * 0.43;
-    group.add(cylinder(1.8 * pole, 0.1, recess, new Vector3(centerX, top + 0.02, screwZ)));
-    group.add(cylinder(1.4 * pole, 0.16, kit.leadMaterial, new Vector3(centerX, top + 0.06, screwZ)));
-    const slot = kit.box(2.4 * pole, 0.03, 0.35 * pole, recess, new Vector3(centerX, top + 0.15, screwZ));
-    slot.rotation.y = Math.PI / 5;
-    group.add(slot);
-    group.add(kit.box(3.4 * pole, 3.2 * tall, 0.06, recess, new Vector3(centerX, bottom + 3.5 * tall, bounds.front + 0.02)));
-    group.add(kit.box(2.5 * pole, 0.45 * tall, 0.08, kit.leadMaterial, new Vector3(centerX, bottom + 2.25 * tall, bounds.front + 0.06)));
-    if (fine && i > 0) {
-      group.add(kit.box(0.14, height + 0.02, bounds.depth + 0.02, recess, new Vector3(centerX - PITCH / 2, bottom + height / 2, bounds.centerZ)));
-    }
+  const block = Math.abs(second.dx - first.dx) === 1 ? FINE : WIDE;
+  const {pole, height, opening: [wide, tall], entry, well, screw, edge} = block;
+  const plastic = kit.paint("#17935c", 0.45);
+
+  const step = block.step.map(([z, y]) => [front + z, y] as const);
+  const screwZ = back + (step[0][0] - back) * 0.52, sunk = height - edge * 3.5 - screw * 0.75;
+  const profile = section([back, 0], [back, height], ...step, [front, 0], [front - 1.1, 0], [front - 1.1, FOOT], [back + 1.1, FOOT], [back + 1.1, 0]);
+  const onTop = (radius: number, y: number) => circle(radius, 28).map(p => new Vector3(pole / 2 + p.x, y, screwZ + p.y));
+  const inFront = (width: number, high: number, z: number) => rectangle(width, high).map(p => new Vector3(pole / 2 + p.x, entry + p.y, z));
+  const bevel = edge * 2, clear: [number, number] = [wide - bevel * 1.2, tall - bevel * 1.4];
+  let body = alongX(roundCorners(profile, edge * 0.6, 1), pole, {chamfer: edge});
+  body = cut(body, [onTop(well + edge * 0.6, height), onTop(well, height - edge * 0.6), onTop(well, sunk)], {floor: true});
+  body = cut(body, [inFront(wide, tall, front), inFront(...clear, front - bevel), inFront(...clear, front - bevel * 1.6)]);
+
+  // Dovetails on one end, and what they'd slide into on the other: blocks lock together side by side.
+  const rib = edge * 1.6, low = FOOT + 0.3, high = entry + tall * 0.42;
+  const ribs = [back + (front - back) * 0.24, back + (front - back) * 0.7];
+  let last = body;
+  for (const z of ribs) {
+    const dovetail = prism(outline([0.1, edge * 2], [-rib, edge * 2.8], [-rib, -edge * 2.8], [0.1, -edge * 2]), high - low - 0.1, {chamfer: 0.06});
+    group.add(kit.solid(dovetail, plastic, left, low, z));
+    const slot = (x: number) => rectangle(edge * 6.4, high - low).map(p => new Vector3(x, (low + high) / 2 + p.y, z + p.x));
+    last = cut(last, [slot(pole), slot(pole - rib)], {floor: true});
+  }
+
+  definition.pinOffsets.forEach(({dx}, i, {length}) => {
+    const x = dx * PITCH;
+    group.add(kit.solid(i === length - 1 ? last : body, plastic, x - pole / 2));
+    const head = screwHead(kit, screw, screw * 0.75, kit.metal("tin"), {turn: -0.75 - i * 0.4});
+    head.position.set(x, sunk, screwZ);
+    group.add(head);
+    const cage = wireCage(kit, clear, edge * 1.5);
+    cage.position.set(x, entry, front - bevel * 1.6);
+    group.add(cage);
   });
-  addLeads(group, kit, definition.pinOffsets, bottom + 0.2, 0.8, 0.7);
+  // Each pin runs up to the cage it's part of.
+  addLeads(group, kit, definition.pinOffsets, entry - clear[1] / 2, 0.8, 0.7);
   return group;
 }
 
+// The cage behind an opening `width` by `height`, its near end at the origin and looking to +z: a frame of
+// `metal` mm sheet, dark inside, with the plate the screw presses on the wire.
+function wireCage(kit: SceneKit, [width, height]: [number, number], metal: number): Group {
+  const group = new Group();
+  const nickel = kit.metal("nickel"), thick = 0.6;
+  const [wide, tall] = [width - metal * 2, height - metal * 2];
+  const frame = prism(rectangle(width + metal, height + metal), thick, {chamfer: 0, holes: [rectangle(wide, tall)]}).rotateX(Math.PI / 2);
+  group.add(kit.solid(frame, nickel, 0, 0, -thick));
+  const inside = lining([-thick, -4.8].map(z => rectangle(wide, tall).map(p => new Vector3(p.x, p.y, z))));
+  group.add(kit.solid(inside, kit.paint("#0d2a20", 0.8)));
+  const plate = strip([[new Vector3(0, 0.3, 0), wide * 0.8], [new Vector3(0, 0, -0.7), wide * 0.8], [new Vector3(0, 0, -3), wide * 0.8]], 0.3, new Vector3(1, 0, 0));
+  group.add(kit.solid(plate, nickel, 0, tall / 2 - metal * 0.8, -thick - 0.1));
+  return group;
+}

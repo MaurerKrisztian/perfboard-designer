@@ -34,8 +34,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
   // reload the page then.
   optimizeDeps: {
     include: [...(assistantUrl({command, mode}) ? ["zod", "@resvg/resvg-wasm"] : []),
-      "three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js",
-      "three/examples/jsm/geometries/RoundedBoxGeometry.js"],
+      "three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js"],
   },
   define: {
     // Optional HTTP client only. Normal builds and dev servers have no assistant.

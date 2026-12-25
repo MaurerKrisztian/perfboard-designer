@@ -1,29 +1,47 @@
-import {Group, LatheGeometry, Mesh, Vector2, Vector3} from "three";
-import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import {Group, Material, Mesh, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
-import {PITCH, SceneKit} from "../scene-kit";
-import {addLeads, bodyBounds, cylinder} from "./part-geometry";
+import {LEAD_TIP_Y, PITCH, SceneKit} from "../scene-kit";
+import {circle, dome, lathe, loft, prism, rectangle, rounded, strip} from "../shapes";
+import {addLeads, bodyBounds} from "./part-geometry";
+
+// Tactile switches: a moulded base, a stamped steel cover held on by studs melted over it or by its
+// folded clips, and a round plunger up through the hole in the middle.
+
+/** A round plunger from `bottom` to `top`, its rim rounded and its face a hair hollow. */
+function plunger(kit: SceneKit, material: Material, radius: number, bottom: number, top: number, flare = 0.1): Mesh {
+  const round = Math.min(0.32, radius * 0.18);
+  return kit.solid(lathe([[radius + flare, bottom], [radius, top - round], ...rounded([radius, top - round], [radius - round, top], true, 5), [radius * 0.6, top - 0.02], [0, top - 0.05]], {segments: 36, crease: 45}), material);
+}
+
+/** The steel cover, with a `hole` (its radius) for the plunger, and one at each corner for a stud if
+ *  that's what holds it. */
+function cover(kit: SceneKit, width: number, depth: number, thick: number, hole: number, studs?: {x: number; z: number; radius: number}): Mesh {
+  const corners = studs ? [-1, 1].flatMap(sx => [-1, 1].map(sz => circle(studs.radius, 14).map(p => p.set(p.x + sx * studs.x, p.y + sz * studs.z)))) : [];
+  return kit.solid(prism(rectangle(width, depth, 0.4), thick, {chamfer: 0.07, holes: [circle(hole, 36), ...corners]}), kit.metal("steel", 0.28));
+}
 
 export function buildPushButton(kit: SceneKit, definition: AdvancedComponentDefinition): Group {
   const group = new Group();
-  const bounds = bodyBounds(definition);
-  const bottom = 0.6, height = 2.3;
-  group.add(kit.box(bounds.width, height, bounds.depth, kit.blackPlasticMaterial,
-    new Vector3(bounds.centerX, bottom + height / 2, bounds.centerZ)));
-  group.add(kit.box(bounds.width - 0.3, 0.35, bounds.depth - 0.3, kit.leadMaterial,
-    new Vector3(bounds.centerX, bottom + height, bounds.centerZ)));
-  const radius = Math.min(bounds.width, bounds.depth) * 0.28;
-  group.add(cylinder(radius + 0.3, 0.25, kit.blackPlasticMaterial,
-    new Vector3(bounds.centerX, bottom + height + 0.22, bounds.centerZ)));
-  group.add(cylinder(radius, 1.8, kit.standard("button-red", {color: "#d9413c", roughness: 0.45}),
-    new Vector3(bounds.centerX, bottom + height + 1, bounds.centerZ)));
-  for (const sideX of [-1, 1]) {
-    for (const sideZ of [-1, 1]) {
-      group.add(cylinder(0.25, 0.12, kit.blackPlasticMaterial,
-        new Vector3(bounds.centerX + sideX * (bounds.width / 2 - 0.65), bottom + height + 0.22,
-          bounds.centerZ + sideZ * (bounds.depth / 2 - 0.65))));
-    }
+  const {width, depth, centerX, centerZ} = bodyBounds(definition);
+  const bottom = 0.6, plateTop = 3.1, thick = 0.3;
+  const black = kit.blackPlasticMaterial;
+  const at = (mesh: Mesh, y: number, x = 0, z = 0) => {
+    mesh.position.set(centerX + x, y, centerZ + z);
+    group.add(mesh);
+  };
+  at(kit.solid(loft(rectangle(width, depth, 0.5), [[0, 0.15], [0.15, 0], [1.2, 0], [1.3, 0.12], [plateTop - bottom - thick - 0.1, 0.12], [plateTop - bottom - thick, 0.22]]), black), bottom);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) at(kit.solid(loft(rectangle(0.9, 0.9, 0.2), [[0, 0.1], [0.65, 0]]), black), 0, x * 2.2, z * (depth / 2 - 0.8));
+  at(cover(kit, width - 0.7, depth - 0.7, thick, 2.72), plateTop - thick);
+  // The cover's clips, folded down over the ends of the base and into it.
+  for (const side of [-1, 1]) for (const z of [-2.44, 2.44]) {
+    const x = side * (width / 2 - 0.05);
+    const route: [Vector3, number][] = [[new Vector3(side * (width / 2 - 0.9), plateTop - thick / 2, 0), 1.1], [new Vector3(x, plateTop - thick / 2, 0), 1.1],
+      [new Vector3(x, 1.75, 0), 1.1], [new Vector3(x - side * 0.4, 1.45, 0), 0.9]];
+    at(kit.solid(strip(route, thick - 0.05, new Vector3(0, 0, 1), 0.3), kit.metal("steel", 0.28)), 0, 0, z);
   }
+  // The rubber boot that seals it, and the button.
+  at(kit.solid(lathe([[2.7, 2.6], [2.7, 3.15], ...rounded([2.7, 3.15], [2.45, 3.45], true, 4), [2.2, 3.5], [2.05, 3.3]], {segments: 36}), kit.paint("#3a414c", 0.7)), 0);
+  at(plunger(kit, kit.paint("#d9322d", 0.32), 2.0, 3.0, 4.85), 0);
   addLeads(group, kit, definition.pinOffsets, bottom + 0.4);
   return group;
 }
@@ -32,55 +50,36 @@ export function buildTactileSwitch(kit: SceneKit, definition: AdvancedComponentD
   const group = new Group();
   const {width, depth, centerX, centerZ} = bodyBounds(definition);
   const fourPin = definition.pinOffsets.length === 4;
-  const plastic = kit.blackPlasticMaterial;
-  const plateY = fourPin ? 3.5 : 4;
-  const top = fourPin ? 4.3 : 6;
-  const height = plateY - 0.8;
-  const housing = new Mesh(new RoundedBoxGeometry(width, height, depth, 2, 0.18), plastic);
-  housing.position.set(centerX, 0.6 + height / 2, centerZ);
-  housing.castShadow = true;
-  const plate = new Mesh(new RoundedBoxGeometry(width - 0.1, 0.22, depth - 0.1, 2, 0.1), kit.leadMaterial);
-  plate.position.set(centerX, plateY - 0.1, centerZ);
-  plate.receiveShadow = true;
-  group.add(housing, plate);
+  const black = kit.blackPlasticMaterial;
+  const bottom = 0.6, plateTop = fourPin ? 3.5 : 4, top = fourPin ? 4.3 : 6, thick = 0.25;
+  const at = (mesh: Mesh, y: number, x = 0, z = 0) => {
+    mesh.position.set(centerX + x, y, centerZ + z);
+    group.add(mesh);
+  };
 
-  for (const sideX of [-1, 1]) {
-    for (const sideZ of [-1, 1]) {
-      const x = centerX + sideX * (width / 2 - 0.7);
-      const z = centerZ + sideZ * (depth / 2 - 0.7);
-      group.add(kit.box(0.85, 0.7, 0.85, plastic, new Vector3(x, 0.35, z)));
-      const stud = kit.ball(new Vector3(x, plateY, z), fourPin ? 0.35 : 0.48, plastic);
-      stud.scale.y = 0.25;
-      group.add(stud);
-    }
+  const height = plateTop - thick - bottom;
+  at(kit.solid(loft(rectangle(width, depth, 0.3), [[0, 0.12], [0.12, 0], [1.1, 0], [1.18, 0.1], [height - 0.1, 0.1], [height, 0.2]]), black), bottom);
+  // The B3F-1000 has a short, ivory 3.5 mm plunger; the taller one's is black.
+  const radius = fourPin ? 1.75 : 1.49, stud = fourPin ? 0.4 : 0.48;
+  const corner = {x: width / 2 - 0.72, z: depth / 2 - 0.72, radius: stud + 0.1};
+  at(cover(kit, width - 0.12, depth - 0.12, thick, radius + 0.36, corner), plateTop - thick);
+  const melted = lathe([[stud + 0.1, 0], [stud + 0.04, thick - 0.06], ...dome(stud, thick, 0.17, 2, 5)], {segments: 16, crease: 60});
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    at(kit.solid(melted, black), plateTop - thick, x * corner.x, z * corner.z);
+    at(kit.solid(loft(rectangle(0.9, 0.9, 0.2), [[0, 0.12], [bottom + 0.05, 0]]), black), 0, x * (width / 2 - 0.65), z * (depth / 2 - 0.65));
   }
+  at(kit.solid(lathe([[radius + 0.33, plateTop - thick], [radius + 0.33, plateTop - 0.02], [radius + 0.24, plateTop + 0.1], [radius - 0.1, plateTop + 0.1]], {segments: 36}), black), 0);
+  at(plunger(kit, fourPin ? kit.paint("#eee6c9", 0.45) : black, radius, plateTop, top, fourPin ? 0.02 : 0.12), 0);
 
-  // The B3F-1000 has a short, ivory 3.5 mm diameter plunger.
-  const material = fourPin ? kit.standard("button-ivory", {color: "#eee6c9", roughness: 0.5}) : plastic;
-  const radius = fourPin ? 1.75 : 1.49;
-  group.add(cylinder(radius + 0.27, 0.14, plastic, new Vector3(centerX, plateY + 0.05, centerZ)));
-  const profile = [
-    new Vector2(radius + 0.14, plateY), new Vector2(radius, top - 0.21), new Vector2(radius - 0.04, top - 0.08),
-    new Vector2(radius - 0.13, top - 0.01), new Vector2(radius - 0.24, top), new Vector2(0, top),
-  ];
-  const cap = new Mesh(new LatheGeometry(profile, 40), material);
-  cap.position.set(centerX, 0, centerZ);
-  cap.castShadow = true;
-  group.add(cap);
-
-  if (fourPin) {
-    // The formed leads turn in from the 7.62 × 5.08 mm grid to the housing's 4.5 mm row spacing.
-    addLeads(group, kit, definition.pinOffsets, 1.15, 0.3, 0.7);
-    for (const pin of definition.pinOffsets) {
-      const x = pin.dx * PITCH, z = pin.dy * PITCH;
-      const dx = centerX + Math.sign(x - centerX) * (width / 2 - 0.3) - x;
-      const dz = centerZ + Math.sign(z - centerZ) * 2.25 - z;
-      const bend = kit.box(Math.hypot(dx, dz), 0.3, 0.7, kit.leadMaterial, new Vector3(x + dx / 2, 1, z + dz / 2));
-      bend.rotation.y = -Math.atan2(dz, dx);
-      group.add(bend);
-    }
-  } else {
-    addLeads(group, kit, definition.pinOffsets, 0.95, 0.28, 0.55);
+  // The legs, formed out of the sides of the base and down to the holes, their middles sprung out.
+  for (const {dx, dy} of definition.pinOffsets) {
+    const x = dx * PITCH, z = dy * PITCH, side = Math.sign(x - centerX);
+    const out = centerX + side * (width / 2 - 0.4), row = fourPin ? centerZ + Math.sign(z - centerZ) * 2.25 : z;
+    const wide = fourPin ? 0.75 : 0.65;
+    const formed: [Vector3, number][] = fourPin
+      ? [[new Vector3(out, 1.35, row), wide], [new Vector3(x - side * 0.35, 1.35, row + (z - row) * 0.6), wide], [new Vector3(x + side * 0.08, 0.7, z), wide], [new Vector3(x, 0.1, z), wide]]
+      : [[new Vector3(out, 1.0, z), wide], [new Vector3(x + side * 0.12, 1.0, z), wide], [new Vector3(x + side * 0.12, 0.5, z), wide], [new Vector3(x, 0.1, z), wide]];
+    group.add(kit.solid(strip([...formed, [new Vector3(x, LEAD_TIP_Y + 0.5, z), wide], [new Vector3(x, LEAD_TIP_Y, z), wide * 0.5]], 0.3, new Vector3(0, 0, 1), 0.25), kit.leadMaterial));
   }
   return group;
 }

@@ -1142,7 +1142,17 @@ and is lazy-loaded, so three.js stays out of the main bundle. Scene units are mm
 look (`partLook()`: its entry less its place and names), so an unchanged one is kept, a moved one
 moved, anything else rebuilt; each jumper is one tube mesh (`tubeGeometry()` in `scene-kit.ts`) keyed
 by its laid-out route; the board when its size, type or cuts change; the solder joints (instanced)
-when the soldered holes do; what `SceneKit` shares is never disposed with a part (`isShared`). Two
+when the soldered holes do; what `SceneKit` shares is never disposed with a part (`isShared`). **The
+parts' models** are code, no model files: each its real package at its real size, a builder in `parts/`
+(two-lead parts picked in `build-standard-parts.ts`, chips and dev boards in `build-ics.ts`, fixed-pin
+parts in `build-advanced-parts.ts` and `build-catalog-parts.ts`; modules and dev boards are an entry in
+`LOOKS` of `breakout-module.ts`/`dev-board.ts`), made of the solids in `shapes.ts` and `moulding.ts` (pure
+geometry, edges chamfered and shaded round), the kit's materials (`paint()`/`ink()` take the colour as
+seen and darken it for the stage's strong light, `metal()`; `leadMaterial` and `goldPinMaterial` only for
+leads and pins, as `isPinMaterial()` tells a pin from a body by them) and what parts share
+(`hardware.ts`, `packages.ts`, `pcb.ts`, `pcb-parts.ts`): use these, never bare boxes and raw colours.
+`buildPart()` merges each part to one mesh per material (`merge-meshes.ts`), whose pieces of 5 mm and up
+are what `glass.ts` outlines (`userData.outline = false` on a geometry that's all edges). Two
 users: **the 3D board** (the view picker's 3D, or 3, or the header's 3D view, which reads Layout view while
 in 3D; `ViewState.board3d`,
 remembered as `board_3d`; it, the circuit view and the solder side take turns) is another view of
@@ -1171,7 +1181,8 @@ rings, the box) go on the face being viewed; `src/ui/board/Board3dView.tsx` host
 Top, Front, Bottom, mirrored like the Solder side; Picture; Model). **The read-only viewer**
 (`viewer-3d.ts`, the View menu's 3D Viewer and the `view/` page; `src/features/open-3d-view.ts`
 snapshots `getSaveJson()`) builds the same model with old two-wire bends joined (`build-scene.ts`).
-Export 3D (`export-model.ts`) saves a copy of the board without the editor's marks as a `.glb`,
+Export 3D (`export-model.ts`) saves a copy of the board without the editor's marks (or a lens's far
+wall, drawn only from inside, which glTF can't say) as a `.glb`,
 scaled to metres (glTF's unit), with instanced meshes made plain, each part's group named as the
 component list names it ("R1 Resistor 10kΩ"); the GLTFExporter is imported only when it's used.
 

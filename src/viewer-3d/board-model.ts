@@ -17,6 +17,7 @@ import {holeKey} from "./wire-paths";
 import {stackWires} from "./wire-stack";
 import {disposeObject} from "./dispose";
 import {turnToGlass} from "./glass";
+import {mergeMeshes} from "./merge-meshes";
 
 // The board as a three.js scene, kept up to date with a project file piece by piece, so the 3D
 // board can follow an edit at once: update() rebuilds only what changed. A part is known by how it
@@ -95,13 +96,18 @@ export function partLook(part: BoardPart): {key: string; at: GridPos} {
   }
 }
 
-/** Builds one part where its entry puts it. */
-export function buildPart(kit: SceneKit, part: BoardPart, label = part.entry.ref): Object3D | null {
+function partModel(kit: SceneKit, part: BoardPart, label: string): Object3D | null {
   switch (part.kind) {
     case "ic": return buildIc(kit, viewerIc(part.entry, label));
     case "standard-component": return buildStandardPart(kit, viewerStandardPart(part.entry, label));
     case "advanced-component": return buildAdvancedPart(kit, viewerAdvancedPart(part.entry, label));
   }
+}
+
+/** Builds one part where its entry puts it, everything on it of one material in one mesh. */
+export function buildPart(kit: SceneKit, part: BoardPart, label = part.entry.ref): Object3D | null {
+  const model = partModel(kit, part, label);
+  return model && mergeMeshes(model);
 }
 
 const identityOf = (part: BoardPart) => part.entry.instanceId ?? `ref:${part.entry.ref}`;

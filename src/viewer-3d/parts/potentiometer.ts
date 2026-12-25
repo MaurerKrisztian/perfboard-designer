@@ -1,44 +1,101 @@
-import {CylinderGeometry, Group, Mesh, Vector3} from "three";
+import {Group, Material, Mesh, PlaneGeometry, Vector3} from "three";
 import {formatComponentValue, parseComponentValue} from "../../parts/component-value";
-import {PITCH, SceneKit, textPlane} from "../scene-kit";
-import {addLeads} from "./part-geometry";
+import {labelMaterial, LEAD_TIP_Y, PITCH, SceneKit} from "../scene-kit";
+import {arc, drape, drum, dShape, lathe, Outline, outline, pipe, prism, rectangle, rounded, roundCorners, strip} from "../shapes";
+import {bushing, knurledShaft, panelNut} from "./hardware";
+
+// A panel pot lying on the board with its shaft toward +z: a steel can crimped over the phenolic wafer
+// that carries the track, the plate and bushing in front of it, its three terminals riveted to the wafer.
+
+const AXIS_Y = 6.76, BOTTOM = 0.6;
+const CAN_RADIUS = 5.7, WAFER_RADIUS = 5.84, PLATE_RADIUS = 5.05;
+// Along the shaft, from the back of the can.
+const BACK_Z = -3.6, CAN = 2.4, WAFER = 1.0, PLATE = 1.0;
+const PLATE_FRONT = CAN + WAFER + PLATE;
+const BUSHING_END = 2.3 * PITCH - BACK_Z, SHAFT = 7;
+// Where the can's tabs are folded over the plate: degrees round it, 90 pointing down at the board.
+const TABS = [-140, -40, 28, 152];
+
+/** The wafer's outline: round under the can, square at the bottom for its terminals, and notched where
+ *  the can's tabs go past it. */
+function waferOutline(): Outline {
+  const half = 12, deep = 0.55;
+  const round = arc(0, 0, WAFER_RADIUS, 180, 360, 60).map((p, i) => {
+    const angle = 180 + i * 3;
+    const notched = TABS.some(tab => Math.abs(((angle - tab + 540) % 360) - 180) < half);
+    return notched ? p.multiplyScalar(1 - deep / WAFER_RADIUS) : p;
+  });
+  return [...round, ...arc(WAFER_RADIUS - 0.4, AXIS_Y - BOTTOM - 0.4, 0.4, 0, 90, 3), ...arc(-WAFER_RADIUS + 0.4, AXIS_Y - BOTTOM - 0.4, 0.4, 90, 180, 3)];
+}
+
+/** A can's lug, cut from its rim, run past what's inside it and folded down over its front. */
+function crimpTab(kit: SceneKit, metal: Material, radius: number, from: number, top: number, angle: number, {width = 2.1, reach = 1.5, thick = 0.35} = {}): Mesh {
+  const tab = strip([[new Vector3(radius, from, 0), width], [new Vector3(radius, top, 0), width], [new Vector3(radius - reach, top, 0), width * 0.8]], thick, new Vector3(0, 0, 1), 0.3);
+  const mesh = kit.solid(tab, metal);
+  mesh.rotation.y = -angle * Math.PI / 180;
+  return mesh;
+}
+
+/** A terminal: its eye riveted to the wafer at `x`, `y`, its leg down through the hole at `pinX`. */
+function terminal(pinX: number, x: number, y: number): Outline {
+  const head = 1.0, leg = 0.5;
+  return roundCorners(outline(...([
+    [x - head, y + head], [x + head, y + head], [x + head, y - 0.5], [pinX + leg, 0.5], [pinX + leg, LEAD_TIP_Y + 0.5], [pinX + 0.3, LEAD_TIP_Y],
+    [pinX - 0.3, LEAD_TIP_Y], [pinX - leg, LEAD_TIP_Y + 0.5], [pinX - leg, 0.5], [x - head, y - 0.5],
+  ] as const).map(([px, py]) => [px, AXIS_Y - py] as const)), 0.7, 5);
+}
 
 export function buildPotentiometer(kit: SceneKit, value?: string): Group {
   const group = new Group();
-  const left = -0.3 * PITCH, right = 4.3 * PITCH, back = -1.3 * PITCH, front = 0.3 * PITCH;
-  const bottom = 0.6, height = 12;
-  const cx = (left + right) / 2;
-  const axisY = bottom + height / 2;
-  const bodyMaterial = kit.standard("pot-body", {color: "#2d3138", roughness: 0.55});
-  const metal = kit.standard("pot-metal", {color: "#c4cad2", metalness: 1, roughness: 0.3});
-  group.add(kit.box(right - left, height, front - back, bodyMaterial, new Vector3(cx, bottom + height / 2, (front + back) / 2)));
+  const cx = 2 * PITCH;
+  const steel = kit.metal("steel", 0.3), nickel = kit.metal("nickel");
+  // Built standing on the back of its can, then laid down: what's toward +z here faces the board.
+  const pot = new Group();
+  pot.rotation.x = Math.PI / 2;
+  pot.position.set(cx, AXIS_Y, BACK_Z);
+  group.add(pot);
 
-  const along = (radius: number, length: number, z0: number, segments = 40) => {
-    const mesh = new Mesh(new CylinderGeometry(radius, radius, length, segments), metal);
-    mesh.rotation.x = Math.PI / 2;
-    mesh.position.set(cx, axisY, z0 + length / 2);
-    mesh.castShadow = true;
-    return mesh;
-  };
-  group.add(along(5.6, 0.5, front));
-  const bushingEnd = 2.3 * PITCH;
-  group.add(along(3.4, bushingEnd - front - 0.5, front + 0.5, 28));
-  const shaftLength = 7;
-  const shaft = along(3.0, shaftLength, bushingEnd, 36);
-  shaft.material = kit.standard("pot-shaft", {color: "#dfe3e8", metalness: 0.9, roughness: 0.45});
-  group.add(shaft);
-  group.add(kit.box(6.0, 0.7, 0.6, kit.blackPlasticMaterial, new Vector3(cx, axisY, bushingEnd + shaftLength + 0.01)));
+  pot.add(kit.solid(lathe([
+    [0, 0.3], [1.5, 0.3], [1.85, 0], ...rounded([CAN_RADIUS - 0.7, 0], [CAN_RADIUS, 0.7]), [CAN_RADIUS, CAN], [CAN_RADIUS - 0.5, CAN],
+  ], {segments: 48}), steel));
+  pot.add(kit.solid(prism(waferOutline(), WAFER, {chamfer: 0.05}), kit.paint("#7a4b2a", 0.55), 0, CAN, 0));
+  pot.add(kit.solid(prism(dShape(PLATE_RADIUS, 4.1, 40), PLATE, {chamfer: 0.22, base: 0}), nickel, 0, CAN + WAFER, 0));
+  for (const angle of TABS) pot.add(crimpTab(kit, steel, CAN_RADIUS - 0.17, CAN - 0.6, PLATE_FRONT + 0.16, angle));
+  // What keeps it from turning in its panel: a tab bent up out of the plate.
+  pot.add(kit.solid(prism(rectangle(0.7, 1.9, 0.2), 1.2, {chamfer: 0.12, base: 0}), nickel, PLATE_RADIUS - 0.42, PLATE_FRONT - 0.1, 0));
 
-  const leads = new Group();
-  addLeads(leads, kit, [{dx: 0, dy: 0}, {dx: 2, dy: 0}, {dx: 4, dy: 0}], bottom + 0.2, 1.0, 0.4);
-  group.add(leads);
+  pot.add(kit.solid(drum(4.1, 0.5, {chamfer: 0.2, base: 0}), nickel, 0, PLATE_FRONT, 0));
+  const threaded = bushing(kit, 3.5, BUSHING_END - PLATE_FRONT);
+  threaded.position.y = PLATE_FRONT;
+  const washer = kit.solid(pipe(5.2, 3.4, 0.45), steel, 0, PLATE_FRONT + 1.75, 0);
+  const nut = panelNut(kit, 9.6, 1.8, 3.4, {turn: 0.32});
+  nut.position.y = PLATE_FRONT + 2.2;
+  const shaft = knurledShaft(kit, 3, SHAFT + 0.2);
+  shaft.position.y = BUSHING_END - 0.2;
+  shaft.rotation.y = 0.45;
+  // The clip that keeps the shaft in.
+  pot.add(threaded, washer, nut, shaft, kit.solid(pipe(3.25, 2.6, 0.4, {segments: 28}), steel, 0, BUSHING_END + 0.3, 0));
+
+  const rivet = lathe([[0.85, 0], [0.85, 0.12], ...rounded([0.75, 0.2], [0.3, 0.42], true, 4), [0, 0.3]], {segments: 16});
+  for (const side of [-1, 0, 1]) {
+    const x = side * 4.45, y = side ? 2.45 : 3.4;
+    const leg = kit.solid(prism(terminal(side * 2 * PITCH, x, y), 0.4, {chamfer: 0.06}), kit.leadMaterial, 0, CAN + WAFER, 0);
+    pot.add(leg);
+    if (side) pot.add(kit.solid(rivet, kit.metal("tin"), x, CAN + WAFER + 0.35, AXIS_Y - y));
+  }
+
   const ohms = value ? parseComponentValue(value, "Ω") : undefined;
   const text = ohms !== undefined ? formatComponentValue(ohms, "Ω") : value;
   if (text) {
-    const label = textPlane(text, (right - left) * 0.7, 2.2, "#e2e8f0");
-    label.rotation.x = -Math.PI / 2;
-    label.position.set(cx, bottom + height + 0.01, (front + back) / 2);
-    group.add(label);
+    // Stamped on top of the can, and big on its back.
+    const width = 6.4, height = 1.7, print = labelMaterial(text, width, height, "#23262b");
+    const over = new Mesh(drape(width, height, x => Math.sqrt(CAN_RADIUS ** 2 - x ** 2) + 0.015, 12, 1), print);
+    over.rotation.x = -Math.PI / 2;
+    over.position.set(cx, AXIS_Y, BACK_Z + 1.52);
+    const behind = new Mesh(new PlaneGeometry(width, height), print);
+    behind.rotation.y = Math.PI;
+    behind.position.set(cx, AXIS_Y + 3.1, BACK_Z - 0.012);
+    group.add(over, behind);
   }
   return group;
 }

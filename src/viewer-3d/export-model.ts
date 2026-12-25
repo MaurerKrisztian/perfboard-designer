@@ -1,4 +1,4 @@
-import {Group, InstancedMesh, Matrix4, Mesh, Object3D} from "three";
+import {BackSide, Group, InstancedMesh, Material, Matrix4, Mesh, Object3D} from "three";
 
 // The board as a glTF binary (.glb) for other 3D programs (Blender, online viewers, CAD tools): a
 // copy of the scene's board, so the view itself is left alone. The exporter is loaded on first use.
@@ -8,19 +8,27 @@ const MM_TO_M = 0.001;
 
 export async function exportGlb(board: Object3D): Promise<Blob> {
   const {GLTFExporter} = await import("three/examples/jsm/exporters/GLTFExporter.js");
-  const model = withPlainMeshes(withoutMarks(board.clone()));
+  const model = withPlainMeshes(without(board.clone(), child => child.userData.mark || isFarWall(child)));
   model.scale.multiplyScalar(MM_TO_M);
   const glb = await new GLTFExporter().parseAsync(model, {binary: true});
   return new Blob([glb as ArrayBuffer], {type: "model/gltf-binary"});
 }
 
-// `root` without what the editor marks on the board (board-marks.ts): selection glows and the like.
-function withoutMarks(root: Object3D): Object3D {
-  const marks: Object3D[] = [];
+// The far wall of something clear (an LED's lens, parts/led.ts), drawn only as seen from inside. glTF
+// can't say that: it would lie on the near wall and hide what's in there.
+function isFarWall(child: Object3D): boolean {
+  const {material} = child as Mesh;
+  return material instanceof Material && material.transparent && material.side === BackSide;
+}
+
+// `root` without some of what's in it: what the editor marks on the board (board-marks.ts), as
+// selection glows and the like, and far walls.
+function without(root: Object3D, left: (child: Object3D) => boolean): Object3D {
+  const out: Object3D[] = [];
   root.traverse(child => {
-    if (child.userData.mark) marks.push(child);
+    if (left(child)) out.push(child);
   });
-  for (const mark of marks) mark.removeFromParent();
+  for (const child of out) child.removeFromParent();
   return root;
 }
 

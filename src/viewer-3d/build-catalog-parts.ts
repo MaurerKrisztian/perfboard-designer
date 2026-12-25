@@ -7,7 +7,7 @@ import {buildBattery9v} from "./parts/battery-9v";
 import {buildBindingPost} from "./parts/binding-post";
 import {buildBrassSpacer} from "./parts/brass-spacer";
 import {bodyBounds} from "./parts/part-geometry";
-import {buildBreakoutModule, buildUltrasonicSensor, isBreakoutModule} from "./parts/breakout-module";
+import {buildBreakoutModule, isBreakoutModule} from "./parts/breakout-module";
 import {buildBridgeRectifier} from "./parts/bridge-rectifier";
 import {buildBuzzer} from "./parts/buzzer";
 import {buildCellHolder} from "./parts/cell-holder";
@@ -51,6 +51,7 @@ import {buildStaggeredTo220} from "./parts/to220";
 import {buildToggleSwitch} from "./parts/toggle-switch";
 import {buildTransformer} from "./parts/transformer";
 import {buildTrimmer} from "./parts/trimmer";
+import {buildUltrasonicSensor} from "./parts/ultrasonic-sensor";
 
 export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, definition: AdvancedComponentDefinition | undefined, offsets: PinOffset[]): Group | null {
   if (!definition) return null;
@@ -126,7 +127,7 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "seven-segment-4-cc":
     case "seven-segment-4-ca": return buildSevenSegment(kit, definition, 4);
     case "ir-receiver": return buildIrReceiver(kit, definition);
-    case "dht22": return buildDhtSensor(kit, definition, "#f1f2f0", 25, "DHT22");
+    case "dht22": return buildDhtSensor(kit, definition, "#dadddc", 25, "DHT22");
     case "dht11": return buildDhtSensor(kit, definition, "#3d8fd1", 15.5, "DHT11");
     case "electret-mic": return buildElectretMic(kit, definition);
     case "audio-jack-3-5mm": return buildAudioJack(kit, definition);

@@ -942,8 +942,9 @@ category tree. It only decides where parts are *listed*.
 > the right system's definitions file, and its icon to `assets/icons/components/<id>.svg` (or set
 > `iconFile`). That's all: the catalog, the board, exports, thumbnails and the MCP server pick it
 > up. Optional extras:
-> - a 3D model: a builder in `src/viewer-3d/parts/`, wired in `build-catalog-parts.ts`; a breakout
->   module needs only a line in `LOOKS` (`parts/breakout-module.ts`), what stands on its board;
+> - a 3D model: a builder in `src/viewer-3d/parts/`, wired in `build-catalog-parts.ts` (section 11, The
+>   parts' models); a breakout module or a dev board needs only an entry in its file's `LOOKS`
+>   (`parts/breakout-module.ts`, `parts/dev-board.ts`), what's printed on its board and what stands on it;
 > - special 2D art for a standard part: a decoration (section 10);
 > - `leadLabels` / `pinLabels`, so the MCP server can name pins;
 > - `front`, on a fixed-pin part with a side that has to face out of the board (a jack's or USB
@@ -2211,8 +2212,46 @@ rebuilds only what changed, so the 3D board follows an edit at once.
   (`SceneKit.isShared`, `dispose.ts`).
 - A wire's insulation stops short of each end, as a stripped jumper's does, and the bare tinned
   copper bends down into the hole to its joint underneath, so a wire end reads as soldered there.
-- Models for fixed-pin parts are builders in `src/viewer-3d/parts/`, picked by definition id in
-  `build-catalog-parts.ts`; `buildPart()` builds any placed part.
+- `buildPart()` builds any placed part (The parts' models, below), as one mesh per material.
+
+### The parts' models
+
+Each part is modelled in code as its real package, at its real size in mm; there are no model files.
+Two-lead parts are picked in `build-standard-parts.ts`, chips and dev boards in `build-ics.ts`, fixed-pin
+parts in `build-advanced-parts.ts` and, by definition id, `build-catalog-parts.ts`. The builders are in
+`src/viewer-3d/parts/`, most in a file of their own, and are made of the same few things:
+
+- **Solids**, plain geometry with no materials: `shapes.ts` has blocks, prisms raised from an outline,
+  lofts, turned solids (`lathe()`), threads, nuts and bent strips of metal; `moulding.ts` what's hollow or
+  lying down (openings cut into a face, open trays). A real edge is never quite sharp, and the light it
+  catches is most of what makes a part look real, so theirs are chamfered a little and shaded round
+  (`weighNormals()`).
+- **Materials**, from the `SceneKit`, so that parts share them: `paint()` for what isn't bare metal,
+  `metal("tin")` and the like for what is, `printed()` and `paintedTexture()` for artwork. The stage's light
+  is strong (`board-stage.ts`), so `paint()`, and `ink()` for what's painted on a texture, take the colour
+  as it should be *seen* and darken it to suit. `leadMaterial` and `goldPinMaterial` are only for leads and
+  pins: picking, see-through and the marks tell a pin from a body by them (`isPinMaterial()`).
+- **What parts have in common:** `parts/hardware.ts` (screws, nuts, bushings, shafts, lugs, cable wires),
+  `packages.ts` (epoxy and what's marked on it), `part-geometry.ts` (straight pins), `header-pins.ts`,
+  `pcb.ts` (a module's own circuit board: its mask, tracks, print and plated holes) and `pcb-parts.ts` (the
+  small chips, resistors, buttons and sockets on one).
+- **Modules** are a board on pins with a `ModuleLook` (`buildModuleBoard()` in `custom-module.ts`): the
+  catalog's are in `breakout-module.ts` and `display-module.ts`, and one the user made is a board of its
+  colour with its name and its pins'. Dev boards have looks of the same kind in `dev-board.ts`; one that's
+  not in the catalog gets a plain board that fits its size.
+- **One mesh per material.** A model is put together from many small solids and then merged
+  (`mergeMeshes()` in `merge-meshes.ts`), so a part is a few draw calls however much detail it has. What's
+  see-through (a lens, a label) stays apart. Seen through, a part is outlined by its pieces at least 5 mm
+  across (`outlinedPieces()`); one that's nothing but edges, as a thread is, stays out of that with
+  `geometry.userData.outline = false`.
+
+> **Extend: add or change a model.** It's built in the part's own frame: a fixed-pin part's anchor pin at
+> the origin and its others at their `pinOffsets`, a two-lead part's start hole at the origin and its end
+> hole on +x, a chip or dev board unturned round the middle of its pins; y = 0 is the board's top face.
+> Keep the body over the part's own footprint, as its 2D artwork has it, and a module that can stand
+> upright within its `uprightBody` (`tests/upright-modules.test.mjs` checks those). Where a wire's end is
+> fastened to a connector is in `wire-stack.ts` (`PLUG_HEIGHTS`, and a screw terminal's openings): change
+> the two together.
 
 ### The 3D board
 
@@ -2291,7 +2330,8 @@ hold of it. The `embed/` page shows it in a frame, and a build post's picture of
 
 Export 3D saves the board as a glTF binary (`.glb`, `export-model.ts`): a copy of the scene's board
 without the editor's marks, scaled from mm to metres (glTF's unit), its instanced meshes (the holes)
-turned into plain meshes, since not every program reads glTF instancing. three.js's GLTFExporter is
+turned into plain meshes, since not every program reads glTF instancing. An LED's lens leaves out its far
+wall, drawn here only as seen from inside, which glTF can't say. three.js's GLTFExporter is
 loaded only when it's used. Each part is its own object, named as the component list names it ("R1
 Resistor 10kΩ", from `partList()`), beside Board, Wires, Solder paths and Solder joints, so other
 programs' outliners read like the board.

@@ -1,31 +1,27 @@
-import {Group, Vector3} from "three";
+import {Group} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
-import {PITCH, SceneKit} from "../scene-kit";
-import {addLeads, bodyBounds} from "./part-geometry";
+import {Gap, tray} from "../moulding";
+import {LEAD_TIP_Y, PITCH, SceneKit} from "../scene-kit";
+import {loft, rectangle} from "../shapes";
+import {bodyBounds} from "./part-geometry";
 
-// Open-top housing with square pins standing in it and the polarizing slot along the back.
+const HEIGHT = 7, FLOOR = 1.5, PIN_TOP = 6;
+// The slots a plug's ribs slide down: in the back wall by the first and last pins, and in each end.
+const SLOT = 1.5, SLOT_FOOT = 2.7;
+const WALLS = {front: 0.42, back: 0.75, left: 0.6, right: 0.6};
+
+// A JST XH header: a thin-walled nylon shroud, open at the top, with the square pins standing in it.
 export function buildJstXh(kit: SceneKit, definition: AdvancedComponentDefinition): Group {
   const group = new Group();
   const bounds = bodyBounds(definition);
-  const height = 7, floor = 1.5, wall = 0.6;
-  const nylon = kit.standard("jst-nylon", {color: "#efe6cc", roughness: 0.6});
-  const pinMaterial = kit.standard("jst-pin", {color: "#d9c27a", metalness: 0.9, roughness: 0.35});
-  group.add(kit.box(bounds.width, floor, bounds.depth, nylon, new Vector3(bounds.centerX, floor / 2, bounds.centerZ)));
-  const wallHeight = height - floor, wallY = floor + wallHeight / 2;
-  group.add(kit.box(bounds.width, wallHeight, wall, nylon, new Vector3(bounds.centerX, wallY, bounds.front - wall / 2)));
-  group.add(kit.box(wall, wallHeight, bounds.depth, nylon, new Vector3(bounds.left + wall / 2, wallY, bounds.centerZ)));
-  group.add(kit.box(wall, wallHeight, bounds.depth, nylon, new Vector3(bounds.right - wall / 2, wallY, bounds.centerZ)));
-  // The back wall has the latch slot cut into its middle.
-  const slot = Math.min(2.4, bounds.width * 0.3);
-  const side = (bounds.width - slot) / 2;
-  for (const sign of [-1, 1]) {
-    group.add(kit.box(side, wallHeight, wall, nylon,
-      new Vector3(bounds.centerX + sign * (slot + side) / 2, wallY, bounds.back + wall / 2)));
-  }
-  for (const offset of definition.pinOffsets) {
-    group.add(kit.box(0.64, height - 0.5 - floor, 0.64, pinMaterial,
-      new Vector3(offset.dx * PITCH, floor + (height - 0.5 - floor) / 2, offset.dy * PITCH)));
-  }
-  addLeads(group, kit, definition.pinOffsets, floor, 0.64, 0.64);
+  const pins = definition.pinOffsets.map(({dx, dy}) => ({x: dx * PITCH, z: dy * PITCH}));
+  const inside = bounds.back + WALLS.back;
+  const gaps: Gap[] = [
+    ...[pins[0], pins[pins.length - 1]].map(({x}) => ({side: "back" as const, from: x - SLOT / 2, to: x + SLOT / 2, top: SLOT_FOOT})),
+    ...(["left", "right"] as const).map(side => ({side, from: inside, to: inside + SLOT, top: SLOT_FOOT})),
+  ];
+  group.add(kit.solid(tray(bounds, HEIGHT, FLOOR, WALLS, {gaps}), kit.paint("#e9debd", 0.5)));
+  const post = loft(rectangle(0.64, 0.64), [[LEAD_TIP_Y, 0.18], [LEAD_TIP_Y + 0.5, 0], [PIN_TOP - 0.5, 0], [PIN_TOP, 0.18]]);
+  for (const {x, z} of pins) group.add(kit.solid(post, kit.leadMaterial, x, 0, z));
   return group;
 }

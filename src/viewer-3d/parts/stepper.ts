@@ -1,83 +1,114 @@
-import {ExtrudeGeometry, Group, Mesh, Shape, Vector3} from "three";
+import {Group, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
-import {LEAD_TIP_Y, PITCH, SceneKit, textPlane, tubeGeometry} from "../scene-kit";
-import {cylinder} from "./part-geometry";
+import {fitFont, ink, PITCH, SceneKit} from "../scene-kit";
+import {arc, circle, drape, drum, lathe, outline, Outline, prism, rectangle, rounded} from "../shapes";
+import {cableWire} from "./hardware";
+import {addTopLabel} from "./part-geometry";
 
 // The cable's wires, in its pins' order.
 const WIRE_COLORS = ["#2f6fdb", "#f28bb0", "#f2c623", "#f08a24", "#d63a32"];
 
-// A round shaft with two flats `flat` from its middle, facing ±x: a stepper's double-D shaft.
-function doubleD(radius: number, flat: number): Shape {
-  const half = Math.sqrt(radius * radius - flat * flat), angle = Math.acos(flat / radius);
-  const shape = new Shape();
-  shape.moveTo(flat, -half);
-  shape.lineTo(flat, half);
-  shape.absarc(0, 0, radius, angle, Math.PI - angle, false);
-  shape.lineTo(-flat, -half);
-  shape.absarc(0, 0, radius, Math.PI + angle, 2 * Math.PI - angle, false);
-  return shape;
+// mm over the board: the can's foot, its rim, the mounting plate's top, and the shaft's end.
+const LEVEL = {foot: 0.5, rim: 19.2, plate: 20.1, end: 30.5};
+const CAN = 14;
+const EAR = {x: 17.5, radius: 3.5, hole: 2.1};
+// The shaft, 8 mm off the can's middle: round, then with two flats. `flat` is each one's distance from its middle.
+const SHAFT = {z: -8, radius: 2.5, flat: 1.5, round: 24};
+// The cover down the can's side: its half width, where its face is, and the slot near its top the cable comes out of.
+const COVER = {half: 7.3, face: CAN + 3.5, foot: 2.6, slot: 16.2, lintel: 18.4, slotHalf: 3.7, wall: 1.2};
+// Where the can's edge is folded in over the plate, in degrees round it from +x: not at the ears or the cover.
+const CRIMPS = [[17, 33], [39, 56], [124, 141], [147, 163], [197, 215], [221, 243], [251, 289], [297, 319], [325, 343]];
+
+const angleAt = (across: number, radius: number) => Math.asin(across / radius) * 180 / Math.PI;
+
+// The mounting plate: a disc with an ear and a screw hole either side, and a tongue over the cover.
+function plateOutline(): Outline {
+  const radius = CAN - 0.01, ear = angleAt(EAR.radius, radius), tongue = angleAt(COVER.half - 0.2, radius);
+  const front = COVER.face - COVER.wall - 0.1;
+  return [
+    ...arc(EAR.x, 0, EAR.radius, -90, 90, 16), ...arc(0, 0, radius, ear, 90 - tongue, 10), ...outline([6, 14], [6, front], [-6, front], [-6, 14]),
+    ...arc(0, 0, radius, 90 + tongue, 180 - ear, 10), ...arc(-EAR.x, 0, EAR.radius, 90, 270, 16), ...arc(0, 0, radius, 180 + ear, 360 - ear, 36),
+  ];
 }
 
-// The 28BYJ-48 standing on its can, as the 2D artwork has it from above: the can, the flange across
-// its top with an ear and a screw hole either side, the boss and the shaft off its middle, and the blue
-// cover down its side that the cable comes out of, its five wires fanning out to the pins and ending
-// tinned.
+// The blue cover, its foot and wings hugging the can, the cable's slot near its top, and what's behind it.
+function cover(kit: SceneKit): Group {
+  const group = new Group();
+  const blue = kit.paint("#2a6fd6", 0.38);
+  const {half, face, foot, slot, lintel, slotHalf, wall} = COVER;
+  const add = (points: Outline, from: number, to: number, chamfer = 0, base = 0) =>
+    group.add(kit.solid(prism(points, to - from, {chamfer, base}), blue, 0, from, 0));
+  const round = (sign: number) => arc(sign * (half - 0.8), face - 0.8, 0.8, sign > 0 ? 0 : 90, sign > 0 ? 90 : 180, 4);
+  add([...outline([half, 9]), ...round(1), ...round(-1), ...outline([-half, 9])], foot, slot, 0, 0.3);
+  add(rectangle((half + 1.4) * 2, 4, 0.4, {z: 10.8}), foot, slot - 1, 0.25);
+  // Either side of the slot, then right across over it.
+  add([...outline([half - wall, 9], [half, 9]), ...round(1), ...outline([slotHalf, face], [slotHalf, face - wall], [half - wall, face - wall])], slot, lintel);
+  add([...outline([-half, 9], [wall - half, 9], [wall - half, face - wall], [-slotHalf, face - wall], [-slotHalf, face]), ...round(-1)], slot, lintel);
+  add([...outline([half - wall, 9], [half, 9]), ...round(1), ...round(-1), ...outline([-half, 9], [wall - half, 9], [wall - half, face - wall], [half - wall, face - wall])], lintel, LEVEL.plate + 0.2, 0.25);
+  return group;
+}
+
+const canPrint = (kit: SceneKit) => kit.printed("stepper-print", 520, 360, (ctx, w, h) => {
+  ctx.fillStyle = ink("#9a8148");
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ["STEP MOTOR", "28BYJ-48", "5V DC"].forEach((line, i) => {
+    fitFont(ctx, line, w * 0.96, h * 0.25, "500");
+    ctx.fillText(line, w / 2, h * (0.19 + i * 0.31));
+  });
+}, {transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4});
+
+// The 28BYJ-48 standing on its can, as the 2D artwork has it from above: the can crimped over its
+// mounting plate, the plate's two ears, the shaft up through a boss off its middle, and the blue cover
+// down its side that the cable comes out of, its five wires fanning out to the pins and ending tinned.
 export function buildStepper(kit: SceneKit, definition: AdvancedComponentDefinition): Group {
   const group = new Group();
   const pins = definition.pinOffsets.map(({dx, dy}) => new Vector3(dx * PITCH, 0, dy * PITCH));
-  const centerX = (pins[0].x + pins[pins.length - 1].x) / 2;
-  // The blue cover's outer face 1.4 holes short of the pins, standing 3.5 mm proud of the can.
-  const coverFace = pins[0].z - 1.4 * PITCH, radius = 14, centerZ = coverFace - 3.5 - radius;
-  const bottom = 0.5, canHeight = 19, top = bottom + canHeight, plate = 0.8;
-  const metal = kit.standard("stepper-can", {color: "#b9c1ca", metalness: 0.9, roughness: 0.4});
-  const flange = kit.standard("stepper-flange", {color: "#c4ccd4", metalness: 0.9, roughness: 0.35});
-  const blue = kit.standard("stepper-cover", {color: "#2f63c7", roughness: 0.5});
-  const dark = kit.standard("stepper-hole", {color: "#0c1116", roughness: 0.9});
-  const shaftMaterial = kit.standard("stepper-shaft", {color: "#e5e8ec", metalness: 0.9, roughness: 0.25});
-  const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
+  // The blue cover's outer face 1.4 holes short of the pins.
+  const middle = new Vector3((pins[0].x + pins[pins.length - 1].x) / 2, 0, pins[0].z - 1.4 * PITCH - COVER.face);
+  const body = new Group();
+  body.position.copy(middle);
+  group.add(body);
+  const add = (...solid: Parameters<SceneKit["solid"]>) => body.add(kit.solid(...solid));
+  const zinc = kit.metal("steel", 0.34), dark = kit.paint("#17191c", 0.7), brass = kit.metal("brass");
+  const {foot, rim, plate, end} = LEVEL;
 
-  group.add(cylinder(radius, canHeight, metal, at(centerX, bottom + canHeight / 2, centerZ)));
-  // The flange: a plate across the top, round-ended ears out to its screw holes 35 mm apart.
-  const span = 35, earWidth = 7;
-  group.add(kit.box(span, plate, earWidth, flange, at(centerX, top + plate / 2, centerZ)));
-  for (const side of [-1, 1]) {
-    const x = centerX + side * span / 2;
-    group.add(cylinder(earWidth / 2, plate, flange, at(x, top + plate / 2, centerZ)));
-    group.add(cylinder(2.1, plate + 0.1, dark, at(x, top + plate / 2, centerZ)));
+  // The can, its bottom pressed in.
+  add(lathe([[0, foot], ...rounded([CAN - 1.4, foot], [CAN - 0.2, foot + 1.1], false, 6), [CAN - 0.2, foot + 1.3], [CAN, foot + 1.5], [CAN, rim]], {segments: 72, crease: 50}), zinc);
+  const holes = [-1, 1].flatMap(side => [
+    circle(EAR.hole, 24).map(p => p.clone().setX(p.x + side * EAR.x)),
+    rectangle(0.7, 1.7, 0, {x: side * 12.4}),
+  ]);
+  add(prism(plateOutline(), plate - rim, {chamfer: 0.12, base: 0, holes}), zinc, 0, rim, 0);
+  add(drum(CAN - 0.05, 0.2, {chamfer: 0}), dark, 0, rim - 0.25, 0);
+  for (const [from, to] of CRIMPS) {
+    const steps = Math.ceil((to - from) / 5);
+    add(prism([...arc(0, 0, CAN + 0.06, from, to, steps), ...arc(0, 0, CAN - 0.95, to, from, steps)], plate - rim + 0.6, {chamfer: 0.22, base: 0.05}), zinc, 0, rim - 0.3, 0);
   }
-  // The boss and the shaft, 8 mm off the middle, away from the cover.
-  const shaftZ = centerZ - 8, bossHeight = 1.5, shaftHeight = 9.5;
-  group.add(cylinder(4.5, bossHeight, flange, at(centerX, top + bossHeight / 2, shaftZ)));
-  const shaft = new Mesh(new ExtrudeGeometry(doubleD(2.5, 1.5), {depth: shaftHeight, bevelEnabled: false, curveSegments: 12}), shaftMaterial);
-  // The extrusion runs along z: tipped back a quarter turn about x, it stands up.
-  shaft.rotation.x = -Math.PI / 2;
-  shaft.position.copy(at(centerX, top + bossHeight, shaftZ));
-  shaft.castShadow = true;
-  group.add(shaft);
+  // The ends of the gears' axles, riveted over.
+  for (const [x, z] of [[3.4, -3.6], [4.6, 1], [-1.7, 0.6], [0.9, 4.1]]) add(lathe([[0.42, 0], [0.36, 0.14], [0, 0.2]], {segments: 12, crease: 80}), zinc, x, plate, z);
 
-  // The cover down the can's side, with the part's name on it.
-  const coverDepth = 7.5, coverHeight = 16;
-  group.add(kit.box(17, coverHeight, coverDepth, blue, at(centerX, bottom + coverHeight / 2, coverFace - coverDepth / 2)));
-  const name = textPlane("28BYJ-48", 14, 2.6, "#eef3f8");
-  name.position.copy(at(centerX, bottom + 10, coverFace + 0.02));
-  group.add(name);
+  // The boss, the gear's white hub inside it, and the shaft.
+  const {z, radius, flat, round} = SHAFT;
+  add(lathe([[5.1, 0], [4.7, 0.2], [4.5, 0.5], [4.5, 1.1], [4.2, 1.35], [3.6, 1.35], [3.4, 1.2], [3.4, 0]], {segments: 40, crease: 60}), zinc, 0, plate, z);
+  add(drum(3.45, 0.9, {chamfer: 0}), kit.paint("#e4e6e6", 0.5), 0, plate, z);
+  add(drum(radius, round - plate, {chamfer: 0.1}), brass, 0, plate, z);
+  const side = Math.acos(flat / radius) * 180 / Math.PI;
+  const flats = [...arc(0, 0, radius, side, 180 - side, 10), ...arc(0, 0, radius, 180 + side, 360 - side, 10)];
+  add(prism(flats, end - round, {chamfer: 0.35, base: 0, holes: [circle(0.5, 14)]}), brass, 0, round, z);
+  add(lathe([[0.5, 0.5], [0, 0]], {segments: 14}), brass, 0, end - 0.5, z);
 
-  // The cable: five wires side by side out of the cover near its foot, fanning out to the pins, then
-  // bending down to their tinned ends.
-  const cableY = bottom + 2.5, wireRadius = 0.5;
+  body.add(cover(kit));
+  body.add(kit.box((COVER.half - COVER.wall) * 2, 3.2, 0.4, dark, new Vector3(0, COVER.slot + 1.2, COVER.face - COVER.wall - 1)));
+  addTopLabel(body, "28BYJ-48", 11.6, 2.8, new Vector3(0, plate + 0.02, 8.9), "#59626d");
+  const print = kit.solid(drape(13, 9, x => Math.sqrt((CAN + 0.03) ** 2 - x * x), 12, 1), canPrint(kit), 0, 10.4, 0);
+  print.rotation.y = Math.PI;
+  body.add(print);
+
+  // The cable: five wires side by side out of the slot.
   pins.forEach((pin, i) => {
-    const exitX = centerX + (i - (pins.length - 1) / 2) * 1.2;
-    const startZ = coverFace - 0.6, endZ = pin.z - 1.1;
-    const points: Vector3[] = [];
-    for (let k = 0; k <= 10; k++) {
-      const t = k / 10, ease = t * t * (3 - 2 * t);
-      points.push(at(exitX + (pin.x - exitX) * ease, cableY, startZ + (endZ - startZ) * t));
-    }
-    points.push(at(pin.x, cableY - 0.25, pin.z - 0.35), at(pin.x, cableY - 1.1, pin.z), at(pin.x, 0.9, pin.z));
-    const wire = new Mesh(tubeGeometry([points], wireRadius), kit.standard(`stepper-wire-${i}`, {color: WIRE_COLORS[i] ?? "#6b7280", roughness: 0.55}));
-    wire.castShadow = true;
-    group.add(wire);
-    group.add(kit.lead([at(pin.x, 1.3, pin.z), at(pin.x, LEAD_TIP_Y, pin.z)]));
+    const from = new Vector3((i - (pins.length - 1) / 2) * 1.25, COVER.slot + 0.75, COVER.face - 1.8).add(middle);
+    group.add(...cableWire(kit, from, new Vector3(0, 1, pin.z - from.z + 0.3), pin, 9, 0.55, WIRE_COLORS[i] ?? "#6b7280"));
   });
   return group;
 }

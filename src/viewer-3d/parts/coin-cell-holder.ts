@@ -1,24 +1,63 @@
 import {Group, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
-import {PITCH, SceneKit} from "../scene-kit";
-import {addLeads, addTopLabel, bodyBounds, cylinder} from "./part-geometry";
+import {LABEL_FONT, PITCH, SceneKit} from "../scene-kit";
+import {arc, circle, lathe, Outline, prism, sheet, strip} from "../shapes";
+import {bodyBounds, pin} from "./part-geometry";
 
-// Open CR2032 holder: a round base with the cell held down by a spring clip on the + side.
+const BASE = 1.6, CELL = 3.2, CELL_RADIUS = 10, WALL_TOP = 4.4;
+const ACROSS = new Vector3(0, 0, 1);
+
+// Open CR2032 holder: a round moulded base with a wall most of the way round the cell, and a spring clip
+// over the cell from the + side.
 export function buildCoinCellHolder(kit: SceneKit, definition: AdvancedComponentDefinition): Group {
   const group = new Group();
-  const bounds = bodyBounds(definition);
-  const baseHeight = 2.2, cellHeight = 3.2;
-  const cellX = bounds.centerX + 0.4;
-  const cell = kit.standard("coin-cell", {color: "#c3c9d0", metalness: 0.95, roughness: 0.28});
-  const clip = kit.standard("coin-clip", {color: "#d8dde3", metalness: 0.9, roughness: 0.3});
-  group.add(cylinder(Math.min(bounds.width, bounds.depth) / 2, baseHeight, kit.blackPlasticMaterial,
-    new Vector3(bounds.centerX, baseHeight / 2, bounds.centerZ)));
-  group.add(cylinder(10, cellHeight, cell, new Vector3(cellX, baseHeight + cellHeight / 2, bounds.centerZ)));
-  addTopLabel(group, "CR2032 +", 11, 2.6, new Vector3(cellX, baseHeight + cellHeight + 0.01, bounds.centerZ), "#5b6570");
-  const plus = definition.pinOffsets[0];
-  const clipStart = plus.dx * PITCH;
-  group.add(kit.box(8, 0.4, 4, clip, new Vector3(clipStart + 3.2, baseHeight + cellHeight + 0.25, bounds.centerZ)));
-  group.add(kit.box(0.4, baseHeight + cellHeight, 4, clip, new Vector3(clipStart - 0.6, (baseHeight + cellHeight) / 2, bounds.centerZ)));
-  addLeads(group, kit, definition.pinOffsets, baseHeight * 0.5, 0.6, 0.4);
+  const {width, depth, centerX, centerZ: z} = bodyBounds(definition);
+  const plastic = kit.blackPlasticMaterial, spring = kit.metal("nickel");
+  const radius = Math.min(width, depth) / 2, cellX = centerX + 0.4, bed = BASE + 0.4;
+  const [plus, minus] = definition.pinOffsets.map(({dx, dy}) => ({x: dx * PITCH, z: dy * PITCH}));
+
+  group.add(kit.solid(prism(circle(radius, 48), BASE, {chamfer: 0.2, base: 0.1}), plastic, centerX, 0, z));
+  // The wall: gaps for the clip on the left and for a fingertip on the right.
+  const outer = radius - 0.25;
+  for (const [from, to] of [[32, 162], [198, 328]]) {
+    const inside: Outline = arc(cellX - centerX, 0, CELL_RADIUS + 0.2, to, from, 24);
+    group.add(kit.solid(prism([...arc(0, 0, outer, from, to, 24), ...inside], WALL_TOP - BASE + 0.1, {chamfer: 0.15, base: 0}), plastic, centerX, BASE - 0.1, z));
+  }
+
+  // The cell: its can, + up, crimped over the grommet round the smaller - cap under it.
+  const can = kit.metal("tin", 0.28);
+  group.add(kit.solid(lathe([[0, 0], [8.8, 0], [9, 0.2], [9, 0.6]], {segments: 48}), can, cellX, bed, z));
+  group.add(kit.solid(lathe([[9, 0.45], [9.4, 0.45], [9.7, 0.6]], {segments: 48}), plastic, cellX, bed, z));
+  group.add(kit.solid(lathe([[9.55, 0.4], [9.85, 0.5], [CELL_RADIUS, 0.8], [CELL_RADIUS, CELL - 0.3], [CELL_RADIUS - 0.3, CELL], [CELL_RADIUS - 0.9, CELL]], {segments: 48}), can, cellX, bed, z));
+  const face = kit.printed("coin-cell", 1024, 1024, printFace, {metalness: 1, roughness: 0.3, envMapIntensity: 1});
+  group.add(kit.solid(sheet(circle(CELL_RADIUS - 0.9, 48)), face, cellX, bed + CELL, z));
+
+  // The clip, up from the + pin and over the cell, its tip pressing on it.
+  const over = bed + CELL + 0.2, reach = 6.3;
+  group.add(kit.solid(strip([
+    [new Vector3(plus.x - 0.7, 0.4, z), 4], [new Vector3(plus.x - 0.7, over + 0.55, z), 4], [new Vector3(plus.x + reach - 1.6, over, z), 4], [new Vector3(plus.x + reach, over + 0.35, z), 1.2],
+  ], 0.35, ACROSS, 0.5), spring));
+  group.add(pin(kit, plus.x, plus.z, BASE * 0.5, 0.6, 0.4), pin(kit, minus.x, minus.z, BASE * 0.5, 0.6, 0.4));
   return group;
+}
+
+// The can's face: bare metal, its size and + pressed into it, clear of the clip.
+function printFace(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const mm = w / 2 / (CELL_RADIUS - 0.9);
+  ctx.scale(mm, mm);
+  ctx.translate(w / 2 / mm, h / 2 / mm);
+  ctx.fillStyle = "#b3b8be";
+  ctx.fillRect(-w, -h, 2 * w, 2 * h);
+  ctx.strokeStyle = "#8d939b";
+  ctx.lineWidth = 0.12;
+  ctx.beginPath();
+  ctx.arc(0, 0, 8.3, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.fillStyle = "#4a5058";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 2.9px ${LABEL_FONT}`;
+  ctx.fillText("CR2032", 2.2, -0.1);
+  ctx.font = `700 4px ${LABEL_FONT}`;
+  ctx.fillText("+", 2.2, 4);
 }

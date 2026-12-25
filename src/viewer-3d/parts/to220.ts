@@ -1,107 +1,128 @@
-import {ExtrudeGeometry, Group, Mesh, Path, Shape, Vector3} from "three";
+import {Group, Mesh, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
-import {LEAD_TIP_Y, PITCH, SceneKit, textPlane} from "../scene-kit";
-import {addLeads, bodyBounds} from "./part-geometry";
+import {LEAD_TIP_Y, PITCH, SceneKit} from "../scene-kit";
+import {circle, drum, loft, Outline, outline, prism, rectangle, reshaped, strip} from "../shapes";
+import {epoxy, print, stood} from "./packages";
+import {bodyBounds} from "./part-geometry";
 
-// The package without its leads: the plastic in front, the metal tab behind it reaching up past it
-// with its mounting hole, centred on (cx, cz).
-function addTo220Body(group: Group, kit: SceneKit, {cx, cz, width, bottom, value}: {cx: number; cz: number; width: number; bottom: number; value?: string}) {
-  const plasticHeight = 9.2, thickness = 4.5;
-  const plasticTop = bottom + plasticHeight;
-  const tabThickness = 1.3, tabWidth = width - 0.2;
-  const back = cz - thickness / 2, front = cz + thickness / 2;
-  const plasticBack = back + tabThickness / 2;
-  group.add(kit.box(
-    width, plasticHeight, front - plasticBack,
-    kit.standard("to220-body", {color: "#26292d", roughness: 0.5}),
-    new Vector3(cx, bottom + plasticHeight / 2, (plasticBack + front) / 2),
-  ));
+// Power packages: epoxy moulded over the foot of a copper tab, which carries the heat away. They're
+// drawn from the front, x across and y up from the body's foot, and stood up: a plate's outline is
+// [x, -y], and what it's raised by goes toward +z.
 
-  const tabBottom = bottom + 0.8, tabHeight = plasticTop + 6.5 - tabBottom;
-  const tab = new Shape();
-  tab.moveTo(-tabWidth / 2, 0);
-  tab.lineTo(tabWidth / 2, 0);
-  tab.lineTo(tabWidth / 2, tabHeight - 0.8);
-  tab.lineTo(tabWidth / 2 - 0.8, tabHeight);
-  tab.lineTo(-tabWidth / 2 + 0.8, tabHeight);
-  tab.lineTo(-tabWidth / 2, tabHeight - 0.8);
-  tab.lineTo(-tabWidth / 2, 0);
-  const hole = new Path();
-  hole.absarc(0, tabHeight - 3.2, 1.8, 0, Math.PI * 2, true);
-  tab.holes.push(hole);
-  const tabMesh = new Mesh(
-    new ExtrudeGeometry(tab, {depth: tabThickness, bevelEnabled: false, curveSegments: 24}),
-    kit.standard("to220-tab", {color: "#b9c2cc", metalness: 1, roughness: 0.28}),
+/** An outline drawn from the front, symmetrical about x = 0: its right-hand side's [x, y] from the bottom up. */
+const mirrored = (...side: [number, number][]): Outline => outline(
+  ...side.map(([x, y]): [number, number] => [x, -y]), ...side.map(([x, y]): [number, number] => [-x, -y]).reverse(),
+);
+
+const hole = (radius: number, y: number, segments = 28): Outline => circle(radius, segments).map(p => p.setY(p.y - y));
+
+interface TabPackage {
+  cx: number;
+  cz: number;
+  width: number;
+  bottom: number;
+  // The epoxy's height, and how far the tab reaches up past it.
+  body: number;
+  tab: number;
+  // Front to back, tab and all, and the tab's own thickness.
+  thickness: number;
+  plate: number;
+  // The cut-outs either side of the tab where it leaves the epoxy: how deep and how tall.
+  notch: [deep: number, tall: number];
+  value?: string;
+}
+
+// The package without its leads: the epoxy in front, the tab behind it reaching up past it with its
+// mounting hole.
+function addTabPackage(group: Group, kit: SceneKit, {cx, cz, width, bottom, body, tab, thickness, plate, notch: [deep, tall], value}: TabPackage) {
+  const black = epoxy(kit);
+  const back = cz - thickness / 2, half = width / 2;
+  // The tab shows at the back down to a strip of epoxy that keys it in, and at the sides. Its front half
+  // starts inside the epoxy's top, which grips it there.
+  const foot = 1.3, top = body + tab, corner = 0.55, grip = plate / 2;
+  const plateHalf = half - 0.14, bore = hole(1.88, top - 2.85);
+  const sheet = (from: number) => mirrored(
+    [plateHalf, from], [plateHalf, body + 0.15], [plateHalf - deep, body + 0.15], [plateHalf - deep, body + 0.15 + tall],
+    [plateHalf, body + 0.15 + tall], [plateHalf, top - corner], [plateHalf - corner, top],
   );
-  tabMesh.position.set(cx, tabBottom, back);
-  tabMesh.castShadow = true;
-  group.add(tabMesh);
+  const tin = kit.metal("tin");
+  group.add(stood(kit.solid(prism(sheet(foot), grip + 0.02, {base: 0.12, chamfer: 0, holes: [bore]}), tin), cx, bottom, back));
+  group.add(stood(kit.solid(prism(sheet(body - 0.6), plate - grip - 0.02, {base: 0, chamfer: 0.12, holes: [bore]}), tin), cx, bottom, back + grip + 0.02));
+
+  // The epoxy's faces lean in toward the front, the top one most, and the dimple is where a pin pushed it
+  // out of the mould.
+  const deepness = thickness - grip, dimple = 0.95;
+  const moulded = loft(rectangle(width, body, 0, {z: -body / 2}), [
+    [0, 0.05], [0.05, 0], [deepness - 0.55, 0.16], [deepness - 0.42, 0.2], [deepness, 0.62],
+  ], {holes: [hole(dimple, 1.75, 20)]});
+  const lean = 0.13;
+  group.add(stood(kit.solid(reshaped(moulded, p => {
+    if (p.z < -body / 2) p.z += p.y * lean;
+  }), black), cx, bottom, back + grip));
+  group.add(stood(kit.solid(drum(dimple, deepness - 0.12, {chamfer: 0.28, base: 0, segments: 20}), black), cx, bottom + 1.75, back + grip));
+  group.add(kit.box(width - 0.1, foot, grip, black, new Vector3(cx, bottom + foot / 2, back + grip / 2 + 0.03), 0.1));
 
   if (value) {
-    const label = textPlane(value, width * 0.8, 1.6, "#c7ced6");
-    label.position.set(cx, bottom + plasticHeight * 0.55, front + 0.01);
+    const label = print([value], width * 0.8, Math.min(2.4, width * 0.19));
+    label.position.set(cx, bottom + body * 0.56, back + thickness + 0.012);
     group.add(label);
   }
+}
+
+// A leg straight down to its hole: wide where it leaves the body, stepping in to fit the hole.
+function straightLeg(kit: SceneKit, x: number, bottom: number, wide: number, narrow: number, thickness: number): Mesh {
+  const [w, n] = [wide / 2, narrow / 2];
+  const shape = prism(mirrored([n * 0.6, LEAD_TIP_Y], [n, LEAD_TIP_Y + 0.4], [n, 0.45], [w, 0.95], [w, bottom + 0.6]), thickness, {chamfer: 0.05});
+  return stood(kit.solid(shape, kit.leadMaterial), x, 0, -thickness / 2);
 }
 
 export function buildTo220(kit: SceneKit, value?: string): Group {
   const group = new Group();
   const bottom = 3.5;
-  addTo220Body(group, kit, {cx: PITCH, cz: 0, width: 10, bottom, value});
-  const leads = new Group();
-  addLeads(leads, kit, [{dx: 0, dy: 0}, {dx: 1, dy: 0}, {dx: 2, dy: 0}], bottom + 0.3, 0.8, 0.5);
-  group.add(leads);
+  addTabPackage(group, kit, {cx: PITCH, cz: 0, width: 10, bottom, body: 9.2, tab: 6.4, thickness: 4.5, plate: 1.3, notch: [0.7, 1.25], value});
+  for (let i = 0; i < 3; i++) group.add(straightLeg(kit, i * PITCH, bottom, 1.35, 0.8, 0.5));
   return group;
 }
 
-// A power amp's Pentawatt or Multiwatt: the body between its two rows of holes, each lead running in
-// from its hole to its place along the body's foot.
+// A power amp's Pentawatt or Multiwatt: the body between its two rows of holes, each leg bent from its
+// place along the body's foot out to its hole.
 export function buildStaggeredTo220(kit: SceneKit, definition: AdvancedComponentDefinition, value: string): Group {
   const group = new Group();
-  const bounds = bodyBounds(definition);
+  const {centerX: cx, centerZ: cz, width, depth: thickness} = bodyBounds(definition);
   const bottom = 5.5;
   const pins = definition.pinOffsets;
-  const leadPitch = pins.length > 5 ? 1.27 : 1.7;
-  addTo220Body(group, kit, {cx: bounds.centerX, cz: bounds.centerZ, width: bounds.width, bottom, value});
+  const multiwatt = pins.length > 5;
+  addTabPackage(group, kit, multiwatt
+    ? {cx, cz, width, bottom, body: 10.6, tab: 6.9, thickness, plate: 1.6, notch: [1.1, 2.2], value}
+    : {cx, cz, width: width - 0.3, bottom, body: 9.2, tab: 6.4, thickness, plate: 1.3, notch: [0.7, 1.25], value});
+  const [pitch, legWidth] = multiwatt ? [1.27, 0.72] : [1.7, 0.9];
   pins.forEach(({dx, dy}, i) => {
-    const x = dx * PITCH, z = dy * PITCH;
-    const footX = bounds.centerX + (i - (pins.length - 1) / 2) * leadPitch;
-    group.add(kit.lead([
-      new Vector3(x, LEAD_TIP_Y, z),
-      new Vector3(x, 1.6, z),
-      new Vector3(footX, bottom - 1.2, bounds.centerZ),
-      new Vector3(footX, bottom + 0.3, bounds.centerZ),
-    ]));
+    const x = dx * PITCH, z = dy * PITCH, foot = cx + (i - (pins.length - 1) / 2) * pitch;
+    group.add(kit.solid(strip([
+      [new Vector3(foot, bottom + 0.5, cz), legWidth], [new Vector3(foot, bottom - 0.9, cz), legWidth], [new Vector3(x, 1.3, z), legWidth],
+      [new Vector3(x, LEAD_TIP_Y + 0.35, z), legWidth], [new Vector3(x, LEAD_TIP_Y, z), legWidth * 0.6],
+    ], 0.5, new Vector3(1, 0, 0), 0.7), kit.leadMaterial));
   });
   return group;
 }
 
-// TO-126: smaller, and all plastic in front, with a metal plate only on its back.
+// TO-126: smaller, epoxy all round but for the bare plate in its back, with a hole through both.
 export function buildTo126(kit: SceneKit, value?: string): Group {
   const group = new Group();
-  const width = 8, height = 11, thickness = 3.2, bottom = 3, cx = PITCH;
-  const outline = new Shape();
-  outline.moveTo(-width / 2, 0);
-  outline.lineTo(width / 2, 0);
-  outline.lineTo(width / 2, height);
-  outline.lineTo(-width / 2, height);
-  outline.lineTo(-width / 2, 0);
-  const hole = new Path();
-  hole.absarc(0, height - 3, 1.6, 0, Math.PI * 2, true);
-  outline.holes.push(hole);
-  const body = new Mesh(
-    new ExtrudeGeometry(outline, {depth: thickness, bevelEnabled: false, curveSegments: 24}),
-    kit.standard("to220-body", {color: "#26292d", roughness: 0.5}),
-  );
-  body.position.set(cx, bottom, -thickness / 2);
-  body.castShadow = true;
-  group.add(body);
-  group.add(kit.box(width * 0.8, height * 0.42, 0.12, kit.standard("to220-tab", {color: "#b9c2cc", metalness: 1, roughness: 0.28}),
-    new Vector3(cx, bottom + height * 0.26, -thickness / 2 - 0.06)));
-  addLeads(group, kit, [{dx: 0, dy: 0}, {dx: 1, dy: 0}, {dx: 2, dy: 0}], bottom + 0.3, 0.7, 0.45);
+  const width = 7.9, height = 10.9, thickness = 3, bottom = 3, cx = PITCH;
+  const black = epoxy(kit);
+  const bore = hole(1.6, height - 3.75);
+  const body = loft(rectangle(width, height, 0, {z: -height / 2}), [
+    [0, 0.12], [0.12, 0], [thickness - 0.5, 0.12], [thickness - 0.38, 0.17], [thickness, 0.55],
+  ], {holes: [bore]});
+  group.add(stood(kit.solid(body, black), cx, bottom, -thickness / 2));
+  const [half, low, high] = [2.9, 2.2, height - 0.6];
+  group.add(stood(kit.solid(prism(mirrored([half, low], [half, high]), 0.3, {chamfer: 0.06, holes: [hole(1.5, height - 3.75)]}), kit.metal("tin")),
+    cx, bottom, -thickness / 2 - 0.07));
+  for (let i = 0; i < 3; i++) group.add(straightLeg(kit, i * PITCH, bottom, 1.1, 0.75, 0.5));
   if (value) {
-    const label = textPlane(value, width * 0.85, 1.5, "#c7ced6");
-    label.position.set(cx, bottom + height * 0.3, thickness / 2 + 0.01);
+    const label = print([value], width * 0.82, 1.7);
+    label.position.set(cx, bottom + height * 0.29, thickness / 2 + 0.012);
     group.add(label);
   }
   return group;
