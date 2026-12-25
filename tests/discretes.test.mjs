@@ -8,6 +8,7 @@ const vite = await createServer({configFile: false, server: {middlewareMode: tru
 after(() => vite.close());
 const load = name => vite.ssrLoadModule(`/src/${name}.ts`);
 const {DISCRETES} = await load("parts/discretes");
+const {THROUGH_HOLE_PARTS} = await load("parts/through-hole");
 const {getAdvancedComponentDefinition} = await load("parts/advanced-component-definitions");
 const {PART_ART} = await load("board-render/artists/part-art");
 const {buildCatalogPart} = await load("viewer-3d/build-catalog-parts");
@@ -19,7 +20,7 @@ test("Through-hole packages have artwork and a model with a lead at each declare
   const kit = new SceneKit(new BoardFrame({cols: 30, rows: 20, type: "perfboard"}));
   t.after(() => { delete globalThis.document; kit.dispose(); });
   assert.equal(DISCRETES.length, 15);
-  for (const def of DISCRETES) {
+  for (const def of [...DISCRETES, ...THROUGH_HOLE_PARTS]) {
     const {id, pinOffsets, bodyOutline} = def;
     assert.equal(getAdvancedComponentDefinition(id), def);
     assert.ok(PART_ART[id + ".svg"], id);
@@ -30,7 +31,7 @@ test("Through-hole packages have artwork and a model with a lead at each declare
     assert.ok(model, id);
     const bounds = new Box3().setFromObject(model, true);
     assert.ok(bounds.min.x >= bodyOutline[0].dx * PITCH - 0.1 && bounds.max.x <= bodyOutline[1].dx * PITCH + 0.1, id);
-    assert.ok(Math.max(-bounds.min.z, bounds.max.z) <= bodyOutline[2].dy * PITCH + 0.1, id);
+    assert.ok(bounds.min.z >= bodyOutline[0].dy * PITCH - 0.1 && bounds.max.z <= bodyOutline[2].dy * PITCH + 0.1, id);
     if (id === "toroidal-inductor-upright") {
       assert.deepEqual(pinOffsets, [{dx: 0, dy: 0}, {dx: 2, dy: 0}]);
       assert.ok(Math.abs(bounds.max.y - 16.8) < 0.1);
@@ -57,5 +58,28 @@ test("Polarized symbols follow package markings", () => {
   for (const [id, reverse] of [["ir-led", true], ["photodiode", true], ["tvs-diode", false], ["supercapacitor", true], ["tantalum-capacitor", false]]) {
     const def = getAdvancedComponentDefinition(id);
     assert.equal(symbolReversed(def.symbol, def.pinLabels[0]), reverse, id);
+  }
+});
+
+test("Right-angle header leads meet the horizontal plug in both views after rotation", async () => {
+  const {wireFittings} = await load("project-file/wire-fittings");
+  const {leadLine} = await load("board-render/layers/wires");
+  const {stackWires} = await load("viewer-3d/wire-stack");
+  const {gridToPx} = await load("project-file/grid");
+  const board = {cols: 20, rows: 20, type: "perfboard"};
+  const frame = new BoardFrame(board);
+  for (const [definitionId, reach] of [["angled-male-3", 18], ["angled-female-3", 22]]) {
+    for (const rotation of [0, 90, 180, 270]) {
+      const part = {definitionId, rotation, at: [10, 10], ref: "J1", instanceId: "j1", rows: 1, cols: 1};
+      const [x, z] = [[0, 1], [-1, 0], [0, -1], [1, 0]][rotation / 90];
+      const wire = {from: part.at, to: [10 + x * 15, 10 + z * 15]};
+      const project = {board, wires: [wire], placedAdvancedComponents: [part], placedStandardComponents: [], placedIcs: [], customIcs: [], pads: []};
+      const [ends] = wireFittings(project);
+      const start = leadLine(wire, ends)[0];
+      const px = gridToPx(10 + x * reach / PITCH), py = gridToPx(10 + z * reach / PITCH);
+      assert.ok(Math.hypot(start.x - px, start.y - py) < 0.001);
+      const [lead] = stackWires(project, frame);
+      assert.ok(lead.line[0].distanceTo(new Vector3(frame.x(px), 1.4, frame.z(py))) < 0.001);
+    }
   }
 });

@@ -1,3 +1,4 @@
+import {THROUGH_HOLE_PARTS} from "./through-hole";
 import {DISCRETES} from "./discretes";
 import {COMPONENT_ICON_DIR, ComponentUnit, getIconFile} from "./component-definitions";
 import {CategoryId} from "./catalog-categories";
@@ -1257,6 +1258,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -0.62}
   },
   ...DISCRETES,
+  ...THROUGH_HOLE_PARTS,
   ...[5, 6, 10, 14, 15, 20, 25, 30, 40, 50].map(brassSpacer),
 ];
 

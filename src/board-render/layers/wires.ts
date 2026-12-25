@@ -1,4 +1,4 @@
-import {GridPos, gridToPx} from "../../project-file/grid";
+import {GridPos, gridToPx, GRID_PITCH_PX, HOLE_PITCH_MM} from "../../project-file/grid";
 import {SavedWire} from "../../project-file/project-file";
 import {WireHop} from "../../project-file/wire-crossings";
 import {WireEndFittings, WireFitting} from "../../project-file/wire-fittings";
@@ -345,7 +345,7 @@ const px = ([col, row]: readonly number[]): Point => ({x: gridToPx(col), y: grid
 
 // Where a lead's end is fastened: a screw terminal's opening, or the pin a plug is on.
 export function fittingPoint(fitting: WireFitting): Point {
-  if (fitting.kind !== "screw" || !fitting.facing || fitting.reach === undefined) return px(fitting.at);
+  if (!fitting.facing || fitting.reach === undefined) return px(fitting.at);
   return px([fitting.at[0] + fitting.facing[0] * fitting.reach, fitting.at[1] + fitting.facing[1] * fitting.reach]);
 }
 
@@ -363,12 +363,21 @@ export function leadLine(wire: SavedWire, fittings: WireEndFittings = {}): Point
     }
     return [{x: opening.x + fx * SCREW_APPROACH, y: opening.y + fy * SCREW_APPROACH}, opening];
   };
-  if (fittings.to?.kind === "screw") points.splice(points.length - 1, 1, ...into(fittings.to, points[points.length - 2]));
-  if (fittings.from?.kind === "screw") points.splice(0, 1, ...into(fittings.from, points[1]).reverse());
+  if (fittings.to?.facing) points.splice(points.length - 1, 1, ...into(fittings.to, points[points.length - 2]));
+  if (fittings.from?.facing) points.splice(0, 1, ...into(fittings.from, points[1]).reverse());
   return roundedWireLine(points.filter((p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y));
 }
 
 function drawPlug(painter: Painter, fitting: WireFitting) {
+  if (fitting.sidePlugLength && fitting.facing) {
+    const end = fittingPoint(fitting);
+    const length = fitting.sidePlugLength * GRID_PITCH_PX / HOLE_PITCH_MM;
+    const [dx, dy] = fitting.facing;
+    const start = {x: end.x - dx * length, y: end.y - dy * length};
+    painter.line([start, end], {paint: PLUG.edge, width: PLUG_SIZE, cap: "butt"});
+    painter.line([start, end], {paint: PLUG.fill, width: PLUG_SIZE - 4, cap: "butt"});
+    return;
+  }
   const {x, y} = px(fitting.at);
   const look = fitting.kind === "jst" ? JST_PLUG : PLUG;
   painter.rect(x - PLUG_SIZE / 2, y - PLUG_SIZE / 2, PLUG_SIZE, PLUG_SIZE, {fill: look.fill, stroke: {paint: look.edge, width: 1.5}}, 4);

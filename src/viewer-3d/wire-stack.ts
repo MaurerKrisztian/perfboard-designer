@@ -52,8 +52,10 @@ export interface StackedWire {
 // by `deep` mm (along the board's x and z), from `base` to `top` mm up, the wire coming out of its
 // top (`pale`: a JST's nylon, else a dupont's black); or a screw terminal's opening, the wire going
 // in along `inward`.
+interface SideEntry {opening: Vector3; inward: Vector3}
+
 export type FittedEnd =
-  | {kind: "plug"; bottom?: boolean; at: Vector3; base: number; top: number; across: number; deep: number; pale: boolean}
+  | {kind: "plug"; side?: SideEntry; bottom?: boolean; at: Vector3; base: number; top: number; across: number; deep: number; pale: boolean}
   | {kind: "screw"; opening: Vector3; inward: Vector3};
 
 // Where plugs stand (mm): a dupont housing pushed onto a header's pins sits on its plastic, one
@@ -444,11 +446,19 @@ function fittedEnds(fittings: WireEndFittings = {}, frame: BoardFrame, project: 
 
 function fittedEnd(fitting: WireFitting, frame: BoardFrame, lift: number): FittedEnd {
   const [fx, fy] = fitting.facing ?? [0, 1];
-  if (fitting.kind === "screw") {
+  if (fitting.kind === "screw" || fitting.sidePlugLength) {
     const reach = fitting.reach ?? 1;
     const y = fitting.definitionId.startsWith("screw-terminal-254") ? FINE_SCREW_ENTRY : SCREW_ENTRY;
     const opening = new Vector3(frame.x(gridToPx(fitting.at[0] + fx * reach)), y + lift, frame.z(gridToPx(fitting.at[1] + fy * reach)));
-    return {kind: "screw", opening, inward: new Vector3(-fx, 0, -fy)};
+    const inward = new Vector3(-fx, 0, -fy);
+    if (fitting.sidePlugLength) {
+      const length = fitting.sidePlugLength;
+      opening.y = 1.4 + lift;
+      return {kind: "plug", bottom: fitting.bottom, side: {opening, inward}, pale: false,
+        at: opening.clone().addScaledVector(inward, length / 2), base: opening.y - PLUG_SIDE / 2, top: opening.y + PLUG_SIDE / 2,
+        across: fx ? length : PLUG_SIDE, deep: fy ? length : PLUG_SIDE};
+    }
+    return {kind: "screw", opening, inward};
   }
   const [base, top] = PLUG_HEIGHTS[fitting.kind];
   // A JST housing is deeper than it's wide, across the header.
@@ -464,14 +474,16 @@ function fittedEnd(fitting: WireFitting, frame: BoardFrame, lift: number): Fitte
 // front of it (as the 2D board draws it, leadLine()), rather than to its pin's hole.
 function leadRoute(frame: BoardFrame, wire: SavedWire, fitted: StackedWire["fitted"]): FlatPlace[] {
   const places = holePlaces(frame, wirePoints(wire));
-  if (fitted.to?.kind === "screw") places.splice(places.length - 1, 1, ...inAtOpening(fitted.to, places[places.length - 2]));
-  if (fitted.from?.kind === "screw") places.splice(0, 1, ...inAtOpening(fitted.from, places[1]).reverse());
+  const to = fitted.to?.kind === "plug" ? fitted.to.side : fitted.to;
+  const from = fitted.from?.kind === "plug" ? fitted.from.side : fitted.from;
+  if (to) places.splice(places.length - 1, 1, ...inAtOpening(to, places[places.length - 2]));
+  if (from) places.splice(0, 1, ...inAtOpening(from, places[1]).reverse());
   return rounded(places, LEAD_BEND_RADIUS);
 }
 
 // The last of a lead's route into a screw terminal's opening, from the place before it: straight in
 // from in front of the opening, unless that place is in front of it already.
-function inAtOpening(end: Extract<FittedEnd, {kind: "screw"}>, before: FlatPlace | undefined): FlatPlace[] {
+function inAtOpening(end: SideEntry, before: FlatPlace | undefined): FlatPlace[] {
   const opening = {x: end.opening.x, z: end.opening.z};
   if (before) {
     // How far out in front of the opening the place before is, and how far to one side.
@@ -488,6 +500,7 @@ function inAtOpening(end: Extract<FittedEnd, {kind: "screw"}>, before: FlatPlace
 // off the board), down where a wire lies; on the pin of a part off the board, lifted with it, on its
 // pin below its body.
 function endRest(end: FittedEnd | undefined, radius: number, onLiftedPin = false): {height: number; hold: number} {
+  if (end?.kind === "plug" && end.side) return {height: end.side.opening.y, hold: SCREW_APPROACH};
   if (end?.kind === "plug") return {height: end.top + PLUG_RISE + PLUG_BEND, hold: PLUG_BEND};
   if (end?.kind === "screw") return {height: end.opening.y, hold: SCREW_APPROACH};
   if (onLiftedPin) return {height: OFF_BOARD_PIN_JOINT_Y, hold: LANDING};
@@ -531,8 +544,8 @@ function followHeaderSide(points: Vector3[], fitted: StackedWire["fitted"], fram
 // the line where it runs on (endRest()).
 function outOfPlugs(line: Vector3[], fitted: StackedWire["fitted"]): Vector3[] {
   let out = line;
-  if (fitted.from?.kind === "plug") out = outOfPlug(out, fitted.from);
-  if (fitted.to?.kind === "plug") out = outOfPlug([...out].reverse(), fitted.to).reverse();
+  if (fitted.from?.kind === "plug" && !fitted.from.side) out = outOfPlug(out, fitted.from);
+  if (fitted.to?.kind === "plug" && !fitted.to.side) out = outOfPlug([...out].reverse(), fitted.to).reverse();
   return out;
 }
 

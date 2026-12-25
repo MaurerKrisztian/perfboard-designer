@@ -221,3 +221,21 @@ These are made to go on a case and be wired to the board (Parts off the board, i
 | Rotary Switch (1P12T, 2P6T, 3P4T, 4P3T, Lorlin-style) | Twelve position tags on the holes nearest a circle 4 holes out, pins 1–12 clockwise from the top, then one common per pole inside, pins 13 on, named `A`–`D` | A Lorlin CK-style single-wafer switch, 30° a position, with a 27.5 mm body and a 6 mm D shaft, from above. Each pole takes the next run of tags (2P6T: `A1`–`A6` are tags 1–6, `B1`–`B6` tags 7–12) and its common sits inside, by them. A stop washer sets how many positions it turns to. Real switches put their tags and commons where they put them: check yours with a meter. Representative, not a maker's drawing. |
 | Membrane Keypad (4 × 4 and 3 × 4) | One row, 2.54 mm pitch: `R1`–`R4`, then `C1`–`C4` (or `C1`–`C3`) | A membrane matrix keypad, about 70 × 77 × 1 mm, face up, its 85 mm ribbon tail drawn short; the pins are its 2.54 mm socket, which pushes onto a row of header pins on the board. A key joins its row to its column. This row-then-column order is the usual one (as on [Adafruit's 3 × 4](https://www.adafruit.com/product/419)), but some keypads mix rows and columns: check yours with a meter. It needs about 40 holes of room on its side of the board. |
 | USB-C Power Breakout (5 V, 2-pin) | Two pins two holes apart: `VBUS`, `GND` | A USB-C receptacle board with 5.1 kΩ from CC1 and CC2 to ground, as [Pololu's usb07a](https://www.pololu.com/product/2585) has, which a USB-C charger needs to see before it gives 5 V. About 11 × 13 mm. Representative: these boards come in many layouts, and some bring out the data lines too. |
+
+## Through-hole connectors, switches and sensors
+
+The following layouts use the component-side view at zero rotation. Pin spacing is measured between hole centres. Check lead length and terminal order against your particular part before forming leads.
+
+| Part | Grid placement | Package and orientation |
+| --- | --- | --- |
+| Right-angle male and female headers | Single row of 2, 3, 4, 5, 6, 8 or 10 adjacent holes | The mating end faces the bottom of the board. Leave room for the plug beyond the header. |
+| Test point | One hole | A single-post loop with a red insulating collar. |
+| Reed switch | 25.4 mm span | Normally open, 14 mm glass body. The footprint leaves space between the seals and the bends. |
+| A3144 Hall switch | Three adjacent holes | With the marked face toward you, the leads run VCC, GND, OUT from left to right. [Allegro A3144](https://www.allegromicro.com/~/media/Files/Datasheets/A3141-2-3-4-Datasheet.ashx) |
+| Phototransistor | Two adjacent holes | Generic 5 mm NPN package with emitter on the left and collector on the right. |
+| Lever microswitch | 5.08 mm pitch | Representative formed SPDT terminals in COM, NC, NO order. |
+| Songle SRD-05VDC-SL-C | 22 × 18 mm adapter under the relay | The bare relay has an off-grid drilling pattern. This model assumes a custom passive adapter. Relative to COM, A1 and A2 are at (1, 3) and (1, −3), NO and NC at (7, 3) and (7, −3) in grid steps. Positive rows run down the board. [Songle drilling and wiring diagram](https://www.circuitbasics.com/wp-content/uploads/2015/11/SRD-05VDC-SL-C-Datasheet.pdf) |
+| TL431 | Three adjacent holes | With the flat side toward you, the terminals run REF, A, K from left to right. Pin 1 is K on the right. [TI LP package, page 4](https://www.ti.com/lit/ds/symlink/tl431.pdf) |
+| Horizontal trimmer | Three adjacent holes | Single-turn top adjustment with inline CCW, wiper and CW terminals. |
+| Bicolor LED | Two or three adjacent holes | Two-pin red/green antiparallel pair with the red anode on the left, or three pins with red on the left, common in the middle and green on the right. Choose common anode or common cathode to match the LED. |
+| JST-PH | Two adjacent holes | The mating contacts stay 2 mm apart. The model assumes tails spread to 2.54 mm. Check the battery cable polarity separately. [JST PH series](https://www.jst-mfg.com/product/index.php?lang=en&series=199) |

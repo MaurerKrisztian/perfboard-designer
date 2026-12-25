@@ -1,3 +1,4 @@
+import {angledHeader, THROUGH_HOLE_ART} from "./through-hole.mjs";
 import {DISCRETE_ART} from "./discretes.mjs";
 // Draws every part's picture: `npm run part-art` writes assets/icons/components/ and
 // src/board-render/artists/part-art.ts from the drawings here. The two-lead parts' pictures come from
@@ -16,7 +17,7 @@ import {POWER} from "./power.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const icons = path.join(root, "assets/icons/components");
-const DRAWINGS = {...DISCRETE_ART, ...PACKAGES, ...CONNECTORS, ...CONTROLS, ...POWER};
+const DRAWINGS = {...THROUGH_HOLE_ART, ...DISCRETE_ART, ...PACKAGES, ...CONNECTORS, ...CONTROLS, ...POWER};
 
 // The definitions and the 3D models' looks are TypeScript: Vite reads them as the editor's build does.
 const vite = await createServer({
@@ -36,7 +37,7 @@ for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
   const file = getIconFile(def), id = file.replace(/\.svg$/, "");
   if (def.noIcon || pictures.has(file)) continue;
   const {body, pins} = advancedPartShape(def, {at: [0, 0], rotation: 0, rows: 1, cols: 1});
-  const drawing = DRAWINGS[id];
+  const drawing = id.startsWith("angled-") ? angledHeader : DRAWINGS[id];
   // Its body's box, which the picture is stretched over; a pin block's is one of its pins' tile.
   const box = drawing?.tile ? [50, 50] : def.iconSize ? [def.iconSize, def.iconSize] : [(body.right - body.left) * 50, (body.bottom - body.top) * 50];
   const [width, height] = box.map(px => px / PX_PER_MM);

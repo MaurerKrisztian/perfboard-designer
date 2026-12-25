@@ -28,7 +28,7 @@ export function socketContacts(kit: SceneKit, {x, z}: PinSpot, top: number, meta
 export const wells = (spots: readonly PinSpot[], size: number, {x, z}: PinSpot): Outline[] =>
   spots.map(spot => rectangle(size, size, 0, {x: spot.x - x, z: spot.z - z}));
 
-export function buildFemaleHeader(kit: SceneKit, offsets: PinOffset[], height = FEMALE_HEADER_HEIGHT): Group {
+export function buildFemaleHeader(kit: SceneKit, offsets: PinOffset[], height = FEMALE_HEADER_HEIGHT, withPins = true): Group {
   const group = new Group();
   const plastic = kit.blackPlasticMaterial, contact = kit.metal("brass", 0.3);
   const spots = offsets.map(({dx, dy}) => ({x: dx * PITCH, z: dy * PITCH}));
@@ -43,6 +43,6 @@ export function buildFemaleHeader(kit: SceneKit, offsets: PinOffset[], height = 
     group.add(kit.solid(prism(outline, MOUTH_DEPTH, {chamfer: 0.12, base: 0, holes: wells(own, MOUTH, header)}), plastic, x, height - MOUTH_DEPTH, z));
     for (const spot of own) group.add(socketContacts(kit, spot, height - MOUTH_DEPTH - 0.1, contact));
   }
-  for (const spot of spots) group.add(headerPin(kit, spot, 0.3));
+  if (withPins) for (const spot of spots) group.add(headerPin(kit, spot, 0.3));
   return group;
 }
