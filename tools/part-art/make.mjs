@@ -1,3 +1,4 @@
+import {DISCRETE_ART} from "./discretes.mjs";
 // Draws every part's picture: `npm run part-art` writes assets/icons/components/ and
 // src/board-render/artists/part-art.ts from the drawings here. The two-lead parts' pictures come from
 // the board renderer's own drawing of them (src/board-render/artists/lead-parts.ts), so the catalog and
@@ -15,7 +16,7 @@ import {POWER} from "./power.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const icons = path.join(root, "assets/icons/components");
-const DRAWINGS = {...PACKAGES, ...CONNECTORS, ...CONTROLS, ...POWER};
+const DRAWINGS = {...DISCRETE_ART, ...PACKAGES, ...CONNECTORS, ...CONTROLS, ...POWER};
 
 // The definitions and the 3D models' looks are TypeScript: Vite reads them as the editor's build does.
 const vite = await createServer({

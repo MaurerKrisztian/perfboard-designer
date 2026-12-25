@@ -12,6 +12,9 @@ export type TwoTerminalSymbol =
   | "inductor"
   // The anode is the terminal labelled "A", the cathode "K".
   | "diode"
+  | "photodiode"
+  | "tvs"
+  | "ferrite"
   | "led"
   | "crystal"
   | "fuse"
@@ -44,7 +47,7 @@ export function isInlineThree(symbol: PartSymbol): symbol is InlineThreeSymbol {
 // first terminal is the cathode or −. Unlabelled terminals keep the drawing as it is.
 export function symbolReversed(symbol: TwoTerminalSymbol, firstLabel: string | undefined): boolean {
   const label = firstLabel?.trim() ?? "";
-  if (symbol === "diode" || symbol === "led") return label === "K";
+  if (symbol === "diode" || symbol === "led" || symbol === "photodiode" || symbol === "tvs") return label === "K";
   if (symbol === "polarized-capacitor" || symbol === "battery" || symbol === "buzzer" || symbol === "speaker") {
     return label === "-" || label === "−";
   }

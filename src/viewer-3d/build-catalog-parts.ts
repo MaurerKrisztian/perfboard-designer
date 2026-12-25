@@ -1,3 +1,4 @@
+import {buildDiscrete} from "./parts/discretes";
 import {Group} from "three";
 import {AdvancedComponentDefinition, PinOffset} from "../parts/advanced-component-definitions";
 import {ViewerAdvancedPart} from "./project-data";
@@ -138,6 +139,6 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "coin-cell-holder": return buildCoinCellHolder(kit, definition);
     case "battery-2xaa": return buildCellHolder(kit, definition, {diameter: 14.5, length: 50.5, wrap: "#2f7d4a", plusTowardRight: [false, true]});
     case "battery-18650": return buildCellHolder(kit, definition, {diameter: 18.6, length: 65, wrap: "#2563a6", plusTowardRight: [false]});
-    default: return null;
+    default: return buildDiscrete(kit, definition, part.value);
   }
 }

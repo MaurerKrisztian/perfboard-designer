@@ -1,3 +1,4 @@
+import {DISCRETES} from "./discretes";
 import {COMPONENT_ICON_DIR, ComponentUnit, getIconFile} from "./component-definitions";
 import {CategoryId} from "./catalog-categories";
 import {PartSymbol} from "./part-symbols";
@@ -1255,6 +1256,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconOffset: {dx: 2, dy: -6.725}, iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -0.62}
   },
+  ...DISCRETES,
   ...[5, 6, 10, 14, 15, 20, 25, 30, 40, 50].map(brassSpacer),
 ];
 
