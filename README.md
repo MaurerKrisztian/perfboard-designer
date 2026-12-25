@@ -107,11 +107,18 @@ one too: the same circuit and the same parts, checked against the same schematic
 
 - 🍞 **Half, full or mini**: strips of five holes either side of the middle channel and, on the
   bigger two, power rails along the edges. Point at a hole to light up its strip.
-- 🔌 **Plug it in like the real thing**: a chip comes turned to straddle the channel, and a wire
-  started on a pin goes into the nearest empty hole of that pin's strip.
+- 🔌 **Plug it in like the real thing**: a chip comes turned to straddle the channel and clicks into
+  the nearest place it fits, and a wire started on a pin goes into the nearest empty hole of that
+  pin's strip.
+- ➕ **Up to four breadboards**: when a circuit outgrows one, click the **+** to its right or below it
+  and another goes there. Each has its own strips and rails, and jumpers join them.
+- 🌉 **Wide dev boards across two**: an ESP32 or a NodeMCU covers the holes beside its own pins on one
+  breadboard. **Span two boards** adds a second just far enough away, a row of its pins in each, with
+  four free holes by every pin.
 - 🪄 **Wire it for you**: **Auto-place** plugs the schematic's parts in from **To place**, chips
-  across the channel and each net sharing strips where it can, and **Autoroute** adds jumpers from
-  strip to strip and the supply along the rails.
+  across the channel and each net sharing strips where it can, adding breadboards when the circuit
+  needs them, and **Autoroute** adds jumpers from strip to strip and board to board, with the supply
+  along the rails.
 - 🚨 **Breadboard checks**: a part shorted out by its own strip, a chip not across the channel, two
   things in one hole, and the supply on the rail meant for the other side.
 - ↔️ **Move it to perfboard once it works**: an empty perfboard offers to build the breadboard's
@@ -530,8 +537,8 @@ you wire them.
 Yes. The parts a schematic or an imported KiCad netlist brings wait in **To place**: press
 **Auto-place** and it lays them all out on the board, each close to what it's wired to, connectors at
 the edges facing out and decoupling capacitors beside their chips (on a stripboard, a net's pins along
-one strip; on a breadboard, chips across the channel). It tries a few layouts, has the autorouter wire
-each and keeps the best, then wires the board for you too if you like. It never moves a part you've
+one strip; on a breadboard, chips across the channel, and another breadboard when the circuit needs
+one). It tries a few layouts, has the autorouter wire each and keeps the best, then wires the board for you too if you like. It never moves a part you've
 placed yourself, and Undo takes it back in one step.
 
 ### Can it wire the board for me?
@@ -594,7 +601,7 @@ part with its reference designator and any pin names you gave it, the descriptio
 required connections (with the nets' names and the parts still to place that an imported schematic
 brings), the board's own build order if you set one, and the schematic and the breadboard layout if
 the project has them, all as `[column, row]` grid positions rather than pixels. The format is at
-version 16, but each file says the oldest version that holds it, so a simple board still opens in
+version 17, but each file says the oldest version that holds it, so a simple board still opens in
 older editors, and files from older versions still open. The format is documented field by field
 in [`src/project-file/project-file.ts`](src/project-file/project-file.ts), and the
 [`examples/`](examples) folder has sample projects to open with **File → Import Project from File**.

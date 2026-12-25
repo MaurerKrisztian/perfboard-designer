@@ -1,7 +1,11 @@
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
-import {buildSteps, computeNets, describeBuildSteps, GridPos, layoutProjectWires, offBoardSpace, partPins, ProjectFile} from "../editor";
+import {
+  breadboardBlocks, breadboardShape, buildSteps, computeNets, describeBuildSteps, GridPos, hasLayoutItems, layoutProjectWires, offBoardSpace, partPins, ProjectFile,
+} from "../editor";
 import {holdProject, previewLink, saveHeldProject} from "../project-handles";
+import {OpError} from "../edit-error";
+import {holeGiven} from "../op-holes";
 import {
   expectNetsFor, expectNetsInput, holeInput, keepExpectNets, projectIdInput, projectInput, projectSource, readSource, withExpectedNets,
 } from "../project-source";
@@ -9,10 +13,10 @@ import {boardSummary, partCount} from "../project-summary";
 import {netsReport} from "../nets-report";
 import {renderBoard} from "../render-board";
 import {boardPng, MAX_PNG_HOLES, schematicPng} from "../board-png";
-import {validateProject} from "../validate";
+import {validateLayout} from "../validate";
 import {failure, pngReply, reply, textReply} from "../reply";
-import {errorMessage, offBoard, outsideSpace, plural, showHole} from "../text";
-import {layoutInput, layoutView} from "../layout-source";
+import {errorMessage, offBoard, outsideSpace, placeOf, plural, showPlace} from "../text";
+import {drawnView, layoutFor, layoutInput, layoutSaid, layoutView, viewInput} from "../layout-source";
 
 // Looking at a board: validate_project, get_nets, get_pin_positions, get_build_steps and
 // render_board. Each takes a project kept here or a whole file.
@@ -32,34 +36,18 @@ export function registerBoardTools(server: McpServer) {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const revision = from.held?.revision;
-    const nets = from.held ? keepExpectNets(from.held, expectNets) : expectNetsFor(expectNets).expectNets;
-    // The breadboard is checked as a project file of its own, as the editor reads it.
-    if (layout === "breadboard") {
-      const whole = readSource(from.held?.project ?? from.raw);
-      if ("error" in whole) return failure(whole.error);
-      const checked = validateProject(layoutView(whole.project, "breadboard"), nets);
-      const held = from.held ?? await holdProject(withExpectedNets(whole.project, nets), {...(nets ? {expectNets: nets} : {})});
-      if (from.held && (expectNets || from.held.revision !== revision)) await saveHeldProject(from.held);
-      const view = checked.project;
-      return reply({
-        ok: checked.ok, projectId: held.id, layout,
-        ...(!from.held ? await previewLink(held) : {}),
-        ...(view ? {board: boardSummary(view.board), parts: partCount(view), wires: view.wires.length} : {}),
-        problems: checked.problems,
-        ...(checked.notes.length ? {notes: checked.notes} : {}),
-      });
-    }
-    const {ok, project: read, leftOut, problems, notes} = validateProject(from.held?.project ?? from.raw, nets);
+    const nets = from.held ? keepExpectNets(from.held, expectNets, layout) : expectNetsFor(expectNets).expectNets;
+    const {ok, project: read, view, layout: checked, leftOut, problems, notes} = validateLayout(from.held?.project ?? from.raw, layout, nets);
     if (from.held && (expectNets || from.held.revision !== revision)) await saveHeldProject(from.held);
     // A file sent whole is kept as the editor reads it, with expectNets saved in it.
-    const held = from.held ?? (read ? await holdProject(withExpectedNets(read, nets), {...(nets ? {expectNets: nets} : {})}) : undefined);
+    const held = from.held ?? (read ? await holdProject(withExpectedNets(read, nets, checked), {...(nets ? {expectNets: nets} : {})}) : undefined);
     const keptPartly = !from.held && read && leftOut > 0;
     return reply({
       ok,
       ...(held ? {projectId: held.id} : {}),
       ...(held && !from.held ? await previewLink(held) : {}),
       ...(keptPartly ? {kept: "The copy kept under projectId leaves out the entries that couldn't be read, so its wire indexes can differ from the file's."} : {}),
-      ...(read ? {board: boardSummary(read.board), parts: partCount(read), wires: read.wires.length} : {}),
+      ...(read && view ? {...layoutSaid(read, checked), board: boardSummary(view.board), parts: partCount(view), wires: view.wires.length} : {}),
       problems,
       ...(notes.length ? {notes} : {}),
     });
@@ -73,13 +61,11 @@ export function registerBoardTools(server: McpServer) {
   }, async ({project, projectId, layout}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
-    const whole = layout === "breadboard" ? readSource(from.raw) : undefined;
-    if (whole && "error" in whole) return failure(whole.error);
-    const {project: read, wireIndex, problems} = validateProject(whole ? layoutView(whole.project, "breadboard") : from.raw);
-    if (!read) return failure("The project couldn't be read.", problems);
+    const {project: whole, view: read, layout: shown, wireIndex, problems} = validateLayout(from.raw, layout);
+    if (!whole || !read) return failure("The project couldn't be read.", problems);
     const errors = problems.filter(p => p.severity === "error").length;
     return reply({
-      board: boardSummary(read.board),
+      ...layoutSaid(whole, shown), board: boardSummary(read.board),
       ...(errors ? {errors: `validate_project finds ${plural(errors, "error")}: these are the nets of the board as the editor would read it.`} : {}),
       ...netsReport(read, computeNets(read), layoutProjectWires(read), wireIndex),
     });
@@ -87,7 +73,7 @@ export function registerBoardTools(server: McpServer) {
 
   server.registerTool("get_pin_positions", {
     title: "Get pin positions",
-    description: "Where every placed part's pins land, as [column, row] holes, with pin numbers and labels (e.g. U1 pin 8 VCC), after rotation, plus holes a part's body covers. Use it to route wires to the right holes. The project file doesn't store these: they follow from each part's anchor, rotation and footprint.",
+    description: "Where every placed part's pins land, as [column, row] holes (on a breadboard with the `hole`'s printed name too, \"A:e5\"), with pin numbers and labels (e.g. U1 pin 8 VCC), after rotation, plus holes a part's body covers. Use it to route wires to the right holes. The project file doesn't store these: they follow from each part's anchor, rotation and footprint.",
     inputSchema: {
       project: projectInput,
       projectId: projectIdInput,
@@ -100,14 +86,19 @@ export function registerBoardTools(server: McpServer) {
     if ("error" in from) return failure(from.error);
     const whole = readSource(from.raw);
     if ("error" in whole) return failure(whole.error);
-    const read = {project: layoutView(whole.project, layout)};
+    const shown = layoutFor(whole.project, layout);
+    const read = {project: layoutView(whole.project, shown)};
+    const {board} = read.project;
     const wanted = refs?.map(ref => ref.toUpperCase());
     const parts = partPins(read.project)
       .filter(part => !wanted || wanted.includes(part.ref.toUpperCase()))
       .map(({ref, kind, part, known, pins, mountingHole, cornerMount, coveredHoles}) => ({
-        ref, kind, part, ...(known ? {} : {unknownPart: true}), pins, ...(mountingHole ? {mountingHole, ...(cornerMount ? {cornerMount} : {})} : {}), ...(coveredHoles.length ? {coveredHoles} : {}),
+        ref, kind, part, ...(known ? {} : {unknownPart: true}), pins: pins.map(pin => {
+          const hole = placeOf(board, pin.at);
+          return {...pin, ...(typeof hole === "string" ? {hole} : {})};
+        }), ...(mountingHole ? {mountingHole, ...(cornerMount ? {cornerMount} : {})} : {}), ...(coveredHoles.length ? {coveredHoles} : {}),
       }));
-    return reply({board: boardSummary(read.project.board), parts});
+    return reply({...layoutSaid(whole.project, shown), board: boardSummary(board), parts});
   });
 
   server.registerTool("get_build_steps", {
@@ -121,6 +112,9 @@ export function registerBoardTools(server: McpServer) {
     const read = readSource(from.raw);
     if ("error" in read) return failure(read.error);
     const board = read.project;
+    if (!hasLayoutItems(board) && board.breadboard && hasLayoutItems(board.breadboard)) {
+      return failure("The build steps are for soldering the project's board, which has nothing on it: this circuit is only on breadboards, where parts and jumpers just plug in. render_board shows where each goes.");
+    }
     const steps = buildSteps(board);
     const texts = describeBuildSteps(steps, board);
     return reply({
@@ -143,27 +137,35 @@ export function registerBoardTools(server: McpServer) {
 
   server.registerTool("render_board", {
     title: "Render board",
-    description: "Draws the board as text, one cell per hole with column and row numbers: each part's pins by a key letter and pin number (a1, a2...), holes under a part's body, wire ends, the holes a wire runs over without joining them, strip cuts and holes with notes. Below it, which part each key is and every wire with its ends and net. Use it to see where there's free space and how wires run before placing parts or routing more. With format \"png\", a picture of the board as the editor draws it instead, to see how it looks: parts' bodies and where they reach, labels, wire colours. With view \"schematic\", a picture of the project's schematic (set_schematic draws one). To show the user the board, use show_board.",
+    description: "Draws the board as text, one cell per hole with column and row numbers (a breadboard's as they're printed on it): each part's pins by a key letter and pin number (a1, a2...), holes under a part's body, wire ends, the holes a wire runs over without joining them, strip cuts and holes with notes. Below it, which part each key is and every wire with its ends and net. Use it to see where there's free space and how wires run before placing parts or routing more. With format \"png\", a picture of the board as the editor draws it instead, to see how it looks: parts' bodies and where they reach, labels, wire colours. With view \"schematic\", a picture of the project's schematic (set_schematic draws one). To show the user the board, use show_board.",
     inputSchema: {
       project: projectInput,
       projectId: projectIdInput,
-      area: z.object({from: holeInput, to: holeInput}).optional()
-        .describe("Only this part of the board: two opposite corner holes. The whole board when left out."),
+      area: z.union([z.object({from: holeInput, to: holeInput}), z.string()]).optional()
+        .describe('Only this part of the board: two opposite corner holes, or one of several breadboards by its letter, "B". The whole board when left out.'),
       format: z.enum(["text", "png"]).optional()
         .describe('"text" (default): the board as text. "png": a picture of it, 50 px per hole, scaled down to fit 1000 px.'),
-      view: z.enum(["board", "schematic", "breadboard"]).optional()
-        .describe('"board" (default), "breadboard" (the project\'s breadboard, as layout "breadboard" builds it) or "schematic": the project\'s schematic as a PNG picture, as the editor draws it on paper (`area` and `format` don\'t apply).'),
+      view: viewInput.describe('What to draw: "board" or "breadboard", as `layout` says too, or "schematic": the project\'s schematic as a PNG picture, as the editor draws it on paper (`area` and `format` don\'t apply).'),
+      layout: layoutInput,
     },
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
-  }, async ({project, projectId, area, format, view}) => {
+  }, async ({project, projectId, area, format, view, layout}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const whole = readSource(from.raw);
     if ("error" in whole) return failure(whole.error);
-    const read = {project: layoutView(whole.project, view === "breadboard" ? "breadboard" : "board")};
-    if (view === "schematic") return pngSchematic(read.project);
+    const drawn = drawnView(whole.project, view, layout);
+    if (typeof drawn !== "string") return failure(drawn.error);
+    if (drawn === "schematic") return pngSchematic(whole.project);
+    const read = {project: layoutView(whole.project, drawn)};
     const {cols, rows} = read.project.board;
-    const pick = area && {from: [area.from[0], area.from[1]] as GridPos, to: [area.to[0], area.to[1]] as GridPos};
+    let pick: Area | undefined;
+    try {
+      pick = area === undefined ? undefined : areaGiven(read.project, area);
+    } catch (err) {
+      if (err instanceof OpError) return failure(err.message);
+      throw err;
+    }
     if (format === "png") return pngBoard(read.project, pick);
     const size = pick ? (Math.abs(pick.to[0] - pick.from[0]) + 1) * (Math.abs(pick.to[1] - pick.from[1]) + 1) : cols * rows;
     if (size > MAX_RENDERED_HOLES) {
@@ -175,7 +177,22 @@ export function registerBoardTools(server: McpServer) {
   });
 }
 
-type Area = {from: GridPos; to: GridPos};
+// `breadboard`: the letter of the one it is, when it's a whole one.
+type Area = {from: GridPos; to: GridPos; breadboard?: string};
+
+// render_board's `area`: two corners, or a breadboard by its letter.
+function areaGiven(project: ProjectFile, area: string | {from: readonly number[] | string; to: readonly number[] | string}): Area {
+  if (typeof area !== "string") return {from: holeGiven(project, area.from, "`area.from`"), to: holeGiven(project, area.to, "`area.to`")};
+  const {board} = project;
+  const blocks = board.type === "breadboard" ? breadboardBlocks(board) : [];
+  const block = blocks.find(({label}) => (label || "A") === area.trim().toUpperCase());
+  if (board.type !== "breadboard" || !block) {
+    const has = blocks.map(({label}) => `"${label}"`).join(", ");
+    throw new OpError(`\`area\` "${area}" isn't a breadboard here${blocks.length > 1 ? ` (they're ${has})` : ""}: give two corner holes, {"from": …, "to": …}.`);
+  }
+  const {cols, rows} = breadboardShape(board.size);
+  return {from: [block.left, block.top], to: [block.left + cols - 1, block.top + rows - 1], ...(block.label ? {breadboard: block.label} : {})};
+}
 
 // Whether an area misses the board (and the `space` round it, where a text drawing may reach).
 function areaOffBoard({from, to}: Area, cols: number, rows: number, space = 0): boolean {
@@ -206,8 +223,10 @@ async function pngBoard(project: ProjectFile, area?: Area) {
   try {
     const {png, width, height, holePx, shown} = await boardPng(project, area);
     const board = boardSummary(project.board);
-    const what = area ? `holes ${showHole(shown.from)} to ${showHole(shown.to)} of the ${board}` : `the ${board}`;
-    const small = holePx < MIN_READABLE_HOLE_PX ? " Too small to read: give `area` to zoom in." : "";
+    const part = area && (area.breadboard ? `breadboard ${area.breadboard}` : `${showPlace(project.board, shown.from)} to ${showPlace(project.board, shown.to)}`);
+    const what = part ? `${part} of the ${board}` : `the ${board}`;
+    const several = project.board.type === "breadboard" && project.board.arrangement && !area;
+    const small = holePx < MIN_READABLE_HOLE_PX ? ` Too small to read: give \`area\` to zoom in${several ? ', one breadboard at a time ("A")' : ""}.` : "";
     return pngReply(png, `${width}×${height} px picture of ${what}, holes ${Math.round(holePx * 10) / 10} px apart.${small}`);
   } catch (err) {
     return failure(`The picture couldn't be drawn: ${errorMessage(err)}`);

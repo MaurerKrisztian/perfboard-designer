@@ -1,20 +1,22 @@
 import * as z from "zod";
 import {appearanceInput} from "./board-appearance";
-import {holeInput as hole} from "./project-source";
-import {WIRE_GAUGES} from "./editor";
+import {holeInput as hole, type HoleName} from "./project-source";
+import {MAX_BREADBOARDS, MAX_BREADBOARD_GAP, WIRE_GAUGES} from "./editor";
 
 // The ops edit_project takes, as the schema agents see. Applied by edit-project.ts.
 
+// So many holes across and down: a move, or a place within a part's body.
+const offset = z.array(z.number().int()).length(2);
 // A wire end: a hole, or a pin by name, which stands for the hole it's in.
 const wireEnd = z.union([z.array(z.number().int()).length(2), z.string()])
-  .describe('A hole [column, row], or a pin by name: "U1.7", "U1.DISCH", "D1.K", "R2.1" (the hole that pin is in).');
+  .describe('A hole [column, row], or a pin by name: "U1.7", "U1.DISCH", "D1.K", "R2.1" (the hole that pin is in; on a breadboard, the nearest empty hole of its strip). A breadboard\'s hole also by name, "A:e5", or a whole rail, "A:top +", for its empty hole nearest the other end.');
 const wireWidth = z.number().positive().optional()
   .describe(`Drawing width in px. Presets: ${WIRE_GAUGES.map(g => `${g.width} for ${g.awg} AWG`).join(", ")}.`);
 const wireSide = z.enum(["top", "bottom"]).optional()
   .describe('Which face a jumper lies on: "top" (default) or "bottom", the solder side (format version 9). Use a free hole and a short solder bridge for a top wire at a pin. A bottom wire can solder directly to the pin and is shown faded in the top view. Not for solder paths.');
 const rotation = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
 const wireSelector = z.union([z.number().int().min(0), z.array(hole).length(2)])
-  .describe("A wire by its index in wires, or by its two end holes [[c, r], [c, r]] (either way round).");
+  .describe("A wire by its index in wires, or by its two end holes [hole, hole] (either way round).");
 
 // A part of the agent's own, for one the catalog doesn't have: pins anywhere on a body, or a catalog
 // part's package with its own name and pin names. Saved whole in the placed part's `custom`.
@@ -22,7 +24,7 @@ const customPart = z.object({
   name: z.string().describe('What it is, e.g. "HC-SR04", "BC337". Later add_part ops can place more of it by this name.'),
   shape: z.string().optional().describe('The id of a fixed-pin part from list_parts whose package this part comes in, e.g. "transistor" (TO-92) for a BC337 or "mosfet" (TO-220) for an IRLZ44N: its pins, outline and look, with this part\'s name and pin names. Any fixed-pin part but header-pins. Leave out for a body of your own with pins anywhere.'),
   pins: z.array(z.object({
-    at: hole.optional().describe("Without shape: the pin's hole [column, row] within the body, from its top-left hole. With shape: leave out, the package decides."),
+    at: offset.optional().describe("Without shape: the pin's hole [column, row] within the body, from its top-left hole. With shape: leave out, the package decides."),
     label: z.string().optional().describe('Its name, e.g. "VCC", "TRIG", "B". Wire to it by name ("M1.VCC").'),
   })).optional().describe("In pin order, pin 1 first; pin 1 is the hole add_part's `at` places it by. Without shape: every pin with its `at`. With shape: just their names, in the package's pin order (get_part gives it), as many as it has pins."),
   cols: z.number().int().min(1).optional().describe("Without shape: the body's width in holes. Default: just wide enough for its pins."),
@@ -90,7 +92,7 @@ export const circuitFields = {
   parts: z.array(schematicPart).optional()
     .describe("Parts to draw. Parts already on the board are included automatically. add_part with a ref places it later."),
   components: z.record(z.string(), z.string()).optional()
-    .describe('Shorthand instead of parts. Refs map to catalog IDs with optional values, e.g. {"U1":"ne555","R1":"resistor 10k","D1":"red LED"}.'),
+    .describe('Shorthand instead of parts. Refs map to catalog IDs with optional values, e.g. {"U1":"ne555","R1":"resistor 10k","D1":"red LED","J1":"header-pins 1x4"}.'),
   nets: z.union([
     z.array(z.union([z.array(schematicPin), z.object({name: netName.optional(), pins: z.array(schematicPin)})])),
     z.record(z.string(), z.array(schematicPin)),
@@ -108,6 +110,10 @@ const cornerMount = z.boolean().optional()
 const headerSide = z.enum(["top", "bottom"]).optional()
   .describe("Alias for mounting on header-pins and female-header only. If both are given, they must match.");
 
+// Where several breadboards stand, for set_breadboard and new_project.
+export const breadboardArrangement = z.array(z.string()).min(1).max(MAX_BREADBOARDS).optional();
+export const breadboardGap = z.number().int().min(0).max(MAX_BREADBOARD_GAP).optional();
+
 export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("add_part"),
@@ -117,10 +123,10 @@ export const editOp = z.discriminatedUnion("op", [
     custom: customPart.optional().describe("Instead of `part`, a new part of your own for one the catalog doesn't have, placed by `at` and `rotation`."),
     chip: customChip.optional().describe("Instead of `part`, a new dual-row chip or dev board of your own, placed by `at` (its top-left pin) and `rotation`."),
     ref: z.string().optional().describe("Its reference designator. The next free one (R1, R2...) when left out. The ref of a part the schematic (or the required connections) has but the board hasn't yet places that part as planned: its part, value and pin names."),
-    from: hole.optional().describe("Two-lead parts: the hole of lead 1. On a polarized part get_part's leadLabels say which that is: K for a diode or LED, - for an electrolytic."),
+    from: hole.optional().describe("Two-lead parts: the hole of lead 1. On a polarized part get_part's leadLabels say which that is: K for a diode or LED, - for an electrolytic. On a breadboard also a pin to join, \"U1.3\": it goes in the nearest empty hole of that pin's strip."),
     to: hole.optional().describe("Two-lead parts: the hole of lead 2."),
-    at: hole.optional().describe("Other parts: pin 1's hole (a chip's or pin block's top-left pin)."),
-    rotation: rotation.optional().describe("Other parts: 0 (default), 90, 180 or 270, clockwise."),
+    at: hole.optional().describe("Other parts: pin 1's hole (a chip's or pin block's top-left pin). On a breadboard a chip lies across the channel, by pin 1's hole in row e, \"A:e5\"; a wide dev board across two breadboards, by its top-left pin's in row a of the upper one, \"A:a5\"."),
+    rotation: rotation.optional().describe("Other parts: 0 (default), 90, 180 or 270, clockwise. Leave it out on a breadboard: the part is turned to fit."),
     rows: z.number().int().min(1).optional().describe("Pin blocks (header-pins): rows of pins."),
     cols: z.number().int().min(1).optional().describe("Pin blocks (header-pins): pins per row."),
     value: z.string().optional().describe('In get_part\'s valueUnit, e.g. "10k", "100n"; free text for a part without one, e.g. "1N5822".'),
@@ -131,7 +137,7 @@ export const editOp = z.discriminatedUnion("op", [
     mounting, cornerMount,
     side: headerSide,
     ref: z.string(),
-    by: hole.optional().describe("Move it by [columns, rows]."),
+    by: offset.optional().describe("Move it by [columns, rows]."),
     from: hole.optional(),
     to: hole.optional(),
     at: hole.optional(),
@@ -186,7 +192,11 @@ export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("set_breadboard"),
     size: z.enum(["half", "full", "mini"]).optional()
-      .describe('With edit_project layout "breadboard": "half" (400 holes, 30 columns, the default), "full" (830 holes, 63 columns) or "mini" (170 holes, 17 columns, no power rails). Everything keeps the hole of the same name, or the change is refused.'),
+      .describe('"half" (400 holes, 30 columns, the default), "full" (830 holes, 63 columns) or "mini" (170 holes, 17 columns, no power rails). Everything keeps the hole of the same name, or the change is refused.'),
+    arrangement: breadboardArrangement
+      .describe(`Several breadboards of that size, up to ${MAX_BREADBOARDS}, drawn as they stand seen from above: a string for each row of them, a capital letter for each one, a space where there's none. ["AB"] has B to the right of A, ["A","B"] has it below, ["AB","CD"] is two by two. A letter is a board's name: one there now (a breadboard on its own is A) keeps everything on it wherever you put it, a new one adds an empty board, and one left out takes that board away. Each has strips and power rails of its own: only jumper wires join them. ["A"] for one on its own, the default.`),
+    gap: breadboardGap
+      .describe("Empty grid rows between a breadboard and the one below it. Leave it out: it's set for the project's widest dev board to go across the two, a row of its pins in each, so every pin keeps four free holes (on half and full ones 2 rows for a 0.9\" wide one, 3 for 1.0\", 4 for 1.1\"). The reply says which rows its pins then go in."),
     offBoardSpace: z.number().int().min(0).optional()
       .describe("Holes of space round the breadboard for parts off it (a battery holder, a pot on its leads), wired to it, as set_board's. 0 for none."),
   }),
@@ -245,7 +255,13 @@ export const editOp = z.discriminatedUnion("op", [
   }),
 ]);
 
-export type EditOp = z.infer<typeof editOp>;
+// An op as agents give it.
+export type GivenOp = z.infer<typeof editOp>;
+export type WireSelector = z.infer<typeof wireSelector>;
+
+// An op as it's applied, once the holes in it given by name are read (op-holes.ts).
+export type EditOp = HolesRead<GivenOp>;
+type HolesRead<T> = T extends HoleName ? never : T extends object ? {[K in keyof T]: HolesRead<T[K]>} : T;
 
 // One op of the given kind.
 export type Op<K extends EditOp["op"]> = Extract<EditOp, {op: K}>;

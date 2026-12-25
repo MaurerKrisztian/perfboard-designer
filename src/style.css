@@ -937,6 +937,91 @@ button.preset-btn:hover {
   min-height: 1.9rem;
 }
 
+.breadboard-facts {
+  margin: 0;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.board-off-space.breadboard-gap {
+  justify-content: flex-start;
+}
+
+.board-off-space.breadboard-gap input[type="number"] {
+  width: 3.2rem;
+}
+
+/* The breadboards as they stand: a tile each, printed with holes, with its letter and ✕, and a + in
+   every place another could go (BreadboardMap.tsx). */
+.breadboard-map {
+  --map-tile: 2.4rem;
+  --map-edge: 1.7rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.breadboard-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: radial-gradient(circle, var(--line-strong) 1px, transparent 1.5px) center / 6px 6px var(--ink-0);
+  color: var(--silk);
+  font-size: 0.9rem;
+}
+
+.breadboard-tile strong {
+  padding: 0 0.3rem;
+  border-radius: var(--radius-s);
+  background: var(--ink-0);
+}
+
+.breadboard-tile:hover {
+  border-color: var(--copper-line);
+}
+
+.breadboard-tile button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1.6rem;
+  padding: 0;
+  border: none;
+  border-radius: 0 calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0;
+  background: var(--ink-0);
+  color: var(--silk-faint);
+}
+
+.breadboard-tile button:hover {
+  background: linear-gradient(var(--danger-wash), var(--danger-wash)) var(--ink-0);
+  color: var(--danger);
+}
+
+.breadboard-map svg.icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.breadboard-map button.breadboard-spot {
+  min-width: 0;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--silk-faint);
+}
+
+/* Not for a finger, which leaves the one it tapped lit. */
+@media (hover: hover) {
+  .breadboard-map button.breadboard-spot:hover {
+    border-color: var(--copper-line);
+    background: var(--copper-wash);
+    color: var(--copper-hi);
+  }
+}
+
 .board-off-switch {
   display: flex;
   align-items: center;
@@ -1068,6 +1153,71 @@ button.preset-btn:hover {
   position: absolute;
   border-radius: 3px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+/* Round the breadboards on the canvas, where another could go (AddBreadboardSlots.tsx): a strip past their
+   right end or under them, or a whole place among them. Words with no room beside the + wrap out of sight. */
+button.add-breadboard {
+  position: absolute;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 0 0.35rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  background: none;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+button.add-breadboard.is-below {
+  margin: 0 3px;
+}
+
+button.add-breadboard.is-right {
+  margin: 3px 0;
+  writing-mode: vertical-rl;
+}
+
+button.add-breadboard.is-free {
+  align-content: center;
+  margin: 8px;
+}
+
+button.add-breadboard:hover,
+button.add-breadboard:focus-visible,
+button.add-breadboard.is-pointed {
+  border-color: var(--copper);
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+  transform: none;
+}
+
+/* As thick as the strip they're in, inside its border. */
+button.add-breadboard > * {
+  block-size: 26px;
+  line-height: 26px;
+}
+
+button.add-breadboard svg.icon {
+  inline-size: 0.9rem;
+}
+
+/* The breadboard its map points at. */
+.breadboard-pointed {
+  position: absolute;
+  border-radius: 6px;
+  outline: 3px solid var(--copper);
+  background: var(--copper-wash);
+  pointer-events: none;
+}
+
+.breadboard-pointed.is-removing {
+  outline-color: var(--danger);
+  background: var(--danger-wash);
 }
 
 /* While the 3D board shows, the flat one stays on the page, out of sight. */
@@ -1624,6 +1774,12 @@ button.bar-btn[hidden] {
   gap: 0.1rem;
   min-width: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.empty-board-setup .breadboard-map {
+  --map-tile: 2rem;
+  --map-edge: 1.5rem;
+  flex: 0 0 11rem;
 }
 
 .empty-board-setup-text strong {
@@ -4138,6 +4294,10 @@ button.project-new-btn:hover .project-new-icon {
   font-size: 0.82rem;
 }
 
+.project-breadboard .breadboard-map {
+  margin-top: 0.7rem;
+}
+
 .project-new-preview {
   margin: 0;
   background: var(--ink-0);
@@ -5037,6 +5197,34 @@ button.has-badge {
   animation: selection-bar-in 0.15s ease-out;
 }
 
+/* A wide dev board in hand: how it would sit on one breadboard, and across two. */
+.selection-bar.bridge-bar {
+  gap: 0.5rem;
+  padding-left: 0.85rem;
+  font-size: 0.82rem;
+  color: var(--silk-dim);
+}
+
+.selection-bar.bridge-bar.is-hint {
+  padding: 0.5rem 0.85rem;
+  color: var(--silk);
+  pointer-events: none;
+}
+
+.bridge-bar-text strong {
+  color: var(--silk);
+}
+
+/* The bar stands where the slots for another breadboard are, and offers one itself. */
+.board-stage:has(.bridge-bar) .add-breadboard {
+  visibility: hidden;
+}
+
+.selection-bar.bridge-bar button.is-primary {
+  flex: none;
+  background: var(--copper-wash);
+}
+
 .selection-bar[hidden] {
   display: none;
 }
@@ -5210,6 +5398,15 @@ button.ask-chip:hover {
   .context-menu button {
     padding: 0.7rem 0.85rem;
     font-size: 0.9rem;
+  }
+
+  .breadboard-map {
+    --map-tile: 3rem;
+    --map-edge: 2.5rem;
+  }
+
+  .breadboard-tile button {
+    width: 2.3rem;
   }
 
   .context-menu kbd {
@@ -5530,6 +5727,11 @@ button.ask-chip:hover {
   #canvas-container {
     padding: 52px 0 0;
     background-size: 20px 20px;
+  }
+
+  /* And under the breadboards for the slots another goes in. */
+  #canvas-container:has(.add-breadboard.is-below) {
+    padding-bottom: 40px;
   }
 
   .stage-foot {

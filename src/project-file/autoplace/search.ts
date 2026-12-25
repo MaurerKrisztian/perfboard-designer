@@ -1,4 +1,5 @@
-import type {Placer} from "./placer";
+import type {ModelBlocks} from "./place-model";
+import {canSpan, type Placer} from "./placer";
 
 // How the placer looks for a good layout (placer.ts says what a good one is): first each part goes
 // where it's cheapest, the biggest and most connected first, each near what it's to be joined to;
@@ -14,8 +15,18 @@ interface Budget {
 // How many places near its target each shape of a part tries, at least, before taking the best.
 const NEAR_TRIES = 36;
 
+// How often a breadboard's part tries a strip its nets are in, rather than any place.
+const JOIN_MOVES = 0.4;
+
+// On several breadboards, the strips a chip wants free on its board for each one that it and its own
+// parts take, and what every strip short of that costs, in holes of wire.
+const STRIPS_WANTED = 1.25;
+const STRIP_SHORT = 10;
+
 // The order to place the parts in: the biggest first (the chips the rest gather round), then each
-// time the part most joined to those placed already, and among equals the bigger.
+// time the part most joined to those placed already, and among equals the bigger. On a breadboard, the
+// part with the most of its own connections there already, so each chip's own parts go round it before
+// the next chip: its strips fill up fast, and a chip can't be moved once its parts are.
 function placingOrder(placer: Placer): number[] {
   const m = placer.model;
   const count = m.parts.length;
@@ -31,12 +42,18 @@ function placingOrder(placer: Placer): number[] {
     }
     return sum;
   };
+  // A decoupling capacitor belongs with its chip, though the supply joins it to everything.
+  const besideItsChip = (p: number) => m.decoupling.some(tie => tie.part === p
+    && tie.ties.some(({to}) => to.some(target => "part" in target && !!placed[target.part])));
+  const joined = (p: number) => m.type === "breadboard"
+    ? (strength(p) + (besideItsChip(p) ? 2 : 0)) / Math.max(1, m.parts[p].nets.length) * 1000
+    : strength(p) * 100;
   for (let k = 0; k < count; k++) {
     let next = -1, best = -1;
     for (let p = 0; p < count; p++) {
       if (placed[p]) continue;
       const part = m.parts[p];
-      const score = (order.length ? strength(p) * 100 : 0) + part.info.pinCount + (part.chip ? 50 : 0);
+      const score = (order.length ? joined(p) : 0) + part.info.pinCount + (part.chip ? 50 : 0);
       if (score > best) {
         best = score;
         next = p;
@@ -51,16 +68,26 @@ function placingOrder(placer: Placer): number[] {
   return order;
 }
 
+interface Place {
+  s: number;
+  c: number;
+  r: number;
+  cost: number;
+}
+
 // The best place for part `p` (not placed) near [x, y], each shape tried at the nearest places it
 // fits, outwards until enough are found; for a connector with a front, also along the edge it faces.
-function bestNear(placer: Placer, p: number, x: number, y: number, budget: Budget): {s: number; c: number; r: number; cost: number} | undefined {
+// `extra` is what a place costs beyond the layout itself.
+function bestNear(
+  placer: Placer, p: number, x: number, y: number, budget: Budget, extra?: (s: number, c: number, r: number) => number,
+): Place | undefined {
   const m = placer.model;
   const shapes = m.parts[p].info.shapes;
-  let best: {s: number; c: number; r: number; cost: number} | undefined;
+  let best: Place | undefined;
   const consider = (s: number, c: number, r: number) => {
     if (c < 0 || c >= m.cols || r < 0 || r >= m.rows) return false;
     if (--budget.probes < 0 || !placer.fits(p, s, c, r)) return false;
-    const cost = placer.measure(p, s, c, r);
+    const cost = placer.measure(p, s, c, r) + (extra?.(s, c, r) ?? 0);
     if (!best || cost < best.cost - 1e-9) best = {s, c, r, cost};
     return true;
   };
@@ -90,6 +117,51 @@ function bestNear(placer: Placer, p: number, x: number, y: number, budget: Budge
         for (let c = 0; c < m.cols; c++) consider(s, c, r);
       }
     }
+    // A module that can stand across the gap between two breadboards: every way it can, nearest
+    // first or not.
+    if (m.blocks && canSpan(shapes[s])) {
+      const rows = shapes[s].pins.map(pin => pin.dy);
+      const top = Math.min(...rows), bottom = Math.max(...rows);
+      for (let edge = m.blocks.rows; edge < m.rows; edge += m.blocks.rows) {
+        for (let r = edge - bottom; r < edge - top; r++) for (let c = 0; c < m.cols; c++) consider(s, c, r);
+      }
+    }
+  }
+  return best;
+}
+
+// The strips chip `order[k]` takes with its own parts, which come straight after it: one for each of its
+// pins, and one for each pin of theirs but the one in a strip there is.
+function stripsTaken({model: m}: Placer, order: number[], k: number): number {
+  let strips = m.parts[order[k]].info.pinCount;
+  for (let i = k + 1; i < order.length && !m.parts[order[i]].chip; i++) strips += m.parts[order[i]].info.pinCount - 1;
+  return strips;
+}
+
+// The point of one of several breadboards nearest [x, y].
+function nearestOn({middles, reach}: ModelBlocks, block: number, x: number, y: number): [number, number] {
+  const near = (at: number, middle: number, half: number) => Math.max(middle - half, Math.min(at, middle + half));
+  const [mx, my] = middles[block];
+  return [near(x, mx, reach[0]), near(y, my, reach[1])];
+}
+
+// The best place for chip `order[k]` on several breadboards, looked for on each of them near [x, y]. A
+// board without room for the chip's own parts as well costs more the shorter it is of it: two chips
+// would share the nearest otherwise, and send their parts to another.
+function bestOnBoards(placer: Placer, order: number[], k: number, x: number, y: number, budget: Budget): Place | undefined {
+  const m = placer.model;
+  const blocks = m.blocks as ModelBlocks;
+  const {shapes} = m.parts[order[k]].info;
+  const wanted = stripsTaken(placer, order, k) * STRIPS_WANTED;
+  const free = placer.freeStrips();
+  const short = (s: number, c: number, r: number) => {
+    const on = new Set(shapes[s].pins.map(pin => placer.blockOf(c + pin.dx, r + pin.dy)));
+    return Math.max(0, wanted - [...on].reduce((sum, b) => sum + free[b], 0)) * STRIP_SHORT;
+  };
+  let best: Place | undefined;
+  for (let b = 0; b < blocks.middles.length; b++) {
+    const found = bestNear(placer, order[k], ...nearestOn(blocks, b, x, y), budget, short);
+    if (found && (!best || found.cost < best.cost - 1e-9)) best = found;
   }
   return best;
 }
@@ -101,15 +173,20 @@ export function construct(placer: Placer): number[] {
   const order = placingOrder(placer);
   const unplaced: number[] = [];
   const noRoom = new Set<string>();
-  const budget = {probes: 500_000};
-  for (const p of order) {
+  // Several breadboards take more parts, each with more places to try.
+  const budget = {probes: m.blocks ? Math.min(2_000_000, Math.max(500_000, order.length * 25_000)) : 500_000};
+  for (const [k, p] of order.entries()) {
     const shape = m.type === "perfboard" ? m.parts[p].shape : undefined;
     if (shape !== undefined && noRoom.has(shape)) {
       unplaced.push(p);
       continue;
     }
-    const [x, y] = placer.target(p) ?? [(m.cols - 1) / 2, (m.rows - 1) / 2];
-    const best = bestNear(placer, p, x, y, budget);
+    const {chip, block} = m.parts[p];
+    let [x, y] = placer.target(p) ?? placer.middle();
+    // Told which breadboard: looked for there.
+    const told = m.blocks && block !== undefined && block >= 0;
+    if (m.blocks && told) [x, y] = nearestOn(m.blocks, block, x, y);
+    const best = m.blocks && chip && !told ? bestOnBoards(placer, order, k, x, y, budget) : bestNear(placer, p, x, y, budget);
     if (best) placer.put(p, best.s, best.c, best.r);
     else {
       unplaced.push(p);
@@ -226,9 +303,38 @@ export function anneal(placer: Placer, steps: number, random: () => number, repo
     return false;
   };
 
+  // On a breadboard: one of the part's pins into a strip its net has something in already, which
+  // joins them with no wire, or into the one beside it. A move at random seldom hits that column.
+  const strips = m.type === "breadboard";
+  const pinsOnNets = m.parts.map((part, p) => strips && placer.shape[p] >= 0
+    ? [...part.owner].flatMap(([pin, owner]) => m.netIndex.has(owner) ? [{pin, net: m.nets[m.netIndex.get(owner) as number]}] : []) : []);
+  const tryJoin = (p: number, temperature: number): boolean => {
+    if (!pinsOnNets[p].length) return false;
+    const {pin, net} = pickOne(pinsOnNets[p]);
+    const k = Math.floor(random() * (net.fixed.length + net.pins.length));
+    let h: number;
+    if (k < net.fixed.length) h = net.fixed[k].hole;
+    else {
+      const other = net.pins[k - net.fixed.length];
+      if (other.part === p || placer.shape[other.part] < 0) return false;
+      const at = placer.pinAt(other.part, other.pin);
+      h = at ? placer.hole(at[0], at[1]) : -1;
+    }
+    if (h < 0 || m.group[h] < 0) return false;
+    const hole = pickOne(m.groupHoles[m.group[h]]);
+    const shapes = m.parts[p].info.shapes;
+    const s = random() < 0.5 ? placer.shape[p] : Math.floor(random() * shapes.length);
+    const own = shapes[s].pins.find(item => item.pin === pin);
+    if (!own) return false;
+    const beside = random();
+    const c = hole % m.cols + (beside < 0.7 ? 0 : beside < 0.85 ? -1 : 1), r = Math.floor(hole / m.cols);
+    return tryMove(p, s, c - own.dx, r - own.dy, temperature);
+  };
+
   const step = (temperature: number, radius: number) => {
     const p = pickOne(parts);
     const shapes = m.parts[p].info.shapes;
+    if (strips && random() < JOIN_MOVES) return tryJoin(p, temperature);
     const roll = random();
     const s0 = placer.shape[p], c0 = placer.col[p], r0 = placer.row[p];
     if (roll < 0.5) {
@@ -298,7 +404,7 @@ export function polish(placer: Placer) {
       if (placer.shape[p] < 0) continue;
       const before = placer.total;
       const was = placer.pick(p);
-      let best: {s: number; c: number; r: number; cost: number} | undefined;
+      let best: Place | undefined;
       const shapes = m.parts[p].info.shapes;
       for (let s = 0; s < shapes.length; s++) {
         const box = shapes[was.s].box;
@@ -401,7 +507,7 @@ function reinsert(placer: Placer, p: number, x: number, y: number, budget: Budge
 export function repairRoute(placer: Placer, failed: Set<string>, limit: number, accept: () => boolean) {
   const saved = snapshot(placer);
   const parts = new Set(placer.model.nets.filter(net => failed.has(net.id)).flatMap(net => net.pins.map(pin => pin.part)));
-  const moves: {p: number; s: number; c: number; r: number; cost: number}[] = [];
+  const moves: (Place & {p: number})[] = [];
   let probes = 20_000;
   for (const p of parts) {
     if (probes <= 0) break;
@@ -430,7 +536,7 @@ export function placeLeftovers(placer: Placer, unplaced: number[]) {
   const budget = {probes: 300_000};
   const repair = {probes: 150_000};
   const still = unplaced.filter(p => {
-    const [x, y] = placer.target(p) ?? [(m.cols - 1) / 2, (m.rows - 1) / 2];
+    const [x, y] = placer.target(p) ?? placer.middle();
     const best = bestNear(placer, p, x, y, budget);
     if (best) {
       placer.put(p, best.s, best.c, best.r);
@@ -449,11 +555,11 @@ export function placeLeftovers(placer: Placer, unplaced: number[]) {
 
 // The cheapest place for part `p` off the board, in the space the board keeps round it (none
 // without it).
-function bestOffBoard(placer: Placer, p: number, budget: Budget): {s: number; c: number; r: number; cost: number} | undefined {
+function bestOffBoard(placer: Placer, p: number, budget: Budget): Place | undefined {
   const m = placer.model;
   if (!m.space) return undefined;
   placer.offBoardAllowed = true;
-  let best: {s: number; c: number; r: number; cost: number} | undefined;
+  let best: Place | undefined;
   const shapes = m.parts[p].info.shapes;
   try {
     for (let s = 0; s < shapes.length; s++) {

@@ -204,6 +204,45 @@ loading it. The empty breadboard should offer to place all 11 parts. Place U1 wi
   the supply on the rails, no problems. Draw the schematic from it on an empty project's schematic
   card: its panel shows both builds' progress.
 
+### Several breadboards checks
+
+Open the 555 example and click **Breadboard**. A slot saying **Add breadboard** stands to the right of the
+board and one below it (`.add-breadboard.is-right`, `.is-below`, and `.is-free` for a place left among
+them). Click the one below: `project().breadboard.board` should have `arrangement: ["A", "B"]`, `gap: 2`
+and `rows: 38`, `project().version` should be 17, and all 8 nets still wired. `describe()` starts with
+"breadboard 2 half (A/B, 2 rows between)". Board B's rows start at 20 (18 + the gap). Undo and click the
+one to the right: `arrangement: ["AB"]`, no `gap`, `cols: 64`, B's columns starting at 32.
+
+- **Any way round.** Under **Setup**, the map has a tile per board and a **+** in every free place, each
+  saying where it goes ("Add a breadboard below B"). Pointing at one lights up its slot on the board. Make
+  two by two of them (`["AB", "CD"]`): no **+** is left. Take B away: A, C and D keep their letters,
+  places and parts, and B's place has a **+** again. Check the 3D board and the circuit view with a place
+  left empty, and a jumper drawn over it.
+- **Taking one away.** With two boards, click the ✕ on A's tile. It asks, naming 11 parts and 15 wires.
+  Esc keeps everything. **Remove board** takes them off and one Ctrl+Z brings them back. A second
+  Ctrl+Z takes board B away and the version back to 9.
+- **A wide dev board.** On the example's one breadboard press A, search for `ESP32 DevKitC` and press
+  Enter. The bar over the board says it's 1.0″ wide. **Span two boards** adds B below with `gap: 3` (on an
+  empty `["AB"]` it moves B below A instead). Point at
+  the gap (`holeToScreen(6, 19)`): the board shows across it with "A:a14 is taken" and that hole
+  ringed, and a click places nothing. Press Esc, select the jumper ending at `[14, 14]` and drag that
+  end to `[14, 13]`. Pick the dev board and click at the gap again: it goes in at `[6, 14]`,
+  rotation 270, its rows of pins in rows 14 (A's row a) and 24 (B's row j). Check the 3D board and a
+  phone, where a tap shows what's in the way.
+- **The gap.** With the dev board across it, set **Gap** to 5: it asks, as the dev board would go. Esc
+  puts 3 back. Change the size to Full: nothing goes, and it asks nothing.
+- **Auto-place adds boards.** On an empty project, click **Breadboard** and use a schematic or
+  required connections with an ESP32 DevKitC wired to a few LEDs and buttons. Auto-place should put up
+  two boards with the module across them, wire everything and say it added a breadboard. Starting from an
+  empty `["AB"]` it says it moved B below A. One Undo in its summary takes the wiring, the parts and the
+  added board away. The 555 example's parts stay on
+  one breadboard. With **Add breadboards** off in its settings, what doesn't fit is listed with
+  **Add a breadboard**.
+
+`npm test` checks the rest without a browser (`tests/breadboard.test.mjs`): hole names, strips and
+rails on several boards, resizing, where parts land, how many boards Auto-place takes and the wires
+that end up under a dev board.
+
 ### Cross-layout regression checks
 
 - Use the copy of the 555 example without a breadboard. Change R1 to 22k on the schematic and open

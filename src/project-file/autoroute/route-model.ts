@@ -1,6 +1,6 @@
 import {topPinAccess} from "../mounting";
 import {GRID_PITCH_PX, GridPos} from "../grid";
-import {ProjectFile} from "../project-file";
+import {ProjectFile, SavedBreadboard} from "../project-file";
 import {boardPins, computeNets, Net, NetPin, netName} from "../nets";
 import {partPins} from "../pin-positions";
 import {isOnBoard} from "../off-board";
@@ -10,7 +10,7 @@ import {holesAlong, isBottomWire, isSolderPath, legsMeet, solderPathHoles, WireL
 import {alignedRequirements, requiredPinKey} from "../requirements";
 import {getComponentBodyAcross, getComponentBodySize, getComponentDefinition} from "../../parts/component-definitions";
 import {AutorouteOptions} from "./options";
-import {breadboardHole, breadboardShape, breadboardStrips} from "../breadboard";
+import {type BreadboardBlock, breadboardBlocks, breadboardHole, breadboardShape, breadboardStrips, MAX_BREADBOARDS} from "../breadboard";
 import {supplyRails} from "../rails";
 
 // The board as the autorouter sees it: a grid of holes, what's in each already (pins, wire ends,
@@ -82,6 +82,8 @@ export interface RouteModel {
   // route may run along (its rails join their holes too, but sideways, so they're only ever a net's
   // own); each hole takes one lead or one wire end (`oneEach`).
   fixedStrips?: boolean;
+  // Which of several breadboards each hole is on, by a number for each place one may stand in.
+  block?: Uint8Array;
   oneEach?: boolean;
   // The hole has strip copper a route may run along (on a stripboard every hole; on a breadboard its
   // terminal strips').
@@ -116,6 +118,9 @@ export interface RouteModel {
   covered: Int32Array;
   // Steps (n*4: from each hole east, south-east, south and south-west) under a part's body, the same.
   under: Int32Array;
+  // A breadboard's holes that a module, a chip or another rigid part stands over: out of reach once
+  // it's plugged in.
+  hidden: Uint8Array;
   // How many more leads each connector's pin takes, by its place ("col,row", on the board or off
   // it): a header pin, a JST pin or a female header's socket one plug, a socket a part is plugged
   // into none, less the leads fastened there already. A screw terminal's clamp and a soldered pin
@@ -237,8 +242,8 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   // A breadboard: where it has no hole nothing joins (as a cut hole); its terminal strips run down
   // its columns, five holes each.
   if (board.type === "breadboard") {
-    for (let h = 0; h < n; h++) if (!breadboardHole(board.size, [h % cols, Math.floor(h / cols)])) cut[h] = 1;
-    for (const strip of breadboardStrips(board.size)) {
+    for (let h = 0; h < n; h++) if (!breadboardHole(board, [h % cols, Math.floor(h / cols)])) cut[h] = 1;
+    for (const strip of breadboardStrips(board)) {
       if (strip.length !== 5 || strip[0][0] !== strip[4][0]) continue;
       const holes = strip.map(holeAt);
       holes.forEach((h, i) => {
@@ -504,6 +509,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
 
   // What the parts' bodies cover, on the component side, by part (its index in `parts`).
   const covered = new Int32Array(n).fill(-1), under = new Int32Array(n * 4).fill(-1);
+  const hidden = new Uint8Array(n);
   const cover = (list: Int32Array, i: number, part: number) => {
     if (list[i] !== DIP_BODY) list[i] = part === DIP_BODY ? DIP_BODY : mergeOwner(list[i], part);
   };
@@ -514,13 +520,17 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     if (part.side === "bottom" || part.bottomHeader) return;
     const index = part.dip && !breadboard ? DIP_BODY : partIndex;
     const pinHoles = new Set(part.pins.map(p => holeAt(p.at)));
-    for (const at of part.coveredHoles) if (holeAt(at) >= 0) cover(covered, holeAt(at), index);
+    const coverHole = (h: number) => {
+      cover(covered, h, index);
+      if (breadboard && part.body) hidden[h] = 1;
+    };
+    for (const at of part.coveredHoles) if (holeAt(at) >= 0) coverHole(holeAt(at));
     // Steps whose middle is inside `inside` (and holes, but its pins), in a box round the part.
     const mark = (box: {left: number; top: number; right: number; bottom: number}, inside: (x: number, y: number) => boolean) => {
       for (let r = Math.max(0, Math.floor(box.top) - 1); r <= Math.min(rows - 1, Math.ceil(box.bottom) + 1); r++) {
         for (let c = Math.max(0, Math.floor(box.left) - 1); c <= Math.min(cols - 1, Math.ceil(box.right) + 1); c++) {
           const h = r * cols + c;
-          if (!pinHoles.has(h) && inside(c, r)) cover(covered, h, index);
+          if (!pinHoles.has(h) && inside(c, r)) coverHole(h);
           for (let d = 0; d < 4; d++) {
             if (nbr[h * 8 + d] >= 0 && inside(c + DX[d] / 2, r + DY[d] / 2)) cover(under, h * 4 + d, index);
           }
@@ -586,7 +596,10 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
   // its pins there reach it with a short jumper. An empty rail given to a net is one more island
   // of it to join, and no one else's.
   if (breadboard) {
-    const shape = breadboardShape(board.size);
+    const blocks = breadboardBlocks(board);
+    const blockCols = breadboardShape(board.size).cols;
+    // A pin beside the boards counts with the one at that end.
+    const isOver = (block: BreadboardBlock, col: number) => Math.floor(Math.min(Math.max(col, 0), cols - 1) / blockCols) === block.across;
     const asNets: Net[] = nets.map(net => ({pins: net.pins, wires: [], holes: [], ...(net.name ? {name: net.name} : {})}));
     const supplies = supplyRails(project, {nets: asNets, netAt: () => undefined});
     const given = new Set<string>();
@@ -596,9 +609,9 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
       if (!supply || supply.level === "negative" || net.blocked || given.has(supply.level)) return;
       given.add(supply.level);
       const sign = supply.level === "positive" ? "+" : "-";
-      const halves = new Set(net.pins.flatMap(pin => shape.upper.includes(pin.at[1]) ? ["top"] : shape.lower.includes(pin.at[1]) ? ["bottom"] : []));
-      for (const rail of shape.rails) {
-        if (rail.sign !== sign || !halves.has(rail.side)) continue;
+      for (const block of blocks) for (const rail of block.rails) {
+        const rows = rail.side === "top" ? block.upper : block.lower;
+        if (rail.sign !== sign || !net.pins.some(pin => rows.includes(pin.at[1]) && isOver(block, pin.at[0]))) continue;
         const holes = rail.cols.map(col => holeAt([col, rail.row]));
         if (holes.some(h => owner[h] >= 0)) continue;
         for (const h of holes) owner[h] = net.owner;
@@ -622,9 +635,16 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
 
   return {
     cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : breadboard ? {strips: "vertical" as const, fixedStrips: true, oneEach: true} : {}),
+    ...(board.type === "breadboard" && board.arrangement ? {block: blockNumbers(board)} : {}),
     topBlocked, bottomBlocked, hardware, bridgesOnly: options.wires === "jumpers" && !stripboard && !breadboard,
-    copper, layers, nbr, stripNbr, cut, pin, throughPin, owner, ends, solder, pass, covered, under, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
+    copper, layers, nbr, stripNbr, cut, pin, throughPin, owner, ends, solder, pass, covered, under, hidden, plugRoom, connector, run, cross, solderEdge, solderCorner, nets,
   };
+}
+
+function blockNumbers({size, gap = 0, cols, rows}: SavedBreadboard): Uint8Array {
+  const shape = breadboardShape(size);
+  return Uint8Array.from({length: cols * rows}, (_, h) =>
+    Math.floor(h / cols / (shape.rows + gap)) * MAX_BREADBOARDS + Math.floor(h % cols / shape.cols));
 }
 
 // Whether a step lies along a two-lead part's lead line, between its leads.

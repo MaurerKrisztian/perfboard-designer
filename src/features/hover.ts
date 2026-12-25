@@ -92,7 +92,7 @@ export function hoverReadout(): string {
   const dot = DotState.hoverDot;
   const detail = dot?.description || ViewState.hoverValue;
   if (!dot) return detail ?? "";
-  const hole = BoardState.isBreadboard && !dot.offBoard && !dot.noHole ? breadboardHoleName(BoardState.breadboardSize, toGridPos(dot)) : "";
+  const hole = BoardState.isBreadboard && !dot.offBoard && !dot.noHole ? breadboardHoleName(BoardState.breadboard, toGridPos(dot)) : "";
   const connections = connectionsAt(toGridPos(dot));
   // A place off the board says so, till something there says more.
   if (!connections) return [hole, detail ?? (dot.offBoard ? "Off the board" : "")].filter(Boolean).join(" · ");

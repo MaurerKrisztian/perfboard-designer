@@ -19,6 +19,11 @@ import {
 // the jumpers: a trail of solder with a bead on each of its holes, its corners left square.
 
 const HOVER_COLOR = "#94a3b8";
+// A white or nearly white wire's thin outline, without which it's lost on white paper, a white page
+// or a breadboard, and how light a colour is to need one (0 to 255).
+const PALE_WIRE_EDGE = "#7b8794";
+const PALE_WIRE_EDGE_WIDTH = 1.5;
+const PALE = 215;
 // A junction's blob of solder over the wire ends: the hole's own solder (layers/holes.ts), only
 // bigger, covering it whole so there's one outline, not two a pixel apart.
 const JUNCTION_RADIUS = HOLE_RADIUS + 2;
@@ -73,6 +78,20 @@ export function roundedWireLine(points: Point[]): Point[] {
   return line;
 }
 
+// Whether a colour written "#fff" or "#ffffff", as the wire colours are, is that light.
+function isPale(paint: string): boolean {
+  const hex = /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(paint) ? paint.slice(1) : undefined;
+  if (!hex) return paint.toLowerCase() === "white";
+  const [r, g, b] = [0, 1, 2].map(i => parseInt(hex.length === 3 ? hex[i] + hex[i] : hex.slice(i * 2, i * 2 + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b >= PALE;
+}
+
+// A jumper's own line, with a pale one's outline.
+function drawInsulation(painter: Painter, line: Point[], paint: string, width: number) {
+  if (isPale(paint)) painter.line(line, {paint: PALE_WIRE_EDGE, width: width + PALE_WIRE_EDGE_WIDTH * 2, cap: "round", join: "round"});
+  painter.line(line, {paint, width, cap: "round", join: "round"});
+}
+
 // Which jumpers a drawWires() call draws: all, those on the top face, those on the solder side, or
 // the solder side's that aren't selected or hovered (the faded ones in the top view).
 export type WireFace = "all" | "top" | "bottom";
@@ -101,7 +120,7 @@ export function drawWires(painter: Painter, wires: SavedWire[], hops: WireHop[],
       painter.line(line, {paint: HOVER_COLOR, width: width + 3, cap: "round", join: "round"});
     }
     drawOverEdges(painter, line, wire, wires, hopsByWire.get(index) ?? []);
-    painter.line(line, {paint: wire.color || DEFAULT_WIRE_COLOR, width, cap: "round", join: "round"});
+    drawInsulation(painter, line, wire.color || DEFAULT_WIRE_COLOR, width);
     if (handles) drawBendHandles(painter, wire);
   });
 }
@@ -126,7 +145,7 @@ export function drawWiresFromBelow(painter: Painter, wires: SavedWire[], hops: W
     // Round caps reach half the wire's width past each piece's end.
     const half = SOLDER_JOINT_RADIUS + JOINT_GAP + width / 2;
     for (const piece of piecesBetweenGaps(line, gaps, half)) {
-      painter.line(piece, {paint: wire.color || DEFAULT_WIRE_COLOR, width, cap: "round", join: "round"});
+      drawInsulation(painter, piece, wire.color || DEFAULT_WIRE_COLOR, width);
     }
   });
 }
@@ -390,7 +409,7 @@ export function drawLeads(
         paint: BARE_COPPER, width: Math.max(2, width * 0.6), cap: "round",
       });
     }
-    painter.line(line, {paint: colors?.[index] ?? (wire.color || DEFAULT_WIRE_COLOR), width, cap: "round", join: "round"});
+    drawInsulation(painter, line, colors?.[index] ?? (wire.color || DEFAULT_WIRE_COLOR), width);
     if (handles) drawBendHandles(painter, wire);
   });
 }

@@ -1,7 +1,8 @@
 import {mountOccupied, spacerMountAt} from "./spacer-mounts";
 import {BoardState} from "../state/BoardState";
 import {toGridPos} from "../project-file/grid";
-import {contactCheck} from "./breadboard-holes";
+import {contactCheck, landingDot} from "./breadboard-holes";
+import {pinsFrom} from "./pins-from";
 import {IDot} from "../interfaces/dot.interface";
 import {ILine} from "../interfaces/line.interface";
 import type {Part} from "../interfaces/placed-part.interface";
@@ -46,6 +47,7 @@ export function beginDrag(parts: Part[], lines: ILine[], x: number, y: number, p
   DragState.parts = movable;
   DragState.lines = [...lines];
   DragState.grabDot = grabDot;
+  DragState.pickedUpAt = grabDot;
   DragState.partOrigins = movable.map(part => part.getAnchorDots());
   DragState.lineOrigins = lines.map(linePoints);
   DragState.dotIndex = buildDotIndex();
@@ -77,6 +79,8 @@ export function updateDrag(x: number, y: number): boolean {
   }
   const nearestDot = findNearestDot(x, y);
   if (!nearestDot) return false;
+  const landed = landAcrossBreadboard(nearestDot);
+  if (landed !== undefined) return landed;
   const deltaX = nearestDot.x - grabDot.x;
   const deltaY = nearestDot.y - grabDot.y;
   if (deltaX === 0 && deltaY === 0) return false;
@@ -85,6 +89,25 @@ export function updateDrag(x: number, y: number): boolean {
   // inside the board again.
   if (!shiftItems(parts, lines, deltaX, deltaY, dotIndex)) return false;
   DragState.grabDot = nearestDot;
+  DragState.moved = true;
+  return true;
+}
+
+// One chip, dev board or other fixed-pin part dragged over a breadboard: held where the cursor has
+// carried it, it sits in the nearest holes that take all its pins (breadboard-landing.ts), so it steps
+// from one channel to the next, or across the gap between two boards, without being lined up by eye.
+// Whether it moved; undefined for anything else, or where there's no such place, which moves hole by
+// hole as on any board.
+function landAcrossBreadboard(pointer: IDot): boolean | undefined {
+  const {parts: [part], partOrigins: [origin], lines, pickedUpAt, dotIndex} = DragState;
+  if (!BoardState.isBreadboard || DragState.parts.length !== 1 || lines.length || !pickedUpAt || !dotIndex) return undefined;
+  if (part.kind === "standard-component" || pointer.offBoard || !part.getPinPositions().every(isOnBoardPoint)) return undefined;
+  const [from] = part.getAnchorDots();
+  const held = {x: origin[0].x + pointer.x - pickedUpAt.x, y: origin[0].y + pointer.y - pickedUpAt.y};
+  const to = landingDot(held, pinsFrom(part, from), part.kind, [part]);
+  if (to.x === from.x && to.y === from.y) return false;
+  if (!shiftItems([part], [], to.x - from.x, to.y - from.y, dotIndex)) return undefined;
+  DragState.grabDot = pointer;
   DragState.moved = true;
   return true;
 }
@@ -148,6 +171,7 @@ function clearDrag() {
   DragState.parts = [];
   DragState.lines = [];
   DragState.grabDot = undefined;
+  DragState.pickedUpAt = undefined;
   DragState.partOrigins = [];
   DragState.lineOrigins = [];
   DragState.dotIndex = undefined;

@@ -4,6 +4,7 @@ import {fitToScreen} from "../../features/zoom";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {BoardToolbar} from "./BoardToolbar";
+import {BreadboardBridge} from "./BreadboardBridge";
 import {BoardCanvas} from "./BoardCanvas";
 import {SelectionBar} from "./SelectionBar";
 import {HoverReadout} from "./HoverReadout";
@@ -16,7 +17,8 @@ import {ViewState} from "../../state/ViewState";
 import {focusWorkspace} from "../../features/schematic/workspace";
 
 // The middle of the page: the board's toolbar, the board (flat, or in 3D) with the selection bar
-// (or, while a required net's pins are picked, its bar; in build mode, the build's) over its bottom edge (and, while it's
+// (or, while a required net's pins are picked, its bar; in build mode, the build's; with a wide dev
+// board to put on a breadboard, how to span two) over its bottom edge (and, while it's
 // empty, how to start), and along the foot the status's hints and what's under the pointer. On a
 // phone the toolbar, hints and all, floats over the board instead. `hidden` while the schematic
 // shows alone (it stays on the page: the core keeps its canvas); `focused`, of the two side by
@@ -34,6 +36,7 @@ export function BoardWorkspace({hidden = false, focused = false}: {hidden?: bool
         <BoardCanvas hidden={board3d}/>
         {board3d && <Board3dView/>}
         <SelectionBar/>
+        <BreadboardBridge/>
         <RequiredNetBar/>
         <BuildBar/>
         <EmptyBoardHint/>

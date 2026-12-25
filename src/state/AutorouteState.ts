@@ -21,6 +21,10 @@ export interface AutorouteOutcome {
   removed?: {wires: number; cuts: number};
   stats: AutorouteStats;
   reports: NetRouteReport[];
+  // Breadboard: the parts some of its wires go in under (by ref), and those of them, dev boards,
+  // that would leave free holes by their pins across two breadboards.
+  over: string[];
+  couldGoAcross: string[];
   // The undoable step that added its wires and cuts; absent when it added nothing.
   change?: IChange;
   // The board changed while it worked, so nothing was added.

@@ -1,5 +1,5 @@
 import {boardSizeMm} from "../project-file/board-size";
-import {breadboardShape} from "../project-file/breadboard";
+import {breadboardSummary} from "../project-file/breadboard";
 import {initialLayout, layoutProject, LayoutKind} from "../project-file/layouts";
 import {DEFAULT_WIRE_COLOR, partIcons, SOLDER_COLOR, solderJoints} from "../board-render";
 import {embeddedIcons} from "../features/project/embedded-icons";
@@ -115,7 +115,7 @@ function statsList(project: ProjectFile, rows: PartListRow[], nets: Net[]): HTML
   const list = element("ul", "view-stats");
   list.append(
     ...(board.type === "breadboard"
-      ? [stat("board", breadboardShape(board.size).name, "breadboard"), stat("ruler", String(breadboardShape(board.size).tiePoints), "holes")]
+      ? [stat("board", breadboardSummary(board).name, "breadboard"), stat("ruler", String(breadboardSummary(board).tiePoints), "holes")]
       : [stat("board", `${board.cols} × ${board.rows}`, `holes · ${board.type}`), stat("ruler", `${mm(size.width)} × ${mm(size.height)}`, size.nominal ? "mm" : "mm (approx.)")]),
     stat("chip", String(rows.length), rows.length === 1 ? "part" : "parts"),
     stat("nets", String(nets.length), nets.length === 1 ? "net" : "nets"),

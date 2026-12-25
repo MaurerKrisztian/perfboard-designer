@@ -1,28 +1,75 @@
-import {breadboardShape, ProjectFile} from "./editor";
+import {breadboardAt, breadboardBlocks, breadboardShape, breadboardSummary, isOnBoard, partPins, ProjectFile, railColumnsText, widthAcross} from "./editor";
+import {plural} from "./text";
 
 // A project in a few words, for the top of replies.
 
 export const boardSummary = (board: ProjectFile["board"]) =>
-  `${board.type === "breadboard" ? breadboardName(board.size) : `${board.cols}×${board.rows} ${board.type}`}${board.offBoardSpace ? `, with ${board.offBoardSpace} holes of space round it for parts off it` : ""}`;
+  `${board.type === "breadboard" ? breadboardName(board) : `${board.cols}×${board.rows} ${board.type}`}${board.offBoardSpace ? `, with ${board.offBoardSpace} holes of space round it for parts off it` : ""}`;
 
-const breadboardName = (size: Parameters<typeof breadboardShape>[0]) => {
-  const shape = breadboardShape(size);
-  return `${shape.name.toLowerCase()} breadboard (${shape.tiePoints} holes, a ${shape.cols}×${shape.rows} grid)`;
+type Breadboard = Extract<ProjectFile["board"], {type: "breadboard"}>;
+
+const breadboardName = (board: Breadboard) => {
+  const {name, tiePoints} = breadboardSummary(board);
+  const several = board.arrangement
+    ? `s, arranged ${JSON.stringify(board.arrangement)}${board.gap === undefined ? "" : `, ${plural(board.gap, "row")} between one and the next below`}` : "";
+  return `${name.toLowerCase()} breadboard${several} (${tiePoints} holes, a ${board.cols}×${board.rows} grid)`;
 };
 
-// Where a breadboard's holes are, for agents: its strips' rows and columns, the channel, the rails.
-export function breadboardLayoutText(size: Parameters<typeof breadboardShape>[0]): string {
-  const shape = breadboardShape(size);
-  const rows = (list: number[]) => `rows ${list[0]}-${list[list.length - 1]}`;
-  const groups: string[] = [];
-  const cols = shape.rails[0]?.cols ?? [];
-  for (let i = 0; i < cols.length; i += 5) groups.push(`${cols[i]}-${cols[Math.min(i + 4, cols.length - 1)]}`);
-  const rails = shape.rails.length
-    ? ` Rails, each joined all along: ${shape.rails.map(rail => `row ${rail.row} ${rail.side} ${rail.sign === "+" ? "+" : "−"}`).join(", ")}; their holes at columns ${groups.join(", ")}.`
-    : " No power rails.";
-  return `Its numbered columns 1-${shape.columns} each hold two strips of five joined holes: ${rows(shape.upper)} (j-f) above the channel and ${rows(shape.lower)} (e-a) below it. `
-    + `Rows ${shape.channel[0]}-${shape.channel[1]} are the channel, no holes: a chip straddles it, its pins in rows ${shape.upper[shape.upper.length - 1]} and ${shape.lower[0]}.`
-    + `${rails} Columns 0 and ${shape.columns + 1}, and rows ${shape.numberRows.join(" and ")}, have no holes. A hole takes one lead or one wire end: join things by putting them in the same strip.`;
+// The same in a sentence: "a half size breadboard (…)".
+export const aBreadboard = (board: Breadboard) => `${board.arrangement ? "" : "a "}${breadboardName(board)}`;
+
+// How things are placed on breadboards: a hole goes by the name printed on it.
+function breadboardNamesText(board: Breadboard): string {
+  const labels = breadboardBlocks(board).map(({label}) => label);
+  const example = (label: string, name: string) => `"${label ? `${label}:` : ""}${name}"`;
+  const names = [example(labels[0], "e5"), ...(breadboardShape(board.size).rails.length ? [example(labels[labels.length - 1], "top +12")] : [])];
+  return `Holes go by the names printed on them: ${names.join(", ")}.`;
+}
+
+// What joins several breadboards, and which two a dev board goes across, and where; nothing to say of
+// one.
+function severalBreadboardsText(board: Breadboard): string {
+  if (!board.arrangement) return "";
+  const blocks = breadboardBlocks(board);
+  const pairs = blocks.flatMap(upper => {
+    const below = blocks.find(({across, down}) => across === upper.across && down === upper.down + 1);
+    return below ? [{upper: upper.label, lower: below.label}] : [];
+  });
+  const width = pairs.length ? widthAcross(board.size, board.gap ?? 0) : undefined;
+  return "Each has strips and rails of its own: only jumper wires join them."
+    + (width ? ` A dev board ${width} wide goes across two, its pins in ${pairs.map(({upper, lower}) => `${upper}'s row a and ${lower}'s row j`).join(", or ")} (add_part's \`at\`: "${pairs[0].upper}:a5"), which leaves four free holes by every pin.` : "");
+}
+
+// What to know of the breadboards once they've been set up or added to.
+export const breadboardPlacesText = (board: Breadboard) => [breadboardNamesText(board), severalBreadboardsText(board)].filter(Boolean).join(" ");
+
+// Which of several breadboards each part stands on, by their letters: under "A+B" one across the two.
+export function partsByBreadboard(project: ProjectFile): Record<string, string[]> | undefined {
+  const {board} = project;
+  if (board.type !== "breadboard" || !board.arrangement) return undefined;
+  const on: Record<string, string[]> = Object.fromEntries(breadboardBlocks(board).map(({label}) => [label, []]));
+  for (const {ref, pins} of partPins(project)) {
+    const labels = new Set(pins.flatMap(pin => isOnBoard(board, pin.at) ? breadboardAt(board, pin.at)?.label ?? [] : []));
+    if (labels.size) (on[[...labels].sort().join("+")] ??= []).push(ref);
+  }
+  return on;
+}
+
+// How a breadboard's holes are joined, for whoever reads its picture.
+export function breadboardLayoutText(board: Breadboard): string {
+  const {columns, upper, lower, rails} = breadboardShape(board.size);
+  const {label, left, top} = breadboardBlocks(board)[0];
+  const corner = (name: string, row: number) => `${label ? `${label}:` : ""}${name} is [${left + 1}, ${top + row}]`;
+  return [
+    breadboardNamesText(board),
+    `In each column, 1-${columns}, rows a-e are one strip of five joined holes and rows f-j another: a chip lies across the channel between them, its pins in rows e and f.`,
+    rails.length
+      ? `Each rail (${rails.map(rail => `${rail.side} ${rail.sign === "+" ? "+" : "−"}`).join(", ")}) is joined all along, its holes at columns ${railColumnsText(board.size)}.`
+      : "No power rails.",
+    "A hole takes one lead or one wire end: join things by putting them in the same strip.",
+    severalBreadboardsText(board),
+    `[column, row] works too, counted over the whole grid: ${corner("j1", upper[0])}, ${corner("a1", lower[4])}.`,
+  ].filter(Boolean).join(" ");
 }
 
 export const partCount = (project: ProjectFile) =>

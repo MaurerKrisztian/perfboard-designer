@@ -116,7 +116,7 @@ function drawBreadboardHover(painter: Painter, project: ProjectFile, view: Board
   const board = project.board;
   if (board.type !== "breadboard") return;
   const hole = view.hovered?.find(item => item.kind === "hole");
-  const strip = hole?.kind === "hole" ? breadboardStripAt(board.size, hole.at) : undefined;
+  const strip = hole?.kind === "hole" ? breadboardStripAt(board, hole.at) : undefined;
   if (!strip) return;
   const xs = strip.map(([col]) => gridToPx(col)), ys = strip.map(([, row]) => gridToPx(row));
   const pad = PAD_RADIUS + 3;

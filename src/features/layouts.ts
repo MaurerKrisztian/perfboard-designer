@@ -47,6 +47,9 @@ import {onRedraw} from "./draw-canvas";
 
 const STORAGE_KEY = "layout";
 
+// Whether the layout open has nothing on it: no part, wire or note.
+export const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
+
 // The layout to open projects on: the one shown last.
 export function rememberedLayout(): LayoutKind {
   try {
@@ -69,8 +72,8 @@ function rememberLayout(kind: LayoutKind) {
 export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
   const {board} = entries;
   const space = offBoardSpace(board);
-  const breadboardSize = board.type === "breadboard" ? board.size : DEFAULT_BREADBOARD_SIZE;
-  const dots = makeDotGrid(board.cols, board.rows, undefined, space, board.type === "breadboard" ? board.size : undefined);
+  const breadboard = board.type === "breadboard" ? board : {size: DEFAULT_BREADBOARD_SIZE};
+  const dots = makeDotGrid(board.cols, board.rows, undefined, space, board.type === "breadboard" ? board : undefined);
   const index = new Map<string, IDot>();
   for (const dot of dots) index.set(dotPositionKey(dot.x, dot.y), dot);
   const dotAt = ([col, row]: GridPos): IDot => index.get(dotPositionKey(gridToPx(col), gridToPx(row))) as IDot;
@@ -90,7 +93,7 @@ export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
       appearances: board.type !== "breadboard" && board.appearance
         ? {...DEFAULT_APPEARANCES, [board.type]: board.appearance} : DEFAULT_APPEARANCES,
     },
-    breadboardSize,
+    breadboard,
     offBoardSpace: space,
     ...(board.type !== "breadboard" && board.holeNames ? {holeNames: board.holeNames} : {}),
     gridWidth: board.cols * GridConfig.dotSpace,
@@ -109,7 +112,7 @@ export function emptyBreadboardLayout(size: BreadboardSize = DEFAULT_BREADBOARD_
 // Makes `layout` the one being edited, as it is: no history recorded or cleared, nothing redrawn.
 export function putLayout(layout: LayoutContents) {
   setBoardSetup(layout.setup);
-  BoardState.breadboardSize = layout.breadboardSize;
+  BoardState.breadboard = layout.breadboard;
   BoardState.offBoardSpace = layout.offBoardSpace;
   BoardState.holeNames = layout.holeNames;
   Canvas.gridWidth = layout.gridWidth;
@@ -270,15 +273,4 @@ export function trackLayouts() {
 // The project's own board (its perfboard or stripboard), whichever layout is being edited.
 export function projectBoardLayout(): LayoutContents {
   return LayoutState.active === "board" || !LayoutState.held ? activeLayout() : LayoutState.held;
-}
-
-// The breadboard's, when the project has one open or waiting (else undefined).
-export function breadboardLayout(): LayoutContents | undefined {
-  return LayoutState.active === "breadboard" ? activeLayout() : LayoutState.held;
-}
-
-// Whether the circuit's built on the breadboard at all: anything on it.
-export function breadboardInUse(): boolean {
-  const breadboard = breadboardLayout();
-  return !!breadboard && (breadboard.parts.length > 0 || breadboard.lines.length > 0);
 }

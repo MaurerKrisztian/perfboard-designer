@@ -1,6 +1,6 @@
 import { placedEntries, placedPartPlan } from "./part-plans";
 import type { ProjectFile, Rotation } from "./project-file";
-import type { CustomPartSpec } from "../parts/custom-parts";
+import { advancedDefinitionFor, type CustomPartSpec } from "../parts/custom-parts";
 import type { PinNames } from "../parts/pin-names";
 import { partPins } from "./pin-positions";
 import { transposedPinNumber } from "../parts/part-geometry";
@@ -516,10 +516,17 @@ export function alignedRequirements(
 
 // The parts alignedRequirements() takes the other way round from their requirements (and so from
 // a schematic's symbols), by identity, each with its two pins: on the board, pin 1 is where the
-// requirements' pin 2 goes.
+// requirements' pin 2 goes. Which way round a part is shows in what its leads are joined to, but
+// those pins may be of parts that are turned too (two resistors side by side, a row of them end to
+// end). So the parts are settled one after another, each against the ones settled already, starting
+// from the parts that go in one way only; where none of those is in reach, one part is tried both
+// ways round, its neighbours after it, and the way that fits better is kept (as saved, if they're as
+// good). `fixedConnectors` holds a connector's two pins to their numbers, as people plug things in
+// by them (what an agent lists by pin, mcp/src/expected-nets.ts).
 export function turnedParts(
   project: ProjectFile,
-  actual: Net[]
+  actual: Net[],
+  { fixedConnectors = false } = {}
 ): Map<string, [number, number]> {
   const turned = new Map<string, [number, number]>();
   const requirements = project.requirements;
@@ -527,60 +534,145 @@ export function turnedParts(
   const ids = new Map(
     entries(project).map((part) => [part.ref, part.instanceId ?? part.ref])
   );
+  const keyOf = (pin: { ref: string; pin: number }) =>
+    requiredPinKey({ componentId: ids.get(pin.ref) as string, pin: pin.pin });
   const boardNet = new Map<string, number>();
   actual.forEach((net, index) => {
-    for (const pin of net.pins)
-      boardNet.set(
-        requiredPinKey({ componentId: ids.get(pin.ref) as string, pin: pin.pin }),
-        index
-      );
+    for (const pin of net.pins) boardNet.set(keyOf(pin), index);
   });
   const requiredNet = new Map<string, RequiredNet>();
   for (const net of requirements.nets)
     for (const pin of net.pins) requiredNet.set(requiredPinKey(pin), net);
+  const connectors = new Set(
+    project.placedAdvancedComponents
+      .filter((part) => advancedDefinitionFor(part)?.connector)
+      .map((part) => part.ref)
+  );
   const parts = partPins(project);
   const holes = new Map<string, [number, number]>();
   for (const part of parts)
     for (const pin of part.pins)
-      holes.set(
-        requiredPinKey({ componentId: ids.get(part.ref) as string, pin: pin.pin }),
-        pin.at
-      );
+      holes.set(keyOf({ ref: part.ref, pin: pin.pin }), pin.at);
+
+  // The parts that could go in either way round, and which way each is settled as (true: turned).
+  interface TwoLead {
+    id: string;
+    pins: [number, number];
+    keys: [string, string];
+    nets: [RequiredNet | undefined, RequiredNet | undefined];
+    connector: boolean;
+  }
+  type Ways = Map<TwoLead, boolean>;
+  const twoLead: TwoLead[] = [];
+  const partOfPin = new Map<string, TwoLead>();
   for (const part of parts) {
     if (part.pins.length !== 2 || part.pins.some((pin) => pin.label)) continue;
-    const componentId = ids.get(part.ref) as string;
-    const [a, b] = part.pins.map((pin) =>
-      requiredPinKey({ componentId, pin: pin.pin })
-    );
-    const netA = requiredNet.get(a);
-    const netB = requiredNet.get(b);
-    if ((!netA && !netB) || netA === netB) continue;
-    const others = (net: RequiredNet | undefined) =>
-      (net?.pins ?? [])
-        .map(requiredPinKey)
-        .filter((key) => key !== a && key !== b);
-    // Whether the board joins `key` to another pin of `net`.
-    const joins = (key: string, net: RequiredNet | undefined) =>
-      boardNet.has(key) &&
-      others(net).some((other) => boardNet.get(other) === boardNet.get(key));
-    const asSaved = Number(joins(a, netA)) + Number(joins(b, netB));
-    const swapped = Number(joins(a, netB)) + Number(joins(b, netA));
-    let swap = swapped > asSaved;
-    if (!swap && swapped === asSaved && asSaved === 0) {
-      // How far `key`'s hole is from the nearest pin of `net` on the board; 0 with none to reach.
-      const reach = (key: string, net: RequiredNet | undefined) => {
-        const from = holes.get(key);
-        const to = others(net)
-          .map((other) => holes.get(other))
-          .filter((hole): hole is [number, number] => !!hole);
-        if (!from || !to.length) return 0;
-        return Math.min(
-          ...to.map((hole) => Math.hypot(hole[0] - from[0], hole[1] - from[1]))
-        );
-      };
-      swap = reach(a, netB) + reach(b, netA) < reach(a, netA) + reach(b, netB);
+    const connector = connectors.has(part.ref);
+    if (connector && fixedConnectors) continue;
+    const pins: [number, number] = [part.pins[0].pin, part.pins[1].pin];
+    const [a, b] = pins.map((pin) => keyOf({ ref: part.ref, pin }));
+    const nets: TwoLead["nets"] = [requiredNet.get(a), requiredNet.get(b)];
+    if (nets[0] === nets[1]) continue;
+    const id = ids.get(part.ref) as string;
+    const lead: TwoLead = { id, pins, keys: [a, b], nets, connector };
+    twoLead.push(lead);
+    partOfPin.set(a, lead).set(b, lead);
+  }
+  const otherKey = (part: TwoLead, key: string) =>
+    key === part.keys[0] ? part.keys[1] : part.keys[0];
+  // The required net a board pin is on, its part being the way round it's settled as.
+  const netAt = (key: string, ways: Ways) => {
+    const part = partOfPin.get(key);
+    return requiredNet.get(part && ways.get(part) ? otherKey(part, key) : key);
+  };
+  // What the board joins to each lead: the pins of other parts.
+  const joined = new Map<string, string[]>();
+  for (const part of twoLead)
+    for (const key of part.keys)
+      joined.set(
+        key,
+        (actual[boardNet.get(key) ?? -1]?.pins ?? [])
+          .map(keyOf)
+          .filter((other) => !part.keys.includes(other))
+      );
+  // How well a lead on `net` fits what the board joins it to that's settled: 1 for a pin of its net,
+  // less 1 for a pin that isn't.
+  const fit = (key: string, net: RequiredNet | undefined, ways: Ways) => {
+    let right = 0;
+    let wrong = 0;
+    for (const other of joined.get(key) ?? []) {
+      const part = partOfPin.get(other);
+      if (part && !ways.has(part)) continue;
+      if (net && netAt(other, ways) === net) right = 1;
+      else wrong = 1;
     }
-    if (swap) turned.set(componentId, [part.pins[0].pin, part.pins[1].pin]);
+    return right - wrong;
+  };
+  const fitAs = (part: TwoLead, swap: boolean, ways: Ways) =>
+    fit(part.keys[0], part.nets[swap ? 1 : 0], ways) +
+    fit(part.keys[1], part.nets[swap ? 0 : 1], ways);
+  // Settles every part that settled ones tell the way round of, the surest first.
+  const settleFrom = (ways: Ways) => {
+    for (;;) {
+      const leans = twoLead
+        .filter((part) => !ways.has(part))
+        .map((part) => ({ part, by: fitAs(part, true, ways) - fitAs(part, false, ways) }))
+        .filter(({ by }) => by !== 0);
+      if (!leans.length) return ways;
+      const surest = Math.max(...leans.map(({ by }) => Math.abs(by)));
+      for (const { part, by } of leans)
+        if (Math.abs(by) === surest) ways.set(part, by > 0);
+    }
+  };
+  // Whether a lead is joined to a part that's on either of its part's nets, whichever way round.
+  const isWired = (part: TwoLead, key: string) =>
+    (joined.get(key) ?? []).some((other) => {
+      const its = partOfPin.get(other);
+      const nets = its ? its.nets : [requiredNet.get(other)];
+      return nets.some((net) => net && part.nets.includes(net));
+    });
+  let ways = settleFrom(new Map());
+  for (;;) {
+    // Nothing settled tells for the rest of the parts wired to one they're to join: a connector
+    // first, as it's the likelier to be as saved.
+    const wired = twoLead.filter(
+      (part) => !ways.has(part) && part.keys.some((key) => isWired(part, key))
+    );
+    const first = wired.find((part) => part.connector) ?? wired[0];
+    if (!first) break;
+    const [asSaved, asTurned] = [false, true].map((swap) =>
+      settleFrom(new Map(ways).set(first, swap))
+    );
+    const total = (tried: Ways) =>
+      [...tried].reduce((sum, [part, swap]) => sum + fitAs(part, swap, tried), 0);
+    ways = total(asTurned) > total(asSaved) ? asTurned : asSaved;
+  }
+  for (const [part, swap] of ways) if (swap) turned.set(part.id, part.pins);
+
+  // The rest aren't wired to any: whichever way their leads lie nearer the pins they're to join.
+  const reach = (part: TwoLead, key: string, net: RequiredNet | undefined) => {
+    const from = holes.get(key);
+    const to = (net?.pins ?? [])
+      .map(requiredPinKey)
+      .filter((other) => !part.keys.includes(other))
+      .map((other) => {
+        const its = partOfPin.get(other);
+        return holes.get(its && ways.get(its) ? otherKey(its, other) : other);
+      })
+      .filter((hole): hole is [number, number] => !!hole);
+    if (!from || !to.length) return 0;
+    return Math.min(
+      ...to.map((hole) => Math.hypot(hole[0] - from[0], hole[1] - from[1]))
+    );
+  };
+  for (const part of twoLead) {
+    if (ways.has(part)) continue;
+    const { keys: [a, b], nets: [netA, netB] } = part;
+    if (
+      reach(part, a, netB) + reach(part, b, netA) <
+      reach(part, a, netA) + reach(part, b, netB)
+    )
+      turned.set(part.id, part.pins);
   }
   return turned;
 }

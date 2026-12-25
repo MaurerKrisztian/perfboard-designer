@@ -2,12 +2,13 @@ import {redrawCanvas} from "./draw-canvas";
 import {findDotAt} from "./dot-lookup";
 import {findPartAt} from "./placed-parts";
 import {captureRotation} from "./part-rotation";
+import {BoardState} from "../state/BoardState";
 import {Canvas} from "../state/Canvas";
 import {DotState} from "../state/DotState";
 import {HistoryState} from "../state/HistoryState";
 import {SelectionState} from "../state/SelectionState";
 import {Rotation, ToolState} from "../state/ToolState";
-import type {Part} from "../interfaces/placed-part.interface";
+import type {Part, RotatablePart} from "../interfaces/placed-part.interface";
 import type {PlacedStandardComponent} from "./standard-components/placed-standard-component";
 import {GridPos, gridToPx, holesAlong, toGridPos} from "../project-file/grid";
 import {applyRotation} from "./part-rotation";
@@ -28,7 +29,7 @@ export function rotateSelectedPart() {
   const active = ToolState.active;
   if (active.kind === "ic") {
     // The armed copy isn't on the board yet: its rotation is saved with the placement.
-    active.template.rotate();
+    turnPart(active.template);
     redrawCanvas();
     return;
   }
@@ -55,13 +56,21 @@ export function rotateSelectedPart() {
   }
 }
 
+// A quarter turn; for a chip or a dev board on a breadboard, as many as leave its rows of pins along
+// the board, since standing across it each row would be in one strip: one lying that way turns right
+// round, in the holes it's in.
+function turnPart(part: RotatablePart) {
+  part.rotate();
+  if (BoardState.isBreadboard && part.kind === "ic" && part.rotationAngle % 180 === 0) part.rotate();
+}
+
 // Turns a placed part as one undoable step. Returns whether it turned: not into a place across the
 // board's edge (off-board.ts).
 function rotatePart(part: Part): boolean {
   if (part.kind === "standard-component") return rotateTwoLeadPart(part);
   const from = captureRotation(part);
   const across = partRefusal(part);
-  part.rotate();
+  turnPart(part);
   if (!across && partRefusal(part)) {
     applyRotation(part, from);
     return false;

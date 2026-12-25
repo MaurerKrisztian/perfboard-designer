@@ -5,11 +5,12 @@ import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
 import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
-import type {BreadboardSize} from "./breadboard";
+import type {BreadboardSetup} from "./breadboard";
 
-// The project file format, version 16. Positions are grid [column, row] pairs counted from the
+// The project file format, version 17. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
+// - version 16: one breadboard only.
 // - version 15: the same, minus the breadboard (`breadboard`), the circuit built a second way.
 // - version 14: the same, minus the names the board's own printing gives its holes (the board's
 //   `holeNames`) and the schematic (`schematic`).
@@ -28,10 +29,10 @@ import type {BreadboardSize} from "./breadboard";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 16;
+export const PROJECT_FILE_VERSION = 17;
 
-// A file says the oldest version that holds everything in it: 13 with a part or wire off the
-// board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
+// A file says the oldest version that holds everything in it: 17 with several breadboards, else 13
+// with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
 // custom part, else 5 with a solder path, else 4 if a wire bends, else 3. So a board without them
 // still opens in editors and tools from before. Part identities (version 7) don't raise it: older
 // readers skip the field, and identities only matter to requirements, which are version 8. Nor does
@@ -45,12 +46,14 @@ export const PROJECT_FILE_VERSION = 16;
 // The schematic (version 15) also leaves the version unchanged. Older readers keep its requirements.
 // Nor does the breadboard (version 16, `breadboard`): older readers open the board without it. A
 // file whose own board is a breadboard (one of the breadboard's views, as programs pass it round,
-// breadboardProject() in layouts.ts) is 16: no older reader knows that board.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16;
+// breadboardProject() in layouts.ts) is 16: no older reader knows that board. Several breadboards
+// (version 17) do raise it: an older reader would keep only the first one's circuit.
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17;
 
 export function fileVersionFor(
-  project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements">,
+  project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements" | "breadboard">,
 ): FileVersion {
+  if (project.breadboard?.board.arrangement || (project.board.type === "breadboard" && project.board.arrangement)) return 17;
   if (project.board.type === "breadboard") return 16;
   if (hasOffBoardItems(project)) return 13;
   if (project.wires.some(wire => wire.side === "bottom")) return 9;
@@ -98,15 +101,19 @@ export interface SavedStripboard {
 }
 
 // A solderless breadboard (version 16), as the project's `breadboard` has it. Its size says its
-// grid, holes and contacts (breadboard.ts: "half", 400 holes; "full", 830; "mini", 170, no rails),
-// so `cols` and `rows` are always that size's, written for programs that only want the grid.
-// Positions on it count from its grid's top-left corner, like any board's, though there's no hole
-// there: its holes are where breadboard.ts says (column 1 at grid column 1, rows j to f, the
-// channel, e to a, the rails beyond them). It may keep space round it for parts off it, as any
-// board may (a battery holder, a pot on its leads).
-export interface SavedBreadboard {
+// grid, holes and contacts (breadboard.ts: "half", 400 holes; "full", 830; "mini", 170, no rails).
+// There may be up to four of that size (version 17), beside each other and one below another as
+// `arrangement` pictures them: a line for each row of boards, a capital letter for each board and a
+// space where there's none (["AB", "C"]: B to the right of A, C below A). `gap`, 0 to 12, is the empty
+// rows between a board and the one below it, where there's more than one row. Both are absent for one
+// on its own. They share one grid, so `cols` and `rows` are the whole of it, gaps and places without a
+// board too, written for programs that only want the grid. Positions on it count from its grid's
+// top-left corner, like any board's, though there's no hole there: its holes are where breadboard.ts
+// says (column 1 at grid column 1, rows j to f, the channel, e to a, the rails beyond them), each other
+// board's as far from its own corner. It may keep space round it for parts off it, as any board may (a
+// battery holder, a pot on its leads).
+export interface SavedBreadboard extends BreadboardSetup {
   type: "breadboard";
-  size: BreadboardSize;
   cols: number;
   rows: number;
   offBoardSpace?: number;
@@ -303,7 +310,8 @@ export type SavedBuildItem =
 // its symbol in the schematic does, and the requirements check both. Only jumper wires: nothing on
 // a breadboard is soldered, so no solder paths, cuts or wires on its underside, and a hole takes
 // one lead or one wire end (a check warns otherwise, board-checks.ts). Absent: nothing's on one.
-// Older readers skip it, so it never raises a file's version. layouts.ts gives it as a project file
+// Older readers skip it, so it doesn't raise a file's version unless there are several breadboards
+// (version 17). layouts.ts gives it as a project file
 // of its own (breadboardProject()) for everything that reads boards.
 export interface SavedBreadboardLayout {
   board: SavedBreadboard;

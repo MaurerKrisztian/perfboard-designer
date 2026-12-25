@@ -4,7 +4,7 @@ import {RESOURCE_MIME_TYPE, registerAppResource, registerAppTool} from "@modelco
 import {makeShareFragment} from "../editor";
 import {projectIdInput, projectInput, projectSource, readSource} from "../project-source";
 import {boardSummary} from "../project-summary";
-import {layoutView} from "../layout-source";
+import {drawnView, layoutInput, layoutView, viewInput} from "../layout-source";
 import {boardSvg, schematicSvg} from "../board-image";
 import {failure} from "../reply";
 import {editorBase} from "./share-link-tools";
@@ -32,16 +32,19 @@ export function registerShowBoardTool(server: McpServer, DEFAULT_EDITOR_URL: str
       project: projectInput,
       projectId: projectIdInput,
       name: z.string().optional().describe("The project's name, shown under the picture and in the editor. Defaults to the name it was given in new_project or came with from read_share_link."),
-      view: z.enum(["board", "schematic", "breadboard"]).optional().describe('"board" (default), "breadboard" (the project\'s breadboard) or "schematic": the project\'s schematic, as the editor draws it on paper.'),
+      view: viewInput.describe('What to show: "board" or "breadboard", as `layout` says too, or "schematic": the project\'s schematic, as the editor draws it on paper.'),
+      layout: layoutInput,
     },
     annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false},
     _meta: {ui: {resourceUri: VIEW_URI}, "openai/outputTemplate": VIEW_URI},
-  }, async ({project, projectId, name, view: shown}) => {
+  }, async ({project, projectId, name, view: given, layout}) => {
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
     const whole = readSource(from.raw);
     if ("error" in whole) return failure(whole.error);
-    const read = {project: layoutView(whole.project, shown === "breadboard" ? "breadboard" : "board")};
+    const shown = drawnView(whole.project, given, layout);
+    if (typeof shown !== "string") return failure(shown.error);
+    const read = {project: layoutView(whole.project, shown === "schematic" ? "board" : shown)};
     const schematic = shown === "schematic" ? schematicSvg(read.project) : undefined;
     if (shown === "schematic" && !schematic) return failure("The project has no schematic: edit_project's set_schematic draws one.");
     const linkName = name ?? from.held?.name;

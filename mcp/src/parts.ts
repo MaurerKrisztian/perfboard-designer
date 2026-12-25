@@ -1,6 +1,6 @@
 import {
-  ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
-  ComponentDefinition, getCategoryPath, IC_DEFINITIONS, IcDefinition, isModuleCategory, PartKind, type PartFront, partPins,
+  ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, bridgeGap, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
+  ComponentDefinition, freeOnOneBoard, getCategoryPath, IC_DEFINITIONS, IcDefinition, inches, isModuleCategory, PartKind, type PartFront, partPins,
   type PartSide, PinOffset, type ProjectFile, Rotation, SavedIc, SMD_PACKAGES, turnedSide,
 } from "./editor";
 import {plural} from "./text";
@@ -274,6 +274,17 @@ export function icEntry(part: IcCatalogPart, at: [number, number], rotation: Rot
 const KEEP_BODIES_APART = "Keep other parts' bodies out of it: two bodies overlapping is a warning (edges touching is fine).";
 const FREE_TEXT_VALUE = "`value` is optional free text, e.g. its part number or rating (\"1N5822\", \"12V\", \"2A\"); the component list shows it with the part's name.";
 
+// How a chip or dev board goes on breadboards.
+function breadboardNotes({module, widthPin}: IcCatalogPart): string {
+  const lies = "On a breadboard it lies across the channel: with add_part leave out `rotation` and give `at` as pin 1's hole, in row e (\"e5\").";
+  const pitch = widthPin - 1;
+  const gap = module ? bridgeGap("half", pitch) : undefined;
+  if (gap === undefined) return lies;
+  const free = freeOnOneBoard(pitch);
+  return `${lies} Its header rows are ${inches(pitch)} apart, which leaves ${free ? plural(free, "free hole") : "no free hole"} by the pins down one side; `
+    + `across a breadboard and the one below it there are four by every pin: set_breadboard with arrangement ["A","B"] and gap ${gap}, then \`at\` "A:a5", its top-left pin.`;
+}
+
 // How to place a part, in words, for get_part.
 export function placementNotes(part: CatalogPart): string {
   switch (part.kind) {
@@ -313,6 +324,7 @@ export function placementNotes(part: CatalogPart): string {
         "Rotated 90 or 270, swap widthPin and heightPin in the entry (they describe the part as placed); `at` stays its top-left pin. Use get_pin_positions to see where each pin lands.",
         "The holes between the two pin rows are under the body and can't be used.",
         `\`body\` is the box its body takes at rotation 0, in holes from \`at\`; rotated 90 or 270, swap its right and bottom as you swap widthPin and heightPin. ${KEEP_BODIES_APART}`,
+        breadboardNotes(part),
       ].join(" ");
   }
 }

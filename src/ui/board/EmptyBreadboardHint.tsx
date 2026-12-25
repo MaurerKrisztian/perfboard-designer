@@ -1,43 +1,43 @@
 import {BoardState} from "../../state/BoardState";
-import {DotState} from "../../state/DotState";
-import {LineState} from "../../state/LineState";
-import {PartState} from "../../state/PartState";
 import {SchematicState} from "../../state/SchematicState";
 import {reportUsage} from "../../features/analytics";
 import {placeRequiredParts, placingRequiredPart, requiredPartsToPlace} from "../../features/parts-to-place";
 import {autoplaceParts} from "../../features/autoplace";
 import {AutoplaceState} from "../../state/AutoplaceState";
 import {canBuildOtherCircuit, setBreadboardSize} from "../../features/breadboard";
+import {isBoardEmpty} from "../../features/layouts";
 import {showWorkspace} from "../../features/schematic/workspace";
-import {breadboardShape} from "../../project-file/breadboard";
+import {anyStacked, breadboardCount, breadboardShape, breadboardSummary, MAX_BREADBOARDS} from "../../project-file/breadboard";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {setSheet} from "../layout/layout-store";
 import {Icon} from "../components/Icon";
 import {SegmentedControl} from "../components/SegmentedControl";
 import {BREADBOARD_SIZE_OPTIONS} from "../sidebar/BreadboardSection";
+import {BreadboardList} from "../sidebar/BreadboardList";
 import {OpenExampleChoice} from "./OpenExampleChoice";
 import {BuildOtherCircuitChoice, ShowConnections} from "./BuildOtherCircuitChoice";
 
-// Over an empty breadboard: its size (to change before anything's on it), and the ways to start:
+// Over an empty breadboard: its size, and others put beside it or below (to change before anything's on
+// it), and the ways to start:
 // placing the parts the schematic (or the required connections) lists (all at once with Auto-place,
 // or by hand), building the circuit already
 // on the project's board here, from scratch, or by drawing the schematic first. It goes once
 // anything is on the breadboard, or when put away, until another project is opened.
 
-const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
-
 export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
   const empty = useEditor(isBoardEmpty);
   const phone = usePhoneLayout();
-  const size = useEditor(() => BoardState.breadboardSize);
+  const setup = useEditor(() => BoardState.breadboard);
   const waiting = useEditor(() => requiredPartsToPlace().length);
   const placing = useEditor(() => !!placingRequiredPart() || !!AutoplaceState.running);
   const hasSchematic = useEditor(() => !!SchematicState.current);
   const thenRoute = useEditor(() => AutoplaceState.thenRoute);
+  const addsBoards = useEditor(() => AutoplaceState.settings.addBreadboards);
   const buildOther = useEditor(canBuildOtherCircuit);
   if (!empty || placing) return null;
-  const shape = breadboardShape(size);
+  const {size, arrangement} = setup;
+  const {name, tiePoints} = breadboardSummary(setup);
 
   const startFromScratch = () => {
     reportUsage({name: "empty_board_choice", start_choice: "scratch"});
@@ -63,13 +63,15 @@ export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
         <h2 id="emptyBreadboardTitle">{waiting ? "Place your parts" : "Start your breadboard"}</h2>
         <p className="empty-board-lead">
           Each column has two separate groups of five connected holes.
-          {shape.rails.length > 0 && " Each power rail runs horizontally."}
+          {arrangement ? ` Jumpers join the boards${anyStacked(setup) ? ", and a wide dev board goes across the gap" : ""}.`
+            : breadboardShape(size).rails.length > 0 && " Each power rail runs horizontally."}
         </p>
         <div className="empty-board-setup">
           <span className="empty-board-setup-text">
-            <strong>{shape.name} breadboard</strong>
-            <span>{shape.tiePoints} holes</span>
+            <strong>{name}</strong>
+            <span>{tiePoints} holes</span>
           </span>
+          <BreadboardList/>
         </div>
         <SegmentedControl id="emptyBreadboardSize" options={BREADBOARD_SIZE_OPTIONS} value={size} onChange={next => void setBreadboardSize(next)}/>
         {waiting > 0 && <ShowConnections/>}
@@ -80,7 +82,8 @@ export function EmptyBreadboardHint({dismiss}: {dismiss: () => void}) {
                 <Icon name="sparkle" className="icon empty-board-choice-icon"/>
                 <span className="empty-board-choice-text">
                   <strong>Auto-place the {waiting} part{waiting === 1 ? "" : "s"}{hasSchematic ? " from the schematic" : ""}</strong>
-                  <span>Plugged in for you, chips across the middle channel, each net sharing strips where it can{thenRoute ? ", then wired" : ""}.</span>
+                  <span>Plugged in for you, chips across the middle channel, each net sharing strips where it can{thenRoute ? ", then wired" : ""}.
+                    {addsBoards && breadboardCount(setup) < MAX_BREADBOARDS && " Adds a breadboard if it needs one."}</span>
                 </span>
               </button>
               <button className="empty-board-choice" onClick={placeParts}>

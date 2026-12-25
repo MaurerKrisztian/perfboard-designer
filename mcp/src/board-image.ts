@@ -1,4 +1,4 @@
-import {ProjectFile, renderBoardSvg, renderSchematicSvg, schematicBounds, SCHEMATIC_GRID_PX} from "./editor";
+import {type GridPos, ProjectFile, renderBoardSvg, renderSchematicSvg, schematicBounds, SCHEMATIC_GRID_PX} from "./editor";
 
 // Pictures of a board as SVG, drawn by the editor's own board renderer (src/board-render/) with
 // the part icons build.mjs baked in, so they look like the editor. The hosted server serves them
@@ -7,10 +7,11 @@ import {ProjectFile, renderBoardSvg, renderSchematicSvg, schematicBounds, SCHEMA
 // The hosted server's, which make_share_link points images at unless told otherwise.
 export const PUBLIC_IMAGE_URL = "https://mcp.perfboarddesigner.com/render.svg";
 
-// `gridOnly`: start at the grid origin for a crop specified in hole coordinates.
-export function boardSvg(project: ProjectFile, gridOnly = false): string {
+// `area`: only these holes, from the top-left one to the bottom-right one, with `room` holes of canvas
+// left round them, across and down.
+export function boardSvg(project: ProjectFile, area?: {from: GridPos; to: GridPos; room?: readonly [number, number]}): string {
   const holeLabels = project.board.type !== "breadboard" && !!project.board.appearance;
-  return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true, holeLabels}, crop: gridOnly ? "grid" : undefined});
+  return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true, holeLabels}, crop: area});
 }
 
 // Grid steps of paper round a schematic's picture.

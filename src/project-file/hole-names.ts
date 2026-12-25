@@ -1,19 +1,22 @@
 import {GridPos} from "./grid";
 import type {BoardType, SavedBoard, SavedHoleNames} from "./project-file";
-import {breadboardHole, breadboardHoleName, BreadboardSize} from "./breadboard";
+import {breadboardColumnLabel, breadboardHoleName, breadboardRowLabel, BreadboardSetup} from "./breadboard";
 
 // A hole's name as printed round a real board's edge, for people: "A1" for the top-left hole of a
 // board named the usual way (rows lettered from A at the top, columns numbered from 1 at the left),
 // or whatever the board's own `holeNames` say (a piece cut from a bigger board, lettered along the
 // top and numbered up from the bottom: "A14"). Every name the editor, the view page and the PDF
-// give a hole comes from here. Files and the MCP server count [col, row] from 0 instead.
+// give a hole comes from here. Files count [col, row] from 0 instead, and so does the MCP server but on
+// a breadboard, whose holes agents know by their names too (breadboard.ts's breadboardPlaceNamed() reads
+// one back).
 
 // What naming a hole needs: the board's size (a count from the far edge runs back from it) and its
-// own names, if any; or a breadboard's size, as a breadboard prints its holes' names
+// own names, if any; or a breadboard's setup, as a breadboard prints its holes' names
 // (breadboard.ts: "a12", "top +3").
-export type NamedBoard = Pick<SavedBoard, "cols" | "rows" | "holeNames"> & {type?: BoardType; size?: BreadboardSize};
+export type NamedBoard = Pick<SavedBoard, "cols" | "rows" | "holeNames"> & {type?: BoardType} & Partial<BreadboardSetup>;
 
-const breadboardOf = (board: NamedBoard): BreadboardSize | undefined => board.type === "breadboard" ? board.size : undefined;
+const breadboardOf = ({type, size, arrangement, gap}: NamedBoard): BreadboardSetup | undefined =>
+  type === "breadboard" && size ? {size, arrangement, gap} : undefined;
 
 // The highest first label a board may give (9999, or "NTP" lettered): far past any real board's.
 export const MAX_FIRST_LABEL = 9999;
@@ -81,11 +84,11 @@ export function sameHoleNames(a: SavedHoleNames | undefined, b: SavedHoleNames |
     && x.firstCol === y.firstCol && x.firstRow === y.firstRow;
 }
 
-// Column `col`'s label (counted from 0 at the left, as files do), as printed along the top. A
-// breadboard's numbered columns are its grid's, its margins unnumbered.
+// Column `col`'s label (counted from 0 at the left, as files do), as printed along the top: a
+// breadboard's column's number.
 export function columnLabel(board: NamedBoard, col: number): string {
-  const size = breadboardOf(board);
-  if (size) return col >= 1 && col < board.cols - 1 ? String(col) : "";
+  const breadboard = breadboardOf(board);
+  if (breadboard) return breadboardColumnLabel(breadboard, col);
   const names = fullHoleNames(board.holeNames);
   const along = names.colsFrom === "right" ? board.cols - 1 - col : col;
   return labelText(names.firstCol + along, names.letters === "columns");
@@ -94,11 +97,8 @@ export function columnLabel(board: NamedBoard, col: number): string {
 // Row `row`'s label (counted from 0 at the top), as printed down the side: a breadboard's row's
 // letter, or its rail's sign.
 export function rowLabel(board: NamedBoard, row: number): string {
-  const size = breadboardOf(board);
-  if (size) {
-    const hole = breadboardHole(size, [1, row]) ?? breadboardHole(size, [2, row]);
-    return !hole ? "" : hole.kind === "strip" ? hole.letter : hole.rail.sign === "+" ? "+" : "−";
-  }
+  const breadboard = breadboardOf(board);
+  if (breadboard) return breadboardRowLabel(breadboard, row);
   const names = fullHoleNames(board.holeNames);
   const along = names.rowsFrom === "bottom" ? board.rows - 1 - row : row;
   return labelText(names.firstRow + along, names.letters === "rows");
@@ -106,8 +106,8 @@ export function rowLabel(board: NamedBoard, row: number): string {
 
 // A hole's name: its lettered line's label, then its numbered line's; a breadboard's as it prints it.
 export function holeName(board: NamedBoard, [col, row]: GridPos): string {
-  const size = breadboardOf(board);
-  if (size) return breadboardHoleName(size, [col, row]);
+  const breadboard = breadboardOf(board);
+  if (breadboard) return breadboardHoleName(breadboard, [col, row]);
   const column = columnLabel(board, col);
   const line = rowLabel(board, row);
   return board.holeNames?.letters === "columns" ? `${column}${line}` : `${line}${column}`;

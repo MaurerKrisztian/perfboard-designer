@@ -195,7 +195,7 @@ function putDown(copy: Copy, corner: GridPos) {
 
 function tooBig() {
   if (BoardState.isBreadboard) {
-    void tell("No free holes", "Each pin and jumper end needs its own hole. Try copying fewer items or choose a larger breadboard.");
+    void tell("No free holes", "Each pin and jumper end needs a hole of its own. Copy fewer things, or add a breadboard in the Breadboard section, then paste again.");
     return;
   }
   void tell("No room on the board", "There's nowhere on the board for what you're pasting. Make the board bigger in the Board section, then paste again.");

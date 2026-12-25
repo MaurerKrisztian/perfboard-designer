@@ -98,7 +98,7 @@ export function chatBody(task: Task, message: string, entries: Entry[], context?
   }
 }
 
-export async function chat(key: string, body: string, signal: AbortSignal, update: (reply: Reply) => void, review = false) {
+export async function chat(key: string, body: string, signal: AbortSignal, update?: (reply: Reply) => void, review = false) {
   // Give each stream its own deadline. Stop still cancels the entire message.
   const deadline = AbortSignal.timeout(130_000);
   const response = await request(review ? "/review" : "/chat", {
@@ -112,7 +112,7 @@ export async function chat(key: string, body: string, signal: AbortSignal, updat
 }
 
 // The service emits one JSON data line per SSE frame. Network reads can split even a single character.
-export async function readReply(stream: ReadableStream<Uint8Array>, update: (reply: Reply) => void) {
+export async function readReply(stream: ReadableStream<Uint8Array>, update?: (reply: Reply) => void) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   const reply: Reply = {text: ""};
@@ -157,7 +157,7 @@ export async function readReply(stream: ReadableStream<Uint8Array>, update: (rep
           reply.usage = {costNano: data.costNano, heldNano: data.heldNano};
           if (data.webSearchSkipped === true) reply.usage.webSearchSkipped = true;
         }
-        update({...reply});
+        update?.({...reply});
       }
     }
   } finally {

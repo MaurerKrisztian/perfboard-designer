@@ -1,4 +1,4 @@
-import {GridPos} from "./editor";
+import {breadboardHole, breadboardHoleName, type GridPos, type ProjectFile} from "./editor";
 
 // Small helpers for the words and positions in replies, so every tool writes them the same way.
 
@@ -7,6 +7,18 @@ export const holeKey = ([c, r]: readonly number[]) => `${c},${r}`;
 
 // A hole as replies show it: "[3, 4]".
 export const showHole = ([c, r]: readonly number[]) => `[${c}, ${r}]`;
+
+// A place on a board as replies give it, and every tool takes it: a breadboard's hole by the name printed
+// on it, "A:e5", any other as [column, row].
+export function placeOf(board: ProjectFile["board"], at: readonly number[]): GridPos | string {
+  const hole = toGridPos(at);
+  return board.type === "breadboard" && hole.every(Number.isInteger) && breadboardHole(board, hole) ? breadboardHoleName(board, hole) : hole;
+}
+
+export function showPlace(board: ProjectFile["board"], at: readonly number[]): string {
+  const place = placeOf(board, at);
+  return typeof place === "string" ? place : showHole(place);
+}
 
 // A copy of a hole given as a plain number array.
 export const toGridPos = (at: readonly number[]): GridPos => [at[0], at[1]];

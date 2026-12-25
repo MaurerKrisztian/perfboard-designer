@@ -73,6 +73,8 @@ export interface AutorouteStats {
   cuts: number;
   bends: number;
   crossings: number;
+  // Breadboard: wires with an end in a hole a part stands over, so they go in before it.
+  hidden: number;
   // Total length of the wires added, in holes.
   length: number;
   // Connections asked for, and how many it made.
@@ -86,6 +88,8 @@ export interface AutorouteResult {
   wires: SavedWire[];
   cuts: GridPos[];
   nets: NetRouteReport[];
+  // The parts standing over its `hidden` wires' ends, by ref.
+  over: string[];
   stats: AutorouteStats;
 }
 
@@ -115,7 +119,7 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
   const now = request.now ?? (() => Date.now());
   const started = now();
   const model = prepareRoute(project, settings, request.nets);
-  const costs = routeCosts(settings);
+  const costs = routeCosts(settings, project.board.type);
   const router = new Router(model, costs, {diagonals: settings.diagonals});
   const routable = model.nets.filter(net => !net.blocked && net.islands.filter(island => island.holes.length).length > 1);
 
@@ -208,10 +212,14 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
       for (const h of route.ends) if (model.owner[h] !== net.owner) total += router.jointCost(h, net.owner);
       for (const e of route.edges[TOP]) total += router.underCost(model.under[e], net.owner);
       for (const h of route.holes) {
-        if (router.uses[h].some(use => use.net === net.owner && (use.kind & (PASS_TOP | TOP_END)))) total += router.underCost(model.covered[h], net.owner);
+        const uses = router.uses[h].filter(use => use.net === net.owner);
+        if (uses.some(use => use.kind & (PASS_TOP | TOP_END))) total += router.underCost(model.covered[h], net.owner);
+        if (model.hidden[h] && uses.some(use => use.kind & TOP_END)) total += costs.hiddenEnd;
       }
     }
     total += router.crossings() * (Number.isFinite(costs.crossing) ? costs.crossing : 1000);
+    const arches = router.arches();
+    if (arches) total += arches * costs.arch;
     return total + planCuts(model, router).length * costs.cut;
   };
 
@@ -269,7 +277,7 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
         ...project.wires.flatMap(wire => [wire.from, wire.to])];
       let trimmed;
       do {
-        const alone = singleContact(project.board.size, [...fixed, ...wires.flatMap(wire => [wire.from, wire.to])]);
+        const alone = singleContact(project.board, [...fixed, ...wires.flatMap(wire => [wire.from, wire.to])]);
         trimmed = false;
         for (let i = wires.length - 1; i >= 0; i--) {
           if (!alone(wires[i].from) && !alone(wires[i].to)) continue;
@@ -304,10 +312,17 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
   const tried = model.nets.filter((_, i) => nets[i].status !== "skipped");
   const connections = tried.reduce((sum, net) => sum + Math.max(0, net.islands.length - 1), 0);
   const missing = tried.reduce((sum, net) => sum + nets[net.owner].missing, 0);
+  const over = new Set<number>();
+  const hidden = built.wires.filter(({from, to}) => {
+    const holes = [from, to].map(([c, r]) => r * model.cols + c).filter(h => model.hidden[h]);
+    for (const h of holes) over.add(model.covered[h]);
+    return holes.length > 0;
+  });
   return {
     wires: built.wires,
     cuts: built.cuts,
     nets,
+    over: over.size ? partPins(project).filter((_, i) => over.has(i)).map(part => part.ref) : [],
     stats: {
       wires: built.wires.length,
       jumpers: built.wires.filter(wire => wire.kind !== "solder").length - leads,
@@ -316,6 +331,7 @@ export function autoroute(project: ProjectFile, options: Partial<AutorouteOption
       cuts: built.cuts.length,
       bends: built.wires.reduce((sum, wire) => sum + (wire.via?.length ?? 0), 0),
       crossings: router.crossings(),
+      hidden: hidden.length,
       length: Math.round(legs.reduce((sum, leg) => sum + Math.hypot(leg.to[0] - leg.from[0], leg.to[1] - leg.from[1]), 0) * 10) / 10,
       connections,
       made: Math.max(0, connections - missing),

@@ -33,7 +33,7 @@ export async function executeTools(snapshot: EditorSnapshot, steps: EditorStep[]
   const worker = new EditorWorker();
   const {project, breadboard, name, expectNets} = snapshot;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let cancel: () => void = () => {};
+  let cancel: (() => void) | undefined;
   try {
     return await new Promise<EditorOutput>((resolve, reject) => {
       timer = setTimeout(() => reject(new Error("Editor tools timed out.")), 45000);
@@ -45,7 +45,7 @@ export async function executeTools(snapshot: EditorSnapshot, steps: EditorStep[]
     });
   } finally {
     clearTimeout(timer);
-    signal.removeEventListener("abort", cancel);
+    if (cancel) signal.removeEventListener("abort", cancel);
     worker.terminate();
   }
 }
@@ -59,9 +59,11 @@ export function draftView(output: EditorOutput, steps: EditorStep[], schematic: 
     if (tool === "create_circuit") return "schematic";
     if ((tool === "autoplace" || tool === "autoroute") && !args.dryRun) return board;
     if (tool !== "edit_project" || !Array.isArray(args.ops)) continue;
-    for (const {op} of [...args.ops].reverse()) {
+    for (const {op, solder} of [...args.ops].reverse()) {
       if (op === "set_description" || op === "set_build_order") continue;
+      // Ops only one of the builds has are made on it, whichever is in front.
       if (op === "set_breadboard") return "breadboard";
+      if (op === "set_board" || op === "add_cuts" || op === "remove_cuts" || (op === "add_wire" && solder)) return "board";
       if (output.project.schematic && (["set_schematic", "add_symbol", "update_symbol", "remove_symbols",
         "connect", "disconnect", "rename_net", "set_unused", "set_schematic_text", "auto_layout"].includes(op)
         || (op === "update_part" && (schematic || !hasLayoutItems(layoutProject(output.project, board)))))) {

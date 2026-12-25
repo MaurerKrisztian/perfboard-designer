@@ -1,5 +1,5 @@
 import {emptyBreadboard} from "../../project-file/layouts";
-import type {BreadboardSize} from "../../project-file/breadboard";
+import type {BreadboardSetup} from "../../project-file/breadboard";
 import {Ic} from "../ic";
 import {onRedraw} from "../draw-canvas";
 import {notifyEditorChanged} from "../editor-events";
@@ -112,11 +112,11 @@ function createAndOpen(name: string, project: ProjectFile): boolean {
 }
 
 // Only the reusable IC library carries over. Each layout starts empty.
-export function newProject(name: string, setup?: NewBoard, size?: BreadboardSize): boolean {
+export function newProject(name: string, setup?: NewBoard, breadboard?: BreadboardSetup): boolean {
   if (setup) rememberNewBoard(setup);
   const project = emptyProjectOn(setup ?? lastNewBoard());
   project.customIcs = Ic.customIcEntries();
-  if (size) project.breadboard = emptyBreadboard(size);
+  if (breadboard) project.breadboard = emptyBreadboard(breadboard);
   return createAndOpen(name, project);
 }
 

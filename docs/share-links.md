@@ -185,6 +185,26 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&live=k7qd3mrw9x2hfpzt
 
 ## The project file
 
+Version 16 adds an optional `breadboard`: the circuit built a second way, on a solderless breadboard,
+beside the board. It has a `board` of its own, `{"type": "breadboard", "size": "half"}` (`"half"`, 400
+holes, `"full"`, 830, or `"mini"`, 170 with no rails), and its own `pads`, `wires`, `placedIcs`,
+`placedStandardComponents` and `placedAdvancedComponents`, written like the board's below. A part on
+both has the same `instanceId` on both. Its wires are jumpers only, and each hole takes one lead or one
+wire's end. Positions are `[col, row]` on the breadboard's own grid. Column 1 is col 1. On a half or a
+full one, rows 0 and 1 are the top + and − rails, 3 to 7 the holes j to f, 8 and 9 the channel, 10 to
+14 the holes e to a, and 16 and 17 the bottom + and − rails; on a mini, rows 1 to 5 are j to f and 8 to
+12 are e to a. A board without one opens the same in older readers, which skip it.
+
+Version 17 adds more breadboards of the same size, up to four. `arrangement` on the breadboard's `board`
+is a picture of how they stand, seen from above: a string for each row of them, a capital letter for each
+one and a space where there's none. `["A", "B"]` has B below A, `["AB"]` has it to the right, `["AB", "C"]`
+has both and `["AB", "CD"]` is two by two. `gap` (0 to 12) is the empty rows between a board and the one
+below it; boards beside each other touch. They share one grid. A half-size board takes 32 columns and 18
+rows of it (a full one 65 and 18, a mini 19 and 14), so in `["AB", "CD"]` with a `gap` of 2, B starts at
+column 32, C at row 20 and D at both. Each has strips and rails of its own: only jumpers join them. Write
+`"version": 17` for these, as older readers would keep only the first. Leave `arrangement` out for one on
+its own.
+
 Version 15 adds the board's own hole names, `holeNames` on the board entry, for a board printed
 another way than the usual (rows lettered from A at the top, columns numbered from 1 at the left):
 `letters` (`"rows"` or `"columns"`), `colsFrom` (`"left"` or `"right"`), `rowsFrom` (`"top"` or
@@ -232,8 +252,8 @@ doesn't need a newer version on its own. A top-level `schematic` of another shap
 older editors, is ignored.
 
 A share link carries the same project file as **File → Save Project to File**. Every version
-opens, but write the oldest one that holds your board: version 9 with a wire on the solder side,
-else version 8 with requirements, else version 6 with a custom module, else 5
+opens, but write the oldest one that holds your board: version 17 with several breadboards, else
+version 13 with a part or wire off the board, else version 9 with a wire on the solder side, else version 8 with requirements, else version 6 with a custom module, else 5
 with a solder path, else 4 if a wire bends, else 3 (the same without any of them), which older
 editors open too. It's documented field by field in
 [`src/project-file/project-file.ts`](../src/project-file/project-file.ts). In short:

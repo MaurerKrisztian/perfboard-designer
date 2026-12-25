@@ -83,13 +83,14 @@ export function placePart(part: Part, ref?: string): boolean {
 }
 
 // Places new parts the editor made for the board (the auto-placer's) as one undoable step, with
-// `more` changes of the caller's in it (a stripboard's cuts): each as placePart() places one, with its
+// `more` changes of the caller's in it (a stripboard's cuts), after those made `first` (breadboards
+// added for them): each as placePart() places one, with its
 // twin's facts from the other layout and the ref `refs` gives it when that's free (a planned part's),
 // else the lowest free one for its kind. A part that would sit across the board's edge is left out.
 // The step, or undefined when there was nothing to record, and the parts placed.
-export function placeNewParts(parts: Part[], refs: (string | undefined)[], more: IChange[] = []): {change?: IChange; placed: Part[]} {
+export function placeNewParts(parts: Part[], refs: (string | undefined)[], more: IChange[] = [], first: IChange[] = []): {change?: IChange; placed: Part[]} {
   const placed: Part[] = [];
-  const changes: IChange[] = [];
+  const changes: IChange[] = [...first];
   parts.forEach((part, i) => {
     if (partRefusal(part)) return;
     const twin = heldParts().find(other => other.instanceId === part.instanceId && other.kind === part.kind);

@@ -119,7 +119,7 @@ export function computeNets(project: ProjectFile): Netlist {
   // what's put there joins nothing.
   if (board.type === "breadboard") {
     for (let col = 0; col < board.cols; col++) {
-      for (let row = 0; row < board.rows; row++) if (!breadboardHole(board.size, [col, row])) cuts.add(key([col, row]));
+      for (let row = 0; row < board.rows; row++) if (!breadboardHole(board, [col, row])) cuts.add(key([col, row]));
     }
   }
 
@@ -154,7 +154,7 @@ export function computeNets(project: ProjectFile): Netlist {
 
   // A breadboard's contacts: each column's two strips of five holes, and each rail.
   if (board.type === "breadboard") {
-    for (const strip of breadboardStrips(board.size)) {
+    for (const strip of breadboardStrips(board)) {
       for (let i = 1; i < strip.length; i++) union(key(strip[i - 1]), key(strip[i]));
     }
   }

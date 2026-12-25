@@ -39,6 +39,9 @@ export {customPartIconSvg, partIcons, svgDataUri} from "./part-icons";
 // The picture beside an author's name on the builds site.
 export {makerMark} from "./maker-mark";
 
+// What a breadboard has printed on it, which the 3D board shows too.
+export {BREADBOARD_INK, type BreadboardLetter, breadboardLetters, channelBox, railLines} from "./board-looks/breadboard-look";
+
 // Colours and sizes the editor needs too.
 export {DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "./palette";
 // A wire's line through holes, its bends rounded off as the board draws them (placement previews).

@@ -6,10 +6,11 @@ import {ProjectState} from "../state/ProjectState";
 import {SelectionState} from "../state/SelectionState";
 import {ToolState} from "../state/ToolState";
 import {ViewState} from "../state/ViewState";
+import {breadboardCount} from "../project-file/breadboard";
 import {GridPos, gridToPx, toGridPos} from "../project-file/grid";
 import {computeNets, pinId, pinName} from "../project-file/nets";
 import {PartPins, partPins} from "../project-file/pin-positions";
-import {ProjectFile, SavedWire} from "../project-file/project-file";
+import {ProjectFile, SavedBreadboard, SavedWire} from "../project-file/project-file";
 import {openQuestion, QuestionKind} from "./ask-dialog";
 import {editorVersion, subscribeEditor} from "./editor-events";
 import {saveNow} from "./project/current-project";
@@ -169,6 +170,13 @@ function wireLine(wire: SavedWire, index: number): string {
   return `  ${index}: ${wire.kind === "solder" ? "solder " : ""}${hole(wire.from)} → ${hole(wire.to)}${via}`;
 }
 
+// "half", or "3 half (AB/C, 3 rows between)": a line of letters for each row of boards.
+function breadboards(board: SavedBreadboard): string {
+  const {size, arrangement, gap} = board;
+  if (!arrangement) return size;
+  return `${breadboardCount(board)} ${size} (${arrangement.join("/")}${gap === undefined ? "" : `, ${gap} rows between`})`;
+}
+
 function describe(): string {
   const project = boardSnapshot();
   const {board} = project;
@@ -177,7 +185,7 @@ function describe(): string {
   const connected = netList.filter(net => net.pins.length > 1);
   const unconnected = netList.filter(net => net.pins.length === 1).map(net => net.pins[0]);
   return [
-    `"${ProjectState.current?.name ?? "(not saved)"}": ${board.type} ${board.type === "breadboard" ? `${board.size} ` : ""}${board.cols}×${board.rows}` +
+    `"${ProjectState.current?.name ?? "(not saved)"}": ${board.type} ${board.type === "breadboard" ? `${breadboards(board)} ` : ""}${board.cols}×${board.rows}` +
       (board.type === "stripboard" ? `, ${board.strips} strips, cuts at ${board.cuts.map(hole).join(" ") || "none"}` : ""),
     `Parts (${parts.length}):`,
     ...parts.map(partLine),

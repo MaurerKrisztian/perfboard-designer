@@ -10,16 +10,21 @@ import {advancedKey, customPartKey} from "../catalog/catalog-keys";
 import {recordRecentKey} from "../catalog/recent-components";
 import {drawRefusal, previewLook, REFUSED_COLOR, ToolBehavior} from "./tool";
 import {partRefusal, pinsRefusal} from "../off-board";
+import {holesInTheWay, landingDot} from "../breadboard-holes";
+import {pinsFrom} from "../pins-from";
+import {toGridPos} from "../../project-file/grid";
 import {applyPlan, commitPlannedTurn, plannedPartPlaced, plannedStatus} from "./planned-part";
 
 type AdvancedComponentTool = Extract<ActiveTool, {kind: "advanced-component"}>;
 
 // The part the tool places at `dot`, a user-made part with its spec, a planned one (from the To
-// place list) as its plan says: a pin block of its size, placed on one click.
+// place list) as its plan says: a pin block of its size, placed on one click. On a breadboard it goes
+// in the nearest holes that take its pins.
 function partAt(tool: AdvancedComponentTool, dot: IDot, rotation = tool.rotation): PlacedAdvancedComponent {
   const part = new PlacedAdvancedComponent(tool.definitionId, dot, rotation);
   if (tool.custom) part.custom = tool.custom;
   if (tool.planned) applyPlan(part, tool.planned);
+  part.setAnchorDots([landingDot(dot, pinsFrom(part, dot), part.kind)]);
   return part;
 }
 
@@ -47,6 +52,9 @@ function ghostAt(tool: AdvancedComponentTool, hoverDot: IDot): PlacedAdvancedCom
   return (def.gridSizable && !tool.planned && tool.start && spannedBlock(def.id, tool.start, hoverDot))
     || partAt(tool, hoverDot, def.gridSizable ? 0 : tool.rotation);
 }
+
+// The holes something's in that the part's pins would go in too, on a breadboard.
+const inTheWay = (ghost: PlacedAdvancedComponent) => holesInTheWay(ghost.getPinPositions().map(toGridPos));
 
 // Pins are rigid, so a single click anchors the component using the armed rotation, matching IC
 // placement. The exception is a gridSizable part (header pins), whose block size is chosen by the
@@ -94,13 +102,16 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
     if (!ghost) return;
     drawPart(painter, {kind: "advanced-component", entry: ghost.previewEntry()}, previewLook());
     const refused = partRefusal(ghost);
-    if (refused) drawRefusal(painter, hoverDot, refused);
+    if (refused) drawRefusal(painter, hoverDot, refused, inTheWay(ghost));
   },
 
   preview(tool, hoverDot) {
     const ghost = ghostAt(tool, hoverDot);
     if (!ghost) return undefined;
-    return {parts: [{kind: "advanced-component", entry: ghost.previewEntry()}], ...(partRefusal(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}} : {})};
+    return {
+      parts: [{kind: "advanced-component", entry: ghost.previewEntry()}],
+      ...(partRefusal(ghost) ? {ring: {dot: hoverDot, color: REFUSED_COLOR}, inTheWay: inTheWay(ghost)} : {}),
+    };
   },
 
   statusText(tool) {

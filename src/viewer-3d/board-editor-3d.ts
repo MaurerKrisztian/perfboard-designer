@@ -133,9 +133,9 @@ export class BoardEditor3d {
   show(project: ProjectFile, marks: BoardMarks, labels: BoardLabel[] = [], pins: PinLabel[] = []) {
     const changed = this.model.update(project, marks.seeThrough);
     const board = project.board;
-    // Boards with margins carry their own printed labels. Bare grids use
-    // the external guides, which also serve breadboards.
-    const external = board.type === "breadboard" || (boardAppearance(board).silk !== "none" && !boardSizeMm(board).bordered);
+    // Boards with margins carry their own printed labels, and so do breadboards. Bare grids use
+    // the external guides.
+    const external = board.type !== "breadboard" && boardAppearance(board).silk !== "none" && !boardSizeMm(board).bordered;
     this.marks.setHoleLabels(external ? board : undefined);
     const sizeKey = this.model.frame.sizeKey;
     if (sizeKey !== this.sizeKey) {

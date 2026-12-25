@@ -2,7 +2,7 @@ import {netColoring, renderSchematicSvg, solderJoints} from "../../board-render"
 import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
 import {boardSizeMm} from "../../project-file/board-size";
-import {breadboardShape} from "../../project-file/breadboard";
+import {breadboardSummary} from "../../project-file/breadboard";
 import {breadboardProject, hasLayoutItems, initialLayout, layoutEntries, LayoutKind, layoutProject} from "../../project-file/layouts";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
 import {groupPartList, billOfMaterials} from "../../project-file/part-list";
@@ -263,7 +263,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   const board = project.board;
   const size = boardSizeMm(board);
   const boardLine = board.type === "breadboard"
-    ? `${breadboardShape(board.size).name} breadboard · ${breadboardShape(board.size).tiePoints} holes`
+    ? `${breadboardSummary(board).name} breadboard · ${breadboardSummary(board).tiePoints} holes`
     : `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm${size.nominal ? "" : " (approx.)"}`;
 
   // Numbered as they come, the overview not counted.

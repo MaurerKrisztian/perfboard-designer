@@ -1,18 +1,18 @@
 import {
-  CircleGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector2, Vector3,
+  CircleGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Vector2, Vector3,
 } from "three";
-import {BOARD_BOTTOM_Y, BoardFrame, PITCH, SceneKit, SolderedHole, tubeGeometry} from "./scene-kit";
+import {BOARD_BOTTOM_Y, BoardFrame, LABEL_FONT, paintedTexture, PITCH, SceneKit, SolderedHole, tubeGeometry} from "./scene-kit";
 import type {StackedWire} from "./wire-stack";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../project-file/stripboard-geometry";
-import {FINISHES, CORNER_MM} from "../board-render";
-import {SavedStripboard} from "../project-file/project-file";
+import {BREADBOARD_INK, BreadboardLetter, breadboardLetters, channelBox, CORNER_MM, FINISHES, railLines} from "../board-render";
+import {SavedBreadboard, SavedStripboard} from "../project-file/project-file";
 import {boardAppearance} from "../project-file/board-appearance";
 import {buildStock} from "./board-stock";
 import {HOLE_RADIUS, instanced, PAD_RADIUS, roundedRect, SURFACE_LIFT} from "./board-geometry";
 import {ViewerBoardLayout, ViewerDot, ViewerSolderPath} from "./project-data";
-import {breadboardShape, BreadboardSize} from "../project-file/breadboard";
-import {gridToPx} from "../project-file/grid";
+import {breadboardBlocks, breadboardHoles, breadboardShape, BreadboardSize} from "../project-file/breadboard";
+import {GRID_PITCH_PX, gridToPx} from "../project-file/grid";
 import {wireGauge} from "../project-file/wire-gauge";
 
 // A stripboard's strips and the gap at each cut, the same sizes the editor draws (in mm here).
@@ -67,56 +67,107 @@ function buildStrips(frame: BoardFrame, board: SavedStripboard, dots: ViewerDot[
 /** The substrate, printed markings and metal on a soldered board, or the plastic block. */
 export function buildBoard(kit: SceneKit, {board, dots}: ViewerBoardLayout): Group {
   const {frame} = kit;
-  if (board.type === "breadboard") return buildBreadboard(frame, board.size, dots);
+  if (board.type === "breadboard") return buildBreadboards(frame, board);
   const group = buildStock(frame, board, dots);
   if (board.type === "stripboard") group.add(buildStrips(frame, board, dots));
   return group;
 }
 
 // A solderless breadboard: a thick off-white block, its top at the board's top face so the parts
-// stand on it as on any board, with a square opening at each hole, the channel down its middle, and
-// a red line beside each + rail and a blue one beside each − rail. Nothing on it is soldered.
+// stand on it as on any board, with a square opening at each hole, the channel sunk down its middle,
+// a red line beside each + rail and a blue one beside each − rail, and the letters and numbers it's
+// printed with (breadboard-look.ts, as the flat board's). Nothing on it is soldered.
 const BREADBOARD_THICKNESS = 8.5;
-const BREADBOARD_COLOR = "#eeebe2";
+const CHANNEL_DEPTH = 1.8;
 const HOLE_SIDE = 1.05;
 
-function buildBreadboard(frame: BoardFrame, size: BreadboardSize, dots: ViewerDot[]): Group {
+// Several each stand in their place, named at the ends of their channel.
+function buildBreadboards(frame: BoardFrame, board: SavedBreadboard): Group {
+  const shape = breadboardShape(board.size);
+  const local = new BoardFrame({...board, cols: shape.cols, rows: shape.rows});
+  const blocks = breadboardBlocks(board);
+  const block = buildBreadboard(local, board.size, blocks.length > 1);
   const group = new Group();
-  const geometry = new ExtrudeGeometry(roundedRect(frame.width, frame.depth, CORNER_MM), {depth: BREADBOARD_THICKNESS, bevelEnabled: false, curveSegments: 6});
-  geometry.rotateX(Math.PI / 2);
-  const block = new Mesh(geometry, new MeshStandardMaterial({color: BREADBOARD_COLOR, roughness: 0.62}));
-  block.receiveShadow = true;
-  group.add(block);
-  const y = SURFACE_LIFT;
-  // The holes: dark squares on the top face.
-  const holeGeometry = new PlaneGeometry(HOLE_SIDE, HOLE_SIDE).rotateX(-Math.PI / 2);
-  const holeMaterial = new MeshBasicMaterial({color: "#2a2926"});
-  const holes = new InstancedMesh(holeGeometry, holeMaterial, dots.length);
-  const matrix = new Matrix4();
-  dots.forEach((dot, i) => {
-    const at = frame.point(dot.x, dot.y, y + 0.002);
-    holes.setMatrixAt(i, matrix.makeTranslation(at.x, at.y, at.z));
+  blocks.forEach(({left, top, label}, i) => {
+    // They're the same but for their names, so they share what they're made of.
+    const one = i ? block.clone() : block;
+    one.position.set(frame.x(left * GRID_PITCH_PX) + local.width / 2, 0, frame.z(top * GRID_PITCH_PX) + local.depth / 2);
+    group.add(one);
+    if (label) group.add(breadboardName(local, breadboardLetters(shape, label).filter(letter => letter.text === label), one.position));
   });
-  group.add(holes);
+  return group;
+}
+
+// A letter's place and size on a breadboard, in mm.
+const letterMm = (px: number) => px * PITCH / GRID_PITCH_PX;
+
+function breadboardName(frame: BoardFrame, letters: BreadboardLetter[], at: Vector3): Group {
+  const name = new Group();
+  const side = letterMm(letters[0].size) * 1.4;
+  const texture = paintedTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = BREADBOARD_INK;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `${letters[0].weight} ${w / 1.4}px ${LABEL_FONT}`;
+    ctx.fillText(letters[0].text, w / 2, h / 2);
+  });
+  const ink = new MeshBasicMaterial({map: texture, transparent: true, depthWrite: false});
+  name.add(instanced(new PlaneGeometry(side, side).rotateX(-Math.PI / 2), ink, letters.map(({x, y}) => frame.point(x, y, SURFACE_LIFT))));
+  name.position.copy(at);
+  return name;
+}
+
+function buildBreadboard(frame: BoardFrame, size: BreadboardSize, named: boolean): Group {
+  const group = new Group();
   const shape = breadboardShape(size);
-  const pxOf = (grid: number) => gridToPx(grid);
-  // The channel: a shaded groove between rows e and f, the length of the strips.
-  const [first, second] = shape.channel;
-  const top = frame.z(pxOf(first) - 9), bottom = frame.z(pxOf(second) + 9);
-  const left = frame.x(pxOf(0) + 25), right = frame.x(pxOf(shape.columns + 1) - 25);
-  const channel = new Mesh(new PlaneGeometry(right - left, bottom - top).rotateX(-Math.PI / 2), new MeshStandardMaterial({color: "#d8d4c8", roughness: 0.8}));
-  channel.position.set((left + right) / 2, y, (top + bottom) / 2);
-  group.add(channel);
-  // The rails' lines, on the side of each rail away from its partner.
-  for (const rail of shape.rails) {
-    const partner = shape.rails.find(other => other.side === rail.side && other !== rail);
-    const outward = partner && partner.row > rail.row ? -1 : 1;
-    const z = frame.z(pxOf(rail.row) + outward * 18);
-    const from = frame.x(pxOf(rail.cols[0]) - 20), to = frame.x(pxOf(rail.cols[rail.cols.length - 1]) + 20);
-    const line = new Mesh(new PlaneGeometry(to - from, 0.35).rotateX(-Math.PI / 2), new MeshBasicMaterial({color: rail.sign === "+" ? "#d63a3a" : "#2f62c9"}));
-    line.position.set((from + to) / 2, y, z);
-    group.add(line);
-  }
+  // White plastic under these lights is all glare: toned down until it's the flat board's off-white.
+  const plastic = new MeshStandardMaterial({color: "#d8d0ba", roughness: 0.75, envMapIntensity: 0.5});
+  const box = channelBox(shape, named);
+  const slab = (depth: number, channel: boolean) => {
+    const outline = roundedRect(frame.width, frame.depth, CORNER_MM);
+    if (channel) {
+      const [left, right] = [frame.x(box.x), frame.x(box.x + box.width)];
+      // The outline's y runs the other way from z once it's laid flat; the channel is in the middle.
+      const [near, far] = [frame.z(box.y), frame.z(box.y + box.height)];
+      outline.holes.push(new Path([[left, near], [left, far], [right, far], [right, near]].map(([x, z]) => new Vector2(x, z))));
+    }
+    const geometry = new ExtrudeGeometry(outline, {depth, bevelEnabled: false, curveSegments: 6});
+    geometry.rotateX(Math.PI / 2);
+    const mesh = new Mesh(geometry, plastic);
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  const base = slab(BREADBOARD_THICKNESS - CHANNEL_DEPTH, false);
+  base.position.y = -CHANNEL_DEPTH;
+  group.add(slab(CHANNEL_DEPTH, true), base);
+  // The holes: dark squares on the top face.
+  const holes = breadboardHoles({size}).map(([col, row]) => frame.point(gridToPx(col), gridToPx(row), SURFACE_LIFT + 0.004));
+  group.add(instanced(new PlaneGeometry(HOLE_SIDE, HOLE_SIDE).rotateX(-Math.PI / 2), new MeshBasicMaterial({color: "#2a2926"}), holes));
+  // Printed on it: the rails' lines, the letters and the numbers.
+  const ppm = Math.min(20, 4096 / Math.max(frame.width, frame.depth));
+  const scale = PITCH / GRID_PITCH_PX * ppm;
+  const texture = paintedTexture(frame.width * ppm, frame.depth * ppm, ctx => {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 3.5 * scale;
+    for (const {from, to, color} of railLines(shape)) {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(from.x * scale, from.y * scale);
+      ctx.lineTo(to.x * scale, to.y * scale);
+      ctx.stroke();
+    }
+    for (const {text, x, y, size, weight, color} of breadboardLetters(shape)) {
+      ctx.fillStyle = color ?? BREADBOARD_INK;
+      ctx.font = `${weight} ${size * scale}px ${LABEL_FONT}`;
+      ctx.fillText(text, x * scale, y * scale);
+    }
+  });
+  const print = new Mesh(new PlaneGeometry(frame.width, frame.depth).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({map: texture, transparent: true, depthWrite: false}));
+  print.position.y = SURFACE_LIFT;
+  group.add(print);
   return group;
 }
 

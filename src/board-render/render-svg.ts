@@ -1,6 +1,7 @@
 import {boardMarginPx} from "../project-file/board-size";
+import {GRID_PITCH_PX, type GridPos} from "../project-file/grid";
 import {ProjectFile} from "../project-file/project-file";
-import {boardOverhang, NO_OVERHANG} from "./board-overhang";
+import {boardOverhang} from "./board-overhang";
 import {BoardView, PLAIN_VIEW} from "./board-view";
 import {boardSizePx, drawBoard} from "./draw-board";
 import {SvgIcons, SvgPainter} from "./painter/svg-painter";
@@ -15,19 +16,30 @@ export interface SvgRenderOptions {
   // Display size per drawing px: 1 is 50px per hole pitch.
   scale?: number;
   idPrefix?: string;
-  // Crop at the physical outline for 1:1 printing, or at the hole grid for a cell-based crop.
-  crop?: "board" | "grid";
+  // Crop at the physical outline for 1:1 printing, or to some of its holes: from the top-left one to the
+  // bottom-right one. `room`: so many holes of canvas more at either side, and above and below, for the
+  // caller to cut off (what's drawn there isn't the board).
+  crop?: "board" | {from: GridPos; to: GridPos; room?: readonly [number, number]};
 }
 
 export function renderBoardSvg(project: ProjectFile, options: SvgRenderOptions = {}): string {
-  const painter = new SvgPainter({icons: options.icons, idPrefix: options.idPrefix});
+  const area = options.crop === "board" ? undefined : options.crop;
+  const window = area && {
+    x: area.from[0] * GRID_PITCH_PX, y: area.from[1] * GRID_PITCH_PX,
+    w: (area.to[0] - area.from[0] + 1) * GRID_PITCH_PX, h: (area.to[1] - area.from[1] + 1) * GRID_PITCH_PX,
+  };
+  const painter = new SvgPainter({icons: options.icons, idPrefix: options.idPrefix, window});
   const view = options.view ?? PLAIN_VIEW;
   drawBoard(painter, project, view);
+  if (window) {
+    const [x, y] = (area.room ?? [0, 0]).map(holes => holes * GRID_PITCH_PX);
+    return painter.toSvg(window.w + 2 * x, window.h + 2 * y, options.scale ?? 1, window.x - x, window.y - y);
+  }
   const {width, height} = boardSizePx(project.board);
   if (options.crop === "board") {
     const {x, y} = boardMarginPx(project.board);
     return painter.toSvg(width + 2 * x, height + 2 * y, options.scale ?? 1, -x, -y);
   }
-  const {left, top, right, bottom} = options.crop === "grid" ? NO_OVERHANG : boardOverhang(project, view);
+  const {left, top, right, bottom} = boardOverhang(project, view);
   return painter.toSvg(width + left + right, height + top + bottom, options.scale ?? 1, -left, -top);
 }

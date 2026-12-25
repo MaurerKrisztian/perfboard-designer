@@ -1,8 +1,5 @@
 import {useState} from "react";
 import {BoardState} from "../../state/BoardState";
-import {DotState} from "../../state/DotState";
-import {LineState} from "../../state/LineState";
-import {PartState} from "../../state/PartState";
 import {ProjectState} from "../../state/ProjectState";
 import {changeOpenBoard, NewBoard} from "../../features/project/new-board";
 import {boardSize} from "../../features/project/resize-grid";
@@ -25,6 +22,7 @@ import {showWorkspace} from "../../features/schematic/workspace";
 import {EmptyBreadboardHint} from "./EmptyBreadboardHint";
 import {BuildOtherCircuitChoice, ShowConnections} from "./BuildOtherCircuitChoice";
 import {canBuildOtherCircuit} from "../../features/breadboard";
+import {isBoardEmpty} from "../../features/layouts";
 
 // Over an empty board: the board it's on (to change before anything is placed on it), and five
 // ways to start: from scratch (which puts the card away), by drawing the schematic first (the
@@ -33,8 +31,6 @@ import {canBuildOtherCircuit} from "../../features/breadboard";
 // (src/ui/integrations/). Once a netlist has brought parts to place, it offers to place
 // them instead, all at once laid out for you (Auto-place) or by hand, and steps aside while they're placed. It goes once the board has anything on it (a part, a wire or a note),
 // or when put away, until another project is opened.
-
-const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
 
 // The breadboard's card, or the board's.
 export function EmptyBoardHint() {

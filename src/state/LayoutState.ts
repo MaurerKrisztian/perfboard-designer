@@ -3,7 +3,7 @@ import type {ILine} from "../interfaces/line.interface";
 import type {Part} from "../interfaces/placed-part.interface";
 import type {LayoutKind} from "../project-file/layouts";
 import type {SavedHoleNames} from "../project-file/project-file";
-import type {BreadboardSize} from "../project-file/breadboard";
+import type {BreadboardSetup} from "../project-file/breadboard";
 import type {BoardSetup} from "./BoardState";
 
 // A layout as the editor holds it: its board (setup, a breadboard's size, the space round it, its
@@ -13,7 +13,7 @@ import type {BoardSetup} from "./BoardState";
 // at them still holds when it's brought back.
 export interface LayoutContents {
   setup: BoardSetup;
-  breadboardSize: BreadboardSize;
+  breadboard: BreadboardSetup;
   offBoardSpace: number;
   holeNames?: SavedHoleNames;
   gridWidth: number;

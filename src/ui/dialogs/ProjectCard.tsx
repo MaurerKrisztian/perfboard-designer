@@ -1,7 +1,7 @@
 import {renderSchematicSvg} from "../../board-render";
 import {showWorkspace} from "../../features/schematic/workspace";
 import {WorkspaceState} from "../../state/WorkspaceState";
-import {breadboardShape} from "../../project-file/breadboard";
+import {breadboardSummary} from "../../project-file/breadboard";
 import {hasLayoutItems, initialLayout, LayoutEntries, layoutProject} from "../../project-file/layouts";
 import {useEffect, useRef} from "react";
 import {ProjectFile} from "../../project-file/project-file";
@@ -56,7 +56,7 @@ export function storedFile(project: StoredProject): ProjectFile | undefined {
 
 function describe(file: LayoutEntries): string {
   const parts = file.placedIcs.length + file.placedStandardComponents.length + file.placedAdvancedComponents.length;
-  const board = file.board.type === "breadboard" ? breadboardShape(file.board.size).name + " breadboard"
+  const board = file.board.type === "breadboard" ? breadboardSummary(file.board).name + " breadboard"
     : `${file.board.cols}×${file.board.rows} ${file.board.type}`;
   return `${board} · ${plural(parts, "part")} · ${plural(file.wires.length, "wire")}`;
 }

@@ -67,11 +67,13 @@ const turnOf = (a: number, b: number) => {
 };
 const NONE = 8;
 
-// 0: they can share the hole; 1: they cross there; 2: they can't (a short, or a wire over an end).
-function clash(kind: number, top: number, bottom: number, use: HoleUse, sameNet: boolean): number {
+// 0: they can share the hole; 1: they cross there; 2: they can't (a short, or a wire over an end);
+// 3: one goes over the other's end, as only a breadboard's loose jumpers may (`loose`), straight on.
+function clash(kind: number, top: number, bottom: number, use: HoleUse, sameNet: boolean, loose: boolean): number {
   if (!sameNet && (kind & ELEC) && (use.kind & ELEC)) return 2;
-  if ((kind & END) && (use.kind & PASSES)) return 2;
-  if ((use.kind & END) && (kind & PASSES)) return 2;
+  if (((kind & END) && (use.kind & PASSES)) || ((use.kind & END) && (kind & PASSES))) {
+    return loose && !sameNet && !((top | use.top) & BEND) ? 3 : 2;
+  }
   if ((kind & SOLDERED) && (use.kind & PASS_BOTTOM)) return 2;
   if ((use.kind & SOLDERED) && (kind & PASS_BOTTOM)) return 2;
   let result = 0;
@@ -159,6 +161,13 @@ export class Router {
   present = 1;
 
   private readonly stripboard: boolean;
+  // A breadboard: a jumper may go over what's in a hole, at the cost of an arch, unless no wire may
+  // cross another.
+  private readonly loose: boolean;
+  // The holes along a hole's strip that copper of another net has to keep out of: on a stripboard
+  // the one either side (a cut can part them further off), on a breadboard, whose strips can't be
+  // cut, all the others.
+  private readonly mates: number[][];
   private readonly netParts: Set<number>[];
   private readonly hasLayer: boolean[];
   private readonly dirs: number[][];
@@ -171,6 +180,8 @@ export class Router {
   private readonly targetMarks: Uint32Array;
   private readonly splitMarks: Uint32Array;
   private readonly distance: Float64Array;
+  // Holes the connection being looked for may not go over (searchClear()).
+  private readonly keptOff: Uint8Array;
   private stamp = 0;
   private mark = 0;
 
@@ -185,6 +196,17 @@ export class Router {
     this.edgeHistory = new Float64Array(n * 4);
     this.routes = model.nets.map(() => ({edges: [new Set(), new Set(), new Set(), new Set()], ends: new Set(), failed: 0, cost: 0, holes: [], steps: []}));
     this.stripboard = !!model.strips;
+    this.loose = !!model.oneEach && costs.arch < Infinity;
+    this.mates = Array.from({length: this.stripboard ? n : 0}, (_, h) => {
+      const mates: number[] = [];
+      for (const way of [0, 1]) {
+        for (let s = model.stripNbr[h * 2 + way]; s >= 0 && !model.cut[s]; s = model.stripNbr[s * 2 + way]) {
+          mates.push(s);
+          if (!model.fixedStrips) break;
+        }
+      }
+      return mates;
+    });
     this.netParts = model.nets.map(net => new Set(net.parts));
     this.hasLayer = [TOP, BOTTOM, SOLDER, COPPER].map(layer => model.layers.includes(layer as Layer));
     const straight = [0, 2, 4, 6], all = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -200,6 +222,7 @@ export class Router {
     this.targetMarks = new Uint32Array(n);
     this.splitMarks = new Uint32Array(n);
     this.distance = new Float64Array(n);
+    this.keptOff = new Uint8Array(n);
   }
 
   // What a fight over a resource with this history costs (Infinity when strict).
@@ -215,24 +238,17 @@ export class Router {
     if (m.cut[h] || m.hardware[h]) return false;
     if (m.owner[h] >= 0 && m.owner[h] !== net) return false;
     if (m.solderCorner[h] !== -1 && m.solderCorner[h] !== net) return false;
-    if (this.stripboard) {
-      for (let k = 0; k < 2; k++) {
-        const s = m.stripNbr[h * 2 + k];
-        if (s >= 0 && !m.cut[s] && m.owner[s] >= 0 && m.owner[s] !== net) return false;
-      }
-    }
+    if (this.stripboard) for (const s of this.mates[h]) if (m.owner[s] >= 0 && m.owner[s] !== net) return false;
     return true;
   }
 
-  // The fights joining the hole to the net starts with nets beside it: along its strip, and solder
+  // The fights joining the hole to the net starts with nets around it: along its strip, and solder
   // passing diagonally by it.
   private elecAround(h: number, net: number): number {
     const m = this.model;
     let cost = 0;
     if (this.stripboard) {
-      for (let k = 0; k < 2; k++) {
-        const s = m.stripNbr[h * 2 + k];
-        if (s < 0 || m.cut[s]) continue;
+      for (const s of this.mates[h]) {
         for (const use of this.uses[s]) if (use.net !== net && (use.kind & ELEC)) cost += this.conflict(this.holeHistory[s]);
       }
     }
@@ -249,26 +265,32 @@ export class Router {
     for (const use of this.uses[h]) {
       const same = use.net === net;
       if (same && ignoreOwn) continue;
-      const result = clash(kind, top, bottom, use, same);
-      if (result === 2) {
-        if (same) return Infinity;
-        cost += this.conflict(this.holeHistory[h]);
-      } else if (result === 1) cost += this.costs.crossing;
+      const result = clash(kind, top, bottom, use, same, this.loose);
+      // Where a net crosses its own wire the two are joined, which takes more wire ends than a
+      // breadboard's hole has room for.
+      if (same && (result === 2 || (result && this.model.oneEach))) return Infinity;
+      if (result === 2) cost += this.conflict(this.holeHistory[h]);
+      else if (result === 1) cost += this.costs.crossing;
+      else if (result === 3) cost += this.costs.arch;
       if (cost === Infinity) return cost;
     }
     return cost;
   }
 
-  // A jumper ending in the hole (on `face`): it joins what's there, so nothing may pass over it.
+  // A jumper ending in the hole (on `face`): it joins what's there, so nothing may pass over it (but
+  // on a breadboard, one it can slip in under).
   endCost(h: number, face: number, net: number, ignoreOwn = false): number {
     const m = this.model;
-    if (!this.elecFixed(h, net) || m.pass[TOP][h] || m.pass[BOTTOM][h]) return Infinity;
+    if (!this.elecFixed(h, net)) return Infinity;
+    const over = m.pass[TOP][h] | m.pass[BOTTOM][h];
+    if (over && (!this.loose || (over & BEND))) return Infinity;
     // A breadboard's hole takes one lead or one wire end: a jumper goes in an empty one.
     if (m.oneEach && (m.pin[h] || m.ends[h] || this.uses[h].some(use => use.kind & END))) return Infinity;
     if (face === BOTTOM && m.bottomBlocked[h]) return Infinity;
     if (face === TOP && (m.topBlocked[h] || this.uses[h].some(use => use.kind & TOP_END))) return Infinity;
-    let cost = m.ends[h] * 0.5;
+    let cost = m.ends[h] * 0.5 + (over ? this.costs.arch : 0);
     if (face === TOP) cost += this.underCost(m.covered[h], net);
+    if (m.hidden[h]) cost += this.costs.hiddenEnd;
     if (this.stripboard && m.pin[h]) cost += 1.5;
     for (const use of this.uses[h]) if (use.net === net && (use.kind & END) && !ignoreOwn) cost += 0.5;
     cost += this.holeUses(h, END | (this.stripboard ? COPPERED : 0), 0, 0, net, ignoreOwn);
@@ -281,14 +303,22 @@ export class Router {
     return !!(m.hardware[h] || m.ends[h] || (face === TOP ? m.throughPin[h] : m.pin[h]));
   }
 
+  // A lead or a wire's end in the hole that a jumper can go over: a breadboard's jumpers are loose,
+  // so where there's no clear way they arch over what's there.
+  private archesOver(h: number): boolean {
+    return this.loose && !this.model.hardware[h];
+  }
+
   // A jumper passing or bending over the hole without joining it.
   passCost(h: number, face: number, line: number, net: number): number {
     const m = this.model;
-    if (this.blocksJumper(h, face) || (face === BOTTOM && m.solder[h])) return Infinity;
+    const taken = this.blocksJumper(h, face);
+    if (this.keptOff[h]) return Infinity;
+    if ((taken && (!this.archesOver(h) || (line & BEND))) || (face === BOTTOM && m.solder[h])) return Infinity;
     // On a breadboard a jumper over a hole of its own net would be taken to end there, beside
     // whatever's in it: it goes round, or ends in it.
     if (m.oneEach && m.owner[h] === net) return Infinity;
-    let cost = face === TOP ? this.underCost(m.covered[h], net) : 0;
+    let cost = (face === TOP ? this.underCost(m.covered[h], net) : 0) + (taken ? this.costs.arch : 0);
     const there = m.pass[face][h];
     if (there) {
       if ((line & BEND) || (there & BEND) || (there & line)) return Infinity;
@@ -322,6 +352,8 @@ export class Router {
       // (Never Infinity * 0: with crossings forbidden that would be NaN.)
       let cost = m.cross[layer][e] ? this.costs.crossing * m.cross[layer][e] : 0;
       if (other >= 0 && m.run[layer][other]) cost += this.costs.crossing;
+      // Prefer a local run over detouring onto another breadboard and back.
+      if (m.block && m.block[h] !== m.block[m.nbr[h * 8 + dir]]) cost += this.costs.jumperStart;
       if (layer === TOP) cost += this.underCost(m.under[e], net);
       if (layer === BOTTOM && (m.solderEdge[e] !== -1 || (other >= 0 && m.solderEdge[other] !== -1))) return Infinity;
       for (const owner of this.edgeNets[layer][e] ?? []) {
@@ -519,7 +551,7 @@ export class Router {
           cost += layer === SOLDER ? this.solderCost(next, net) : layer === COPPER ? 0 : this.endCost(next, layer, net);
         } else if (isJumper(layer)) {
           // It must be able to go on over the hole, or end there to change layer.
-          if (this.blocksJumper(next, layer)) continue;
+          if (this.blocksJumper(next, layer) && !this.archesOver(next)) continue;
         } else if (layer === SOLDER) {
           cost += this.solderCost(next, net);
         } else {
@@ -529,6 +561,40 @@ export class Router {
       }
     }
     return undefined;
+  }
+
+  // The same on a breadboard, whose holes take one wire's end each: a way may come into a strip past
+  // the hole it leaves it by, over its own next wire's end, or cross itself. Then again, keeping off
+  // that hole.
+  private searchClear(net: number, tree: number[], passes: number[], targets: number[]): Found | undefined {
+    if (!this.model.oneEach) return this.search(net, tree, passes, targets);
+    const kept: number[] = [];
+    let found = this.search(net, tree, passes, targets);
+    for (let twice = found ? this.usedTwice(found) : -1; found && twice >= 0; twice = found ? this.usedTwice(found) : -1) {
+      if (this.keptOff[twice]) found = undefined;
+      else {
+        this.keptOff[twice] = 1;
+        kept.push(twice);
+        found = this.search(net, tree, passes, targets);
+      }
+    }
+    for (const h of kept) this.keptOff[h] = 0;
+    return found;
+  }
+
+  // A hole the way's jumpers use twice, ending in it or going over it, or -1.
+  private usedTwice({states}: Found): number {
+    const used = new Set<number>();
+    for (let i = 0; i < states.length; i++) {
+      const h = holeOf(states[i]);
+      const changes = i > 0 && holeOf(states[i - 1]) === h;
+      // Where it changes layer its two states are one use of the hole, the jumper's end.
+      const jumper = isJumper(layerOf(states[i])) || (changes && isJumper(layerOf(states[i - 1])));
+      if (!jumper || (i + 1 < states.length && holeOf(states[i + 1]) === h)) continue;
+      if (used.has(h)) return h;
+      used.add(h);
+    }
+    return -1;
   }
 
   private found(state: number, cost: number, mark: number): Found {
@@ -645,7 +711,7 @@ export class Router {
     let left = onBoard.length - 1, trees = 1;
     while (left > 0) {
       const targets = onBoard.flatMap((island: Island, i) => joined[i] ? [] : island.holes);
-      const found = this.search(net.owner, tree, passes, targets);
+      const found = this.searchClear(net.owner, tree, passes, targets);
       if (!found) {
         startTree(joined.findIndex(done => !done));
         left--;
@@ -686,14 +752,14 @@ export class Router {
         const mine = this.uses[h].find(use => use.net === net);
         if (!mine) continue;
         for (const use of this.uses[h]) {
-          if (use.net <= net || clash(mine.kind, mine.top, mine.bottom, use, false) !== 2) continue;
+          if (use.net <= net || clash(mine.kind, mine.top, mine.bottom, use, false, this.loose) !== 2) continue;
           count(net, use.net);
           if (record) this.holeHistory[h] += 1;
         }
         if (!(mine.kind & ELEC)) continue;
         if (this.stripboard) {
-          const s = m.stripNbr[h * 2 + 1];
-          if (s >= 0 && !m.cut[s]) {
+          for (const s of this.mates[h]) {
+            if (s < h) continue;
             for (const use of this.uses[s]) {
               if (use.net === net || !(use.kind & ELEC)) continue;
               count(net, use.net);
@@ -783,6 +849,21 @@ export class Router {
     return this.routes.reduce((sum, route) => sum + route.failed, 0);
   }
 
+  // On a breadboard, how often a wire goes over a hole with a lead or a wire's end in it, the board's
+  // or a routed net's.
+  arches(): number {
+    const m = this.model;
+    if (!this.loose) return 0;
+    let count = 0;
+    for (let h = 0; h < m.n; h++) {
+      const passing = this.uses[h].filter(use => use.kind & PASS_TOP).length;
+      const ends = this.uses[h].filter(use => use.kind & END).length;
+      if (passing && (ends || this.blocksJumper(h, TOP))) count += passing;
+      if (ends) count += bits(m.pass[TOP][h]);
+    }
+    return count;
+  }
+
   // Crossings between wires on one face: at holes two pass straight over, and diagonals crossing.
   crossings(): number {
     const m = this.model;
@@ -794,7 +875,7 @@ export class Router {
         if (!(use.kind & PASSES)) continue;
         if (use.kind & PASS_TOP) count += bits(m.pass[TOP][h]);
         if (use.kind & PASS_BOTTOM) count += bits(m.pass[BOTTOM][h]);
-        for (let j = i + 1; j < list.length; j++) if (clash(use.kind, use.top, use.bottom, list[j], false) === 1) count++;
+        for (let j = i + 1; j < list.length; j++) if (clash(use.kind, use.top, use.bottom, list[j], false, this.loose) === 1) count++;
       }
     }
     const size = m.n * 4;

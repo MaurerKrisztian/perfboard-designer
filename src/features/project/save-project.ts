@@ -45,7 +45,7 @@ export function saveProjectToFile() {
 // stripboard stay on the dots, but they mean nothing on a perfboard, so they aren't saved. A
 // breadboard's size says its grid.
 function savedBoard(layout: LayoutContents): SavedBoard {
-  if (layout.setup.type === "breadboard") return breadboardBoard(layout.breadboardSize, layout.offBoardSpace);
+  if (layout.setup.type === "breadboard") return breadboardBoard(layout.breadboard, layout.offBoardSpace);
   const cols = holesAlong(layout.gridWidth);
   const rows = holesAlong(layout.gridHeight);
   const space = layout.offBoardSpace ? {offBoardSpace: layout.offBoardSpace} : {};
@@ -81,7 +81,7 @@ export function savedWire(line: ILine): SavedWire {
 // The layout being edited, as the editor's state holds it.
 export function activeLayout(): LayoutContents {
   return {
-    setup: BoardState.setup, breadboardSize: BoardState.breadboardSize, offBoardSpace: BoardState.offBoardSpace,
+    setup: BoardState.setup, breadboard: BoardState.breadboard, offBoardSpace: BoardState.offBoardSpace,
     ...(BoardState.holeNames ? {holeNames: BoardState.holeNames} : {}),
     gridWidth: Canvas.gridWidth, gridHeight: Canvas.gridHeight,
     dots: DotState.dots, lines: LineState.lines, parts: PartState.parts,
@@ -133,7 +133,7 @@ function asProject(entries: LayoutEntries, withBuild: boolean): ProjectFile {
 // than a new one's.
 function keepsBreadboard(entries: LayoutEntries): boolean {
   const board = entries.board;
-  return hasLayoutItems(entries) || (board.type === "breadboard" && (board.size !== DEFAULT_BREADBOARD_SIZE || !!board.offBoardSpace));
+  return hasLayoutItems(entries) || (board.type === "breadboard" && (!!board.arrangement || board.size !== DEFAULT_BREADBOARD_SIZE || !!board.offBoardSpace));
 }
 
 // The open project as its file: the board (the layout open, or the one waiting while the
@@ -148,7 +148,8 @@ export function getSaveJson(): ProjectFile {
   if (!breadboard || breadboard === board || breadboard.board.type !== "breadboard" || !keepsBreadboard(breadboard)) return project;
   const {board: bb, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = breadboard;
   const saved: SavedBreadboardLayout = {board: bb, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents};
-  return {...project, breadboard: saved};
+  const next = {...project, breadboard: saved};
+  return {...next, version: fileVersionFor(next)};
 }
 
 // The layout open as a project file of its own (layouts.ts's layoutProject()): the board or the

@@ -9,7 +9,7 @@ import {isBottomWire, isSolderPath, solderPathHoles, WireLeg, wireLegs, wirePoin
 import {isLead, wireFittings} from "./wire-fittings";
 import {layoutProjectWires} from "./wire-crossings";
 import {RailLevel, ShortedRails, shortedRails, supplyRails} from "./rails";
-import {breadboardHole, breadboardShape, singleContact, railName} from "./breadboard";
+import {breadboardHole, breadboardBlocks, singleContact, railName} from "./breadboard";
 import {ShortedPart, shortedParts} from "./shorted-parts";
 import {PolarityWarning, polarityWarnings} from "./polarity";
 import {CUSTOM_PART_ID} from "../parts/custom-parts";
@@ -83,7 +83,7 @@ export type BoardProblem = {level: CheckLevel} & (
   | {kind: "hole-crowded"; at: GridPos; refs: string[]; wires: number[]}
   | {kind: "rail-marked-other"; rail: string; at: GridPos; supply: string; side: RailLevel}
   // A wire running or bending (`bend`) over a hole it doesn't join: one with pins, or with other
-  // wires' ends; and wires crossing.
+  // wires' ends (on a breadboard, only bending); and wires crossing.
   | {kind: "wire-over-pin"; wire: number; at: GridPos; pins: NetPin[]; bend: boolean}
   | {kind: "wire-over-wire-end"; wire: number; at: GridPos; wires: number[]; bend: boolean}
   | {kind: "wires-cross"; wire: number; under: number; at: [number, number]}
@@ -345,7 +345,7 @@ function checkWireEnds({project, parts, plugged, problems, badEnds}: Board) {
     const connectedHoles = isSolderPath(wire) ? solderPathHoles(wire) : [wire.from, wire.to];
     for (const hole of connectedHoles) wireConnections.set(holeKey(hole), (wireConnections.get(holeKey(hole)) ?? 0) + 1);
   }
-  const alone = project.board.type === "breadboard" && singleContact(project.board.size, [
+  const alone = project.board.type === "breadboard" && singleContact(project.board, [
     ...parts.flatMap(part => part.pins.map(pin => pin.at)), ...project.wires.flatMap(wire => [wire.from, wire.to]),
   ]);
   // The first wire between each pair of holes, either way round.
@@ -492,7 +492,7 @@ function checkStrips({project, parts, nets, problems, badEnds}: Board) {
 function checkBreadboard({project, parts, nets, holes, plugged, problems, badEnds}: Board) {
   const {board} = project;
   if (board.type !== "breadboard") return;
-  const noHole = (at: GridPos) => isOnBoard(board, at) && !breadboardHole(board.size, at);
+  const noHole = (at: GridPos) => isOnBoard(board, at) && !breadboardHole(board, at);
   for (const part of parts) {
     for (const pin of part.pins) if (noHole(pin.at)) problems.push({level: "error", kind: "pin-no-hole", ref: part.ref, pin: pin.pin, at: pin.at});
   }
@@ -532,7 +532,7 @@ function checkBreadboard({project, parts, nets, holes, plugged, problems, badEnd
   }
   // The supply's sides on the rails marked for them.
   const supplies = supplyRails(project, nets);
-  for (const rail of breadboardShape(board.size).rails) {
+  for (const rail of breadboardBlocks(board).flatMap(block => block.rails)) {
     const net = rail.cols.map(col => nets.netAt([col, rail.row])).find(Boolean);
     const supply = net && supplies.get(net);
     if (!supply?.wired) continue;
@@ -543,8 +543,10 @@ function checkBreadboard({project, parts, nets, holes, plugged, problems, badEnd
 
 // A wire running or bending over a hole it doesn't join: one holding a pin, or other wires' ends;
 // and wires crossing. Jumper wires are insulated and joined only at their ends, so all of it is
-// often meant: notes.
+// often meant: notes. A breadboard's jumpers are loose, arching over whatever is plugged in between
+// their ends, so there only a bend on a taken hole is worth a look: it's drawn as if it went in.
 function checkWiresOverHoles({project, parts, nets, problems}: Board) {
+  const loose = project.board.type === "breadboard";
   // Surface-mount parts' pads are on the copper side: only a wire there passes over them.
   const onCopper = new Set(parts.flatMap(part => part.side === "bottom" ? [part.ref] : []));
   const pinsIn = new Map<string, NetPin[]>();
@@ -560,6 +562,7 @@ function checkWiresOverHoles({project, parts, nets, problems}: Board) {
     }
     const at: GridPos = [hop.at[0], hop.at[1]];
     const bend = (project.wires[hop.wire].via ?? []).some(corner => sameHole(corner, at));
+    if (loose && !bend) continue;
     const bottom = isBottomWire(project.wires[hop.wire]);
     const pins = (pinsIn.get(holeKey(at)) ?? []).filter(pin => bottom || !onCopper.has(pin.ref));
     if (pins.length) problems.push({level: "note", kind: "wire-over-pin", wire: hop.wire, at, pins, bend});

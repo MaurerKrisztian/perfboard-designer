@@ -1,4 +1,6 @@
 import {boardOverhang, boardSizePx, BoardView, drawBoard, iconsUsedBy, PLAIN_VIEW} from "../../board-render";
+import {breadboardBlocks, breadboardShape} from "../../project-file/breadboard";
+import {GRID_PITCH_PX} from "../../project-file/grid";
 import type {ProjectFile} from "../../project-file/project-file";
 import {CanvasPainter} from "../board-canvas/canvas-painter";
 import {browserIcons} from "../board-canvas/browser-icons";
@@ -29,7 +31,15 @@ function draw(canvas: HTMLCanvasElement, project: ProjectFile, view: BoardView) 
   ctx.shadowBlur = 16;
   ctx.shadowOffsetY = 5;
   ctx.fillStyle = "#000";
-  ctx.fillRect(left, top, width * scale, height * scale);
+  // Breadboards side by side cast a shadow each: there's nothing where none of them is.
+  const {board} = project;
+  const hole = GRID_PITCH_PX * scale;
+  if (board.type === "breadboard") {
+    const {cols, rows} = breadboardShape(board.size);
+    for (const each of breadboardBlocks(board)) {
+      ctx.fillRect(left + each.left * hole, top + each.top * hole, cols * hole, rows * hole);
+    }
+  } else ctx.fillRect(left, top, width * scale, height * scale);
   ctx.restore();
 
   ctx.setTransform(scale, 0, 0, scale, left, top);

@@ -170,7 +170,7 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
   }
   case "rail-marked-other":
     return {
-      title: `${problem.supply} is on the ${problem.rail}`,
+      title: `${problem.supply} is on ${problem.rail}`,
       detail: `The ${problem.rail.includes("+") ? "red line marks that rail +" : "blue line marks that rail −"}, but it carries ${problem.side === "positive" ? "the positive supply" : problem.side === "ground" ? "ground" : "the negative supply"}. It works, but it's easy to misread: swap the supply wires to match the lines.`,
       refs: [],
     };

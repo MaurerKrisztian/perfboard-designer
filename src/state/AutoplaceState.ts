@@ -10,6 +10,8 @@ export interface AutoplaceRun {
   parts?: string[];
   // How far it's got, from 0 to 1.
   progress: number;
+  // The breadboards it's trying it on, where that's more than there are.
+  breadboards?: number;
 }
 
 export interface AutoplaceOutcome {
@@ -19,6 +21,10 @@ export interface AutoplaceOutcome {
   stats: AutoplaceStats;
   // The parts it couldn't place, and why.
   unplaced: {id: string; ref: string; reason: UnplacedReason}[];
+  // The breadboards it added for them, or moved while nothing was on them: how many there are now, how
+  // many of them are new, the one that went below another, the gap between them where that changed, and
+  // the parts reaching across it.
+  breadboards?: {count: number; added: number; moved?: {letter: string; below?: string}; gap?: number; across: string[]};
   // The undoable step that added its parts and cuts; absent when it added nothing.
   change?: IChange;
   // The board changed while it worked, so nothing was added.

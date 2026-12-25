@@ -206,12 +206,13 @@ function andList(names: string[]): string {
 // The parts that sit over a link on the component side, which has to be on the board before they go
 // in: a chip or fixed-pin part over the holes its body covers (a chip's middle), a two-lead part over
 // the line between its leads. A link passing over one of a part's pins, or bending there, goes over
-// that part instead; one ending at a pin goes in with it (tieLinksToParts()). A surface-mount part is
-// on the other side, the copper side.
+// that part instead, unless it ends under it; one ending at a pin goes in with it (tieLinksToParts()).
+// A surface-mount part is on the other side, the copper side.
 function partsOver(wire: SavedWire, allParts: PartPins[]): string[] {
   const parts = allParts.filter(part => part.side !== "bottom");
   const route = new Set(solderPathHoles(wire).map(holeKey));
-  const passed = new Set([...route].filter(key => key !== holeKey(wire.from) && key !== holeKey(wire.to)));
+  const ends = [holeKey(wire.from), holeKey(wire.to)];
+  const passed = new Set([...route].filter(key => !ends.includes(key)));
   const legs = wireLegs(wire);
   const crossesLeads = (lead: WireLeg) => holesAlong(lead).some(hole => route.has(holeKey(hole.at)))
     || legs.some(leg => {
@@ -219,6 +220,7 @@ function partsOver(wire: SavedWire, allParts: PartPins[]): string[] {
       return !!meet && meet.u > 0 && meet.u < 1;
     });
   return parts.filter(part => {
+    if (part.coveredHoles.some(at => ends.includes(holeKey(at)))) return true;
     if (part.pins.some(pin => passed.has(holeKey(pin.at)))) return false;
     if (part.coveredHoles.some(at => route.has(holeKey(at)))) return true;
     return part.kind === "standard-component" && part.pins.length === 2 && crossesLeads({from: part.pins[0].at, to: part.pins[1].at});

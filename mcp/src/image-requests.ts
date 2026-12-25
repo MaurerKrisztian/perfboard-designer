@@ -1,4 +1,4 @@
-import {decodeEmbeddedProject, ProjectFile, ProjectFileError, readProjectFile, readShareFragment} from "./editor";
+import {decodeEmbeddedProject, initialLayout, layoutProject, ProjectFile, ProjectFileError, readProjectFile, readShareFragment} from "./editor";
 import {boardSvg} from "./board-image";
 import {boardPng, MAX_PNG_HOLES} from "./board-png";
 import {errorMessage} from "./text";
@@ -35,9 +35,12 @@ export async function handleImageRequest(request: Request, format: ImageFormat):
   }
 }
 
+// The build a project opens on: a circuit only on breadboards is shown there.
+const shownBuild = (project: ProjectFile) => layoutProject(project, initialLayout(project));
+
 // Also serves stored projects' pictures (project-requests.ts), cached for less.
 export function svgResponse(project: ProjectFile, cache = CACHE_FOR_GOOD): Response {
-  return new Response(boardSvg(project), {
+  return new Response(boardSvg(shownBuild(project)), {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
       "Cache-Control": cache,
@@ -48,7 +51,8 @@ export function svgResponse(project: ProjectFile, cache = CACHE_FOR_GOOD): Respo
   });
 }
 
-export async function pngResponse(project: ProjectFile, cache = CACHE_FOR_GOOD): Promise<Response> {
+export async function pngResponse(whole: ProjectFile, cache = CACHE_FOR_GOOD): Promise<Response> {
+  const project = shownBuild(whole);
   const {cols, rows} = project.board;
   if (cols * rows > MAX_PNG_HOLES) {
     return text(413, `A ${cols}×${rows} board is too big to draw as a PNG (up to ${MAX_PNG_HOLES} holes): ask for its SVG instead.`);

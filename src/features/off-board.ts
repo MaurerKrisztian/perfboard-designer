@@ -1,5 +1,5 @@
 import {mountOccupied} from "./spacer-mounts";
-import {contactCheck} from "./breadboard-holes";
+import {takenRefusal} from "./breadboard-holes";
 import type {Part} from "../interfaces/placed-part.interface";
 import {Point} from "../interfaces/point.interface";
 import {BoardState} from "../state/BoardState";
@@ -48,7 +48,7 @@ export const ACROSS_EDGE = "All on the board or all off it";
 // margins, the rows its numbers are printed in, a rail's gaps (breadboard.ts).
 export function pinsOutsideHoles(pins: Point[]): boolean {
   if (!BoardState.isBreadboard) return false;
-  return pins.some(pin => isOnBoardPoint(pin) && !breadboardHole(BoardState.breadboardSize, toGridPos(pin)));
+  return pins.some(pin => isOnBoardPoint(pin) && !breadboardHole(BoardState.breadboard, toGridPos(pin)));
 }
 
 // What the board says where a pin would have no hole.
@@ -71,8 +71,7 @@ export function pinsRefusal(pins: Point[], moving?: Part, smd = !!moving && isSm
   if (smd && BoardState.isBreadboard) return SMD_ON_BREADBOARD;
   if (smd && pins.some(pin => !isOnBoardPoint(pin))) return SMD_OFF_BOARD;
   if (pinsOutsideHoles(pins)) return NO_HOLE;
-  if (BoardState.isBreadboard && !contactCheck(moving ? [moving] : [])(pins.map(toGridPos))) return "Each pin needs a free hole";
-  return undefined;
+  return BoardState.isBreadboard ? takenRefusal(pins.map(toGridPos), moving && [moving]) : undefined;
 }
 
 export function partRefusal(part: Part): string | undefined {

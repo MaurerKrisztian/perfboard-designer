@@ -1,12 +1,13 @@
 import {
   boardPins, type CircuitRequirements, comparePins, createRequirements, Net, Netlist, NetPin, pinId, pinName, type ProjectFile,
-  requiredPinKey,
+  requiredPinKey, turnedParts,
 } from "./editor";
 import {joinList} from "./text";
 
 // validate_project's expectNets: the nets an agent meant to make, compared with the ones the board
 // makes (worked out by the editor's nets.ts). Every net listed should be one net on the board, and nothing else
-// should be joined to it: a pin in no listed net should connect to nothing. They're also the
+// should be joined to it: a pin in no listed net should connect to nothing. A part whose two leads
+// are alike (a resistor) may be in either way round, whichever lead the list names. They're also the
 // project's required connections (expectedRequirements), which the editor shows the user.
 
 // Signs written either way: a battery's "−" is also "-".
@@ -106,22 +107,48 @@ export function expectedRequirements(project: ProjectFile, expected: string[][])
   return {requirements: {...blank, validate: project.requirements?.validate ?? true, nets, unused}, labels};
 }
 
-export function checkExpectedNets(netlist: Netlist, expected: string[][], error: (message: string) => void): void {
+// The two pins of each part the board has the other way round from the list, by ref: a resistor's
+// leads are alike, so it's as right turned round (turnedParts). Not a connector's, whose pins are
+// where people plug things in.
+function turnedLeads(project: ProjectFile, netlist: Netlist, expected: string[][]): Map<string, [number, number]> {
+  const made = expectedRequirements(project, expected);
+  if ("errors" in made) return new Map();
+  const turned = turnedParts({...project, requirements: made.requirements}, netlist.nets, {fixedConnectors: true});
+  return new Map(made.requirements.components.flatMap(part => {
+    const pair = turned.get(part.id);
+    return pair ? [[part.ref, pair] as const] : [];
+  }));
+}
+
+export function checkExpectedNets(project: ProjectFile, netlist: Netlist, expected: string[][], error: (message: string, unwired?: boolean) => void): void {
   const netOf = new Map<NetPin, Net>();
   for (const net of netlist.nets) {
     for (const pin of net.pins) netOf.set(pin, net);
   }
-  const {listed, listedIn, unreadable} = readExpectedNets([...netOf.keys()], expected, error);
+  const {listed: named, unreadable} = readExpectedNets([...netOf.keys()], expected, error);
   // The rest would be compared against a list that isn't what was meant.
   if (unreadable) {
     error(`expectNets wasn't compared with the board: fix the ${unreadable === 1 ? "entry" : `${unreadable} entries`} above first.`);
     return;
   }
+  const turned = turnedLeads(project, netlist, expected);
+  const byRef = pinsByRef([...netOf.keys()]);
+  const listed = named.map(pins => pins.map(pin => {
+    const pair = turned.get(pin.ref);
+    return pair ? byRef.get(norm(pin.ref))?.find(other => other.pin === (pin.pin === pair[0] ? pair[1] : pair[0])) ?? pin : pin;
+  }));
+  const listedIn = new Map(listed.flatMap((pins, i) => pins.map(pin => [pin, i] as const)));
+  // A problem names the board's pins: which of them the list has the other way round.
+  const turnedNote = (pins: NetPin[]) => {
+    const refs = [...new Set(pins.map(pin => pin.ref).filter(ref => turned.has(ref)))];
+    if (!refs.length) return "";
+    return ` (${joinList(refs)} ${refs.length === 1 ? "is" : "are"} in the other way round from the list, which is fine: the two leads are alike.)`;
+  };
 
   listed.forEach((pins, i) => {
     const apart = groupBy(pins, pin => netOf.get(pin));
     if (apart.length < 2) return;
-    error(`Missing connection: expectNets[${i}] should be one net, but on the board ${joinList(apart.map(pinSet))} aren't connected to each other.`);
+    error(`Missing connection: expectNets[${i}] should be one net, but on the board ${joinList(apart.map(pinSet))} aren't connected to each other.${turnedNote(pins)}`, true);
   });
 
   for (const net of netlist.nets) {
@@ -133,7 +160,7 @@ export function checkExpectedNets(netlist: Netlist, expected: string[][], error:
       ...together.map(pins => `${pinSet(pins)} (expectNets[${listedIn.get(pins[0])}])`),
       ...(unlisted.length ? [`${pinSet(unlisted)} (in no expected net)`] : []),
     ];
-    error(`Extra connection: on the board, ${net.name ? `net ${net.name}` : "one net"} joins ${joinList(groups)}.`);
+    error(`Extra connection: on the board, ${net.name ? `net ${net.name}` : "one net"} joins ${joinList(groups)}.${turnedNote(net.pins)}`);
   }
 }
 

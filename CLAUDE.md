@@ -59,7 +59,8 @@ that switch, wires what's still missing in one click (or, with All beside it, ev
 scratch), or one net from its row (Autorouter below). A two-lead part whose leads are alike (two
 pins, neither named) goes in either way round: `alignedRequirements()` takes it the way the board
 wires it (else the nearer way) for every check, the ratsnest and the autorouter, never changing
-what's saved. **Integrations** (importing a schematic from another program, KiCad today)
+what's saved (`turnedParts()` settles them one after another, as a part's neighbours may be turned
+too; an agent's `expectNets` go by it as well, but hold a connector to its pins). **Integrations** (importing a schematic from another program, KiCad today)
 are a plug-in in three folders, never part of the core: `src/integrations/` (pure, over
 `src/project-file/`, used through its `index.ts`) reads a netlist in whichever format it is
 (`readNetlist()`; each program a `NetlistFormat`, `netlist-format.ts`, in a folder of its own,
@@ -90,7 +91,8 @@ frontend, MCP and hosted reader together for format-9 files, and for description
 parts' own pin names (version 11), build orders (version 12), requirements' parts to place and
 nets' names (version 14), both schematics and boards' own hole names (version 15) and breadboards (version 16): files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's snapshot links
-would lose them. Version 13 (parts off the board) is refused by older readers, the Worker too.
+would lose them. Versions 13 (parts off the board) and 17 (several breadboards) are refused by older
+readers, the Worker too.
 
 **Schematic** (version 15's optional `schematic`, never raising a file's version; a `schematic` of
 another shape, from editors before it, is dropped by `read-schematic.ts`): the circuit drawn as
@@ -117,13 +119,13 @@ does to light nets. The MCP server draws one (`set_schematic`), places its parts
 **Breadboard** (version 16's optional `breadboard`, never raising a file's version): the circuit
 built a second way, on a solderless breadboard, beside the project's own board (still the file's
 `board`). `src/project-file/breadboard.ts` is the one place its sizes (half, full, mini), holes,
-strips of five, rails and hole names ("a12", "top +3") are worked out. Each build is a layout
+strips of five, rails and hole names ("a12", "top +3", read back by `breadboardPlaceNamed()`) are worked out. Each build is a layout
 (`src/project-file/layouts.ts`): `layoutProject(project, "breadboard")` gives the breadboard as a
 project file of its own (its board a `SavedBreadboard`, the project's circuit with it), so the nets
 (`computeNets()` joins its strips and rails, nothing where it has no hole), the board checks (its own:
 no hole, a crowded hole, a chip not across the channel, the supply on the other rail), the ratsnest,
-To place, the autorouter (`fixedStrips`, `oneEach`: jumpers strip to strip, each in an empty hole, the
-supply along the rails) and the renderer (`board-looks/breadboard-look.ts`, the 3D board's
+To place, the autorouter (`fixedStrips`, `oneEach`: loose jumpers strip to strip, each end in an empty
+hole, the supply along the rails) and the renderer (`board-looks/breadboard-look.ts`, the 3D board's
 `buildBreadboard()`, the `view/` page's Breadboard picture, the PDF's section) read it unchanged:
 never give them breadboard code beyond what breadboard.ts says. A part on both is one part (one
 `instanceId`), its ref, value, colour and pin names the same on both (`withTwinsInStep()`; the
@@ -137,8 +139,39 @@ taken hole goes into the nearest empty hole of its strip (`breadboard-holes.ts`)
 `BreadboardSection.tsx` (size: `setBreadboardSize()`, `resizedBreadboard()`), `EmptyBreadboardHint.tsx`,
 `BuildOtherCircuitChoice.tsx` (`buildOtherCircuit()`: the other build's circuit as the requirements,
 so you can start on either). No solder paths, cuts, solder side or build mode on it; a chip armed on
-it comes turned to straddle the channel. The MCP server's board tools take `layout: "breadboard"`
-(`mcp/src/layout-source.ts`), and `edit_project` has `set_breadboard`.
+it comes turned to straddle the channel, and goes in at the nearest place its pins fit
+(`breadboard-landing.ts`'s `landingPlace()`: each in a free hole on a strip of its own), as a fixed-pin
+part and a dragged one do; with something in the way it shows where it would go, refused, those holes
+ringed and named ("A:a14 is taken", `takenRefusal()`). The MCP server's tools work on either build
+(`mcp/src/layout-source.ts`: `layout`, else the one with something on it), with a breadboard's holes by
+their printed names both ways (MCP server below).
+
+**Several breadboards** (version 17, written only with more than one, and then it raises the file's
+version, as an older reader would drop all but the first): up to four of one size on one grid, each below
+another or to the right of one. The breadboard entry's `arrangement` is a picture of them, a string per row
+of boards (`["A", "B"]`: B below A; `["AB"]`: B to the right; `["AB", "C"]`), and `gap` the empty rows
+between a board and the one below it, 0 to 12 (beside each other they touch). A letter is a board's name for
+good: adding one takes the first free and moves no other, removing one closes up only an emptied row or
+column of boards. breadboard.ts works all of it out (`breadboardBlocks()`, `breadboardAt()`, `freeSpots()`,
+`withBreadboardAt()`, `breadboardBoard()` the one rule for what a file keeps), so what reads a layout's
+project file needs no code for it. Each board has strips and rails of its own, so only jumpers join them;
+hole names say whose they are ("A:a12", "B:top +5"); the gap, and a place without a board, has no holes, but
+a jumper may bend over it. A dual-row module goes across a board and the one below it (never two beside
+each other), its pins in A's row a and B's row j, when they're as far
+apart as it needs (`bridgeGap()`: 2 rows for a 0.9″ one, 3 for 1.0″, on half and full size): every pin
+then has four free holes, where one board leaves one or none, so one held by the gap goes across it or
+nowhere. `breadboard-modules.ts` says which modules
+those are, which parts are across (`partsAcross()`) and the gap that suits the project's (`suitedGap()`,
+kept until it's set by hand). `resizedBreadboard()` changes size, arrangement and gap, each hole to its
+namesake on the board of the same letter (a letter left out takes its board away; a dev board across two
+stays in as the gap changes, its other pins further along their strips); the editor's
+`setBreadboardSetup()` (`src/features/breadboard.ts`) makes that one undoable step, asking first when
+anything would go. The UI: `BreadboardMap.tsx`, a small map of the boards (a tile each with ✕, a + in every
+free place), in the Breadboard section with the gap (`BreadboardList.tsx`), the empty breadboard's card and
+the New Project dialog; the + slots round the boards on the canvas (`AddBreadboardSlots.tsx`); and Span two
+boards, offered over the board with a wide module in hand (`BreadboardBridge.tsx`, `wayToSpan()`: the gap
+set for it, an empty board moved below another, or one added). Auto-place adds boards itself when a circuit
+needs them, or moves an empty one below for a module to go across.
 
 `ARCHITECTURE.md` (repo root) is the developer guide to all of this, for people: how each part
 works and how to extend it. Keep it in step with this file: a change that makes a section of
@@ -454,7 +487,9 @@ jack's barrel, a pot's shaft): each artist's `extent()` says how far, `boardOver
 (`board-overhang.ts`; mirrored on the solder side) adds them up, and every picture grows by that
 much, including the board margins, with the grid's top-left corner still at (0, 0).
 `renderBoardSvg` crops to the nominal outline for true-size pages (`crop: "board"`, dimensions
-from `src/project-file/board-size.ts`) and to the hole grid for MCP pictures of an `area` (`crop: "grid"`). Icons are asked for by file name
+from `src/project-file/board-size.ts`) and to some of the holes for MCP pictures of an `area` (`crop: {from, to, room}`: `SvgPainter`'s
+`window` leaves out what's wholly outside them, and `room` is canvas to cut off again, as resvg draws
+nothing faded or clipped far outside its canvas). Icons are asked for by file name
 (`getIconFile(def)`): the canvas side loads them (`board-canvas/browser-icons.ts`, redrawing when
 one arrives; one-off drawings `await browserIcons.ready(iconsUsedBy(project))`), the SVG side is
 handed their text. **`src/board-render/` is pure** (it may import only `src/project-file/` and
@@ -507,7 +542,8 @@ for what a file keeps (only what differs from the usual names). In the editor `B
 holds them, set by the Board section's Hole names (`HoleNamesDialog.tsx`) through `setHoleNames()`
 (`src/features/hole-names.ts`, one undoable `set` of `hole-names`; `openHoleName(at)` names a hole
 of the open board). Names for people only: files and the MCP server's agents count `[col, row]`
-from 0 as before, and `set_board` keeps them.
+from 0 as before, but for a breadboard's holes, which agents give and get by the names printed on it, and
+`set_board` keeps them.
 
 **Parts off the board** (`src/project-file/off-board.ts`): pots, jacks and switches on the case,
 wired to the board. A board may keep space round it for them (the board entry's `offBoardSpace`,
@@ -653,12 +689,12 @@ board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 16 adds the breadboard, `breadboard` (Breadboard above), skipped by older readers so it never raises a file's version, though a file whose own board is a breadboard, a layout's project file, is 16; version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), and the optional `schematic` (Schematic above), both skipped by older readers so neither raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 17 adds several breadboards, the breadboard's `arrangement` and `gap` (Several breadboards above), raising a file's version whenever there's more than one; version 16 adds the breadboard, `breadboard` (Breadboard above), skipped by older readers so it never raises a file's version, though a file whose own board is a breadboard, a layout's project file, is 16; version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), and the optional `schematic` (Schematic above), both skipped by older readers so neither raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with
 each part's `ref` (a custom module with its whole spec in `custom`), the user's custom ICs). A file
-says the oldest version that holds it (`fileVersionFor()`: 13 with a part or wire off the board, else 9 with a solder-side wire, else 8 with requirements, else 6 with a custom module, else 5 with a
+says the oldest version that holds it (`fileVersionFor()`: 17 with several breadboards, else 13 with a part or wire off the board, else 9 with a solder-side wire, else 8 with requirements, else 6 with a custom module, else 5 with a
 solder path, else 4 if a wire bends, else 3), so boards without them
 still open in older editors and the published MCP server. It's
 written to be read by people and programs (e.g. the MCP server) as well as the editor: facts
@@ -728,10 +764,15 @@ takes it out, `add_part` with the ref of a part drawn but not placed places it a
 `set_board`'s `offBoardSpace` keeps space round the board for parts off it, where `add_part` and jumpers may go;
 `add_part` can also make a part of the agent's own, `custom` (a custom module, or with `shape` a part in a
 catalog package) or `chip` (into `customIcs`), checked by the editor's `readCustomPart()`),
-get pin positions, draw it as text (`render_board`, `mcp/src/render-board.ts`), list the board's
+build it on breadboards (`new_project` with type "breadboard", `set_breadboard`; every tool works on the
+build with something on it unless `layout` says, `mcp/src/layout-source.ts`, and names a breadboard's
+holes as they're printed, "B:a12", given and told, never `[col, row]` alone: `mcp/src/op-holes.ts` reads
+them, pins and whole rails before an op is applied, `showPlace()` words them),
+get pin positions, draw it as text (`render_board`, `mcp/src/render-board.ts`; `area` may be a breadboard's letter), list the board's
 nets (`get_nets`), validate it, make and read share links, lay the planned parts out with the editor's
-own auto-placer (`autoplace`, `mcp/src/tools/autoplace-tool.ts`: what it places goes on as
-`edit_project`'s `add_part` by ref, and its cuts as `add_cuts`; its `effort` the server's own
+own auto-placer (`autoplace`, `mcp/src/tools/autoplace-tool.ts`: the breadboards it adds or moves go on as
+`set_breadboard`, what it places as `edit_project`'s `add_part` by ref, and its cuts as `add_cuts`; `boards` says which breadboard
+parts go on, `fromScratch` lays the whole build out again, `seed` gives another layout; its `effort` the server's own
 default, `createServer()`'s `autoplaceEffort`, `"fast"` on the Worker), and wire it with the editor's own
 autorouter (`autoroute`, `mcp/src/tools/autoroute-tool.ts`: the nets in `expectNets`, made into
 required connections for the router with every other pin required unused, as `expectNets` means,
@@ -902,7 +943,7 @@ SMD part off its pads, two SMD parts sharing both pads); a warning is a likely m
 hole, a pin in a cut hole, two plugs on one pin, a part shorted out, supply rails shorted, a part in
 backwards, IC pins and two-lead parts' leads connected to nothing, wires connecting no pins); a
 note is worth a look but often meant (a wire passing or bending over a pin or a wire's end it
-doesn't join, a strip joining a chip's own pins, wires crossing, two SMD parts' pads on one pad).
+doesn't join, on a breadboard only one bending there, a strip joining a chip's own pins, wires crossing, two SMD parts' pads on one pad).
 A wire ending under a part's body
 isn't judged. Only the words differ: `problem-text.ts` for people (hole names, "the wire from A3 to
 C3"), `mcp/src/problem-messages.ts` for agents ([col, row], `wires[i]`). The editor keeps them with
@@ -994,7 +1035,7 @@ joining what they touch) play no part in it; the 2D renderer draws them under th
 trail of solder with a bead on each hole, the 3D viewer flat along the bottom face. `layoutWires()` works this out leg
 by leg (each hop says which `leg`) from wire ends, corners and pin holes, and
 `layoutProjectWires()` from a project file: the 2D renderer draws it (`src/board-render/layers/wires.ts`:
-each bend rounded off, a dark edge either side of a wire where it goes over something, and a solder dot at each junction). The 3D board
+each bend rounded off, a dark edge either side of a wire where it goes over something, a thin outline round a white or nearly white one, and a solder dot at each junction). The 3D board
 lays jumpers out its own way (`src/viewer-3d/wire-stack.ts`): in the file's order, each lifted just
 enough to clear the wires already laid as they are (their arches, the wires they ride on) and holes
 holding a pin or a wire's end, then eased; so any stack works (three through one point, a wire along
@@ -1021,7 +1062,9 @@ how many leads a plug-on connector's pin still takes (`plugRoom`); `router.ts` g
 tree by A* over (hole, layer, the way in) on four layers (top jumper, solder-side jumper, solder
 path, strip copper), settling clashes by PathFinder's negotiated congestion, then rerouting strictly
 what still clashes, rerouting each net around the rest, and letting a net that didn't fit push aside
-the nets in its way; `assemble.ts` makes the routes wires (`chainsOf()`, `wireOf()`), leads
+the nets in its way (a breadboard's jumpers are loose: one may arch straight over a taken hole, `arch`,
+never bend there, and ends in a hole a part stands over, `hidden`, only where its strip has no other:
+those are counted, `stats.hidden` and `over`, as they go in before the part); `assemble.ts` makes the routes wires (`chainsOf()`, `wireOf()`), leads
 (`leadsFor()`) and cuts (`planCuts()`); `autoroute.ts` tries several orders of the nets (thorough: up
 to ten in about 3 s) and keeps the best, then checks it with the shared `computeNets()` and
 `checkBoard()`: a net its wires would join to anything it mustn't, or that brings one of
@@ -1049,11 +1092,14 @@ run reports the `autoroute` analytics event.
 a schematic's symbols, an imported netlist's parts, the other build's) on the board from a project
 file alone, never moving what's there. `autoplace(project, options, request)` returns the entries to
 add (each with its required part's ref and identity), a stripboard's cuts, the parts it couldn't place
-and why (`no-room`, `unknown`, `checks`) and the run's figures; `withPlacement()` puts them on.
+and why (`no-room`, `unknown`, `checks`, or `wont-plug-in` for one no breadboard takes) and the run's
+figures; `withPlacement()` puts them on. The request may pick the parts (`ids`) and which of several
+breadboards some go on (`boards`, by letter).
 `options.ts` is what it's asked (`AutoplaceOptions`: `spacing` compact, normal (a free hole round
 chips), roomy (round every part) or `auto`, connectors at the edges, decoupling capacitors by their
-chips, effort; each choice's values listed once for the MCP tool's schema too); `part-shapes.ts` every
-way a part can lie, each from `partPins()` on the part at [0, 0] (never geometry of its own), a
+chips, `addBreadboards`, effort; each choice's values listed once for the MCP tool's schema too); `part-shapes.ts` every
+way a part can lie, each from `partPins()` on the part at [0, 0] (never geometry of its own; a pin block
+turns only as a single line of pins, which keeps their numbers), a
 two-lead part's body boxed by its real size (axial, disc, can, LED flange) at its family's lead
 spacings; `place-model.ts`'s `preparePlacement()` sees the board once: what's in each hole, the strips
 (a stripboard's runs between cuts, a breadboard's strips of five), owners as the autorouter's (the
@@ -1067,11 +1113,16 @@ edge it faces, other connectors' from any, a decoupling capacitor's from its chi
 spacing, a gentle pull to the middle). Existing strip connections are protected. A move updates
 the other nets on the strips it leaves and enters. `search.ts` starts with connected parts or packs
 the most constrained parts first, anneals for a fixed number of steps for reproducibility, polishes
-and recentres the layout, then tries to make room for leftovers by moving neighbours.
+and recentres the layout, then tries to make room for leftovers by moving neighbours; on several
+breadboards each chip starts on one with strips enough for its own parts too (`bestOnBoards()`).
 `autoplace.ts` checks every layout with `computeNets()`, `checkBoard()` and `validateRequirements()`
 before ranking it, rebuilding cuts after dropping any faulty parts. With `auto`, the fast autorouter
 judges the checked layouts and tests nearby moves of parts on failed nets. Placing more parts takes
-priority over wiring quality. A rule a placement must keep
+priority over wiring quality. On breadboards, with `addBreadboards` (the default), it finds the fewest
+boards that take every part, all wired (`breadboardsToTry()`, `onEnoughBreadboards()`), another only where
+it places or wires more or spares plugging wires in under a wide module, and boards still empty moved one
+below another for a module to go across before one is added (`withLastBelowFirst()`); its answer's `board` says which,
+and `withPlacement()` and the editor's step add them first. A rule a placement must keep
 is a board check. In the editor `src/features/autoplace.ts` runs it in a worker (`autoplace-worker.ts`,
 as the autorouter's) from To place's Auto-place or the empty board's card, adds the parts
 (`placeNewParts()` in `placed-parts.ts`: twins' facts, planned refs, the requirements' inventory) and

@@ -5,7 +5,7 @@ import {GridPos, gridToPx, GRID_PITCH_PX, HOLE_PITCH_MM} from "../../project-fil
 import {Net} from "../../project-file/nets";
 import {ProjectFile, SavedBreadboard, SavedStripboard} from "../../project-file/project-file";
 import {boardHoles} from "../../project-file/board-holes";
-import {breadboardShape, breadboardStrips} from "../../project-file/breadboard";
+import {breadboardBlocks, breadboardShape, breadboardStrips} from "../../project-file/breadboard";
 import {paintBreadboardPrint} from "../board-looks/breadboard-look";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../../project-file/stripboard-geometry";
 import {NetColoring} from "../net-colors";
@@ -51,7 +51,13 @@ const key = ([col, row]: GridPos) => `${col},${row}`;
 
 export function paintCircuitBoard(painter: Painter, project: ProjectFile, coloring: NetColoring, width: number, height: number, zoom?: number) {
   const margin = boardMarginPx(project.board);
-  painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, {fill: CIRCUIT_BOARD_COLOR, stroke: {paint: BOARD_EDGE, width: 1}});
+  const background = {fill: CIRCUIT_BOARD_COLOR, stroke: {paint: BOARD_EDGE, width: 1}};
+  if (project.board.type === "breadboard") {
+    const shape = breadboardShape(project.board.size);
+    for (const {left, top} of breadboardBlocks(project.board)) {
+      painter.rect(left * GRID_PITCH_PX, top * GRID_PITCH_PX, shape.cols * GRID_PITCH_PX, shape.rows * GRID_PITCH_PX, background);
+    }
+  } else painter.rect(-margin.x, -margin.y, width + 2 * margin.x, height + 2 * margin.y, background);
   if (project.board.type !== "breadboard" && boardAppearance(project.board).mounting) {
     for (const {center} of mountingHoles(project.board)) {
       const {x, y} = px(center);
@@ -67,7 +73,7 @@ export function paintCircuitBoard(painter: Painter, project: ProjectFile, colori
 // that net joins anything, and what the board prints, to find one's way round it.
 function paintBreadboardStrips(painter: Painter, board: SavedBreadboard, coloring: NetColoring, zoom?: number) {
   const pad = STRIP_WIDTH / 2;
-  const bars = breadboardStrips(board.size).map(strip => {
+  const bars = breadboardStrips(board).map(strip => {
     const xs = strip.map(([col]) => gridToPx(col)), ys = strip.map(([, row]) => gridToPx(row));
     const left = Math.min(...xs) - pad, top = Math.min(...ys) - pad;
     return {left, top, width: Math.max(...xs) + pad - left, height: Math.max(...ys) + pad - top, net: coloring.netlist.netAt(strip[0])};
@@ -78,7 +84,10 @@ function paintBreadboardStrips(painter: Painter, board: SavedBreadboard, colorin
       if (bar.net && coloring.joins(bar.net)) painter.rect(bar.left, bar.top, bar.width, bar.height, {fill: coloring.colorOf(bar.net)}, pad);
     }
   });
-  paintBreadboardPrint(painter, breadboardShape(board.size), BREADBOARD_PRINT_COLOR, zoom);
+  for (const {left, top, label} of breadboardBlocks(board)) {
+    painter.group({translate: [left * GRID_PITCH_PX, top * GRID_PITCH_PX]}, () =>
+      paintBreadboardPrint(painter, breadboardShape(board.size), BREADBOARD_PRINT_COLOR, zoom, label));
+  }
 }
 
 interface StripPiece {

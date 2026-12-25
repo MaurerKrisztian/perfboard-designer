@@ -1,4 +1,5 @@
 import {DEFAULT_WIRE_COLOR, SOLDER_COLOR} from "../../board-render";
+import {breadboardSummary} from "../../project-file/breadboard";
 import {PartListGroup, PartListRow, TYPE_SEPARATOR} from "../../project-file/part-list";
 import type {SavedBoard} from "../../project-file/project-file";
 import {
@@ -136,7 +137,7 @@ export function printPartList({projectName, view, rows, groups, wires, board, ic
     </div>
     ${facts([
       ...figures,
-      [`${board.cols} × ${board.rows}`, board.type === "stripboard" ? "stripboard" : board.type === "breadboard" ? "breadboard" : "perfboard"],
+      board.type === "breadboard" ? [breadboardSummary(board).name, "breadboard"] : [`${board.cols} × ${board.rows}`, board.type],
     ])}
   </header>
   ${table}

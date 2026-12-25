@@ -1,5 +1,5 @@
 import {
-  billOfMaterials, boardOverhang, boardSizeMm, boardSizePx, type BoardView, breadboardProject, breadboardShape, buildSteps, computeNets, describeBuildSteps,
+  billOfMaterials, boardOverhang, boardSizeMm, boardSizePx, type BoardView, breadboardProject, breadboardSummary, buildSteps, computeNets, describeBuildSteps,
   GRID_PITCH_PX, groupPartList, hasLayoutItems, initialLayout, isSolderPath, layoutProject, partIcons, partList, partPins, pinName,
   type ProjectFile, renderBoardSvg, solderJoints, supplyRails, wireColorText, wireList, wireListNote, wireListSum, wireTotalLength,
 } from "../editor";
@@ -60,7 +60,7 @@ export function boardDetails(file: ProjectFile, siteUrl: string): BoardDetails {
   return {
     version: DETAILS_VERSION,
     board: board.type === "breadboard"
-      ? `${TYPE_NAMES.breadboard}, ${breadboardShape(board.size).name.toLowerCase()}`
+      ? `${TYPE_NAMES.breadboard}, ${breadboardSummary(board).name.toLowerCase()}`
       : `${TYPE_NAMES[board.type]}, ${board.cols} × ${board.rows} holes`,
     ...(size ? {size: `${mm(size.width)} × ${mm(size.height)} mm`} : {}),
     counts: {

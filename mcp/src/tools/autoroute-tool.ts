@@ -2,7 +2,7 @@ import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import {
   autoroute, type AutorouteOptions, type AutorouteResult, boardPins, type CircuitRequirements, clearsCuts, connectionsLost,
-  createRequirements, DEFAULT_AUTOROUTE_OPTIONS, MAX_ROUTE_WIDTH, MIN_ROUTE_WIDTH, type NetPin, type NetRouteReport, pinName,
+  couldGoAcross, createRequirements, DEFAULT_AUTOROUTE_OPTIONS, MAX_ROUTE_WIDTH, MIN_ROUTE_WIDTH, type NetPin, type NetRouteReport, pinName,
   type ProjectFile, readAutorouteOptions, requiredPinKey, requirementPinName, ROUTE_COLOR, ROUTE_COLORS, ROUTE_CROSSINGS, ROUTE_EFFORTS,
   ROUTE_LOOKS, ROUTE_WIRE_KINDS, withAdditions, withoutWiring,
 } from "../editor";
@@ -10,7 +10,7 @@ import {expectedRequirements, findPin, pinsByRef} from "../expected-nets";
 import {previewLink, replaceHeldProject, saveHeldProject} from "../project-handles";
 import {expectNetsFor, expectNetsInput, keptProject, projectIdInput, projectInput, projectSource, readBack} from "../project-source";
 import {checkedProject} from "../checked-project";
-import {layoutInput, layoutView, withLayoutView} from "../layout-source";
+import {layoutFor, layoutInput, layoutToBuild, withLayoutView} from "../layout-source";
 import {failure, reply} from "../reply";
 import {joinList, plural} from "../text";
 
@@ -30,7 +30,7 @@ const settingsInput = z.object({
   look: z.enum(ROUTE_LOOKS).optional().describe(`What it prefers: "straight" (few bends and square corners, even where a wire gets longer), "balanced" (short wires with few bends and crossings) or "short" (the shortest wires, bending wherever that saves length).${byDefault(d.look)}`),
   crossings: z.enum(ROUTE_CROSSINGS).optional().describe(`"avoid": a jumper crosses another only where there's no other way; "never": not at all, even if a net then can't be wired.${byDefault(d.crossings)}`),
   diagonals: z.boolean().optional().describe(`Wires may also run at 45° from hole to hole.${byDefault(d.diagonals)}`),
-  underParts: z.boolean().optional().describe(`Top jumpers may pass under other parts, such as resistors. On perfboard and stripboard they never run under DIP chips or sockets, even on their own net.${byDefault(d.underParts)}`),
+  underParts: z.boolean().optional().describe(`Top jumpers may pass under other parts, such as resistors. On perfboard and stripboard they never run under DIP chips or sockets, even on their own net. On breadboards false still lets one where there's no other way.${byDefault(d.underParts)}`),
   cuts: z.boolean().optional().describe(`Stripboard: strips may be cut to keep nets apart. false: only the board's own cuts, which fromScratch then keeps.${byDefault(d.cuts)}`),
   colors: z.enum(ROUTE_COLORS).optional().describe(`"by-net": supplies red, ground black, every other net a colour of its own; "single": every jumper in \`color\`.${byDefault(d.colors)}`),
   color: z.string().regex(ROUTE_COLOR).optional().describe(`With colors "single", the jumpers' colour, "#rrggbb".${byDefault(d.color)}`),
@@ -41,7 +41,7 @@ const settingsInput = z.object({
 export function registerAutorouteTool(server: McpServer) {
   server.registerTool("autoroute", {
     title: "Autoroute",
-    description: "Wires the board for you with the editor's own autorouter (its Autoroute button). It wires the nets in expectNets (given here, or remembered for the projectId), which it saves in the project as its required connections, so the editor shows the user them, ticks each off once it's wired and can autoroute them again; else the project's saved required connections. It adds the jumpers, solder paths, leads to parts off the board and, on a stripboard, the strip cuts they take; with layout \"breadboard\", jumpers from strip to strip, each in an empty hole, and the supply along the rails. Place every part first: it never moves one. It keeps the wires already there and wires only the connections still missing, never joins a net to another or to a pin no net lists, never runs a wire over a pin or another wire's end, and checks what it lays with the board's own checks, leaving a net unwired rather than wiring it wrong. The reply says what it added, each net it couldn't wire and why, and checks the board as edit_project does. To try other settings: fromScratch takes every wire off first (on a stripboard, its cuts too) and wires every net again; dryRun only reports what it would do, so you can compare settings first; `only` wires just the nets holding some pins, to retry one. Then look at it (render_board with format \"png\") and tidy with edit_project what you'd lay differently.",
+    description: "Wires the board for you with the editor's own autorouter (its Autoroute button). It wires the nets in expectNets (given here, or remembered for the projectId), which it saves in the project as its required connections, so the editor shows the user them, ticks each off once it's wired and can autoroute them again; else the project's saved required connections. It adds the jumpers, solder paths, leads to parts off the board and, on a stripboard, the strip cuts they take; on breadboards, jumpers from strip to strip (and from one breadboard to another), each in an empty hole, and the supply along the rails. Place every part first: it never moves one. It keeps the wires already there and wires only the connections still missing, never joins a net to another or to a pin no net lists, never runs a wire over a pin or another wire's end, and checks what it lays with the board's own checks, leaving a net unwired rather than wiring it wrong. The reply says what it added, each net it couldn't wire and why, and checks the board as edit_project does. To try other settings: fromScratch takes every wire off first (on a stripboard, its cuts too) and wires every net again; dryRun only reports what it would do, so you can compare settings first; `only` wires just the nets holding some pins, to retry one. Then look at it (render_board with format \"png\") and tidy with edit_project what you'd lay differently.",
     inputSchema: {
       projectId: projectIdInput,
       project: projectInput.describe("A whole project file to start from instead of a projectId: it's kept here and the reply gives its new projectId."),
@@ -53,7 +53,7 @@ export function registerAutorouteTool(server: McpServer) {
       layout: layoutInput,
     },
     annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false},
-  }, async ({projectId, project, expectNets, settings, fromScratch, only, dryRun, layout = "board"}) => {
+  }, async ({projectId, project, expectNets, settings, fromScratch, only, dryRun, layout: given}) => {
     if (fromScratch && only) return failure("fromScratch wires every net again: leave out `only`, or retry those nets without fromScratch.");
     const from = await projectSource({project, projectId});
     if ("error" in from) return failure(from.error);
@@ -62,7 +62,8 @@ export function registerAutorouteTool(server: McpServer) {
     const {held} = kept;
     // The build to wire: the board, or the breadboard (jumpers from strip to strip, the supply along
     // its rails), as a project file of its own.
-    const current = layoutView(held.project, layout);
+    const layout = layoutFor(held.project, given);
+    const {view: current, circuit} = layoutToBuild(held.project, layout);
 
     // The expectNets given ([] forgets them), else those remembered; only remembered once they've
     // been read and the call goes through.
@@ -80,6 +81,8 @@ export function registerAutorouteTool(server: McpServer) {
     const result = autoroute(start, options, chosen ? {nets: chosen.nets} : {});
     const removed = fromScratch ? {wires: current.wires.length, cuts: removedCuts(current, options)} : undefined;
     const report = {
+      layout,
+      ...(circuit && wanted.from !== "expectNets" ? {circuit} : {}),
       routed: wanted.from,
       ...routeReport(result, routing, options, wanted.labels, removed),
       ...(fromScratch ? lostConnections(connectionsLost(routing, start)) : {}),
@@ -174,7 +177,7 @@ const removedCuts = (project: ProjectFile, options: AutorouteOptions) =>
 function routeReport(
   result: AutorouteResult, routing: ProjectFile, options: AutorouteOptions, labels: Map<string, string>, removed?: {wires: number; cuts: number},
 ) {
-  const {stats, nets} = result;
+  const {stats, nets, over} = result;
   const stripboard = routing.board.type === "stripboard";
   const isWired = (net: NetRouteReport) => net.status === "routed" || net.status === "already";
   const notWired = nets.filter(net => !isWired(net));
@@ -189,9 +192,18 @@ function routeReport(
     result: `${nets.length - notWired.length} of ${plural(nets.length, "net")} wired${notWired.length ? ` (${notWired.length} not: see notWired)` : ""}.`,
     ...(taken.length ? {removed: joinList(taken)} : {}),
     added: added.length ? joinList(added) : "nothing",
-    ...(stats.wires ? {layout: {bends: stats.bends, crossings: stats.crossings, wireLength: `${stats.length} holes`}} : {}),
+    ...(stats.wires ? {routeStats: {bends: stats.bends, crossings: stats.crossings, wireLength: `${stats.length} holes`}} : {}),
+    ...(over.length ? {underParts: goesUnder(stats.hidden, over, couldGoAcross(routing, over))} : {}),
     ...(notWired.length ? {notWired: notWired.map(net => notWiredNet(net, routing, options, labels))} : {}),
   };
+}
+
+// The jumpers with an end in a breadboard's hole that a part covers, and which dev boards would leave
+// free holes by their pins across two breadboards.
+function goesUnder(count: number, over: string[], across: string[]): string {
+  const [ends, those] = count === 1 ? ["ends in a hole", "that jumper"] : ["end in holes", "those jumpers"];
+  return `${plural(count, "jumper")} ${ends} under ${joinList(over)}, where the strips have no other free: plug ${those} in first.${
+    across.length ? ` Across two breadboards, one below the other (set_breadboard's arrangement), ${joinList(across)} would leave free holes by every pin.` : ""}`;
 }
 
 function notWiredNet(net: NetRouteReport, routing: ProjectFile, options: AutorouteOptions, labels: Map<string, string>) {
@@ -207,6 +219,7 @@ function notWiredNet(net: NetRouteReport, routing: ProjectFile, options: Autorou
 // Why the router left a net unwired, and what may help.
 function whyNot(net: NetRouteReport, routing: ProjectFile, options: AutorouteOptions): string {
   const stripboard = routing.board.type === "stripboard";
+  const breadboard = routing.board.type === "breadboard";
   switch (net.reason) {
     case "shorted": return "the board already joins it to another net, or to a pin in no net: find that extra connection (validate_project) and take it out first";
     case "strip": return options.cuts
@@ -220,15 +233,15 @@ function whyNot(net: NetRouteReport, routing: ProjectFile, options: AutorouteOpt
       // in the editor's Autoroute settings), and room always does.
       const topJumpers = stripboard || options.wires !== "solder";
       const more = [
-        !stripboard && options.wires !== "both" && 'wires "both"',
+        !stripboard && !breadboard && options.wires !== "both" && 'wires "both"',
         options.crossings === "never" && (topJumpers || options.bottomJumpers) && 'crossings "avoid"',
         !options.diagonals && "diagonals",
         !options.underParts && topJumpers && "underParts",
-        routing.board.type !== "breadboard" && topJumpers && options.separateHoles && "separateHoles false for thin leads",
-        !stripboard && !options.bottomJumpers && "bottomJumpers",
+        !breadboard && topJumpers && options.separateHoles && "separateHoles false for thin leads",
+        !stripboard && !breadboard && !options.bottomJumpers && "bottomJumpers",
         stripboard && !options.cuts && "cuts",
       ].filter((item): item is string => !!item);
-      return `no way through with these settings: move parts to give it room (edit_project)${more.length ? `, or allow more in settings: ${joinList(more)}` : ""}`;
+      return `no way through with these settings: move parts to give it room (edit_project)${breadboard ? ", onto another breadboard where they're crowded (set_breadboard's arrangement)" : ""}${more.length ? `, or allow more in settings: ${joinList(more)}` : ""}`;
     }
   }
 }

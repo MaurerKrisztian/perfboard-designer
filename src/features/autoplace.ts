@@ -7,6 +7,9 @@ import type {AutoplaceResult} from "../project-file/autoplace/autoplace";
 import {AutoplaceOptions, DEFAULT_AUTOPLACE_OPTIONS, readAutoplaceOptions} from "../project-file/autoplace/options";
 import {forWholeLayout} from "../project-file/autoplace/from-scratch";
 import {withPlacement} from "../project-file/autoplace/placement";
+import {breadboardCount, movedBreadboard} from "../project-file/breadboard";
+import {partsAcross} from "../project-file/breadboard-modules";
+import {resizedBreadboard} from "../project-file/breadboard-size";
 import {partsToPlace, placedIds} from "../project-file/requirements";
 import type {AutorouteOptions} from "../project-file/autoroute/options";
 import {AutoplaceOutcome, AutoplaceState} from "../state/AutoplaceState";
@@ -29,15 +32,16 @@ import {heldParts, layoutFromEntries, replaceLayout} from "./layouts";
 import {applyPartFacts, partFacts} from "./part-facts";
 import {placeNewParts} from "./placed-parts";
 import {partFromEntry} from "./project/board-entries";
-import {boardSnapshot} from "./project/save-project";
+import {activeLayout, boardSnapshot, savedLayout} from "./project/save-project";
 import {undo} from "./project/undo-redo";
+import {fitToScreen} from "./zoom";
 import AutoplaceWorker from "./autoplace-worker?worker";
 
 // The auto-placer in the editor: To place's Auto-place puts every part waiting on the board in one
 // click (or one part, from its row), with the settings the Auto-place settings dialog keeps here.
 // It lays out a snapshot of the board in a worker (autoplace-worker.ts), so the page stays
-// responsive and the run can be stopped, then adds the parts it placed (and a stripboard's cuts) as
-// one undoable step; if the board changed meanwhile it adds nothing. With Wire it too on, the
+// responsive and the run can be stopped, then adds the parts it placed (and a stripboard's cuts, or the
+// breadboards it needed besides) as one undoable step; if the board changed meanwhile it adds nothing. With Wire it too on, the
 // autorouter wires the board next, as a step of its own. The placer itself is pure, in
 // project-file/autoplace/. It's optional all the way: placing parts by hand works as before, and
 // nothing is placed unasked.
@@ -52,7 +56,7 @@ export interface AutoplaceJob {
 }
 
 export type AutoplaceReply =
-  | {type: "progress"; done: number}
+  | {type: "progress"; done: number; breadboards?: number}
   | {type: "result"; result: AutoplaceResult}
   | {type: "error"; message: string};
 
@@ -91,7 +95,7 @@ let waiting: {reject: (err: Error) => void} | undefined;
 
 class Stopped extends Error {}
 
-function placeInWorker(job: AutoplaceJob, onProgress: (done: number) => void): Promise<AutoplaceResult> {
+function placeInWorker(job: AutoplaceJob, onProgress: (done: number, breadboards?: number) => void): Promise<AutoplaceResult> {
   return new Promise((resolve, reject) => {
     const here = () => {
       // No worker to be had: placed here instead, the placer loaded only then. Stopped meanwhile,
@@ -113,7 +117,7 @@ function placeInWorker(job: AutoplaceJob, onProgress: (done: number) => void): P
     current.onmessage = (event: MessageEvent<AutoplaceReply>) => {
       const reply = event.data;
       if (reply.type === "progress") {
-        onProgress(reply.done);
+        onProgress(reply.done, reply.breadboards);
         return;
       }
       waiting = undefined;
@@ -192,9 +196,9 @@ async function runAutoplace(scope: string[] | "whole" | undefined, seed: number)
 
   let result: AutoplaceResult | undefined;
   try {
-    result = await placeInWorker({project, options: AutoplaceState.settings, route: AutorouteState.settings, ...(ids ? {ids} : {}), seed}, done => {
+    result = await placeInWorker({project, options: AutoplaceState.settings, route: AutorouteState.settings, ...(ids ? {ids} : {}), seed}, (done, breadboards) => {
       if (!AutoplaceState.running) return;
-      AutoplaceState.running = {...AutoplaceState.running, progress: done};
+      AutoplaceState.running = {...AutoplaceState.running, progress: done, breadboards};
       notifyEditorChanged();
     });
   } catch (err) {
@@ -218,12 +222,15 @@ async function runAutoplace(scope: string[] | "whole" | undefined, seed: number)
   }
   if (wholeLayout && (result.unplaced.length || !result.parts.length)) {
     const refs = result.unplaced.map(part => part.ref).join(", ");
-    void tell("Layout unchanged", `Auto-place couldn't place ${refs || "all the parts"}. Try a larger board, more compact spacing or placing those parts by hand.`);
+    const room = !BoardState.isBreadboard ? "a larger board"
+      : AutoplaceState.settings.addBreadboards ? "bigger breadboards" : "Add breadboards in its settings, or bigger ones";
+    void tell("Layout unchanged", `Auto-place couldn't place ${refs || "all the parts"}. Try ${room}, more compact spacing or placing those parts by hand.`);
     notifyEditorChanged();
     return;
   }
+  const breadboards = breadboardsFor(project, result);
   const {change, placed} = wholeLayout ? applyWholeLayout(project, result) : addToBoard(result);
-  AutoplaceState.last = {...outcome, ...(change ? {change} : {})};
+  AutoplaceState.last = {...outcome, ...(breadboards ? {breadboards} : {}), ...(change ? {change} : {})};
   const route = AutoplaceState.thenRoute && placed.length > 0 && !!RequirementsState.current?.nets.length;
   reportUsage({
     name: "autoplace",
@@ -233,7 +240,21 @@ async function runAutoplace(scope: string[] | "whole" | undefined, seed: number)
     place_route: route ? "yes" : "no",
   });
   redrawCanvas();
+  if (breadboards) fitToScreen(true);
   if (route) await routeRequiredNets();
+}
+
+// What the placer did to the breadboards: those it added, or where and how far apart it moved them.
+function breadboardsFor(project: ProjectFile, result: AutoplaceResult): AutoplaceOutcome["breadboards"] {
+  const {board} = project;
+  if (!result.board || board.type !== "breadboard") return undefined;
+  const count = breadboardCount(result.board), {gap} = result.board;
+  const moved = movedBreadboard(board, result.board);
+  return {
+    count, added: count - breadboardCount(board), across: partsAcross(withPlacement(project, result)),
+    ...(moved ? {moved} : {}),
+    ...(gap !== undefined && gap !== board.gap ? {gap} : {}),
+  };
 }
 
 // Use a separate grid so Undo restores the exact original parts, wires and cuts.
@@ -259,8 +280,11 @@ function applyWholeLayout(project: ProjectFile, result: AutoplaceResult) {
   return {change: replaceLayout(layout), placed: result.parts};
 }
 
-// Adds the placer's parts and cuts to the board, as one undoable step.
+// Adds the placer's parts and cuts to the board, as one undoable step: on the breadboards it asks for,
+// where that's more than there are.
 function addToBoard(result: AutoplaceResult): {change?: IChange; placed: Part[]} {
+  const boards = result.board
+    ? [replaceLayout(layoutFromEntries(resizedBreadboard(savedLayout(activeLayout()), result.board).entries), false)] : [];
   const dots = buildDotIndex();
   const dotAt = ([col, row]: GridPos): IDot | undefined => dots.get(dotPositionKey(gridToPx(col), gridToPx(row)));
   const parts: Part[] = [];
@@ -281,7 +305,7 @@ function addToBoard(result: AutoplaceResult): {change?: IChange; placed: Part[]}
     }
   }
   SelectionState.clear();
-  return placeNewParts(parts, refs, cuts);
+  return placeNewParts(parts, refs, cuts, boards);
 }
 
 // What the last run did, to show: none while its parts are undone (they come back with Redo).
@@ -325,6 +349,12 @@ export async function placeAgain() {
   }
   if (canUndoAutoplace()) undoAutoplace();
   await autoplaceParts(last?.parts, (last?.seed ?? 0) + 1);
+}
+
+// Places the parts there was no room for, on breadboards added for them (and so from then on).
+export async function placeRestOnMoreBreadboards() {
+  setAutoplaceSettings({...AutoplaceState.settings, addBreadboards: true}, AutoplaceState.thenRoute);
+  await autoplaceParts();
 }
 
 export function dismissAutoplaceResult() {

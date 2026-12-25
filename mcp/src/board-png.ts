@@ -1,5 +1,5 @@
 import {initWasm, Resvg} from "@resvg/resvg-wasm";
-import {boardOverhang, GRID_PITCH_PX, GridPos, ProjectFile} from "./editor";
+import {boardOverhang, GRID_PITCH_PX, GridPos, NO_OVERHANG, ProjectFile} from "./editor";
 import {boardSvg, schematicSvg} from "./board-image";
 
 // Pictures of a board as PNG, for agents to look at: an agent reads an SVG as markup, but sees a
@@ -34,8 +34,13 @@ const fontBuffers = () => (fonts ??= PNG_FONTS.map(base64 => Uint8Array.from(ato
 // The longest side of a picture: the board at its natural size (50 px per hole) up to this, scaled
 // down past it, so a picture costs an agent about a thousand tokens at most.
 const MAX_SIDE_PX = 1000;
-// The biggest board a picture is drawn of, in holes: the whole board is drawn even for an area of
-// it, and drawing grows with it. Callers check it, each with its own way out.
+// The longest picture of a part, in holes (a keypad and its tail), and how much room to draw round an area
+// this many holes across, to be cut off again: resvg can't draw a part's picture much bigger than its
+// canvas, or a faded or clipped piece of one far outside it, so a small area beside a big part needs it.
+const LONGEST_PART = 40;
+const roomFor = (holes: number) => Math.max(0, Math.ceil((LONGEST_PART - holes) / 3));
+// The biggest board a picture is drawn of, in holes: the whole board is gone through even for an area
+// of it, and drawing grows with it. Callers check it, each with its own way out.
 export const MAX_PNG_HOLES = 40000;
 
 export interface BoardPng {
@@ -54,15 +59,18 @@ export async function boardPng(project: ProjectFile, area?: {from: GridPos; to: 
   const {cols, rows} = project.board;
   const [c0, c1] = area ? span(area.from[0], area.to[0], cols) : [0, cols - 1];
   const [r0, r1] = area ? span(area.from[1], area.to[1], rows) : [0, rows - 1];
+  const shown: BoardPng["shown"] = {from: [c0, r0], to: [c1, r1]};
+  const cells = [c1 - c0 + 1, r1 - r0 + 1] as const;
   // The whole board shows what parts reach past its edges; an area shows only its holes.
-  const overhang = boardOverhang(project, {partLabels: true});
-  const x = area ? c0 * GRID_PITCH_PX : 0, y = area ? r0 * GRID_PITCH_PX : 0;
-  const width = (c1 - c0 + 1) * GRID_PITCH_PX + (area ? 0 : overhang.left + overhang.right);
-  const height = (r1 - r0 + 1) * GRID_PITCH_PX + (area ? 0 : overhang.top + overhang.bottom);
-  // The SVG seen through a window onto the area, or whole.
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${width} ${height}" width="${width}" height="${height}">${boardSvg(project, !!area)}</svg>`;
+  const {left, top, right, bottom} = area ? NO_OVERHANG : boardOverhang(project, {partLabels: true});
+  const width = cells[0] * GRID_PITCH_PX + left + right, height = cells[1] * GRID_PITCH_PX + top + bottom;
   const scale = Math.min(1, MAX_SIDE_PX / Math.max(width, height));
-  return {...rasterize(svg, scale), holePx: GRID_PITCH_PX * scale, shown: {from: [c0, r0], to: [c1, r1]}};
+  const holePx = GRID_PITCH_PX * scale;
+  if (!area) return {...rasterize(boardSvg(project), scale), holePx, shown};
+  const room = [roomFor(cells[0]), roomFor(cells[1])] as const;
+  const [x, y] = room.map(holes => Math.round(holes * holePx));
+  const cut = {left: x, top: y, right: x + Math.round(width * scale), bottom: y + Math.round(height * scale)};
+  return {...rasterize(boardSvg(project, {...shown, room}), scale, cut), holePx, shown};
 }
 
 // The project's schematic as a PNG, on paper, scaled down to fit MAX_SIDE_PX (and up a little,
@@ -74,21 +82,22 @@ export async function schematicPng(project: ProjectFile): Promise<{png: Uint8Arr
   return rasterize(drawn.svg, Math.min(1.5, MAX_SIDE_PX / Math.max(drawn.width, drawn.height)));
 }
 
-// An SVG drawn at `scale` by resvg.
-function rasterize(svg: string, scale: number): {png: Uint8Array<ArrayBuffer>; width: number; height: number} {
+// An SVG drawn at `scale` by resvg, or only the part of it inside `crop` (px of the picture).
+function rasterize(
+  svg: string, scale: number, crop?: {left: number; top: number; right: number; bottom: number},
+): {png: Uint8Array<ArrayBuffer>; width: number; height: number} {
   const resvg = new Resvg(svg, {
     fitTo: {mode: "zoom", value: scale},
+    crop,
     font: {fontBuffers: fontBuffers(), defaultFontFamily: "Noto Sans", sansSerifFamily: "Noto Sans", monospaceFamily: "Noto Sans Mono"},
   });
+  // Not freed if this fails: it can't be then, and trying would only hide why it failed.
+  const image = resvg.render();
   try {
-    const image = resvg.render();
-    try {
-      // asPng copies the picture out of resvg's memory into a buffer of its own.
-      return {png: image.asPng() as Uint8Array<ArrayBuffer>, width: image.width, height: image.height};
-    } finally {
-      image.free();
-    }
+    // asPng copies the picture out of resvg's memory into a buffer of its own.
+    return {png: image.asPng() as Uint8Array<ArrayBuffer>, width: image.width, height: image.height};
   } finally {
+    image.free();
     resvg.free();
   }
 }

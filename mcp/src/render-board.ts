@@ -1,13 +1,14 @@
 import {
-  computeNets, cornerName, fittingText, GridPos, hasHole, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
-  ProjectFile, solderPathHoles, wireFittings, wireLegs, wirePoints,
+  breadboardBlocks, breadboardColumnLabel, breadboardHoleName, breadboardShape, computeNets, cornerName, fittingText, GridPos, hasHole, holesAlong, isOnBoard,
+  isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts, ProjectFile, solderPathHoles, wireFittings, wireLegs, wirePoints,
 } from "./editor";
-import {holeKey, joinList, showHole} from "./text";
+import {holeKey, joinList, showPlace} from "./text";
 import {boardSummary, breadboardLayoutText} from "./project-summary";
 
 // render_board's text drawing of a board: one cell per hole, so an agent can see where things are,
-// which holes are free and where wires run, without working it out from the file. Only draws:
-// what's connected comes from the editor's nets code, and is named in the wire list below the grid.
+// which holes are free and where wires run, without working it out from the file. A breadboard's holes
+// are under the numbers and beside the letters printed on it, each of several drawn on its own. Only
+// draws: what's connected comes from the editor's nets code, and is named in the wire list below.
 
 export interface Area {
   from: GridPos;
@@ -26,12 +27,11 @@ function runMark([dx, dy]: number[]): string {
   return "~";
 }
 
-const KEY_TEXT = [
-  ". empty hole", "a1 pin 1 of part a", "# under a part's body", "o wire end", "* 3+ things joined",
-  "- | \\ / ~ wire passing over (not joined)", "% wire bending over (not joined)", "+ wires passing over each other",
-  "= solder path (joins every hole it covers)",
-  "x strip cut", "@ hole with a note",
-].join(", ");
+const KEYS = [
+  ". empty hole", "a1 pin 1 of part a", "# under a part's body", "o wire end",
+  "- | \\ / ~ wire passing over (not joined)", "% wire bending over (not joined)", "+ wires passing over each other", "@ hole with a note",
+];
+const SOLDERED_KEYS = ["* 3+ things joined", "= solder path (joins every hole it covers)", "x strip cut"];
 const OFF_BOARD_KEY = ", _ place off the board (no hole)";
 
 // Where the drawing goes by default: the board, and as much of the space it keeps round it for parts
@@ -56,6 +56,17 @@ function shownByDefault(project: ProjectFile, parts: ReturnType<typeof partPins>
     right: Math.min(board.cols + space - 1, right), bottom: Math.min(board.rows + space - 1, bottom),
   };
 }
+
+// Rows of cells under their columns' labels, each beside its own.
+function drawnGrid(columns: readonly {col: number; label: string}[], rows: readonly {row: number; label: string}[], cell: (at: GridPos) => string): string[] {
+  const texts = rows.map(({row}) => columns.map(({col}) => cell([col, row])));
+  const width = Math.max(...[...columns.map(({label}) => label), ...texts.flat()].map(text => text.length)) + 1;
+  const beside = Math.max(...rows.map(({label}) => label.length));
+  const line = (label: string, items: string[]) => `${label.padStart(beside)}  ${items.map(text => text.padEnd(width)).join("")}`.trimEnd();
+  return [line("", columns.map(({label}) => label)), ...texts.map((items, i) => line(rows[i].label, items))];
+}
+
+const span = (from: number, to: number) => Array.from({length: Math.max(0, to - from + 1)}, (_, i) => from + i);
 
 export function renderBoard(project: ProjectFile, area?: Area): string {
   const {board} = project;
@@ -104,21 +115,10 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`));
   }
 
-  const width = Math.max(...[...cells.values(), String(right), String(left)].map(text => text.length)) + 1;
-  const rowLabel = Math.max(String(bottom).length, String(top).length);
-  const lines: string[] = [];
-  const header: string[] = [];
-  for (let c = left; c <= right; c++) header.push(String(c).padEnd(width));
-  lines.push(`${" ".repeat(rowLabel)}  ${header.join("")}`.trimEnd());
-  for (let r = top; r <= bottom; r++) {
-    const row: string[] = [];
-    for (let c = left; c <= right; c++) {
-      // A breadboard's place with no hole (its channel, its margins) is left blank.
-      const empty = !isOnBoard(board, [c, r]) ? "_" : hasHole(board, [c, r]) ? "." : " ";
-      row.push((cells.get(holeKey([c, r])) ?? empty).padEnd(width));
-    }
-    lines.push(`${String(r).padStart(rowLabel)}  ${row.join("")}`.trimEnd());
-  }
+  const cell = (at: GridPos) => cells.get(holeKey(at)) ?? (!isOnBoard(board, at) ? "_" : hasHole(board, at) ? "." : " ");
+  const lines = board.type === "breadboard"
+    ? breadboardsDrawn(board, {from: [left, top], to: [right, bottom]}, cell)
+    : drawnGrid(span(left, right).map(col => ({col, label: String(col)})), span(top, bottom).map(row => ({row, label: String(row)})), cell);
 
   const whole = left === shown.left && top === shown.top && right === shown.right && bottom === shown.bottom;
   const strips = board.type === "stripboard"
@@ -128,13 +128,14 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     ? `, with ${space} holes of space round it for parts off the board (columns ${-space} to ${board.cols + space - 1}, rows ${-space} to ${board.rows + space - 1})`
     : "";
   const reachesOff = left < 0 || top < 0 || right >= board.cols || bottom >= board.rows;
-  const what = board.type === "breadboard" ? `A ${boardSummary(board)}. ${breadboardLayoutText(board.size).replace(/\.$/, "")}` : `${board.cols}×${board.rows} ${board.type}${strips}`;
-  const out = [
-    `${what}${offSpace}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
-    `Key: ${KEY_TEXT}${board.type === "breadboard" ? ", (blank) no hole" : ""}${reachesOff ? OFF_BOARD_KEY : ""}.`,
-    "",
-    ...lines,
-  ];
+  const out = board.type === "breadboard"
+    ? [`${board.arrangement ? "" : "A "}${boardSummary(board)}. ${breadboardLayoutText(board)}`, `Key: ${KEYS.join(", ")}.`, "", ...lines]
+    : [
+      `${board.cols}×${board.rows} ${board.type}${strips}${offSpace}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
+      `Key: ${[...KEYS, ...SOLDERED_KEYS].join(", ")}${reachesOff ? OFF_BOARD_KEY : ""}.`,
+      "",
+      ...lines,
+    ];
 
   // The parts and wires in view, so the grid's keys and marks can be read back as names.
   const values = new Map([...project.placedStandardComponents, ...project.placedAdvancedComponents].map(e => [e.ref, e.value]));
@@ -149,7 +150,7 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     for (const {part, i} of shownParts) {
       const value = values.get(part.ref);
       if (part.mountingHole) {
-        const where = part.cornerMount ? cornerName(part.mountingHole) : `${showHole(part.mountingHole)} (mounting hole)`;
+        const where = part.cornerMount ? cornerName(part.mountingHole) : `${showPlace(board, part.mountingHole)} (mounting hole)`;
         out.push(`${partKey(i)} ${part.ref} ${part.part} at ${where}`);
         continue;
       }
@@ -161,7 +162,7 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
       const into = plugged.get(part.ref);
       const onHeaders = into ? `, plugged into ${joinList(into)}` : "";
       const side = part.side === "bottom" ? ", SMD on the solder side" : part.bottomHeader ? ", header on the solder side" : "";
-      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}${side}${onHeaders}: ${pins}`);
+      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showPlace(board, part.pins[0].at)}${off}${side}${onHeaders}: ${pins}`);
     }
   }
 
@@ -179,11 +180,30 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     out.push("", "Wires (index: ends, net):");
     const fittings = wireFittings(project);
     for (const {wire, i} of shownWires) {
-      const bends = wire.via?.length ? ` bending at ${wire.via.map(showHole).join(", ")}` : "";
+      const bends = wire.via?.length ? ` bending at ${wire.via.map(at => showPlace(board, at)).join(", ")}` : "";
       // A lead to a part off the board, fastened to a connector rather than soldered.
       const fastened = [fittings[i]?.from, fittings[i]?.to].flatMap(fitting => fitting ? [`, ${fittingText(fitting)}`] : []).join("");
-      out.push(`${i}: ${isSolderPath(wire) ? "solder path " : wire.side === "bottom" ? "solder side " : ""}${showHole(wire.from)}-${showHole(wire.to)}${bends}, ${netText(netOf.get(i))}${fastened}`);
+      out.push(`${i}: ${isSolderPath(wire) ? "solder path " : wire.side === "bottom" ? "solder side " : ""}${showPlace(board, wire.from)}${board.type === "breadboard" ? " to " : "-"}${showPlace(board, wire.to)}${bends}, ${netText(netOf.get(i))}${fastened}`);
     }
   }
   return out.join("\n");
+}
+
+// Each breadboard's holes in the area, as it's printed: its numbered columns, its lettered rows and
+// rails, a blank line for its channel.
+function breadboardsDrawn(board: Extract<ProjectFile["board"], {type: "breadboard"}>, {from, to}: Area, cell: (at: GridPos) => string): string[] {
+  const {columns, channel} = breadboardShape(board.size);
+  const lines: string[] = [];
+  for (const {label, left, top, upper, lower, rails} of breadboardBlocks(board)) {
+    const shown = span(left + 1, left + columns).filter(col => col >= from[0] && col <= to[0]).map(col => ({col, label: breadboardColumnLabel(board, col)}));
+    // A row's name is a hole's of its, without the column: "e", "top +".
+    const name = (row: number) => breadboardHoleName({size: board.size}, [2, row - top]).replace(/\d+$/, "");
+    const holes = [...upper, ...lower, ...rails.map(rail => rail.row)];
+    const rows = [...holes.map(row => ({row, label: name(row)})), {row: top + channel[0], label: ""}]
+      .filter(({row}) => row >= from[1] && row <= to[1]).sort((a, b) => a.row - b.row);
+    if (!shown.length || !rows.some(row => row.label)) continue;
+    if (label) lines.push(...(lines.length ? [""] : []), `Breadboard ${label}:`);
+    lines.push(...drawnGrid(shown, rows, cell));
+  }
+  return lines;
 }

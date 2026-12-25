@@ -1,5 +1,6 @@
 import * as z from "zod";
-import {fileVersionFor, ProjectFile, ProjectFileError, readProjectFile} from "./editor";
+import {fileVersionFor, type LayoutKind, ProjectFile, ProjectFileError, readProjectFile} from "./editor";
+import {layoutFor, layoutView} from "./layout-source";
 import {expectedRequirements} from "./expected-nets";
 import {HeldProject, heldProject, holdProject, replaceHeldProject, unknownProjectId} from "./project-handles";
 import {validateProject} from "./validate";
@@ -14,7 +15,11 @@ export const projectInput = z.union([z.record(z.string(), z.unknown()), z.string
 export const projectIdInput = z.string().optional()
   .describe("The id of a project kept here (from create_circuit, new_project, validate_project, edit_project or read_share_link), instead of sending the whole project.");
 
-export const holeInput = z.array(z.number().int()).length(2).describe("A hole, [column, row].");
+// A hole: a breadboard's may go by the name printed on it (op-holes.ts reads it).
+const holeNameInput = z.string().brand<"hole">();
+export type HoleName = z.infer<typeof holeNameInput>;
+export const holeInput = z.union([z.array(z.number().int()).length(2), holeNameInput])
+  .describe('A hole: [column, row], or a breadboard\'s by name, "A:e5".');
 
 export const expectNetsInput = z.array(z.array(z.string())).optional().describe('The nets the board should make: each a list of pins written REF.pin, e.g. [["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]. A pin can also be named by its label ("U1.VCC", "D1.K") or as get_nets writes it ("U1.8 VCC"). List every net of two or more pins: a pin in none of them should connect to nothing. With a projectId it\'s remembered for that project, so later checks use it too, and saved in it as its required connections, which the editor shows the user (replacing any saved before; not in a project with a schematic, whose connections are its required ones); [] forgets it and takes them out.');
 
@@ -86,13 +91,14 @@ export function expectNetsFor(given: string[][] | undefined, held?: HeldProject)
 // made from them (expectedRequirements), so the user's editor lists the nets the agent meant, ticks
 // each off once it's wired and can autoroute them; taken out when they're forgotten. Unchanged when
 // that changes nothing, or while they name a pin the board hasn't got (the check says so).
-export function withExpectedNets(project: ProjectFile, expectNets: string[][] | undefined, forgets = false): ProjectFile {
+export function withExpectedNets(project: ProjectFile, expectNets: string[][] | undefined, layout?: LayoutKind, forgets = false): ProjectFile {
   // A project with a schematic keeps its connections as its required ones (set_schematic changes
   // them): expectNets only check the board.
   if (project.schematic) return project;
   let requirements = project.requirements;
   if (expectNets) {
-    const made = expectedRequirements(project, expectNets);
+    // Resolve pins against the build being checked, then save the requirements on the whole project.
+    const made = expectedRequirements(layoutView(project, layoutFor(project, layout)), expectNets);
     if ("errors" in made) return project;
     requirements = made.requirements;
   } else if (forgets) {
@@ -108,10 +114,10 @@ export function withExpectedNets(project: ProjectFile, expectNets: string[][] | 
 // Remembers the expectNets given for a kept project ([] forgets them) and makes `project` (its own,
 // or the one a change made of it) the kept one, with its saved required connections following them
 // (withExpectedNets). Returns the expectNets it goes by. The caller saves the entry.
-export function keepExpectNets(held: HeldProject, given: string[][] | undefined, project: ProjectFile = held.project): string[][] | undefined {
+export function keepExpectNets(held: HeldProject, given: string[][] | undefined, layout?: LayoutKind, project: ProjectFile = held.project): string[][] | undefined {
   const {expectNets, forgets} = expectNetsFor(given, held);
   held.expectNets = expectNets;
-  const next = withExpectedNets(project, expectNets, forgets);
+  const next = withExpectedNets(project, expectNets, layout, forgets);
   if (next !== held.project) replaceHeldProject(held, next);
   return expectNets;
 }

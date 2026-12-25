@@ -35,6 +35,8 @@ export type SignInSource = "welcome" | "reminder" | "account" | "projects" | "li
 // link on the builds site.
 export type PublishOpenedFrom = "share" | "menu" | "my_builds" | "build_done" | "link";
 
+export type BreadboardAction = "size" | "add" | "remove" | "move" | "gap";
+
 export type UsageEvent =
   | {name: "export"; export_format: ExportFormat}
   // The Share dialog: the full link copied (opening the editor, or the page to read), or a short
@@ -107,9 +109,10 @@ export type UsageEvent =
   | {name: "workspace"; workspace_shown: "schematic" | "board" | "split"}
   // The other layout opened: the project's board, or its breadboard (src/features/layouts.ts).
   | {name: "layout"; layout_shown: "board" | "breadboard"}
-  // The breadboard: its size changed, or a circuit brought onto it (or onto the board) from the
-  // other layout (src/features/breadboard.ts).
-  | {name: "breadboard"; breadboard_action: "size" | "copy_circuit"}
+  // The breadboard: its size changed, another added beside it, taken away or moved, the gap between them
+  // changed, or a circuit brought onto it (or onto the board) from the other layout
+  // (src/features/breadboard.ts).
+  | {name: "breadboard"; breadboard_action: BreadboardAction | "copy_circuit"}
   // Build mode turned on (the board bar's Build, G), and a build guide followed to its last tick.
   | {name: "build_mode"}
   | {name: "build_finished"}

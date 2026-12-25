@@ -150,29 +150,75 @@ this puts a spacer in the bottom right drill and leaves the nearby electrical pa
 {"op":"add_part","part":"spacer-brass-m3-10mm","at":[17,23],"cornerMount":true}
 ```
 
-## Build it on a breadboard too
+## Build it on breadboards
 
-A project can also be built on a solderless breadboard (format version 16, the file's `breadboard`),
-to try the circuit before it's soldered. Pass `layout: "breadboard"` to `edit_project`, `autoplace`, `autoroute`,
-`validate_project`, `get_nets` and `get_pin_positions`, and `view: "breadboard"` to `render_board` and
-`show_board`: each works on the breadboard as on a board, checked against the same schematic or
-required connections. The parts are the same parts, so `add_part` with a ref the schematic (or the
-board) has places that part on the breadboard too, and a ref, value or pin names changed on one follow
-on the other. `set_breadboard` sizes it: `"half"` (400 holes, the default), `"full"` (830) or `"mini"`
-(170, no rails). `render_board` says where its holes are: on a half or full one, columns 1 to 30 (63)
-each hold two strips of five joined holes, rows 3-7 and 10-14, either side of the channel (rows 8-9)
-that a chip straddles, and rows 0, 1, 16 and 17 are the + and − rails. A hole takes one lead or wire
-end: a wire to a pin by name goes in the nearest empty hole of that pin's strip, and a wire into a
-taken hole is refused with the strip's empty ones. `autoroute` wires it with jumpers from strip to
-strip and runs the supply along the rails.
+To try a circuit before it's soldered, build it on solderless breadboards (format version 16, the file's
+`breadboard`). The quick way is three calls:
+
+1. `create_circuit` with the parts and nets ([above](#start-with-a-schematic)).
+2. `autoplace` with `layout: "breadboard"`: it adds [more breadboards](#several-breadboards) when one won't do.
+3. `autoroute`: jumpers from strip to strip, the supply along the rails.
+
+To place parts by hand, start with `new_project` (`type: "breadboard"`), or pass `layout: "breadboard"` to
+`edit_project` on a project you have:
 
 ```json
 {"projectId": "p-…", "layout": "breadboard", "ops": [
-  {"op": "add_part", "ref": "U1", "at": [10, 7], "rotation": 270},
-  {"op": "add_part", "ref": "R1", "from": [15, 5], "to": [19, 5]},
-  {"op": "add_wire", "from": "U1.8", "to": [10, 0]}
+  {"op": "add_part", "part": "ne555", "ref": "U1", "at": "e10"},
+  {"op": "add_part", "part": "resistor", "ref": "R1", "value": "10k", "from": "U1.7", "to": "top +11"},
+  {"op": "add_wire", "from": "U1.8", "to": "top +"}
 ]}
 ```
+
+- **Holes go by the names printed on the breadboard**: `"a12"`, `"top +3"`, `"bottom -5"`. Replies name them
+  the same way. `[column, row]` works too; `render_board` says how it counts them.
+- **A pin or a whole rail will do** for a wire's end or a two-lead part's lead: it goes in the nearest empty
+  hole of that pin's strip, or of the rail. A hole takes one lead or wire end, and one that's taken is
+  refused with the strip's empty ones.
+- **A chip lies across the channel** with `rotation` left out, `at` being pin 1's hole. Other parts are
+  turned to fit too.
+- **Both builds have the same parts**, checked against the same schematic or required connections.
+  `add_part` with a ref the schematic (or the board) has places that part here too, and a ref, value or
+  pin names changed on one follow on the other.
+- **`layout` says which build a tool works on**, `"board"` or `"breadboard"`. Left out, it's the one with
+  something on it, so you needn't repeat it while the circuit is only on breadboards.
+- `set_breadboard` sizes it: `"half"` (400 holes, the default), `"full"` (830) or `"mini"` (170, no rails).
+- `set_breadboard` refuses a resize if a part, wire end or note would lose its hole. Move or remove
+  those items first. A hole on an adjacent board cannot take its place.
+- `autoroute` returns the build name in `layout` for both previews and applied changes. When it adds
+  wires, `routeStats` gives their `bends`, `crossings` and `wireLength`.
+- Where a dev board leaves a strip no other hole, `autoroute` ends a jumper under it, and `underParts` in
+  the reply says so: it has to be plugged in first.
+
+### Several breadboards
+
+A circuit can take up to four breadboards of one size (format version 17), below one another, beside one
+another or both, each with strips and rails of its own, so only jumpers join them. `arrangement`, on
+`set_breadboard` or `new_project`, draws them as they stand, a string for each row of boards: `["A", "B"]`
+puts B below A, `["AB"]` to the right of it, and `["AB", "CD"]` is two by two. A letter is a board's name:
+it keeps what's on it wherever you put it, a new letter adds an empty board, and one left out takes its
+board away. A hole's name then starts with its board's: `"B:a12"`, `"B:top +5"`.
+You can use any distinct letters A–Z. `autoplace` accepts those letters in `boards` and assigns new
+boards the first unused letters starting at A. For example, with `["XY"]` it can add A and B.
+
+A dev board 0.9″ wide or more covers all but one hole by its pins on one breadboard, or all of them. It
+goes across a breadboard and the one below it instead, a row of its pins in A's row a and the other in B's
+row j, with four free holes by every pin. `gap` is the empty rows between the two (2 for a 0.9″ one, 3 for
+1.0″); left out, it suits the dev boards the project has.
+
+```json
+{"projectId": "p-…", "layout": "breadboard", "ops": [
+  {"op": "set_breadboard", "arrangement": ["A", "B"]},
+  {"op": "add_part", "ref": "U1", "at": "A:a6"}
+]}
+```
+
+`autoplace` does all of this by itself: it adds breadboards when the parts don't fit or can't all be
+wired, or moves empty ones for a dev board to go across two, and says so in `breadboards`, with the parts on
+each in `boards`. To decide it yourself, give it `boards`, e.g. `{"A": ["U1"], "B": ["U2", "R5"]}`, and
+`addBreadboards: false` in its `settings` to keep to the ones there are. Not happy with a layout?
+`fromScratch` lays the whole build out again, with other `settings`, `boards` or another `seed`.
+`render_board` with `area: "B"` shows one breadboard close up.
 
 ## Tools
 
@@ -180,15 +226,15 @@ strip and runs the supply along the rails.
 | --- | --- |
 | `list_parts` | Lists every part a project can place. Without a query, every part by category, one line each (its id, name and pin count). With words such as `"capacitor"` or `"555"`, the parts matching all of them, or the closest ones when none do. |
 | `get_part` | Parts in full, as many as you name in `ids`: which list each goes in, its pins and pin labels, polarity, value unit, holes its body covers, the box its body takes (`body`), which way a side that has to face out of the board faces at each rotation (`front`: a socket's opening, a screw terminal's wire openings, a shaft), and an example entry to copy. |
-| `new_project` | Starts a project kept in memory and returns its `projectId`: a blank perfboard or stripboard of the size you give, or a copy of an example (`example: "555-led-blinker"`). |
+| `new_project` | Starts a project kept in memory and returns its `projectId`: a blank perfboard or stripboard of the size you give, [breadboards](#build-it-on-breadboards) (`type: "breadboard"`, with `size`, `arrangement` and `gap`), or a copy of an example (`example: "555-led-blinker"`). |
 | `create_circuit` | Starts a project from a circuit in one call. See [Start with a schematic](#start-with-a-schematic). |
-| `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), [schematic edits](#start-with-a-schematic) including `set_schematic` and `remove_schematic`, `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order), and with `layout: "breadboard"` the same ops on the project's breadboard plus `set_breadboard` (its size). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |
-| `autoplace` | Places the parts the project plans but hasn't placed yet (the schematic's symbols, an imported netlist's parts, the other build's) with the editor's own auto-placer (the one behind To place's Auto-place): chips and modules first, each other part near the pins it's to be joined to, a part with a `front` (screw terminals, jacks, USB sockets) at the board's edge facing out, decoupling capacitors beside their chip's supply pins; on a stripboard pins of one net along a strip, with the cuts that keep nets apart, and on a breadboard (`layout: "breadboard"`) chips across the channel and each net sharing strips. It never moves a part already there and checks what it places with the board's own checks. `settings` are the editor's Auto-place settings (`spacing`: `"auto"` lays it out compact, normal and roomy and keeps the one the autorouter wires best; connectors at the edges, decoupling capacitors by their chips, and `effort`: `"thorough"` by default, `"fast"` on the hosted server), `refs` places just some parts and `dryRun` only reports where they'd go. Each part goes on as `add_part` by its ref would place it. Returns how many it placed and how, how the autorouter did on it, the parts it found no room for and why, where the placed parts' pins are, and the board checked as `edit_project` does. |
+| `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), [schematic edits](#start-with-a-schematic) including `set_schematic` and `remove_schematic`, `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order), and with `layout: "breadboard"` the same ops on the project's [breadboards](#build-it-on-breadboards), by the holes' printed names, plus `set_breadboard` (their size, how several stand, and the gap below them). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |
+| `autoplace` | Places the parts the project plans but hasn't placed yet (the schematic's symbols, an imported netlist's parts, the other build's) with the editor's own auto-placer (the one behind To place's Auto-place): chips and modules first, each other part near the pins it's to be joined to, a part with a `front` (screw terminals, jacks, USB sockets) at the board's edge facing out, decoupling capacitors beside their chip's supply pins; on a stripboard pins of one net along a strip, with the cuts that keep nets apart, and on a breadboard (`layout: "breadboard"`) chips across the channel and each net sharing strips, with [breadboards added](#several-breadboards) when the circuit needs them. It never moves a part already there and checks what it places with the board's own checks. `settings` are the editor's Auto-place settings (`spacing`: `"auto"` lays it out compact, normal and roomy and keeps the one the autorouter wires best; connectors at the edges, decoupling capacitors by their chips, `addBreadboards`, and `effort`: `"thorough"` by default, `"fast"` on the hosted server), `refs` places just some parts, `boards` says which of several breadboards parts go on, `fromScratch` lays the whole build out again, `seed` gives another layout and `dryRun` only reports where they'd go. Each part goes on as `add_part` by its ref would place it. Returns how many it placed and how, how the autorouter did on it, the parts it found no room for and why, where the placed parts' pins are, and the board checked as `edit_project` does. |
 | `autoroute` | Wires the board (or with `layout: "breadboard"`, the breadboard) with the editor's own autorouter (the one behind its Autoroute button): the nets in `expectNets` (given or remembered), which it saves in the project as its required connections, so the editor shows the user them, ticked off as they're wired, and can autoroute them again; else the project's saved required connections (`requirements.nets`). On a perfboard it adds solder paths and jumpers, on a stripboard links and strip cuts, and leads to parts off the board; it keeps the wires there and wires only what's missing, never joins a net to anything else, and checks what it lays with the board's own checks, leaving a net unwired rather than wired wrong. `settings` are the editor's Autoroute settings (wire kinds, few bends or short wires, crossings, diagonals, jumpers under parts or on the solder side, cuts, colours, effort). `fromScratch` takes every wire (and a stripboard's cuts) off first and wires every net again, `dryRun` only reports what it would do, so settings can be compared, and `only` wires just the nets holding some pins. Returns what it added and took off, each net it couldn't wire with why, and the board checked as `edit_project` does. |
 | `get_project` | The whole project file of a kept project. |
 | `get_pin_positions` | Where every placed part's pins land on the board after rotation, e.g. `U1 pin 8 (VCC) at [9, 3]`, so wires can be routed to the right holes. |
 | `get_build_steps` | The order to build the board in, a step at a time, as the editor's build mode, the shared board's page and the project PDF walk a builder through it: the board's own build order, else the automatic one (the parts first, lowest first, then the wire links and the copper side's wiring, a test before the chips and the parts on female headers go in). Each thing with what it is, where it goes and how `set_build_order` names it, and each wire with its `length`: the piece to cut and how much to strip off each end. |
-| `render_board` | Draws the board as text, one cell per hole with column and row numbers: pins by part key and number (`a1`), holes under a body, wire ends, holes a wire runs over without joining them, strip cuts and holes with notes, then which part each key is and every wire with its net. `area` draws only part of the board (needed above 6000 holes). `format: "png"` draws a picture instead, as the editor draws it (holes 50 px apart, scaled down to fit 1000 px; `area` crops it), for an agent to look at; `view: "schematic"` draws the project's schematic instead. |
+| `render_board` | Draws the board as text, one cell per hole with column and row numbers: pins by part key and number (`a1`), holes under a body, wire ends, holes a wire runs over without joining them, strip cuts and holes with notes, then which part each key is and every wire with its net. `area` draws only part of the board, between two corner holes, or one of several breadboards by its letter (needed above 6000 holes). `format: "png"` draws a picture instead, as the editor draws it (holes 50 px apart, scaled down to fit 1000 px; `area` crops it), for an agent to look at; `view: "schematic"` draws the project's schematic instead. |
 | `get_schematic` | Reports the parts, IDs, nets, unused or unconnected pins, problems and board progress. Use `format: "spec"` to get reusable circuit inputs or `format: "drawing"` for geometry. |
 | `get_nets` | Which pins the board connects: each net with its name (e.g. `GND`), its pins (`U1.8 VCC` for a chip pin, `D1.K` or `C1.+` for a polarized lead, `R1.1` otherwise) and its wires, plus pins connected to nothing, junctions (holes where three or more things join) and crossings (where a wire goes over another wire or a hole without joining it). |
 | `validate_project` | Lists every problem, with where it is: unreadable entries, unknown parts, pins off the board, two parts' pins in one hole (but a part plugged into female headers, every pin in a socket; two parts' leads are only a warning), overlapping parts, wires that connect nothing (a loose end, or no pins on their net), a two-lead part shorted out (both leads on one net or strip), IC pins and two-lead parts' leads connected to nothing, supply rails shorted together (VCC with 5V is one rail, VCC with GND a short), LEDs, electrolytic capacitors and + and − pins in backwards or a diode conducting straight across the supply (judged by the rails: pins named like VCC, GND or 5V, battery holders' terminals and holes noted `+9V`), and on a stripboard, pins or wire ends in a cut hole. Notes list what's worth a look but often meant: a wire passing over a pin without ending there, a strip joining a chip's own pins, wires crossing. The editor's Nets panel shows the same problems at the same levels: both use the editor's shared checker. Pass `expectNets` (the netlist you meant, e.g. `[["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]`) and every missing or extra connection is an error; for a kept project it's remembered, so `edit_project` and `make_share_link` check against it too, and saved in it as its required connections (`requirements`, which the editor shows the user), replacing any saved before (`[]` forgets it and takes them out). A whole project sent here is kept, and the reply gives its `projectId`. |
@@ -460,7 +506,7 @@ editor's Nets panel, so they agree with what you see there.
 `src/` is the server: `create-server.ts` puts it together, `server.ts` runs it over stdio and
 `worker.ts` on Cloudflare (`request-log.ts` what it logs about each `/mcp` request), `tools/` holds the tools by group, `resources.ts`
 the documents it serves, `project-handles.ts` the kept projects (and where they're stored), `edit-ops.ts` and
-`edit-project.ts` `edit_project`'s ops, `tools/autoplace-tool.ts` `autoplace` (the editor's auto-placer, `../src/project-file/autoplace/`, placing what it finds as `edit_project`'s `add_part` by ref), `tools/autoroute-tool.ts` `autoroute` (the editor's autorouter, `../src/project-file/autoroute/`, with only its words here), `validate.ts` the checks (the board's own from the editor's shared checker, `src/project-file/board-checks.ts`, worded for agents by `problem-messages.ts`), `guide.ts` its instructions and
+`edit-project.ts` `edit_project`'s ops, `op-holes.ts` the holes they name, `layout-source.ts` which build a tool works on (the board or the breadboards), `tools/autoplace-tool.ts` `autoplace` (the editor's auto-placer, `../src/project-file/autoplace/`, placing what it finds as `edit_project`'s `add_part` by ref), `tools/autoroute-tool.ts` `autoroute` (the editor's autorouter, `../src/project-file/autoroute/`, with only its words here), `validate.ts` the checks (the board's own from the editor's shared checker, `src/project-file/board-checks.ts`, worded for agents by `problem-messages.ts`), `guide.ts` its instructions and
 guide, `board-view/` the page `show_board` shows the board in (an MCP App; `view.ts` runs in the
 client's frame and speaks the few MCP Apps messages it needs itself, so the page stays a few KB). Only the
 Worker has `accounts/` and `build-posts/`, the website's two extras, which no tool uses. It builds on the editor's own pure code, all of it taken through `editor.ts`, the one file
@@ -519,7 +565,8 @@ is a warning and never described as a full requirement match. Unspecified pins r
 `expectNets` means; checking stays as the project had it), replacing any saved before, so the
 user's editor lists the nets the agent meant, ticks them off and can autoroute them; `[]` forgets
 them and takes them out. While `expectNets` are given, checks go by them alone: the requirements
-made from them would say the same again.
+made from them would say the same again. A part whose two leads are alike (a resistor) is right either
+way round, whichever lead `expectNets` name; a two-pin connector is held to its pins.
 The project-format resource includes the requirement and schematic types.
 
 Deploy this shared reader with the frontend before sharing version-8 files through hosted

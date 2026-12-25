@@ -21,7 +21,7 @@ import {MAX_OFF_BOARD_SPACE} from "./off-board";
 import {readAppearance} from "./board-appearance";
 import {keptHoleNames} from "./hole-names";
 import {readSchematic} from "./schematic/read-schematic";
-import {breadboardBoard, breadboardShape, isBreadboardSize} from "./breadboard";
+import {breadboardBoard, BreadboardSize, isBreadboardSize, readArrangement} from "./breadboard";
 import {placedEntries} from "./part-plans";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
@@ -277,7 +277,7 @@ class Reader {
   // version doesn't say.
   board(entry: Entry): SavedBoard {
     const space = this.space ? {offBoardSpace: this.space} : {};
-    if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return breadboardBoard(entry.size, this.space);
+    if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return readBreadboardBoard(entry.size, entry, this.space);
     const holeNames = keptHoleNames(entry.holeNames);
     const details = {...space, ...(holeNames ? {holeNames} : {})};
     if (entry.type !== "stripboard") return {...this.perfboard(entry.appearance), ...details};
@@ -355,10 +355,10 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 16: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// Versions 2 to 17: grid positions. Version 3 added the board type (with a stripboard's cuts) and
 // part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
 
 function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
@@ -388,8 +388,20 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   });
   // Any version may have one as well (version 16), older readers skipping it.
   const breadboard = readBreadboard(data.breadboard, result.project);
-  if (breadboard.layout) result.project.breadboard = breadboard.layout;
+  if (breadboard.layout) {
+    result.project.breadboard = breadboard.layout;
+    result.project.version = fileVersionFor(result.project);
+  }
   return {...result, skipped: result.skipped + schematicSkipped + breadboard.skipped};
+}
+
+function readBreadboardBoard(size: BreadboardSize, entry: Entry, space: number) {
+  // A `count` alone, from before breadboards could stand beside each other: so many, one below another.
+  const {count} = entry;
+  const stack = count === 2 || count === 3 || count === 4 ? ["A", "B", "C", "D"].slice(0, count) : undefined;
+  const arrangement = readArrangement(entry.arrangement) ?? stack;
+  const gap = typeof entry.gap === "number" ? entry.gap : undefined;
+  return breadboardBoard({size, arrangement, gap}, space);
 }
 
 // A reader for a board entry's grid: its size (a breadboard's from what size it is), and the space
@@ -397,7 +409,7 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
 function readerFor(boardEntry: Entry, version: GridVersion): Reader | undefined {
   const space = version >= 3 ? offBoardSpaceOf(boardEntry) : 0;
   if (version >= 3 && boardEntry.type === "breadboard" && isBreadboardSize(boardEntry.size)) {
-    const shape = breadboardShape(boardEntry.size);
+    const shape = readBreadboardBoard(boardEntry.size, boardEntry, space);
     return new Reader(shape.cols, shape.rows, space);
   }
   const cols = wholeCount(boardEntry.cols);
@@ -494,7 +506,7 @@ function readBreadboard(value: unknown, project: ProjectFile): {layout?: SavedBr
   const boardEntry = data && asEntry(data.board);
   if (!data || !boardEntry || boardEntry.type !== "breadboard" || !isBreadboardSize(boardEntry.size)) return {skipped: data ? 1 : 0};
   const r = readerFor(boardEntry, PROJECT_FILE_VERSION) as Reader;
-  const board = breadboardBoard(boardEntry.size, r.space);
+  const board = readBreadboardBoard(boardEntry.size, boardEntry, r.space);
   const read = readLayout(r, data, PROJECT_FILE_VERSION, board);
   // Nothing on a breadboard is soldered, and it has no underside to wire: a solder path is left
   // out, a jumper said to be underneath lies on top.

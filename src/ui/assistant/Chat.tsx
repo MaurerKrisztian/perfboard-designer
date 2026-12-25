@@ -229,7 +229,7 @@ export default function Chat({open, close, user, refresh}: {
           try {
             const review = await layoutReview(drawing, drawing !== original, !!problem);
             const next = chatBody("design", question, entries, context, false, budget, review, search);
-            const result = await chat(crypto.randomUUID(), next, controller.signal, () => {}, true);
+            const result = await chat(crypto.randomUUID(), next, controller.signal, undefined, true);
             controller.signal.throwIfAborted();
             account(result);
             if (result.text) reply.text = [reply.text, result.text].filter(Boolean).join("\n\n");
@@ -272,7 +272,7 @@ export default function Chat({open, close, user, refresh}: {
             const review = await reviewData(reply, preview, problem);
             controller.signal.throwIfAborted();
             const next = chatBody("design", question, entries, context, newDesign, budget, review, search);
-            const result = await chat(crypto.randomUUID(), next, controller.signal, () => {}, true);
+            const result = await chat(crypto.randomUUID(), next, controller.signal, undefined, true);
             controller.signal.throwIfAborted();
             account(result);
             if (!result.proposal) {

@@ -1,4 +1,4 @@
-import {breadboardBoard, BreadboardSize, DEFAULT_BREADBOARD_SIZE} from "./breadboard";
+import {breadboardBoard, type BreadboardSetup, BreadboardSize, DEFAULT_BREADBOARD_SIZE} from "./breadboard";
 import {fileVersionFor, ProjectFile, SavedBreadboardLayout} from "./project-file";
 import {placedEntries, type PlacedEntry} from "./part-plans";
 
@@ -18,9 +18,9 @@ export const LAYOUT_KINDS: readonly LayoutKind[] = ["board", "breadboard"];
 // What a layout holds: its board, the notes on its holes, its wires and its parts.
 export type LayoutEntries = Pick<ProjectFile, "board" | "pads" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">;
 
-// A breadboard with nothing on it, of a size.
-export function emptyBreadboard(size: BreadboardSize = DEFAULT_BREADBOARD_SIZE): SavedBreadboardLayout {
-  return {board: breadboardBoard(size), pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: []};
+// A breadboard with nothing on it, of a size, or several side by side.
+export function emptyBreadboard(setup: BreadboardSetup | BreadboardSize = DEFAULT_BREADBOARD_SIZE): SavedBreadboardLayout {
+  return {board: breadboardBoard(setup), pads: [], wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: []};
 }
 
 // Whether a layout has anything on it: a part, a wire, a note.
@@ -70,7 +70,8 @@ export function withLayout(project: ProjectFile, kind: LayoutKind, entries: Layo
     return {...next, version: fileVersionFor(next)};
   }
   if (board.type !== "breadboard") throw new Error("A breadboard's layout must be on a breadboard.");
-  return {...project, breadboard: {board, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents}};
+  const next = {...project, breadboard: {board, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents}};
+  return {...next, version: fileVersionFor(next)};
 }
 
 // Every part of the project by identity, on either layout: the board's first, then those only on

@@ -40,6 +40,13 @@ function shorthand(ref: string, value: string): SpecPart {
   if (findPart(given)) return {ref, part: given};
   const [first, ...more] = given.split(/\s+/);
   const rest = more.join(" ");
+  // A pin block and its size: "header-pins 1x4", or "header-pins 4" for a row of 4.
+  const size = /^(\d+)(?: ?[x×] ?(\d+))?$/i.exec(rest), block = findPart(first);
+  if (size && block?.kind === "advanced-component" && block.sizable) {
+    const [rows, cols] = size[2] ? [Number(size[1]), Number(size[2])] : [1, Number(size[1])];
+    if (!rows || !cols || rows > 100 || cols > 100) throw new OpError(`${ref}: a pin block has 1 to 100 rows and columns.`);
+    return {ref, part: first, rows, cols};
+  }
   if (rest.toLowerCase() === "led" && Object.hasOwn(LED_COLORS, first.toLowerCase())) {
     return {ref, part: "led", color: LED_COLORS[first.toLowerCase()]};
   }
@@ -84,7 +91,11 @@ export function pinReader(parts: LayoutPart[]) {
   const used = new Map<string, string>();
   return (name: string, where: string): RequiredPin => {
     const pin = findPin(name, lookup);
-    if (typeof pin === "string") throw new OpError(`${where}: ${pin}.`);
+    if (typeof pin === "string") {
+      const part = parts.find(({ref}) => name.trim().toUpperCase().startsWith(`${ref.toUpperCase()}.`))?.part;
+      const size = part?.kind === "advanced-component" && part.rows ? ` Its size is ${part.rows}x${part.cols}: give a pin block's with it, like "${part.definitionId} 1x4", or as rows and cols.` : "";
+      throw new OpError(`${where}: ${pin}.${size}`);
+    }
     const key = `${pin.ref}.${pin.pin}`;
     const before = used.get(key);
     if (before) throw new OpError(`${where}: ${key} is in ${before} already. A pin is on one net only: list each net once with all its pins.`);

@@ -208,10 +208,14 @@ export function partKind(plan: RequiredPart, refPrefix: string): PartKindInfo {
   const def = advancedDefinitionFor(plan);
   // An upright card slot or USB socket opens above the board.
   const front = plan.upright ? undefined : def?.front;
-  const rows = plan.rows ?? 1, cols = plan.cols ?? 1;
-  // A pin block keeps its rows and columns as planned: turning one renumbers its pins.
-  const rotations = def?.gridSizable ? [0 as Rotation] : ROTATIONS;
-  const shapes = rotations.flatMap(rotation => {
+  const planned = [plan.rows ?? 1, plan.cols ?? 1];
+  // A pin block turns by swapping its rows and columns. One line of pins keeps their numbers, so it can lie
+  // either way (on a breadboard only along the rows, each pin on a strip of its own); a wider block's pins
+  // would get others, so it stays as planned.
+  const ways: [rotation: Rotation, rows: number, cols: number][] = !def?.gridSizable
+    ? ROTATIONS.map(rotation => [rotation, planned[0], planned[1]])
+    : [[0, planned[0], planned[1]], ...(Math.min(...planned) === 1 ? [[0, planned[1], planned[0]] as [Rotation, number, number]] : [])];
+  const shapes = ways.flatMap(([rotation, rows, cols]) => {
     const entry: SavedAdvancedComponent = {
       ref: "X0", definitionId: plan.definitionId, at: [0, 0], rotation, rows, cols,
       ...(plan.upright ? {upright: true} : {}),

@@ -1,13 +1,14 @@
 import {
   cornerHole, cornerName, mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
-  fileVersionFor, GridPos, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
-  pinName, type PinNames, pluggedParts, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
+  fileVersionFor, GridPos, icPins, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
+  pinName, type PinNames, pluggedParts, ProjectFile, readCustomPart, readDescription, type Rotation, type SavedAdvancedComponent, SavedCustomIc, SavedIc, SavedWire,
   shapedPartSpec, boardMountings, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
 } from "./editor";
 import {findPart, icEntry, noSuchPart} from "./parts";
 import {findPin, pinsByRef} from "./expected-nets";
-import {EditOp, Op} from "./edit-ops";
-import {offBoard, outsideSpace, plural, sameHole, showHole, toGridPos} from "./text";
+import type {EditOp, GivenOp, Op} from "./edit-ops";
+import {emptyHolesOfStrip, findWire, takenHoles, withHolesRead} from "./op-holes";
+import {holeKey, joinList, offBoard, outsideSpace, placeOf, plural, sameHole, showHole, showPlace, toGridPos} from "./text";
 import {
   ensureComponentIds, includeRequiredComponents, placedPartPlan, planForLayout, type RequiredPart, requiredPartName, type SavedBuildItem, schematicInStep,
   getComponentDefinition, SMD_PACKAGES, smdPadsFit, withSchematic,
@@ -16,9 +17,10 @@ import {OpError} from "./edit-error";
 import {resolveAppearance} from "./board-appearance";
 import {editSchematic, syncPlacedSymbols, updatePlannedSymbol} from "./edit-schematic";
 import {
-  breadboardHole, breadboardHoleName, breadboardShape, breadboardStripAt, hasHole, isBreadboardSize, placedEntries, type PlacedEntry,
-  NEW_WIRE_WIDTH, resizedBreadboard,
+  boardsIn, breadboardAt, breadboardHole, breadboardHoleName, breadboardSpan, bridgeGap, hasHole, headerPitch, isBreadboardSize, MAX_BREADBOARDS, onOwnStrips,
+  type PlacedPin, readArrangement, placedEntries, type PlacedEntry, NEW_WIRE_WIDTH, resizedBreadboard, suitedGap,
 } from "./editor";
+import {aBreadboard, breadboardPlacesText} from "./project-summary";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
 // cut a strip) so an agent never rewrites the whole file to change one thing. They only edit the
@@ -32,7 +34,7 @@ export interface EditResult {
   placed: string[];
 }
 
-export const isEditError = (err: unknown): err is Error => err instanceof OpError;
+export const isEditError = (err: unknown): err is OpError => err instanceof OpError;
 
 // While one of a project's two layouts is edited as a project file of its own (its breadboard, or
 // its board while it has a breadboard: layoutProject()), the other one: its parts are the same
@@ -46,7 +48,7 @@ let elsewhere: {name: string; parts: Map<string, PlacedEntry>} | undefined;
 
 // Applies `ops` in order to a copy of `project`. Throws, naming the op, if one can't be done: then
 // nothing is changed.
-export function applyEdits(project: ProjectFile, ops: EditOp[], other?: OtherLayout): EditResult {
+export function applyEdits(project: ProjectFile, ops: GivenOp[], other?: OtherLayout): EditResult {
   const draft = structuredClone(project);
   const changes: string[] = [];
   const placed = new Set<string>();
@@ -54,9 +56,9 @@ export function applyEdits(project: ProjectFile, ops: EditOp[], other?: OtherLay
   try {
     ops.forEach((op, i) => {
       try {
-        changes.push(applyOne(draft, op, placed));
+        changes.push(applyOne(draft, withHolesRead(draft, op), placed));
       } catch (err) {
-        if (err instanceof OpError) throw new OpError(`ops[${i}] (${op.op}): ${err.message} No change was made.`);
+        if (err instanceof OpError) throw new OpError(`ops[${i}] (${op.op}): ${err.message} No change was made.`, err.message);
         throw err;
       }
     });
@@ -129,13 +131,13 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
   }
 }
 
-// Where the pins of these parts landed, as "pin label": [column, row].
-export function pinsOf(project: ProjectFile, refs: string[]): Record<string, Record<string, GridPos>> {
+// Where the pins of these parts landed, as "pin label": [column, row], or a breadboard's hole by name.
+export function pinsOf(project: ProjectFile, refs: string[]): Record<string, Record<string, GridPos | string>> {
   const wanted = new Set(refs);
-  const result: Record<string, Record<string, GridPos>> = {};
+  const result: Record<string, Record<string, GridPos | string>> = {};
   for (const part of partPins(project)) {
     if (!wanted.has(part.ref)) continue;
-    result[part.ref] = Object.fromEntries(part.pins.map(pin => [`${pin.pin}${pin.label ? ` ${pin.label}` : ""}`, pin.at]));
+    result[part.ref] = Object.fromEntries(part.pins.map(pin => [`${pin.pin}${pin.label ? ` ${pin.label}` : ""}`, placeOf(project.board, pin.at)]));
   }
   return result;
 }
@@ -259,9 +261,9 @@ function placePlanned(project: ProjectFile, op: Op<"add_part">, plan: RequiredPa
   const said = plan.custom
     ? placeCustomPart(project, {...op, value: op.value ?? plan.value}, structuredClone(plan.custom), false, placed)
     : addGivenPart(project, {
-      ...op, part: plan.definitionId, rotation: op.rotation ?? plan.rotation, value: op.value ?? plan.value,
+      ...op, part: plan.definitionId, value: op.value ?? plan.value,
       ...(plan.rows ? {rows: op.rows ?? plan.rows, cols: op.cols ?? plan.cols} : {}),
-    }, placed);
+    }, placed, plan.rotation);
   if (plan.pinDescription) {
     const entry = findRef(project, op.ref as string).entry as SavedAdvancedComponent;
     entry.pinDescription = {...plan.pinDescription};
@@ -287,7 +289,8 @@ function checkSmdPads(project: ProjectFile, id: string, from: GridPos, to: GridP
   }
 }
 
-function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
+// `usual`: which way round a fixed-pin part goes when that's left out.
+function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>, usual: Rotation = 0): string {
   if (op.cornerMount && (!op.part || findPart(op.part)?.kind !== "advanced-component")) throw new OpError("Only M3 spacers can use corner mounts.");
   const given = [op.part, op.custom, op.chip].filter(field => field !== undefined).length;
   if (given !== 1) {
@@ -319,17 +322,17 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
     });
     setMounting(project, ref, op.mounting);
     placed.add(ref);
-    return `Added ${ref} (${part.name}${op.value ? ` ${op.value}` : ""}) from ${showHole(op.from)} to ${showHole(op.to)}${whereItIs(project, ref)}.`;
+    return `Added ${ref} (${part.name}${op.value ? ` ${op.value}` : ""}) from ${showPlace(project.board, op.from)} to ${showPlace(project.board, op.to)}${whereItIs(project, ref)}.`;
   }
 
-  const {at, turned} = placedBy(project, op);
+  const at = placedBy(project, op);
   if (part.kind === "advanced-component") {
     if (!part.sizable) notFor(`${part.id} (not a pin block)`, op, ["rows", "cols"]);
     const ref = claimRef(project, op.ref, part.refPrefix);
-    const entry: SavedAdvancedComponent = {
-      ref, definitionId: part.id, at, rotation: op.rotation ?? 0, rows: op.rows ?? 1, cols: op.cols ?? 1,
+    const entry = turnedToFit(project, op.rotation, {
+      ref, definitionId: part.id, at, rotation: usual, rows: op.rows ?? 1, cols: op.cols ?? 1,
       ...(op.value ? {value: op.value} : {}),
-    };
+    });
     if (op.cornerMount) {
       checkCornerMount(project, entry);
       entry.cornerMount = true;
@@ -337,23 +340,71 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
     project.placedAdvancedComponents.push(entry);
     setMounting(project, ref, op.mounting);
     placed.add(ref);
-    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${entry.cornerMount ? cornerName(at) : showHole(at)}${turned}${whereItIs(project, ref)}.`;
+    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${entry.cornerMount ? cornerName(at) : showPlace(project.board, at)}${turnSaid(entry.rotation)}${whereItIs(project, ref)}.`;
   }
 
   notFor("a chip", op, ["rows", "cols", "value"]);
   const ref = claimRef(project, op.ref, "U");
-  project.placedIcs.push(icEntry(part, at, op.rotation ?? 0, ref));
+  const entry = chipAt(project, at, op.rotation, (from, rotation) => icEntry(part, from, rotation, ref));
+  project.placedIcs.push(entry);
   setMounting(project, ref, op.mounting);
   placed.add(ref);
-  return `Added ${ref} (${part.name}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
+  return `Added ${ref} (${part.name}) ${chipPlaceSaid(project, entry)}${whereItIs(project, ref)}.`;
 }
 
-// A part placed by `at` (pin 1's hole) and `rotation`: where, and how the reply says it's turned.
-function placedBy(project: ProjectFile, op: Op<"add_part">): {at: GridPos; turned: string} {
+// Where a part placed by `at` goes: the hole of pin 1, or of a chip's or pin block's top-left pin.
+function placedBy(project: ProjectFile, op: Op<"add_part">): GridPos {
   notFor("a part placed by `at`", op, ["from", "to", "color"]);
   if (!op.at) throw new OpError("Give `at`: the hole of pin 1 (a chip's or pin block's top-left pin).");
   if (!op.cornerMount) checkPlace(project, op.at, "`at`");
-  return {at: toGridPos(op.at), turned: op.rotation ? `, turned ${op.rotation}°` : ""};
+  return toGridPos(op.at);
+}
+
+const turnSaid = (rotation: Rotation) => rotation ? `, turned ${rotation}°` : "";
+
+// --- Which way round a part goes on a breadboard ---
+
+// How a chip or dev board lies across a breadboard's channel, as people put them in: pin 1 at the
+// bottom left.
+const ACROSS_CHANNEL: Rotation = 270;
+const TURNS: Rotation[] = [0, 90, 180, 270];
+
+// A chip placed by `at`, its top-left pin's hole, turned as asked. On a breadboard, where it only goes in
+// across the channel, it lies so unless it's told otherwise, and `at` may be pin 1's hole too, as people
+// say it ("pin 1 in e5"): it's that where its pins can't go in by the other.
+function chipAt(project: ProjectFile, at: GridPos, rotation: Rotation | undefined, chip: (at: GridPos, rotation: Rotation) => SavedIc): SavedIc {
+  const {board} = project;
+  if (board.type !== "breadboard") return chip(at, rotation ?? 0);
+  const goesIn = (entry: SavedIc) => onOwnStrips(board, icPins(entry).map(pin => pin.at));
+  const turn = rotation ?? ACROSS_CHANNEL;
+  const given = chip(at, turn);
+  const [first] = icPins(given);
+  const byPinOne = chip([2 * at[0] - first.at[0], 2 * at[1] - first.at[1]], turn);
+  return !goesIn(given) && goesIn(byPinOne) ? byPinOne : given;
+}
+
+// Where a chip went, for the reply: on a breadboard by its first and last pins, which say which way round
+// it is, and for a dev board across two that are closer than suits it, the gap that would.
+function chipPlaceSaid({board}: ProjectFile, entry: SavedIc): string {
+  if (board.type !== "breadboard") return `with its top-left pin at ${showHole(entry.at)}${turnSaid(entry.rotation)}`;
+  const pins = icPins(entry);
+  const [first, last] = [pins[0], pins[pins.length - 1]];
+  const [on, other] = [first, last].map(pin => breadboardAt(board, pin.at)?.label);
+  const pitch = on !== other ? headerPitch(entry, board.size) : undefined;
+  const suited = pitch !== undefined ? bridgeGap(board.size, pitch) : undefined;
+  return `with pin 1 in ${showPlace(board, first.at)} and pin ${last.pin} in ${showPlace(board, last.at)}${
+    suited !== undefined && suited !== board.gap ? `; with gap ${suited} (set_breadboard) every pin would have four free holes` : ""}`;
+}
+
+// A fixed-pin part turned as asked. Left out on a breadboard, it's as it comes (its entry's turn), or the
+// first way each of its pins has a strip of its own there: a push button only goes in across the channel.
+function turnedToFit(project: ProjectFile, rotation: Rotation | undefined, entry: SavedAdvancedComponent): SavedAdvancedComponent {
+  const {board} = project;
+  if (rotation !== undefined) return {...entry, rotation};
+  if (board.type !== "breadboard") return entry;
+  const goesIn = (turn: Rotation) => onOwnStrips(board,
+    partPins({placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [{...entry, rotation: turn}]})[0].pins.map(pin => pin.at));
+  return {...entry, rotation: [entry.rotation, ...TURNS].find(goesIn) ?? entry.rotation};
 }
 
 // --- Parts of the agent's own ---
@@ -452,17 +503,18 @@ function makeCustomPart(project: ProjectFile, custom: NonNullable<Op<"add_part">
 
 function placeCustomPart(project: ProjectFile, op: Op<"add_part">, spec: CustomPartSpec, isNew: boolean, placed: Set<string>): string {
   notFor("a custom part", op, ["rows", "cols"]);
-  const {at, turned} = placedBy(project, op);
+  const at = placedBy(project, op);
   const ref = claimRef(project, op.ref, customPartDefinition(spec).refPrefix);
-  project.placedAdvancedComponents.push({
-    ref, definitionId: CUSTOM_PART_ID, at, rotation: op.rotation ?? 0, rows: 1, cols: 1,
+  const entry = turnedToFit(project, op.rotation, {
+    ref, definitionId: CUSTOM_PART_ID, at, rotation: 0, rows: 1, cols: 1,
     ...(op.value ? {value: op.value} : {}), custom: spec,
   });
+  project.placedAdvancedComponents.push(entry);
   setMounting(project, ref, op.mounting);
   placed.add(ref);
   const shape = customPartShape(spec.shape);
   const what = shape ? `in the ${shape.name} package` : `${spec.cols}×${spec.rows} holes, ${plural(spec.pins.length, "pin")}`;
-  return `Added ${ref} (${spec.name}, ${isNew ? "a new custom part" : "custom"}, ${what}) with pin 1 at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
+  return `Added ${ref} (${spec.name}, ${isNew ? "a new custom part" : "custom"}, ${what}) with pin 1 at ${showPlace(project.board, at)}${turnSaid(entry.rotation)}${whereItIs(project, ref)}.`;
 }
 
 // The custom chip `chip` describes, added to the project's customIcs (where the editor's catalog
@@ -496,18 +548,20 @@ function makeChip(project: ProjectFile, chip: NonNullable<Op<"add_part">["chip"]
 
 function placeChip(project: ProjectFile, op: Op<"add_part">, chip: SavedCustomIc, isNew: boolean, placed: Set<string>): string {
   notFor("a chip", op, ["rows", "cols", "value"]);
-  const {at, turned} = placedBy(project, op);
-  const rotation = op.rotation ?? 0;
+  const at = placedBy(project, op);
   const ref = claimRef(project, op.ref, "U");
-  const sideways = rotation === 90 || rotation === 270;
-  project.placedIcs.push({
-    ref, name: chip.name, at, rotation,
-    widthPin: sideways ? chip.heightPin : chip.widthPin, heightPin: sideways ? chip.widthPin : chip.heightPin,
-    pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}),
+  const entry = chipAt(project, at, op.rotation, (from, rotation) => {
+    const sideways = rotation === 90 || rotation === 270;
+    return {
+      ref, name: chip.name, at: from, rotation,
+      widthPin: sideways ? chip.heightPin : chip.widthPin, heightPin: sideways ? chip.widthPin : chip.heightPin,
+      pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}),
+    };
   });
+  project.placedIcs.push(entry);
   setMounting(project, ref, op.mounting);
   placed.add(ref);
-  return `Added ${ref} (${chip.name}${isNew ? ", a new custom chip" : ""}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
+  return `Added ${ref} (${chip.name}${isNew ? ", a new custom chip" : ""}) ${chipPlaceSaid(project, entry)}${whereItIs(project, ref)}.`;
 }
 
 // A small whole number from text (FNV-1a), the same every time.
@@ -533,7 +587,7 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     checkPlace(project, from, "`from`");
     checkPlace(project, to, "`to`");
     if (op.by || op.from || op.to) checkSmdPads(project, e.definitionId, toGridPos(from), toGridPos(to));
-    if (!sameHole(from, e.from) || !sameHole(to, e.to)) said.push(`now runs from ${showHole(from)} to ${showHole(to)}`);
+    if (!sameHole(from, e.from) || !sameHole(to, e.to)) said.push(`now runs from ${showPlace(project.board, from)} to ${showPlace(project.board, to)}`);
     e.from = toGridPos(from);
     e.to = toGridPos(to);
     if (op.color !== undefined) {
@@ -555,7 +609,7 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
       said.push(cornerName(e.at));
     } else if (movedAnchor || (found.kind === "advanced-component" && found.entry.cornerMount && op.cornerMount === false)) {
       if (found.kind === "advanced-component") delete found.entry.cornerMount;
-      said.push(`now at ${showHole(at)}`);
+      if (found.kind !== "ic") said.push(`now at ${showPlace(project.board, at)}`);
     }
     if (op.rotation !== undefined && op.rotation !== e.rotation) {
       // A chip's widthPin and heightPin describe it as placed.
@@ -564,6 +618,10 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
       }
       e.rotation = op.rotation;
       said.push(`turned to ${op.rotation}°`);
+    }
+    if (found.kind === "ic" && movedAnchor) {
+      if (op.at) e.at = chipAt(project, e.at, e.rotation, from => ({...found.entry, at: from})).at;
+      said.push(`now ${chipPlaceSaid(project, found.entry)}`);
     }
     if (found.kind === "advanced-component") {
       if (op.rows !== undefined || op.cols !== undefined) {
@@ -738,7 +796,7 @@ function addBentWire(project: ProjectFile, op: Op<"add_wire">, fromEnd: WireEnd,
     ...(op.color ? {color: op.color} : {}), ...(op.width ? {width: op.width} : {}), ...sideOf(op),
   };
   project.wires.push(wire);
-  return `Added wires[${project.wires.length - 1}] from ${from.said} to ${to.said}${bendsSaid(wire)}.`;
+  return `Added wires[${project.wires.length - 1}] from ${from.said} to ${to.said}${bendsSaid(project, wire)}.`;
 }
 
 // One solder path along `path`, or from `from` to `to` bending at `via`. Its bends join like the
@@ -756,7 +814,7 @@ function addSolderPath(project: ProjectFile, op: Op<"add_wire">): string {
     from: from.at, to: to.at, ...withBends(project, from.at, to.at, points.slice(1, -1).map(point => point.at), true), kind: "solder",
   };
   project.wires.push(wire);
-  return `Added wires[${project.wires.length - 1}], a solder path from ${from.said} to ${to.said}${bendsSaid(wire)}.`;
+  return `Added wires[${project.wires.length - 1}], a solder path from ${from.said} to ${to.said}${bendsSaid(project, wire)}.`;
 }
 
 // A wire's `via` from the holes given: each on the board (for a jumper, or in the space round it
@@ -765,12 +823,12 @@ function addSolderPath(project: ProjectFile, op: Op<"add_wire">): string {
 function withBends(project: ProjectFile, from: GridPos, to: GridPos, via: number[][], onBoardOnly = false): Pick<SavedWire, "via"> {
   via.forEach((at, k) => onBoardOnly ? checkOnBoard(project, at, `via[${k}]`, SOLDER_ON_BOARD) : checkPlace(project, at, `via[${k}]`));
   const points = [from, ...via.map(toGridPos), to].filter((at, i, all) => i === 0 || !sameHole(at, all[i - 1]));
-  if (sameHole(from, to)) throw new OpError(`The wire would start and end in hole ${showHole(from)}.`);
+  if (sameHole(from, to)) throw new OpError(`The wire would start and end in hole ${showPlace(project.board, from)}.`);
   const corners = points.slice(1, -1);
   return corners.length ? {via: corners} : {};
 }
 
-const bendsSaid = (wire: SavedWire) => wire.via?.length ? `, bending at ${wire.via.map(showHole).join(", ")}` : "";
+const bendsSaid = ({board}: ProjectFile, wire: SavedWire) => wire.via?.length ? `, bending at ${wire.via.map(at => showPlace(board, at)).join(", ")}` : "";
 
 function updateWire(project: ProjectFile, op: Op<"update_wire">): string {
   checkSide(project, op);
@@ -789,13 +847,13 @@ function updateWire(project: ProjectFile, op: Op<"update_wire">): string {
   if (!updated.color) delete updated.color;
   if (op.side === "top") delete updated.side;
   if (op.side === "bottom") updated.side = "bottom";
-  if (sameHole(updated.from, updated.to)) throw new OpError(`The wire would start and end in hole ${showHole(updated.from)}.`);
+  if (sameHole(updated.from, updated.to)) throw new OpError(`The wire would start and end in hole ${showPlace(project.board, updated.from)}.`);
   if (op.via !== undefined) {
     delete updated.via;
     Object.assign(updated, withBends(project, updated.from, updated.to, op.via, solder));
   }
   project.wires[i] = updated;
-  return `wires[${i}] now runs from ${from?.said ?? showHole(updated.from)} to ${to?.said ?? showHole(updated.to)}${bendsSaid(updated) || (op.via !== undefined ? ", straight" : "")}.`;
+  return `wires[${i}] now runs from ${from?.said ?? showPlace(project.board, updated.from)} to ${to?.said ?? showPlace(project.board, updated.to)}${bendsSaid(project, updated) || (op.via !== undefined ? ", straight" : "")}.`;
 }
 
 function removeWires(project: ProjectFile, op: Op<"remove_wires">): string {
@@ -813,7 +871,7 @@ function wireEndAt(project: ProjectFile, end: readonly number[] | string, what: 
     if (onBoardOnly) checkOnBoard(project, end, what, SOLDER_ON_BOARD);
     else checkPlace(project, end, what);
     if (project.board.type === "breadboard") checkBreadboardEnd(project, toGridPos(end), what);
-    return {at: toGridPos(end), said: showHole(end)};
+    return {at: toGridPos(end), said: showPlace(project.board, end)};
   }
   const pin = findPin(end, pinsByRef(boardPins(project)));
   if (typeof pin === "string") throw new OpError(`${what} ${pin}.`);
@@ -822,52 +880,21 @@ function wireEndAt(project: ProjectFile, end: readonly number[] | string, what: 
   if (project.board.type === "breadboard" && isOnBoard(project.board, pin.at)) {
     const free = emptyHolesOfStrip(project, pin.at)[0];
     if (!free) throw new OpError(`${what} ${pinName(pin)}'s strip has no empty hole left for a wire: move a part, or wire to another of the net's strips.`);
-    return {at: free, said: `${pinName(pin)}'s strip at ${showHole(free)}`};
+    return {at: free, said: `${pinName(pin)}'s strip at ${showPlace(project.board, free)}`};
   }
   return {at: pin.at, said: `${pinName(pin)} ${showHole(pin.at)}`};
-}
-
-// The holes on a breadboard where something is already: parts' pins and wires' ends.
-function takenHoles(project: ProjectFile): Set<string> {
-  const taken = new Set<string>();
-  for (const pin of boardPins(project)) taken.add(holeKey(pin.at));
-  for (const wire of project.wires) for (const at of [wire.from, wire.to]) taken.add(holeKey(at));
-  return taken;
-}
-
-const holeKey = ([c, r]: readonly number[]) => `${c},${r}`;
-
-// The empty holes of the breadboard's strip (or rail) through `at`, nearest first.
-function emptyHolesOfStrip(project: ProjectFile, at: GridPos): GridPos[] {
-  const board = project.board;
-  if (board.type !== "breadboard") return [];
-  const taken = takenHoles(project);
-  return (breadboardStripAt(board.size, at) ?? [])
-    .filter(hole => !taken.has(holeKey(hole)))
-    .sort((a, b) => Math.hypot(a[0] - at[0], a[1] - at[1]) - Math.hypot(b[0] - at[0], b[1] - at[1]));
 }
 
 // A wire's end on a breadboard goes into a hole, an empty one.
 function checkBreadboardEnd(project: ProjectFile, at: GridPos, what: string) {
   const board = project.board;
   if (board.type !== "breadboard" || !isOnBoard(board, at)) return;
-  if (!breadboardHole(board.size, at)) {
-    throw new OpError(`${what} ${showHole(at)} is ${breadboardHoleName(board.size, at)}, where the breadboard has no hole.`);
+  if (!breadboardHole(board, at)) {
+    throw new OpError(`${what} ${showHole(at)} is ${breadboardHoleName(board, at)}, where the breadboard has no hole.`);
   }
   if (!takenHoles(project).has(holeKey(at))) return;
   const free = emptyHolesOfStrip(project, at).slice(0, 3);
-  throw new OpError(`${what} ${showHole(at)} (${breadboardHoleName(board.size, at)}) holds something already, and a breadboard's hole takes one lead or wire end.${free.length ? ` Its strip's empty holes: ${free.map(showHole).join(", ")}.` : " Its strip has no empty hole."} Or name the pin ("U1.8"), and the wire goes beside it.`);
-}
-
-function findWire(project: ProjectFile, selector: number | number[][]): number {
-  if (typeof selector === "number") {
-    if (selector >= project.wires.length) throw new OpError(`There's no wires[${selector}]: the board has ${plural(project.wires.length, "wire")}.`);
-    return selector;
-  }
-  const [a, b] = selector;
-  const i = project.wires.findIndex(w => (sameHole(w.from, a) && sameHole(w.to, b)) || (sameHole(w.from, b) && sameHole(w.to, a)));
-  if (i < 0) throw new OpError(`No wire runs between ${showHole(a)} and ${showHole(b)}.`);
-  return i;
+  throw new OpError(`${what} ${showPlace(board, at)} holds something already, and a breadboard's hole takes one lead or wire end.${free.length ? ` Its strip's empty holes: ${free.map(hole => showPlace(board, hole)).join(", ")}.` : " Its strip has no empty hole."} Or name the pin ("U1.8"), and the wire goes beside it.`);
 }
 
 // --- The board ---
@@ -944,8 +971,18 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
     + `${moved.length ? ` ${moved.join(", ")} moved with the board edges.` : ""}`;
 }
 
-// The breadboard's size, and the space it keeps round it for parts off it (a battery holder, a
-// pot on its leads): everything stays at the hole of the same name, or the change is refused.
+// The breadboards an op asks for, as the file has them; a letter on its own is the one that stays.
+function breadboardArrangement(given: string[]): readonly string[] {
+  const rows = given.map(row => row.toUpperCase());
+  const letters = rows.join("").replace(/ /g, "");
+  const arrangement = /^[A-Z]$/.test(letters) ? [letters] : readArrangement(rows);
+  if (!arrangement) throw new OpError(`\`arrangement\` is a string for each row of breadboards, with a capital letter of its own for each board and a space where there's none, like ["AB","C"]: 1 to ${MAX_BREADBOARDS} of them.`);
+  return arrangement;
+}
+
+// The breadboards' size, where each of them stands and the gap between one and the next below, and the
+// space kept round them for parts off them (a battery holder, a pot on its leads): everything stays at
+// the hole of the same name on the same board, or the change is refused.
 function setBreadboard(project: ProjectFile, op: Op<"set_breadboard">): string {
   const board = project.board;
   if (board.type !== "breadboard") throw new OpError('set_breadboard changes the breadboard: give edit_project layout "breadboard".');
@@ -953,10 +990,18 @@ function setBreadboard(project: ProjectFile, op: Op<"set_breadboard">): string {
   if (!isBreadboardSize(size)) throw new OpError("`size` is \"half\", \"full\" or \"mini\".");
   const space = op.offBoardSpace ?? offBoardSpace(board);
   if (space > MAX_OFF_BOARD_SPACE) throw new OpError(`\`offBoardSpace\` is at most ${MAX_OFF_BOARD_SPACE} holes.`);
-  const {entries, dropped} = resizedBreadboard(project, size);
+  const arrangement = op.arrangement ? breadboardArrangement(op.arrangement) : board.arrangement;
+  if (op.gap && breadboardSpan(arrangement).down === 1) throw new OpError('`gap` is the room between a breadboard and one below it: give an `arrangement` with one, like ["A","B"].');
+  const gap = op.gap ?? suitedGap(project, size);
+  const {entries, dropped} = resizedBreadboard(project, {size, ...(arrangement ? {arrangement} : {}), gap});
+  const resized = entries.board as typeof board;
   const lost = [dropped.parts && plural(dropped.parts, "part"), dropped.wires && plural(dropped.wires, "wire"), dropped.notes && plural(dropped.notes, "note")].filter(Boolean);
-  if (lost.length) throw new OpError(`${lost.join(", ")} wouldn't fit on a ${size} breadboard (its holes are where render_board shows them). Move or remove them first.`);
-  const next = {...entries, board: {...entries.board, ...(space ? {offBoardSpace: space} : {})}};
+  if (lost.length) {
+    const stay = boardsIn(arrangement).map(({letter}) => letter);
+    const gone = boardsIn(board.arrangement).flatMap(({letter}) => stay.includes(letter) ? [] : [letter]);
+    throw new OpError(`${lost.join(", ")} wouldn't fit on ${aBreadboard(resized)}${gone.length ? `, without ${joinList(gone)}` : ""}: everything keeps the hole of the same name. Move or remove them first.`);
+  }
+  const next = {...entries, board: {...resized, ...(space ? {offBoardSpace: space} : {})}};
   if (!space) delete next.board.offBoardSpace;
   const fits = (at: readonly number[]) => isInWorkspace(next.board, toGridPos(at));
   const out = [
@@ -966,8 +1011,8 @@ function setBreadboard(project: ProjectFile, op: Op<"set_breadboard">): string {
   ];
   if (out.length) throw new OpError(`These wouldn't fit in ${space ? `${space} holes of space` : "no space"} round the breadboard: ${out.join(", ")}.`);
   Object.assign(project, next);
-  const shape = breadboardShape(size);
-  return `The breadboard is now ${shape.name.toLowerCase()} (${shape.tiePoints} holes, a ${shape.cols}×${shape.rows} grid)${space ? ` with ${space} holes of space round it for parts off it` : ""}.`;
+  const several = !!resized.arrangement;
+  return `${several ? "The breadboards are" : "The breadboard is"} now ${aBreadboard(next.board)}${space ? ` with ${space} holes of space round ${several ? "them" : "it"} for parts off ${several ? "them" : "it"}` : ""}. ${breadboardPlacesText(next.board)}`;
 }
 
 // The board, for an op on its strip cuts.
@@ -995,9 +1040,9 @@ function removeCuts(project: ProjectFile, op: Op<"remove_cuts">): string {
 function setPad(project: ProjectFile, op: Op<"set_pad">): string {
   checkOnBoard(project, op.at, "`at`");
   project.pads = project.pads.filter(pad => !sameHole(pad.at, op.at));
-  if (!op.note) return `Removed the note on hole ${showHole(op.at)}.`;
+  if (!op.note) return `Removed the note on hole ${showPlace(project.board, op.at)}.`;
   project.pads.push({at: toGridPos(op.at), note: op.note});
-  return `Noted "${op.note}" on hole ${showHole(op.at)}.`;
+  return `Noted "${op.note}" on hole ${showPlace(project.board, op.at)}.`;
 }
 
 function setDescription(project: ProjectFile, op: Op<"set_description">): string {
@@ -1117,10 +1162,17 @@ function whereItIs(project: ProjectFile, ref: string): string {
   if (board.type === "breadboard") {
     const lost = part.pins.filter(pin => isOnBoard(board, pin.at) && !hasHole(board, pin.at));
     if (lost.length) {
-      throw new OpError(`${ref} would have ${lost.map(pin => `pin ${pin.pin} ${showHole(pin.at)}`).join(", ")} where the breadboard has no hole (${lost.map(pin => breadboardHoleName(board.size, pin.at)).join(", ")}). ${CHANNEL_HINT}`);
+      throw new OpError(`${ref} would have ${pinsByPlace(board, lost)} where there's no hole. ${part.kind === "ic" ? CHIP_HINT : "render_board shows where the holes are."}`);
     }
   }
   return pins.every(at => !isOnBoard(board, at)) ? ", off the board" : "";
 }
 
-const CHANNEL_HINT = "A chip straddles the channel with its pins in the rows either side of it: render_board shows where the holes are.";
+// Pins without a hole, by where they'd be: "pins 2 and 3 (A's channel at 10), pin 8 (A's edge)".
+function pinsByPlace(board: Extract<ProjectFile["board"], {type: "breadboard"}>, pins: PlacedPin[]): string {
+  const places = new Map<string, string[]>();
+  for (const pin of pins) places.set(breadboardHoleName(board, pin.at), [...(places.get(breadboardHoleName(board, pin.at)) ?? []), String(pin.pin)]);
+  return [...places].map(([place, numbers]) => `pin${numbers.length === 1 ? "" : "s"} ${joinList(numbers)} (${place})`).join(", ");
+}
+
+const CHIP_HINT = 'A chip lies across the channel: leave out `rotation` and give `at` as pin 1\'s hole, in row e ("e5"). A wide dev board can go across a breadboard and the one below it (set_breadboard\'s arrangement ["A","B"]): give `at` in row a of the upper one ("A:a5").';

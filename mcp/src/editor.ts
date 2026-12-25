@@ -32,7 +32,7 @@ export {
 } from "../../src/project-file/share-link";
 
 // The board renderer, for pictures of a board.
-export {boardOverhang, renderBoardSvg} from "../../src/board-render";
+export {boardOverhang, NO_OVERHANG, renderBoardSvg} from "../../src/board-render";
 
 // The parts catalog, as the editor's Components panel lists it.
 export {COMPONENT_DEFINITIONS, type ComponentDefinition, getComponentDefinition} from "../../src/parts/component-definitions";
@@ -44,7 +44,7 @@ export {IC_DEFINITIONS, type IcDefinition} from "../../src/parts/ic-definitions"
 export {
   catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
 } from "../../src/parts/custom-parts";
-export {advancedPinCount, turnedSide} from "../../src/parts/part-geometry";
+export {advancedPinCount, icPins, turnedSide} from "../../src/parts/part-geometry";
 export {keptPinNames, MAX_PIN_NAME_LENGTH, type PinNames} from "../../src/parts/pin-names";
 export {CATALOG_CATEGORIES, type CategoryId, getCategoryPath} from "../../src/parts/catalog-categories";
 export {ensureComponentIds} from "../../src/project-file/component-ids";
@@ -54,13 +54,14 @@ export {
 export {fittingText, isLead, wireFittings} from "../../src/project-file/wire-fittings";
 export {pluggedParts} from "../../src/project-file/plugged-parts";
 export {
-  type CircuitRequirements, createRequirements, includeRequiredComponents, requiredPinKey, requirementPinName, validateRequirements,
+  type CircuitRequirements, createRequirements, includeRequiredComponents, requiredPinKey, requirementPinName, turnedParts, validateRequirements,
 } from "../../src/project-file/requirements";
 // The autorouter, the same one the editor's Autoroute runs, and its settings.
 export {autoroute, type AutorouteResult, type NetRouteReason, type NetRouteReport, withAdditions} from "../../src/project-file/autoroute/autoroute";
 export {clearsCuts, connectionsLost, withoutWiring} from "../../src/project-file/autoroute/from-scratch";
 // The auto-placer, the same one the editor's Auto-place runs, and its settings.
-export {autoplace, type AutoplaceResult, type UnplacedReason} from "../../src/project-file/autoplace/autoplace";
+export {autoplace, type AutoplaceResult, type UnplacedReason, withPlacement} from "../../src/project-file/autoplace/autoplace";
+export {forWholeLayout} from "../../src/project-file/autoplace/from-scratch";
 export {
   type AutoplaceOptions, DEFAULT_AUTOPLACE_OPTIONS, PLACE_EFFORTS, PLACE_SPACINGS, type PlaceEffort, readAutoplaceOptions,
 } from "../../src/project-file/autoplace/options";
@@ -71,7 +72,7 @@ export {
 export {buildSteps, describeBuildSteps} from "../../src/project-file/build-order";
 export {type SavedBuildItem} from "../../src/project-file/project-file";
 export {
-  partsToPlace, placedIds, requiredNetReports, type RequiredPart, type RequiredPin,
+  partsToPlace, placedIds, requiredNetReports, type RequiredComponent, type RequiredPart, type RequiredPin,
 } from "../../src/project-file/requirements";
 export {componentId} from "../../src/project-file/component-ids";
 export {placedPartPlan, planForLayout, requiredPartName, requiredPartPins} from "../../src/project-file/part-plans";
@@ -85,7 +86,7 @@ export {type SchematicNet, schematicConnections, schematicPinKey} from "../../sr
 export {
   addLayoutNet, labelKindFor, layoutSchematic, relayoutSchematic, type LayoutNet, type LayoutOptions, type LayoutPart,
 } from "../../src/project-file/schematic/schematic-layout";
-export {boardProgress} from "../../src/project-file/circuit";
+export {boardProgress, circuitFromBoard} from "../../src/project-file/circuit";
 export {boardLayoutParts, schematicFromBoard, schematicFromRequirements} from "../../src/project-file/schematic/schematic-sources";
 export {updateSymbols, withBoardParts} from "../../src/project-file/schematic/schematic-edit";
 export {sameConnections} from "../../src/project-file/schematic/schematic-requirements";
@@ -97,10 +98,12 @@ export {renderSchematicSvg, schematicBounds} from "../../src/board-render";
 // beside the board, its holes joined in strips of five and along its rails; handed to everything
 // that reads a board as a project file of its own (layoutProject()).
 export {
-  BREADBOARD_SIZES, breadboardHole, breadboardHoleName, breadboardShape, breadboardStripAt, type BreadboardSize, isBreadboardSize,
-  railName,
+  BREADBOARD_SIZES, MAX_BREADBOARDS, MAX_BREADBOARD_GAP, anyStacked, boardsIn, breadboardBlocks, breadboardAt, breadboardColumnLabel, breadboardCount, breadboardSpan, breadboardSummary, readArrangement, breadboardHole, breadboardHoleName, breadboardPlaceNamed, breadboardRowLabel, breadboardShape, breadboardStripAt, bridgeGap, type BreadboardSize, isBreadboardSize,
+  type NamedPlace, railColumnsText, railName,
 } from "../../src/project-file/breadboard";
+export {onOwnStrips} from "../../src/project-file/breadboard-landing";
 export {resizedBreadboard} from "../../src/project-file/breadboard-size";
+export {breadboardsToTry, couldGoAcross, freeOnOneBoard, headerPitch, inches, partsAcross, suitedGap, widthAcross} from "../../src/project-file/breadboard-modules";
 export {
   breadboardProject, emptyBreadboard, hasLayoutItems, initialLayout, LAYOUT_KINDS, type LayoutKind, layoutEntries, layoutProject, projectParts,
   withLayout, withTwinsInStep,

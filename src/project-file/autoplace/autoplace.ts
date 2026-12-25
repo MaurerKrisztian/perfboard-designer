@@ -1,12 +1,15 @@
-import type {ProjectFile} from "../project-file";
+import type {ProjectFile, SavedBreadboard} from "../project-file";
 import type {GridPos} from "../grid";
 import type {PlacedEntry} from "../part-plans";
 import {computeNets} from "../nets";
 import {partPins} from "../pin-positions";
 import {readMounting} from "../mounting";
 import {checkBoard, type BoardProblem, type ProblemKind} from "../board-checks";
-import {validateRequirements} from "../requirements";
+import {partsToPlace, placedIds, validateRequirements, type RequiredComponent} from "../requirements";
 import {ratsnest} from "../ratsnest";
+import {boardsIn, breadboardCount, sameBreadboards} from "../breadboard";
+import {breadboardsToTry} from "../breadboard-modules";
+import {onBreadboards} from "../breadboard-size";
 import {autoroute, withAdditions} from "../autoroute/autoroute";
 import {readAutorouteOptions, type AutorouteOptions} from "../autoroute/options";
 import {readAutoplaceOptions, SPACING_GAPS, type AutoplaceOptions, type PlaceSpacing} from "./options";
@@ -32,17 +35,26 @@ export {withParts, withPlacement} from "./placement";
 // by the board's own nets and checks (computeNets(), checkBoard()) and the required connections
 // (validateRequirements()) before it's returned: a part that would bring a problem is left to place
 // by hand rather than placed wrong.
+//
+// On breadboards it may ask for more of them (addBreadboards): it finds the fewest with room for
+// every part, by quick looks, and takes another only where that places or wires more, or saves
+// plugging wires in under parts (a wide dev board covers the holes beside its pins on one breadboard,
+// and none across two).
 
 export interface AutoplaceRequest {
   // The required parts to place, by identity; absent: every part still to place.
   ids?: readonly string[];
+  // Breadboards: which one some of them are to go on, by identity, as its letter (a dev board across two
+  // is on either). One there isn't yet is added with the others (addBreadboards), or else they find no
+  // room.
+  boards?: Readonly<Record<string, string>>;
   // The autorouter's settings, which it judges layouts by (and, on a stripboard, whether strips may
   // be cut).
   route?: Partial<AutorouteOptions>;
   // The clock, in ms (Date.now when absent).
   now?: () => number;
-  // How far it's got, from 0 to 1.
-  onProgress?: (done: number) => void;
+  // How far it's got, from 0 to 1, and how many breadboards it's trying when that's more than there are.
+  onProgress?: (done: number, breadboards?: number) => void;
   // For its random choices: the same seed lays the same board out the same way.
   seed?: number;
 }
@@ -50,6 +62,9 @@ export interface AutoplaceRequest {
 export type UnplacedReason =
   // No room for it on the board.
   | "no-room"
+  // No breadboard takes it, even a bare one: whichever way it lies, two of its pins that aren't one net
+  // share a strip, or one has no hole.
+  | "wont-plug-in"
   // Nothing to place for it, or a part this catalog doesn't know.
   | "unknown"
   // Where it fitted, it would have brought a problem the board's checks find.
@@ -78,6 +93,9 @@ export interface AutoplaceResult {
   parts: PlacedEntry[];
   // On a stripboard, the cuts that keep their nets apart.
   cuts: GridPos[];
+  // The breadboards they go on, where that's more than there are, or as many further apart
+  // (withPlacement() puts them there first).
+  board?: SavedBreadboard;
   unplaced: {id: string; ref: string; reason: UnplacedReason}[];
   stats: AutoplaceStats;
 }
@@ -106,10 +124,24 @@ interface Layout {
   parts: PlacedEntry[];
   cuts: GridPos[];
   unplaced: AutoplaceResult["unplaced"];
+  // Parts placed off the board, for want of room on it.
+  offBoard: number;
   routed?: AutoplaceStats["routed"];
   failedNets: Set<string>;
   missing: number;
+  // Wires the autorouter could only plug in under a part.
+  hidden: number;
   rank: number[];
+}
+
+// A board to lay the parts out on, as the placer sees it: the project's, or one with more breadboards.
+interface Bench {
+  project: ProjectFile;
+  model: PlaceModel;
+  // The problems it has already.
+  known: Set<string>;
+  // The settings of the autorouter that judges its layouts; absent: none does.
+  route?: AutorouteOptions;
 }
 
 // Priorities are strict: no amount of shorter wiring pays for a missing part or connection.
@@ -125,34 +157,61 @@ export function autoplace(project: ProjectFile, options: Partial<AutoplaceOption
   const routeOptions = readAutorouteOptions(request.route ?? {}, project.board.type);
   const now = request.now ?? (() => Date.now());
   const started = now();
-  const model = preparePlacement(project, {cuts: routeOptions.cuts}, request.ids);
-  const judge = settings.spacing === "auto" && model.parts.length > 0 && !!project.requirements?.nets.length;
-  const known = new Set(checkBoard(project).map(problem => JSON.stringify(problem)));
   const thorough = settings.effort === "thorough";
-  const run = (long: boolean, start: number, share: number) => search(
-    project, model, settings, known, judge ? routeOptions : undefined, request.seed ?? 1, long,
-    fraction => request.onProgress?.(start + share * fraction),
-  );
-  let {best, tries} = run(thorough, 0, thorough ? 0.8 : 0.99);
-  // A longer cooling schedule can settle in a different layout. If it left parts or
-  // connections out, give the shorter schedule the same seed and keep the better result.
-  if (thorough && (best.unplaced.length || best.failedNets.size || (judge && !best.routed))) {
-    const quick = run(false, 0.8, 0.19);
-    tries += quick.tries;
-    if (better(quick.best, best)) best = quick.best;
+  // Parts no breadboard takes are left out from the start, not to add more for them in vain.
+  const asked = partsToPlace(project.requirements, placedIds(project)).filter(({id}) => !request.ids || request.ids.includes(id));
+  const wontPlugIn = project.board.type === "breadboard" ? asked.filter(part => part.part?.kind === "advanced-component" && !plugsIn(project, part, settings)) : [];
+  const ids = wontPlugIn.length ? asked.filter(part => !wontPlugIn.includes(part)).map(({id}) => id) : request.ids;
+  // The breadboards parts are to go on must all be there.
+  const letters = [...new Set(Object.values(request.boards ?? {}))];
+  const breadboards = settings.addBreadboards
+    ? breadboardsToTry(project).filter(({arrangement}) => letters.every(letter => boardsIn(arrangement).some(board => board.letter === letter)))
+      .map(setup => onBreadboards(project, setup))
+    : [];
+  let tries = 0;
+  const layOut = (on: Bench, long: boolean, start: number, share: number): Layout => {
+    const more = countOf(on.project) > countOf(project) ? countOf(on.project) : undefined;
+    const found = search(on, settings, request.seed ?? 1, long, fraction => request.onProgress?.(start + share * fraction, more));
+    tries += found.tries;
+    return found.best;
+  };
+  const prepare = (on: ProjectFile): Bench => {
+    const model = preparePlacement(on, {cuts: routeOptions.cuts}, ids, request.boards);
+    // On breadboards whatever the spacing, to see whether they're enough.
+    const judge = (settings.spacing === "auto" || breadboards.length > 0) && model.parts.length > 0 && !!on.requirements?.nets.length;
+    return {project: on, model, known: new Set(checkBoard(on).map(problem => JSON.stringify(problem))), ...(judge ? {route: routeOptions} : {})};
+  };
+
+  let bench: Bench;
+  let best: Layout;
+  if (breadboards.length > 1) {
+    ({bench, best} = onEnoughBreadboards(breadboards, prepare, layOut, settings, now));
+  } else {
+    bench = prepare(breadboards[0] ?? project);
+    best = layOut(bench, thorough, 0, thorough ? 0.8 : 0.99);
+    // A longer cooling schedule can settle in a different layout. If it left parts or
+    // connections out, give the shorter schedule the same seed and keep the better result.
+    if (thorough && (best.unplaced.length || best.failedNets.size || (bench.route && !best.routed))) {
+      const quick = layOut(bench, false, 0.8, 0.19);
+      if (better(quick, best)) best = quick;
+    }
   }
 
   const {parts, cuts, unplaced, routed} = best;
+  const {model} = bench;
+  const {board} = bench.project;
   for (const {id, ref} of model.unknown) unplaced.push({id, ref, reason: "unknown"});
-  const lines = ratsnest(withParts(project, parts, cuts));
+  for (const {id, ref} of wontPlugIn) unplaced.push({id, ref, reason: "wont-plug-in"});
+  const lines = ratsnest(withParts(bench.project, parts, cuts));
   request.onProgress?.(1);
   return {
     parts,
     cuts,
+    ...(parts.length && board.type === "breadboard" && project.board.type === "breadboard" && !sameBreadboards(board, project.board) ? {board} : {}),
     unplaced,
     stats: {
       placed: parts.length,
-      toPlace: model.parts.length + model.unknown.length,
+      toPlace: model.parts.length + model.unknown.length + wontPlugIn.length,
       ratsnest: Math.round(lines.reduce((sum, line) => sum + Math.hypot(line.to.at[0] - line.from.at[0], line.to.at[1] - line.from.at[1]), 0)),
       cuts: cuts.length,
       spacing: best.spacing,
@@ -163,16 +222,123 @@ export function autoplace(project: ProjectFile, options: Partial<AutoplaceOption
   };
 }
 
+const countOf = ({board}: ProjectFile) => board.type === "breadboard" ? breadboardCount(board) : 1;
+
+// What a layout leaves to want another breadboard for: parts with no place on the board, connections
+// the autorouter doesn't make, and wires it can only plug in under a part. For those alone, another
+// one has to do away with most of them.
+const partsOut = (layout: Layout) => layout.unplaced.length + layout.offBoard;
+const isComplete = (layout: Layout) => !partsOut(layout) && !layout.missing && !layout.hidden;
+function leavesLess(layout: Layout, than: Layout): boolean {
+  const parts = partsOut(layout) - partsOut(than), wires = layout.missing - than.missing;
+  return parts < 0 || (!parts && (wires < 0 || (!wires && layout.hidden * 3 <= than.hidden && than.hidden > 0)));
+}
+
+// A layout this close to complete by the quick look may be made so by the longer one, on the same
+// breadboards.
+const NEARLY = 2;
+
+// The parts laid out on the first of the `boards` (breadboardsToTry(): more and more breadboards) that
+// hold them all, wired, or that leave the least out: quick looks to find which, then, if there's time to
+// be thorough, a longer one there.
+function onEnoughBreadboards(
+  boards: ProjectFile[], prepare: (on: ProjectFile) => Bench, layOut: (on: Bench, long: boolean, start: number, share: number) => Layout,
+  settings: AutoplaceOptions, now: () => number,
+): {bench: Bench; best: Layout} {
+  const thorough = settings.effort === "thorough";
+  // How far it's got: each look takes its share of what's left.
+  let done = 0;
+  const look = (on: Bench, long: boolean): Layout => {
+    const share = (0.99 - done) * (long ? 0.95 : thorough ? 0.25 : 0.7);
+    const layout = layOut(on, long, done, share);
+    done += share;
+    if (thorough && layout.missing) rewire(on, layout, now);
+    return layout;
+  };
+
+  let bench = prepare(boards[0]);
+  let left = partsLeft(bench.model, settings);
+  let at = 0;
+  for (let i = 1; left > 0 && i < boards.length; i++) {
+    const next = prepare(boards[i]);
+    const count = partsLeft(next.model, settings);
+    if (count >= left) continue;
+    left = count;
+    at = i;
+    bench = next;
+  }
+  let best = look(bench, false);
+  let fewer: Bench | undefined;
+  for (let i = at + 1; i < boards.length && !isComplete(best); i++) {
+    const next = prepare(boards[i]);
+    const layout = look(next, false);
+    if (!leavesLess(layout, best)) {
+      // Another breadboard didn't help, so neither would more; moving one says nothing of that.
+      if (countOf(boards[i]) > countOf(bench.project)) break;
+      continue;
+    }
+    fewer = !partsOut(best) && best.missing + best.hidden <= NEARLY ? bench : undefined;
+    bench = next;
+    best = layout;
+  }
+  if (!thorough) return {bench, best};
+  if (fewer) {
+    const layout = look(fewer, true);
+    if (isComplete(layout)) return {bench: fewer, best: layout};
+  }
+  const longer = look(bench, true);
+  return {bench, best: better(longer, best) ? longer : best};
+}
+
+// Whether breadboards can take the required part `part` at all: whether it finds a place alone on bare ones
+// of the biggest size.
+function plugsIn(project: ProjectFile, part: RequiredComponent, settings: AutoplaceOptions): boolean {
+  const bare = onBreadboards({
+    ...project, wires: [], placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [],
+    ...(project.requirements ? {requirements: {...project.requirements, components: [part]}} : {}),
+  }, {size: "full"});
+  return breadboardsToTry(bare).some(setup => {
+    const model = preparePlacement(onBreadboards(bare, setup), {cuts: false});
+    // One the catalog doesn't know is reported as that.
+    return !model.parts.length || partsLeft(model, settings) === 0;
+  });
+}
+
+// How many of the parts to place find no room on the board, placed as close together as the spacing
+// asked for allows, in the first places found.
+function partsLeft(model: PlaceModel, settings: AutoplaceOptions): number {
+  const gaps = SPACING_GAPS[settings.spacing === "auto" ? "compact" : settings.spacing];
+  const placer = new Placer(model, {
+    chipGap: gaps.chips, otherGap: gaps.others, connectorsAtEdges: settings.connectorsAtEdges,
+    decouplingNearChips: settings.decouplingNearChips, preferDipClearance: false,
+  });
+  const unplaced = construct(placer);
+  if (unplaced.length) placeLeftovers(placer, unplaced);
+  return model.parts.filter((_, p) => placer.shape[p] < 0 || placer.isOffBoard(p)).length;
+}
+
+// Layouts are judged by the autorouter at its quickest: what it leaves out, a longer look may make.
+function rewire({project, route}: Bench, layout: Layout, now: () => number) {
+  if (!route || !layout.routed) return;
+  const {connections, made, hidden} = autoroute(withParts(project, layout.parts, layout.cuts), {...route, effort: "thorough"}, {now}).stats;
+  if (connections - made >= layout.missing) return;
+  layout.missing = connections - made;
+  layout.hidden = hidden;
+  layout.routed = {connections, made};
+}
+
 function search(
-  project: ProjectFile, model: PlaceModel, settings: AutoplaceOptions, known: Set<string>,
-  route: AutorouteOptions | undefined, seed: number, thorough: boolean, progress: (fraction: number) => void,
+  bench: Bench, settings: AutoplaceOptions, seed: number, thorough: boolean, progress: (fraction: number) => void,
 ): {best: Layout; tries: number} {
+  const {model, route} = bench;
   const spacings: Layout["spacing"][] = settings.spacing === "auto" ? ["roomy", "normal", "compact"] : [settings.spacing];
   const seeds = thorough && spacings.length === 1 ? 3 : 1;
   const attempts = seeds * spacings.length;
   const random = seededRandom(seed);
-  // Large supply nets are expensive to evaluate (quadratic tree construction).
-  const fanout = Math.max(1, ...model.nets.map(net => net.fixed.length + net.pins.length));
+  // Large nets are expensive to evaluate (quadratic tree construction), but for the supply along a
+  // breadboard's rails.
+  const railed = (net: PlaceModel["nets"][number]) => model.rails.length > 0 && !!net.supply && net.supply !== "negative";
+  const fanout = Math.max(1, ...model.nets.filter(net => !railed(net)).map(net => net.fixed.length + net.pins.length));
   const work = Math.max(1, (fanout / 12) ** 2, model.parts.length / 50);
   const steps = Math.ceil((thorough ? 900_000 : 262_500) * Math.min(1, model.parts.length / 10) / attempts / work);
   let tries = 0;
@@ -190,7 +356,7 @@ function search(
       polish(placer);
       recentre(placer);
       if (unplaced.length) placeLeftovers(placer, unplaced);
-      const layout = checkLayout(project, placer, spacing, settings.icMounting, known, route);
+      const layout = checkLayout(bench, placer, spacing, settings.icMounting);
       if (!best || better(layout, best)) best = layout;
       tries++;
       progress(tries / attempts * 0.95);
@@ -209,7 +375,7 @@ function search(
       retries--;
       tries++;
       progress(0.95 + 0.05 * (limit - retries) / limit);
-      const candidate = checkLayout(project, current.placer, current.spacing, settings.icMounting, known, route);
+      const candidate = checkLayout(bench, current.placer, current.spacing, settings.icMounting);
       // A retry must make a new connection. Cosmetic improvements can exhaust the retries
       // before reaching another pin of the failed net.
       if (candidate.missing >= current.missing || !better(candidate, current)) return false;
@@ -223,9 +389,7 @@ function search(
 
 // Validate each candidate before ranking it. Every failed round removes at least one part.
 // Rebuild cuts after each removal, so the router judges exactly what the caller will receive.
-function checkLayout(project: ProjectFile, placer: Placer, spacing: Layout["spacing"], icMounting: AutoplaceOptions["icMounting"],
-  known: Set<string>, route?: AutorouteOptions): Layout {
-  const model = placer.model;
+function checkLayout({project, model, known, route}: Bench, placer: Placer, spacing: Layout["spacing"], icMounting: AutoplaceOptions["icMounting"]): Layout {
   const entries = new Map<number, PlacedEntry>();
   const unplaced: AutoplaceResult["unplaced"] = [];
   model.parts.forEach((part, p) => {
@@ -259,11 +423,12 @@ function checkLayout(project: ProjectFile, placer: Placer, spacing: Layout["spac
   }
   const offBoard = [...entries.keys()].filter(p => placer.isOffBoard(p)).length;
   const rank = [unplaced.length, offBoard];
-  const layout: Layout = {spacing, placer, parts: [...entries.values()], cuts, unplaced, rank, failedNets: new Set(), missing: 0};
+  const layout: Layout = {spacing, placer, parts: [...entries.values()], cuts, unplaced, offBoard, rank, failedNets: new Set(), missing: 0, hidden: 0};
   if (route && entries.size) {
     // A single fast pass has bounded rounds. Give every candidate the same work regardless of CPU speed.
     const result = autoroute(placed, {...route, effort: "fast"}, {now: () => 0});
-    const {connections, made, length, bends, crossings, wires} = result.stats;
+    const {connections, made, hidden, length, bends, crossings, wires} = result.stats;
+    layout.hidden = hidden;
     const wired = withAdditions(placed, result.wires, result.cuts);
     const faults = faultyParts(known, wired, model, entries);
     for (const net of result.nets) {
@@ -271,7 +436,7 @@ function checkLayout(project: ProjectFile, placer: Placer, spacing: Layout["spac
       if (net.missing) layout.failedNets.add(net.id);
     }
     if (!faults.size && layout.missing === connections - made) layout.routed = {connections, made};
-    rank.push(faults.size, layout.missing, crossings, cuts.length + result.cuts.length, bends, length, wires, areaOf(placed));
+    rank.push(faults.size, layout.missing, hidden, crossings, cuts.length + result.cuts.length, bends, length, wires, areaOf(placed));
   } else {
     // With no routing comparison, prefer room where possible, then the cheaper seed.
     rank.push(["roomy", "normal", "compact"].indexOf(spacing), placer.total);

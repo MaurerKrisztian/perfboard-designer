@@ -10,7 +10,7 @@ const reply = (message: AutoplaceReply) => self.postMessage(message);
 self.onmessage = (event: MessageEvent<AutoplaceJob>) => {
   const {project, options, route, ids, seed} = event.data;
   try {
-    const result = autoplace(project, options, {ids, seed, route, onProgress: done => reply({type: "progress", done})});
+    const result = autoplace(project, options, {ids, seed, route, onProgress: (done, breadboards) => reply({type: "progress", done, breadboards})});
     reply({type: "result", result});
   } catch (err) {
     reply({type: "error", message: err instanceof Error ? err.message : String(err)});

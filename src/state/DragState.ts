@@ -11,6 +11,9 @@ export class DragState {
   // Dot nearest the cursor as of the last committed step. Everything translates by the delta
   // between this and the dot nearest the cursor now, which is what keeps the grab offset.
   static grabDot?: IDot;
+  // The dot nearest the cursor when it was picked up: a chip dragged over a breadboard is held where
+  // the cursor has carried it since, and goes in the nearest holes that take it.
+  static pickedUpAt?: IDot;
   // Where each was when the drag started (each part's anchor dots, each wire's points), for the
   // history entry and for cancelling.
   static partOrigins: IDot[][] = [];

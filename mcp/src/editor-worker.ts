@@ -10,8 +10,8 @@ import {registerBoardTools} from "./tools/board-tools";
 import {registerSchematicTools} from "./tools/schematic-tools";
 import {registerShareLinkTools, PUBLIC_EDITOR_URL} from "./tools/share-link-tools";
 import {heldProject, holdProject} from "./project-handles";
-import {layoutView} from "./layout-source";
-import {editOp} from "./edit-ops";
+import {drawnView, layoutOfOps, layoutView} from "./layout-source";
+import {editOp, type GivenOp} from "./edit-ops";
 import {partList, type ProjectFile, readShareFragment, relayoutSchematic, requirementsFollowSchematic} from "./editor";
 
 type Result = {isError?: boolean; content: {text?: string}[]};
@@ -75,20 +75,23 @@ async function execute({project, steps, breadboard, link, name, expectNets}: {
       if (tool === "new_project" && params.example) throw new Error("Use File → Examples to open an example.");
     } else {
       params.projectId = held.id;
-      if (breadboard && ["edit_project","autoplace","autoroute","get_nets","get_pin_positions","validate_project"].includes(tool)) {
-        params.layout ??= "breadboard";
+      // The side in front, unless its ops say which one they're for.
+      if (["edit_project", "autoplace", "autoroute", "get_nets", "get_pin_positions", "validate_project", "render_board", "show_board"].includes(tool)
+        && params.view === undefined) {
+        const meant = tool === "edit_project" && Array.isArray(params.ops) ? layoutOfOps(params.ops as GivenOp[]) : undefined;
+        params.layout ??= (meant === "both" ? undefined : meant) ?? (breadboard ? "breadboard" : "board");
       }
     }
     // Images use the browser's renderer, including for the MCP Apps show_board view.
     if (tool === "show_board" || (tool === "render_board" && (params.format === "png" ||
       (!params.format && !params.area) || params.view === "schematic"))) {
-      view = String(params.view ?? (breadboard ? "breadboard" : "board"));
-      if (!["board","breadboard","schematic"].includes(view)) throw new Error("Unknown view.");
+      const drawn = drawnView(held.project, params.view as Parameters<typeof drawnView>[1], params.layout as Parameters<typeof drawnView>[2]);
+      if (typeof drawn !== "string" || !["board","breadboard","schematic"].includes(drawn)) throw new Error("Unknown view.");
+      view = drawn;
       if (view === "schematic" && !held.project.schematic) throw new Error("No schematic yet. Ask to draw one from the board.");
       picture = structuredClone(layoutView(held.project, view === "breadboard" ? "breadboard" : "board"));
       continue;
     }
-    if (tool === "render_board" && breadboard) params.view ??= "breadboard";
     // get_project normally exports the entire file and a handle. Only expose circuit facts
     // in the assistant. Include intended nets even on a schematic with no physical parts.
     if (tool === "get_project") {

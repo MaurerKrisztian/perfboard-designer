@@ -15,6 +15,7 @@ import {ViewState} from "../../state/ViewState";
 import type {IDot} from "../../interfaces/dot.interface";
 import {editorView} from "../board-canvas/editor-view";
 import {behaviorOf} from "../tools";
+import {REFUSED_COLOR} from "../tools/tool";
 import {isDragging} from "../component-drag";
 import {wireDragFrom, wireDragKind, wireDragRoute} from "../wire-drag";
 import {isReshaping} from "../wire-reshape";
@@ -77,6 +78,7 @@ export function marks3d(project: ProjectFile): BoardMarks {
     if (preview?.parts) marks.ghosts = preview.parts;
     if (preview?.route) marks.route = route(preview.route.points, preview.route.kind, preview.route.ringEnd);
     if (preview?.ring) marks.rings = [{at: preview.ring.dot.mount?.center ?? toGridPos(preview.ring.dot), color: preview.ring.color}];
+    if (preview?.inTheWay?.length) marks.rings = [...(marks.rings ?? []), ...preview.inTheWay.map(at => ({at, color: REFUSED_COLOR}))];
   }
 
   // A surface-mount part is under the board, so from above it's seen through it, a little off its pads
