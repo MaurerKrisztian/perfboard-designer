@@ -146,6 +146,7 @@
           <li><a href="#build-mode">Build it step by step</a></li>
           <li><a href="#schematic">Draw the schematic</a></li>
           <li><a href="#breadboard">Try it on a breadboard</a></li>
+          <li><a href="#several-breadboards">Several breadboards</a></li>
           <li><a href="#requirements">Required connections</a> and <a href="#kicad">importing from KiCad</a></li>
           <li><a href="#autoplace">Auto-place</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
@@ -1067,8 +1068,9 @@
               <strong>Breadboard</strong> section under <strong>Setup</strong>. What's on it keeps its hole when you
               change size, where it fits. The editor asks before removing anything, including rail connections. Undo restores the previous size and contents.</li>
             <li><strong>Place parts</strong> as on a board: pick one and click a hole. A chip comes in
-              turned to straddle the middle channel, pin 1 at the bottom left in row e. Leads and pins
-              only go where the breadboard has holes.</li>
+              turned to straddle the middle channel, pin 1 at the bottom left in row e, and clicks into
+              the nearest place it fits, so you needn't line it up. <kbd>R</kbd> turns it the other
+              way round. Leads and pins only go in free holes, one each.</li>
             <li><strong>Wire it</strong> with jumper wires: drag from hole to hole, or pick
               <strong>Wire</strong> (<kbd>W</kbd>). Start or end a wire on a part's pin and it goes in
               the nearest empty hole of that pin's strip. A chain of jumpers uses a separate hole for each end.</li>
@@ -1090,6 +1092,51 @@
               do it. The circuit view and the 3D view show the breadboard too, and so do the
               <a href="#export-pdf">project PDF</a> and a shared board's page. An
               <a href="#ai">AI assistant</a> can build it on the breadboard as well.</li>
+            <li><strong>Out of room?</strong> Put
+              <a href="#several-breadboards">up to four breadboards</a> together, to the right or below.</li>
+          </ul>
+        </section>
+        <section id="several-breadboards">
+          <h2>Several breadboards, and wide dev boards</h2>
+          <p>A bigger circuit, or an ESP32 or NodeMCU board that covers the holes beside its own pins,
+            needs more than one breadboard. Click <strong>Add breadboard</strong> to the right of the one
+            you have, or below it, and another of the same size goes in there, up to four: A, B, C and D.
+            The <strong>Breadboard</strong> section under <strong>Setup</strong> shows them as a small map
+            with a <strong>+</strong> in every free place, and so does a new project when you pick
+            Breadboard.</p>
+          <ul>
+            <li><strong>To the right, below or both</strong>: a long row, a stack, an L or two by two. Each
+              keeps its letter and everything on it as others come and go. On a phone, the places to the
+              right are on the map, under <strong>More</strong>.</li>
+            <li><strong>Each board is its own</strong>, as on your bench: nothing joins them but the
+              jumpers you run between them, not even their power rails. Holes are named by their board:
+              A:a12, B:top +5. The checks and the <strong>Ratsnest</strong> show a connection still
+              missing between two boards like any other.</li>
+            <li><strong>A wide dev board across two breadboards</strong>: on one breadboard, a dev board 0.9″
+              wide or more leaves one free hole by each pin, or none on one side. Pick it in the parts
+              list and click <strong>Span two boards</strong> in the bar over the board: a second
+              breadboard goes in below, just far enough away (an empty one beside it moves there
+              instead). Click near the gap and the dev board drops
+              across it, one row of pins in each breadboard, with four free holes by every pin. If a
+              wire or part is in its way, that hole is ringed in red and named (A:a14 is taken): move
+              it along its strip and try again.</li>
+            <li><strong>Gap</strong> is the number of empty rows between a breadboard and the one below it,
+              and says which dev board it fits. It's set for the dev boards your project has until you set
+              it yourself. What's on the boards moves with them, and a dev board across two stays in when
+              its pins still reach. Breadboards beside each other touch.</li>
+            <li><strong>On your bench</strong>: real breadboards stand a little further apart than drawn,
+              as their rails are wider. Push two together along their long sides and a 1.0″ dev board
+              reaches across as they are. For a 0.9″ one, first take off one of the two rail strips
+              between them (on many breadboards they come off), leave a little space, and wire to the
+              strip you keep.</li>
+            <li><strong>Let it do it for you</strong>: <a href="#autoplace">Auto-place</a> adds
+              breadboards when the parts don't fit or can't all be wired, puts each chip on one with room for
+              its own parts beside it and a wide dev
+              board across two, and says so in its summary. <a href="#autoroute">Autoroute</a> then runs
+              the jumpers between the boards, the supply's from rail to rail too.</li>
+            <li><strong>Take one away</strong> with the ✕ on its tile in the map; pointing at it outlines
+              the board it means. The editor asks first if anything is on that board or wired to it. The
+              others stay where they are. <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it all back.</li>
           </ul>
         </section>
         <section id="requirements">
@@ -1185,7 +1232,8 @@
               lead goes in a hole of its own.</li>
             <li>On a stripboard it puts the pins of one net along the same strip, so the strips do the
               wiring, and cuts the strips where two nets meet. On a <a href="#breadboard">breadboard</a>
-              it plugs chips in across the middle channel and lets each net share strips of five.</li>
+              it plugs chips in across the middle channel, lets each net share strips of five, and adds
+              <a href="#several-breadboards">another breadboard</a> when the circuit needs one.</li>
             <li>It tries a few layouts, from roomy to compact, has the autorouter wire each, and keeps
               the one that wires best: the summary says how it went. With <strong>Wire it too</strong>
               on (as it is at first), the autorouter then wires the board for you.</li>
@@ -1193,11 +1241,12 @@
               back off, and the wiring added after them. <strong>Another layout</strong> lays the same
               parts out another way. A part it found no room for stays in To place: make the board
               bigger, or give it space round the board for parts on the case, where it puts what won't
-              fit on the board.</li>
+              fit on the board. On a breadboard with <strong>Add breadboards</strong> turned off, its
+              summary offers <strong>Add a breadboard</strong> for them.</li>
             <li>The gear in To place opens <strong>Auto-place settings</strong>: the room it leaves
               between parts (Best, Compact, Normal with a free hole round each chip, or Roomy with one
               round every part), connectors at the edges, decoupling capacitors by their chips, whether
-              to wire it too, and a quick or a thorough search. It works in the background;
+              it may add breadboards, whether to wire it too, and a quick or a thorough search. It works in the background;
               <strong>Stop</strong> ends it without placing anything.</li>
             <li>On perfboard and stripboard, choose <strong>IC mounting</strong> in Auto-place settings.
               Pick <strong>IC socket</strong> (the default) or <strong>Direct solder</strong>.
@@ -1226,6 +1275,11 @@
               solder paths on the copper side where they fit and jumpers on top to get across them; on a
               stripboard it wires along the strips, cuts them where two nets would meet, and adds links.
               Parts off the board get a lead to their net, one plug per header pin.</li>
+            <li>On a <a href="#breadboard">breadboard</a> it runs jumpers from strip to strip, and from
+              board to board when you have several, each end in an empty hole, with the supply along the
+              rails. A jumper may arch over a hole that's taken, as a loose one does. Where a wide dev
+              board leaves a strip no other hole, a jumper goes in under it: the summary says so, and
+              that <a href="#several-breadboards">two breadboards</a> would avoid it.</li>
             <li>Everything it adds is one step: <strong>Undo</strong> in its summary, or
               <kbd>Ctrl</kbd>+<kbd>Z</kbd>, takes it all back. The summary says what it added, and names
               any net it couldn't wire and why; click one to light up its pins.</li>
@@ -1313,7 +1367,7 @@
             project name in the header, or <strong>File › Open Project…</strong>, to see them all
             with thumbnails, and open, rename, duplicate or delete them. <strong>File › New Project…</strong>
             opens setup directly. Enter a name or keep the suggested one. Choose <strong>Schematic</strong>
-            for a blank drawing, <strong>Breadboard</strong> for Mini, Half or Full, or
+            for a blank drawing, <strong>Breadboard</strong> for one or more of them, Mini, Half or Full, or
             <strong>Perfboard</strong> or <strong>Stripboard</strong> to set the board dimensions.
             Check the preview and click <strong>Create project</strong>. Your parts library stays available.
             Each project starts empty.
