@@ -6,7 +6,7 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/watch/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <priority>0.8</priority>
     <video:video>
       <video:thumbnail_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.jpg</video:thumbnail_loc>
@@ -15,6 +15,19 @@
       <video:content_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.mp4</video:content_loc>
       <video:duration>554</video:duration>
       <video:publication_date>2026-12-06T20:00:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/watch/breadboards/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/breadboards.jpg</video:thumbnail_loc>
+      <video:title>One circuit across two breadboards</video:title>
+      <video:description>Fit an ESP32 across two breadboards, then watch Perfboard Designer place 11 parts for an LED chaser, wire all 11 nets and show the result in 3D.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/breadboards.mp4</video:content_loc>
+      <video:duration>25</video:duration>
+      <video:publication_date>2026-12-25T11:20:00+01:00</video:publication_date>
     </video:video>
   </url>
   <url>

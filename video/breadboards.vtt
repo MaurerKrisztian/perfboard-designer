@@ -1,0 +1,29 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+[Upbeat electronic music]
+Two boards. One circuit.
+
+00:00:04.000 --> 00:00:08.000
+Add up to four breadboards.
+[Clicks as boards snap into place]
+
+00:00:08.000 --> 00:00:12.000
+An ESP32 bridges the gap,
+one row of pins on each board.
+
+00:00:12.000 --> 00:00:14.000
+Start with an LED chaser schematic.
+
+00:00:14.000 --> 00:00:16.500
+Auto-place 11 parts.
+
+00:00:16.500 --> 00:00:19.500
+Autoroute connects all 11 nets.
+
+00:00:19.500 --> 00:00:22.000
+Inspect the circuit in 3D.
+
+00:00:22.000 --> 00:00:25.000
+Build it yourself at perfboarddesigner.com.
+[Music fades]
