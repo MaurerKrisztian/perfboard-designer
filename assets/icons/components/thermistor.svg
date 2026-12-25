@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 60" width="76" height="60" role="img" aria-label="NTC thermistor with a blue identification dot, top view">
-  <path d="M13 7Q38 0 63 7q10 6 10 23T63 53Q38 60 13 53Q3 47 3 30T13 7Z" fill="#8f9aa6" stroke="#d5dde5" stroke-width="3"/>
-  <path d="M15 13Q38 7 61 13" fill="none" stroke="#bfcbd5" stroke-width="4" stroke-linecap="round"/>
-  <ellipse cx="38" cy="29" rx="15" ry="12" fill="#236eb4" stroke="#7fbcf2" stroke-width="2"/>
-  <path d="M13 48Q38 55 63 48" fill="none" stroke="#667587" stroke-width="3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74.8 59.1" width="74.8" height="59.1"><defs><radialGradient id="g0" cx=".38" cy=".3" r=".78"><stop offset="0" stop-color="#6f757c"/><stop offset=".5" stop-color="#3c4046"/><stop offset="1" stop-color="#17191c"/></radialGradient></defs><g transform="scale(19.685) translate(1.8999 1.5011)"><path d="M-1.85 0A1.85 1.45 0 0 1 1.85 0A1.85 1.45 0 0 1 -1.85 0Z" fill="url(#g0)" stroke="#0d0f11" stroke-width=".08"/><ellipse cx=".1" cy=".12" rx=".74" ry=".61" fill="#2f7dd1" stroke="#1b4f8a" stroke-width=".07"/><ellipse cx="-.6" cy="-.72" rx=".65" ry=".24" fill="#fff" opacity=".5"/></g></svg>

@@ -47,6 +47,12 @@ export interface PartArtist<Entry> {
   // Chips lie flat under the board's holes and wires; everything else stands above the wires.
   layer: "under-board" | "over-wires";
   draw(painter: Painter, entry: Entry, look: PartLook): void;
+  // The shadow it throws on the board, drawn before every part of its layer, so none falls on a
+  // neighbour's body. Only for the realistic board from above.
+  drawShadow?(painter: Painter, entry: Entry): void;
+  // What of it lies on the holes' pads, drawn once they are, under the wires (a DIP chip's legs). Only for
+  // parts under the holes (chips).
+  drawOverHoles?(painter: Painter, entry: Entry): void;
   // The part as the circuit view shows it: its schematic symbol (symbols/), or a box with its name,
   // inside the footprint `draw` covers, so clicks find it the same.
   drawSymbol(painter: Painter, entry: Entry, look: PartLook): void;
@@ -58,7 +64,7 @@ export interface PartArtist<Entry> {
   drawGlassText?(painter: Painter, entry: Entry, look: PartLook): void;
   // Drawn after every part, but under the labels: marks on its pins, so pins its body (or another
   // part) covers still show.
-  drawPinMarks?(painter: Painter, entry: Entry): void;
+  drawPinMarks?(painter: Painter, entry: Entry, look: PartLook): void;
   // What its body stands over: whether a point (drawing px) is under it. A junction there goes
   // under the part with the wires, and shows through it faded as they do, rather than over the
   // body. Absent for parts lying under the wires (chips).

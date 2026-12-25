@@ -1,5 +1,5 @@
 import {Group} from "three";
-import {getIcDefinition, IC_DEFINITIONS} from "../../parts/ic-definitions";
+import {catalogDevBoard, DEV_BOARD_EDGE, LED_LIGHTS, PIN_NAME_ROOM, PIN_NAMES_IN, plainBoard} from "../../parts/dev-boards";
 import {PITCH, SceneKit} from "../scene-kit";
 import {rectangle} from "../shapes";
 import {MODULE_BOARD_TOP, moduleJoints, modulePosts, printPads} from "./custom-module";
@@ -10,15 +10,10 @@ import {BoardParts} from "./pcb-parts";
 // Dev boards: a module between two rows of pins, built upright round its pins' middle (pin 1 back left)
 // for build-ics.ts to turn and put in place. Each of the catalog's has what tells it apart, where the
 // real one has it: the socket and the chip, the buttons, the radio. Any other (the user's own, an old
-// file's) gets a plain blue one that fits its size.
+// file's) gets a plain blue one that fits its size. The 2D board's pictures of them (tools/part-art) are
+// drawn from the looks here too.
 
-// The board runs this far past the pins at its sides and ends, and further at pin 1's end, where most
-// have their USB socket.
-const SIDE = 1.3, END = 1.27, SOCKET_END = 2.2;
-// A socket stands out past the board's edge.
-const PROUD = 1;
-// The names printed beside the pins take this much in from them.
-const NAMES = 1.2, NAME_ROOM = 2.3;
+const {side: SIDE, end: END, socketEnd: SOCKET_END, proud: PROUD} = DEV_BOARD_EDGE;
 
 interface DevBoard {
   mask: string;
@@ -36,7 +31,7 @@ interface DevBoard {
 const padRow = (count: number, z: number, pitch = 2): Drill[] =>
   Array.from({length: count}, (_, i) => ({x: (i - (count - 1) / 2) * pitch, z, r: 0.45, ring: 0.36}));
 
-const [RED, GREEN, BLUE, AMBER] = ["#ff5a4d", "#5fe08a", "#5aa2ff", "#ffc04a"];
+const {red: RED, green: GREEN, blue: BLUE, amber: AMBER} = LED_LIGHTS;
 
 // The radio modules the ESP boards carry, soldered on by their edges with the antenna toward pin 1's end.
 const esp8266 = (on: BoardParts, z: number, depth = 24) =>
@@ -44,7 +39,7 @@ const esp8266 = (on: BoardParts, z: number, depth = 24) =>
 const esp32 = (on: BoardParts, z: number, width: number, name: string, marks: string[]) =>
   on.radio(0, z, [width, 25], {key: `${name}:${width}`, antenna: 6, can: [width - 2, 16.6, 2.6], marks: [name, ...marks], pads: 12});
 
-const LOOKS: Record<string, DevBoard> = {
+export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
   "arduino-nano": {
     mask: "#174f86", name: [11.4, 1.5],
     parts(on, end) {
@@ -260,47 +255,37 @@ const LOOKS: Record<string, DevBoard> = {
   },
 };
 
-// A board for any size: as much of a socket, a chip, a button and lights as there's room for.
-function plainBoard(width: number, length: number): DevBoard {
-  const end = length / 2;
-  // Between the names beside the pins, and from the socket to the far end.
-  const inner = width - 2 * (SIDE + NAMES + NAME_ROOM - 0.4);
-  const usb = inner >= 7 && length >= 14;
-  const from = -end + (usb ? 6.4 : 1), room = end - 1 - from;
-  const chip = Math.min(9, inner * (inner > 9 ? 0.62 : 0.7), room * 0.5);
-  const at = from + Math.max(chip * 0.78, room * 0.32);
-  const below = at + chip * 0.78;
-  const roomy = inner >= 7 && end - below > 12;
+// A board for any size (plainBoard() in src/parts/dev-boards.ts).
+function plainLook(width: number, length: number): DevBoard {
+  const {mask, name, usb, chip, button, lights} = plainBoard(width, length);
   return {
-    mask: "#1f4fa3",
-    // Past the chip, or with no room for one between the names, at pin 1's end, clear of the pins.
-    name: chip > 2 ? [Math.min(end - 1.6, below + (roomy ? 7.6 : (end - below) * 0.55)), Math.min(2, Math.max(0.8, (end - below) * 0.5))] : [-end + 1.65, 1.5],
-    parts(on) {
+    mask, name,
+    parts(on, end) {
       if (usb) on.usb("micro", 0, -end - PROUD);
-      if (chip > 2) {
-        on.chip(0, at, {size: [chip * 0.8, chip * 0.8], height: 1.1, legs: 8, pitch: chip * 0.08, four: true, reach: chip * 0.1, legWidth: chip * 0.042, turn: inner >= 7 ? 45 : 0});
+      if (chip) {
+        const {at, size, turn} = chip;
+        on.chip(0, at, {size: [size * 0.8, size * 0.8], height: 1.1, legs: 8, pitch: size * 0.08, four: true, reach: size * 0.1, legWidth: size * 0.042, turn});
       }
-      if (!roomy) return;
-      on.button(0, below + 2.4, 0, {size: [5, 3], height: 1.9});
-      [AMBER, RED, GREEN].forEach((color, i) => on.led((i - 1) * 2.3, below + 5.4, color, 90));
+      if (button !== undefined) on.button(0, button, 0, {size: [5, 3], height: 1.9});
+      if (lights !== undefined) [AMBER, RED, GREEN].forEach((color, i) => on.led((i - 1) * 2.3, lights, color, 90));
     },
   };
 }
 
 // The catalog's own board of that name, if it's that size too.
 function lookFor({name, pins, span}: UprightIc): DevBoard | undefined {
-  const own = getIcDefinition(IC_DEFINITIONS.find(def => def.name === name)?.id ?? "");
-  if (!own || own.heightPin * 2 !== pins.length || Math.abs((own.widthPin - 1) * PITCH - span) > 0.01) return;
-  return LOOKS[own.id];
+  const rows = span / PITCH;
+  const id = Math.abs(rows - Math.round(rows)) < 0.01 ? catalogDevBoard(name, pins.length / 2, Math.round(rows)) : undefined;
+  return id ? DEV_BOARD_LOOKS[id] : undefined;
 }
 
 export function buildDevBoard(kit: SceneKit, ic: UprightIc, wireLegs: boolean): Group {
   const {name, pins, rotation} = ic;
   const width = ic.span + 2 * SIDE, length = ic.length + 2 * END + SOCKET_END, end = length / 2;
-  const known = lookFor(ic), look = known ?? plainBoard(width, length);
+  const known = lookFor(ic), look = known ?? plainLook(width, length);
   const middle = -SOCKET_END / 2;
   const spots = pins.map(({x, z}) => ({x, z: z - middle}));
-  const {nameRoom = NAME_ROOM} = look;
+  const {nameRoom = PIN_NAME_ROOM} = look;
   const sideways = rotation % 180 !== 0;
   // The row of pins that's on the reader's right, or at the bottom.
   const last = rotation < 180 ? 1 : -1;
@@ -312,11 +297,11 @@ export function buildDevBoard(kit: SceneKit, ic: UprightIc, wireLegs: boolean): 
     // Every name the right way up for the reader, however the board's turned.
     pins.forEach(({pin, label = `${pin}`}, i) => {
       const {x, z} = spots[i], inward = -Math.sign(x) || 1;
-      if (sideways) on.text(label, x + inward * (NAMES + 0.45), z, NAME_ROOM, 1, {turn: -rotation});
-      else on.text(label, x + inward * NAMES, z, Math.min(nameRoom, ic.span / 2 - NAMES - 0.2), 1, {turn: -rotation, align: x * last > 0 ? "right" : "left"});
+      if (sideways) on.text(label, x + inward * (PIN_NAMES_IN + 0.45), z, PIN_NAME_ROOM, 1, {turn: -rotation});
+      else on.text(label, x + inward * PIN_NAMES_IN, z, Math.min(nameRoom, ic.span / 2 - PIN_NAMES_IN - 0.2), 1, {turn: -rotation, align: x * last > 0 ? "right" : "left"});
     });
     const [z, height] = look.name;
-    const room = z < spots[0].z - 1.6 ? width - 1.6 : Math.max(2, ic.span - 2 * (NAMES + nameRoom) - 0.4);
+    const room = z < spots[0].z - 1.6 ? width - 1.6 : Math.max(2, ic.span - 2 * (PIN_NAMES_IN + nameRoom) - 0.4);
     // Bottom to top where the board lies on its side.
     if (height) on.text(name.replace(/\s*\(.*$/, ""), 0, z, room, height, {turn: rotation === 90 || rotation === 180 ? 180 : 0, weight: "700"});
   };

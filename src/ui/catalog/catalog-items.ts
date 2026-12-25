@@ -2,7 +2,7 @@ import {COMPONENT_DEFINITIONS, getIconPath} from "../../parts/component-definiti
 import {ADVANCED_COMPONENT_DEFINITIONS, getAdvancedIconPath} from "../../parts/advanced-component-definitions";
 import {deleteCustomIc, Ic, selectIc} from "../../features/ic";
 import {getIcDefinition} from "../../parts/ic-definitions";
-import {customPartIconSvg, dipIconSvg, moduleIconSvg} from "../../board-render";
+import {chipIcon, customPartIconSvg} from "../../board-render";
 import {ToolState} from "../../state/ToolState";
 import {setActiveTool} from "../../features/active-tool";
 import {CategoryId} from "../../parts/catalog-categories";
@@ -127,7 +127,7 @@ export function buildCatalog(): CatalogItem[] {
     const def = ic.definitionId ? getIcDefinition(ic.definitionId) : undefined;
     items.push(onSchematicToo({
       key: icKey(ic), isAction: false, name: ic.name, categoryId: ic.category,
-      keywords: def?.keywords ?? [], iconPath: svgDataUri(ic.isModule ? moduleIconSvg() : dipIconSvg()), emoji: ic.category.indexOf("modules") === 0 ? "📟" : "📦",
+      keywords: def?.keywords ?? [], iconPath: chipIcon({name: ic.name, category: ic.category, widthPin: ic.widthPin, heightPin: ic.heightPin, rotation: 0}), emoji: ic.category.indexOf("modules") === 0 ? "📟" : "📦",
       activate: () => selectIc(ic.id),
       isArmed: () => {
         const active = ToolState.active;

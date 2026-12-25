@@ -67,10 +67,6 @@ export interface AdvancedComponentDefinition {
   // One spot per pin instead, for pins whose names have to read away from each other: a module's
   // two rows, each naming its pins inward.
   pinLabelOffsets?: PinOffset[];
-  // Where to center the value label on the part itself (grid units, unrotated, relative to
-  // pins[0]), for packages with a spot that reads like silkscreen (e.g. a MOSFET's black
-  // body). Parts without it get their value label next to the body instead.
-  valueLabelOffset?: PinOffset;
   unit?: ComponentUnit;
   // The value prompt still normalizes anything that parses as a `unit` quantity (so "10k"
   // becomes "10kΩ"), but keeps any other text as typed instead of rejecting it. For parts whose
@@ -166,9 +162,6 @@ const MOSFET_BODY_OUTLINE: PinOffset[] = [
 // The body reaches MOSFET_HALF_HEIGHT above the pin row, so the numbers have to clear that
 // (plus a little breathing room) to sit on the board rather than on the package artwork.
 const MOSFET_PIN_LABEL_OFFSET: PinOffset = {dx: 0, dy: -(MOSFET_HALF_HEIGHT + 0.24)};
-// Middle of mosfet.svg's black plastic, between the metal tab's edge (viewBox y=17) and the
-// bottom outline (y=40), out of a 46-tall viewBox mapped onto the body's height.
-const MOSFET_VALUE_LABEL_OFFSET: PinOffset = {dx: 1, dy: ((17 + 40) / 2 - 23) / 46 * (MOSFET_HALF_HEIGHT * 2)};
 // Physical footprint: a 5-hole-wide, 2-hole-tall flange (the pins sit on its bottom edge),
 // with a narrower 3-hole-wide, 3-hole-long bushing/shaft tab hanging off its middle.
 const POT_OUTLINE_PAD = 0.3;
@@ -387,7 +380,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["fet", "to-220", "irf"],
     pinOffsets: INLINE_3_PINS,
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET
   },
   {
     id: "potentiometer", refPrefix: "RV", category: "passives.resistors", buildStage: "tall", name: "Potentiometer", fallbackLabel: "POT", symbol: "potentiometer",
@@ -437,7 +430,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["IN", "GND", "OUT"],
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET
   },
   {
     id: "regulator-lm317", refPrefix: "U", category: "ics.power", name: "LM317 Adjustable Regulator (TO-220)", fallbackLabel: "LM317",
@@ -445,7 +438,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["ADJ", "OUT", "IN"],
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET
   },
   {
     id: "trimmer", refPrefix: "RV", category: "passives.resistors", buildStage: "medium", name: "Trimmer Potentiometer (3296W)", fallbackLabel: "TRIM", symbol: "potentiometer",
@@ -801,7 +794,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["GND", "OUT", "IN"],
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET
   },
   {
     // 100 mA regulator in TO-92, flat face toward the viewer.
@@ -819,7 +812,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["B", "C", "E"],
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET
   },
   {
     // TI LM35 in TO-92, flat face toward the viewer.
@@ -1130,7 +1123,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["bd139", "bd140", "bd135", "bd136", "mje340", "to-126", "npn", "pnp", "driver", "audio"],
     pinOffsets: INLINE_3_PINS, pinLabels: ["E", "C", "B"],
     bodyOutline: rectangularOutline(-0.575, -0.63, 2.575, 0.63), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -0.95}, valueLabelOffset: {dx: 1, dy: 0.15}
+    pinLabelOffset: {dx: 0, dy: -0.95}
   },
   // Fixed regulators in TO-220, for a board's main rail and for op amps' split supplies. The
   // negative ones have their own pin order, not the 78xx's.
@@ -1140,7 +1133,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["IN", "GND", "OUT"],
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET
   })),
   ...["7905", "7912", "7915"].map((part): AdvancedComponentDefinition => ({
     id: `regulator-${part}`, refPrefix: "U", category: "ics.power", name: `${part} Negative Regulator (TO-220)`, fallbackLabel: part,
@@ -1148,7 +1141,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["GND", "IN", "OUT"],
     bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET
   })),
   // Small speakers have solder tabs on their frame, not PC pins, and those tabs' spacing varies, so
   // these are reached with stiff wire legs. The frame fills the holes it's drawn over.

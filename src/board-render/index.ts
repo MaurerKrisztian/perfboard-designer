@@ -14,7 +14,7 @@ export {type BoardItem, type BoardStyle, type BoardView, PLAIN_VIEW} from "./boa
 
 // Painting surfaces.
 export type {
-  Font, GroupOptions, IconSize, LinearGradient, Paint, Painter, PathData, Point, ShapeStyle, Stamp, Stroke, TextStyle,
+  Font, GroupOptions, IconSize, LinearGradient, Paint, Painter, PathData, Point, RadialGradient, ShapeStyle, Stamp, Stroke, TextStyle,
 } from "./painter/painter";
 export {SvgPainter, type SvgIcons, type SvgPainterOptions} from "./painter/svg-painter";
 export {cssFont} from "./painter/fonts";
@@ -26,15 +26,13 @@ export type {BoardPart, PartLook} from "./artists/part-artist";
 // Geometry the editor's hit tests share with the drawing, so clicking and drawing agree.
 export {standardPartSpan, type StandardPartSpan} from "./artists/standard-geometry";
 export {advancedPartGeometry, type AdvancedGeometry, type Rect} from "./artists/advanced-geometry";
-// How far a chip's package reaches past its pins.
-export {DIP_OVERHANG} from "./artists/ic-package/dip-shape";
-export {MODULE_EDGE, MODULE_END} from "./artists/ic-package/module-shape";
+// Where a chip's or a dev board's body is round its pins.
+export {chipBody} from "./artists/ic-package/chip-body";
 
 // Catalog artwork for chips and dev boards.
-export {dipIconSvg} from "./artists/ic-package/dip-shape";
-export {moduleIconSvg} from "./artists/ic-package/module-shape";
 // Each placed part's catalog artwork, and a custom module's.
-export {customPartIconSvg, partIcons, svgDataUri} from "./part-icons";
+export {customPartIconSvg} from "./artists/custom-board";
+export {chipIcon, DEV_BOARD_ICON, DIP_ICON, partIcons, svgDataUri} from "./part-icons";
 
 // The picture beside an author's name on the builds site.
 export {makerMark} from "./maker-mark";

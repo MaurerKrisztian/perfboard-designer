@@ -1,9 +1,10 @@
 import {getAdvancedComponentDefinition, getAdvancedIconPath} from "../parts/advanced-component-definitions";
-import {getComponentDefinition, getIconPath} from "../parts/component-definitions";
-import {customPartShape, CustomPartSpec} from "../parts/custom-parts";
+import {COMPONENT_ICON_DIR, getComponentDefinition, getIconPath} from "../parts/component-definitions";
+import {customPartShape} from "../parts/custom-parts";
 import type {ProjectFile} from "../project-file/project-file";
-import {dipIconSvg} from "./artists/ic-package/dip-shape";
-import {moduleIconSvg} from "./artists/ic-package/module-shape";
+import {customPartIconSvg} from "./artists/custom-board";
+import {ChipPlace, isBoard} from "./artists/ic-package/chip-body";
+import {boardPicture} from "./artists/ic-package/module-shape";
 
 // Each placed part's catalog artwork, as the parts list shows it: the Nets panel's pins, the
 // component list, the project PDF and the shared board's page. An image source each: a catalog
@@ -12,15 +13,15 @@ import {moduleIconSvg} from "./artists/ic-package/module-shape";
 
 export const svgDataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
-// A small picture of a custom module: its body in its colour, a dot on each pin.
-export function customPartIconSvg(spec: CustomPartSpec): string {
-  const pitch = 10;
-  const width = spec.cols * pitch, height = spec.rows * pitch;
-  const fill = /^#[0-9a-f]{3,8}$/i.test(spec.color ?? "") ? spec.color : "#1f2937";
-  const pins = spec.pins.map(({at: [col, row]}, i) =>
-    `<circle cx="${col * pitch + pitch / 2}" cy="${row * pitch + pitch / 2}" r="2.6" fill="${i === 0 ? "#38bdf8" : "#e8d296"}"/>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 ${width + 2} ${height + 2}" width="${width + 2}" height="${height + 2}">`
-    + `<rect width="${width}" height="${height}" rx="2" fill="${fill}" stroke="#94a3b8" stroke-width="1"/>${pins}</svg>`;
+// Any DIP chip's picture, and any dev board's that has none of its own (tools/part-art writes both).
+export const DIP_ICON = `${COMPONENT_ICON_DIR}dip-chip.svg`;
+export const DEV_BOARD_ICON = `${COMPONENT_ICON_DIR}dev-board.svg`;
+
+// A dual-row part's: the catalog's own dev boards have one each.
+export function chipIcon(chip: Omit<ChipPlace, "at">): string {
+  if (!isBoard(chip)) return DIP_ICON;
+  const picture = boardPicture(chip);
+  return picture ? COMPONENT_ICON_DIR + picture.icon : DEV_BOARD_ICON;
 }
 
 // Each part's artwork by its ref; a part this version doesn't know has none.
@@ -39,8 +40,6 @@ export function partIcons(project: ProjectFile): Map<string, string> {
     const def = getAdvancedComponentDefinition(entry.definitionId);
     if (def && !def.noIcon) icons.set(entry.ref, getAdvancedIconPath(def));
   }
-  const dip = svgDataUri(dipIconSvg());
-  const board = svgDataUri(moduleIconSvg());
-  for (const ic of project.placedIcs) icons.set(ic.ref, ic.category?.startsWith("modules") ? board : dip);
+  for (const ic of project.placedIcs) icons.set(ic.ref, chipIcon(ic));
   return icons;
 }

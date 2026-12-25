@@ -1,5 +1,5 @@
 import {useEffect, useRef} from "react";
-import {customPartIconSvg, dipIconSvg, moduleIconSvg} from "../../board-render";
+import {customPartIconSvg, DEV_BOARD_ICON, DIP_ICON} from "../../board-render";
 import {getAdvancedIconPath} from "../../parts/advanced-component-definitions";
 import {CUSTOM_PART_SHAPES, customPartShape} from "../../parts/custom-parts";
 import {Modal} from "../components/Modal";
@@ -22,13 +22,13 @@ const KINDS: {key: string; name: string; text: string; picture: string; open: Cu
   {
     key: "ic", name: "IC chip",
     text: "A DIP chip: two rows of pins, named from pin 1 at the notch, like an LM358 or ATtiny85.",
-    picture: svgDataUri(dipIconSvg()),
+    picture: DIP_ICON,
     open: {kind: "ic-editor", type: "ic"},
   },
   {
     key: "dev-board", name: "Dev board",
     text: "A board with two rows of pins, like an ESP32, Arduino Nano or Pi Pico.",
-    picture: svgDataUri(moduleIconSvg()),
+    picture: DEV_BOARD_ICON,
     open: {kind: "ic-editor", type: "module"},
   },
   {

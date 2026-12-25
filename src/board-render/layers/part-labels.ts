@@ -1,10 +1,11 @@
 import {Painter, TextStyle} from "../painter/painter";
+import {drawLabelPlate} from "../label-plate";
 import {LABEL_COLOR, LABEL_HALO} from "../palette";
 import {BoardPart, PartLabel} from "../artists/part-artist";
 import {artistFor} from "../artists";
 
 // Silkscreen-style part labels, each part's ref and value ("R1 10kΩ"): upright light text with a
-// dark halo, so they stay readable over holes, wires and bodies. Where each goes is the part's
+// dark halo, on a dark plate when beside the part, so they stay readable over holes, wires and bodies. Where each goes is the part's
 // artist's call (PartArtist.label); this keeps them on the board, or for a part off the board
 // (`offBoard`, by ref), in the picture round it (`area`).
 
@@ -35,6 +36,7 @@ function drawBeside(painter: Painter, label: Extract<PartLabel, {spots: unknown}
     x: Math.min(Math.max(boxes[0].x, minX), maxX),
     y: Math.min(Math.max(boxes[0].y, minY), maxY),
   };
+  drawLabelPlate(painter, box.x + w / 2, box.y + h / 2, w, h);
   painter.text(label.text, box.x, box.y + h / 2, {...style, align: "left"});
 }
 

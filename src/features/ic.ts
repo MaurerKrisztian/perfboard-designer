@@ -9,7 +9,7 @@ import {Mounting, SavedCustomIc, SavedIc} from "../project-file/project-file";
 import {gridToPx, toGridPos} from "../project-file/grid";
 import {readCustomIcs} from "../project-file/read-project-file";
 import {isModuleCategory} from "../parts/ic-package";
-import {DIP_OVERHANG, MODULE_EDGE, MODULE_END} from "../board-render";
+import {chipBody} from "../board-render";
 import {icPins} from "../parts/part-geometry";
 import {IC_DEFINITIONS} from "../parts/ic-definitions";
 import {CategoryId, isCategoryId} from "../parts/catalog-categories";
@@ -111,16 +111,6 @@ export class Ic implements PlacedPart {
     this.topLeftDot = findNearestDot(x, y) ?? null;
   }
 
-  // Pin rows run along y at 0°/180° and along x at 90°/270°; the body sticks out past the end pins.
-  private get overhang(): number {
-    return this.isModule ? MODULE_END : DIP_OVERHANG;
-  }
-
-  // A module's board also runs past the pin rows on the outside; a DIP's body stays inside them.
-  private get sideOverhang(): number {
-    return this.isModule ? MODULE_EDGE : 0;
-  }
-
   // Each pin's number and hole, in drawing px, numbered as everywhere else (icPins).
   getRealPinPositions(): {pin: number, x: number, y: number}[] {
     if (!this.topLeftDot) return [];
@@ -170,20 +160,11 @@ export class Ic implements PlacedPart {
     };
   }
 
+  // Within its body as it's drawn (chipBody()): past the ends of its pin rows, and all round them for a board.
   containsPoint(x: number, y: number): boolean {
     if (!this.topLeftDot) return false;
-    const w = 50 * (this.widthPin - 1);
-    const h = 50 * (this.heightPin - 1);
-    // The body runs past the end pins, along the pin rows (and a board past the rows too).
-    const sideways = this.rotationAngle === 90 || this.rotationAngle === 270;
-    const padX = sideways ? this.overhang : this.sideOverhang;
-    const padY = sideways ? this.sideOverhang : this.overhang;
-    return (
-      x >= this.topLeftDot.x - padX &&
-      x <= this.topLeftDot.x + w + padX &&
-      y >= this.topLeftDot.y - padY &&
-      y <= this.topLeftDot.y + h + padY
-    );
+    const body = chipBody(this.serialize());
+    return x >= body.x && x <= body.x + body.w && y >= body.y && y <= body.y + body.h;
   }
 
   clone(): Ic {

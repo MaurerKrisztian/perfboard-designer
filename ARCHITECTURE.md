@@ -451,6 +451,7 @@ npm install          # dependencies
 npm run start        # dev server: http://localhost:3000 (landing), /app/ is the editor
 npm run build        # production build to dist/ (stops if learn/'s example links are stale)
 npm run learn-links  # rewrite learn/'s example share links from examples/*.json
+npm run part-art     # draw every part's 2D picture again (tools/part-art/)
 npm run lint         # eslint ./src
 npm test             # regression tests of pure code: Auto-place, Autoroute, build posts…
 npm run format       # prettier
@@ -939,13 +940,14 @@ category tree. It only decides where parts are *listed*.
   `CatalogResults` while searching (arrow keys and Enter pick), `/` to search.
 
 > **Extend: add a part.** Add a definition, with a `category` and optional search `keywords`, to
-> the right system's definitions file, and its icon to `assets/icons/components/<id>.svg` (or set
-> `iconFile`). That's all: the catalog, the board, exports, thumbnails and the MCP server pick it
+> the right system's definitions file, and draw its picture (section 10, Part artwork): a fixed-pin part's
+> in `tools/part-art/`, a two-lead part's in `artists/lead-parts.ts`, then `npm run part-art`. A chip
+> needs none. That's all: the catalog, the board, exports, thumbnails and the MCP server pick it
 > up. Optional extras:
 > - a 3D model: a builder in `src/viewer-3d/parts/`, wired in `build-catalog-parts.ts` (section 11, The
->   parts' models); a breakout module or a dev board needs only an entry in its file's `LOOKS`
->   (`parts/breakout-module.ts`, `parts/dev-board.ts`), what's printed on its board and what stands on it;
-> - special 2D art for a standard part: a decoration (section 10);
+>   parts' models); a breakout module or a dev board needs only an entry in its file's
+>   looks (`BREAKOUT_LOOKS` in `parts/breakout-module.ts`, `DEV_BOARD_LOOKS` in `parts/dev-board.ts`): what's
+>   printed on its board and what stands on it. Its 2D picture is drawn from the same entry;
 > - `leadLabels` / `pinLabels`, so the MCP server can name pins;
 > - `front`, on a fixed-pin part with a side that has to face out of the board (a jack's or USB
 >   socket's opening, a screw terminal's wire openings, a card slot, a shaft or a sensor lying along
@@ -957,7 +959,8 @@ category tree. It only decides where parts are *listed*.
 >   its diameter, height and lead pitch in mm size the 2D body (drawn its real width), the 3D can
 >   and what `get_part` tells agents about the room it takes. LEDs and ceramic discs are drawn their
 >   real width the same way (`realWidthBody()`, from the sizes the 3D view builds them at); the
->   axial parts (resistor, diode, inductor) keep the default body.
+>   axial parts (resistor, diode, inductor) grow a little with the span between their leads
+>   (`standard-geometry.ts`).
 >
 > **Extend: add a category.** One line in `catalog-categories.ts`. Empty categories are hidden.
 >
@@ -1930,6 +1933,7 @@ src/board-render/                  PURE: no DOM, no editor state
   board-overhang.ts                boardOverhang(): margins and parts beyond the hole grid
   render-svg.ts                    renderBoardSvg(project, options): a standalone SVG document
   palette.ts                       colours and sizes used by more than one file
+  label-plate.ts                   the dark plate behind a name printed over the holes
   painter/painter.ts               the Painter interface and style types
   painter/svg-painter.ts           SvgPainter: writes SVG as a string, runs anywhere
   painter/fonts.ts                 font stacks, CSS font strings, text width estimates for SVG
@@ -1943,18 +1947,24 @@ src/board-render/                  PURE: no DOM, no editor state
   net-colors.ts                    netColoring(): the circuit view's colour for each net and wire
   artists/part-artist.ts           the PartArtist interface, BoardPart, PartLabel
   artists/index.ts                 ARTISTS registry, boardParts(), drawPart(), iconsUsedBy()
+  artists/shading.ts               the light on every part, from the board's top left whichever way it's turned
+  artists/shadow.ts                a Silhouette: the shadow a body throws and its outline while selected
   artists/ic-artist.ts             chips and dev boards: package, pin rings, pin labels
-  artists/ic-package/              dip-shape.ts, module-shape.ts: the package drawings (+ catalog icons)
-  artists/standard-artist.ts       leads + icon body
+  artists/ic-package/              dip-shape.ts, module-shape.ts: the package drawings; chip-body.ts: their edges
+  artists/standard-artist.ts       leads + body
+  artists/lead-parts.ts            two-lead bodies drawn from their value or colour (resistor bands, ceramic code, LED)
+  artists/lead-part-icons.ts       the same drawings as the catalog's pictures
   artists/standard-geometry.ts     standardPartSpan(): shared with the hit test
-  artists/standard-decorations.ts  resistor bands, ceramic code, LED colour, by definition
-  artists/advanced-artist.ts       pin markers, body, icon, pin numbers, tiled header pins
+  artists/advanced-artist.ts       a fixed-pin part's picture, pin markers and names, tiled header pins, upright modules
+  artists/custom-board.ts          a module of the user's own; board-joint.ts: a pin soldered into a module's board
+  artists/part-art.ts              WRITTEN BY tools/part-art: what the renderer needs to know of each picture
   artists/advanced-geometry.ts     advancedPartGeometry(): src/parts geometry in px, shared with the hit test
   artists/symbols/                 the circuit view's parts: symbol-style.ts (colours, leads), two-terminal.ts,
                                    inline-three.ts (pots, changeover switches), part-box.ts (boxes, names)
 
 src/features/board-canvas/         EDITOR ONLY (browser)
   canvas-painter.ts                CanvasPainter: Path2D, hole sprites, pixel-snapped text
+  picture-cache.ts                 the parts' pictures as pixels, from the second time each is drawn
   browser-icons.ts                 loads icons by file name; tells listeners when one arrives
   editor-view.ts                   editorView(): BoardView from the editor's state
 src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's preview + listeners
@@ -1968,15 +1978,18 @@ src/features/draw-canvas.ts        redrawCanvas() = drawBoard + the tool's previ
    point at each place and a caption (`layers/off-board.ts`)
 1. the bare board (its look: fill, a stripboard's strips and cuts), and the columns' and rows'
    labels printed round its edge (when `view.holeLabels`, `layers/hole-labels.ts`)
-2. `under-board` parts: chips lie flat, under the holes
-3. holes, except those under a chip's body; rings, notes
+2. `under-board` parts: chips lie flat, under the holes. Every shadow of the layer first, then its
+   parts, so none falls on a neighbour (`drawShadow`; none on the solder side, in glass or in print)
+3. holes, except those under a chip's body; rings, notes; then what of a chip lies over them, a DIP's
+   feet (`drawOverHoles`)
 4. solder paths (`drawSolderPaths` in `layers/wires.ts`: a trail of solder with a bead on each
    hole it covers, its corners square), then the copper side's surface-mount parts and jumpers,
    faded but for those selected, then the top's jumper wires, with dark edges where they go over
    something, then the junction dots a part's body stands over (its artist's `covers`): solder
    under a part goes under it with the wires
 5. `over-wires` parts: every other part, then every wire again, faded, so a wire under a part's
-   body shows through it (a selected or hovered one whole, glow and all, faded as one piece with
+   body shows through it (faintly, a solder path most of all, as the parts have pictures to show; a
+   selected or hovered one whole, glow and all, faded as one piece with
    the painter's `isolate`, so its highlight carries on under the part), and those junction dots
    over them, faded too; then each fixed-pin part's pins marked (`drawPinMarks`,
    `artists/pin-mark.ts`), and a two-lead part's leads where its body covers their holes (a
@@ -2078,15 +2091,36 @@ drawing, so clicking and drawing agree:
 
 - `PlacedStandardComponent.containsPoint` uses `standardPartSpan()`;
 - `PlacedAdvancedComponent`'s pins, covered holes and body box come from `advancedPartGeometry()`;
-- `Ic.containsPoint` uses the package extents (`DIP_OVERHANG`, `MODULE_EDGE`, `MODULE_END`).
+- `Ic.containsPoint` uses the package's edge (`chipBody()`, `artists/ic-package/chip-body.ts`).
 
-### Icons
+### Part artwork
 
-Part artwork is SVG files in `assets/icons/components/`, named by `getIconFile(def)` (the
-definition's `iconFile`, else `<id>.svg`). Painters ask for icons by file name:
+Two-lead parts, chips and the user's own modules are drawn in code by their artists, from what's set on
+them: a resistor's bands, an LED's colour, a chip's name. That code draws in see-through white and black
+over the part's own colour, with the light turned into the part's frame (`lightFor()`), so any colour is
+shaded right and every part is lit from the same corner whichever way it lies.
+
+Fixed-pin parts, modules and dev boards are pictures: SVG files in `assets/icons/components/`, named by
+`getIconFile(def)` (the definition's `iconFile`, else `<id>.svg`), a dev board's `dev-<id>.svg`. **They're
+generated, never edited by hand.** `npm run part-art` (`tools/part-art/make.mjs`) writes them all, and
+`src/board-render/artists/part-art.ts` with them (how tall each part stands, the edge its shadow follows,
+whether its pins show in the picture, where a dev board's name goes):
+
+- `packages.mjs`, `connectors.mjs`, `controls.mjs` and `power.mjs` draw a part each, in mm, from above, round
+  its body's middle, with `kit.mjs` (moulded blocks, metals, screws, print). A picture is stretched over the
+  part's body box, so it keeps the definition's size.
+- `modules.mjs` draws breakout modules and dev boards from their 3D looks (`BREAKOUT_LOOKS`,
+  `DEV_BOARD_LOOKS`), with `board-parts.mjs` for what stands on them, so the 2D and 3D boards show the same
+  thing; the boards' own sizes are in `src/parts/dev-boards.ts`.
+- the two-lead parts' and the chip's catalog pictures come from the artists' own drawing.
+- no value is printed on a picture (it's every such part's), and no SVG filters are used: resvg and the
+  canvas draw gradients, and shadows are a few see-through copies of an edge.
+
+Painters ask for pictures by file name:
 
 - **`CanvasPainter`** uses `browser-icons.ts`. The first ask starts the load and returns nothing,
-  so the part draws its stand-in box; when the icon arrives, `redrawCanvas` runs again.
+  so the part draws its stand-in box; when the icon arrives, `redrawCanvas` runs again. A picture drawn
+  again at the same size and turn is copied from pixels (`picture-cache.ts`), on whole device pixels.
   One-off drawings (export, thumbnails) `await browserIcons.ready(iconsUsedBy(project))` first.
 - **`SvgPainter`** takes an `icons(file) => svgText` function and embeds each icon once.
   SVG export fetches the icons from the site; the MCP server has them baked in at build time.
@@ -2102,7 +2136,7 @@ definition's `iconFile`, else `<id>.svg`). Painters ask for icons by file name:
 | Shared board's page | `src/view-page/board-picture.ts` | `renderBoardSvg` with fetched icons, shown as an `<img>` (and full screen, `board-zoom.ts`); its Schematic view `renderSchematicSvg` | labels and hole labels on, the circuit view or the solder side; what the page lights up as `selected` and `highlight` |
 | Schematic | `src/features/schematic/schematic-view.ts` (the editor), `schematic-export.ts` (SVG, PNG), the project PDF's Schematic section, `mcp/src/board-image.ts`'s `schematicSvg` | `drawSchematic` on a `CanvasPainter`, or `renderSchematicSvg` | dark or paper, pin numbers or not; the editor's selection and lit nets |
 | Thumbnails | `src/features/project/project-thumbnail.ts` | `CanvasPainter`, scaled to fit | `PLAIN_VIEW` |
-| Catalog chip icons | `dipIconSvg()` / `moduleIconSvg()` in `artists/ic-package/` | `SvgPainter` | n/a |
+| Catalog pictures | the files above; a custom module's `customPartIconSvg()` (`artists/custom-board.ts`) | `SvgPainter` | n/a |
 | MCP pictures | `mcp/src/board-image.ts`, Worker `GET /render.svg` | `renderBoardSvg`, icons baked in | labels on |
 | Published builds | `mcp/src/build-posts/board-details.ts`, once when a build is published | `renderBoardSvg` and `renderSchematicSvg`, icons baked in | the top, the circuit view, the solder side, the breadboard and the schematic |
 | MCP board view | `mcp/src/tools/show-board-tool.ts`, `show_board` (an MCP App) | that SVG, as a `data:` image in the client's frame | labels on |
@@ -2137,20 +2171,14 @@ The outline grows as needed for corner holes or edge pads. The pitch stays fixed
 
 ### Extending
 
-> **A part's look.** Edit its artist (`artists/*-artist.ts`) or its package drawing. Every output
-> follows.
+> **A part's look.** Edit its drawing: a fixed-pin part's in `tools/part-art/` (then `npm run part-art`), a
+> module's or dev board's look in `src/viewer-3d/parts/` (the same), a two-lead part's in
+> `artists/lead-parts.ts`, a chip's in `artists/ic-package/`. Every output follows.
 >
-> **Special art for one standard part** (like resistor bands). Write a `Decoration` in
-> `artists/standard-decorations.ts` and add it to `DECORATIONS` under the definition's id:
-> ```ts
-> // e.g. print an inductor's value on its body
-> const inductance: Decoration = (painter, part, bodyStart, bodySize) => {
->   if (part.value) painter.text(part.value, bodyStart + bodySize / 2, 0, {font: {family: "sans", size: 12}, color: "#111", align: "center", baseline: "middle"});
-> };
-> const DECORATIONS = {..., "inductor": inductance};
-> ```
-> Decorations draw in the part's own frame: rotated along the span, the icon's square from
-> `bodyStart`.
+> **A two-lead part's body.** A `LeadPart` in `artists/lead-parts.ts`: its `outline`, its `height` in mm
+> (how long a shadow it throws) and `draw`, in the part's own frame, its leads along x, from the body's
+> middle and in hundredths of its length. Shade it with `shading.ts` given `look.light`, never with fixed
+> light and dark sides, and run `npm run part-art` for its catalog picture.
 >
 > **A new kind of part.** Write a `PartArtist<YourSavedEntry>`:
 > - `layer` (`"under-board"` or `"over-wires"`);
@@ -2159,8 +2187,11 @@ The outline grows as needed for corner holes or edge pads. The pitch stays fixed
 > - `extent`, the box round everything `draw` draws, so pictures make room for what passes the board's edge;
 > - for an `over-wires` part, `covers`: whether a point is under its body, so a junction there is
 >   drawn under the part with the wires;
-> - optional `drawPinMarks` (pins its body hides), `drawOverlay` (over everything) and `label`
->   (beside the part, or on its body).
+> - optional `drawShadow`, `drawOverHoles` (an `under-board` part's feet), `drawPinMarks` (pins its body
+>   hides), `drawOverlay` (over everything) and `label` (beside the part).
+>
+> Put its shaded drawing in a group with `artwork: true`, so the printed board (`ink.ts`) keeps its colours
+> as it keeps a picture's.
 >
 > Then add its `BoardPart` variant in `part-artist.ts`, a line in `ARTISTS` and in `boardParts()`
 > (`artists/index.ts`), and its icons in `iconsUsedBy()`.

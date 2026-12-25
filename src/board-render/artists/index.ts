@@ -6,6 +6,7 @@ import {advancedDefinitionFor} from "../../parts/custom-parts";
 import {Painter} from "../painter/painter";
 import {advancedArtist} from "./advanced-artist";
 import {icArtist} from "./ic-artist";
+import {boardPicture} from "./ic-package/module-shape";
 import {BoardPart, PartArtist, PartLook} from "./part-artist";
 import {standardArtist} from "./standard-artist";
 
@@ -50,7 +51,8 @@ export function drawPart(painter: Painter, part: BoardPart, look: PartLook) {
   else artist.draw(painter, part.entry, look);
 }
 
-// The icon files a board's parts are drawn with, for painters that have to fetch them first.
+// The icon files a board's parts are drawn with, for painters that have to fetch them first: the
+// fixed-pin parts' and the catalog's dev boards'. Everything else is drawn in code.
 export function iconsUsedBy(project: ProjectFile): string[] {
   const icons = new Set<string>();
   // Removable modules show empty sockets in the build guide before insertion.
@@ -59,10 +61,9 @@ export function iconsUsedBy(project: ProjectFile): string[] {
   }
   // The breadboard's parts too: a picture of it needs theirs.
   const layouts = [project, ...(project.breadboard ? [project.breadboard] : [])];
-  for (const part of layouts.flatMap(layout => layout.placedStandardComponents)) {
-    const def = getComponentDefinition(part.definitionId);
-    // A surface-mount part is drawn without its icon (smd-chip.ts).
-    if (def && !def.smd) icons.add(getIconFile(def));
+  for (const chip of layouts.flatMap(layout => layout.placedIcs)) {
+    const picture = boardPicture(chip);
+    if (picture) icons.add(picture.icon);
   }
   for (const part of layouts.flatMap(layout => layout.placedAdvancedComponents)) {
     const def = advancedDefinitionFor(part);

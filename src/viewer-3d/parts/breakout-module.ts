@@ -124,7 +124,7 @@ const stepperDriver = (chipZ: number, trimmerZ: number, name: string): ModuleLoo
   },
 });
 
-const LOOKS: Record<string, ModuleLook> = {
+export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
   "oled-ssd1306-i2c": OLED,
   "oled-ssd1306-spi": OLED,
   "lcd-1602": CHARACTER_LCD,
@@ -458,9 +458,9 @@ const LOOKS: Record<string, ModuleLook> = {
 };
 
 export function isBreakoutModule(id: string): boolean {
-  return id in LOOKS;
+  return id in BREAKOUT_LOOKS;
 }
 
 export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition, wireLegs: boolean, upright = false): Group {
-  return buildModuleBoard(kit, def, LOOKS[id], {key: id, wireLegs, upright: upright ? uprightProfile(def) : undefined});
+  return buildModuleBoard(kit, def, BREAKOUT_LOOKS[id], {key: id, wireLegs, upright: upright ? uprightProfile(def) : undefined});
 }

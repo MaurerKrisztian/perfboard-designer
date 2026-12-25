@@ -3,7 +3,7 @@ import type {ProjectFile} from "../project-file/project-file";
 import {isSolderPath} from "../project-file/wire-path";
 import type {BoardView} from "./board-view";
 import type {Paint, Painter, ShapeStyle, Stroke} from "./painter/painter";
-import {CUT_COLOR, DEFAULT_WIRE_WIDTH, LEAD_COLOR, OVER_EDGE_COLOR, PAD_RADIUS, PIN1_SQUARE_COLOR, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE} from "./palette";
+import {CUT_COLOR, DEFAULT_WIRE_WIDTH, LABEL_PLATE, LEAD_COLOR, LEAD_EDGE, LEAD_SHINE, OVER_EDGE_COLOR, PAD_RADIUS, PIN1_SQUARE_COLOR, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE} from "./palette";
 
 // A board drawn for a black and white printer (view.ink "mono"), by the same code as the realistic
 // one: on white paper, with what's soldered standing out and what's empty fading back. The board
@@ -39,10 +39,10 @@ export function inkProject(project: ProjectFile): ProjectFile {
   };
 }
 
-const PAINTS = new Map<Paint, Paint>([[SOLDER_COLOR, SOLDER_INK], [SOLDER_EDGE, INK], [OVER_EDGE_COLOR, PAPER], [PIN1_SQUARE_COLOR, INK]]);
+const PAINTS = new Map<Paint, Paint>([[SOLDER_COLOR, SOLDER_INK], [SOLDER_EDGE, INK], [OVER_EDGE_COLOR, PAPER], [PIN1_SQUARE_COLOR, INK], [LABEL_PLATE, PAPER]]);
 // Lines and outlines only: leads, cuts and what a build step has still to do (in the selection's
 // blue). A pin's mark has the same colours, but on a part's dark body, where black wouldn't show.
-const LINES = new Map<Paint, Paint>([...PAINTS, [LEAD_COLOR, INK], [CUT_COLOR, INK], [SELECTION_COLOR, INK]]);
+const LINES = new Map<Paint, Paint>([...PAINTS, [LEAD_COLOR, INK], [LEAD_EDGE, INK], [LEAD_SHINE, INK], [CUT_COLOR, INK], [SELECTION_COLOR, INK]]);
 const inkPaint = (paint: Paint): Paint => PAINTS.get(paint) ?? paint;
 const inkStroke = (stroke: Stroke, paints = LINES): Stroke => ({
   ...stroke, paint: paints.get(stroke.paint) ?? stroke.paint, width: Math.max(MIN_LINE, stroke.width),
@@ -59,20 +59,29 @@ export function farWirePainter(painter: Painter): Painter {
 }
 
 export function inkPainter(painter: Painter): Painter {
+  // Inside a part's own artwork, which is drawn as it is.
+  let artwork = 0;
+  const inked = <Args extends unknown[]>(asIs: (...args: Args) => void, inInk: (...args: Args) => void) =>
+    (...args: Args) => artwork ? asIs(...args) : inInk(...args);
   return {
-    circle: (cx, cy, r, style) => painter.circle(cx, cy, r, inkStyle(style, r > PAD_RADIUS ? LINES : PAINTS)),
-    arc: (cx, cy, r, start, end, style) => painter.arc(cx, cy, r, start, end, inkStyle(style)),
-    rect: (x, y, w, h, style, cornerRadius) => painter.rect(x, y, w, h, inkStyle(style), cornerRadius),
+    circle: inked((...args) => painter.circle(...args), (cx, cy, r, style) => painter.circle(cx, cy, r, inkStyle(style, r > PAD_RADIUS ? LINES : PAINTS))),
+    arc: inked((...args) => painter.arc(...args), (cx, cy, r, start, end, style) => painter.arc(cx, cy, r, start, end, inkStyle(style))),
+    rect: inked((...args) => painter.rect(...args), (x, y, w, h, style, cornerRadius) => painter.rect(x, y, w, h, inkStyle(style), cornerRadius)),
     // A solder path's edge is a wider line under it, showing half of what it's wider by on each side.
-    line: (points, stroke) => painter.line(points, inkStroke(stroke.paint === SOLDER_EDGE ? {...stroke, width: stroke.width + MIN_LINE} : stroke)),
-    polygon: (points, style) => painter.polygon(points, inkStyle(style)),
-    path: (d, style) => painter.path(d, inkStyle(style)),
-    text: (text, x, y, style) => painter.text(text, x, y, style.halo
-      ? {...style, color: INK, halo: {color: PAPER, width: style.halo.width}} : style),
+    line: inked((...args) => painter.line(...args), (points, stroke) =>
+      painter.line(points, inkStroke(stroke.paint === SOLDER_EDGE ? {...stroke, width: stroke.width + MIN_LINE} : stroke))),
+    polygon: inked((...args) => painter.polygon(...args), (points, style) => painter.polygon(points, inkStyle(style))),
+    path: inked((...args) => painter.path(...args), (d, style) => painter.path(d, inkStyle(style))),
+    text: inked((...args) => painter.text(...args), (text, x, y, style) => painter.text(text, x, y, style.halo
+      ? {...style, color: INK, halo: {color: PAPER, width: style.halo.width}} : style)),
     measureText: (text, font) => painter.measureText(text, font),
     iconSize: icon => painter.iconSize(icon),
     image: (icon, x, y, w, h) => painter.image(icon, x, y, w, h),
-    group: (options, draw) => painter.group(options, draw),
+    group: (options, draw) => {
+      if (options.artwork) artwork++;
+      painter.group(options, draw);
+      if (options.artwork) artwork--;
+    },
     stamp: (stamp, points) => painter.stamp({...stamp, id: `${stamp.id}-ink`, draw: inner => stamp.draw(inkPainter(inner))}, points),
   };
 }

@@ -1,6 +1,7 @@
 import {Group, Material, MeshStandardMaterial, Vector3} from "three";
 import {parseComponentValue} from "../../parts/component-value";
 import {getResistorBandColors} from "../../parts/component-value-codes";
+import {isGlassDiode} from "../../parts/diode-packages";
 import {fitFont, ink, LABEL_FONT, LEAD_RADIUS, LEAD_TIP_Y, SceneKit, wrappedTexture} from "../scene-kit";
 import {lathe, rounded} from "../shapes";
 
@@ -54,9 +55,9 @@ function turned(kit: SceneKit, profile: Profile, material: Material, segments = 
 
 // --- Resistor: a carbon film resistor's dog-bone, its value in bands ---
 
-// Band slots taken from resistor.svg (rect x 19.5/34.3/49/71.5, 5.6 wide, body spanning x≈5..95),
-// so the 3D bands sit where the 2D ones do, digit 1 nearest the start dot.
-const RESISTOR_BAND_AT = [0.192, 0.357, 0.52, 0.77];
+// How far along the body each band is, where the 2D board draws them too (board-render's lead-parts.ts),
+// digit 1 nearest the start dot.
+const RESISTOR_BAND_AT = [0.19, 0.359, 0.522, 0.815];
 const RESISTOR_PLAIN_BAND = "#4a3a2a";
 const RESISTOR = {length: 6.2, radius: 1.2, neck: 1.02};
 
@@ -82,11 +83,9 @@ export function buildResistor(kit: SceneKit, span: number, value?: string): Grou
 
 // --- Diodes: a moulded DO-41, or the glass DO-35 small signal diodes and zeners come in ---
 
-const GLASS_DIODE = /^\s*(1N(4148|4448|914|60|34|52\d\d)|BZX\d|BA[TV]\d)/i;
-
 export function buildDiode(kit: SceneKit, span: number, value?: string): Group {
   const body = new Group();
-  if (value && GLASS_DIODE.test(value)) {
+  if (isGlassDiode(value)) {
     const length = 4, radius = 0.95;
     // Orange glass round the slugs the leads are welded to, its cathode band toward the end dot.
     const glass = kit.printed("diode-glass", 4, 256, (ctx, w, h) => {
@@ -104,7 +103,7 @@ export function buildDiode(kit: SceneKit, span: number, value?: string): Group {
   const epoxy = new MeshStandardMaterial({roughness: 0.45, envMapIntensity: 0.75, map: wrappedTexture(radius, length, (ctx, round) => {
     ctx.fillStyle = ink("#26292d");
     ctx.fillRect(-round / 2, 0, round, length);
-    // Cathode band near the end dot (the top), as in diode.svg.
+    // Cathode band near the end dot (the top), as the 2D board draws it.
     ctx.fillStyle = ink("#cdd2d8");
     ctx.fillRect(-round / 2, length * 0.1, round, length * 0.13);
     if (!value) return;

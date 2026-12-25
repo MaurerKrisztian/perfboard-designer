@@ -77,7 +77,7 @@ export function buildElectrolyticCapacitor(kit: SceneKit, span: number, size: Ca
   const print = wrappedTexture(radius, height, (ctx, round) => {
     ctx.fillStyle = ink(SLEEVE);
     ctx.fillRect(-round / 2, 0, round, height);
-    // Negative stripe on the start side (-x), as electrolytic-capacitor.svg draws it.
+    // Negative stripe on the start side (-x), as the 2D board draws it.
     const stripe = round * 0.17, center = -round / 4;
     ctx.fillStyle = ink(SLEEVE_PRINT);
     ctx.fillRect(center - stripe / 2, 0, stripe, height);
@@ -109,7 +109,7 @@ export function buildElectrolyticCapacitor(kit: SceneKit, span: number, size: Ca
   ], {segments: 44, from: 180, crease: 55});
   group.add(kit.solid(sleeve, new MeshStandardMaterial({map: print, roughness: 0.34, envMapIntensity: 0.75}), cx, bottom, 0));
 
-  // The vent's score lines (the "Y" of electrolytic-capacitor.svg), pressed into the bare top.
+  // The vent's score lines (the "Y" the 2D board draws), pressed into the bare top.
   const top = kit.printed("can-top", 256, 256, (ctx, w, h) => {
     ctx.fillStyle = "#c9ced4";
     ctx.fillRect(0, 0, w, h);

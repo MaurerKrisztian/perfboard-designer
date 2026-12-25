@@ -31,8 +31,11 @@ const BEND_HANDLE_FILL = "#ffffff";
 // A solder path's bead on each of its holes, covering the pad.
 const SOLDER_BEAD_RADIUS = PAD_RADIUS - 0.5;
 const SOLDER_SHINE = "#ffffff";
-// How strongly a wire shows through a part standing over it.
+// How strongly a wire shows through a part standing over it: enough to follow it by, and on the
+// realistic board, whose parts have pictures of their own to show, less; least a solder path, which is
+// wide and pale.
 const THROUGH_PART_OPACITY = 0.45;
+const THROUGH_PICTURE_OPACITY = {jumper: 0.35, solder: 0.2};
 // How tightly a wire bends at a corner (its centreline's radius, drawing px), and in how many
 // straight steps the bend is drawn.
 const BEND_RADIUS = 14;
@@ -287,12 +290,15 @@ export function drawWiresThroughParts(
 ) {
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
   const shown = (index: number) => !only || only(index);
-  painter.group({opacity: THROUGH_PART_OPACITY}, () => {
+  const through = netColors ? {jumper: THROUGH_PART_OPACITY, solder: THROUGH_PART_OPACITY} : THROUGH_PICTURE_OPACITY;
+  painter.group({opacity: through.solder}, () => {
     wires.forEach((wire, index) => {
       if (!isSolderPath(wire) || isPicked(index)) return;
       const paint = netColors?.[index] ?? SOLDER_COLOR;
       painter.line(wireLine(wire), {paint, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
     });
+  });
+  painter.group({opacity: through.jumper}, () => {
     wires.forEach((wire, index) => {
       if (isSolderPath(wire) || isBottomWire(wire) || isPicked(index) || !shown(index)) return;
       painter.line(wireLine(wire), {paint: wire.color || DEFAULT_WIRE_COLOR, width: widthOf(wire), cap: "round", join: "round"});
@@ -305,7 +311,7 @@ export function drawWiresThroughParts(
       drawWires(painter, wires, hops, view, "all", pickedHere);
     });
   }
-  if (junctions.length) painter.group({opacity: THROUGH_PART_OPACITY}, () => drawJunctions(painter, junctions));
+  if (junctions.length) painter.group({opacity: through.jumper}, () => drawJunctions(painter, junctions));
 }
 
 export function drawJunctions(painter: Painter, junctions: GridPos[]) {

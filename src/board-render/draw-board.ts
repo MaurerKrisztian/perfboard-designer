@@ -25,7 +25,8 @@ import {gridToPx} from "../project-file/grid";
 import {Painter} from "./painter/painter";
 import {buildWires, drawBuildMarks, drawBuildPart, drawBuildRest, drawBuildWire} from "./layers/build-marks";
 import {artistFor, boardParts, onCopperSide} from "./artists";
-import {SELECTION_COLOR} from "./palette";
+import {chipBody, isBoard} from "./artists/ic-package/chip-body";
+import {PAD_RADIUS, SELECTION_COLOR} from "./palette";
 import {BoardPart, PartLook} from "./artists/part-artist";
 
 // A whole board, drawn from its project file: the one place that knows what goes on top of what.
@@ -112,10 +113,10 @@ function drawBoardIn(painter: Painter, project: ProjectFile, view: BoardView, in
     ...(view.build?.sockets?.includes(part.entry.ref) ? {socket: true} : {}),
   });
   const drawLayer = (layer: "under-board" | "over-wires") => {
-    for (const part of parts) {
-      const artist = artistFor(part);
-      if (artist.layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref) && !isGlass(part)) artist.draw(painter, part.entry, lookOf(part));
-    }
+    const solid = parts.filter(part => artistFor(part).layer === layer && !onCopperSide(part) && !headers?.has(part.entry.ref) && !isGlass(part));
+    // Every shadow first, so none falls on a part beside it. Paper has none: they'd print as grey dots.
+    if (!ink) for (const part of solid) artistFor(part).drawShadow?.(painter, part.entry);
+    for (const part of solid) artistFor(part).draw(painter, part.entry, lookOf(part));
     drawGlass(painter, parts.filter(part => artistFor(part).layer === layer && isGlass(part)), view, part => artistFor(part).draw(painter, part.entry, lookOf(part)));
   };
   // Parts on the copper side: picked out (selected) or not.
@@ -132,14 +133,18 @@ function drawBoardIn(painter: Painter, project: ProjectFile, view: BoardView, in
   drawLayer("under-board");
   // 3. Holes, except those a chip's body covers.
   drawHoles(painter, project, look, holesUnderChips(project, view), view);
+  for (const part of parts) if (!isGlass(part) && !headers?.has(part.entry.ref) && !lookOf(part).socket) artistFor(part).drawOverHoles?.(painter, part.entry);
   // 3b. Solder paths, on the copper side but shown through the board: they join what they cover.
   drawSolderPaths(painter, project.wires, view);
   // 4. Jumper wires, each with dark edges where it goes over something it doesn't join. Those on
   // the solder side are under the board's other face: faded, unless selected or hovered, and so are
   // the surface-mount parts there (but a selected one).
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
+  const farParts = copperParts(false);
+  if (farParts.length) painter.group({opacity: GHOST_BOTTOM_WIRES, isolate: true}, () => {
+    for (const part of farParts) artistFor(part).draw(painter, part.entry, lookOf(part));
+  });
   painter.group({opacity: GHOST_BOTTOM_WIRES}, () => {
-    for (const part of copperParts(false)) artistFor(part).draw(painter, part.entry, lookOf(part));
     if (!ink) drawWires(painter, project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index));
   });
   if (ink) drawWires(farWirePainter(painter), project.wires, wireLayout.hops, PLAIN_VIEW, "bottom", index => onBoard(index) && !isPicked(index));
@@ -154,7 +159,7 @@ function drawBoardIn(painter: Painter, project: ProjectFile, view: BoardView, in
   drawWiresThroughParts(painter, project.wires, wireLayout.hops, view, junctions.under, undefined, onBoard);
   // 5b. Each part's pins, so a pin under a body still shows (under the labels, which stay readable).
   drawHeaders(painter, headers);
-  for (const part of parts) if (!headers?.has(part.entry.ref)) artistFor(part).drawPinMarks?.(painter, part.entry);
+  for (const part of parts) if (!headers?.has(part.entry.ref)) artistFor(part).drawPinMarks?.(painter, part.entry, lookOf(part));
   // 6. The other solder dots, over component leads too.
   drawJunctions(painter, junctions.over);
   // 6b. Leads to parts off the board, hanging over the board and its parts, each end soldered or
@@ -204,10 +209,10 @@ function drawSolderSide(painter: Painter, project: ProjectFile, holeLabels: bool
   painter.group({flipX: width}, () => {
     look.paintBoard(painter, project.board, width, height);
     stampHoles(painter, project.board, look);
-    painter.group({opacity: GHOST_PARTS}, () => drawLayer("under-board"));
+    painter.group({opacity: GHOST_PARTS, isolate: true}, () => drawLayer("under-board"));
     if (ink) drawWiresFromBelow(farWirePainter(painter), project.wires, hops, joints, "top");
     else painter.group({opacity: GHOST_WIRES}, () => drawWiresFromBelow(painter, project.wires, hops, joints, "top"));
-    painter.group({opacity: GHOST_PARTS}, () => {
+    painter.group({opacity: GHOST_PARTS, isolate: true}, () => {
       drawLayer("over-wires");
       drawHeaders(painter, headers);
     });
@@ -348,11 +353,28 @@ function junctionsUnderParts(parts: BoardPart[], junctions: GridPos[]): {under: 
   return {under, over};
 }
 
-// Holes under a chip's body (a see-through one hides none) that aren't its pins, by "col,row".
+// Holes under a chip's body (a see-through one hides none) that aren't its pins, by "col,row": those
+// between its rows of pins, and those a dev board reaches over past the end its USB socket is at, but for
+// one a pin or a wire's end is in, which is still wired from there.
 function holesUnderChips(project: ProjectFile, view: BoardView): Set<string> {
   const hidden = new Set<string>();
-  for (const part of partPins(project)) {
+  const parts = partPins(project);
+  for (const part of parts) {
     if (part.kind === "ic" && !view.seeThrough?.includes(part.ref)) for (const [col, row] of part.coveredHoles) hidden.add(`${col},${row}`);
+  }
+  const boards = project.placedIcs.filter(chip => isBoard(chip) && !view.seeThrough?.includes(chip.ref) && !view.build?.sockets?.includes(chip.ref));
+  if (!boards.length) return hidden;
+  const taken = new Set([
+    ...parts.flatMap(part => part.pins.map(pin => pin.at)),
+    ...project.wires.flatMap(wire => [wire.from, wire.to]),
+  ].map(([col, row]) => `${col},${row}`));
+  for (const chip of boards) {
+    const {x, y, w, h} = chipBody(chip);
+    const first = (from: number) => Math.ceil((from + PAD_RADIUS - gridToPx(0)) / GRID_PITCH_PX);
+    const last = (to: number) => Math.floor((to - PAD_RADIUS - gridToPx(0)) / GRID_PITCH_PX);
+    for (let col = first(x); col <= last(x + w); col++) {
+      for (let row = first(y); row <= last(y + h); row++) if (!taken.has(`${col},${row}`)) hidden.add(`${col},${row}`);
+    }
   }
   return hidden;
 }

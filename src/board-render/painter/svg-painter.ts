@@ -239,10 +239,13 @@ export class SvgPainter implements Painter {
   private paint(paint: Paint): string {
     if (typeof paint === "string") return safeColor(paint);
     const key = `grad:${JSON.stringify(paint)}`;
+    const [tag, place] = paint.kind === "radial"
+      ? ["radialGradient", `cx="${num(paint.cx)}" cy="${num(paint.cy)}" r="${num(paint.r)}"`]
+      : ["linearGradient", `x1="${num(paint.x1)}" y1="${num(paint.y1)}" x2="${num(paint.x2)}" y2="${num(paint.y2)}"`];
     return `url(#${this.defineOnce(key, id =>
-      `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${num(paint.x1)}" y1="${num(paint.y1)}" x2="${num(paint.x2)}" y2="${num(paint.y2)}">`
+      `<${tag} id="${id}" gradientUnits="userSpaceOnUse" ${place}>`
       + paint.stops.map(s => `<stop offset="${num(s.offset)}" stop-color="${safeColor(s.color)}"/>`).join("")
-      + `</linearGradient>`)})`;
+      + `</${tag}>`)})`;
   }
 
   private styleAttrs({fill, stroke}: ShapeStyle): string {

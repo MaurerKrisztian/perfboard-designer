@@ -36,8 +36,9 @@ npm run start     # http://localhost:3000/app/ is the editor
 ## Adding a part
 
 Usually one entry with a `category` in the right definitions file in `src/parts/` is all it
-takes. The catalog, search, nets and AI server pick it up from there. Please link the datasheet
-you took the pinout from in your pull request.
+takes, plus a drawing of it for the board: a chip needs none, a part with fixed pins gets one in
+`tools/part-art/`, then `npm run part-art` writes its picture. The catalog, search, nets and AI server
+pick it up from there. Please link the datasheet you took the pinout from in your pull request.
 
 ## Pull requests
 

@@ -24,7 +24,16 @@ export interface LinearGradient {
   stops: {offset: number; color: string}[];
 }
 
-export type Paint = string | LinearGradient;
+// From (cx, cy) out to r: a dome's highlight, a glow.
+export interface RadialGradient {
+  kind: "radial";
+  cx: number;
+  cy: number;
+  r: number;
+  stops: {offset: number; color: string}[];
+}
+
+export type Paint = string | LinearGradient | RadialGradient;
 
 export interface Stroke {
   paint: Paint;
@@ -75,6 +84,9 @@ export interface GroupOptions {
   // each other (as SVG fades a group anyway): a glow under a line stays under it.
   isolate?: boolean;
   clip?: PathData;
+  // A part's picture, drawn in code rather than from a file: a painter that puts the board's colours in
+  // other terms (ink.ts) leaves it as it is, as it does an image.
+  artwork?: boolean;
 }
 
 // A small drawing repeated at many points, like the board's holes: drawn once and copied, as a
