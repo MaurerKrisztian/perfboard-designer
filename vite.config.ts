@@ -87,6 +87,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         moderate: "moderate/index.html",
         privacy: "privacy/index.html",
         watch: "watch/index.html",
+        breadboardsVideo: "watch/breadboards/index.html",
         schematicShowcase: "watch/schematic-editor/index.html",
         communityBuildsVideo: "watch/community-builds/index.html",
       },
