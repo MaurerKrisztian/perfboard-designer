@@ -10,12 +10,15 @@
 //                       showing and what's been ticked off (only once it's been built a bit)
 //   project-see-through:<id>  the parts shown see-through (see-through.ts), by instanceId (only
 //                       while some are)
+//   project-simulation:<id>  what's set of its circuit in Simulate mode (simulation/): supplies' voltages,
+//                       switches' and knobs' places, what the scope is on (only once something is)
 //   project-post:<id>   the build published from it (build-posts/build-posts.ts): which one, the board it
 //                       has, and what's been written for it and not sent yet
 // "current-project" holds the id of the project open last, to reopen on the next visit.
 // Storage only, no editor state. Writes throw when storage is turned off or full.
 
 import {STORED_ID} from "../../project-file/share-link";
+import type {SimulationRecord} from "../simulation/simulation-state";
 
 export interface StoredProject {
   id: string;
@@ -31,6 +34,7 @@ const SYNC_PREFIX = "project-sync:";
 const DELETED_PREFIX = "project-deleted:";
 const BUILD_PREFIX = "project-build:";
 const SEE_THROUGH_PREFIX = "project-see-through:";
+const SIMULATION_PREFIX = "project-simulation:";
 const POST_PREFIX = "project-post:";
 const LAST_OPEN_KEY = "current-project";
 // Where the one board was kept before there were projects.
@@ -128,6 +132,7 @@ export function deleteStoredProject(id: string, forAccount = true) {
   localStorage.removeItem(SYNC_PREFIX + id);
   localStorage.removeItem(BUILD_PREFIX + id);
   localStorage.removeItem(SEE_THROUGH_PREFIX + id);
+  localStorage.removeItem(SIMULATION_PREFIX + id);
   localStorage.removeItem(POST_PREFIX + id);
   if (sync && forAccount && sync.revision > 0) {
     try {
@@ -315,6 +320,29 @@ export function readSeeThroughParts(id: string): string[] {
 export function writeSeeThroughParts(id: string, parts: string[]) {
   if (parts.length) localStorage.setItem(SEE_THROUGH_PREFIX + id, JSON.stringify(parts));
   else localStorage.removeItem(SEE_THROUGH_PREFIX + id);
+}
+
+// What's set of a project's circuit in Simulate mode (simulation/simulate-mode.ts): not in the file, as
+// the project's circuit is the same however its switches stand.
+export function readSimulationRecord(id: string): SimulationRecord {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SIMULATION_PREFIX + id) ?? "null");
+    if (!raw || typeof raw !== "object") return {};
+    const {settings, channels} = raw as SimulationRecord;
+    return {
+      ...(settings && typeof settings === "object" ? {settings} : {}),
+      ...(Array.isArray(channels) ? {channels} : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+// Nothing set: nothing worth keeping.
+export function writeSimulationRecord(id: string, {settings = {}, channels = []}: SimulationRecord) {
+  const some = channels.length > 0 || Object.values(settings).some(part => part && Object.keys(part).length > 0);
+  if (some) localStorage.setItem(SIMULATION_PREFIX + id, JSON.stringify({settings, channels}));
+  else localStorage.removeItem(SIMULATION_PREFIX + id);
 }
 
 // What this browser knows of the build published from a project (docs/build-posts.md). Kept beside the

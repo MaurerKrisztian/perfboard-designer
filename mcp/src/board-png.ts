@@ -82,6 +82,12 @@ export async function schematicPng(project: ProjectFile): Promise<{png: Uint8Arr
   return rasterize(drawn.svg, Math.min(1.5, MAX_SIDE_PX / Math.max(drawn.width, drawn.height)));
 }
 
+// Any other picture this server draws (a simulated circuit's chart) as a PNG.
+export async function svgPng(svg: string, scale = 1): Promise<{png: Uint8Array<ArrayBuffer>; width: number; height: number}> {
+  await resvgReady();
+  return rasterize(svg, scale);
+}
+
 // An SVG drawn at `scale` by resvg, or only the part of it inside `crop` (px of the picture).
 function rasterize(
   svg: string, scale: number, crop?: {left: number; top: number; right: number; bottom: number},

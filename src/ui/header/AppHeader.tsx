@@ -30,6 +30,9 @@ import {toggleBuildMode} from "../../features/build-mode";
 import {BuildState} from "../../state/BuildState";
 import {importNetlistFromFile, importSources} from "../integrations/import-netlist";
 import {WorkspaceSwitch} from "./WorkspaceSwitch";
+import {SimulateButton} from "../simulation/SimulateButton";
+import {toggleSimulation} from "../../features/simulation/simulate-mode";
+import {SimulationState} from "../../features/simulation/simulation-state";
 import {SchematicState} from "../../state/SchematicState";
 import {WorkspaceState} from "../../state/WorkspaceState";
 import {downloadSchematicPng, downloadSchematicSvg} from "../../features/schematic/schematic-export";
@@ -115,6 +118,7 @@ export function AppHeader() {
 
       <div className="header-actions">
         <WorkspaceSwitch/>
+        <SimulateButton/>
         {!!__PERFBOARD_AI_URL__ && <AssistantButton/>}
         <DescriptionButton/>
         <button className="btn btn-quiet" title="Share this board" onClick={() => openDialog({kind: "share"})}>
@@ -195,6 +199,11 @@ function BuildModeMenuItem() {
   return <MenuCheckbox id="toggleBuildModeBtn" checked={building} onClick={toggleBuildMode}>Build Mode</MenuCheckbox>;
 }
 
+function SimulateMenuItem() {
+  const on = useEditor(() => SimulationState.on);
+  return <MenuCheckbox id="toggleSimulationBtn" checked={on} onClick={toggleSimulation}>Simulate the Circuit</MenuCheckbox>;
+}
+
 function ViewMenu({control}: {control: MenuControl}) {
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
   return (
@@ -204,6 +213,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <MenuItem id="toggleFullscreenBtn" onClick={toggleFocusMode}>{focusMode ? "Exit Fullscreen" : "Fullscreen"}</MenuItem>
       <Board3dMenuItem/>
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
+      <SimulateMenuItem/>
       <BuildModeMenuItem/>
       <MenuDivider/>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>

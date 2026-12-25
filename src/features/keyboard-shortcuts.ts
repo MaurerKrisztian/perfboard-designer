@@ -21,6 +21,8 @@ import {ToolState} from "../state/ToolState";
 import {ViewState} from "../state/ViewState";
 import {BuildState} from "../state/BuildState";
 import {nextBuildStep, previousBuildStep, toggleBuildMode} from "./build-mode";
+import {toggleSimulation, toggleSimulationPaused} from "./simulation/simulate-mode";
+import {SimulationState} from "./simulation/simulation-state";
 
 // Text selected on the page (in a panel) is what Ctrl+C copies, not the board's selection.
 const pageTextSelected = () => !(window.getSelection()?.isCollapsed ?? true);
@@ -36,7 +38,8 @@ function selectAll() {
 // The editor's keyboard shortcuts, in the order the legend lists them. The UI adds the few that
 // belong to a control of its own (/ for the components search, F for focus mode).
 export function registerEditorShortcuts() {
-  // The board's own, but for Undo and Redo, which take back changes to either side.
+  // The board's own, but for Undo and Redo, which take back changes to either side, and Simulate, which
+  // runs whichever shows.
   const add = (key: string, description: string, event: () => void, modifiers: {ctrl?: boolean; shift?: boolean; when?: () => boolean; global?: boolean} = {}) => {
     const {global, ...rest} = modifiers;
     return ShortcutRegistry.add({key, description, event, ...rest, ...(global ? {} : {scope: "board" as const})});
@@ -72,6 +75,8 @@ export function registerEditorShortcuts() {
   add("x", "See through chips and modules, to work on what's under them.", toggleSeeThroughAll, {when: onBoard});
   add("l", "Show or hide the ratsnest: lines for the required connections not wired yet.", toggleRatsnest);
   add("g", "Build mode: the board a step at a time as you build it, ticking off each part.", toggleBuildMode, {when: soldered});
+  add("o", "Simulate: run the circuit, or stop it.", toggleSimulation, {global: true});
+  add("o", "Pause the running circuit, or go on.", toggleSimulationPaused, {shift: true, global: true, when: () => SimulationState.on});
   add("ArrowLeft", "In build mode, the step before or after.", previousBuildStep, {when: building});
   add("ArrowRight", "In build mode, the step before or after.", nextBuildStep, {when: building});
   add("Enter", "End the wire being drawn at its last bend, or save the required net being picked.", finishActiveTool);

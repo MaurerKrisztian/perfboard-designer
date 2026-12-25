@@ -15,6 +15,7 @@ import {BuildBar} from "../build/BuildBar";
 import {Board3dView} from "./Board3dView";
 import {ViewState} from "../../state/ViewState";
 import {focusWorkspace} from "../../features/schematic/workspace";
+import {SimulationLayer} from "../simulation/SimulationLazy";
 
 // The middle of the page: the board's toolbar, the board (flat, or in 3D) with the selection bar
 // (or, while a required net's pins are picked, its bar; in build mode, the build's; with a wide dev
@@ -35,6 +36,7 @@ export function BoardWorkspace({hidden = false, focused = false}: {hidden?: bool
         {phone && <BoardToolbar/>}
         <BoardCanvas hidden={board3d}/>
         {board3d && <Board3dView/>}
+        {!hidden && <SimulationLayer side="board"/>}
         <SelectionBar/>
         <BreadboardBridge/>
         <RequiredNetBar/>

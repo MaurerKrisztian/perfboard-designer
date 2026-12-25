@@ -5,10 +5,14 @@
 //   src/board-render/  draws a board from a project file: imports both of the above
 //   src/integrations/  schematics from other programs, as requirements: imports src/parts and
 //                      src/project-file, and only the editor's integration folders import it
+//   src/simulation/    runs a circuit from a project file: imports src/parts and src/project-file,
+//                      and only its own folders in the editor, src/simulation-view/ and mcp/ import it
+//   src/simulation-view/  draws a running circuit over a picture of it: imports the simulator
+//   src/simulation-player/  runs one on a page (its worker, scope, sound): imports the two above
 //   the editor core (src/features, src/state…), src/viewer-3d/ and mcp/ on top
 //   src/ui/            the editor's React UI: the only layer above the editor core
-// Those four are pure (no DOM, no editor state), since the MCP server and its Worker run them
-// too. The rules below keep it that way.
+// All but the last three are pure (no DOM, no editor state; src/simulation-view/ is handed the canvas
+// it draws on), since the MCP server and its Worker run them too. The rules below keep it that way.
 
 const MCP = {group: ["**/mcp", "**/mcp/**"], message: "The editor must not depend on the MCP server (mcp/)."};
 const RENDERER_INSIDES = {
@@ -17,7 +21,7 @@ const RENDERER_INSIDES = {
 };
 const EDITOR = {
   group: ["**/features/**", "**/state/**", "**/interfaces/**", "**/utils/**", "**/viewer-3d/**", "**/ui/**"],
-  message: "Pure code (src/parts, src/project-file, src/board-render, src/integrations) must not import the editor or the 3D viewer.",
+  message: "Pure code (src/parts, src/project-file, src/board-render, src/integrations, src/simulation) must not import the editor or the 3D viewer.",
 };
 const RENDERER = {group: ["**/board-render", "**/board-render/**"], message: "Lower layers must not import the board renderer."};
 const UI = {
@@ -60,6 +64,45 @@ const INTEGRATION_ZONES = [
   })),
 ];
 
+// The simulator (src/simulation) is a plug-in too: it runs a project file, and nothing it's made from
+// knows about it. src/simulation-view/ draws what it does and src/simulation-player/ runs it on a page,
+// each knowing only the ones before it. The editor reaches them only through src/features/simulation/
+// (running it) and src/ui/simulation/ (its panel), which the rest of the editor calls, and the shared
+// board's page loads them when asked to; each through its index.ts, and never the other way round.
+// Inside the simulator, each part imports only the ones before it: engine/ (numbers only: nothing of
+// parts or boards), netlist/ (a circuit from a project file), models/ (what each part is,
+// electrically), run/ (all of it together).
+const SIMULATION_RULE = "See ARCHITECTURE.md, Simulation.";
+const SIMULATION_ZONES = [
+  ...["./src/!(simulation|simulation-view|simulation-player|features|ui|view-page)/**", "./src/{features,ui}/*", "./src/{features,ui}/!(simulation)/**"].map(target => ({
+    target, from: "./src/{simulation,simulation-view,simulation-player}/**",
+    message: `The editor and the layers under it never depend on the simulator: they reach it only through src/features/simulation/ and src/ui/simulation/. ${SIMULATION_RULE}`,
+  })),
+  ...["./src/{simulation-view,simulation-player}/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
+    target, from: "./src/simulation", except: ["./index.ts"],
+    message: `Import the simulator from src/simulation (its index.ts), not its files. ${SIMULATION_RULE}`,
+  })),
+  ...["./src/simulation-player/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
+    target, from: "./src/simulation-view", except: ["./index.ts"],
+    message: `Import the drawing of a running circuit from src/simulation-view (its index.ts), not its files. ${SIMULATION_RULE}`,
+  })),
+  ...["./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
+    target, from: "./src/simulation-player", except: ["./index.ts"],
+    message: `Import what runs a circuit on a page from src/simulation-player (its index.ts), not its files. ${SIMULATION_RULE}`,
+  })),
+  {target: "./src/simulation/**", from: "./src/{simulation-view,simulation-player}/**", message: `The simulator doesn't know how it's drawn or played. ${SIMULATION_RULE}`},
+  {target: "./src/simulation-view/**", from: "./src/simulation-player/**", message: `The drawing of a running circuit doesn't know what runs it. ${SIMULATION_RULE}`},
+  {
+    target: "./src/simulation/engine/**", from: "./src/{parts,project-file,simulation/netlist,simulation/models,simulation/run}/**",
+    message: `The engine knows only nodes and numbers, nothing of parts or boards. ${SIMULATION_RULE}`,
+  },
+  {
+    target: "./src/simulation/netlist/**", from: "./src/simulation/{engine,models,run}/**",
+    message: `The circuit is read from a project file alone, whatever is made of it. ${SIMULATION_RULE}`,
+  },
+  {target: "./src/simulation/models/**", from: "./src/simulation/run/**", message: `A model knows its own part, not the circuit it's in. ${SIMULATION_RULE}`},
+];
+
 // The browser, which pure code can't count on (the MCP server runs it on Node and Workers).
 const BROWSER_GLOBALS = [
   "document", "window", "navigator", "location", "localStorage", "sessionStorage", "Image", "Path2D",
@@ -85,13 +128,20 @@ module.exports = {
   },
   rules: {
     "no-restricted-imports": imports(),
-    "import/no-restricted-paths": ["error", {basePath: __dirname, zones: INTEGRATION_ZONES}],
+    "import/no-restricted-paths": ["error", {basePath: __dirname, zones: [...INTEGRATION_ZONES, ...SIMULATION_ZONES]}],
   },
   overrides: [
     {files: ["src/parts/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER, PROJECT_FILE), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
     {files: ["src/project-file/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
     // Integrations are pure too: the MCP server could import a schematic as the editor does.
     {files: ["src/integrations/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
+    // The simulator runs in a worker and in the MCP server; its drawing is handed the canvas it draws on.
+    {files: ["src/simulation/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
+    {files: ["src/simulation-view/**"], rules: {"no-restricted-imports": imports(EDITOR), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
+    // What runs a circuit on a page uses the browser, but knows of no page: not the editor, not the shared board's.
+    {files: ["src/simulation-player/**"], rules: {"no-restricted-imports": imports({
+      group: [...EDITOR.group, "**/view-page/**"], message: "The simulation player knows nothing of the editor or the page it's on: hand it what it needs.",
+    })}},
     {files: ["src/board-render/**"], rules: {"no-restricted-imports": imports(EDITOR), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
     // The editor core works without React: the UI drives it, not the other way round.
     {files: ["src/features/**", "src/state/**", "src/interfaces/**", "src/utils/**"], rules: {"no-restricted-imports": imports(UI)}},

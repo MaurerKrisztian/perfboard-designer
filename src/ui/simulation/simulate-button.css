@@ -1,0 +1,40 @@
+/* The header's Simulate button (SimulateButton.tsx), on the page from the start: the rest of the
+   simulation's styles come with it when it's first turned on (simulation.css). */
+
+.header-actions button.simulate-btn {
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem 0.4rem 0.7rem;
+  background-color: var(--copper-wash);
+  border-color: var(--copper-line);
+  color: var(--copper-hi);
+  font-weight: 600;
+}
+
+.header-actions button.simulate-btn:hover {
+  background-color: rgba(208, 140, 76, 0.24);
+  border-color: var(--copper);
+  color: var(--silk);
+}
+
+.header-actions button.simulate-btn.is-on {
+  background-color: var(--copper);
+  border-color: var(--copper);
+  color: var(--copper-ink);
+}
+
+/* The phone layout (the media query usePhoneLayout matches): at the end of the sides' own row. */
+@media (max-width: 768px), (pointer: coarse) and (max-width: 1024px), (pointer: coarse) and (max-height: 500px) {
+  .app-header .header-actions .workspace-switch {
+    right: calc(max(8px, env(safe-area-inset-right)) + 48px);
+  }
+
+  .app-header .header-actions button.simulate-btn {
+    position: absolute;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: 6px;
+    width: 42px;
+    height: 41px;
+    padding: 0;
+    justify-content: center;
+  }
+}

@@ -91,6 +91,17 @@ const ICONS = {
   // A pin's end marked not connected.
   "no-connect": <><path d="M2 12h9"/><path d="m13 7 8 10M21 7l-8 10"/></>,
   "text": <path d="M5 6V4h14v2M12 4v16M9 20h6"/>,
+  // Simulate mode: the circuit running, held, on by a step, and what's looked at as it does.
+  "play": <path d="M7 4.5v15l12-7.5z" fill="currentColor"/>,
+  "stop": <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>,
+  "pause": <path d="M8.5 5v14M15.5 5v14" strokeWidth="3.4"/>,
+  "step": <><path d="M5 4.5v15l10-7.5z" fill="currentColor"/><path d="M19 5v14" strokeWidth="2.6"/></>,
+  "restart": <><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 3.5v5h5"/></>,
+  "probe": <><path d="m3 21 4.5-4.5"/><path d="m7 13.5 3.5 3.5 8.8-8.8a2.5 2.5 0 0 0-3.5-3.5z"/><path d="m13 7.5 3.5 3.5"/></>,
+  "sound": <><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.2a8.5 8.5 0 0 1 0 11.6"/></>,
+  "sound-off": <><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z"/><path d="m17 9.5 5 5M22 9.5l-5 5"/></>,
+  "wave": <path d="M2 12c2-8 5-8 7 0s5 8 7 0c1-4 2.5-6 4-6"/>,
+  "gauge": <><path d="M4.5 18.5a9.5 9.5 0 1 1 15 0"/><path d="m12 13.5 4-5"/><circle cx="12" cy="13.5" r="1.5"/></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

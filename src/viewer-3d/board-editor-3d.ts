@@ -10,6 +10,7 @@ import {BoardLabel, BoardLabelsLayer, PinLabel} from "./board-labels";
 import {BoardStage} from "./board-stage";
 import {CameraRig, CameraView} from "./camera-rig";
 import {BOARD_BOTTOM_Y, PITCH} from "./scene-kit";
+import {LiveCircuitLayer} from "./live-circuit";
 import {exportGlb} from "./export-model";
 
 // The 3D board the editor edits on (src/features/board-3d/): the board model kept up to date with
@@ -48,6 +49,8 @@ export class BoardEditor3d {
   private readonly marks = new BoardMarksLayer(this.model);
   // Parts' and pins' names, over the view.
   private readonly names = new BoardLabelsLayer(this.model, () => this.stage.requestRender());
+  // A circuit running on it, while there's one.
+  readonly live = new LiveCircuitLayer(this.model, this.stage);
   private readonly raycaster = new Raycaster();
   private readonly resizeObserver: ResizeObserver;
   private host?: HTMLElement;
@@ -152,6 +155,7 @@ export class BoardEditor3d {
       }
     }
     if (changed) this.stage.boardChanged();
+    if (changed) this.live.boardChanged(project);
     this.marks.update(marks, this.fromBelow);
     this.names.update(project, labels, pins);
     this.stage.requestRender();
@@ -356,6 +360,7 @@ export class BoardEditor3d {
   dispose() {
     this.unmount();
     this.names.dispose();
+    this.live.dispose();
     this.marks.dispose();
     this.model.dispose();
     this.stage.dispose();

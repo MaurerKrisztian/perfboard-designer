@@ -8,6 +8,7 @@ import {registerBoardTools} from "./tools/board-tools";
 import {PUBLIC_EDITOR_URL, registerShareLinkTools} from "./tools/share-link-tools";
 import {registerShowBoardTool} from "./tools/show-board-tool";
 import {registerSchematicTools} from "./tools/schematic-tools";
+import {registerSimulateTool, SIMULATION_WORK} from "./tools/simulate-tool";
 import {registerResources} from "./resources";
 import {ProjectStorage} from "./stored-projects";
 import type {PlaceEffort} from "./editor";
@@ -17,7 +18,7 @@ import type {PlaceEffort} from "./editor";
 // PERFBOARD_EDITOR_URL, where share links open. The hosted extras, which it works without: imageUrl
 // serves pictures of boards (board-image.ts), storage keeps stored projects (stored-projects.ts).
 // autoplaceEffort is how hard autoplace looks when an agent doesn't say: the editor's default
-// unless set (the Worker's is "fast", as its CPU time is paid for).
+// unless set (the Worker's is "fast", as its CPU time is paid for; simulate works out less there too).
 export function createServer({editorUrl, imageUrl, storage, autoplaceEffort}: {
   editorUrl?: string;
   imageUrl?: string;
@@ -31,6 +32,7 @@ export function createServer({editorUrl, imageUrl, storage, autoplaceEffort}: {
   registerAutorouteTool(server);
   registerBoardTools(server);
   registerSchematicTools(server);
+  registerSimulateTool(server, autoplaceEffort === "fast" ? SIMULATION_WORK.hosted : SIMULATION_WORK.usual);
   const editor = editorUrl?.trim() || PUBLIC_EDITOR_URL;
   registerShareLinkTools(server, editor, imageUrl, storage);
   registerShowBoardTool(server, editor);

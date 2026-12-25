@@ -18,11 +18,12 @@ import {decodeEmbeddedProject, linkedProjectName, makeShareFragment, readShareFr
 import {isSolderPath} from "../project-file/wire-path";
 import {stripCell, wireColorText, wireList, WireListRow, wireListNote, wireListSum, wireTotalLength} from "../project-file/wire-list";
 import {BoardPicture, connectLights, lightsFor} from "./board-picture";
-import {openBoardZoom} from "./board-zoom";
+import {type LayOver, openBoardZoom} from "./board-zoom";
 import {viewSwitch} from "./view-switch";
 import {icon, IconName} from "./view-icons";
 import {buildGuide} from "./build-guide";
 import {previewChanges} from "./preview-changes";
+import type {RunOnPage} from "./run/run-circuit";
 import {Preview, watchProject} from "./watch-project";
 
 // The shared board's page (view/index.html): a share link's board for reading, with its description,
@@ -34,13 +35,17 @@ import {Preview, watchProject} from "./watch-project";
 // The board can be seen as it looks, in the circuit view or from the solder side, and up close
 // (board-zoom.ts), and every part, pin, wire and net the page names lights up on it (board-picture.ts). The PDF is the editor's project PDF.
 // "Build it step by step" turns the page into the board's build guide (build-guide.ts), whose ticks
-// are the one thing the page keeps, in the browser.
+// are the one thing the page keeps, in the browser. "See it run" runs its circuit on the picture (run/), with
+// the simulator loaded when it's asked for.
 //
 // A link can hold anything, so everything from it goes in as text. There are two exceptions, both
 // made safe: the description comes from descriptionHtml, which escapes all of it, and the picture is
 // an <img>, in which an SVG can't run scripts or fetch anything, whatever got into it.
 
 const page = document.getElementById("viewPage") as HTMLElement;
+
+// Under the picture while its circuit runs.
+const RUN_HINT = "Running. Press a button or turn a knob on the picture, point at a wire to read it, click one to put the scope on it.";
 
 // The PDF's sections, as the editor's Export PDF picks them unless told otherwise.
 const PDF_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "wires", "build", "nets", "checks"];
@@ -282,49 +287,96 @@ function pdfButton(project: ProjectFile, name: string, icons: Map<string, string
   });
 }
 
-// The board's picture, with its view switch and a way to see it up close.
-function boardFigure(picture: BoardPicture, name: string): {figure: HTMLElement; caption: HTMLElement} {
+// The board's picture, with its view switch and a way to see it up close, with whatever `over` says lies
+// over it then. `box` holds the picture and nothing else.
+interface BoardFigure {
+  figure: HTMLElement;
+  caption: HTMLElement;
+  box: HTMLElement;
+  image: HTMLImageElement;
+}
+
+function boardFigure(picture: BoardPicture, name: string, over: () => LayOver | undefined = () => undefined): BoardFigure {
   const figure = element("figure", "view-board");
   const bar = element("div", "view-board-bar");
   const closeUp = element("button", "view-board-expand");
   closeUp.type = "button";
   closeUp.title = "See the board up close, full screen";
   closeUp.append(icon("expand"), element("span", "", "Full screen"));
-  closeUp.addEventListener("click", () => openBoardZoom(picture, name));
+  closeUp.addEventListener("click", () => openBoardZoom(picture, name, over()));
   bar.append(viewSwitch(picture).element, closeUp);
 
   const frame = element("button", "view-board-frame");
   frame.type = "button";
   frame.setAttribute("aria-label", "See the board up close, full screen");
-  frame.append(picture.image(`The board "${name}", with its parts and wires`));
-  frame.addEventListener("click", () => openBoardZoom(picture, name));
+  const image = picture.image(`The board "${name}", with its parts and wires`);
+  frame.append(image);
+  frame.addEventListener("click", () => openBoardZoom(picture, name, over()));
+  const box = element("div", "view-board-box");
+  box.append(frame);
 
   const caption = element("figcaption");
   caption.setAttribute("aria-live", "polite");
-  figure.append(bar, frame, caption);
-  return {figure, caption};
+  figure.append(bar, box, caption);
+  return {figure, caption, box, image};
 }
 
 // The picture on show, kept to let go of it when the page shows another board.
 let shownPicture: BoardPicture | undefined;
+// Its circuit, while it runs.
+let running: RunOnPage | undefined;
+
+function stopRunning() {
+  running?.stop();
+  running = undefined;
+}
 
 async function showBoard(project: ProjectFile, name: string, skipped: number, isCurrent: () => boolean) {
   const svgIcons = await embeddedIcons(project);
   if (!isCurrent()) return;
 
+  stopRunning();
   shownPicture?.dispose();
   const picture = shownPicture = new BoardPicture(project, svgIcons);
-  const {figure, caption} = boardFigure(picture, name);
+  const {figure, caption, box, image} = boardFigure(picture, name, () => running?.over);
 
   const main = element("div", "view-main");
   // Building it: the guide in place of the page's other sections, and back.
   const guide = buildGuide({
     project, picture, icons: partIcons(project), tile: src => iconTile(src, true),
     onToggle: open => {
+      if (open) endRun();
       for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = open;
     },
   });
   main.append(guide.element);
+
+  // Its circuit running, in place of the page's other sections too.
+  const showOnlyRun = () => {
+    if (!running) return;
+    for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = child !== running.element;
+    caption.textContent = RUN_HINT;
+  };
+  let captionBefore = "";
+  const endRun = () => {
+    if (!running) return;
+    stopRunning();
+    for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = false;
+    caption.textContent = captionBefore;
+  };
+  async function run(scroll: boolean) {
+    if (running) return;
+    const {runCircuit} = await import("./run/run-circuit");
+    // Asked for twice, or another board shown meanwhile.
+    if (running || !isCurrent()) return;
+    guide.close();
+    picture.light(undefined);
+    captionBefore = caption.textContent ?? "";
+    running = runCircuit({project, picture, box, image, close: endRun});
+    main.append(running.element);
+    showOnlyRun();
+    if (scroll) figure.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  }
 
   const head = element("header", "view-head");
   const file = project;
@@ -337,7 +389,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     shown = kind;
     stopLights?.();
     picture.light(undefined);
-    main.replaceChildren(guide.element);
+    main.replaceChildren(guide.element, ...(running ? [running.element] : []));
     const project = layoutProject(file, kind);
     const icons = partIcons(project);
     const rows = partList(project);
@@ -346,6 +398,17 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     const actions = element("div", "view-actions");
     actions.append(
       linkButton("Open a copy in the editor", editorLink(), "button", "pencil"),
+      ...(rows.length || file.schematic?.symbols.length ? [actionButton("See it run", "play", "Run the circuit: its lights, its voltages and currents, its buttons and knobs", async button => {
+        button.disabled = true;
+        try {
+          await run(true);
+        } catch (err) {
+          console.error(err);
+          button.lastChild?.replaceWith("The simulator couldn't be loaded");
+          return;
+        }
+        button.disabled = false;
+      })] : []),
       ...(kind === "board" ? [actionButton("Build it step by step", "iron", "Its build guide: the parts a step at a time, lowest first, marked on the board, to tick off as you solder them", () => guide.open())] : []),
       pdfButton(file, name, icons, kind), threeDButton(viewer => viewer.openViewer3d(project)),
     );
@@ -384,7 +447,8 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
       hint: "Point at or tap a part, pin, wire or net on this page to find it on the board.",
       lightOf: lightsFor(project, nets),
     });
-
+    captionBefore = caption.textContent ?? "";
+    showOnlyRun();
   }
   showDetails();
   picture.onViewChange(showDetails);
@@ -399,9 +463,10 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   page.replaceChildren(...content);
   document.title = `${name} | Perfboard Designer`;
   // Being built here last time: carry on. A link may ask for the guide itself (a published build's Build it
-  // step by step).
-  const wanted = guide.resume || new URLSearchParams(location.hash.slice(1)).get("guide") === "1";
-  if (wanted && picture.view !== "breadboard") guide.open(false);
+  // step by step), or for its circuit running.
+  const asked = new URLSearchParams(location.hash.slice(1));
+  if (asked.get("run") === "1") void run(false).catch(console.error);
+  else if ((guide.resume || asked.get("guide") === "1") && picture.view !== "breadboard") guide.open(false);
 }
 
 // A hosted project is downloaded only once the visitor agrees, as that shows the other site the visit: but for a
@@ -606,6 +671,7 @@ function showLinkedBoard() {
   const shown = ++showing;
   stopPreview?.();
   stopPreview = undefined;
+  stopRunning();
   document.querySelector<HTMLDialogElement>("dialog.view-zoom")?.close();
   if (location.hash.startsWith("#watch=")) {
     shownPicture?.dispose();

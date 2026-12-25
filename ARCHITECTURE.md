@@ -470,6 +470,7 @@ src/
     components/, hooks/, lib/   shared components (Modal, Icon…), hooks (useEditor…), helpers
     integrations/      the schematic import's dialog and its ways in, for the rest of the UI
     schematic/         the schematic editor's UI: its workspace, panel, palette and dialogs
+    simulation/        Simulate mode's UI: its button, what lies over the picture, its panel
     posts/             publishing a build: the Publish dialog, the card's preview, My builds
   state/               the editor core's state, as static fields on plain classes (the "stores")
   interfaces/          shared editor types: dots, lines, placed parts, undo changes
@@ -477,6 +478,7 @@ src/
     editor.ts          the core's entry points: attachBoard(), startEditor()
     integrations/      the editor's side of importing schematics (not the core: nothing in it imports this)
     schematic/         the schematic editor: its document, canvas, input, tools, sync with the board
+    simulation/        Simulate mode: running the circuit of the side showing, on its picture
     test-handle.ts     window.__perfboard on the dev server: the board's state, for testing in a browser
     tools/             what a click on the board does, one behaviour per tool
     standard-components/, advanced-components/   the placed-part classes of the two part systems
@@ -493,6 +495,9 @@ src/
                        what a published build has to be (build-post.ts, build-post-moderation.ts)
   board-render/        PURE: draws a board (and a schematic, schematic/) from a project file onto any Painter
   integrations/        PURE: schematics from other programs (kicad/…) as a board's requirements
+  simulation/          PURE: the circuit simulator: a project file's circuit, run through time
+  simulation-view/     PURE: draws a running circuit over its picture, and says it in words
+  simulation-player/   runs a circuit on a page: its worker, canvases, scope, sound (the editor's and view/'s)
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
   landing/, contributors/, mcp-page/, view-page/, embed-page/, moderate-page/   the other pages' own code
 mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker), whose Worker also has
@@ -535,6 +540,9 @@ The code is in layers, and each imports only the layers below it:
 - **`src/integrations/`** imports both too, through its `index.ts` only as well, and only the
   editor's integration folders (`src/features/integrations/`, `src/ui/integrations/`) import it:
   it plugs into the editor, which never depends on it (Integrations, under Requirements above).
+- **`src/simulation/`** imports the file and the parts; **`src/simulation-view/`** draws on top of it, and
+  **`src/simulation-player/`** plays both on a page. Each is used through its `index.ts`, and only by the
+  editor's `simulation/` folders, `src/view-page/` and (the simulator alone) `mcp/` (Simulation, below).
 - **The 3D viewer** reads project files and the pure layers, never the editor's state: the editor
   hands the 3D board a project file and what to mark on it, and the 3D board answers in the board's
   terms (drawing px, refs, wire indexes).
@@ -1894,6 +1902,33 @@ drawing code runs, through a painter that swaps the shared colours in `palette.t
 and breadboards keep theirs. All printed pages share one look,
 `print-style.ts`, and print through `print-frame.ts`.
 
+### Simulation
+
+Running the circuit, from a project file alone: what the board's wiring (or the breadboard's, or the
+schematic's) makes of its parts. Nothing of it is saved in the file, and nothing else depends on it.
+
+| Folder | Role |
+| --- | --- |
+| `src/simulation/engine/` | the solver: Newton's method on the circuit's equations, steps as long as accuracy allows, events (a switch, a chip's output) at their exact time. Knows devices, no parts |
+| `src/simulation/netlist/` | the circuit of a project: from `computeNets()` or `schematic-nets.ts`, never connectivity of its own |
+| `src/simulation/models/` | what each catalog part is made of, by its definition's id (`index.ts`). A model knows its own part only: not the board, the nets or what else is on them |
+| `src/simulation/run/` | running it: supplies (`supplies.ts` finds them, `sources.ts` puts them in), frames, what's wrong (`explain.ts`), and for agents a test plan, sweeps and comparing the board with the schematic (`testbench.ts`, `sweep.ts`, `compare.ts`) |
+| `src/simulation-view/` | what it looks like over the picture (`scene.ts`, `painter.ts`, `solid.ts` in 3D), what's under the pointer, readings in words, the scope's drawing |
+| `src/simulation-player/` | `PlayedCircuit` (a worker running it, `host.ts` inside it, told by `messages.ts`), `SimulationPicture`, `Scope`, sound, speeds, working a control by hand |
+| `src/features/simulation/`, `src/ui/simulation/` | the editor's Simulate mode (O): each side showing runs (`simulation-sides.ts`), follows edits, and carries on from where it was. Settings are this browser's (`project-simulation:<id>`) |
+| `src/view-page/run/` | the shared board's See it run (`run=1` in the link), loaded when it's asked for |
+| `src/viewer-3d/live-circuit.ts` | the light and colours on the 3D board: a layer of its own over the model, which knows nothing of simulation |
+
+It's `import()`ed when it's first asked for, so none of it is in a page's main bundle: `simulate-mode.ts` and
+`simulation-state.ts`, which are, import only types from it. ESLint holds all of these borders.
+
+Taken for granted: no program runs on a dev board (its wired pins are set by hand), modules send no data,
+and what displays show isn't worked out. Whatever a model assumes it says (`assumptions`), and it's listed.
+
+> **Extend: add a part's model.** A function in the right file of `src/simulation/models/`, named in its
+> `index.ts` by the part's definition id, built with `part-builder.ts`, its figures from a datasheet, and a
+> test in `tests/simulation-parts.test.mjs`. A part without one is left out and reported.
+
 ## 10. Rendering
 
 Everything that draws the 2D board (the editor's canvas, PNG and SVG export, Projects-dialog
@@ -2403,6 +2438,7 @@ dependency is listed in one place.
 | `tools/autoroute-tool.ts` | `autoroute`: the editor's autorouter (`src/project-file/autoroute/`, from scratch with `from-scratch.ts`) on the nets in `expectNets` (made into required connections by `expected-nets.ts`'s `expectedRequirements()`, every other pin required unused, so a stripboard's strip is cut away from it as `expectNets` means, and saved in the project as them), else the project's saved requirements; `dryRun`, `only`, `settings` (`options.ts`'s value lists); on a breadboard `underParts` names the parts over jumpers' ends, to be plugged in after them; only its words are the server's |
 | `checked-project.ts` | the board checked, and its nets, as `new_project`, `edit_project`, `autoplace` and `autoroute` reply with it |
 | `tools/board-tools.ts` | `validate_project`, `get_nets`, `get_pin_positions`, `get_build_steps` (the build guide's steps, with how `set_build_order` names each thing and each wire's `length` to cut), `render_board` (text or PNG) |
+| `tools/simulate-tool.ts`, `simulation-words.ts`, `simulation-replies.ts`, `simulation-plot.ts` | `simulate`: the editor's simulator (`src/simulation/`) run through a plan of actions, measurements and expectations, a sweep, or the board held beside its schematic; the verdict first. Bounded by work, not time (`SIMULATION_WORK`); only its words and its chart are the server's |
 | `tools/share-link-tools.ts` | `make_share_link` (link + `image` URL, `page` for a project with a description, optionally stored too), `read_share_link` |
 | `tools/show-board-tool.ts`, `board-view/` | `show_board`: an MCP App (`ui://perfboard/board-view.html`) showing the user the board (or, `view: "schematic"`, its schematic) in the chat; the picture goes in the result's `_meta`, for the page only, and `view.ts` (bundled for the browser into `view.html`) speaks the MCP Apps messages itself |
 | `tools/schematic-tools.ts`, `schematic-spec.ts` | `get_schematic` (its parts, nets, unused and unconnected pins, problems from `schematicChecks()`, and how far the board has got); `edit_project`'s `set_schematic` (`schematicFromSpec()`: the circuit an agent gives, pins read as `expectNets` reads them and by their symbol's names, a transistor's B, C and E, laid out by `layoutSchematic()`; or `fromBoard`) and `remove_schematic`. While a project has one, `applyEdits()` keeps it and the requirements in step (`schematicInStep()`), `add_part` with the ref of a part drawn but not placed places it as drawn (its identity the symbol's), and `expectNets` are never saved over its connections |

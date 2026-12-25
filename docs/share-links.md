@@ -37,7 +37,8 @@ project PDF and show it in 3D. Part names in the description, and the parts and 
 light up on the picture. It takes every form of the fragment below. It keeps
 nothing and changes nothing: the receiver's projects stay as they are, and the link stays in the
 address bar. A `src` project is downloaded only once the reader agrees, as in the editor. With `guide=1`
-as a parameter before the project's own, it opens on its build guide, to build the board step by step.
+as a parameter before the project's own, it opens on its build guide, to build the board step by step; with
+`run=1` there, with its circuit running.
 
 ## Format
 

@@ -113,6 +113,8 @@ export type UsageEvent =
   // changed, or a circuit brought onto it (or onto the board) from the other layout
   // (src/features/breadboard.ts).
   | {name: "breadboard"; breadboard_action: BreadboardAction | "copy_circuit"}
+  // Simulate mode turned on (the header's Simulate, O).
+  | {name: "simulate"}
   // Build mode turned on (the board bar's Build, G), and a build guide followed to its last tick.
   | {name: "build_mode"}
   | {name: "build_finished"}

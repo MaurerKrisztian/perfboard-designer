@@ -551,11 +551,16 @@ one step.
 
 ### Does it simulate or check my circuit?
 
-It checks the wiring, not the circuit. The **Nets** panel shows which pins are connected to which,
+Both. Press **Simulate** (O) and the circuit runs on the board, the breadboard or the schematic: LEDs
+light up, current flows along the wires, buttons and knobs work, and a scope draws the voltages. It
+says what would burn out or is missing. It doesn't run a microcontroller's program: you set its pins
+by hand.
+
+The wiring is checked as you draw. The **Nets** panel shows which pins are connected to which,
 and points out problems such as two parts' pins in one hole, shorted supply rails or a part shorted
 out, pins left unconnected, wires that connect nothing and polarized parts in backwards. The circuit
 view gives every net its own color, and **Required connections** ticks off the nets of your
-schematic as you wire them. It doesn't simulate how the circuit behaves.
+schematic as you wire them.
 
 ### Can I show other people what I built?
 

@@ -712,9 +712,16 @@
   text-align: center;
 }
 
-.view-zoom-stage {
+.view-zoom-box {
+  position: relative;
+  display: flex;
   flex: 1;
   min-height: 0;
+}
+
+.view-zoom-stage {
+  flex: 1;
+  min-width: 0;
   overflow: auto;
   cursor: grab;
   touch-action: none;

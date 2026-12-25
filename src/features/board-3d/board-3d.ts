@@ -154,6 +154,11 @@ function shown(): BoardEditor3d | undefined {
   return ViewState.board3d && host ? editor : undefined;
 }
 
+/** What a running circuit is shown on while the 3D board shows (src/features/simulation/). */
+export function liveBoard3d(): BoardEditor3d["live"] | undefined {
+  return shown()?.live;
+}
+
 // --- The camera dock and the like ---
 
 // The whole board from one of the preset views (or as it's seen now).

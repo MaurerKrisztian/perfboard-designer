@@ -71,7 +71,7 @@ export const Proposal = memo(function Proposal({review}: {review: Review}) {
     {!change && <>
       {error || stale ? <p role="alert" className="ai-warning">{error || "The board changed. Ask for a fresh proposal."}</p>
         : <small>{!board || otherBoard ? "Return to the " + review.preview.project.board.type + " layout to apply these changes."
-          : "Check pinouts and ratings. The preview doesn’t simulate the circuit."}</small>}
+          : "Check pinouts and ratings. Once it’s applied, Simulate shows how the circuit behaves."}</small>}
       <div className="ai-controls">
         <button type="button" onClick={() => dismiss(true)}>Dismiss</button>
         <button type="button" className="btn-accent" disabled={!!error || stale || !board || otherBoard} onClick={() => {

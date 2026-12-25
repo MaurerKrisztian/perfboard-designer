@@ -60,6 +60,11 @@ interface Drawing {
   // Held so it stays decoded, which lets the picture change without a flash.
   image: HTMLImageElement;
   ready: Promise<void>;
+  view: PictureView;
+  // Where it starts and how wide it is, in its own px: a board's (0, 0) is its corner, not the picture's.
+  left: number;
+  top: number;
+  width: number;
 }
 
 // Drawings kept besides the plain ones, the least recently shown going first: a long page of parts
@@ -113,6 +118,17 @@ export class BoardPicture {
     this.view = view;
     for (const listener of this.listeners) listener();
     void this.update();
+  }
+
+  // Where the drawing's own (0, 0) is on one of its images, in the window's px, and how many of those one
+  // of the drawing's takes there, for what's laid over it. Nothing while the image has yet to show this view.
+  placeOn(image: HTMLImageElement): {left: number; top: number; scale: number} | undefined {
+    const url = image.getAttribute("src");
+    const drawing = [...this.drawings.values()].find(item => item.url === url);
+    const box = image.getBoundingClientRect();
+    if (!drawing || drawing.view !== this.view || !box.width) return undefined;
+    const scale = box.width / drawing.width;
+    return {scale, left: box.left - drawing.left * scale, top: box.top - drawing.top * scale};
   }
 
   // Shows a build guide's step, or (undefined) the whole board again.
@@ -190,7 +206,8 @@ export class BoardPicture {
     const url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
     const image = new Image();
     image.src = url;
-    const drawing = {url, image, ready: image.decode().catch(() => undefined)};
+    const [left, top, width] = (/viewBox="([^"]+)"/.exec(svg)?.[1] ?? "0 0 1 1").split(" ").map(Number);
+    const drawing = {url, image, ready: image.decode().catch(() => undefined), view: pictureView, left, top, width};
     this.drawings.set(key, drawing);
     this.forgetOld();
     return drawing;

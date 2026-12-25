@@ -7,6 +7,7 @@ import {SchematicEmptyState} from "./SchematicEmptyState";
 import {SchematicReadout, SchematicStatusHints} from "./SchematicStatus";
 import {SymbolDialogHost} from "./SymbolDialog";
 import {SchematicEditing} from "./SchematicEditing";
+import {SimulationLayer} from "../simulation/SimulationLazy";
 import "./schematic.css";
 
 // The schematic's pane, as the board's (BoardWorkspace.tsx): its toolbar, the drawing with the
@@ -22,6 +23,7 @@ export function SchematicWorkspace({focused}: {focused: boolean}) {
       <div className="board-stage schematic-stage">
         {phone && <SchematicToolbar/>}
         <SchematicCanvas/>
+        <SimulationLayer side="schematic"/>
         <SchematicSelectionBar/>
         <SchematicEmptyState/>
       </div>

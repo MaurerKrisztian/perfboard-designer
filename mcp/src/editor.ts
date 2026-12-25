@@ -111,6 +111,16 @@ export {
 export {hasHole} from "../../src/project-file/board-holes";
 export {placedEntries, type PlacedEntry} from "../../src/project-file/part-plans";
 
+// The circuit simulator (src/simulation/): it runs the circuit, tests it, works its controls, compares
+// the board with the schematic and says what came of it, as data; simulation-words.ts words it.
+export {
+  type Behaviour, type CheckResult, columns, compareSources, type Comparison, type Corner, type Done, type Effect, freeInputs, isAlike,
+  isWiredAlike, listed, measure, type NetReading, type PinPlace, PlanError, type PlotTrace, QUANTITIES, type Quantity, quantity, type Reading, runSweep,
+  runTest, type RunNotice, settingsFor, type SimulationCircuit, simulationSources, type SimulationSource, type SupplyReading, type SweepPlan,
+  type SweepReport, type TestPlan, type TestReport, type TestRun, type TestStage, type Trial, type TrialSettings, tryControls,
+  type WiringDifference,
+} from "../../src/simulation";
+
 // Build posts (src/build-posts/): the rules the editor and the site share, and what a post's page says of
 // its board.
 export * from "../../src/project-file/build-post";

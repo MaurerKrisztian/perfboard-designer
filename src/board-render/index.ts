@@ -4,6 +4,7 @@
 // src/board-render/ imports from here only. ARCHITECTURE.md ("Rendering") explains the design.
 
 export * from "./board-surface";
+export {DIP_OVERHANG} from "./artists/ic-package/chip-body";
 export {drawBoard, boardSizePx} from "./draw-board";
 export {boardOverhang, NO_OVERHANG, type Overhang} from "./board-overhang";
 export {solderJoints} from "./layers/solder-side";

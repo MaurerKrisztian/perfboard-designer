@@ -87,9 +87,9 @@ export interface BuildGuideOptions {
   onToggle: (open: boolean) => void;
 }
 
-// The build guide for a board: `element` to put on the page, `open` to start building. Opens by
-// itself when the board was being built here last time.
-export function buildGuide(options: BuildGuideOptions): {element: HTMLElement; open: (scroll?: boolean) => void; resume: boolean} {
+// The build guide for a board: `element` to put on the page, `open` to start building, `close` to stop.
+// Opens by itself when the board was being built here last time.
+export function buildGuide(options: BuildGuideOptions): {element: HTMLElement; open: (scroll?: boolean) => void; close: () => void; resume: boolean} {
   const {project, picture, icons, tile, onToggle} = options;
   const steps = buildSteps(project);
   const texts = describeBuildSteps(steps, project);
@@ -266,6 +266,7 @@ export function buildGuide(options: BuildGuideOptions): {element: HTMLElement; o
   }
 
   function close() {
+    if (!on) return;
     on = false;
     section.hidden = true;
     onToggle(false);
@@ -274,5 +275,5 @@ export function buildGuide(options: BuildGuideOptions): {element: HTMLElement; o
     picture.setView("top");
   }
 
-  return {element: section, open, resume: !!saved?.on && steps.length > 0};
+  return {element: section, open, close, resume: !!saved?.on && steps.length > 0};
 }

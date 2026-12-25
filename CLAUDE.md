@@ -22,8 +22,8 @@ npm run format:check   # prettier --check "./**"
 npm run deploy         # build + publish dist/ to GitHub Pages (gh-pages)
 ```
 
-There is no test suite/framework in this repo (no test script, no test runner in
-devDependencies). **Do not introduce Playwright or any other automated test tooling** — the user
+`npm test` runs the tests of pure code in `tests/*.test.mjs` with Node's own runner; there is no other
+test framework, and nothing tests the UI. **Do not introduce Playwright or any other automated test tooling** — the user
 tests changes manually in the browser. To check a change yourself in a browser, follow
 **docs/testing-with-agents.md**: boards opened by link, `data-editor-ready`, and on the dev server
 `window.__perfboard` (`src/features/test-handle.ts`) to read the board, selection, nets, hole
@@ -1014,6 +1014,21 @@ sheet; `BuildBar.tsx` over the board; `BuildOrderEditor.tsx`, the panel's Edit o
 the board moves a part into the step picked and each part shows its step number); order edits are
 `src/features/build-plan.ts`, each one undoable `set` of `build`. The MCP server sets the order with
 `edit_project`'s `set_build_order`.
+
+**Simulation** (Simulate, O; ARCHITECTURE.md, Simulation): the circuit running, from a project file alone,
+of the side showing (board, breadboard, schematic, the 3D board). `src/simulation/` is the simulator, pure:
+`engine/` (the solver) ← `netlist/` (the circuit, from `computeNets()` or `schematic-nets.ts`, never
+connectivity of its own) ← `models/` (each catalog part, by definition id; a model knows only its own part) ←
+`run/` (supplies, frames, `explain.ts`'s problems, test plans, sweeps, comparing). `src/simulation-view/`
+(pure) draws it over the picture and says it in words, `src/simulation-player/` plays it on a page (worker,
+canvases, scope, sound), shared by the editor's `src/features/simulation/` and `src/ui/simulation/` and by
+`view/`'s See it run (`src/view-page/run/`, `run=1` in a link). Each is used through its `index.ts`, and only by
+those and `mcp/` (the simulator only, its `simulate` tool, `mcp/src/tools/simulate-tool.ts`): ESLint holds it.
+Nothing of it is in the file; settings are this browser's (`project-simulation:<id>`). It's loaded when it's
+first asked for, so `simulate-mode.ts` and `simulation-state.ts` import only its types. The live 3D layer is
+`src/viewer-3d/live-circuit.ts`, which knows nothing of simulation. Not simulated: a dev board's program (its
+pins are set by hand), data between modules, what displays show. A new catalog part gets a model in
+`models/` and a test.
 
 **Component list** (`src/project-file/part-list.ts`): the parts as a bill of materials, from a
 project file alone like the nets: each part's ref, catalog name, value with its unit (an LED's
