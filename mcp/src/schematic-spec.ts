@@ -282,7 +282,7 @@ export function planOf(project: ProjectFile, item: SpecPart): RequiredPart | str
   if (chip) {
     const why = notFor("a chip", ["rows", "cols", "value", "color", "pinNames"]);
     if (why) return why;
-    return {kind: "ic", name: chip.name, widthPin: chip.widthPin, heightPin: chip.heightPin, pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {})};
+    return {kind: "ic", name: chip.name, widthPin: chip.widthPin, heightPin: chip.heightPin, pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}), ...(chip.datasheet ? {datasheet: chip.datasheet} : {})};
   }
   // A custom part of this name on the board, or in the schematic (not placed yet).
   const custom = project.placedAdvancedComponents.find(entry => entry.custom?.name.toLowerCase() === wanted)?.custom

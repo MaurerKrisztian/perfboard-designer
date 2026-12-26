@@ -8,6 +8,7 @@ import {CatalogIcon} from "./CatalogIcon";
 import {CatalogItemActions} from "./CatalogItemRow";
 import {CatalogItem, catalogItems} from "./catalog-items";
 import {searchCatalog} from "./catalog-search";
+import {DatasheetLink} from "./DatasheetLink";
 import {FavouriteButton, favouriteKeys} from "./Favourites";
 import {searchSchematicParts} from "./schematic-search";
 import "./part-browser.css";
@@ -124,7 +125,7 @@ export function PartBrowser({schematic, onPick, onClose, popover}: {
             <CatalogIcon item={item}/>
             <span>{item.name}<small>{categories(item).map(c => c.name).join(" › ")}</small></span>
           </button>
-          {popover ? <CatalogItemActions item={item}/> : <FavouriteButton item={item}/>}
+          {popover ? <CatalogItemActions item={item}/> : <><DatasheetLink item={item}/><FavouriteButton item={item}/></>}
         </div>)}
       </div>
       <div className="part-browser-foot">

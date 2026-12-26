@@ -71,14 +71,12 @@ export const THROUGH_HOLE_ART = {
     a.text("5V DC    SPDT", 0, 0, 1.36);
     a.circle(-8, -6.1, 0.44, {fill: "#112f5d"});
   }},
-  "horizontal-trimmer": {height: 5.4, draw(a) {
-    a.block(0, 0, 9.41, 9.41, "#195397", {r: 1.1, bevel: 0.44});
-    a.drum(0, 0, 4.19, "#113066");
-    a.drum(0, 0, 3.82, "#fff7e2");
-    a.group({turn: 28}, () => {
-      a.rect(0, 0, 6.2, 1.13, {fill: "#827964"}, 0.15);
-      a.rect(0, 0, 1.13, 4, {fill: "#827964"}, 0.15);
-      a.poly([[2.9,-1.2],[3.58,0],[2.9,1.2]], {fill: "#534635"});
+  "horizontal-trimmer": {height: 4.83, draw(a, {width, height}) {
+    a.block(0, 0, width - 0.06, height - 0.06, "#195397", {r: 0.4, bevel: 0.32});
+    a.group({y: 5.33 - height / 2, turn: 28}, () => {
+      a.drum(0, 0, 2.12, "#113066");
+      a.drum(0, 0, 1.98, "#fff7e2");
+      a.rect(0, 0, 3.15, 0.76, {fill: "#665f51"}, 0.08);
     });
   }},
   "jst-ph-2": {height: 6.8, pins: true, draw(a) {

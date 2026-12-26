@@ -34,6 +34,8 @@ export interface PartFront {
 // components, these pins are rigid: their spacing is fixed by the physical part, not
 // chosen by the user, so placement only needs an anchor point + rotation.
 export interface AdvancedComponentDefinition {
+  // A generic layout without a matching mechanical drawing. Check the physical part before building.
+  approximateFootprint?: true;
   id: string;
   // Where the part is listed in the Components panel tree (see catalog-categories.ts).
   category: CategoryId;
@@ -630,7 +632,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // 5 × 5 mm body, 6 mm to the top of the plunger. Allow one unused hole between the leads.
-    id: "tactile-2pin-6mm", refPrefix: "SW", category: "switches", name: "Tactile Switch (2-pin, 6 mm tall)", fallbackLabel: "BTN",
+    id: "tactile-2pin-6mm", refPrefix: "SW", category: "switches", name: "Tactile Switch (2-pin, 6 mm tall, approximate)", approximateFootprint: true, fallbackLabel: "BTN",
     symbol: "push-button",
     keywords: ["push button", "pushbutton", "6mm button", "6 mm button", "2-pin button", "2 pin button", "two pin", "two lead", "momentary", "normally open", "spst", "5x5"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
@@ -641,7 +643,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     // Self-locking DPDT switch: two rows of three at 2.5 mm, 6 mm apart, formed to 2.54 mm and a
     // 2-hole row spacing. The middle pin of each row is that pole's common.
     id: "latching-switch", refPrefix: "SW", category: "switches", name: "Latching Push Switch (8 × 8 mm DPDT, formed)", fallbackLabel: "LATCH",
-    keywords: ["self locking", "push on push off", "power switch", "dpdt", "8x8"],
+    keywords: ["self locking", "push on push off", "power switch", "dpdt", "8x8", "482793"],
+    pinLabels: ["1", "COM1", "3", "4", "COM2", "6"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}, {dx: 2, dy: 0}, {dx: 0, dy: -2}, {dx: 1, dy: -2}, {dx: 2, dy: -2}],
     bodyOutline: rectangularOutline(-0.575, -2.575, 2.575, 0.575), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: 0}
@@ -898,7 +901,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // The little USB-C power board, about 11 × 13 mm: the receptacle at the top with 5.1 kΩ from CC1
     // and CC2 to ground, so a USB-C charger gives it 5 V, and two pads two holes apart. No data lines.
-    id: "usb-c-power-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin)", fallbackLabel: "USB-C",
+    id: "usb-c-power-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin, approximate)", approximateFootprint: true, fallbackLabel: "USB-C",
     keywords: ["usb-c", "usb c", "type-c", "type c", "power input", "5v", "charger", "vbus", "module"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}], pinLabels: ["VBUS", "GND"], bodyColor: "#1c3f86",
     ...moduleBoard(-1.15, -4.4, 3.15, 0.6), pinLabelOffset: LABEL_ABOVE_PINS,

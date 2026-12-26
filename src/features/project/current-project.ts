@@ -8,7 +8,7 @@ import {reportUsage} from "../analytics";
 import {getSaveJson} from "./save-project";
 import {loadProject} from "./load-project";
 import {ProjectState} from "../../state/ProjectState";
-import {ProjectFile} from "../../project-file/project-file";
+import {ProjectFile, projectIcEntries} from "../../project-file/project-file";
 import {emptyProjectOn, lastNewBoard, NewBoard, rememberNewBoard} from "./new-board";
 import {ProjectFileError, readProjectFile, ReadProjectResult} from "../../project-file/read-project-file";
 import {
@@ -115,7 +115,7 @@ function createAndOpen(name: string, project: ProjectFile): boolean {
 export function newProject(name: string, setup?: NewBoard, breadboard?: BreadboardSetup): boolean {
   if (setup) rememberNewBoard(setup);
   const project = emptyProjectOn(setup ?? lastNewBoard());
-  project.customIcs = Ic.customIcEntries();
+  project.customIcs = projectIcEntries(Ic.customIcEntries(), project);
   if (breadboard) project.breadboard = emptyBreadboard(breadboard);
   return createAndOpen(name, project);
 }

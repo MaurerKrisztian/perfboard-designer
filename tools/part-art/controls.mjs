@@ -203,12 +203,12 @@ export const CONTROLS = {
     cap(art, 1.55, "#33373d", {height: 2.5});
     return roundRect(0, 0, w, w, 0.35);
   }},
-  "latching-switch": {height: 7, draw(art, {width: w, height: h}) {
+  "latching-switch": {height: 9, draw(art, {width: w, height: h}) {
     art.block(0, 0, w - 0.06, h - 0.06, "#1f5fb8", {r: 0.35, bevel: 0.42, gloss: 0.2});
     for (const x of [-1, 1]) for (const y of [-1, 1]) art.circle(x * 3.1, y * 3.1, 0.34, {fill: "#123a73", stroke: "#86b0ec", w: 0.06});
     art.rect(0, 0, 4.6, 4.6, {fill: art.linear(["#0c2449", "#3a78d2"], 60)}, 0.3);
     art.rect(0, 0, 4.1, 4.1, {fill: "#0a1526"}, 0.2);
-    art.block(0, 0, 3.5, 3.5, "#f0f1f0", {r: 0.3, bevel: 0.38, height: 5, gloss: 0.6});
+    art.block(0, 0, 3.6, 3.6, "#f0f1f0", {r: 0.3, bevel: 0.38, height: 5.5, gloss: 0.6});
     art.rect(0, 0, 1.5, 0.3, {fill: "#9aa0a6"}, 0.15);
   }},
   "toggle-spdt": {height: 9, draw: (art, size) => void toggle(art, size)},

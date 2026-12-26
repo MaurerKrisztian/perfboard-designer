@@ -20,7 +20,7 @@ test("Through-hole packages have artwork and a model with a lead at each declare
   const kit = new SceneKit(new BoardFrame({cols: 30, rows: 20, type: "perfboard"}));
   t.after(() => { delete globalThis.document; kit.dispose(); });
   assert.equal(DISCRETES.length, 15);
-  for (const def of [...DISCRETES, ...THROUGH_HOLE_PARTS]) {
+  for (const def of [...DISCRETES, ...THROUGH_HOLE_PARTS, getAdvancedComponentDefinition("latching-switch")]) {
     const {id, pinOffsets, bodyOutline} = def;
     assert.equal(getAdvancedComponentDefinition(id), def);
     assert.ok(PART_ART[id + ".svg"], id);
@@ -36,6 +36,17 @@ test("Through-hole packages have artwork and a model with a lead at each declare
       assert.deepEqual(pinOffsets, [{dx: 0, dy: 0}, {dx: 2, dy: 0}]);
       assert.ok(Math.abs(bounds.max.y - 16.8) < 0.1);
       assert.ok(Math.abs(bounds.max.z - bounds.min.z - 6.06) < 0.1);
+    }
+    if (id === "horizontal-trimmer") {
+      assert.deepEqual(pinOffsets, [{dx: 0, dy: 0}, {dx: 1, dy: 0}, {dx: 2, dy: 0}]);
+      assert.deepEqual(def.pinLabels, ["CCW", "W", "CW"]);
+      assert.ok(Math.abs(bounds.min.z + 0.76) < 0.01);
+      assert.ok(Math.abs(bounds.max.z - bounds.min.z - 9.53) < 0.01);
+      assert.ok(Math.abs(bounds.max.y - 4.83) < 0.01);
+    }
+    if (id === "latching-switch") {
+      assert.deepEqual(pinOffsets.map(p => [p.dx, p.dy]), [[0, 0], [1, 0], [2, 0], [0, -2], [1, -2], [2, -2]]);
+      assert.ok(Math.abs(bounds.max.y - 14.5) < 0.01);
     }
     const tips = [];
     model.traverse(mesh => {

@@ -452,6 +452,7 @@ npm run start        # dev server: http://localhost:3000 (landing), /app/ is the
 npm run build        # production build to dist/ (stops if learn/'s example links are stale)
 npm run learn-links  # rewrite learn/'s example share links from examples/*.json
 npm run part-art     # draw every part's 2D picture again (tools/part-art/)
+npm run check-datasheets  # find datasheet links that have died (src/parts/datasheet-*.ts)
 npm run lint         # eslint ./src
 npm test             # regression tests of pure code: Auto-place, Autoroute, build posts…
 npm run format       # prettier
@@ -863,7 +864,7 @@ moved to its new hole shows as a see-through preview, and the click on a hole is
   `src/features/custom-part-preview.ts` draws the part on a scrap of board as it's made);
   `src/features/custom-parts.ts` is the catalog's store (Modules › Custom, or beside the package;
   localStorage `custom_parts`). Loading a board merges its modules in; placed parts keep their own copy, so
-  editing or deleting an entry never changes a board.
+  editing or deleting an entry never changes a board, but for its datasheet's link (Datasheets below).
 - AI agents make them too, through the MCP server: `edit_project`'s `add_part` takes a `custom` spec
   (a module, or a package via `shape`) or a `chip` (added to the file's `customIcs`), checked with
   the editor's own `readCustomPart()`, and places more of one by its name. The editor picks them up
@@ -890,6 +891,41 @@ polarity go by what a part marks its pins as itself (`pinMarks()` in `rails.ts`:
 **Pin names** (or the context menu's Pin Names…), which opens
 `src/ui/dialogs/PinNamesDialog.tsx`; `src/features/part-pin-names.ts` makes each save one undoable
 `set` of `pin-names`. The MCP server writes them with `edit_project`'s `pinNames` on `update_part`.
+
+**Datasheets.** `src/parts/datasheets.ts` says where a part's datasheet is: `datasheetFor(part)` takes a
+placed or a planned part and answers with the first of these it has.
+
+1. A link of its own, on a custom part (`datasheet` on the chip or in the `CustomPartSpec`).
+2. The part number it's given (`datasheet-numbers.ts`): the value of a transistor, or the name of a custom
+   part. A number matches with whatever its maker adds to it (a BC547B is a BC547), unless what follows
+   makes it a different part (`not`, `only`: an LM317L isn't an LM317). A value that's a quantity is never
+   read as a number (`takesPartNumber()`: a capacitor's "4n25" isn't the 4N25).
+3. Its catalog entry's (`datasheet-links.ts`), by the part's id, or a chip's by its type's name, as a placed
+   chip keeps no catalog id.
+4. A labelled example or drawing from `datasheet-references.ts` for a generic catalog part.
+   An `example` names the representative model. A `drawing` identifies a supplier's dimensional
+   drawing for an example package. Where there is no suitable reference, the part definition
+   uses `approximateFootprint` and the catalog name tells builders the dimensions are approximate.
+
+Each `Datasheet` records the source (`from`), optionally the page with the pins (`page`, opened with
+`#page=`) and the chip a module's PDF covers (`about`). The board, schematic, parts list and shared
+view use the same labels and titles. External PDFs open directly in a new tab. Manufacturer files
+stay on their hosts. MCP `get_part` reuses this lookup for catalog ids, a single id with a value,
+or a project ref. It returns typed URLs when available and flags approximate footprints.
+`list_parts` stays compact. `commonNumbers()` provides suggestions for parts sold under many numbers.
+
+Only a custom part's own link is in the project file (optional, skipped by older readers). It comes from
+files anyone can write, so it goes through `keptDatasheetLink()` wherever it's read: an `http(s)` address
+with no sign-in in it, up to 500 characters. A project file carries all of the browser's custom chips, but
+a catalog link is included only if a placed or planned chip already has that name and URL
+(`projectIcEntries()` in `project-file.ts`). An edited link reaches the copies in
+the open project (`src/features/edit-custom-part.ts`), which nothing else about an edit does. A published
+build's links are pointed out to the moderator (`flags.ts`).
+
+To add one: a line in `datasheet-links.ts` for a catalog part or in `datasheet-numbers.ts` for a part
+number, once you've seen that the PDF covers that very part. `tests/datasheets.test.mjs` checks the matching;
+`npm run check-datasheets` (`tools/check-datasheets.mjs`) lists links that have died. That one is run by
+hand, never by the build, so a maker's site being down can't stop a deploy.
 
 **Mounting hardware** uses the advanced part system with an empty `pinOffsets` list.
 The mounting hole is the anchor and one of the covered holes in `shadedOffsets`. Supply an

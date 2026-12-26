@@ -6,6 +6,7 @@ import {chipIcon, customPartIconSvg} from "../../board-render";
 import {ToolState} from "../../state/ToolState";
 import {setActiveTool} from "../../features/active-tool";
 import {CategoryId} from "../../parts/catalog-categories";
+import {datasheetFor, getDatasheet, PartDatasheet} from "../../parts/datasheets";
 import {advancedKey, customPartKey, icKey, standardKey} from "../../features/catalog/catalog-keys";
 import {CUSTOM_PART_ID, customPartShape, CustomPartSpec} from "../../parts/custom-parts";
 import {CustomParts, isArmed as isCustomPartArmed} from "../../features/custom-parts";
@@ -30,6 +31,8 @@ export interface CatalogItem {
   // Artwork next to the name; `emoji` stands in when there's no icon file or it fails to load.
   iconPath?: string;
   emoji: string;
+  // Parts that have one: a part of the user's own by its link, or by a part number for a name.
+  datasheet?: PartDatasheet;
   activate: () => void;
   plan?: () => RequiredPart;
   // Whether this is the part currently armed for placement.
@@ -101,7 +104,7 @@ export function buildCatalog(): CatalogItem[] {
   for (const def of COMPONENT_DEFINITIONS) {
     items.push(onSchematicToo({
       key: standardKey(def.id), isAction: false, name: def.name, categoryId: def.category,
-      keywords: def.keywords ?? [], iconPath: getIconPath(def), emoji: "🧩",
+      keywords: def.keywords ?? [], iconPath: getIconPath(def), emoji: "🧩", datasheet: getDatasheet(def.id),
       // Clicking the already-armed part again disarms it
       activate: () => setActiveTool(isArmed("standard-component", def.id)
         ? {kind: "select"}
@@ -113,7 +116,7 @@ export function buildCatalog(): CatalogItem[] {
   for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
     const item: CatalogItem = {
       key: advancedKey(def.id), isAction: false, name: def.name, categoryId: def.category,
-      keywords: def.keywords ?? [], iconPath: getAdvancedIconPath(def), emoji: "🧩",
+      keywords: def.keywords ?? [], iconPath: getAdvancedIconPath(def), emoji: "🧩", datasheet: getDatasheet(def.id),
       activate: () => setActiveTool(isArmed("advanced-component", def.id)
         ? {kind: "select"}
         : {kind: "advanced-component", definitionId: def.id, rotation: 0}),
@@ -128,6 +131,7 @@ export function buildCatalog(): CatalogItem[] {
     items.push(onSchematicToo({
       key: icKey(ic), isAction: false, name: ic.name, categoryId: ic.category,
       keywords: def?.keywords ?? [], iconPath: chipIcon({name: ic.name, category: ic.category, widthPin: ic.widthPin, heightPin: ic.heightPin, rotation: 0}), emoji: ic.category.indexOf("modules") === 0 ? "📟" : "📦",
+      datasheet: datasheetFor(ic),
       activate: () => selectIc(ic.id),
       isArmed: () => {
         const active = ToolState.active;
@@ -146,6 +150,7 @@ export function buildCatalog(): CatalogItem[] {
       key: customPartKey(part.id), isAction: false, name: part.name, categoryId: shape?.category ?? "modules.custom",
       keywords: shape ? ["custom", ...(shape.keywords ?? [])] : ["custom", "module"],
       iconPath: shape ? getAdvancedIconPath(shape) : svgDataUri(customPartIconSvg(part)), emoji: shape ? "🧩" : "📟",
+      datasheet: datasheetFor({kind: "advanced-component", definitionId: CUSTOM_PART_ID, custom: part}),
       activate: () => setActiveTool(isCustomPartArmed(part.id)
         ? {kind: "select"}
         : {kind: "advanced-component", definitionId: CUSTOM_PART_ID, rotation: 0, custom: part}),

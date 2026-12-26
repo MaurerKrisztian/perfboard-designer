@@ -251,7 +251,7 @@ function placePlanned(project: ProjectFile, op: Op<"add_part">, plan: RequiredPa
     if (chip || !findPart(plan.name)) {
       const entry: SavedCustomIc = chip ?? {
         name: plan.name, widthPin: plan.widthPin, heightPin: plan.heightPin, pinDescription: {...plan.pinDescription},
-        ...(plan.category ? {category: plan.category} : {}),
+        ...(plan.category ? {category: plan.category} : {}), ...(plan.datasheet ? {datasheet: plan.datasheet} : {}),
       };
       if (!chip) project.customIcs.push(entry);
       return placeChip(project, op, entry, false, placed);
@@ -495,10 +495,13 @@ function makeCustomPart(project: ProjectFile, custom: NonNullable<Op<"add_part">
   // The editor's reader is the judge of what a custom part may be.
   const read = readCustomPart(spec);
   if (!read) throw new OpError("That custom part can't be saved: check its pins and size.");
-  if (existing && JSON.stringify({...existing, id: undefined}) !== JSON.stringify({...read, id: undefined})) {
+  if (!existing) return read;
+  // The same part whatever links to its datasheet, which only the editor adds.
+  const shape = (part: CustomPartSpec) => JSON.stringify({...part, id: undefined, datasheet: undefined});
+  if (shape(existing) !== shape(read)) {
     throw new OpError(`The board already has a different custom part named "${name}": place that one with \`part\`, or give this one another name.`);
   }
-  return read;
+  return existing.datasheet ? {...read, datasheet: existing.datasheet} : read;
 }
 
 function placeCustomPart(project: ProjectFile, op: Op<"add_part">, spec: CustomPartSpec, isNew: boolean, placed: Set<string>): string {
@@ -555,7 +558,7 @@ function placeChip(project: ProjectFile, op: Op<"add_part">, chip: SavedCustomIc
     return {
       ref, name: chip.name, at: from, rotation,
       widthPin: sideways ? chip.heightPin : chip.widthPin, heightPin: sideways ? chip.widthPin : chip.heightPin,
-      pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}),
+      pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}), ...(chip.datasheet ? {datasheet: chip.datasheet} : {}),
     };
   });
   project.placedIcs.push(entry);

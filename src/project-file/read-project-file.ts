@@ -11,6 +11,7 @@ import {
 } from "../parts/custom-parts";
 import {AdvancedComponentDefinition} from "../parts/advanced-component-definitions";
 import {advancedPinCount} from "../parts/part-geometry";
+import {keptDatasheetLink} from "../parts/datasheets";
 import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
 import {readRequirements, RequiredPart} from "./requirements";
@@ -97,6 +98,7 @@ function readCustomIc(entry: Entry): SavedCustomIc | undefined {
     heightPin,
     pinDescription: pinLabels(entry.pinDescription),
     ...(typeof entry.category === "string" ? {category: entry.category} : {}),
+    ...optional("datasheet", keptDatasheetLink(entry.datasheet)),
   };
 }
 
@@ -112,12 +114,13 @@ export function readCustomPart(value: unknown): CustomPartSpec | undefined {
   const refPrefix = typeof entry.refPrefix === "string" && REF_PREFIX.test(entry.refPrefix) ? entry.refPrefix.toUpperCase() : undefined;
   const id = text(entry.id)?.slice(0, 64);
   const name = text(entry.name)?.trim().slice(0, 60);
+  const datasheet = optional("datasheet", keptDatasheetLink(entry.datasheet));
   // A known package decides the size and the pins' holes; only the pins' names are read.
   const shapeId = text(entry.shape)?.trim().slice(0, 64);
   const shape = customPartShape(shapeId);
   if (shape) {
     const labels = Array.isArray(entry.pins) ? entry.pins.map(item => text(asEntry(item)?.label)?.trim().slice(0, MAX_LABEL_LENGTH) ?? "") : [];
-    return shapedPartSpec(shape, {...(id ? {id} : {}), name: name || shape.name, ...(refPrefix ? {refPrefix} : {}), labels});
+    return shapedPartSpec(shape, {...(id ? {id} : {}), name: name || shape.name, ...(refPrefix ? {refPrefix} : {}), labels, ...datasheet});
   }
   const cols = wholeCount(entry.cols);
   const rows = wholeCount(entry.rows);
@@ -140,7 +143,7 @@ export function readCustomPart(value: unknown): CustomPartSpec | undefined {
     ...(id ? {id} : {}), name: name || "Custom Module",
     ...(refPrefix ? {refPrefix} : {}), cols, rows, pins, ...(color ? {color} : {}),
     // A package this build doesn't have: drawn as a plain module, and kept for one that has it.
-    ...(shapeId ? {shape: shapeId} : {}),
+    ...(shapeId ? {shape: shapeId} : {}), ...datasheet,
   };
 }
 
@@ -185,6 +188,7 @@ export function readRequiredPart(value: unknown): RequiredPart | undefined {
     return {
       kind: "ic", name, widthPin, heightPin, pinDescription: pinLabels(entry.pinDescription),
       ...(typeof entry.category === "string" ? {category: entry.category} : {}),
+      ...optional("datasheet", keptDatasheetLink(entry.datasheet)),
     };
   }
   return undefined;
@@ -456,6 +460,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
       rotation: rotation(entry.rotation), pinDescription: pinLabels(entry.pinDescription), at,
       ...optional("mounting", readMounting({name: text(entry.name) ?? "Component", category: text(entry.category)}, entry.mounting)),
       ...(typeof entry.category === "string" ? {category: entry.category} : {}),
+      ...optional("datasheet", keptDatasheetLink(entry.datasheet)),
     };
   });
 
@@ -533,6 +538,7 @@ function matchBoardParts(layout: SavedBreadboardLayout, project: ProjectFile) {
     const twin = sameAs(entry.instanceId);
     if (twin?.kind === "ic" && twin.entry.name === entry.name && twin.entry.heightPin * twin.entry.widthPin === entry.heightPin * entry.widthPin) {
       Object.assign(entry, {ref: twin.entry.ref, pinDescription: {...twin.entry.pinDescription}});
+      if (twin.entry.datasheet) entry.datasheet = twin.entry.datasheet; else delete entry.datasheet;
     } else if (entry.instanceId && ids.has(entry.instanceId)) entry.instanceId = undefined;
   }
   for (const entry of layout.placedStandardComponents) {

@@ -61,12 +61,12 @@ export function placedPartPlan(placed: PlacedEntry): RequiredPart {
     return {kind: "standard-component", definitionId, ...(value ? {value} : {}), ...(color ? {color} : {})};
   }
   if (placed.kind === "ic") {
-    const {name, widthPin, heightPin, rotation, pinDescription, category} = placed.entry;
+    const {name, widthPin, heightPin, rotation, pinDescription, category, datasheet} = placed.entry;
     // A turned chip's entry has its size as placed; a plan has it unturned.
     const turned = rotation === 90 || rotation === 270;
     return {
       kind: "ic", name, widthPin: turned ? heightPin : widthPin, heightPin: turned ? widthPin : heightPin,
-      pinDescription: {...pinDescription}, ...(category ? {category} : {}),
+      pinDescription: {...pinDescription}, ...(category ? {category} : {}), ...(datasheet ? {datasheet} : {}),
     };
   }
   const {definitionId, rotation, rows, cols, value, pinDescription, custom} = placed.entry;

@@ -2567,7 +2567,29 @@ button.catalog-star[aria-pressed="true"], button.catalog-star:hover {
   color: var(--copper-hi);
 }
 
+.catalog-datasheet {
+  align-items: center;
+  flex-direction: column;
+  font-size: 0.625rem;
+  line-height: 1;
+  text-decoration: none;
+  flex: none;
+  display: flex;
+  padding: 0.3rem;
+  color: var(--silk-dim);
+}
+
+.catalog-datasheet:hover {
+  color: var(--copper-hi);
+}
+
+.catalog-datasheet .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
 @media (hover: hover) {
+  .catalog-item:not(:hover, :focus-within) .catalog-datasheet,
   .catalog-item:not(:hover, :focus-within) button.catalog-star[aria-pressed="false"] {
     opacity: 0;
   }

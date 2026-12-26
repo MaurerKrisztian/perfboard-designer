@@ -1,13 +1,17 @@
-import {useState} from "react";
-import {Ic, saveCustomIc} from "../../features/ic";
+import {useRef, useState} from "react";
+import {CustomIcSpec, Ic, saveCustomIc} from "../../features/ic";
+import {updateCustomIc} from "../../features/edit-custom-part";
 import {placeNewPart} from "../catalog/catalog-items";
 import {reportUsage} from "../../features/analytics";
 import {CategoryId} from "../../parts/catalog-categories";
+import {typedDatasheetLink} from "../../parts/datasheets";
 import {Modal} from "../components/Modal";
+import {DATASHEET_LINK_ERROR, DatasheetField} from "./DatasheetField";
 import {CustomIcType} from "./dialog-store";
 
 // The custom IC editor: a dual-row chip or dev board with labelled pins, listed under ICs or
-// Modules › Custom. Saving an edit changes the catalog entry only; chips already placed keep theirs.
+// Modules › Custom. Saving an edit changes the catalog entry only; chips already placed keep theirs, but
+// for its datasheet's link (edit-custom-part.ts).
 
 // Which Custom subcategory of the Components panel a new part is listed under.
 const CUSTOM_CATEGORY: Record<CustomIcType, CategoryId> = {
@@ -40,23 +44,35 @@ export function IcEditorDialog({type: initialType, editing, initialName, onBack,
   const [height, setHeight] = useState(String(editing?.heightPin ?? 4));
   // Labels typed are kept when the pin count changes.
   const [labels, setLabels] = useState<Record<number, string>>(() => ({...editing?.pinDescription}));
+  const [link, setLink] = useState(editing?.datasheet ?? "");
+  const [error, setError] = useState("");
+  const linkInput = useRef<HTMLInputElement>(null);
 
   const pinsPerSide = readDimension(height);
   const totalPins = pinsPerSide * 2;
 
   const save = () => {
+    const datasheet = typedDatasheetLink(link);
+    if (link.trim() && !datasheet) {
+      setError(DATASHEET_LINK_ERROR);
+      linkInput.current?.focus();
+      return;
+    }
     const pinDescription: Record<number, string> = {};
     for (let pin = 1; pin <= totalPins; pin++) {
       const label = labels[pin]?.trim();
       if (label) pinDescription[pin] = label;
     }
-    const created = saveCustomIc({
+    const spec: CustomIcSpec = {
       name: name.trim() || "Custom IC",
       widthPin: readDimension(width),
       heightPin: pinsPerSide,
       pinDescription,
       category: CUSTOM_CATEGORY[type],
-    }, editing);
+      datasheet,
+    };
+    if (editing) updateCustomIc(editing, spec);
+    const created = editing ? undefined : saveCustomIc(spec);
     reportUsage({name: editing ? "edit_custom_part" : "create_custom_part", part_kind: type === "module" ? "dev_board" : "ic"});
     onClose();
     if (created) placeNewPart(created);
@@ -95,6 +111,13 @@ export function IcEditorDialog({type: initialType, editing, initialName, onBack,
           <label>Pin Labels (Total: <span>{totalPins}</span> pins, pin 1 at the notch):</label>
           <PinLabels pinsPerSide={pinsPerSide} labels={labels} onChange={(pin, label) => setLabels(all => ({...all, [pin]: label}))}/>
         </div>
+
+        <DatasheetField id="customIcDatasheet" label="Datasheet link (optional):" kind="ic" name={name} value={link} inputRef={linkInput}
+          onChange={value => {
+            setLink(value);
+            setError("");
+          }}/>
+        <p className="ask-error" aria-live="polite">{error}</p>
       </div>
 
       <div className="modal-footer">

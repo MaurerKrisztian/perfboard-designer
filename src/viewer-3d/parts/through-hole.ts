@@ -2,7 +2,7 @@ import {Group, Vector3} from "three";
 import type {AdvancedComponentDefinition as Part} from "../../parts/advanced-component-definitions";
 import {tray} from "../moulding";
 import {LEAD_TIP_Y, PITCH, SceneKit, textPlane} from "../scene-kit";
-import {drum, prism, strip} from "../shapes";
+import {circle, drum, prism, rectangle, strip} from "../shapes";
 import {buildFemaleHeader} from "./female-header";
 import {headerOutline} from "./header-pins";
 import {roundLens} from "./led";
@@ -138,15 +138,23 @@ export function buildThroughHole(kit: SceneKit, def: Part): Group | null {
       break;
     }
     case "horizontal-trimmer": {
-      addLeads(g, kit, def.pinOffsets, 1.5);
-      g.add(kit.box(9.5, 3.6, 9.5, kit.paint("#195397"), new Vector3(cx, 2.3, cz), 0.43));
-      g.add(kit.solid(drum(4.19, 0.33), kit.paint("#113066"), cx, 4.07, cz));
-      g.add(kit.solid(drum(3.82, 1.13), kit.paint("#fff7e2"), cx, 4.27, cz));
-      const rotor = new Group();
-      for (const [w, d] of [[6.2, 1.13], [1.13, 4]]) rotor.add(kit.box(w, 0.04, d, kit.paint("#827964"), new Vector3(0, 0, 0)));
-      rotor.rotation.y = -28 * Math.PI / 180;
-      rotor.position.set(cx, 5.4, cz);
-      g.add(rotor);
+      const adjustZ = bounds.back + 5.33;
+      const blue = kit.paint("#195397");
+      for (const {dx} of def.pinOffsets) {
+        g.add(kit.solid(drum(0.255, 1 - LEAD_TIP_Y), kit.leadMaterial, dx * PITCH, LEAD_TIP_Y, 0));
+      }
+      // The four feet stand off the base by 0.38 mm. The adjuster is flush with the 4.83 mm housing.
+      for (const x of [-1, 1]) for (const z of [-1, 1]) {
+        g.add(kit.box(0.85, 0.6, 0.85, blue, new Vector3(cx + x * 4.23, 0.3, cz + z * 4.23), 0.08));
+      }
+      const housing = prism(rectangle(bounds.width, bounds.depth, 0.24), 4.83 - 0.38, {
+        holes: [circle(2.12).map(point => point.setY(point.y + adjustZ - cz))],
+      });
+      g.add(kit.solid(housing, blue, cx, 0.38, cz));
+      g.add(kit.solid(drum(2.12, 3.69), kit.paint("#113066"), cx, 0.38, adjustZ));
+      const rotor = prism(circle(1.98), 0.76, {holes: [rectangle(3.15, 0.76, 0.06)], chamfer: 0.05});
+      rotor.rotateY(-28 * Math.PI / 180);
+      g.add(kit.solid(rotor, kit.paint("#fff7e2"), cx, 4.07, adjustZ));
       break;
     }
     case "jst-ph-2": {

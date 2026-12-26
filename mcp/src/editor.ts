@@ -36,6 +36,7 @@ export {boardOverhang, NO_OVERHANG, renderBoardSvg} from "../../src/board-render
 
 // The parts catalog, as the editor's Components panel lists it.
 export {COMPONENT_DEFINITIONS, type ComponentDefinition, getComponentDefinition} from "../../src/parts/component-definitions";
+export {datasheetAddress, datasheetFor, type PartDatasheet} from "../../src/parts/datasheets";
 export {SMD_PACKAGES, smdPadsFit} from "../../src/parts/smd-packages";
 export {
   ADVANCED_COMPONENT_DEFINITIONS, type AdvancedComponentDefinition, type PartFront, type PartSide, type PinOffset,

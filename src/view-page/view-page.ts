@@ -9,7 +9,9 @@ import {regionalPaper} from "../features/project/print-style";
 import {fetchLiveProject, fetchStoredProject} from "../features/project/project-storage";
 import {descriptionHtml} from "../project-file/description";
 import {computeNets, Net, Netlist, pinName} from "../project-file/nets";
-import {billOfMaterials, groupPartList, partList, PartListGroup, PartListRow} from "../project-file/part-list";
+import {datasheetAddress, datasheetLabel, datasheetTitle, PartDatasheet} from "../parts/datasheets";
+import {groupDatasheet, partDatasheets} from "../project-file/part-datasheets";
+import {billOfMaterials, groupPartList, partList, PartListRow} from "../project-file/part-list";
 import {partMentions} from "../project-file/part-mentions";
 import {ProjectFile} from "../project-file/project-file";
 import {Rail, supplyRails} from "../project-file/rails";
@@ -137,19 +139,35 @@ function refButton(ref: string, title: string): HTMLButtonElement {
   return button;
 }
 
-function partsTable(groups: PartListGroup[], icons: Map<string, string>): HTMLElement {
+// A part's datasheet, in a tab of its own. The link on a part of the board's maker's own is theirs, as one
+// in the description is.
+function datasheetLink(part: string, sheet: PartDatasheet): HTMLAnchorElement {
+  const link = element("a", "view-datasheet");
+  link.href = datasheetAddress(sheet);
+  link.target = "_blank";
+  link.rel = sheet.own ? "noopener noreferrer nofollow ugc" : "noopener noreferrer";
+  link.title = datasheetTitle(sheet);
+  link.setAttribute("aria-label", `${part}: ${link.title}`);
+  link.append(icon("datasheet"));
+  if (sheet.example || sheet.drawing) link.append(datasheetLabel(sheet));
+  return link;
+}
+
+function partsTable(project: ProjectFile, icons: Map<string, string>): HTMLElement {
+  const sheets = partDatasheets(project);
   const table = element("table", "view-table");
   const head = table.createTHead().insertRow();
   for (const [title, className] of [["Part", "view-col-part"], ["Value", ""], ["Qty", "view-col-qty"], ["Refs", ""]]) head.append(element("th", className, title));
   const body = table.createTBody();
-  for (const group of groups) {
+  for (const group of groupPartList(billOfMaterials(project))) {
     const row = body.insertRow();
     const part = row.insertCell();
     part.className = "view-col-part";
     // One line a part: what kind it is goes in its tooltip.
     const name = element("span", "view-part-name", group.part);
     if (group.type.length) name.title = group.type.join(" › ");
-    part.append(iconTile(group.hardwareIcon ?? icons.get(group.refs[0]), true), name);
+    const sheet = groupDatasheet(group, sheets);
+    part.append(iconTile(group.hardwareIcon ?? icons.get(group.refs[0]), true), name, ...(sheet ? [datasheetLink(group.part, sheet)] : []));
     row.insertCell().textContent = group.value ?? "";
     const quantity = row.insertCell();
     quantity.className = "view-col-qty";
@@ -360,7 +378,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
       lit.push(description);
     }
     if (rows.length) {
-      const parts = section("Components", "chip", partsTable(groupPartList(billOfMaterials(project)), icons));
+      const parts = section("Components", "chip", partsTable(project, icons));
       main.append(parts);
       lit.push(parts);
     }
@@ -527,7 +545,7 @@ function showPreview(key: string) {
     caption.textContent = view === "schematic" ? plural(project.schematic?.symbols.length ?? 0, "symbol")
       : `${project.board.cols} × ${project.board.rows} ${project.board.type} · ${plural(rows.length, "part")} · ${plural(project.wires.length, "wire")}`;
     if (rows.length) {
-      const parts = section("Components", "chip", partsTable(groupPartList(billOfMaterials(project)), partIcons(project)));
+      const parts = section("Components", "chip", partsTable(project, partIcons(project)));
       main.append(parts);
       const nets = computeNets(project).nets.filter(net => net.pins.length > 1);
       stopLights = connectLights({containers: [parts], picture, figure, caption, hint: caption.textContent, lightOf: lightsFor(project, nets)});

@@ -15,6 +15,7 @@ npm run start        # dev server (vite) — http://localhost:3000 (landing), /a
 npm run build         # production build to dist/ (fails if learn/'s example links are stale)
 npm run learn-links   # rewrite learn/'s example share links from examples/*.json
 npm run part-art      # draw every part's 2D picture again (tools/part-art/ → assets/icons/components/)
+npm run check-datasheets  # find datasheet links that have died (by hand, never in the build)
 npm run serve         # preview the production build
 npm run lint          # eslint ./src --ext .ts
 npm run format         # prettier --write "./**"
@@ -90,7 +91,7 @@ are given: `expectNets` given for a kept project are saved as its requirements (
 required unused), replacing any before, and `[]` takes them out with them. Release the
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
 parts' own pin names (version 11), build orders (version 12), requirements' parts to place and
-nets' names (version 14), both schematics and boards' own hole names (version 15) and breadboards (version 16): files holding them still open in older readers, which skip them,
+nets' names (version 14), both schematics and boards' own hole names (version 15), breadboards (version 16) and custom parts' datasheet links: files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's snapshot links
 would lose them. Versions 13 (parts off the board) and 17 (several breadboards) are refused by older
 readers, the Worker too.
@@ -613,14 +614,15 @@ leaves those ends out of the joints and the build guide's rings, which say how i
   `CustomPartDialog.tsx`, which picks between it, the IC editor and the package one), the catalog entries (Modules › Custom) the
   `CustomParts` store in `src/features/custom-parts.ts` (localStorage `custom_parts`, merged in
   from loaded boards and parts library files; placed parts keep their own copy, so editing or
-  deleting an entry never changes a board).
+  deleting an entry never changes a board, but for its datasheet's link).
 - IC chips (`src/features/ic.ts`, `src/ui/dialogs/IcEditorDialog.tsx`) are a third, older placement concept
   (dual-row multi-pin part with labelled pins), separate from both of the above. It backs both
   DIP ICs and dual-row dev boards (Modules › Dev Boards); built-ins are data in
   `src/parts/ic-definitions.ts` (`dualRowPins()` builds DIP numbering from two top-to-bottom rows). Custom
   ones come from the IC editor (`saveCustomIc()`; IC or Module type → ICs › Custom / Modules › Custom) and persist
   in localStorage `custom_ics`. `Ic` is both the catalog entry and the placed chip; `Ic.id`
-  identifies the catalog entry, and catalog entries are saved through `Ic.customIcEntries()`,
+  identifies the catalog entry, and catalog entries are saved through `Ic.customIcEntries()`
+  (project files also use `projectIcEntries()` in `project-file.ts`),
   which picks its fields (including `category`). Loading *merges* custom ICs into the catalog —
   never replace `Ic.IC_CONTAINER` wholesale, or built-ins added later go missing.
 - File → Export / Import Custom Parts (`src/features/project/custom-parts-library.ts`) writes and
@@ -666,6 +668,26 @@ turned (`transposedPinNames()`). Rails and polarity go by a part's own marks (`p
 `rails.ts`), never by names the board gives its pins. Edited by the selection bar's Pin names
 (`src/features/part-pin-names.ts`, `src/ui/dialogs/PinNamesDialog.tsx`, one undoable `set` of
 `pin-names`) and by the MCP server's `update_part` `pinNames`. Only the placed part is renamed.
+
+**Datasheets** (`src/parts/datasheets.ts`): a part's datasheet as a link to its maker's PDF. `datasheetFor()`
+is the one place it's found: a custom part's own link, else the part number in its value or a custom part's
+name (`datasheet-numbers.ts`, `datasheetByNumber()`: a maker's suffix is let by unless `not`/`only` says it's
+another part; a value with a unit is never a number), else its catalog entry's (`datasheet-links.ts`, by id;
+a placed chip's by its type's name). Each says who wrote it, the page its pins are on (`datasheetAddress()`
+adds `#page=`) and, for a module, which chip it's `about`. Manufacturer PDFs open on their hosts in a new tab.
+Generic entries in `datasheet-references.ts` use labelled examples or supplier drawings.
+Verify the model in the PDF before listing it. Mark unverified layouts with `approximateFootprint`
+and label them approximate in the catalog. Offered by the selection bar, the context menu, the schematic's selection
+bar, the parts list and the `view/` page's parts (`src/project-file/part-datasheets.ts`), only where there is
+one; `commonNumbers()` are the numbers offered where a transistor's or a diode's value is set. **A custom
+part's own link** (`datasheet` on a `CustomPartSpec`, a chip, a `customIcs` entry and a required part's
+`part`; optional, never raising a file's version) is all that's in the project file: read it only through
+`keptDatasheetLink()`, as files come from anyone, and use `projectIcEntries()` for `customIcs` so only links
+already on a placed or planned chip of the same name are exported. Edited in the three custom part dialogs
+(`DatasheetField.tsx`), saved by `src/features/edit-custom-part.ts`, which also gives the new link to the open
+project's copies, the one thing about an edit that reaches them. The MCP server keeps links but takes none
+from agents, who'd make them up. A new part gets a line there if it has one (`tests/datasheets.test.mjs`);
+`npm run check-datasheets` finds links that have died.
 
 **Part geometry** is worked out once, in grid units, in `src/parts/part-geometry.ts`:
 `advancedPartShape()` (a fixed-pin part's pins, covered holes, outline, icon anchor, body box),

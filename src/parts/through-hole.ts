@@ -69,9 +69,10 @@ export const THROUGH_HOLE_PARTS: Part[] = [
     pinOffsets: [{dx: 0, dy: 0}, {dx: -1, dy: 0}, {dx: -2, dy: 0}], ...body(5.8, 3.8, -pitch, -0.5),
   },
   {
-    id: "horizontal-trimmer", name: "Horizontal Trimmer Potentiometer (top adjust, inline)", category: "passives.resistors", refPrefix: "RV", fallbackLabel: "TRIM",
+    id: "horizontal-trimmer", name: "Horizontal Trimmer Potentiometer (Bourns 3386T, top adjust, inline)", category: "passives.resistors", refPrefix: "RV", fallbackLabel: "TRIM",
     keywords: ["trimpot", "preset", "single turn", "variable resistor"], pinLabels: ["CCW", "W", "CW"], symbol: "potentiometer",
-    unit: "Ω", freeFormValue: true, buildStage: "small", ...row(3, 9.5, 9.5, 1, -2.54),
+    // Mirror the underside drawing vertically for a top view with pin 1 on the left.
+    unit: "Ω", freeFormValue: true, buildStage: "small", ...row(3, 9.53, 9.53, 1, 9.53 / 2 - 0.76),
   },
   ...(["2", "cc", "ca"] as const).map((kind): Part => ({
     id: `bicolor-led-${kind}`, category: "semiconductors.diodes", refPrefix: "D", fallbackLabel: "RG",

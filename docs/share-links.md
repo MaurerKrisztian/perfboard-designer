@@ -291,10 +291,13 @@ editors open too. It's documented field by field in
   top-left hole; pin 1 is the anchor `at`) and an optional `color`. With `"shape"`, the id of a
   built-in fixed-pin part (e.g. `"transistor"` for a TO-92), it's that package with its own `name`
   and pin names (`pins` in the package's pin order, each `{"label": "B"}`): the package decides its
-  holes, and `cols`, `rows` and each `at` are written to match it.
+  holes, and `cols`, `rows` and each `at` are written to match it. Its optional `datasheet` is a link
+  to its datasheet, an `http://` or `https://` address of up to 500 characters, which whoever opens the
+  board can follow.
 - `placedIcs`: DIP chips and dual-row modules: `name`, `at` (top-left pin), `widthPin` (columns
   including both pin rows, 4 for a 0.3" DIP), `heightPin` (pins per side), `rotation`, and
-  `pinDescription` (`{"1": "GND", "2": "TRIG", ...}`, numbered counter-clockwise from pin 1).
+  `pinDescription` (`{"1": "GND", "2": "TRIG", ...}`, numbered counter-clockwise from pin 1). A
+  user-made one may have a `datasheet` too. Older readers skip these links.
 - `customIcs`: user-made catalog entries. `[]` is fine.
 - Every part should have a unique `ref` (R1, C2, U1...). Missing or duplicate refs are numbered
   automatically.

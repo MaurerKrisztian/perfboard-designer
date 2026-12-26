@@ -22,6 +22,8 @@ import {duplicateSelection} from "../../features/clipboard";
 import {toggleSelectMore} from "../../features/select";
 import {canTurnRound, turnSelectedPartRound} from "../../features/part-polarity";
 import {canConnectWiresAt, connectWiresAt, partPinUnderWire} from "../../features/connect-wire";
+import {datasheetFor} from "../../parts/datasheets";
+import {openDatasheet} from "../lib/open-datasheet";
 import {canRenamePins} from "../../features/part-pin-names";
 import {startLeadLength} from "../../features/lead-length";
 import {openDialog} from "../dialogs/dialog-store";
@@ -33,7 +35,7 @@ import {addBoardPartToSchematic, showPartsInSchematic} from "../../features/sche
 // What can be done to the selected part, wire or pad, or to several parts and wires. The selection
 // bar over the board and the context menu offer the same actions, each only where it applies.
 
-export type SelectionAction = "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "mounting" | "note"
+export type SelectionAction = "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "mounting" | "datasheet" | "note"
   | "in-schematic" | "to-schematic" | "see-through" | "make-solid" | "duplicate" | "select-more" | "delete";
 
 // How each action shows: its icon, and its labels in the selection bar and the context menu.
@@ -52,6 +54,7 @@ export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; ti
   value: {icon: "value", label: "Value", title: "Set value", menuLabel: "Set Value"},
   mounting: {icon: "chip", label: "Mounting", title: "Choose how this part is mounted", menuLabel: "Mounting…"},
   "pin-names": {icon: "tag", label: "Pin names", title: "Name this part's pins", menuLabel: "Pin Names…"},
+  datasheet: {icon: "datasheet", label: "Datasheet", title: "Open its datasheet (PDF)", menuLabel: "Open Datasheet"},
   note: {icon: "note", label: "Note", title: "Add or edit a note", menuLabel: "Add/Edit Note"},
   "in-schematic": {icon: "schematic", label: "In schematic", title: "Show it in the schematic", menuLabel: "Show in Schematic"},
   "to-schematic": {icon: "schematic", label: "To schematic", title: "It isn't in the schematic: place its symbol there", menuLabel: "Add to Schematic"},
@@ -106,6 +109,7 @@ export function availableActions(): SelectionAction[] {
   if (canRenamePins(part)) actions.push("pin-names");
   if (!BoardState.isBreadboard && part.kind !== "standard-component" && mountingChoices(part).length
       && !part.getAnchorDots().some(dot => dot.offBoard)) actions.push("mounting");
+  if (datasheetFor(part)) actions.push("datasheet");
   const schematic = SchematicState.current;
   if (schematic && WorkspaceState.layout !== "split" && (part.kind !== "advanced-component" || part.getDefinition()?.pinOffsets.length)) {
     actions.push(schematic.symbols.some(symbol => symbol.id === part.instanceId) ? "in-schematic" : "to-schematic");
@@ -122,6 +126,12 @@ export function holeToConnect(hole?: IDot): IDot | undefined {
   if (selection?.kind === "dot") return canConnectWiresAt(selection.dot) ? selection.dot : undefined;
   if (selection?.kind === "part") return partPinUnderWire(selection.part);
   return undefined;
+}
+
+// A part number can change an example into an exact match while the selection stays put.
+export function selectedDatasheet() {
+  const part = SelectionState.part;
+  return part && datasheetFor(part);
 }
 
 const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
@@ -193,6 +203,11 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
     case "mounting":
       if (part && part.kind !== "standard-component") openDialog({kind: "mounting", part});
       return;
+    case "datasheet": {
+      const sheet = part && datasheetFor(part);
+      if (sheet) openDatasheet(sheet);
+      return;
+    }
     case "pin-names":
       if (part && canRenamePins(part)) openDialog({kind: "pin-names", part});
       return;

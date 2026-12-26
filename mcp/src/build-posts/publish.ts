@@ -277,7 +277,7 @@ async function publish(request: Request, env: BuildPostsOn, posts: Posts, found:
 
   const board = await boardParts(env, sent.board);
   const now = Date.now();
-  const flags = await flagsOf(posts, sent.text, photos, author, board.boardHash, now, had === 0);
+  const flags = await flagsOf(posts, sent.text, photos, author, {hash: board.boardHash, text: JSON.stringify(sent.board)}, now, had === 0);
   const status: PostStatus = author.trusted || (settings.approval === "flagged" && !isSuspicious(flags)) ? "live" : "waiting";
   const id = await freeId(posts);
   const files: PostFiles = {...board.files, ...(sent.preview ? {preview: newFileName("preview", "jpg")} : {})};
@@ -310,10 +310,10 @@ async function freeId(posts: Posts): Promise<string> {
 const tagRows = (id: string, tags: string[]): Statement[] => tags.map(tag => ["INSERT INTO postTags (tag, postId) VALUES (?, ?)", tag, id]);
 
 // `createdAt`: when the post was first published. Somebody else's with the same board counts only if it was there before.
-async function flagsOf(posts: Posts, text: PostText, photos: PostPhoto[], author: Author, boardHash: string, createdAt: number, firstPost: boolean): Promise<PostFlag[]> {
+async function flagsOf(posts: Posts, text: PostText, photos: PostPhoto[], author: Author, board: {hash: string; text: string}, createdAt: number, firstPost: boolean): Promise<PostFlag[]> {
   const same = await posts.db.first<{id: string; slug: string}>("SELECT id, slug FROM posts WHERE boardHash = ? AND authorId != ? AND createdAt < ? ORDER BY createdAt LIMIT 1",
-    boardHash, author.id, createdAt);
-  return postFlags(text, {captions: photos.flatMap(photo => photo.caption ?? []), photos: realPhotos(photos), firstPost, ...(same ? {duplicateOf: posts.url(same)} : {})});
+    board.hash, author.id, createdAt);
+  return postFlags(text, {captions: photos.flatMap(photo => photo.caption ?? []), photos: realPhotos(photos), firstPost, board: board.text, ...(same ? {duplicateOf: posts.url(same)} : {})});
 }
 
 // ---- Changing
@@ -339,7 +339,8 @@ async function saveChange(sent: Sent, settings: BuildSettings, env: BuildPostsOn
 
   const {text} = sent;
   const boardHash = board?.boardHash ?? post.boardHash;
-  const flags = await flagsOf(posts, text, photos, author, boardHash, post.createdAt, post.flags.some(flag => flag.kind === "new-author"));
+  const boardText = sent.board ? JSON.stringify(sent.board) : await readTextFile(env, post.id, post.files.board) ?? "";
+  const flags = await flagsOf(posts, text, photos, author, {hash: boardHash, text: boardText}, post.createdAt, post.flags.some(flag => flag.kind === "new-author"));
   const status = changedStatus(post, author, flags, settings);
   const now = Math.max(Date.now(), post.updatedAt + 1, (post.reviewedAt ?? 0) + 1);
   await posts.db.batch([

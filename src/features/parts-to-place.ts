@@ -36,6 +36,7 @@ function toolFor(component: RequiredComponent): ActiveTool | undefined {
   if (plan.kind === "ic") {
     const template = new Ic(plan.widthPin, plan.heightPin, {...plan.pinDescription}, plan.name);
     if (plan.category && isCategoryId(plan.category)) template.category = plan.category;
+    template.datasheet = plan.datasheet;
     return {kind: "ic", template, planned};
   }
   return {

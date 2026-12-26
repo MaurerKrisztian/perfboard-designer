@@ -20,6 +20,7 @@
     "typecheck": "tsc",
     "part-art": "node tools/part-art/make.mjs",
     "learn-links": "node tools/learn-share-links.mjs",
+    "check-datasheets": "node tools/check-datasheets.mjs",
     "serve": "vite preview",
     "lint": "eslint ./src --ext .ts,.tsx",
     "format": "prettier --write \"./**\"",

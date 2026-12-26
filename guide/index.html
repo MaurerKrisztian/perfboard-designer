@@ -433,7 +433,9 @@
             own: values understand the usual prefixes, <code>4k7</code>, <code>4.7k</code>,
             <code>100n</code>, <code>10u</code>. The drawing
             follows the value: a resistor gets the right color bands, and a ceramic capacitor the
-            three-digit code printed on it (such as 104 for 100 nF).
+            three-digit code printed on it (such as 104 for 100 nF). A transistor, MOSFET or diode takes
+            its part number, such as <code>2N3904</code>, which also finds
+            <a href="#datasheets">its datasheet</a>.
           </p>
           <figure class="hero-shot tour-clip">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Values and colours</span></div>
@@ -470,6 +472,25 @@
             number (on a header, which has no numbers on its pins, it just has no name). A header's
             pins are numbered row by row from its top-left pin, and their names move with them when
             you rotate it.
+          </p>
+          <p id="datasheets">
+            To open a part’s documentation, use the open book in the parts list, or select a
+            part on the board or schematic and look for <strong>Datasheet</strong>,
+            <strong>Example</strong> or <strong>Footprint</strong>. You can also right-click a part
+            on the board. The PDF opens in a new tab. For many modules the datasheet covers the chip
+            on the module. Point at the button to see which one.
+          </p>
+          <p>
+            <strong>Example</strong> opens a reference for one model in the same family. Your part
+            may have different ratings or pin order. <strong>Footprint</strong> opens a supplier’s
+            dimensional drawing for an example package. Parts marked <strong>approximate</strong>
+            have no matching drawing. Check their dimensions and pin order before assembly.
+          </p>
+          <p>
+            For a transistor or diode, set its <strong>Value</strong> to the part number printed on it,
+            or pick a suggested number. A recognized number such as <code>BC547B</code> opens its
+            datasheet in place of the example. You can also <a href="#own-datasheet">add a link to
+            your own parts</a>.
           </p>
         </section>
 
@@ -538,9 +559,18 @@
             lists it next to its package (a TO-92 under Semiconductors › Transistors). The board
             and 3D view show the package you picked with your pin names.
           </p>
+          <h3 id="own-datasheet">A datasheet for your part</h3>
+          <p>
+            Each of these takes a <strong>Datasheet link</strong> (optional): paste the PDF's web address
+            and the part gets a <strong>Datasheet</strong> button like any other. The link goes along
+            with every board that has the part, for whoever opens it. A part named after a number the
+            editor knows, such as BC337 or LM358N, has its datasheet without a link.
+          </p>
+          <h3>Change or delete one</h3>
           <p>
             Click <strong>✎</strong> beside a custom part in the list to change it, or
-            <strong>✕</strong> to delete it. Parts already on a board keep the way they were placed:
+            <strong>✕</strong> to delete it. Parts already on a board keep the way they were placed
+            (only a new datasheet link reaches them, on the board that's open):
             custom parts are kept in your browser and travel with every project and share link that
             uses them, so a board opens with its parts intact on any computer.
           </p>
@@ -1471,7 +1501,7 @@
           <p>
             In the Share dialog, <strong>Opens: View page</strong> makes any of its links open a page
             about the board instead of the editor: its name and size, a picture of it, your description,
-            its parts with their icons and its nets, with buttons that open a copy in the editor,
+            its parts with their icons and datasheets, and its nets, with buttons that open a copy in the editor,
             walk through <a href="#build-mode">building it step by step</a>, download the project PDF and
             show it in 3D. The preview button beside the link
             opens that page in a new tab, as the people you send it to will see it. The picture
