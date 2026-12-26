@@ -118,7 +118,7 @@ export interface PartMemory {
 export interface PowerSource {
   plus: number;
   minus: number;
-  kind: "battery" | "jack" | "usb";
+  kind: "battery" | "ac-dc" | "jack" | "usb";
   // What it is, in a sentence: "a 9 V battery".
   what: string;
   volts: number;

@@ -1,0 +1,37 @@
+{
+  "version": 13,
+  "board": {"type": "perfboard", "cols": 26, "rows": 14, "offBoardSpace": 40},
+  "description": "# A keypad, a rotary switch and panel buttons for the case\n\nMore parts made to go on a case and be wired to the board: the 4 × 4 membrane keypad SW1, its ribbon's socket pushed onto the 8-pin header J1 (rows R1–R4, then columns C1–C4); the 2P6T rotary switch SW2, its first three positions on pole A and the pole's common wired to J2; and the red and black panel push buttons SW3 and SW4, their leads screwed into J3 and J4. There's no circuit on the board: the wires only show how each part's leads reach it. Open the 3D view to see them on the case.",
+  "pads": [],
+  "wires": [
+    {"from": [9, -1], "to": [9, 1], "color": "#ef4444"},
+    {"from": [10, -1], "to": [10, 1], "color": "#f97316"},
+    {"from": [11, -1], "to": [11, 1], "color": "#eab308"},
+    {"from": [12, -1], "to": [12, 1], "color": "#22c55e"},
+    {"from": [13, -1], "to": [13, 1], "color": "#3b82f6"},
+    {"from": [14, -1], "to": [14, 1], "color": "#a855f7"},
+    {"from": [15, -1], "to": [15, 1], "color": "#9ca3af"},
+    {"from": [16, -1], "to": [16, 1], "color": "#f8fafc"},
+    {"from": [-8, 2], "to": [1, 2], "color": "#ef4444"},
+    {"from": [-6, 3], "to": [1, 3], "color": "#eab308"},
+    {"from": [-5, 4], "to": [1, 4], "color": "#22c55e"},
+    {"from": [-6, 6], "to": [1, 5], "via": [[-6, 5]], "color": "#1f2937"},
+    {"from": [28, 3], "to": [24, 3], "color": "#ef4444"},
+    {"from": [28, 5], "to": [24, 5], "color": "#1f2937"},
+    {"from": [28, 8], "to": [24, 8], "color": "#3b82f6"},
+    {"from": [28, 10], "to": [24, 10], "color": "#1f2937"}
+  ],
+  "placedIcs": [],
+  "placedStandardComponents": [],
+  "placedAdvancedComponents": [
+    {"instanceId": "70d500cd-bc07-4165-b762-bc3e0625c229", "ref": "J1", "definitionId": "header-pins", "at": [9, 1], "rotation": 0, "rows": 1, "cols": 8, "pinDescription": {"1": "R1", "2": "R2", "3": "R3", "4": "R4", "5": "C1", "6": "C2", "7": "C3", "8": "C4"}},
+    {"instanceId": "1d765f53-0e72-4c82-a135-15b15bdcc6cc", "ref": "J2", "definitionId": "header-pins", "at": [1, 2], "rotation": 0, "rows": 4, "cols": 1, "pinDescription": {"1": "A1", "2": "A2", "3": "A3", "4": "COM"}},
+    {"instanceId": "076eeeab-5708-44fa-b1ad-4d6f1afa3c87", "ref": "J3", "definitionId": "screw-terminal-2", "at": [24, 5], "rotation": 270, "rows": 1, "cols": 1},
+    {"instanceId": "d74adff7-5c2d-4182-ae66-2a93fe7b801f", "ref": "J4", "definitionId": "screw-terminal-2", "at": [24, 10], "rotation": 270, "rows": 1, "cols": 1},
+    {"instanceId": "d05f8539-3320-4912-b2d0-14a169e047aa", "ref": "SW1", "definitionId": "keypad-4x4", "at": [9, -1], "rotation": 0, "rows": 1, "cols": 1},
+    {"instanceId": "6f0cde6a-2125-4762-a225-ed8bf222acd6", "ref": "SW2", "definitionId": "rotary-switch-2p6t", "at": [-8, 2], "rotation": 0, "rows": 1, "cols": 1},
+    {"instanceId": "48a81316-e62c-469e-86ee-6e3e71642917", "ref": "SW3", "definitionId": "panel-button-red", "at": [28, 3], "rotation": 90, "rows": 1, "cols": 1},
+    {"instanceId": "1d87a064-0f7d-45d7-a220-237f5cd09dac", "ref": "SW4", "definitionId": "panel-button-black", "at": [28, 8], "rotation": 90, "rows": 1, "cols": 1}
+  ],
+  "customIcs": []
+}

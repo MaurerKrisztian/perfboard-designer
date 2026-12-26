@@ -122,7 +122,7 @@ class PowerFinder {
   find(): CircuitPower {
     const {added} = this;
     this.supplies.push(...added.filter(supply => !supply.wave));
-    this.addSources(source => source.kind === "battery");
+    this.addSources(source => source.kind === "battery" || source.kind === "ac-dc");
     this.addConnectors();
     this.addSources(source => !!source.spare);
     this.addRails();

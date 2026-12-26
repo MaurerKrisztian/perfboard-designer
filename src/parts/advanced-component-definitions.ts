@@ -39,7 +39,7 @@ export interface AdvancedComponentDefinition {
   id: string;
   // Where the part is listed in the Components panel tree (see catalog-categories.ts).
   category: CategoryId;
-  hiLink?: {height: number; rating: string; inline: boolean};
+  hiLink?: {volts: number; watts: number; height: number; rating: string; inline: boolean};
   name: string;
   // Extra search terms (abbreviations, part families) that don't appear in `name`.
   keywords?: string[];
@@ -386,7 +386,7 @@ function hiLinkModules(watts: 2 | 3 | 5): AdvancedComponentDefinition[] {
       id: model.toLowerCase(), refPrefix: "M", category: "modules.power",
       name: `Hi-Link ${model} AC-DC Power Supply (${volts} V, ${watts} W)`, fallbackLabel: model,
       keywords: ["hilink", "hi link", model.replace("-", ""), "acdc", "ac to dc", "mains", "converter", "module", `${volts}v`, `${watts}w`],
-      hiLink: {height, rating: `${volts} VDC / ${watts} W`, inline},
+      hiLink: {volts, watts, height, rating: `${volts} VDC / ${watts} W`, inline},
       bodyColor: "#292a2d", pinLabels: ["AC", "AC", "-Vo", "+Vo"],
       ...(inline ? {
         pinOffsets: [0, 2, 8, 9].map(dx => ({dx, dy: 0})),

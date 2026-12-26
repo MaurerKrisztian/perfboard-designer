@@ -1,0 +1,61 @@
+{
+  "version": 13,
+  "board": {"type": "perfboard", "cols": 24, "rows": 13, "offBoardSpace": 12},
+  "description": "# LM386 mini amplifier, with the parts on its case\n\nA small speaker amplifier on a perfboard, shown with everything that goes on its case around it: the input jack J6, the volume pot RV1, the power jack J5 and switch SW1, the power LED D1 and the speaker LS1.\n\n## Wiring the case to the board\n\nA wire from a part off the board meets the board in one of two ways.\n\n- **Into a hole, soldered**: J6's sleeve (ground) runs straight into the ground rail.\n- **To a connector**, as connectors are for:\n  - J1, a **screw terminal**: the supply from J5, through SW1, is clamped in its terminals, entering from the front.\n  - J2, a **JST XH** header: LS1's wires end in a JST plug.\n  - J3, a **pin header**: RV1's wires end in dupont plugs pushed onto its pins.\n  - J4, a **female header**: D1's legs plug into its sockets.\n\nSome wires stay off the board: J6's tip runs straight to RV1.3, and J5's centre to SW1's common pin.\n\n## How it works\n\nU1, an LM386, drives the speaker from the signal at J6. RV1 sets the volume: its wiper feeds U1.2 (U1.3 is grounded; the LM386 takes its input on either pin). C1, between U1.1 and U1.8, sets the gain to 200, and C2 on U1.7 keeps supply hum out. C3 passes the output from U1.5 to the speaker and keeps DC out of it; C4 and R1 keep the output stable. C5 and C6 smooth the 9 V supply, and R2 sets D1's current.\n\n## Build notes\n\nThe board's own wiring is bare tinned wire on the copper side: the ground loop round the board, the 9 V rail along the top, and short bridges to each pin. Use a 9 V adapter on J5 and an 8 Ω speaker.",
+  "pads": [],
+  "wires": [
+    {"from": [3, 1], "to": [0, 11], "via": [[23, 1], [23, 11]], "kind": "solder"},
+    {"from": [4, 2], "to": [22, 2], "kind": "solder"},
+    {"from": [11, 5], "to": [11, 2], "kind": "solder"},
+    {"from": [10, 5], "to": [10, 3], "kind": "solder"},
+    {"from": [9, 5], "to": [7, 6], "via": [[7, 5]], "kind": "solder"},
+    {"from": [9, 8], "to": [7, 7], "via": [[7, 8]], "kind": "solder"},
+    {"from": [12, 5], "to": [17, 5], "kind": "solder"},
+    {"from": [18, 5], "to": [22, 6], "via": [[21, 5], [21, 6]], "kind": "solder"},
+    {"from": [14, 4], "to": [15, 4], "kind": "solder"},
+    {"from": [11, 8], "to": [12, 11], "via": [[12, 8]], "kind": "solder"},
+    {"from": [1, 10], "to": [10, 8], "via": [[10, 10]], "kind": "solder"},
+    {"from": [1, 9], "to": [0, 11], "via": [[0, 9]], "kind": "solder"},
+    {"from": [6, 0], "to": [6, 1], "kind": "solder"},
+    {"from": [4, 0], "to": [5, 0], "kind": "solder"},
+    {"from": [22, 0], "to": [22, 1], "kind": "solder"},
+    {"from": [22, 5], "to": [23, 5], "kind": "solder"},
+    {"from": [-4, 9], "to": [1, 9], "color": "#1f2937"},
+    {"from": [-4, 11], "to": [1, 10], "via": [[-1, 11], [-1, 10]], "color": "#eab308"},
+    {"from": [-2, 15], "to": [-4, 13], "via": [[-4, 15]], "color": "#e5e7eb"},
+    {"from": [0, 15], "to": [0, 11], "color": "#1f2937"},
+    {"from": [5, -4], "to": [5, 0], "color": "#ef4444"},
+    {"from": [6, -4], "to": [6, 0], "color": "#1f2937"},
+    {"from": [28, -2], "to": [22, 0], "via": [[24, -2], [24, 0]], "color": "#1f2937"},
+    {"from": [30, -2], "to": [28, 2], "via": [[30, 1], [28, 1]], "color": "#ef4444"},
+    {"from": [26, 2], "to": [22, 2], "color": "#ef4444"},
+    {"from": [22, 6], "to": [25, 13], "via": [[25, 6]], "color": "#ef4444"},
+    {"from": [22, 5], "to": [28, 13], "via": [[28, 5]], "color": "#1f2937"}
+  ],
+  "placedIcs": [
+    {"instanceId": "b5b8c35d-ff6b-4106-9af5-415e67733cf3", "ref": "U1", "name": "LM386 Audio Amplifier", "widthPin": 4, "heightPin": 4, "rotation": 270, "pinDescription": {"1": "GAIN", "2": "IN-", "3": "IN+", "4": "GND", "5": "OUT", "6": "VS", "7": "BYPASS", "8": "GAIN"}, "at": [9, 5], "category": "ics.analog"}
+  ],
+  "placedStandardComponents": [
+    {"instanceId": "c6da28de-2775-4c9a-a6bf-6e3ab41a5b3d", "ref": "C1", "definitionId": "electrolytic-capacitor", "from": [7, 6], "to": [7, 7], "value": "10u"},
+    {"instanceId": "b1ff2a32-ec65-4b2e-b482-d2b1681ee45e", "ref": "C2", "definitionId": "electrolytic-capacitor", "from": [10, 1], "to": [10, 3], "value": "10u"},
+    {"instanceId": "302c72a3-f458-4067-908c-4aa51224351f", "ref": "C3", "definitionId": "electrolytic-capacitor-6.3mm", "from": [18, 5], "to": [17, 5], "value": "220u"},
+    {"instanceId": "34202c5b-80ae-4d70-b741-72858ab62912", "ref": "C4", "definitionId": "ceramic-capacitor", "from": [15, 5], "to": [15, 4], "value": "47n"},
+    {"instanceId": "5fda6a6e-4b6d-491b-a91d-ba3de385c220", "ref": "R1", "definitionId": "resistor", "from": [14, 4], "to": [14, 1], "value": "10"},
+    {"instanceId": "065a900b-1cd0-4c2f-a33a-d9187abd1be1", "ref": "C5", "definitionId": "electrolytic-capacitor-6.3mm", "from": [17, 1], "to": [17, 2], "value": "100u"},
+    {"instanceId": "0090f6f7-7a3d-4833-870b-9949934c2f3c", "ref": "C6", "definitionId": "ceramic-capacitor", "from": [12, 1], "to": [12, 2], "value": "100n"},
+    {"instanceId": "9f59ec27-eda6-40d0-8566-f69bd43cac2d", "ref": "R2", "definitionId": "resistor", "from": [4, 2], "to": [4, 0], "value": "1k"},
+    {"instanceId": "48d61253-2c33-4e26-8bb5-0103ed8d7810", "ref": "D1", "definitionId": "led", "from": [6, -4], "to": [5, -4], "color": "#22c55e"}
+  ],
+  "placedAdvancedComponents": [
+    {"instanceId": "d48bfb75-866c-41fe-be05-324e71a6cea4", "ref": "J3", "definitionId": "header-pins", "at": [1, 9], "rotation": 0, "rows": 2, "cols": 1, "pinDescription": {"1": "GND", "2": "WIPER"}},
+    {"instanceId": "54ec79ec-af9f-409d-afba-b55ffa665dbe", "ref": "J1", "definitionId": "screw-terminal-2", "at": [22, 2], "rotation": 270, "rows": 1, "cols": 1, "pinDescription": {"1": "+9V", "2": "GND"}},
+    {"instanceId": "b90ccf29-39a1-4452-93f7-ee6fdd5fedd9", "ref": "J2", "definitionId": "jst-xh-2", "at": [22, 5], "rotation": 90, "rows": 1, "cols": 1, "pinDescription": {"1": "SPK-", "2": "SPK+"}},
+    {"instanceId": "16f10fe0-1bf5-4c10-9d66-a052eaae3a22", "ref": "J4", "definitionId": "female-header", "at": [5, 0], "rotation": 0, "rows": 1, "cols": 2, "pinDescription": {"1": "LED+", "2": "LED-"}},
+    {"instanceId": "5b082ef3-3e85-494c-b25b-f67f64a9fd2f", "ref": "RV1", "definitionId": "potentiometer", "at": [-4, 9], "rotation": 90, "rows": 1, "cols": 1, "value": "A10K"},
+    {"instanceId": "6651f9a6-5640-4874-b885-d22343906841", "ref": "J6", "definitionId": "rca-jack-white", "at": [-2, 15], "rotation": 0, "rows": 1, "cols": 1},
+    {"instanceId": "45b5a5e9-bec8-4ac7-8956-efcf29ca63ae", "ref": "J5", "definitionId": "dc-barrel-jack", "at": [30, -2], "rotation": 180, "rows": 1, "cols": 1},
+    {"instanceId": "5bdbd5e4-e3af-4dae-a3c4-fb31c11838df", "ref": "SW1", "definitionId": "toggle-spdt", "at": [26, 2], "rotation": 0, "rows": 1, "cols": 1},
+    {"instanceId": "ba6b7e9f-0572-4dc4-ab31-1fcb9b714be7", "ref": "LS1", "definitionId": "speaker-28", "at": [25, 13], "rotation": 0, "rows": 1, "cols": 1, "value": "8"}
+  ],
+  "customIcs": []
+}

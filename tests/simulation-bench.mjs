@@ -13,7 +13,7 @@ import {createServer} from "vite";
 // like any other. Nothing here looks at the clock: a test counts the circuit's own time and the steps
 // it took, which are the same on every machine.
 
-const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false}, optimizeDeps: {disabled: true}});
+const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
 after(() => vite.close());
 export const load = name => vite.ssrLoadModule(`/src/${name}.ts`);
 
@@ -178,4 +178,4 @@ export function between(got, least, most, what = "it") {
 }
 
 /** One of the repo's example projects, as the editor reads it. */
-export const example = name => readProjectFile(JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), "utf8"))).project;
+export const example = (name, directory = new URL("../examples/", import.meta.url)) => readProjectFile(JSON.parse(readFileSync(new URL(`${name}.json`, directory), "utf8"))).project;

@@ -278,3 +278,24 @@ test("A WS2812 takes 12 mA for each colour it shows", () => {
   near(mean(b.set("D1", "color", 4), "D1", 2, 0.05), 36.7e-3, 0.05, "white");
   assert.equal(lit(), 3);
 });
+
+test("Hi-Link modules supply their rated DC voltage on pins 4 and 3 with the AC side isolated", () => {
+  const modules = ADVANCED_COMPONENT_DEFINITIONS.filter(part => part.hiLink);
+  assert.equal(modules.length, 15);
+  for (const {id, hiLink: {volts, watts}} of modules) {
+    const b = new Bench({M1: id, R1: "resistor 1k", R2: "resistor 1k"}, {
+      OUT: "M1.4 R1.1", GND: "M1.3 R1.2", L: "M1.1 R2.1", N: "M1.2 R2.2",
+    }).run(0.1);
+    near(b.volts("OUT") - b.volts("GND"), volts, 0.01);
+    assert.equal(b.sim.circuit.supplies.length, 1, id);
+    assert.equal(b.sim.circuit.supplies[0].fair, watts / volts, id);
+    assert.equal(b.amps("R2", 1), 0, id);
+    assert.ok(b.notices().some(({text}) => text.includes("Only the DC output")), id);
+  }
+});
+
+test("An overloaded HLK-PM01 limits its current and reports the overload", () => {
+  const b = new Bench({M1: "hlk-pm01", R1: "resistor 1"}, {OUT: "M1.4 R1.1", GND: "M1.3 R1.2"}).run(3);
+  between(b.amps("R1", 1), 0.6, 0.76);
+  assert.ok(b.notices().some(({kind}) => kind === "overload"));
+});

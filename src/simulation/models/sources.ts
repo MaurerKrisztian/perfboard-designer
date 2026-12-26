@@ -1,3 +1,4 @@
+import {ADVANCED_COMPONENT_DEFINITIONS} from "../../parts/advanced-component-definitions";
 import {type PartModel, type PowerRole, type PowerSource, pinNamed} from "./part-builder";
 import {voltsOf} from "./values";
 
@@ -41,7 +42,24 @@ const switchedJack = (pairs: [string, string][]): PartModel => ({
 // phone's charger.
 export const USB: Omit<PowerSource, "plus" | "minus"> = {kind: "usb", what: "USB, 5 V", volts: 5, ohms: 0.15, amps: 3, fair: 0.5};
 
+// DC equivalent only. Leave both AC terminals open. Approximate a 1% drop at
+// rated load and clamp at 125% so sustained overloads trigger the supply warning.
+function hiLink(volts: number, watts: number): PartModel {
+  const fair = watts / volts;
+  return {
+    build(b) {
+      b.assume("assumes AC power is present. Only the DC output is simulated, leaving both AC pins open");
+    },
+    power: () => ({
+      source: {kind: "ac-dc", what: `a ${volts} V, ${watts} W DC supply`, plus: 4, minus: 3,
+        volts, fair, amps: 1.25 * fair, ohms: 0.01 * volts / fair},
+    }),
+  };
+}
+
 export const SOURCES: Record<string, PartModel> = {
+  ...Object.fromEntries(ADVANCED_COMPONENT_DEFINITIONS.flatMap(({id, hiLink: rating}) =>
+    rating ? [[id, hiLink(rating.volts, rating.watts)]] : [])),
   "coin-cell-holder": battery({what: "a 3 V coin cell", volts: 3, ohms: 15, amps: 0.2, fair: 0.015}),
   "battery-2xaa": battery({what: "two AA batteries, 3 V", volts: 3.1, ohms: 0.35, amps: 8, fair: 1.5}),
   "battery-18650": battery({what: "an 18650 cell, 3.7 V", volts: 3.7, ohms: 0.05, amps: 25, fair: 5}),

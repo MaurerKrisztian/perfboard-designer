@@ -96,18 +96,28 @@ test("A fuse that blew stays blown, and a comparator stays on its side of its tw
   }
 });
 
-test("Every example project runs, as a board and as whatever else it has", () => {
-  const names = readdirSync(new URL("../examples/", import.meta.url)).filter(name => name.endsWith(".json")).map(name => name.slice(0, -5));
-  assert.ok(names.length > 15);
+// Keep exercising the former gallery projects even when the public examples change.
+for (const [folder, required] of [
+  ["../examples/", ["perfboard-555-blinker", "stripboard-555-blinker"]],
+  ["./fixtures/simulation/", ["555-metronome-off-board", "greenhouse-controller", "stereo-tda2030a-amplifier", "component-gallery"]],
+]) {
+  const directory = new URL(folder, import.meta.url);
+  const names = readdirSync(directory).filter(name => name.endsWith(".json")).map(name => name.slice(0, -5));
+  test(`${folder} contains the regression circuits`, () => {
+    for (const name of required) assert.ok(names.includes(name), name);
+  });
   for (const name of names) {
-    const project = example(name);
-    for (const source of simulationSources(project)) {
-      const sim = new Simulation(project, source);
-      assert.equal(sim.advance(1), true);
-      assert.equal(sim.effort.troubles, 0, `${name}, ${source}`);
-      // None is so fast that a second of it takes more than a moment to work out.
-      assert.ok(sim.effort.steps < 20000, `${name}, ${source}: ${sim.effort.steps} steps`);
-      assert.ok(sim.frame().volts.every(Number.isFinite), `${name}, ${source}`);
-    }
+    test(`${name} runs on every available side`, () => {
+      const project = example(name, directory);
+      const sources = simulationSources(project);
+      assert.ok(sources.length);
+      for (const source of sources) {
+        const sim = new Simulation(project, source);
+        assert.equal(sim.advance(1), true, source);
+        assert.equal(sim.effort.troubles, 0, source);
+        assert.ok(sim.effort.steps < 20000, `${source}: ${sim.effort.steps} steps`);
+        assert.ok(sim.frame().volts.every(Number.isFinite), source);
+      }
+    });
   }
-});
+}
