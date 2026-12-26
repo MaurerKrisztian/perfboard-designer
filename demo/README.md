@@ -84,6 +84,10 @@ filmed yet.
 node demo/make.cjs all --series 00
 ```
 
+[`05-circuit-simulator.mp4`](series/05-circuit-simulator.md) stands on its own: the circuit simulator in
+three and a half minutes, from an LED chaser to a guitar through two diodes (`--series 05`). Its page
+on the site is `watch/simulator-tour/`, beside the shorter simulator video's own.
+
 **The complete tour is the site's demo**: `node demo/make.cjs web --series 00` (also the last step
 of `all --series 00`) writes its copy to `assets/video/perfboard-designer-demo.*` and brings the
 landing page, `watch/` and the sitemap up to date with it; the editor's first-visit dialog
@@ -139,6 +143,14 @@ scene's clip (`clips/`) and timeline (`timeline/`: when each line starts, where 
   `n.chapter(title, {num})` starts a chapter and shows its label). The director `d` is
   `tools/demo-video/director.cjs`'s.
 - **What's drawn over the editor** (title cards, chapter labels, keycaps, a file dragged in): `lib/overlays.cjs`.
+- **Close-ups**: `lib/camera.cjs` moves in on a detail and back out, drawn sharp at that size, the page's
+  own pointer and overlays still landing where they should.
+- **A shot that mustn't stutter** (the 3D board): `lib/stepped.cjs` stops the page's clock and moves it on by a
+  frame for each picture it takes, where a live recording drops frames the page can't draw in time.
+- **What the page plays** (a simulated buzzer): `lib/sound-tap.cjs` records it as the scene is filmed, and the
+  narrator's `sounds()` puts it in the video, the music stopping for it.
+- **A mood of its own**: `music` in a series video's `narration.json` sets the music's pace, chords and
+  loudness (`music.cjs` lists them).
 - **The board built on camera**: `lib/blinker.cjs` builds `examples/perfboard-555-blinker.json` from
   an empty board, part by part, and the scene stops if the board it ends on isn't the example's.
 - **The autorouter on camera**: `scenes/02-autoroute.cjs` picks the blinker up as the check leaves it (its

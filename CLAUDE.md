@@ -208,6 +208,8 @@ after them on the dev server, so a rule there changing a shared class names that
   and captions) and writes what follows from it: between the `<!-- demo:… -->` markers the chapters,
   transcript, structured data, length and size (the landing's too), and the sitemap's video entry.
   The page's title, heading and lead are written by hand; the video's name and description come from them.
+  `watch/simulator-tour/` (the simulator's tour, `demo/series/05-circuit-simulator`'s web copy, kept by hand) and
+  `watch/circuit-simulator/` (its one-minute 555 demo) are pages like it.
   `watch/community-builds/` is the same kind of page for the short video on publishing a build, all of it
   (chapters, captions, structured data, sitemap entry) written by hand: no script makes it.
 - `app/index.html` — the editor itself (everything below). Static assets in `assets/` (the Vite

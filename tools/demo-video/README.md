@@ -20,7 +20,7 @@ to use a dev server that's already running, `--gl gpu` (draw WebGL on the GPU, b
 is `swiftshader`), `--browser path/to/chrome` (a Chromium of your own, when Playwright's isn't
 installed), `--scale 1.5` (draw the page that much sharper, as on a high-density screen, and film it
 at that size: 1280x720 at 1.5 is a 1920x1080 video of the editor laid out as on a 1280x720 screen),
-`--fps 30` (the default is 25). A scene can set the same as `module.exports.options = {size, width, crf, speed, scale, fps, crop: {x, y, width, height}}`; the command line wins. Each clip gets a
+`--fps 30` (the default is 25). A scene can set the same as `module.exports.options = {size, width, crf, speed, scale, fps, endsOnTime, crop: {x, y, width, height}}`; the command line wins. Each clip gets a
 `.webp` poster beside it, its last frame, which a page shows until the clip plays; a scene that fails
 leaves a `.failed.png` there instead, the page as it was when it failed. The raw video waits in
 `DEMO_VIDEO_TMP` (if set; the system's temporary folder otherwise) until it's converted. Don't edit the

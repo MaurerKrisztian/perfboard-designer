@@ -9,7 +9,10 @@
 //
 // cues.json (make.cjs writes it): {"seconds": 240, "speech": [[start, end], ...], "chapters": [{title, at}]},
 // in seconds of the video. The first chapter after the intro is where the beat drops, one called
-// "Outro" is where it stops.
+// "Outro" is where it stops. Optional, for a video with a mood of its own (its narration.json's `music`):
+// "bpm", "chords" (as CHORDS below), "level", "duck" and "drums" (the drums and bass against the rest) in dB,
+// "toTheEnd" (the last chord ends with the video, not three bars into the outro), and "silent": [[start, end], ...], where the
+// video plays a sound of its own and the music stops for it.
 const fs = require("fs");
 const { writeWav } = require("./lib/wav.cjs");
 
@@ -23,8 +26,9 @@ const SR = 44100;
 const BPM = cues.bpm ?? 112;
 const BEAT = 60 / BPM;
 const BAR = 4 * BEAT;
-const DUCK_DB = -10; // under the narration
-const LEVEL_DB = -21; // the bed's loudness (RMS) between lines
+const DUCK_DB = cues.duck ?? -10; // under the narration
+const DRUMS = Math.pow(10, (cues.drums ?? 0) / 20);
+const LEVEL_DB = cues.level ?? -21; // the bed's loudness (RMS) between lines
 
 const seconds = cues.seconds;
 const N = Math.ceil(seconds * SR);
@@ -40,6 +44,7 @@ const origin = dropAt - Math.ceil(dropAt / BAR) * BAR;
 const barAt = (i) => origin + i * BAR;
 const bars = Math.ceil((seconds - origin) / BAR) + 1;
 const outroBar = Math.round((outro - origin) / BAR);
+const lastBar = cues.toTheEnd ? Math.max(outroBar + 1, Math.floor((seconds - origin) / BAR) - 2) : outroBar + 2;
 const dropBar = Math.round((dropAt - origin) / BAR);
 
 // ---- Sound sources ----------------------------------------------------------------------------------
@@ -128,7 +133,7 @@ function pump(t) {
 // ---- The song -----------------------------------------------------------------------------------------
 
 // D, A, Bm, G: the pads' voicings (close, moving little), the arpeggio's notes, the bass's root.
-const CHORDS = [
+const CHORDS = cues.chords ?? [
   { pad: [50, 57, 62, 66], arp: [74, 78, 81, 86, 90], bass: 38 },
   { pad: [49, 57, 61, 64], arp: [73, 76, 81, 85, 88], bass: 33 },
   { pad: [50, 54, 59, 62], arp: [71, 74, 78, 83, 86], bass: 35 },
@@ -279,8 +284,8 @@ for (let b = 0; b < bars; b++) {
   if (t + BAR < 0) continue;
   const chord = chordOf(b);
   const ending = b >= outroBar;
-  const last = ending && b === outroBar + 2;
-  if (b > outroBar + 2) continue;
+  const last = ending && b === lastBar;
+  if (b > lastBar) continue;
   // The pads, all the way through, the last chord held.
   pad(t, last ? 4 * BAR : BAR, chord.pad, 0.05);
   // The arpeggio: sixteenths, softer before the drop and while it ends.
@@ -296,13 +301,13 @@ for (let b = 0; b < bars; b++) {
   if (drumsIn(b)) {
     // Every 8th bar a lighter one, the kick out on its last beat, for a breath.
     const breath = breathBar(b);
-    for (let q = 0; q < 4; q++) if (!(breath && q === 3)) kick(t + q * BEAT, q === 0 ? 1 : 0.9);
-    clap(t + BEAT, 0.8);
-    clap(t + 3 * BEAT, 0.8);
-    for (let e = 0; e < 4; e++) hat(t + e * BEAT + BEAT / 2, breath && e === 3, 0.9);
+    for (let q = 0; q < 4; q++) if (!(breath && q === 3)) kick(t + q * BEAT, (q === 0 ? 1 : 0.9) * DRUMS);
+    clap(t + BEAT, 0.8 * DRUMS);
+    clap(t + 3 * BEAT, 0.8 * DRUMS);
+    for (let e = 0; e < 4; e++) hat(t + e * BEAT + BEAT / 2, breath && e === 3, 0.9 * DRUMS);
     for (let e = 0; e < 8; e++) {
       const note = chord.bass + (e === 6 ? 12 : 0);
-      bassNote(t + e * (BEAT / 2), BEAT / 2 * 0.8, note, 0.22);
+      bassNote(t + e * (BEAT / 2), BEAT / 2 * 0.8, note, 0.22 * DRUMS);
     }
   }
 }
@@ -385,13 +390,17 @@ const duckAt = (t) => {
   }
   return g;
 };
+// Gone over 0.7 s before each silence, back over 0.9 s after it.
+const silent = cues.silent ?? [];
+const heardAt = (t) =>
+  silent.reduce((g, [a, b]) => Math.min(g, t < a ? Math.min(1, (a - t) / 0.7) : t > b ? Math.min(1, (t - b) / 0.9) : 0), 1);
 const fadeIn = 1.2;
 const fadeOut = Math.min(4, seconds / 4);
 const out = new Float32Array(2 * N);
 let peak = 0;
 for (let i = 0; i < N; i++) {
   const t = i / SR;
-  let g = gain * duckAt(t);
+  let g = gain * duckAt(t) * heardAt(t);
   if (t < fadeIn) g *= t / fadeIn;
   if (t > seconds - fadeOut) g *= Math.max(0, (seconds - t) / fadeOut);
   // A gentle saturation instead of a hard clip.

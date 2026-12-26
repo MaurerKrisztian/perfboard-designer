@@ -176,11 +176,17 @@ const LED_MOST = 0.03;
 // They're made to hold back 5 V, and give way somewhere past 30: what a coil beside one gets it to.
 const LED_BREAKDOWN: JunctionSpec = {volts: 35, amps: 1e-3, n: 4, ohms: 10};
 
+// What gets past one that isn't conducting, by its surface and its case: next to nothing, but enough that
+// the charge left on one cut off from everything (by a relay, a switch) is gone in a second. A board's
+// input with nothing but an LED on it still floats (boards.ts's `STRAY_AMPS`).
+const LED_LEAK_OHMS = 10e9;
+
 /** One LED between two terminals, lighting as `id`. */
 export function addLed(b: PartBuilder, anode: Terminal, cathode: Terminal, color: LedColor, id: string, {glow, where}: {glow?: string; where?: string} = {}) {
   const type = LED_TYPES[color];
   const item = b.device(new Diode(anode, cathode, type.junction, LED_BREAKDOWN));
   b.stray(anode, cathode, 20e-12);
+  b.resistor(anode, cathode, LED_LEAK_OHMS);
   b.light(id, glow ?? type.glow, volts => Math.max(0, item.current(0, volts)), LED_NOMINAL);
   b.limit("current", LED_MOST, volts => item.current(0, volts), {over: 0.05, where, led: true});
   b.limit("reverse", 5, volts => volts[cathode.node] - volts[anode.node], {over: 0.01, where});

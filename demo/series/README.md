@@ -14,6 +14,9 @@ and what making it needs.
 | 3   | [Bigger builds](03-bigger-builds.md)           | ~14 min | The metronome's case parts, an HX711, a stereo amplifier     |
 | 4   | [Finish it](04-finish-it.md)                   | ~17 min | The metronome built, in 3D and shared; one designed by an AI |
 
+Beside them, on its own: [Power it up before you solder it](05-circuit-simulator.md) (05, 3½ minutes,
+made), a demo of the circuit simulator.
+
 About an hour and a quarter in all. The complete tour stands on its own as the editor's demo (it is
 the site's demo video: `watch/`, the landing page and the editor's first visit, published with
 `make.cjs web --series 00`), and it's also the

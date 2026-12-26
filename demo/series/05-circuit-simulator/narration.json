@@ -1,0 +1,60 @@
+{
+  "defaults": {
+    "speaker": "Ryan",
+    "language": "English",
+    "instruct": "Calm, natural and conversational, laid-back, with a little dry humour, like a friendly engineer showing a colleague something cool; warm, clear, relaxed medium pace",
+    "temperature": 0.6
+  },
+  "music": {
+    "about": "A minor, as the light theremin's tune and the guitar's riff are, at the pace the intro's LEDs step (sixteenths). Kept about 20 dB under the voice, in the pauses too.",
+    "bpm": 101.7,
+    "level": -38,
+    "duck": -3,
+    "drums": -9,
+    "toTheEnd": true,
+    "chords": [
+      { "pad": [57, 60, 64, 69], "arp": [69, 72, 76, 81, 84], "bass": 33 },
+      { "pad": [53, 57, 60, 65], "arp": [69, 72, 77, 81, 84], "bass": 29 },
+      { "pad": [55, 60, 64, 67], "arp": [67, 72, 76, 79, 84], "bass": 36 },
+      { "pad": [55, 59, 62, 67], "arp": [67, 71, 74, 79, 83], "bass": 31 }
+    ]
+  },
+  "lines": [
+    {"id": "open_1", "text": "This board doesn't exist yet."},
+    {"id": "open_2", "text": "Nobody has soldered it, and there's no battery. But it's already running."},
+    {"id": "open_3", "text": "This is the circuit simulator in Perfboard Designer. Let's power some things up, and then let's break one."},
+
+    {"id": "run_1", "text": "Here's that same board, switched off. Click Simulate, or just press O."},
+    {"id": "run_2", "text": "It's in beta, and the results are estimates. So think of it as a lab partner, not a safety inspector."},
+    {"id": "run_3", "text": "And we have power. Red wires are at a high voltage, blue ones are low, and the moving dots are the current."},
+    {"id": "run_4", "text": "Point at any part to read it, live, while it runs."},
+
+    {"id": "slow_1", "text": "It's a bit quick to follow, though. So slow down time."},
+    {"id": "slow_2", "text": "At a tenth of the speed, you can watch each clock pulse arrive, and the light move one step along."},
+    {"id": "slow_3", "text": "The scope shows the same thing: the clock in orange, and one of the outputs in blue."},
+    {"id": "slow_4", "text": "Want a faster chase? Change one resistor, from sixty-eight k to twenty-two. You don't even have to stop it.", "subtitle": "Want a faster chase? Change one resistor, from 68k to 22k. You don't even have to stop it."},
+
+    {"id": "relay_1", "text": "Next, something with a bit of muscle: a switch, a relay and a motor."},
+    {"id": "relay_2", "text": "Click the switch, right there on the board. The relay pulls in, red turns to green, and the motor spins up."},
+    {"id": "relay_3", "text": "Give the motor some work to do, and it slows down and draws more current, like a real one."},
+
+    {"id": "break_1", "text": "Now let's be mean to it. That's a five volt relay, so naturally, we'll give it twelve."},
+    {"id": "break_2", "text": "The motor gets too much voltage, and the relay's coil overheats. On a real bench, you'd smell that before you read it."},
+
+    {"id": "wire_1", "text": "This is my favourite part. The same circuit, twice: the drawing on the left, the board on the right."},
+    {"id": "wire_2", "text": "Flip the switch, and in the drawing, the motor runs. On the board, nothing."},
+    {"id": "wire_3", "text": "The drawing is right. The board is missing a wire. The simulator runs what you actually wired, not what you meant to wire."},
+    {"id": "wire_4", "text": "So add the wire, and there it goes."},
+
+    {"id": "play_1", "text": "It makes sound, too. Here's a light sensor, a timer and a buzzer. The brighter the light, the higher the note."},
+    {"id": "play_2", "text": "Which means, if you're careful with the light..."},
+    {"id": "play_3", "text": "Every one of those notes came out of the simulated circuit."},
+
+    {"id": "audio_1", "text": "Or play a recording through your circuit. This one is a resistor and two diodes, the trick behind a lot of distortion pedals."},
+    {"id": "audio_2", "text": "Here's the clean guitar."},
+    {"id": "audio_3", "text": "And here's what the circuit does to it."},
+
+    {"id": "outro_1", "text": "It's still a simulation, so check the real board before you power it."},
+    {"id": "outro_2", "text": "But it's free, it runs in your browser, and it's one key away. Press O, and see what happens."}
+  ]
+}

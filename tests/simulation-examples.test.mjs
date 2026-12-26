@@ -82,3 +82,15 @@ test("Both ends of the starter slide work and the 3D shaft follows the motor", a
   painter.step(frame, 0);
   assert.equal(angle(), paused);
 });
+
+test("An LED the relay cuts off is left with no voltage across it", () => {
+  const sim = new Simulation(example("relay-starter"), "board");
+  const {circuit} = sim;
+  const net = circuit.nets.findIndex(item => item.name === "6 NC");
+  sim.advance(0.5);
+  assert.ok(sim.voltsAt(net) > 4.5);
+  sim.setControl(circuit.controls.findIndex(control => control.id === "position"), 1);
+  // The relay takes a moment to let go of it, and what's left on it runs off in about a second.
+  sim.advance(1.5);
+  assert.ok(Math.abs(sim.voltsAt(net)) < 5e-3, `${sim.voltsAt(net)} V`);
+});

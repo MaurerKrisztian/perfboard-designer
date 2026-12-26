@@ -67,7 +67,9 @@ async function startServer() {
 // pixels, width the output's, speed > 1 to play it faster: the 3D view runs slowly in a headless
 // browser; scale draws the page that much sharper, as on a high-density screen, and films it at that
 // size: 1280x720 at 1.5 is a 1920x1080 video of the editor laid out as on a 1280x720 screen).
-// Command-line options win over them.
+// Command-line options win over them. `endsOnTime: true` ends the clip as the scene ends, without the last
+// picture held while the page closes; `filmsItself: true` is a scene that hands over a film of its own
+// (`d.film`, a video file: demo/lib/stepped.cjs's, taken frame by frame).
 function filmingOptions(scene, opts) {
   const own = scene.options ?? {};
   const [width, height] = (opts.size ?? own.size ?? "1280x720")
@@ -167,7 +169,8 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
     };
     const context = await browser.newContext({
       viewport: scale === 1 ? { width, height } : null,
-      recordVideo: { dir, size: video, ...(fps ? { fps } : {}) },
+      // (A scene that films itself, frame by frame, isn't recorded as well.)
+      ...(scene.options?.filmsItself ? {} : { recordVideo: { dir, size: video, ...(fps ? { fps } : {}) } }),
     });
     await context.addInitScript(overlays);
     if (scene.options?.verify3d) {
@@ -182,7 +185,7 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
       });
     }
     // The video starts with the page, so the clock does too (fitting the window takes a moment).
-    const clock = { start: Date.now(), rolledAt: 0 };
+    const clock = { start: Date.now(), rolledAt: 0, endedAt: undefined };
     const page = await context.newPage();
     if (scale !== 1) await fitWindow(page, width, height);
     const director = createDirector(page, { baseUrl, clock });
@@ -192,6 +195,7 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
     });
     try {
       await scene(director);
+      clock.endedAt = director.elapsed();
     } catch (e) {
       // A step that failed because the page reloaded under it: the scene is recorded again.
       if (!reloaded) {
@@ -203,7 +207,9 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
     }
     await context.close();
     if (reloaded) return false;
-    const webm = path.join(dir, fs.readdirSync(dir)[0]);
+    const film = director.film;
+    if (scene.options?.filmsItself && !film) throw new Error(`${path.basename(scenePath)} left no film (d.film)`);
+    const webm = film ?? path.join(dir, fs.readdirSync(dir)[0]);
     const filters = [];
     if (crop) {
       const [x, y, w, h] = [crop.x, crop.y, crop.width, crop.height].map(
@@ -214,16 +220,20 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
     if (speed !== 1) filters.push(`setpts=PTS/${speed}`);
     if (outWidth) filters.push(`scale=${outWidth}:-2:flags=lanczos`);
     // Where the camera rolled: where its mark goes in the video, else (no mark found) by the clock.
-    const synced = syncTime(webm, scale, clock.rolledAt / 1000);
+    const synced = film ? 0 : syncTime(webm, scale, clock.rolledAt / 1000);
     const start = synced ?? clock.rolledAt / 1000;
     console.log(
-      synced === undefined
+      film
+        ? `${path.basename(out)}: filmed frame by frame`
+        : synced === undefined
         ? `${path.basename(out)}: no roll mark found, cut by the clock at ${start.toFixed(2)} s`
         : `${path.basename(out)}: cut at the roll mark, ${start.toFixed(2)} s (the clock said ${(clock.rolledAt / 1000).toFixed(2)} s)`
     );
     execFileSync("ffmpeg", [
       ...["-loglevel", "error", "-y"],
       ...["-ss", start.toFixed(3), "-i", webm],
+      // `endsOnTime`: without the last picture held while the page closes.
+      ...(scene.options?.endsOnTime && clock.endedAt ? ["-t", (clock.endedAt / 1000 / speed).toFixed(3)] : []),
       ...(filters.length ? ["-vf", filters.join(",")] : []),
       ...["-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", crf],
       ...["-movflags", "+faststart", out],
@@ -236,6 +246,7 @@ async function record(chromium, scenePath, out, baseUrl, opts) {
       ...["-loglevel", "error", "-y", "-sseof", "-0.5", "-i", out],
       ...["-update", "1", "-f", "image2", "-c:v", "libwebp", "-quality", "70", poster],
     ]);
+    if (film) fs.rmSync(path.dirname(film), { recursive: true, force: true });
     console.log(`Wrote ${out} and its poster`);
     return true;
   } finally {

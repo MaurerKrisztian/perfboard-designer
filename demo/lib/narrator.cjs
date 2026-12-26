@@ -22,6 +22,7 @@ function narrator(d, name) {
   const lengths = lineLengths();
   const lines = [];
   const chapters = [];
+  const sounds = [];
   // The stretches played at another speed: from ms `at` on, `speed` times faster.
   const speeds = [{ at: 0, speed: 1 }];
   const speedNow = () => speeds[speeds.length - 1].speed;
@@ -44,7 +45,14 @@ function narrator(d, name) {
     const left = (v - videoNow()) * speedNow();
     if (left > 0) await d.wait(left);
   };
-  let chapterLabel;
+  // Takes the chapter's label away later; a scene filmed frame by frame has a clock of its own for it.
+  let keepLabel = () => {};
+  const later =
+    d.later ??
+    ((run, ms) => {
+      const timer = setTimeout(run, ms);
+      return () => clearTimeout(timer);
+    });
 
   const n = {
     /** Starts line `id` once the one before has been said; `gap` ms of quiet follow it. */
@@ -77,20 +85,29 @@ function narrator(d, name) {
       if (process.env.DEMO_CLICK_HINTS && !chapters.length) await ov.clickHints(d.page);
       chapters.push({ title, at: d.elapsed() });
       if (num === undefined) return;
-      clearTimeout(chapterLabel);
+      keepLabel();
       await ov.chapter(d.page, num, title, sub, { atEdge });
-      chapterLabel = setTimeout(() => ov.unchapter(d.page).catch(() => {}), showFor * speedNow());
+      keepLabel = later(() => ov.unchapter(d.page).catch(() => {}), showFor * speedNow());
+    },
+
+    /**
+     * Puts what the page played (sound-tap.cjs's collectSound()) in the video, each stretch of it `level` dB
+     * (RMS) loud. `switches` are the moments (d.elapsed()) it changed to another sound without a pause, for
+     * each side to be brought to that level on its own; `level` may be a list, one for each stretch in turn.
+     */
+    sounds(played, level = -25, switches = []) {
+      sounds.push(...played.map((sound) => ({ ...sound, level, ...(switches.length ? { switches } : {}) })));
     },
 
     /** Ends the scene `tail` ms (of video) after the last line, and writes its timeline. */
     async finish(tail = 900) {
       await n.done(tail);
-      clearTimeout(chapterLabel);
+      keepLabel();
       const dir = path.join(BUILD, "timeline");
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(
         path.join(dir, `${name}.json`),
-        JSON.stringify({ scene: name, end: d.elapsed(), speeds, lines, chapters }, null, 2) + "\n"
+        JSON.stringify({ scene: name, end: d.elapsed(), speeds, lines, chapters, ...(sounds.length ? { sounds } : {}) }, null, 2) + "\n"
       );
     },
   };

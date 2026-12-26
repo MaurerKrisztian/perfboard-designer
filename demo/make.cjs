@@ -225,7 +225,7 @@ function filmedScenes() {
     const raw = path.join(CLIPS, `${name}.mp4`);
     const timeline = path.join(BUILD, "timeline", `${name}.json`);
     if (!fs.existsSync(raw) || !fs.existsSync(timeline)) throw new Error(`${name} isn't filmed yet: make.cjs record ${name.slice(0, 2)}`);
-    const { speeds, lines, chapters } = JSON.parse(fs.readFileSync(timeline, "utf8"));
+    const { speeds, lines, chapters, sounds = [] } = JSON.parse(fs.readFileSync(timeline, "utf8"));
     const clip = timedClip(name, raw, speeds);
     const duration = probeDuration(clip);
     const start = at;
@@ -237,6 +237,7 @@ function filmedScenes() {
       duration,
       start,
       lines: lines.map((l) => ({ id: l.id, at: toVideo(l.at) })),
+      sounds: sounds.map((s) => ({ ...s, at: start + toVideo(s.at), end: start + duration, switches: (s.switches ?? []).map((t) => start + toVideo(t)) })),
       // A chapter at a scene's very start begins as the scene comes in, halfway through the crossfade.
       chapters: chapters.map((c) => ({ title: c.title, at: start + Math.max(toVideo(c.at), start ? CROSSFADE / 2 : 0) })),
     };
@@ -265,6 +266,67 @@ function narrationTrack(lines, total, file) {
     samples.set(levelSpeech(wav.samples, rate).subarray(0, Math.max(0, samples.length - at)), at);
   }
   writeWav(file, { rate, channels: 1, samples });
+}
+
+// What the page played in the scenes (lib/sound-tap.cjs) as one track, each stretch brought to its level, and
+// the stretches it's heard in, for the music to stop.
+function soundTrack(scenes, total, file) {
+  const placed = scenes.flatMap((s) => s.sounds);
+  if (!placed.length) return { heard: [] };
+  const rate = 48000;
+  const samples = new Float32Array(Math.ceil(total * rate));
+  const heard = [];
+  for (const { file: name, at, end, level, switches } of placed) {
+    const wav = readWav(path.join(BUILD, "sounds", name));
+    const step = Math.round(wav.rate / 50);
+    const loud = [];
+    for (let i = 0; i + step <= wav.samples.length; i += step) {
+      const power = wav.samples.subarray(i, i + step).reduce((sum, v) => sum + v * v, 0) / step;
+      if (power > 1e-7 && at + i / wav.rate < end) loud.push({ t: at + i / wav.rate, power });
+    }
+    if (!loud.length) continue;
+    const mean = (some) => some.reduce((sum, l) => sum + l.power, 0) / some.length;
+    // Where one stretch ends and the next begins: at a pause, and at each switch, where the level steps the
+    // most near when it was clicked.
+    const starts = [0];
+    for (let k = 1; k < loud.length; k++) if (loud[k].t - loud[k - 1].t > 0.6) starts.push(k);
+    for (const t of switches) {
+      let best;
+      for (let k = 6; k + 6 <= loud.length; k++) {
+        if (Math.abs(loud[k].t - t) > 0.35) continue;
+        const stepped = Math.abs(Math.log(mean(loud.slice(k, k + 6)) / mean(loud.slice(k - 6, k))));
+        if (!best || stepped > best.stepped) best = { k, stepped };
+      }
+      if (best) starts.push(best.k);
+    }
+    starts.sort((a, b) => a - b);
+    const stretches = starts.map((k, i) => {
+      const some = loud.slice(k, starts[i + 1]);
+      const loudness = Array.isArray(level) ? level[Math.min(i, level.length - 1)] : level;
+      return { t: k ? some[0].t : at, gain: some.length ? 10 ** (loudness / 20) / Math.sqrt(mean(some)) : 1 };
+    });
+    let gain = stretches[0].gain;
+    let stretch = 0;
+    for (const { t } of loud) {
+      const last = heard[heard.length - 1];
+      if (last && t - last[1] < 1.2 && t >= last[0]) last[1] = t + 0.02;
+      else heard.push([t, t + 0.02]);
+    }
+    const from = Math.round(at * rate);
+    const until = Math.min(samples.length, Math.round(end * rate));
+    for (let i = from; i < until; i++) {
+      while (stretch + 1 < stretches.length && i / rate >= stretches[stretch + 1].t) stretch++;
+      gain += (stretches[stretch].gain - gain) * 0.004; // in about 5 ms, without a click
+      const x = ((i - from) * wav.rate) / rate;
+      const k = Math.floor(x);
+      if (k + 1 >= wav.samples.length) break;
+      // Out with the scene, over the crossfade.
+      const fade = Math.min(1, (until - i) / (CROSSFADE * rate));
+      samples[i] += (wav.samples[k] + (wav.samples[k + 1] - wav.samples[k]) * (x - k)) * gain * fade;
+    }
+  }
+  writeWav(file, { rate, channels: 1, samples });
+  return { heard, file };
 }
 
 const srtTime = (s) => {
@@ -335,6 +397,7 @@ function cut(opts) {
 
   const narrationWav = path.join(BUILD, "narration.wav");
   narrationTrack(lines, total, narrationWav);
+  const played = soundTrack(scenes, total, path.join(BUILD, "sounds.wav"));
   fs.writeFileSync(`${OUT}.srt`, subtitles(lines));
 
   // Chapters: in the file (ffmetadata) and as a list for a video page's description.
@@ -360,6 +423,8 @@ function cut(opts) {
       JSON.stringify({
         seconds: total,
         bpm: showcase ? 102 : undefined,
+        ...narration().music,
+        silent: played.heard,
         speech: lines.map((l) => [l.start, l.end]),
         chapters: showcase ? [...chapters.slice(1), { at: total - 6, title: "Outro" }] : chapters.slice(1),
       }, null, 2)
@@ -398,15 +463,17 @@ function cut(opts) {
     ...["-af", "aresample=48000,acompressor=threshold=-24dB:ratio=3:attack=6:release=160:knee=6", "-c:a", "pcm_f32le", voiceWav],
   ]);
   const voiceGain = (-16 - loudness(voiceWav)).toFixed(2);
+  const subsIndex = n + (opts.noMusic ? 1 : 2) + (played.file ? 1 : 0);
   const stereo = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
   const a = [
-    `[${n}:a]volume=${voiceGain}dB,${stereo}[voice]`,
+    ...(played.file
+      ? [`[${n}:a]volume=${voiceGain}dB,${stereo}[said]`, `[${subsIndex - 1}:a]${stereo}[played]`, `[said][played]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[voice]`]
+      : [`[${n}:a]volume=${voiceGain}dB,${stereo}[voice]`]),
     ...(opts.noMusic
       ? [`[voice]apad=whole_dur=${total.toFixed(3)}[mix]`]
       : [`[${n + 1}:a]aresample=48000,${stereo}[bed]`, `[voice][bed]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[mix]`]),
     `[mix]alimiter=limit=0.89:level=false,afade=t=out:st=${(total - FADE_OUT).toFixed(3)}:d=${FADE_OUT},atrim=0:${total.toFixed(3)}[audio]`,
   ];
-  const subsIndex = n + (opts.noMusic ? 1 : 2);
   const metaIndex = subsIndex + 1;
   execFileSync(
     "ffmpeg",
@@ -415,6 +482,7 @@ function cut(opts) {
       ...inputs,
       ...["-i", voiceWav],
       ...(opts.noMusic ? [] : ["-i", musicWav]),
+      ...(played.file ? ["-i", played.file] : []),
       ...["-i", `${OUT}.srt`, "-i", meta],
       ...["-filter_complex", [...v, ...a].join(";")],
       ...["-map", "[video]", "-map", "[audio]", "-map", `${subsIndex}:s`, "-map_metadata", String(metaIndex), "-map_chapters", String(metaIndex)],

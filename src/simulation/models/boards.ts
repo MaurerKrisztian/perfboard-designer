@@ -336,6 +336,9 @@ interface Reading {
   several: string;
 }
 
+// Less than this into an input says nothing drives it: an LED that's dark lets by about half of it.
+const STRAY_AMPS = 5e-11;
+
 const inVolts = (volts: number) => `${Number(volts.toFixed(2))} V`;
 const NOTHING: Reading = {one: "floats: nothing sets it", several: "float: nothing sets them"};
 function addPin(b: PartBuilder, item: Rails, pin: Terminal, name: string, wired: boolean) {
@@ -359,8 +362,8 @@ function addPin(b: PartBuilder, item: Rails, pin: Terminal, name: string, wired:
     const own = board.ways?.length || board.usb ? board.volts : 0;
     b.limit("input", 0.5, volts => item.running ? at(volts) - Math.max(own, high(volts)) : 0, {where});
   }
-  // Nothing sets it if no current gets to it from outside, not even the little it leaks.
-  const adrift = (volts: Float64Array) => !held && Math.abs(leaks[0].current(volts) + leaks[1].current(volts) + (clamp?.current(0, volts) ?? 0)) < 1e-11;
+  // Nothing sets it if no current gets to it from outside but what a part or two that isn't conducting leaks.
+  const adrift = (volts: Float64Array) => !held && Math.abs(leaks[0].current(volts) + leaks[1].current(volts) + (clamp?.current(0, volts) ?? 0)) < STRAY_AMPS;
   b.limit("reverse", 0.5, volts => -at(volts), {over: 0.01, where});
 
   let mode: Mode = "Input";
