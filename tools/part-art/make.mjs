@@ -13,7 +13,7 @@ import {CONTROLS} from "./controls.mjs";
 import {Art, PITCH, PX_PER_MM} from "./kit.mjs";
 import {drawDevBoard, drawModule} from "./modules.mjs";
 import {PACKAGES} from "./packages.mjs";
-import {POWER} from "./power.mjs";
+import {hiLink, POWER} from "./power.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const icons = path.join(root, "assets/icons/components");
@@ -37,7 +37,7 @@ for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
   const file = getIconFile(def), id = file.replace(/\.svg$/, "");
   if (def.noIcon || pictures.has(file)) continue;
   const {body, pins} = advancedPartShape(def, {at: [0, 0], rotation: 0, rows: 1, cols: 1});
-  const drawing = id.startsWith("angled-") ? angledHeader : DRAWINGS[id];
+  const drawing = def.hiLink ? hiLink(def) : id.startsWith("angled-") ? angledHeader : DRAWINGS[id];
   // Its body's box, which the picture is stretched over; a pin block's is one of its pins' tile.
   const box = drawing?.tile ? [50, 50] : def.iconSize ? [def.iconSize, def.iconSize] : [(body.right - body.left) * 50, (body.bottom - body.top) * 50];
   const [width, height] = box.map(px => px / PX_PER_MM);

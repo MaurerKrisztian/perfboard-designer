@@ -37,6 +37,7 @@ export interface AdvancedComponentDefinition {
   id: string;
   // Where the part is listed in the Components panel tree (see catalog-categories.ts).
   category: CategoryId;
+  hiLink?: {height: number; rating: string; inline: boolean};
   name: string;
   // Extra search terms (abbreviations, part families) that don't appear in `name`.
   keywords?: string[];
@@ -367,6 +368,39 @@ function brassSpacer(height: number): AdvancedComponentDefinition {
     ],
     iconFile: "spacer-brass-m3.svg", iconOffset: {dx: 0, dy: 0}, iconFillsBody: true,
   };
+}
+
+// Hi-Link 2M, PM and 5M, top views in docs/component-footprints.md. Centre each
+// case on the outermost snapped holes to share the pitch error between leads.
+function hiLinkModules(watts: 2 | 3 | 5): AdvancedComponentDefinition[] {
+  const inline = watts === 2;
+  const outputs: [string, number][] = watts === 3
+    ? [["PM01", 5], ["PM03", 3.3], ["PM12", 12]]
+    : [5, 3.3, 9, 12, 15, 24].map(volts => [`${watts}M${String(Math.floor(volts)).padStart(2, "0")}`, volts]);
+  const height = {2: 19, 3: 15, 5: 18}[watts];
+  return outputs.map(([suffix, volts]) => {
+    const model = `HLK-${suffix}`;
+    return {
+      id: model.toLowerCase(), refPrefix: "M", category: "modules.power",
+      name: `Hi-Link ${model} AC-DC Power Supply (${volts} V, ${watts} W)`, fallbackLabel: model,
+      keywords: ["hilink", "hi link", model.replace("-", ""), "acdc", "ac to dc", "mains", "converter", "module", `${volts}v`, `${watts}w`],
+      hiLink: {height, rating: `${volts} VDC / ${watts} W`, inline},
+      bodyColor: "#292a2d", pinLabels: ["AC", "AC", "-Vo", "+Vo"],
+      ...(inline ? {
+        pinOffsets: [0, 2, 8, 9].map(dx => ({dx, dy: 0})),
+        ...moduleBoardMm(30, 16, 15 - 4.5 * 2.54, 8),
+        pinLabelOffset: LABEL_BELOW_PINS,
+      } : watts === 3 ? {
+        pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 11, dy: -2}, {dx: 11, dy: 4}],
+        ...moduleBoardMm(34.8, 20.5, 17.4 - 5.5 * 2.54, 10.25 - 2.54),
+        pinLabelOffsets: padLabelSpots(2, 2),
+      } : {
+        pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 13, dy: -2}, {dx: 13, dy: 5}],
+        ...moduleBoardMm(38, 23, 19 - 6.5 * 2.54, 11.5 - 1.5 * 2.54),
+        pinLabelOffsets: padLabelSpots(2, 2),
+      }),
+    };
+  });
 }
 
 export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
@@ -1024,7 +1058,10 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     ...moduleBoardMm(18, 20, 2.65, 18.73), pinLabelOffset: LABEL_ABOVE_PINS,
     front: {side: "up", what: "card slot"}
   },
-  // Power modules have bare pads, not a header, and their spacing varies by maker: these spans are
+  ...hiLinkModules(2),
+  ...hiLinkModules(3),
+  ...hiLinkModules(5),
+  // These power modules have bare pads, not a header, and their spacing varies by maker: these spans are
   // the nearest holes, for stiff wire legs or header pins bent to fit.
   {
     // 43 × 21 mm step-down board: pads about 40 × 17.8 mm apart, input at one end, output at the other.

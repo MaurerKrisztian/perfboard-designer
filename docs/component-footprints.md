@@ -157,6 +157,16 @@ These stand on header pins, drawn top view. Their holes aren't covered: wires ca
 | Relay module | `VCC`, `GND`, `IN` | about 26 × 50 mm | Order varies by maker. The switched load goes to the module's own screw terminals. |
 | DFPlayer Mini | `VCC`, `RX`, `TX`, `DAC_R`, `DAC_L`, `SPK1`, `GND`, `SPK2`; `BUSY`, `USB-`, `USB+`, `ADKEY2`, `ADKEY1`, `IO2`, `GND`, `IO1` | 20.7 × 20.7 mm | Rows about 17.78 mm apart: no maker's drawing was found, so measure yours. |
 
+### Hi-Link AC-DC power supplies
+
+The 2 W and 5 W families each include 3.3, 5, 9, 12, 15 and 24 V outputs. The 3 W family includes HLK-PM01 (5 V), HLK-PM03 (3.3 V) and HLK-PM12 (12 V). In top view, pins 1–4 are `AC`, `AC`, `-Vo`, `+Vo`. The app approximates all three packages on a 2.54 mm grid. Check the actual pin fit before assembly. Placement does not verify mains isolation, creepage or clearance.
+
+| Family | Case (L × W × H) | Pin positions in mm from the top left | Grid offsets from pin 1 |
+| --- | --- | --- | --- |
+| [HLK-2M series](https://evelta.com/content/datasheets/098-HLK-2MX.pdf#page=15) | 30 × 16 × 19 mm | One row at y = 8, x = 3, 8, 24.5, 27 | (0, 0), (2, 0), (8, 0), (9, 0) |
+| [HLK-PM series](https://hilinkpower.com/Uploads/ProductClass/rj1rtkksoadx5.pdf#page=12) | 34.8 × 20.5 × 15 mm | (2.86, 7.75), (2.86, 12.75), (31.94, 2.75), (31.94, 17.75) | (0, 0), (0, 2), (11, −2), (11, 4) |
+| [HLK-5M series](https://agelectronica.lat/pdfs/textos/H/HLK-5M05.PDF#page=15) | 38 × 23 × 18 mm | (2.2, 8.5), (2.2, 14.5), (35.8, 2.5), (35.8, 20.5) | (0, 0), (0, 2), (13, −2), (13, 5) |
+
 ### Power modules
 
 These have bare pads rather than a header, and the pads' spacing varies, so their footprints are the nearest holes, reached with stiff wire legs or bent header pins. Set a buck or boost module's output with its trimmer before connecting anything to it.
