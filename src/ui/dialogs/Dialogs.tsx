@@ -15,7 +15,6 @@ import {CustomShapeDialog} from "./CustomShapeDialog";
 import {CustomPartDialog} from "./CustomPartDialog";
 import {PinNamesDialog} from "./PinNamesDialog";
 import {HoleNamesDialog} from "./HoleNamesDialog";
-import {TourDialog} from "./TourDialog";
 import {DemoVideoDialog} from "./DemoVideoDialog";
 import {DiscordInviteDialog} from "./DiscordInviteDialog";
 import {AccountDialog} from "./AccountDialog";
@@ -43,7 +42,6 @@ export function Dialogs() {
       {open?.kind === "autoplace" && <AutoplaceDialog onClose={closeDialog}/>}
       {open?.kind === "account" && <AccountDialog source={open.source} onClose={closeDialog}/>}
       {open?.kind === "users" && <UsersDialog onClose={() => openDialog({kind: "account"})}/>}
-      {open?.kind === "tour" && <TourDialog chapter={open.chapter} openedBy={open.openedBy} onClose={closeDialog}/>}
       {open?.kind === "demo-video" && <DemoVideoDialog firstVisit={open.firstVisit} onClose={closeDialog}/>}
       {open?.kind === "discord" && <DiscordInviteDialog onClose={closeDialog}/>}
       {open?.kind === "custom-part" && <CustomPartDialog chooser={open} onClose={closeDialog}/>}

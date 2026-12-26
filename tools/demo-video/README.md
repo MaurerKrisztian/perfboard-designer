@@ -14,13 +14,6 @@ This is not test tooling and nothing here is a dependency of the app: it uses a 
 node tools/demo-video/record.cjs scenes/overview.cjs --out docs/media/demo.mp4
 ```
 
-Several scenes at once go to a folder, each named after its scene. The editor's tour's
-clips are made this way:
-
-```bash
-node tools/demo-video/record.cjs tools/demo-video/scenes/tour/*.cjs --out-dir assets/tour
-```
-
 Options: `--size 1920x1080` (default 1280x720), `--width 960` (scale the output), `--crf 28`
 (higher is smaller and blurrier), `--speed 2` (play it faster), `--url http://localhost:3000/app/`
 to use a dev server that's already running, `--gl gpu` (draw WebGL on the GPU, below; the default
@@ -74,18 +67,16 @@ to their voice-over.
 Scenes here: `overview.cjs` (a minute-long tour), `tutorial-first-board.cjs` (building a first
 circuit, step by step), `off-board-parts.cjs` (parts off the board, about two minutes: the 555
 metronome example's case parts placed and wired in, its build guide and its leads close up in 3D;
-`docs/media/off-board-parts.mp4`), and `tour/` (the editor tour's clips, `src/ui/dialogs/TourDialog.tsx`,
-also shown in the user guide: short loops without captions, since the text beside them says what
-they show).
+`docs/media/off-board-parts.mp4`).
 
-The browser draws WebGL in software (SwiftShader), so the 3D view's clip (`tour/view3d.cjs`) stutters
+The browser draws WebGL in software (SwiftShader), so the 3D view can stutter
 on a machine without a GPU, such as a cloud session: record it where there is one, with the GPU's
 GL: `--gl gpu`, which launches Chromium with `--use-angle=gl --enable-gpu --ignore-gpu-blocklist`
 (Vulkan records the 3D canvas blank). On Linux with an NVIDIA card, also set
 `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia`:
 
 ```bash
-__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia node tools/demo-video/record.cjs tools/demo-video/scenes/tour/view3d.cjs --out-dir assets/tour --gl gpu
+__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia node tools/demo-video/record.cjs tools/demo-video/scenes/off-board-parts.cjs --out docs/media/off-board-parts.mp4 --gl gpu
 ```
 
 In a recording, dialogs' backdrops are dimmed without their blur: the headless browser draws the

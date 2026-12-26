@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Records scenes (scenes/*.cjs) of the editor as MP4s. See README.md.
 //   node tools/demo-video/record.cjs scenes/overview.cjs [--out video.mp4] [--size 1280x720] [--url http://localhost:3020/app/]
-//   node tools/demo-video/record.cjs scenes/tour/*.cjs --out-dir assets/tour
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");

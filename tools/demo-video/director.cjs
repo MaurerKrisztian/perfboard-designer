@@ -8,7 +8,7 @@ const REPO = path.resolve(__dirname, "../..");
 // A visible cursor (headless recordings have none) and a caption bar, added to every page.
 function overlays() {
   // Answer the analytics consent banner and mark the first visit's demo video and the Discord invitation
-  // seen up front, so none of them covers the video (a scene can still open the tour from the Help menu).
+  // seen up front, so none of them covers the video.
   try {
     localStorage.setItem("analytics_consent", "denied");
     localStorage.setItem("demo_video_seen", "true");

@@ -1,5 +1,5 @@
 // Bigger boards, filmed in Focus, where they have the most room: the greenhouse controller (modules, a display, a relay, a microcontroller board), close in
-// on the flat board and then turning in 3D; then the stereo amplifier (examples/stereo-tda2030a-amplifier.json)
+// on the flat board and then turning in 3D; then the stereo amplifier (demo/fixtures/stereo-tda2030a-amplifier.json)
 // with its right channel taken off: the left channel box-selected, duplicated, dragged across and nudged the
 // last hole into the right channel's place with an arrow key, its copies named on from the board's own
 // (labels on); then the board's hole names set as a board lettered along the top prints them.
@@ -13,7 +13,7 @@ const RIGHT = new Set(["R11", "R12", "R13", "R14", "R15", "R16", "C11", "C12", "
 const SHIFT = 33;
 
 function oneChannel() {
-  const amp = readExample("examples/stereo-tda2030a-amplifier.json");
+  const amp = readExample("demo/fixtures/stereo-tda2030a-amplifier.json");
   const points = (w) => [w.from, ...(w.via ?? []), w.to];
   const inRight = ([c, r]) => c >= 34 && r <= 17;
   const keep = (list) => list.filter((p) => !RIGHT.has(p.ref));
@@ -29,7 +29,7 @@ function oneChannel() {
 
 module.exports = async (d) => {
   const { page } = d;
-  await d.open("Greenhouse controller", "examples/greenhouse-controller.json");
+  await d.open("Greenhouse controller", "demo/fixtures/greenhouse-controller.json");
   // The 3D board loads once off camera, so it shows at once later on.
   await page.click("#open3dViewBtn");
   await page.waitForSelector(".board3d-dock");

@@ -54,28 +54,8 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `perfboard-555-blinker.json` | perfboard 20×15 | 11 | 13 | 8 | 0 |
 | `perfboard-555-blinker.json` | half-size breadboard | 11 | 15 | 8 | 0 |
 | `stripboard-555-blinker.json` | stripboard 20×15 | 11 | 6 | 8 | 0 |
-| `3d-showcase.json` | perfboard 36×24 | 25 | 58 | 14 | 84 |
-| `component-gallery.json` | perfboard 60×46 | 70 | 36 | 1 | 294 |
-| `new-components-batteries.json` | perfboard 38×26 | 3 | 0 | 0 | 6 |
-| `new-components-connectors.json` | perfboard 30×21 | 12 | 4 | 0 | 40 |
-| `new-components-dip-chips.json` | perfboard 34×25 | 14 | 0 | 0 | 152 |
-| `new-components-displays-leds.json` | perfboard 37×23 | 9 | 0 | 0 | 76 |
-| `new-components-passives-sensors.json` | perfboard 33×18 | 13 | 0 | 0 | 40 |
-| `new-components-switches.json` | perfboard 30×19 | 11 | 0 | 0 | 61 |
-| `new-components-modules.json` | perfboard 96×67 | 33 | 0 | 0 | 224 |
-| `new-components-boards-chips.json` | perfboard 84×57 | 41 | 0 | 0 | 782 |
-| `new-components-audio.json` | perfboard 62×43 | 22 | 0 | 0 | 95 |
-| `new-components-case-parts.json` | perfboard 24×14, 16 holes round it | 9 | 14 | 14 | 3 |
-| `new-components-case-parts-2.json` | perfboard 24×14, 16 holes round it | 9 | 12 | 12 | 0 |
-| `new-components-case-parts-3.json` | perfboard 26×14, 40 holes round it | 8 | 16 | 16 | 10 |
-| `greenhouse-controller.json` | perfboard 60×38 | 20 | 75 | 25 | 14 |
-| `stereo-tda2030a-amplifier.json` | perfboard 62×27 | 43 | 59 | 23 | 2 |
-| `lm386-amp-off-board.json` | perfboard 24×13, 12 holes round it | 19 | 27 | 12 | 2 |
-| `555-metronome-off-board.json` | perfboard 26×17, 12 holes round it | 22 | 32 | 13 | 4 |
-| `board-checks-perfboard.json` | perfboard 36×26, 4 holes round it | 37 | 23 | 27 | 10 |
-| `board-checks-stripboard.json` | stripboard 24×14 | 7 | 1 | 8 | 2 |
 
-The two `board-checks-*.json` boards are made of deliberate mistakes, one of each kind the board
+The two `demo/fixtures/board-checks-*.json` boards are made of deliberate mistakes, one of each kind the board
 checks find (`src/project-file/board-checks.ts`): opened, the Nets panel shows 13 problems (5 of
 them errors), 4 notes under Worth a look, 1 part in backwards, 10 pins not connected and 1 wire
 connecting no pins on the perfboard one, and 3 problems and 1 note on the stripboard one. The MCP

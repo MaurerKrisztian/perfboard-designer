@@ -326,17 +326,8 @@ keeps the tool armed (`BoardClick.keepArmed`).
 **Demo video**: guests can open it from the welcome card (`SignInDialog.tsx`, at most twice,
 30 days apart). Without accounts a direct first visit opens `src/ui/dialogs/DemoVideoDialog.tsx`
 (localStorage `demo_video_seen`), the site's demo video (`assets/video/perfboard-designer-demo.*`, the series' complete tour,
-`node demo/make.cjs web --series 00`, which also writes the landing's and `watch/`'s copy of it), with
-Take the quick tour beside it; Help › Demo Video opens it again.
-
-**Tour**: `src/ui/dialogs/TourDialog.tsx`, a dialog of slides (a looping clip and a line or two of
-text each, with a phone wording where it's taps) in three chapters: "The basics" (Help, or the demo
-video's Take the quick tour), "How boards work" (wires vs solder paths, the solder
-side, strips and cuts, editing) and "More features" (a slide each); Help opens any. Its clips are
-`assets/tour/*.mp4` with a `.webp` poster (the last frame) each, recorded from the scenes of the
-same names in `tools/demo-video/scenes/tour/`; the user guide shows them too, in the sections about
-what they show. When a change alters what a clip shows, or how a feature a slide explains works,
-update the slide (and the guide) and record its clip again.
+`node demo/make.cjs web --series 00`, which also writes the landing's and `watch/`'s copy of it).
+Help › Demo Video opens it again.
 
 **Discord invitation**: `src/ui/dialogs/DiscordInviteDialog.tsx` invites the visitor to the
 community's Discord server once (localStorage `discord_invite_seen`): six minutes after the editor
@@ -765,8 +756,7 @@ at another copy, e.g. a local Worker, or `off` builds it without snapshot links.
 work without snapshot links, accounts, published builds and the Worker**: they're optional extras, contacted only when a
 user makes or opens a snapshot link or has signed in on that browser, and the full link is always
 offered beside them. No feature may need them. A format change means a new version number plus an upgrade path in the reader —
-old files must keep opening. `examples/*.json` are mostly v1 files and double as compatibility
-fixtures; the two `*-555-blinker.json` (v9 and v3) are the MCP server's examples, the editor's
+old files must keep opening. The two `examples/*-555-blinker.json` files (v9 and v3) are the MCP server's examples, the editor's
 "Open an example" and the learn/ articles' worked examples, laid out, wired, soldered and tested
 as those articles say, so keep them free of mistakes and tidy (no warnings, no unconnected pins),
 and change the articles with them (`npm run learn-links` updates the articles' links to them).
@@ -986,7 +976,7 @@ problems (errors red, warnings amber) open at the top, notes folded below as Wor
 lighting one up on the board as a net is (`toggleProblemHighlight()`, `NetHighlightState`'s
 `problem`); parts in backwards, and pins and wires connected to nothing, show in the folds they had
 before. A new check: a kind and its level in `board-checks.ts`, its words in both wordings.
-`examples/board-checks-perfboard.json` and `board-checks-stripboard.json` show every check the
+`demo/fixtures/board-checks-perfboard.json` and `board-checks-stripboard.json` show every check the
 editor can be given, one deliberate mistake of each kind, each labelled by a hole note and listed in
 the board's description: keep them so when a check is added or changed.
 

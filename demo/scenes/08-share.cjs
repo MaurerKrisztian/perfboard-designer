@@ -9,10 +9,10 @@ module.exports = async (d) => {
   const { page } = d;
   // Off camera: some boards opened, each kept in the browser as a project, the blinker last.
   for (const [name, file] of [
-    ["Stereo amplifier", "examples/stereo-tda2030a-amplifier.json"],
-    ["Greenhouse controller", "examples/greenhouse-controller.json"],
-    ["555 metronome", "examples/555-metronome-off-board.json"],
-    ["LM386 amplifier", "examples/lm386-amp-off-board.json"],
+    ["Stereo amplifier", "demo/fixtures/stereo-tda2030a-amplifier.json"],
+    ["Greenhouse controller", "demo/fixtures/greenhouse-controller.json"],
+    ["555 metronome", "demo/fixtures/555-metronome-off-board.json"],
+    ["LM386 amplifier", "demo/fixtures/lm386-amp-off-board.json"],
     ["Stripboard blinker", "examples/stripboard-555-blinker.json"],
   ])
     await d.open(name, file);

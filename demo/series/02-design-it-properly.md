@@ -1,10 +1,10 @@
 # 2 · Design it properly
 
 **About 18 minutes** · intermediate · Hole by Hole, part 2 of 4.
-**Project:** a 555 metronome (the circuit of `examples/555-metronome-off-board.json`): its schematic
+**Project:** a 555 metronome (the circuit of `demo/fixtures/555-metronome-off-board.json`): its schematic
 drawn on a blank sheet, built on a half breadboard, then on a 26 × 17 perfboard and autorouted. It
 becomes `examples/555-metronome.json`, which parts 3 and 4 carry on with. Then the LM386 amplifier
-from KiCad (`examples/kicad/lm386-amplifier/`).
+from KiCad (`demo/fixtures/kicad/lm386-amplifier/`).
 **Covers:** the schematic editor (parts, R and X, wiring, a part dropped into a wire, power ports,
 grounds, net labels, values, Replace, unused pins, text, aligning and locking, Layout, the issues,
 Find, Paper), the breadboard (sizes, strips and rails, To place, a chip across the channel, jumpers,
@@ -184,7 +184,7 @@ Schematic keys: A add a part, R turn, X mirror, W wire, B bend the other way, L 
 
 Open the editor: https://perfboarddesigner.com/app/
 The metronome: {{board: examples/555-metronome.json}}
-The KiCad project: https://github.com/MaurerKrisztian/perfboard-designer/tree/main/examples/kicad/lm386-amplifier
+The KiCad project: https://github.com/MaurerKrisztian/perfboard-designer/tree/main/demo/fixtures/kicad/lm386-amplifier
 Perfboard, stripboard or breadboard? https://perfboarddesigner.com/learn/choosing-a-prototyping-board/
 User guide, the schematic: https://perfboarddesigner.com/guide/#schematic
 User guide, autoroute: https://perfboarddesigner.com/guide/#autoroute

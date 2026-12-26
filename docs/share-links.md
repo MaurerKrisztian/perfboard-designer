@@ -180,8 +180,7 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&live=k7qd3mrw9x2hfpzt
 
 - The project file may be at most 5 MB once unpacked, and a board at most 500 holes on a side.
 - Links longer than about 8,000 characters may be cut off by some chat apps and mail clients; the
-  Share dialog warns about these. For scale, the boards in [`examples/`](../examples) make `z`
-  links of 0.8k to 2.7k characters.
+  Share dialog warns about these.
 
 ## The project file
 

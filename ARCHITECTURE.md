@@ -430,7 +430,7 @@ Settings (`src/ui/lib/consent-settings.ts`). It reports each page without its `#
 the editor's share links carry a whole board. A new page loads it too.
 
 The editor counts which features get used (exports, sharing, custom parts, parts placed, the
-tour…) as GA4 events, through the banner's `window.perfboardConsent.event()`: call
+demo video…) as GA4 events, through the banner's `window.perfboardConsent.event()`: call
 `reportUsage()` from `src/features/analytics.ts`, which lists every event and its parameters.
 An event is sent only while the visitor allows analytics, so nothing done before accepting or
 after declining is ever sent; on a dev server (localhost, `*.localhost`, `*.test`) nothing loads
@@ -1288,18 +1288,7 @@ MCP server.
   (localStorage `sign_in_welcome`). Watch demo opens `DemoVideoDialog.tsx`. Without accounts
   the first visit opens it directly (`demo_video_seen`). Shared links skip both. The video is
   the narrated complete tour the landing page and `watch/` play (`assets/video/perfboard-designer-demo.*`,
-  made by `node demo/make.cjs web --series 00`), waiting to be played, with Take the quick tour beside
-  it. Help › Demo Video opens it again.
-- The slide tour (`src/ui/dialogs/TourDialog.tsx`, from Help or the demo video): slides
-  of a short looping clip and a line or two of text, worded for taps on a phone, in three
-  chapters. "The basics" ends by offering "How boards work" (wires join only their
-  ends, solder paths every hole they cover, the solder side, wires on the back, strips and cuts,
-  editing), which offers "More features" (bending wires, selecting several, values and colours,
-  notes, parts in backwards, required connections, custom parts, the component list and PDF); Help
-  › Tour opens any. The clips are `assets/tour/*.mp4`, each with a `.webp` poster of its last frame,
-  recorded from the scenes in `tools/demo-video/scenes/tour/` (`tools/demo-video/README.md`). The
-  user guide shows the same clips in the sections about what they show. When a change alters what
-  one shows, record it again rather than leaving the tour and the guide out of date.
+  made by `node demo/make.cjs web --series 00`), waiting to be played, with a link to the transcript. Help › Demo Video opens it again.
 - Six minutes into a visit (the first one too), the editor invites the visitor to the Discord server,
   once (`src/ui/dialogs/DiscordInviteDialog.tsx`, localStorage `discord_invite_seen`):
   `offerDiscordInvite()`, called by `App`, waits that long after the editor opens and then for no
@@ -1434,7 +1423,7 @@ isn't taken for the build guide; on screen it's a *community build*, or just a b
 
 > **Extend: change the format.** Bump `PROJECT_FILE_VERSION`, document the new fields in
 > `project-file.ts`, and add an upgrade path in the reader. **Old files must keep opening.**
-> `examples/*.json` (mostly v1) are the compatibility fixtures; the two `*-555-blinker.json` (v9
+> The two `examples/*-555-blinker.json` files (v9
 > and v3) are the MCP server's examples, the editor's "Open an example" and the learn/ articles'
 > worked examples, laid out, wired, soldered and tested as those articles say: keep them free of
 > mistakes and tidy, and change the articles with them. The articles open them by `z=` share
@@ -1526,7 +1515,7 @@ they never disagree.
   backwards, and pins and wires connected to nothing, show in the folds they had before.
 - The MCP server checks only what needs the file as written on top (entries the reader left out,
   version fields, refs it renamed) and the agent's `expectNets`.
-- `examples/board-checks-perfboard.json` and `examples/board-checks-stripboard.json` show every
+- `demo/fixtures/board-checks-perfboard.json` and `demo/fixtures/board-checks-stripboard.json` show every
   check: one deliberate mistake of each kind, errors, warnings and notes, each labelled by a note on
   the hole beside it and listed in the board's description; the stripboard one has the mistakes only
   a stripboard can make (a part shorted by a strip, pins and wire ends in cut holes, a strip joining
@@ -2504,7 +2493,7 @@ Check server changes with a throwaway script outside the repo that drives the bu
   - server: `cd mcp && npm run typecheck && npm run build`.
 - **Testing:** `npm test` runs the tests of pure code (Auto-place, Autoroute, build posts…) with Node's built-in runner and Vite.
   Check UI changes in the browser (`npm run start`, `/app/`) with `examples/*.json` through File › Import.
-- **Videos:** `tools/demo-video/` films the editor from scripted scenes (the tour's clips, demo and
+- **Videos:** `tools/demo-video/` films the editor from scripted scenes (demo and
   tutorial videos). It isn't test tooling and adds no dependency: it uses a Playwright and ffmpeg
   already on the machine. The narrated demo video is made by `demo/` (`demo/README.md`): its scenes
   filmed with that recorder, paced to a voice-over from a local text-to-speech model, with music it
