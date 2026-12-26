@@ -85,6 +85,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         embed: "embed/index.html",
         moderate: "moderate/index.html",
         privacy: "privacy/index.html",
+        terms: "terms/index.html",
         watch: "watch/index.html",
         circuitSimulatorVideo: "watch/circuit-simulator/index.html",
         breadboardsVideo: "watch/breadboards/index.html",

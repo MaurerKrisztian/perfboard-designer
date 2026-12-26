@@ -23,6 +23,7 @@ export interface RunListener {
   built(): void;
   // Something to say of it has changed: several times a second while it runs.
   told(): void;
+  failed(error: unknown): void;
 }
 
 // How often the words and the numbers change, in ms: faster can't be read.
@@ -52,9 +53,13 @@ export class RunningCircuit {
     this.scope = new Scope(() => on.told());
     this.played = new PlayedCircuit({
       built: (circuit, built) => {
-        this.played.record(this.channels);
-        for (const stage of this.stages) stage.show(circuit, built);
-        on.built();
+        try {
+          this.played.record(this.channels);
+          for (const stage of this.stages) stage.show(circuit, built);
+          on.built();
+        } catch (error) {
+          on.failed(error);
+        }
       },
       ran: () => {
         this.news = true;
@@ -105,7 +110,15 @@ export class RunningCircuit {
   }
 
   private readonly tick = (now: number) => {
-    this.frameAsked = requestAnimationFrame(this.tick);
+    try {
+      this.drawFrame(now);
+      this.frameAsked = requestAnimationFrame(this.tick);
+    } catch (error) {
+      this.on.failed(error);
+    }
+  };
+
+  private drawFrame(now: number) {
     const seconds = Math.max(0, Math.min(0.25, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     const {played, paused, speed, channels} = this;
@@ -124,7 +137,7 @@ export class RunningCircuit {
       this.toldAt = now;
       this.on.told();
     }
-  };
+  }
 
   // --- What can be done to it ---
 

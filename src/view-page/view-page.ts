@@ -1,3 +1,4 @@
+import {confirmSimulation} from "../simulation-notice";
 import {boardSizeMm} from "../project-file/board-size";
 import {breadboardSummary} from "../project-file/breadboard";
 import {initialLayout, layoutProject, LayoutKind} from "../project-file/layouts";
@@ -382,15 +383,21 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = false;
     caption.textContent = captionBefore;
   };
+  function playbackFailed(error: unknown) {
+    if (!isCurrent()) return;
+    console.error("Simulator stopped", error);
+    endRun();
+    caption.textContent = "Simulator stopped. You can still view the board.";
+  }
   async function run(scroll: boolean) {
-    if (running) return;
+    if (running || !await confirmSimulation() || !isCurrent()) return;
     const {runCircuit} = await import("./run/run-circuit");
     // Asked for twice, or another board shown meanwhile.
     if (running || !isCurrent()) return;
     guide.close();
     picture.light(undefined);
     captionBefore = caption.textContent ?? "";
-    running = runCircuit({project, picture, box, image, close: endRun});
+    running = runCircuit({project, picture, box, image, close: endRun, failed: playbackFailed});
     main.append(running.element);
     showOnlyRun();
     if (scroll) figure.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
@@ -483,7 +490,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   // Being built here last time: carry on. A link may ask for the guide itself (a published build's Build it
   // step by step), or for its circuit running.
   const asked = new URLSearchParams(location.hash.slice(1));
-  if (asked.get("run") === "1") void run(false).catch(console.error);
+  if (asked.get("run") === "1") void run(false).catch(playbackFailed);
   else if ((guide.resume || asked.get("guide") === "1") && picture.view !== "breadboard") guide.open(false);
 }
 

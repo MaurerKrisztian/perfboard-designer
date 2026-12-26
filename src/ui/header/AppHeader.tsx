@@ -105,6 +105,7 @@ export function AppHeader() {
                 Join the Discord
               </MenuLink>
               <MenuLink href="https://github.com/MaurerKrisztian/perfboard-designer/issues">Report a Bug</MenuLink>
+              <MenuLink href="../terms/">Simulator Terms</MenuLink>
               <MenuLink href="../privacy/">Privacy Policy</MenuLink>
               {hasConsentSettings() && <MenuItem onClick={openConsentSettings}>Cookie Settings...</MenuItem>}
             </Menu>

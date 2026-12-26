@@ -1,0 +1,43 @@
+dialog.simulation-notice {
+  box-sizing: border-box;
+  width: min(440px, 94vw);
+  max-height: 92dvh;
+  margin: auto;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid #42505a;
+  border-radius: 14px;
+  background: #111b20;
+  color: #e8eef0;
+  font: 14px/1.5 Inter, system-ui, sans-serif;
+  box-shadow: 0 16px 64px #0007;
+}
+.simulation-notice::backdrop { background: #03080bb3; }
+.simulation-notice h2 { margin: 0; font-size: 19px; line-height: 1.4; }
+.simulation-notice h2 span {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #432d17;
+  color: #ffc078;
+  font-size: 12px;
+}
+.simulation-notice p, .simulation-notice ul { margin: 12px 0; }
+.simulation-notice ul { list-style: disc; padding-left: 20px; color: #cad7dd; }
+.simulation-notice li + li { margin-top: 6px; }
+.simulation-notice li::marker { color: #edac65; }
+.simulation-notice a { color: #9ad5ff; text-decoration: underline; }
+.simulation-notice form > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.simulation-notice button {
+  padding: 9px 14px;
+  background: transparent;
+  border: 1px solid #52616a;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.simulation-notice button[value="run"] { background: #efaa61; border-color: #efaa61; color: #201508; }
+.simulation-notice button:hover { filter: brightness(1.15); }
+.simulation-notice :focus-visible { outline: 2px solid #9ad5ff; outline-offset: 3px; }

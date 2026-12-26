@@ -4,6 +4,7 @@ import type {SimulationCircuit, SimulationSettings, SimulationSource} from "../.
 import {probesOn, SimulationPicture, SimulationSound} from "../../simulation-player";
 import type {SimulationFocus, SimulationLook} from "../../simulation-view";
 import {Canvas} from "../../state/Canvas";
+import {HistoryState} from "../../state/HistoryState";
 import {LayoutState} from "../../state/LayoutState";
 import {SchematicState} from "../../state/SchematicState";
 import {ViewState} from "../../state/ViewState";
@@ -12,7 +13,7 @@ import {boardNets} from "../board-nets";
 import {subscribeEditor} from "../editor-events";
 import {getSaveJson} from "../project/save-project";
 import {sheetToClient} from "../schematic/schematic-view";
-import {saveSimulationSettings} from "./simulate-mode";
+import {saveSimulationSettings, simulationFailed} from "./simulate-mode";
 import {notifySimulation} from "./simulation-events";
 import {attachSimulationInput, hoveredThing} from "./simulation-input";
 import {leaveBoard3d, paintBoard3d} from "./simulation-3d";
@@ -53,6 +54,8 @@ export function startSimulation() {
 export function stopSimulation() {
   if (loop !== undefined) cancelAnimationFrame(loop);
   loop = undefined;
+  clearTimeout(timer);
+  timer = undefined;
   unsubscribe?.();
   document.removeEventListener("visibilitychange", quietWhenAway);
   for (const {runner} of sides.values()) runner.stop();
@@ -115,20 +118,21 @@ let changedMeanwhile = false;
 let timer: number | undefined;
 
 function editorChanged() {
-  // The board's project is a new one whenever anything on it changed (board-nets.ts), and so is the
-  // schematic.
-  const now = [boardNets()?.project, SchematicState.current, LayoutState.active];
+  // An edit and its undo may both occur between net refreshes. The simulator
+  // can already be showing the edit even if the net snapshot never changed.
+  const change = HistoryState.changes[HistoryState.changeIndex];
+  const now = [boardNets()?.project, SchematicState.current, LayoutState.active, change];
   if (now.every((item, i) => item === seen[i])) return;
   seen = now;
   followSoon();
 }
 
 function followSoon() {
-  if (timer !== undefined) return;
+  if (loop === undefined || timer !== undefined) return;
   timer = window.setTimeout(() => {
     timer = undefined;
     if (following) changedMeanwhile = true;
-    else void follow();
+    else void follow().catch(simulationFailed);
   }, SETTLES);
 }
 
@@ -180,9 +184,13 @@ async function follow() {
 function openSide(name: Workspace, source: SimulationSource, key: string): SimulationSide {
   const side: SimulationSide = new SimulationSide(name, source, key, {
     built: (circuit, project) => {
-      side.record(SimulationState.channels);
-      pictures.get(name)?.show(circuit, project);
-      notifySimulation();
+      try {
+        side.record(SimulationState.channels);
+        pictures.get(name)?.show(circuit, project);
+        notifySimulation();
+      } catch (error) {
+        simulationFailed(error);
+      }
     },
     ran: () => {
       news = true;
@@ -196,7 +204,16 @@ function openSide(name: Workspace, source: SimulationSource, key: string): Simul
 // --- The screen's frames ---
 
 function tick(now: number) {
-  loop = requestAnimationFrame(tick);
+  // Frame callbacks run outside React's error boundaries.
+  try {
+    drawFrame(now);
+    if (loop !== undefined) loop = requestAnimationFrame(tick);
+  } catch (error) {
+    simulationFailed(error);
+  }
+}
+
+function drawFrame(now: number) {
   const seconds = Math.max(0, Math.min(0.25, (now - lastTick) / 1000));
   lastTick = now;
   const running = !SimulationState.paused;

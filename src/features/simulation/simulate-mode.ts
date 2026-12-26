@@ -1,6 +1,8 @@
+import {confirmSimulation} from "../../simulation-notice";
 import {BuildState} from "../../state/BuildState";
 import {ProjectState} from "../../state/ProjectState";
 import {reportUsage} from "../analytics";
+import {tell} from "../ask-dialog";
 import {setBuildMode} from "../build-mode";
 import {notifyEditorChanged, subscribeEditor} from "../editor-events";
 import {onProjectChange} from "../project/current-project";
@@ -33,16 +35,28 @@ export function setSimulating(on: boolean) {
   if (on) readSettings();
   notifyEditorChanged();
   notifySimulation();
-  if (on) reportUsage({name: "simulate"});
-  load().then(run => SimulationState.on ? run.startSimulation() : run.stopSimulation()).catch((err: unknown) => {
-    console.error("The simulator didn't load", err);
-    SimulationState.on = false;
-    notifyEditorChanged();
-  });
+  // Stopping after a rejected import must not request the failed module again.
+  if (on) {
+    reportUsage({name: "simulate"});
+    void load().then(run => {
+      if (SimulationState.on) run.startSimulation();
+    }).catch(simulationFailed);
+  } else {
+    void loading?.then(run => run.stopSimulation()).catch(console.error);
+  }
 }
 
-export function toggleSimulation() {
-  setSimulating(!SimulationState.on);
+// The runtime, panel and overlays may fail together. Stop once and show one notice.
+export function simulationFailed(error: unknown) {
+  if (!SimulationState.on) return;
+  console.error("Simulator stopped", error);
+  setSimulating(false);
+  void tell("Simulator stopped", "You can keep editing. Save your work and reload the page before trying the simulator again.");
+}
+
+export async function toggleSimulation() {
+  if (SimulationState.on) setSimulating(false);
+  else if (await confirmSimulation()) setSimulating(true);
 }
 
 export function setSimulationPaused(paused: boolean) {
@@ -111,6 +125,8 @@ export function trackSimulation() {
   onProjectChange(() => {
     if (!SimulationState.on || settingsOf === ProjectState.current?.id) return;
     readSettings();
-    void load().then(run => run.restartSimulation());
+    void load().then(run => {
+      if (SimulationState.on) run.restartSimulation();
+    }).catch(simulationFailed);
   });
 }

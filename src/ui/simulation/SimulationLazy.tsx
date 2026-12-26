@@ -1,4 +1,5 @@
-import {lazy, Suspense} from "react";
+import {Component, lazy, type ReactNode, Suspense} from "react";
+import {simulationFailed} from "../../features/simulation/simulate-mode";
 import {SimulationState} from "../../features/simulation/simulation-state";
 import type {Workspace} from "../../state/WorkspaceState";
 import {useEditor} from "../hooks/use-editor";
@@ -11,12 +12,38 @@ const Panel = lazy(() => import("./SimulationPanel").then(({SimulationPanel}) =>
 
 export const useSimulating = () => useEditor(() => SimulationState.on);
 
+// Suspense covers pending imports. A rejected import or render error must only
+// unmount the simulator subtree, leaving the editor and its undo history intact.
+class SimulationBoundary extends Component<{children: ReactNode}> {
+  state = {failed: false};
+
+  static getDerivedStateFromError() {
+    return {failed: true};
+  }
+
+  componentDidCatch(error: Error) {
+    simulationFailed(error);
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 /** The running circuit over one side of the project, in its stage. */
 export function SimulationLayer({side}: {side: Workspace}) {
-  return useSimulating() ? <Suspense fallback={null}><Overlay side={side}/></Suspense> : null;
+  return useSimulating() ? (
+    <SimulationBoundary>
+      <Suspense fallback={null}><Overlay side={side}/></Suspense>
+    </SimulationBoundary>
+  ) : null;
 }
 
 /** The right panel while it runs. */
 export function SimulationSidePanel() {
-  return <Suspense fallback={<p className="sim-loading">Starting the simulator…</p>}><Panel/></Suspense>;
+  return (
+    <SimulationBoundary>
+      <Suspense fallback={<p className="sim-loading">Starting the simulator…</p>}><Panel/></Suspense>
+    </SimulationBoundary>
+  );
 }
