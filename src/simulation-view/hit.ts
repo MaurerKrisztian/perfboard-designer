@@ -19,7 +19,9 @@ export function controlAt(scene: SimulationScene, {x, y}: Point, reach: number):
     const far = Math.hypot(at.x - x, at.y - y);
     if (far <= Math.max(radius, reach) && (!best || far < best.far)) best = {control, far};
   }
-  return best?.control;
+  if (best) return best.control;
+  // A slide can be pressed at either stop, beyond the circle around its centre.
+  return scene.controls.find(place => place.shape === "switch" && inBody(scene.parts[place.part], {x, y}))?.control;
 }
 
 /** What's there: a pin before the part it's on, a part before a wire under it. */

@@ -12,7 +12,7 @@ import type {Workspace} from "../../state/WorkspaceState";
 import {boardNets} from "../board-nets";
 import {subscribeEditor} from "../editor-events";
 import {getSaveJson} from "../project/save-project";
-import {sheetToClient} from "../schematic/schematic-view";
+import {drawSchematicView, sheetToClient} from "../schematic/schematic-view";
 import {saveSimulationSettings, simulationFailed} from "./simulate-mode";
 import {notifySimulation} from "./simulation-events";
 import {attachSimulationInput, hoveredThing} from "./simulation-input";
@@ -43,6 +43,7 @@ let toldAt = 0;
 let news = false;
 
 export function startSimulation() {
+  drawSchematicView();
   if (loop !== undefined) return;
   lastTick = performance.now();
   loop = requestAnimationFrame(tick);
@@ -52,6 +53,7 @@ export function startSimulation() {
 }
 
 export function stopSimulation() {
+  drawSchematicView();
   if (loop !== undefined) cancelAnimationFrame(loop);
   loop = undefined;
   clearTimeout(timer);
@@ -67,6 +69,7 @@ export function stopSimulation() {
 
 /** From the beginning: nothing charged, nothing counted, as when the power comes on. */
 export function restartSimulation() {
+  drawSchematicView();
   const project = getSaveJson();
   for (const side of sides.values()) {
     side.traces.clear();

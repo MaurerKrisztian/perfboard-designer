@@ -34,7 +34,11 @@ export class Motion {
     this.clock += seconds;
     this.circuit.actions.forEach(({kind}, i) => {
       // No more of a turn at a time than the eye follows, or it would seem to stand still.
-      if (kind === "spin") this.turned[i] = (this.turned[i] + Math.max(-0.14, Math.min(0.14, actions[i] * seconds))) % 1;
+      if (kind === "spin") {
+        const speed = actions[i];
+        const visible = Math.sign(speed) * Math.min(Math.abs(speed), 1 + Math.abs(speed) / 160);
+        this.turned[i] = (this.turned[i] + Math.max(-0.12, Math.min(0.12, visible * seconds))) % 1;
+      }
     });
   }
 }
@@ -67,8 +71,9 @@ function drawFan({canvases: {marks}}: Surface, {at, radius, angle}: SceneAction,
     marks.fillStyle = css(PALE, 0.22 * fast);
     marks.fill();
   }
-  marks.fillStyle = css(PALE, 0.95 - 0.45 * fast);
+  marks.fillStyle = css(PALE, 0.95 - 0.25 * fast);
   for (let blade = 0; blade < 3; blade++) {
+    if (blade === 2) marks.fillStyle = css(COPPER);
     const turn = angle + TURN * (turned + blade / 3);
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const point = (along: number, across: number): [number, number] => [at.x + radius * (along * cos - across * sin), at.y + radius * (along * sin + across * cos)];
@@ -145,7 +150,13 @@ export function drawControls(surface: Surface, scene: SimulationScene, circuit: 
       case "button": drawButton(surface, place, value > 0.5, lit); break;
       case "knob": drawKnob(surface, place, log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min), lit); break;
       case "lever": drawLever(surface, place, value > 0.5, lit); break;
-      case "switch": if (lit) drawRing(surface, place, 0.8); break;
+      case "switch": {
+        const slide = circuit.parts[place.part].definitionId === "slide-switch";
+        if (slide && scene.source !== "schematic" && !surface.view.seen) {
+          drawSlide(surface, place, value > 0.5, lit);
+        } else if (lit) drawRing(surface, place, 0.8);
+        break;
+      }
     }
   }
 }
@@ -187,6 +198,21 @@ function drawKnob({canvases: {marks}}: Surface, {at, radius}: SceneControl, shar
   marks.lineTo(at.x + radius * 0.56 * Math.cos(turn), at.y + radius * 0.56 * Math.sin(turn));
   marks.strokeStyle = css(PALE);
   marks.stroke();
+}
+
+// Cover the static slider in the board artwork, leaving its metal case visible.
+function drawSlide({canvases: {marks}}: Surface, {at, angle}: SceneControl, on: boolean, lit: boolean) {
+  marks.save();
+  marks.translate(at.x, at.y);
+  marks.rotate(angle);
+  marks.fillStyle = css(DARK);
+  marks.fillRect(-66, -22, 132, 44);
+  marks.translate(on ? 34 : -34, 0);
+  marks.fillStyle = css(on || lit ? COPPER : PALE);
+  marks.fillRect(-26, -19, 52, 38);
+  marks.fillStyle = css(DARK, 0.65);
+  for (const x of [-12, 0, 12]) marks.fillRect(x - 2, -13, 4, 26);
+  marks.restore();
 }
 
 // A DIP switch's slide in its slot.

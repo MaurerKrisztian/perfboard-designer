@@ -116,7 +116,8 @@ export class SimulationPainter {
   }
 
   solidFrame(frame: SimulationFrame, {voltages, currents}: SimulationLook, {net}: SimulationFocus = {}) {
-    return solidFrame(this.scene, this.circuit, this.flow, this.colors, frame, this.scaleOf(frame), {voltages, currents, ...(net === undefined ? {} : {lit: net})});
+    const state = solidFrame(this.scene, this.circuit, this.flow, this.colors, frame, this.scaleOf(frame), {voltages, currents, ...(net === undefined ? {} : {lit: net})});
+    return {...state, turned: this.motion.turned};
   }
 
   // What its parts do, over them.

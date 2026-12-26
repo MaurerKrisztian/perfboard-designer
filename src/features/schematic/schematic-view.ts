@@ -6,6 +6,7 @@ import {schematicPinKey} from "../../project-file/schematic/schematic-nets";
 import {itemKey} from "../../project-file/schematic/schematic-edit";
 import {SchematicState} from "../../state/SchematicState";
 import {WorkspaceState} from "../../state/WorkspaceState";
+import {SimulationState} from "../simulation/simulation-state";
 import {requestRedraw} from "../redraw-request";
 import {CanvasPainter} from "../board-canvas/canvas-painter";
 import {notifyEditorChanged} from "../editor-events";
@@ -154,6 +155,7 @@ function view(): SchematicView {
     ...(highlight ? {highlight} : {}),
     openPins: true,
     pinNumbers: SchematicState.pinNumbers,
+    switchPosition: SimulationState.on ? id => SimulationState.settings.controls?.[id]?.position ?? 0 : undefined,
   };
 }
 

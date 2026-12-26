@@ -2,6 +2,7 @@ import type {SimulationFrame, SimulationSource} from "../../simulation";
 import {circuitTime, PlayedCircuit, type PlayedListener, type ProbePlace, type ScopeChannel, type SimulationPicture, type SpeedAdvice, speedAdvice, withChannel, withoutChannel} from "../../simulation-player";
 import type {SimulationScene} from "../../simulation-view";
 import {type Workspace, WorkspaceState} from "../../state/WorkspaceState";
+import {drawSchematicView} from "../schematic/schematic-view";
 import {saveSimulationSettings} from "./simulate-mode";
 import {notifySimulation} from "./simulation-events";
 import {SimulationState} from "./simulation-state";
@@ -47,6 +48,7 @@ export function voltageScale(frame: SimulationFrame) {
 export function workControl(part: string, control: string, value: number) {
   const all = SimulationState.settings.controls ??= {};
   (all[part] ??= {})[control] = value;
+  if (control === "position") drawSchematicView();
   for (const {runner} of sides.values()) runner.control(part, control, value);
   saveSimulationSettings();
   notifySimulation();

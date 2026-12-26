@@ -50,12 +50,16 @@ export interface LiveLamp {
 }
 
 export interface LiveCircuit {
+  motors: readonly {ref: string; action: number}[];
+  slides: readonly {ref: string; control: number}[];
   metal: readonly LiveMetal[];
   pins: readonly LivePlace[];
   lamps: readonly LiveLamp[];
 }
 
 export interface LiveFrame {
+  turned: ArrayLike<number>;
+  controls: ArrayLike<number>;
   // The colour of each stretch of metal and each pin; nothing while they aren't to show.
   metal?: readonly LiveRgb[];
   pins?: readonly LiveRgb[];
@@ -136,6 +140,8 @@ export class LiveCircuitLayer {
   private circuit?: LiveCircuit;
   private stretches: Stretch[] = [];
   private lamps: Lamp[] = [];
+  private motors: {shaft: Object3D; action: number}[] = [];
+  private slides: {handle: Object3D; control: number}[] = [];
   private rings?: InstancedMesh;
   // What lies on the board's top face and on its bottom one.
   private faces = {above: asMark(new Group()), below: asMark(new Group())};
@@ -191,6 +197,14 @@ export class LiveCircuitLayer {
     const {circuit, project, model} = this;
     if (!circuit || !project) return;
     model.root.updateMatrixWorld(true);
+    for (const {ref, action} of circuit.motors) {
+      const shaft = model.partObject(ref)?.getObjectByName("Motor shaft");
+      if (shaft) this.motors.push({shaft, action});
+    }
+    for (const {ref, control} of circuit.slides) {
+      const handle = model.partObject(ref)?.getObjectByName("Slide handle");
+      if (handle) this.slides.push({handle, control});
+    }
     this.stretches = this.layOut(circuit, project);
     this.rings = this.ringsRound(circuit.pins);
     this.lamps = circuit.lamps.map((lamp): Lamp => this.lampFor(lamp));
@@ -203,6 +217,10 @@ export class LiveCircuitLayer {
   }
 
   private clear() {
+    for (const {shaft} of this.motors) shaft.rotation.y = 0;
+    this.motors = [];
+    for (const {handle} of this.slides) handle.position.x = 0;
+    this.slides = [];
     for (const mesh of this.worn) mesh.removeFromParent();
     for (const face of [this.faces.above, this.faces.below]) {
       for (const child of [...face.children]) {
@@ -404,6 +422,8 @@ export class LiveCircuitLayer {
     this.view.ratio.value = renderer.getPixelRatio();
     this.faces.above.visible = !fromBelow;
     this.faces.below.visible = fromBelow;
+    for (const {shaft, action} of this.motors) shaft.rotation.y = frame.turned[action] * 2 * Math.PI;
+    for (const {handle, control} of this.slides) handle.position.x = frame.controls[control] * handle.userData.travel;
     this.paintMetal(frame, fromBelow);
     this.paintRings(frame, fromBelow);
     this.paintLamps(frame, fromBelow);

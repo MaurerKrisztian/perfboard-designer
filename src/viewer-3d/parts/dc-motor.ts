@@ -59,7 +59,14 @@ function can(kit: SceneKit): Group {
   group.add(top);
   add(lathe([[3.2, 0], [3.075, 0.15], [3.075, 1.58], [2.95, 1.7], [2.45, 1.7], [2.35, 1.6], [2.35, 0.5]], {segments: 36, crease: 30}), zinc, 0, length, 0);
   add(drum(2.4, 0.4, {chamfer: 0}), dark, 0, length + 0.15, 0);
-  add(drum(SHAFT.radius, SHAFT.length, {chamfer: 0.2, base: 0, segments: 20}), bright, 0, length, 0);
+  const shaft = new Group();
+  shaft.name = "Motor shaft";
+  shaft.userData.movable = true;
+  shaft.position.y = length;
+  shaft.add(kit.solid(drum(SHAFT.radius, SHAFT.length, {chamfer: 0.2, base: 0, segments: 20}), bright));
+  // A witness mark makes rotation visible even on the cylindrical shaft.
+  shaft.add(kit.box(0.65, 5, 0.1, dark, new Vector3(0, 5, SHAFT.radius - 0.04)));
+  group.add(shaft);
   return group;
 }
 

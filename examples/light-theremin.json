@@ -1,0 +1,190 @@
+{
+  "version": 15,
+  "board": {
+    "type": "perfboard",
+    "cols": 30,
+    "rows": 20
+  },
+  "pads": [],
+  "wires": [],
+  "placedIcs": [],
+  "placedStandardComponents": [],
+  "placedAdvancedComponents": [],
+  "customIcs": [],
+  "schematic": {
+    "symbols": [
+      {
+        "id": "id-U1",
+        "ref": "U1",
+        "part": {
+          "kind": "ic",
+          "name": "NE555 Timer",
+          "widthPin": 4,
+          "heightPin": 4,
+          "pinDescription": {
+            "1": "GND",
+            "2": "TRIG",
+            "3": "OUT",
+            "4": "RESET",
+            "5": "CTRL",
+            "6": "THRESH",
+            "7": "DISCH",
+            "8": "VCC"
+          },
+          "category": "ics.timers"
+        },
+        "at": [15, 12],
+        "rotation": 0
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "2.2k"
+        },
+        "at": [26, 10],
+        "rotation": 90
+      },
+      {
+        "id": "id-LDR1",
+        "ref": "LDR1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "ldr"
+        },
+        "at": [26, 15],
+        "rotation": 90
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "ceramic-capacitor",
+          "value": "1uF"
+        },
+        "at": [26, 20],
+        "rotation": 90
+      },
+      {
+        "id": "id-C2",
+        "ref": "C2",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "ceramic-capacitor",
+          "value": "10nF"
+        },
+        "at": [19, 20],
+        "rotation": 90
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "330"
+        },
+        "at": [38, 12],
+        "rotation": 90
+      },
+      {
+        "id": "id-BZ1",
+        "ref": "BZ1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "buzzer",
+          "value": "passive"
+        },
+        "at": [38, 19],
+        "rotation": 90
+      }
+    ],
+    "wires": [
+      {"from": [19, 11], "to": [21, 11]},
+      {"from": [21, 11], "to": [21, 7]},
+      {"from": [21, 7], "to": [26, 7]},
+      {"from": [26, 7], "to": [26, 8]},
+      {"from": [19, 12], "to": [26, 12]},
+      {"from": [26, 12], "to": [26, 13]},
+      {"from": [19, 13], "to": [22, 13]},
+      {"from": [22, 13], "to": [22, 17]},
+      {"from": [22, 17], "to": [26, 17]},
+      {"from": [26, 17], "to": [26, 18]},
+      {"from": [19, 14], "to": [19, 18]},
+      {"from": [38, 14], "to": [38, 17]}
+    ],
+    "labels": [
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [11, 11],
+        "rotation": 90
+      },
+      {
+        "kind": "net",
+        "name": "TIME",
+        "at": [11, 12],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "TONE",
+        "at": [11, 13],
+        "rotation": 180
+      },
+      {
+        "kind": "power",
+        "name": "+9V",
+        "at": [11, 14],
+        "rotation": 270
+      },
+      {
+        "kind": "power",
+        "name": "+9V",
+        "at": [26, 7],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "TIME",
+        "at": [26, 17],
+        "rotation": 0
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [26, 22],
+        "rotation": 0
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [19, 22],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "TONE",
+        "at": [38, 10],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [38, 21],
+        "rotation": 0
+      }
+    ],
+    "noConnects": [],
+    "texts": [
+      {
+        "at": [6, 3],
+        "text": "Light theremin   /   Turn on sound and sweep the Light slider"
+      }
+    ]
+  },
+  "description": "Turn on sound and sweep the Light slider. Brighter light lowers the resistance of the photoresistor and raises the pitch. Compare TONE and TIME on the scope."
+}

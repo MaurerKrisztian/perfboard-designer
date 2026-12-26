@@ -18,6 +18,9 @@ export function solidOf(scene: SimulationScene, circuit: SimulationCircuit) {
     metal: scene.conductors.map(({points, length, width, under, kind, wire, part}) => ({
       points, length, width, under, ...(kind === "part" && part !== undefined ? {part: circuit.parts[part].ref} : wire === undefined ? {} : {wire}),
     })),
+    motors: circuit.actions.flatMap(({kind, part}, action) => kind === "spin" ? [{ref: circuit.parts[part].ref, action}] : []),
+    slides: scene.controls.flatMap(({part, control}) => circuit.parts[part].definitionId === "slide-switch"
+      ? [{ref: circuit.parts[part].ref, control}] : []),
     pins: scene.parts.flatMap(({pins}) => pins),
     lamps: scene.lamps.map(({part, whole, at, radius, bar}) => ({part: circuit.parts[part].ref, whole: !!whole, at, radius, ...(bar ? {bar} : {})})),
   };
@@ -35,6 +38,7 @@ export function solidFrame(
   });
   return {
     ...(voltages ? {metal: scene.conductors.map(({net}) => nets[net]), pins: circuit.parts.flatMap(({pins}) => pins.map(({net}) => nets[net]))} : {}),
+    controls: frame.controls,
     starts: scene.conductors.map(({chain, along}) => (((flow.travelled[chain] - along) % spacing) + spacing) % spacing),
     strengths: scene.conductors.map(({chain}) => currents ? dotStrength(flow.amps[chain]) : 0),
     spacing,

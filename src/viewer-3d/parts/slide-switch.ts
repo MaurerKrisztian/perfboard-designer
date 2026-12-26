@@ -41,10 +41,19 @@ export function buildSlideSwitch(kit: SceneKit, definition: AdvancedComponentDef
   }
 
   // The slider, at its left-hand stop as the artwork has it, ribbed for a fingertip.
+  const handle = new Group();
+  handle.name = "Slide handle";
+  handle.userData.movable = true;
+  group.add(handle);
   const slider = kit.paint("#23272e", 0.5), x = -1.72, ribs = 4, rib = 0.62;
+  handle.userData.travel = -2 * x;
   const stem = outline([-1.42, 0], [-1.22, 2.7], [1.22, 2.7], [1.42, 0]);
-  at(kit.solid(prism(stem, 1.95, {chamfer: 0.1}).rotateX(-Math.PI / 2).translate(0, 0, 0.975), slider), top - 0.3, x);
-  for (let i = 0; i < ribs; i++) at(kit.box(0.4, 0.6, 1.8, slider, new Vector3(), 0.1), top + 2.45, x + (i - (ribs - 1) / 2) * rib);
+  const addHandle = (mesh: Mesh, y: number, offset: number) => {
+    mesh.position.set(centerX + offset, y, centerZ);
+    handle.add(mesh);
+  };
+  addHandle(kit.solid(prism(stem, 1.95, {chamfer: 0.1}).rotateX(-Math.PI / 2).translate(0, 0, 0.975), slider), top - 0.3, x);
+  for (let i = 0; i < ribs; i++) addHandle(kit.box(0.4, 0.6, 1.8, slider, new Vector3(), 0.1), top + 2.45, x + (i - (ribs - 1) / 2) * rib);
   addLeads(group, kit, definition.pinOffsets, bottom + 0.2);
   return group;
 }

@@ -1,5 +1,5 @@
 import {shownSide} from "../../features/simulation/simulation-sides";
-import {open555Example} from "../../features/project/open-example";
+import {open555Example, runExample, simulationExamples} from "../../features/project/open-example";
 import {Icon} from "../components/Icon";
 import {SimulationInputs} from "./SimulationInputs";
 import {SimulationNotes} from "./SimulationNotes";
@@ -46,6 +46,9 @@ function NothingToRun() {
       <strong>Nothing to run yet</strong>
       <p>Put some parts here and wire them, on the schematic, the breadboard or the board, and they come alive as you go.</p>
       <button type="button" className="btn-accent" onClick={open555Example}>Open the LED blinker example</button>
+      {simulationExamples.map(example => (
+        <button key={example.name} type="button" className="btn-accent" onClick={() => runExample(example)}>{example.name}</button>
+      ))}
     </div>
   );
 }

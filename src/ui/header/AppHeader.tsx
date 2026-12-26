@@ -17,7 +17,7 @@ import {importProjectFile} from "../../features/project/current-project";
 import {BUILDS_SITE} from "../../features/project/hosted-project";
 import {PUBLISHING} from "../../features/build-posts/build-posts";
 import {openPublishDialog} from "../posts/PublishDialog";
-import {open555Example} from "../../features/project/open-example";
+import {open555Example, runExample, simulationExamples} from "../../features/project/open-example";
 import {exportCustomParts, importCustomParts} from "../../features/project/custom-parts-library";
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
@@ -74,6 +74,9 @@ export function AppHeader() {
               <MenuItem onClick={() => openProjectsDialog(true)}>New Project...</MenuItem>
               <MenuItem onClick={() => openProjectsDialog(false)}>Open Project...</MenuItem>
               <MenuItem onClick={open555Example}>Open 555 Example</MenuItem>
+              {simulationExamples.map(example => (
+                <MenuItem key={example.name} onClick={() => runExample(example)}>Simulate {example.name}</MenuItem>
+              ))}
               <MenuItem onClick={() => void importProjectFromFile()}>Import Project from File...</MenuItem>
               <MenuItem onClick={() => void importNetlistFromFile()}>Import {importSources()} Netlist...</MenuItem>
               <MenuDivider/>

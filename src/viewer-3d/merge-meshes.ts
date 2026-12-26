@@ -90,6 +90,11 @@ export function mergeMeshes<T extends Object3D>(root: T): T {
   };
   const visit = (parent: Object3D, frame: Matrix4) => {
     for (const child of [...parent.children]) {
+      // Merge the moving assembly in its own coordinates so it can still travel.
+      if (child.userData.movable) {
+        mergeMeshes(child);
+        continue;
+      }
       child.updateMatrix();
       const matrix = frame.clone().multiply(child.matrix);
       const mesh = child as Mesh;
