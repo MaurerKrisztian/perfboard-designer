@@ -1,6 +1,7 @@
 import {shownSide} from "../../features/simulation/simulation-sides";
 import {open555Example, runExample, simulationExamples} from "../../features/project/open-example";
 import {Icon} from "../components/Icon";
+import {AudioButton} from "./audio/AudioButton";
 import {SimulationInputs} from "./SimulationInputs";
 import {SimulationNotes} from "./SimulationNotes";
 import {SimulationParts} from "./SimulationParts";
@@ -18,6 +19,7 @@ export function SimulationPanel() {
   return (
     <div className="sim-panel">
       <SimulationPlayer/>
+      {(state === "running" || state === "empty") && <AudioButton/>}
       {state === "running" ? (
         <>
           <SimulationProblems/>

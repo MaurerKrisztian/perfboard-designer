@@ -1,0 +1,54 @@
+{
+  "version": 15,
+  "description": "In Simulate, open Audio processing. Try the 440 Hz sine at 2 V peak and listen for harmonics. R1 limits the current through two opposing 1N4148 diodes. SW1 selects the clipped signal on pin 1 or the direct input on pin 3. The diode branch remains connected in both positions.",
+  "board": {"type": "perfboard", "cols": 30, "rows": 13},
+  "pads": [],
+  "wires": [
+    {"kind":"solder","from":[7,6],"to":[9,6]},
+    {"kind":"solder","from":[13,6],"to":[15,6]},
+    {"kind":"solder","from":[15,6],"to":[18,6]},
+    {"kind":"solder","from":[15,6],"to":[15,2]},
+    {"from":[9,6],"via":[[9,4],[17,4]],"to":[17,2],"width":6,"color":"#3b82f6"},
+    {"from":[16,2],"via":[[16,1],[21,1],[21,6]],"to":[22,6],"width":6,"color":"#22c55e"},
+    {"kind":"solder","from":[5,6],"via":[[5,10]],"to":[15,10]},
+    {"kind":"solder","from":[15,10],"to":[18,10]},
+    {"kind":"solder","from":[18,10],"via":[[24,10]],"to":[24,6]}
+  ],
+  "placedIcs": [],
+  "placedStandardComponents": [
+    {"ref":"R1","instanceId":"r1","definitionId":"resistor","value":"1k","from":[9,6],"to":[13,6]},
+    {"ref":"D1","instanceId":"d1","definitionId":"diode","value":"1N4148","from":[15,6],"to":[15,10]},
+    {"ref":"D2","instanceId":"d2","definitionId":"diode","value":"1N4148","from":[18,10],"to":[18,6]}
+  ],
+  "placedAdvancedComponents": [
+    {"ref":"J1","instanceId":"j1","definitionId":"rca-jack-white","at":[7,6],"rotation":180,"rows":1,"cols":1},
+    {"ref":"J2","instanceId":"j2","definitionId":"rca-jack-red","at":[22,6],"rotation":0,"rows":1,"cols":1},
+    {"ref":"SW1","instanceId":"sw1","definitionId":"slide-switch","at":[15,2],"rotation":0,"rows":1,"cols":1}
+  ],
+  "customIcs": [],
+  "schematic": {
+    "symbols": [
+      {"id":"j1","ref":"J1","part":{"kind":"advanced-component","definitionId":"rca-jack-white"},"at":[5,9],"rotation":0,"mirror":true},
+      {"id":"j2","ref":"J2","part":{"kind":"advanced-component","definitionId":"rca-jack-red"},"at":[40,10],"rotation":0},
+      {"id":"r1","ref":"R1","part":{"kind":"standard-component","definitionId":"resistor","value":"1k"},"at":[15,9],"rotation":0},
+      {"id":"d1","ref":"D1","part":{"kind":"standard-component","definitionId":"diode","value":"1N4148"},"at":[19,15],"rotation":90},
+      {"id":"d2","ref":"D2","part":{"kind":"standard-component","definitionId":"diode","value":"1N4148"},"at":[25,15],"rotation":270},
+      {"id":"sw1","ref":"SW1","part":{"kind":"advanced-component","definitionId":"slide-switch"},"at":[31,10],"rotation":0,"mirror":true}
+    ],
+    "wires": [
+      {"from":[8,9],"to":[13,9]}, {"from":[17,9],"to":[29,9]},
+      {"from":[19,9],"to":[19,13]}, {"from":[25,9],"to":[25,13]},
+      {"from":[19,17],"to":[19,20]}, {"from":[25,17],"to":[25,20]},
+      {"from":[33,10],"to":[37,10]}, {"from":[8,10],"to":[8,20]},
+      {"from":[8,20],"to":[37,20]}, {"from":[37,20],"to":[37,11]}
+    ],
+    "labels": [
+      {"kind":"net","name":"IN","at":[10,9],"rotation":270},
+      {"kind":"net","name":"IN","at":[29,11],"rotation":180},
+      {"kind":"net","name":"OUT","at":[35,10],"rotation":270},
+      {"kind":"ground","name":"GND","at":[19,20],"rotation":0}
+    ],
+    "texts":[{"at":[3,3],"text":"Diode clipper   /   SW1 selects clipped (1) or direct (3)"},{"at":[3,24],"text":"Audio processing   ·   Try a 440 Hz sine at 2 V peak"}],
+    "noConnects":[]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "version": 15,
+  "description": "A passive adjustable low-pass filter. In Simulate, open Audio processing and render the plucked notes or a local recording from the white RCA jack J1 to the red jack J2. Turn RV1 up for a darker sound. With a 50 Ω source and no output load the cutoff moves from about 6.1 kHz to 225 Hz.",
+  "board": {"type": "perfboard", "cols": 30, "rows": 13},
+  "pads": [],
+  "wires": [
+    {"kind": "solder", "from": [7,6], "to": [9,6]},
+    {"kind": "solder", "from": [13,6], "to": [14,6]},
+    {"kind": "solder", "from": [16,6], "to": [18,6]},
+    {"kind": "solder", "from": [18,6], "to": [20,6]},
+    {"kind": "solder", "from": [20,6], "to": [22,6]},
+    {"kind": "solder", "from": [5,6], "via": [[5,10],[20,10]], "to": [20,8]},
+    {"kind": "solder", "from": [20,10], "via": [[24,10]], "to": [24,6]}
+  ],
+  "placedIcs": [],
+  "placedStandardComponents": [
+    {"ref":"R1","instanceId":"r1","definitionId":"resistor","value":"330Ω","from":[9,6],"to":[13,6]},
+    {"ref":"C1","instanceId":"c1","definitionId":"ceramic-capacitor","value":"68nF","from":[20,6],"to":[20,8]}
+  ],
+  "placedAdvancedComponents": [
+    {"ref":"J1","instanceId":"j1","definitionId":"rca-jack-white","at":[7,6],"rotation":180,"rows":1,"cols":1},
+    {"ref":"J2","instanceId":"j2","definitionId":"rca-jack-red","at":[22,6],"rotation":0,"rows":1,"cols":1},
+    {"ref":"RV1","instanceId":"rv1","definitionId":"potentiometer","value":"10k","at":[14,6],"rotation":0,"rows":1,"cols":1}
+  ],
+  "customIcs": [],
+  "schematic": {
+    "symbols": [
+      {"id":"j1","ref":"J1","part":{"kind":"advanced-component","definitionId":"rca-jack-white"},"at":[5,9],"rotation":0,"mirror":true},
+      {"id":"j2","ref":"J2","part":{"kind":"advanced-component","definitionId":"rca-jack-red"},"at":[35,9],"rotation":0},
+      {"id":"r1","ref":"R1","part":{"kind":"standard-component","definitionId":"resistor","value":"330Ω"},"at":[14,9],"rotation":0},
+      {"id":"rv1","ref":"RV1","part":{"kind":"advanced-component","definitionId":"potentiometer","value":"10k"},"at":[21,9],"rotation":0},
+      {"id":"c1","ref":"C1","part":{"kind":"standard-component","definitionId":"ceramic-capacitor","value":"68nF"},"at":[27,14],"rotation":90}
+    ],
+    "wires": [
+      {"from":[8,9],"to":[12,9]}, {"from":[16,9],"to":[19,9]},
+      {"from":[23,9],"to":[32,9]}, {"from":[21,11],"to":[21,12]},
+      {"from":[21,12],"to":[24,12]}, {"from":[24,12],"to":[24,9]},
+      {"from":[27,9],"to":[27,12]}, {"from":[27,16],"to":[27,17]},
+      {"from":[8,10],"to":[8,17]}, {"from":[8,17],"to":[32,17]}, {"from":[32,17],"to":[32,10]}
+    ],
+    "labels": [
+      {"kind":"net","name":"IN","at":[10,9],"rotation":270},
+      {"kind":"net","name":"OUT","at":[30,9],"rotation":270},
+      {"kind":"ground","name":"GND","at":[27,17],"rotation":0}
+    ],
+    "texts":[{"at":[3,3],"text":"Tone filter   /   Turn RV1 up to soften the high notes"},{"at":[3,21],"text":"Audio processing   ·   J1 input   →   J2 output"}],
+    "noConnects":[]
+  }
+}

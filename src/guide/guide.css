@@ -212,6 +212,13 @@ kbd {
   margin: 0;
 }
 
+.guide-article audio {
+  display: block;
+  width: 100%;
+  margin-top: 0.8rem;
+  color-scheme: dark;
+}
+
 /* Three ways of placing a part, side by side. */
 .place-grid {
   display: grid;
@@ -310,5 +317,19 @@ kbd {
 @media (max-width: 520px) {
   .guide-toc ol {
     columns: 1;
+  }
+
+  .guide-page .brand-title {
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .guide-page .brand-icon {
+    flex-shrink: 0;
+  }
+
+  .guide-page .guide-article th,
+  .guide-page .guide-article td {
+    padding: 0.5rem;
   }
 }

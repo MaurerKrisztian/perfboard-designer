@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script src="../../consent.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio processing in the circuit simulator | Perfboard Designer User Guide</title>
+  <meta name="description" content="Hear how a simulated circuit changes a recording. Try a tone filter and diode clipper, connect your own circuit, compare playback and export a WAV in Perfboard Designer." />
+  <link rel="canonical" href="https://perfboarddesigner.com/guide/audio-processing/" />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="icon" type="image/png" href="../../favicon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Perfboard Designer" />
+  <meta property="og:title" content="Audio processing in the circuit simulator" />
+  <meta property="og:description" content="Listen to a tone filter, try a diode clipper and run your own recording through a simulated circuit." />
+  <meta property="og:url" content="https://perfboarddesigner.com/guide/audio-processing/" />
+  <meta property="og:image" content="https://perfboarddesigner.com/images/audio-clipper.webp" />
+  <meta property="og:image:alt" content="The diode clipper schematic with the input and clipped output on the scope" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" />
+  <link rel="stylesheet" href="/src/landing/landing.css" />
+  <link rel="stylesheet" href="/src/guide/guide.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Audio processing in the circuit simulator",
+        "url": "https://perfboarddesigner.com/guide/audio-processing/",
+        "isPartOf": {"@type": "WebPage", "name": "Perfboard Designer User Guide", "url": "https://perfboarddesigner.com/guide/"},
+        "image": "https://perfboarddesigner.com/images/audio-clipper.webp",
+        "datePublished": "2026-12-26",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://perfboarddesigner.com/"},
+          {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://perfboarddesigner.com/guide/"},
+          {"@type": "ListItem", "position": 3, "name": "Audio processing", "item": "https://perfboarddesigner.com/guide/audio-processing/"}
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+
+<body class="guide-page">
+  <header class="site-header">
+    <a class="brand" href="../../" aria-label="Perfboard Designer home">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+          <circle cx="6" cy="6" r="2" />
+          <circle cx="18" cy="6" r="2" />
+          <circle cx="6" cy="18" r="2" />
+          <circle cx="18" cy="18" r="2" />
+          <path d="M8 6h8M6 8v8M18 8v8M8 18h8" />
+        </svg>
+      </span>
+      <span class="brand-title">Perfboard Designer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="../../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
+      <a href="../">Guide</a>
+      <a href="../../mcp-server/">AI agents</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+    </nav>
+    <a class="button button-small" href="../../app/">Open the designer</a>
+  </header>
+
+  <main>
+    <div class="guide-hero">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="../../">Home</a></li>
+          <li><a href="../">Guide</a></li>
+          <li aria-current="page">Audio processing</li>
+        </ol>
+      </nav>
+      <p class="eyebrow">User guide · Experimental</p>
+      <h1>Audio processing</h1>
+      <p class="lead">
+        Play a recording through a simulated circuit and hear what changes. Start with the built-in
+        notes, then try your own file. Your browser processes the clip locally and keeps it out of the project file.
+      </p>
+    </div>
+
+    <div class="guide-layout">
+      <nav class="guide-toc" aria-labelledby="toc-title">
+        <h2 id="toc-title">On this page</h2>
+        <ol>
+          <li><a href="#tone-filter">Hear the tone filter</a></li>
+          <li><a href="#diode-clipper">Try the diode clipper</a></li>
+          <li><a href="#connections">Connect your circuit</a></li>
+          <li><a href="#recording">Use your own recording</a></li>
+          <li><a href="#export">Check levels and save</a></li>
+          <li><a href="#troubleshooting">Troubleshooting</a></li>
+        </ol>
+      </nav>
+
+      <article class="guide-article">
+        <section id="tone-filter">
+          <h2>Hear the tone filter</h2>
+          <div class="tip">
+            <p id="filter-comparison">
+              The same notes play twice through the simulated filter. At <strong>0:00</strong>, the tone control (RV1) is at 0%.
+              At <strong>0:05</strong>, it’s at 100%. Listen for the softer attack and quieter high notes the second time.
+            </p>
+            <audio controls preload="none" aria-labelledby="filter-comparison" src="../../audio/tone-filter.mp3">
+              <a href="../../audio/tone-filter.mp3">Listen to the tone filter comparison (MP3)</a>
+            </audio>
+          </div>
+          <ol>
+            <li>Open the <a href="../../app/">designer</a>. Even an empty board works. Click <strong>Simulate</strong>
+              or press <kbd>O</kbd>, then choose <strong>Run simulation</strong> if prompted.</li>
+            <li>In the simulation panel, click <strong>Audio processing</strong>. On a phone, tap <strong>Scope</strong>
+              to open the panel. Under <strong>Circuit</strong>,
+              select <strong>Example · Tone filter</strong>.</li>
+            <li>Choose <strong>Plucked notes</strong> under <strong>Source</strong> and move <strong>RV1</strong> to 0%.
+              Click <strong>Render &amp; play</strong>. The processed sound plays when it’s ready.</li>
+            <li>Switch between <strong>Original</strong> and <strong>Processed</strong> as you listen.
+              Click either waveform to jump to a particular note.</li>
+            <li>Move RV1 to 100% and render again. The filter now cuts more treble. Try the
+              <strong>20 Hz – 20 kHz sweep</strong> to hear where the rising tone starts to fade.</li>
+          </ol>
+          <figure class="hero-shot">
+            <img src="../../images/audio-filter.webp" width="1140" height="948" decoding="async"
+                 alt="Tone filter at 100% with the original plucked notes above the filtered notes. The higher notes shrink in the lower waveform." />
+            <figcaption>The top waveform shows the original in green. The bottom one shows the processed clip in orange.</figcaption>
+          </figure>
+        </section>
+
+        <section id="diode-clipper">
+          <h2>Try the diode clipper</h2>
+          <p>
+            Select <strong>Example · Diode clipper</strong> and <strong>440 Hz sine</strong>. Leave the input peak
+            at its default of <strong>2 V</strong>. Set <strong>SW1</strong> to
+            <strong>Clipped</strong>, render and listen. Then select <strong>Bypass</strong> and render again.
+          </p>
+          <p>
+            The two diodes flatten opposite peaks of the sine wave. That adds harmonics and gives the tone a buzz.
+            Open <strong>Advanced settings</strong> and reduce <strong>Input peak (V)</strong> to <strong>0.1 V</strong>.
+            The diodes barely conduct, so the two settings should sound much closer.
+          </p>
+          <figure class="hero-shot">
+            <a href="../../images/audio-clipper.webp">
+              <img src="../../images/audio-clipper.webp" width="2160" height="1620" loading="lazy" decoding="async"
+                   alt="Diodes D1 and D2 face opposite ways. The scope shows a smooth orange sine wave at J1 and a blue wave with flattened peaks at J2." />
+            </a>
+            <figcaption>With SW1 on pin 1, the output at J2 flattens near ±0.6 V. Switch to pin 3 and the output follows the input.</figcaption>
+          </figure>
+          <p>
+            To explore either example, choose <strong>Open as new project</strong>. You get an editable
+            schematic and a wired perfboard. A 440 Hz generator drives the white input jack J1, and the
+            scope shows both J1 and the red output jack J2. Save any audio you want to keep before opening the project.
+          </p>
+        </section>
+
+        <section id="connections">
+          <h2>Connect your circuit</h2>
+          <p>
+            In <a href="../#simulate">Simulate</a>, bring the schematic, breadboard or board you want to hear
+            to the front. Set its power, switches and knobs. Open <strong>Audio processing</strong> and check
+            that <strong>Circuit</strong> shows your project and the right view. The live simulation pauses while
+            the preview uses a copy of that circuit.
+          </p>
+          <p>
+            Check the connection summary beside <strong>Advanced settings</strong>. For example,
+            <strong>J1 tip → J2 tip</strong> sends the sound into J1 and records it at J2.
+            Expand the settings to change the connections. They open automatically when the simulator needs you to check its suggestions.
+          </p>
+          <p>
+            Each selector lists <a href="../#nets">nets</a>, the groups of pins joined by wires. Pick two different
+            nets for each pair. The examples share one ground, so both minus selectors point to the same net.
+          </p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th scope="col">Selector</th><th scope="col">Connect to</th><th scope="col">Example</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Input +</td><td>Where the signal enters</td><td>J1 tip (IN)</td></tr>
+                <tr><td>Input −</td><td>Input return</td><td>J1 sleeve (GND)</td></tr>
+                <tr><td>Output +</td><td>Signal to record</td><td>J2 tip (OUT)</td></tr>
+                <tr><td>Output −</td><td>Reference for the measurement</td><td>J2 sleeve (GND)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The simulator records the voltage between the two output nets. If both sides of a load are driven,
+            select its two terminals. You can also listen at an intermediate point, such as the output of the
+            first stage of a filter. The preview models the electrical signal only. Speaker and room acoustics
+            are outside the simulation.
+          </p>
+        </section>
+
+        <section id="recording">
+          <h2>Use your own recording</h2>
+          <ol>
+            <li>Click <strong>Choose audio file</strong> and select a recording your browser can decode.
+              Try a WAV or MP3 up to <strong>16 MB</strong> and <strong>2 minutes</strong> long.</li>
+            <li>Set <strong>Start (s)</strong> and <strong>Duration (s)</strong>. For a five-second phrase
+              beginning twelve seconds into the recording, enter 12 and 5. A clip can last from 0.05 to 30 seconds.</li>
+            <li>To adjust the signal level, open <strong>Advanced settings</strong> and set <strong>Input peak (V)</strong>.
+              At 1 V, a full-scale sample drives the circuit at 1 V
+              through a 50 Ω source. Raising this setting can change the distortion. The volume slider only
+              changes how loudly you hear playback.</li>
+            <li>Click <strong>Render &amp; play</strong>. For a silent render, turn off <strong>Play after rendering</strong>
+              in <strong>Advanced settings</strong> and click <strong>Render audio</strong> instead.
+              You can cancel a long render and try a shorter selection.</li>
+          </ol>
+          <p>
+            The audio source replaces a test tone at the selected input for this render. Closing the window
+            discards the recording and restores the previous simulation pause setting.
+          </p>
+        </section>
+
+        <section id="export">
+          <h2>Check levels and save</h2>
+          <p>
+            The reading below the player shows the DC offset removed from the output and the remaining peak
+            voltage. Use that voltage to check gain, since normalization can make quiet and loud outputs sound similar.
+          </p>
+          <ul>
+            <li>With <strong>Normalize output</strong> on, the processed peak reaches 90% of full scale.
+              This keeps a strong signal inside the WAV range while preserving distortion from the circuit.</li>
+            <li>With it off, ±1 V is full scale. If the warning says samples clip, turn normalization on
+              to avoid adding distortion when you save. You can change this setting without rendering again.</li>
+          </ul>
+          <p>
+            Click <strong>Save WAV</strong> to download the processed clip as a <strong>44.1 kHz, 16-bit mono WAV</strong>.
+            Stereo recordings are mixed down to mono before processing.
+          </p>
+        </section>
+
+        <section id="troubleshooting">
+          <h2>Troubleshooting</h2>
+          <div class="faq">
+            <details>
+              <summary>Why is the output silent?</summary>
+              <p>Play <strong>Original</strong> to check the selected passage. Check power and the switch positions,
+                then measure across the input jack by selecting its tip and sleeve as the output pair. If you hear
+                that signal, move the output along the circuit one stage at a time to find where it disappears.</p>
+            </details>
+            <details>
+              <summary>Why does the simulator say a DC supply is driving the input?</summary>
+              <p>Check that you chose the signal input and its return. If you added a DC test supply across
+                those pins, close the preview and switch that supply off. Leave the circuit’s power rails connected.</p>
+            </details>
+            <details>
+              <summary>Why did rendering stop?</summary>
+              <p>Rendering stops after two minutes or 15 seconds without progress. Try one second of audio first.
+                If the simulator reports an unstable output, check the wiring and reduce the input peak.</p>
+            </details>
+          </div>
+          <p><a href="../#simulate">Back to running a circuit in the user guide</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Perfboard Designer is open source, made by
+      <a href="https://github.com/MaurerKrisztian" target="_blank" rel="noopener">@MaurerKrisztian</a>
+      and <a href="../../contributors/">contributors</a>.
+    </p>
+    <nav aria-label="Footer">
+      <a href="../../">Home</a>
+      <a href="../../app/">Designer</a>
+      <a href="../../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
+      <a href="../">Guide</a>
+      <a href="../../mcp-server/">MCP server</a>
+      <a href="../../contributors/">Contributors</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">Report a bug</a>
+      <a href="../../privacy/">Privacy</a>
+      <a href="#cookie-settings" data-consent-settings>Cookie settings</a>
+    </nav>
+  </footer>
+</body>
+</html>

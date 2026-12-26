@@ -75,8 +75,13 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/guide/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/guide/audio-processing/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://perfboarddesigner.com/learn/</loc>

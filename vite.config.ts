@@ -68,6 +68,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         main: "index.html",
         app: "app/index.html",
         guide: "guide/index.html",
+        guideAudioProcessing: "guide/audio-processing/index.html",
         learn: "learn/index.html",
         learnChoosingABoard: "learn/choosing-a-prototyping-board/index.html",
         learnPerfboardLayout: "learn/perfboard-layout/index.html",
