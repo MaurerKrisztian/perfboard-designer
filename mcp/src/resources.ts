@@ -1,17 +1,17 @@
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {CATALOG} from "./parts";
 import {EXAMPLES, exampleProject} from "./examples";
-import {GUIDE} from "./guide";
+import {guide} from "./guide";
 import {json} from "./reply";
 
 // The documents an agent can read: the guide, the formats, the parts catalog and the examples.
 
-export function registerResources(server: McpServer) {
+export function registerResources(server: McpServer, simulation: boolean) {
   server.registerResource("guide", "perfboard://docs/guide", {
     title: "Guide",
     description: "Create and edit a schematic, lay out the board and learn what can share a hole and how wires and strips connect.",
     mimeType: "text/markdown",
-  }, async uri => ({contents: [{uri: uri.href, mimeType: "text/markdown", text: GUIDE}]}));
+  }, async uri => ({contents: [{uri: uri.href, mimeType: "text/markdown", text: guide(simulation)}]}));
 
   server.registerResource("project-file-format", "perfboard://docs/project-file", {
     title: "Project file format",

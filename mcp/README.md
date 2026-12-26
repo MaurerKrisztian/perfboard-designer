@@ -3,7 +3,7 @@
 An [MCP](https://modelcontextprotocol.io) server that lets an AI agent (Claude, or any MCP
 client) draw schematics and design perfboard and stripboard layouts for
 [Perfboard Designer](https://perfboarddesigner.com). The agent looks up parts, writes the board
-as a project file, [runs the circuit](#run-the-circuit) to see whether it works, checks the board,
+as a project file, checks the wiring,
 and gives you a **share link**. Clicking the link opens the board in the editor, where you can look
 at it and change it.
 
@@ -119,6 +119,15 @@ A successful edit can still report board errors for unplaced parts. To build the
 with the saved connections.
 
 ## Run the circuit
+
+**Experimental and disabled by default.** The stdio server and Cloudflare Worker only register
+`simulate` when the server setting `PERFBOARD_MCP_SIMULATION` is exactly `1`. The same setting
+controls the instructions and guide sent to clients. Wiring checks with `validate_project` and
+the browser's **Simulate** mode remain available.
+
+To test locally after building, run `PERFBOARD_MCP_SIMULATION=1 npm start` from `mcp/`.
+For a local Worker, run `npm run worker:dev -- --var PERFBOARD_MCP_SIMULATION:1`.
+Restart without the setting to disable the tool and reconnect the client to refresh its tool list.
 
 `simulate` runs a project's circuit in the editor's own simulator and answers in words, the verdict
 first, so the agent finds a mistake before you solder it:
@@ -281,7 +290,7 @@ Check `datasheet.type` before using it.
 | `get_schematic` | Reports the parts, IDs, nets, unused or unconnected pins, problems and board progress. Use `format: "spec"` to get reusable circuit inputs or `format: "drawing"` for geometry. |
 | `get_nets` | Which pins the board connects: each net with its name (e.g. `GND`), its pins (`U1.8 VCC` for a chip pin, `D1.K` or `C1.+` for a polarized lead, `R1.1` otherwise) and its wires, plus pins connected to nothing, junctions (holes where three or more things join) and crossings (where a wire goes over another wire or a hole without joining it). |
 | `validate_project` | Lists every problem, with where it is: unreadable entries, unknown parts, pins off the board, two parts' pins in one hole (but a part plugged into female headers, every pin in a socket; two parts' leads are only a warning), overlapping parts, wires that connect nothing (a loose end, or no pins on their net), a two-lead part shorted out (both leads on one net or strip), IC pins and two-lead parts' leads connected to nothing, supply rails shorted together (VCC with 5V is one rail, VCC with GND a short), LEDs, electrolytic capacitors and + and − pins in backwards or a diode conducting straight across the supply (judged by the rails: pins named like VCC, GND or 5V, battery holders' terminals and holes noted `+9V`), and on a stripboard, pins or wire ends in a cut hole. Notes list what's worth a look but often meant: a wire passing over a pin without ending there, a strip joining a chip's own pins, wires crossing. The editor's Nets panel shows the same problems at the same levels: both use the editor's shared checker. Pass `expectNets` (the netlist you meant, e.g. `[["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]`) and every missing or extra connection is an error; for a kept project it's remembered, so `edit_project` and `make_share_link` check against it too, and saved in it as its required connections (`requirements`, which the editor shows the user), replacing any saved before (`[]` forgets it and takes them out). A whole project sent here is kept, and the reply gives its `projectId`. |
-| `simulate` | Runs the circuit of the board, the breadboard or the schematic in the editor's own simulator and says whether it works, the verdict in the first line: what every light, sound, motor and relay does, what's wrong and what to do about it (a part that burns out, no supply, a short, an LED in backwards), and what each supply gives. With nothing but the project it runs until the circuit settles or repeats itself, tries each button, switch and knob, and compares a board that isn't wired as its schematic with that. `supplies` and `values` try other voltages and values, `actions` works the circuit, `measure` gives numbers, `expect` checks what should be so, `sweep` goes through a range of one value, `signals` feeds an amplifier or a filter (its gain, and with `sweep` its frequency response), `compare` runs another of the project's pictures the same way, and `plot` draws voltages and currents over time as a PNG or SVG chart. Nothing is saved. |
+| `simulate` | [Experimental, disabled by default](#run-the-circuit). Tests the board, breadboard or schematic. Supports measurements, comparisons, sweeps and plots. |
 | `make_share_link` | Validates the project (with `expectNets`, given or remembered, which the link carries as the project's required connections) and returns the link that opens it, and `image`: the address of an SVG picture of the board, drawn as the editor draws it (served by the hosted Worker, below). A project with a description also gets `page`: the same link opening a page to read, with the board, its description, parts and nets. It refuses a project with errors unless `allowErrors` is set. `editorUrl` points it at another copy of the editor, e.g. `http://localhost:3000/app/`; it defaults to `PERFBOARD_EDITOR_URL`. Use `store: true` or `storeAs: "led-blinker"` to also publish a public snapshot without signing in. `stored` contains the snapshot link, file and pictures. If storage fails, `storeError` explains why and the self-contained link still works. |
 | `show_board` | Shows the user a picture of the board (or, with `view: "schematic"`, its schematic) right in the chat, as the editor draws it, with a button that opens it in the editor: an [MCP App](https://modelcontextprotocol.io/docs/extensions/apps), for clients that show them (e.g. Claude, ChatGPT), which don't load Markdown images from links. The picture travels in the result's `_meta`, to the page and not to the agent; the page is the `ui://perfboard/board-view.html` resource. Clients without MCP Apps show nothing. |
 | `read_share_link` | Reads the project out of a link you share with the agent (`z=`, `json=` or `src=`, snapshot `p=` or live `live=` links) and keeps it under a `projectId`, so the agent can change an existing board. |
@@ -369,7 +378,7 @@ tries, well within the paid plan's 30 s a request. The auto-placer's search, whi
 never end there, also stops after a set number of steps (`STEPS_PER_MS` in
 `../src/project-file/autoplace/search.ts`), about as many as a desktop PC takes in its time. The
 hosted server makes quick layouts unless an agent asks for a thorough one (`autoplaceEffort` in
-`src/worker.ts`), as its CPU time is paid for. `simulate` takes hundredths of a second for a
+`src/worker.ts`), as its CPU time is paid for. When enabled, `simulate` takes hundredths of a second for a
 beginner's circuit and tenths for a big one. A call may work out only so much (`SIMULATION_WORK` in
 `src/tools/simulate-tool.ts`, counted in solved equations, not in time): a second or three at the
 most on the hosted server, four times that on your computer. One that's cut short says so.

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {after, test} from "node:test";
 import {fileURLToPath} from "node:url";
+import {Client} from "@modelcontextprotocol/sdk/client/index.js";
+import {InMemoryTransport} from "@modelcontextprotocol/sdk/inMemory.js";
 import {createServer} from "vite";
 
 // What `simulate` tells an agent (src/tools/simulate-tool.ts): the verdict in the first line, what's
@@ -11,13 +13,14 @@ const root = new URL("../..", import.meta.url);
 const blinker = readFileSync(new URL("examples/perfboard-555-blinker.json", root), "utf8");
 const vite = await createServer({
   root: fileURLToPath(root), configFile: false, logLevel: "error",
-  define: {PNG_FONTS: "[]", EXAMPLE_PROJECTS: JSON.stringify({"555-led-blinker": blinker})},
+  define: {SERVER_VERSION: '"0.0.0"', PNG_FONTS: "[]", EXAMPLE_PROJECTS: JSON.stringify({"555-led-blinker": blinker})},
   server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true},
+  ssr: {external: ["zod", "@modelcontextprotocol/sdk/server/mcp.js", "@modelcontextprotocol/ext-apps/server", "@resvg/resvg-wasm"]},
 });
 after(() => vite.close());
 const {registerProjectTools} = await vite.ssrLoadModule("/mcp/src/tools/project-tools.ts");
 const {registerSimulateTool} = await vite.ssrLoadModule("/mcp/src/tools/simulate-tool.ts");
-const {INSTRUCTIONS} = await vite.ssrLoadModule("/mcp/src/guide.ts");
+const {createServer: createMcpServer} = await vite.ssrLoadModule("/mcp/src/create-server.ts");
 
 const toolsOf = (...registers) => {
   const tools = {};
@@ -124,7 +127,29 @@ test("a call may only work out so much, and says when that cut it short", async 
   assert.match(reply, /cut short|as far as/i);
 });
 
-test("the server's instructions name it, and are short enough to reach every client whole", () => {
-  assert.match(INSTRUCTIONS, /simulate/);
-  assert.ok(Buffer.byteLength(INSTRUCTIONS) <= 2000, `${Buffer.byteLength(INSTRUCTIONS)} bytes`);
+test("only an explicit server opt-in exposes simulate, its instructions and its guide", async () => {
+  const check = async (options, enabled) => {
+    const client = new Client({name: "test", version: "0.0.0"});
+    const [here, there] = InMemoryTransport.createLinkedPair();
+    await Promise.all([createMcpServer(options).connect(there), client.connect(here)]);
+    try {
+      const names = (await client.listTools()).tools.map(tool => tool.name);
+      assert.equal(names.includes("simulate"), enabled);
+      assert.ok(names.includes("validate_project"));
+      const instructions = client.getInstructions();
+      assert.ok(Buffer.byteLength(instructions) <= 2000);
+      const guide = (await client.readResource({uri: "perfboard://docs/guide"})).contents[0].text;
+      assert.equal(/\bsimulate\b/i.test(instructions), enabled);
+      assert.equal(/simulat/i.test(guide), enabled);
+      const result = await client.callTool({name: "simulate", arguments: {projectId: example}});
+      if (enabled) assert.match(textOf(result), /^Works: D1 blinks/);
+      else assert.match(textOf(result), /Tool simulate not found/);
+      return names.filter(name => name !== "simulate");
+    } finally {
+      await client.close();
+    }
+  };
+  const usual = await check({}, false);
+  assert.deepEqual(await check({simulationFlag: "1"}, true), usual);
+  assert.deepEqual(await check({simulationFlag: "0", autoplaceEffort: "fast"}, false), usual);
 });

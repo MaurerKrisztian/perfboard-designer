@@ -36,6 +36,7 @@ import resvgWasm from "./resvg.wasm";
 // of its own at its own address: what people publish about boards they made.
 
 interface Env extends AccountEnv {
+  PERFBOARD_MCP_SIMULATION?: string;
   PROJECTS: DurableObjectNamespace<ProjectHolder>;
   PROJECT_INDEX: DurableObjectNamespace<StoredProjectIndex>;
   // Where share links open; the public editor when unset (wrangler.toml's [vars]).
@@ -348,6 +349,7 @@ export default {
     // autoplace makes a quick layout unless an agent asks for a thorough one: about a third of the
     // CPU time, which is paid for here.
     const server = createServer({
+      simulationFlag: env.PERFBOARD_MCP_SIMULATION,
       editorUrl: env.PERFBOARD_EDITOR_URL,
       imageUrl: `${origin}/render.svg`,
       storage: durableProjectStorage(env),

@@ -25,6 +25,7 @@ const imageUrl = hosted(process.env.PERFBOARD_IMAGE_URL, PUBLIC_IMAGE_URL);
 const projectsUrl = hosted(process.env.PERFBOARD_PROJECTS_URL, STORED_PROJECTS_URL);
 
 await createServer({
+  simulationFlag: process.env.PERFBOARD_MCP_SIMULATION,
   editorUrl: process.env.PERFBOARD_EDITOR_URL,
   imageUrl,
   storage: projectsUrl ? httpProjectStorage(projectsBaseUrl(projectsUrl)) : undefined,
