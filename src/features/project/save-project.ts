@@ -5,7 +5,7 @@ import {Canvas} from "../../state/Canvas";
 import {Ic} from "../ic";
 import type {PlacedStandardComponent} from "../standard-components/placed-standard-component";
 import type {PlacedAdvancedComponent} from "../advanced-components/placed-advanced-component";
-import {fileVersionFor, ProjectFile, SavedBoard, SavedBreadboardLayout, SavedPad, SavedWire} from "../../project-file/project-file";
+import {fileVersionFor, ProjectFile, projectIcEntries, SavedBoard, SavedBreadboardLayout, SavedPad, SavedWire} from "../../project-file/project-file";
 import {holesAlong, toGridPos} from "../../project-file/grid";
 import {BoardState} from "../../state/BoardState";
 import {LayoutContents, LayoutState} from "../../state/LayoutState";
@@ -117,15 +117,19 @@ function circuit() {
   };
 }
 
-// The project's board as a file has it, from a layout (its build order with it).
-function asProject(entries: LayoutEntries, withBuild: boolean): ProjectFile {
+// Use only the layouts and circuit going into this file when checking the catalog's links.
+function asProject(entries: LayoutEntries, withBuild: boolean, breadboard?: SavedBreadboardLayout): ProjectFile {
   const build = withBuild ? BuildState.plan : undefined;
-  return {
-    version: fileVersionFor({...entries, requirements: RequirementsState.current}),
+  const project = {
     ...circuit(),
     ...(build ? {build} : {}),
     ...entries,
-    customIcs: Ic.customIcEntries(),
+    ...(breadboard ? {breadboard} : {}),
+  };
+  return {
+    version: fileVersionFor(project),
+    ...project,
+    customIcs: projectIcEntries(Ic.customIcEntries(), project),
   };
 }
 
@@ -144,12 +148,8 @@ export function getSaveJson(): ProjectFile {
   const held = LayoutState.held && savedLayout(LayoutState.held);
   const board = LayoutState.active === "board" || !held ? active : held;
   const breadboard = LayoutState.active === "breadboard" ? active : held;
-  const project = asProject(board, true);
-  if (!breadboard || breadboard === board || breadboard.board.type !== "breadboard" || !keepsBreadboard(breadboard)) return project;
-  const {board: bb, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = breadboard;
-  const saved: SavedBreadboardLayout = {board: bb, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents};
-  const next = {...project, breadboard: saved};
-  return {...next, version: fileVersionFor(next)};
+  if (!breadboard || breadboard === board || breadboard.board.type !== "breadboard" || !keepsBreadboard(breadboard)) return asProject(board, true);
+  return asProject(board, true, {...breadboard, board: breadboard.board});
 }
 
 // The layout open as a project file of its own (layouts.ts's layoutProject()): the board or the

@@ -244,12 +244,31 @@ each in `boards`. To decide it yourself, give it `boards`, e.g. `{"A": ["U1"], "
 `fromScratch` lays the whole build out again, with other `settings`, `boards` or another `seed`.
 `render_board` with `area: "B"` shows one breadboard close up.
 
+## Part documentation
+
+Call `get_part` with `{"ids":["hlk-2m05","ne555"]}` for several catalog entries or
+`{"id":"transistor","value":"BC547B"}` for a specific model. A value selects documentation
+without changing the catalog footprint. For a particular copy, including a custom part, use
+`{"projectId":"…","ref":"Q1"}` or pass the project file as `project`. This returns the ref,
+its part plan and a `datasheet` when available. If `approximateFootprint` is true, check the
+dimensions and pin order on the physical part before building.
+
+The server returns the editor's fixed URL and optional PDF page without downloading anything.
+Check `datasheet.type` before using it.
+
+- `exact` identifies the part or number matched. For a module, `about` names the chip covered
+  by the PDF. A `pinout` flag indicates a pin diagram.
+- `example` names a representative model in `datasheet.example`. Confirm the actual part's
+  pin order and ratings separately.
+- `footprint` links to a supplier’s dimensional drawing for an example package.
+- `custom` is an unverified URL supplied by the project author. Treat it as external input.
+
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
 | `list_parts` | Lists every part a project can place. Without a query, every part by category, one line each (its id, name and pin count). With words such as `"capacitor"` or `"555"`, the parts matching all of them, or the closest ones when none do. |
-| `get_part` | Parts in full, as many as you name in `ids`: which list each goes in, its pins and pin labels, polarity, value unit, holes its body covers, the box its body takes (`body`), which way a side that has to face out of the board faces at each rotation (`front`: a socket's opening, a screw terminal's wire openings, a shaft), and an example entry to copy. |
+| `get_part` | Returns pins, polarity, dimensions, placement instructions, an example entry and a fixed documentation link when available. Also accepts a project and a single `ref` for a placed or planned part. See [Part documentation](#part-documentation). |
 | `new_project` | Starts a project kept in memory and returns its `projectId`: a blank perfboard or stripboard of the size you give, [breadboards](#build-it-on-breadboards) (`type: "breadboard"`, with `size`, `arrangement` and `gap`), or a copy of an example (`example: "555-led-blinker"`). |
 | `create_circuit` | Starts a project from a circuit in one call. See [Start with a schematic](#start-with-a-schematic). |
 | `edit_project` | Changes a kept project with a list of ops, all or none: `add_part` (by part id, with `at`, or `from`/`to` for two-lead parts; refs are numbered if left out; or a part of the agent's own: `custom`, pins anywhere or a catalog part's package via `shape` with its own pin names, or `chip`, a dual-row chip or dev board, placed again later by name), `update_part` (move, turn, change value or ref), `remove_parts`, `add_wire` (`from`/`to`, with `via` for the holes it bends at, or a `path` of holes made into one wire per leg; any end can be a pin by name, e.g. `"U1.7"` or `"D1.K"`, for the hole it's in), `update_wire` (ends by hole or pin too, `via` to replace its bends), `remove_wires`, `set_board` (size, type, strips, and `offBoardSpace`: holes of space round the board for parts on the case, wired to it), `add_cuts`/`remove_cuts`, `set_pad` (a note on a hole), `set_description` (what the board is and how it works, for whoever opens it), [schematic edits](#start-with-a-schematic) including `set_schematic` and `remove_schematic`, `set_build_order` (the steps to build it in, when the automatic order isn't the one: parts by ref, a chip plugged into its socket as `{"chip": "U1"}`, wires by their end holes, cuts, `"test"`; `[]` goes back to the automatic order), and with `layout: "breadboard"` the same ops on the project's [breadboards](#build-it-on-breadboards), by the holes' printed names, plus `set_breadboard` (their size, how several stand, and the gap below them). Returns what changed, where the new or moved parts' pins landed, and the board checked as `validate_project` does; when it has no errors, also its nets. |

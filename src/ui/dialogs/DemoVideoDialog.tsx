@@ -8,10 +8,7 @@ import {reportUsage} from "../../features/analytics";
 // (assets/video/perfboard-designer-demo.*, made by `node demo/make.cjs web --series 00` from
 // demo/series/00-complete-tour/). It opens from the welcome card, or directly on first visit
 // when accounts are off, and from Help › Demo Video. It waits to be played, as it's long and
-// has sound; the slide tour (TourDialog) is a click away for the short version.
-//
-// Seen is kept as localStorage `demo_video_seen`, not the slide tour's old `tour_seen`, so
-// visitors who saw the slides before this video was made get it once too.
+// has sound.
 
 const SEEN_KEY = "demo_video_seen";
 const VIDEO = "../video/perfboard-designer-demo";
@@ -67,9 +64,6 @@ export function DemoVideoDialog({firstVisit = false, onClose}: DemoVideoProps) {
           </p>
         </div>
         <div className="modal-footer demo-video-footer">
-          <button type="button" className="btn-quiet" onClick={() => openDialog({kind: "tour", chapter: "basics", openedBy: "demo_video"})}>
-            Take the quick tour
-          </button>
           <button ref={start} type="button" className="btn-accent" onClick={onClose}>Start designing</button>
         </div>
       </div>

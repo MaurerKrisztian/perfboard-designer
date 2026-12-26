@@ -34,15 +34,15 @@ build needs it, and every video ends with something finished.
 - **The 555 LED blinker** (`examples/perfboard-555-blinker.json`, `examples/stripboard-555-blinker.json`):
   the "hello world" of part 1, and the build the Learn articles walk through, so viewers can go there
   to solder it.
-- **The 555 metronome** (`examples/555-metronome-off-board.json`): the thread through parts 2 to 4.
+- **The 555 metronome** (`demo/fixtures/555-metronome-off-board.json`): the thread through parts 2 to 4.
   Drawn, tried on a breadboard, laid out on perfboard and autorouted in part 2, given its knob, speaker,
   switches and jack on the case in part 3, built, seen in 3D and shared in part 4, where an AI
   assistant is also asked for one in a single sentence. It ticks, which is better on video than a
   blinking light, and its tick can be the series' sound.
-- **The LM386 amplifier** (`examples/kicad/lm386-amplifier/`): the KiCad project at the end of part 2.
+- **The LM386 amplifier** (`demo/fixtures/kicad/lm386-amplifier/`): the KiCad project at the end of part 2.
 - **An HX711 load-cell amplifier**, for a kitchen scale: the part the library doesn't have, in part 3.
 - **The stereo TDA2030A amplifier** and **the greenhouse controller**
-  (`examples/stereo-tda2030a-amplifier.json`, `examples/greenhouse-controller.json`): the big boards
+  (`demo/fixtures/stereo-tda2030a-amplifier.json`, `demo/fixtures/greenhouse-controller.json`): the big boards
   of part 3. The amplifier's two identical channels make duplicating a selection obvious.
 
 ## How every video goes
@@ -136,7 +136,7 @@ again after the editor changes.
 - **What's there to reuse**: the current demo's scenes (`demo/scenes/`: building the blinker, the
   autorouter, 3D and build mode, KiCad, stripboard, bigger boards, custom parts, sharing, AI), the
   schematic videos' (`demo/schematic/`: drawing, placing, tracing, editing, layout and paper, drawing
-  from a board), the tour's clips (`tools/demo-video/scenes/tour/`), and `lib/blinker.cjs`, which
+  from a board), and `lib/blinker.cjs`, which
   builds the blinker part by part and stops if the result isn't the example.
 - **New example boards**: `examples/555-metronome.json`, the metronome with its schematic, breadboard
   and perfboard (parts 2 to 4: made on camera in part 2, then kept free of warnings, as the blinker

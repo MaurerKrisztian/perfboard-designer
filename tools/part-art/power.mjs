@@ -67,6 +67,23 @@ const sevenSegment = digits => ({height: 8, draw(art, {width: w, height: h}) {
   art.shine(`M${-w / 2 + 0.5} ${-face / 2 - 0.4}L${-w / 2 + w * 0.42} ${-face / 2 - 0.4}L${-w / 2 + w * 0.2} ${face / 2 + 0.4}L${-w / 2 + 0.5} ${face / 2 + 0.4}Z`, 0.1, 30);
 }});
 
+export function hiLink({hiLink: {height, rating, inline}, fallbackLabel, bodyColor, pinLabels}) {
+  return {height, draw(art, {width: w, height: h, pins}) {
+    art.block(0, 0, w, h, bodyColor, {r: 0.6, bevel: 0.55});
+    const color = "#f3f2ee", y = inline ? -2.7 : 0;
+    art.text("Hi-Link", 0, y - 2.2, 3.4, {color});
+    art.rect(0, y, 16, 0.16, {fill: color});
+    art.text(rating, 0, y + 1.5, 1.7, {color});
+    art.text(fallbackLabel, 0, y + 4, 2, {color});
+    pins.forEach(({x, z}, i) => {
+      const row = inline ? 6 : z;
+      art.circle(x, row, 0.42, {fill: color});
+      art.text(pinLabels[i], inline ? x : x - Math.sign(x) * 2.4, inline ? row - 1.7 : row, inline ? 1.1 : 1.25, {color});
+    });
+    return roundRect(0, 0, w, h, 0.6);
+  }};
+}
+
 export const POWER = {
   "seven-segment": sevenSegment(["abcdefg."]),
   "seven-segment-4": sevenSegment(["bc", "abged.", "abcdg", "bcfg"]),

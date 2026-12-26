@@ -125,11 +125,6 @@ export type UsageEvent =
   // each time it's opened).
   | {name: "demo_video_open"; opened_by: "first_visit" | "help"}
   | {name: "demo_video_play"; opened_by: "first_visit" | "help"}
-  // The slide tour, opened at a chapter from Help or the demo video's Take the quick tour (by
-  // itself on a first visit before the demo video took its place), and each chapter watched to its
-  // last slide.
-  | {name: "tour_open"; tour_chapter: string; opened_by: "help" | "demo_video"}
-  | {name: "tour_finish"; tour_chapter: string}
   // The invitation to the Discord server shown (once per browser, after a while in the editor), and its
   // link followed, from the invitation or from Help › Join the Discord.
   | {name: "discord_invite"}

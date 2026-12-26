@@ -96,9 +96,6 @@ export function AppHeader() {
             <ViewMenu control={menu}/>
             <Menu label="Help" control={menu}>
               <MenuItem onClick={() => openDialog({kind: "demo-video"})}>Demo Video...</MenuItem>
-              <MenuItem onClick={() => openDialog({kind: "tour", chapter: "basics"})}>Tour: The Basics...</MenuItem>
-              <MenuItem onClick={() => openDialog({kind: "tour", chapter: "concepts"})}>Tour: How Boards Work...</MenuItem>
-              <MenuItem onClick={() => openDialog({kind: "tour", chapter: "features"})}>Tour: More Features...</MenuItem>
               <MenuLink href="../guide/">User Guide</MenuLink>
               <MenuLink href="../learn/">Layout &amp; Soldering Guides</MenuLink>
               <MenuLink href="../mcp-server/">Design with AI (MCP)</MenuLink>

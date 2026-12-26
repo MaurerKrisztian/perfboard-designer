@@ -1,7 +1,7 @@
 import {initialLayout, layoutProject} from "./layouts";
 import {isPowerName} from "./nets";
 import {partList} from "./part-list";
-import {ProjectFile} from "./project-file";
+import {ProjectFile, projectIcEntries} from "./project-file";
 import {isSolderPath} from "./wire-path";
 
 // Build posts: what someone writes about a board they made (its story, photos and tags), published
@@ -386,7 +386,7 @@ export function boardProblem(file: ProjectFile): string | undefined {
 // oneself doesn't).
 export function publicBoard(file: ProjectFile): ProjectFile {
   const chips = new Set([...file.placedIcs, ...(file.breadboard?.placedIcs ?? [])].map(ic => ic.name));
-  const board = {...file, customIcs: file.customIcs.filter(ic => chips.has(ic.name))};
+  const board = {...file, customIcs: projectIcEntries(file.customIcs.filter(ic => chips.has(ic.name)), file)};
   delete board.description;
   return board;
 }

@@ -13,7 +13,7 @@ after(() => vite.close());
 const post = await vite.ssrLoadModule("/src/project-file/build-post.ts");
 const {readProjectFile} = await vite.ssrLoadModule("/src/project-file/read-project-file.ts");
 const {html, scriptJson} = await vite.ssrLoadModule("/mcp/src/build-posts/site/html.ts");
-const example = name => readProjectFile(JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), "utf8"))).project;
+const example = (name, folder = "examples") => readProjectFile(JSON.parse(readFileSync(new URL(`../${folder}/${name}.json`, import.meta.url), "utf8"))).project;
 const words = {title: "A blinker on perfboard", summary: "One LED, one 555 and seven other parts.", story: "", tags: [], author: "Ada", built: false};
 
 test("a post's address keeps its id whatever its title becomes", () => {
@@ -46,7 +46,7 @@ test("a build needs a photo of it or a few sentences about it", () => {
 });
 
 test("a board nobody could solder is too big to publish", () => {
-  const board = example("greenhouse-controller");
+  const board = example("greenhouse-controller", "demo/fixtures");
   assert.equal(post.boardProblem(board), undefined);
   assert.equal(post.boardProblem({...board, board: {...board.board, cols: 200, rows: 200}}), undefined);
   assert.ok(post.boardProblem({...board, board: {...board.board, cols: 201, rows: 200}}));
@@ -67,7 +67,7 @@ test("what's sent is tidied: one line where one belongs, nothing hidden in it", 
 });
 
 test("the project suggests the words to start from", () => {
-  const amplifier = example("lm386-amp-off-board"), {description} = amplifier;
+  const amplifier = example("lm386-amp-off-board", "demo/fixtures"), {description} = amplifier;
   assert.equal(post.suggestedTitle("", description), "LM386 mini amplifier, with the parts on its case");
   assert.equal(post.suggestedTitle("Bench amp", description), "Bench amp");
   assert.ok(post.suggestedStory(description).startsWith("A small speaker amplifier on a perfboard"));

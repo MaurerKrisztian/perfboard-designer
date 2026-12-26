@@ -23,6 +23,8 @@ const ICONS = {
   // A soldering iron, its tip dripping: the build guide.
   "iron": `<path d="M4 20l5-5" stroke-width="4"/><path d="M9 15l6.5-6.5L20 4"/><path d="m13.8 6.8 3.4 3.4"/><path d="M20.5 8.5v2.5"/>`,
   "check": `<path d="M4 12.5l5 5L20 6.5"/>`,
+  // An open book: a part's datasheet.
+  "datasheet": `<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2z"/><path d="M12 6.5v14"/>`,
   "cut": `<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>`,
   "solder-path": `<path d="M5 5v14h14" stroke-width="4" opacity=".5"/><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>`,
   "chevron-left": `<path d="m15 18-6-6 6-6"/>`,

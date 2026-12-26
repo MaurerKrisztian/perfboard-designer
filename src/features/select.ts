@@ -435,11 +435,21 @@ function listenOnWindow(): () => void {
 
 // Mouse and pen on the board's canvas. Returns a function that detaches it again.
 export function attachMouseInput(canvas: HTMLCanvasElement): () => void {
+  // A selection box can start on the empty background beyond the canvas.
+  const viewport = Canvas.viewport;
+  function onBackgroundDown(e: PointerEvent) {
+    if (e.target !== viewport || e.pointerType === 'touch' || e.button !== 0) return;
+    if (ViewState.spacePanHeld || ViewState.solderSide || buildModeHasBoard() || !addsToSelection(e)) return;
+    e.preventDefault();
+    boardMouseDown(e);
+  }
+  viewport.addEventListener('pointerdown', onBackgroundDown);
   canvas.addEventListener('pointerdown', boardMouseDown);
   canvas.addEventListener('dblclick', boardDoubleClick);
   canvas.addEventListener('contextmenu', onContextMenu);
   const stopListening = listenOnWindow();
   return () => {
+    viewport.removeEventListener('pointerdown', onBackgroundDown);
     canvas.removeEventListener('pointerdown', boardMouseDown);
     canvas.removeEventListener('dblclick', boardDoubleClick);
     canvas.removeEventListener('contextmenu', onContextMenu);

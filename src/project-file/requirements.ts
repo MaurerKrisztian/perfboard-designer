@@ -37,6 +37,7 @@ export type RequiredPart =
       heightPin: number;
       pinDescription: Record<number, string>;
       category?: string;
+      datasheet?: string;
     };
 
 export interface RequiredComponent {

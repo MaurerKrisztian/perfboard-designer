@@ -4,10 +4,10 @@
 // Kept short: clients cut instructions off at about 2 KB. The rest is in the guide below.
 export const INSTRUCTIONS = `Perfboard Designer (https://perfboarddesigner.com) edits schematics, breadboards, perfboards and stripboards. Share previewUrl before continuing so the user can watch. Keep the same projectId.
 
-1. Find parts with list_parts, then get_part with ids for pins, polarity and size.
-2. Start a schematic with create_circuit, e.g. {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. For a board first: new_project. Pass its projectId to the other tools.
+1. Use list_parts, then get_part for pins, polarity, size and datasheets. Check each link type.
+2. Start a schematic with create_circuit, e.g. {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. To start with a board, use new_project. Reuse its projectId.
 3. Read get_schematic (format "spec" for reusable pins, "drawing" for geometry) and render_board view "schematic". Preserve manual work. edit_project has update_part, add_symbol, connect, disconnect, rename_net and auto_layout. set_schematic needs replace: true to replace a drawing.
-4. simulate runs the circuit: fix reported problems. Run it on the finished board too.
+4. Run simulate and fix reported problems. Repeat on the finished board.
 5. For a board, edit_project with set_board, then autoplace (or add_part by ref: related parts together, connectors at edges), then autoroute. Without a schematic or saved nets, supply expectNets (e.g. [["U1.8","R1.1"],...]). Inspect errors, warnings and render_board format "png". Move parts and autoroute fromScratch, or add_wire from/to with via for bends. Check again.
 6. Give the user make_share_link's result; store: true adds a public snapshot where offered. show_board shows it in chat (MCP Apps).
 
@@ -36,6 +36,10 @@ On the hosted server, new_project, create_circuit, read_share_link and get_proje
 7. Make it neat and solderable (see Laying it out well): look at render_board with format "png", then rework what's messy. Move parts and autoroute with fromScratch to wire it all again around them, try other settings (dryRun compares them), or change wires by hand with edit_project: add_wire with "from" and "to", and "via" for the holes a wire bends at on its way (either end can be a pin by name, "U1.7" or "D1.K", for the hole it's in), update_wire and remove_wires. A net the router couldn't wire: give it room and autoroute it again (only), or wire it by hand. Check again (errors, warnings, expectNets). Don't stop at the first board that's right.
 8. make_share_link with the projectId: give the user the link it returns. The link carries the whole board and needs no server. Where available, "image" gives an SVG address for clients that display linked pictures. With store: true or storeAs: "led-blinker", also publish a fixed snapshot without sign-in. Give the user both links. Snapshots are publicly listed and expire after a year unopened. For a live link, sign in to the editor and choose Share.
 9. show_board shows the user the board right in the chat, as the editor draws it, with a button that opens it in the editor: in clients that show MCP Apps (e.g. Claude, ChatGPT), where a Markdown image from a link isn't shown. Elsewhere it shows nothing, so give the link too. The picture goes to the user, not to you: render_board with format "png" is the one for you to look at.
+
+## Part documentation
+
+get_part returns a fixed \`datasheet.url\` when available. Ask with {"id":"transistor","value":"BC547B"} for a model, or {"projectId":"…","ref":"Q1"} for the actual part in a project, including custom parts. The catalog pins and placement example still describe the package. Check \`datasheet.type\` before using a link. For "exact", check \`about\` for a chip inside a module and \`pinout\` for a pin diagram. "example" is one representative model only. "footprint" shows an example package drawing from the supplier. If \`approximateFootprint\` is true, check the dimensions and pin order against the physical part. "custom" is an unverified link supplied by the project author. The server does not fetch links.
 
 ## The board
 

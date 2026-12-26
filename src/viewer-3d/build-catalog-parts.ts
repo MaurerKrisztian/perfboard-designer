@@ -37,6 +37,7 @@ import {buildPanelButton} from "./parts/panel-button";
 import {buildPhoneJack} from "./parts/phone-jack";
 import {buildPushButton, buildTactileSwitch} from "./parts/push-button";
 import {buildRcaJack} from "./parts/rca-jack";
+import {buildHiLink} from "./parts/hi-link";
 import {buildRelay} from "./parts/relay";
 import {buildRgbLed} from "./parts/rgb-led";
 import {buildRockerSwitch} from "./parts/rocker-switch";
@@ -57,6 +58,7 @@ import {buildUltrasonicSensor} from "./parts/ultrasonic-sensor";
 
 export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, definition: AdvancedComponentDefinition | undefined, offsets: PinOffset[]): Group | null {
   if (!definition) return null;
+  if (definition.hiLink) return buildHiLink(kit, definition, definition.hiLink);
   if (definition.spacerHeightMm) return buildBrassSpacer(kit, definition.spacerHeightMm, bodyBounds(definition).width / 2);
   if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs", part.upright);
   switch (part.definitionId) {

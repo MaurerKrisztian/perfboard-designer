@@ -34,9 +34,12 @@ export interface PartFront {
 // components, these pins are rigid: their spacing is fixed by the physical part, not
 // chosen by the user, so placement only needs an anchor point + rotation.
 export interface AdvancedComponentDefinition {
+  // A generic layout without a matching mechanical drawing. Check the physical part before building.
+  approximateFootprint?: true;
   id: string;
   // Where the part is listed in the Components panel tree (see catalog-categories.ts).
   category: CategoryId;
+  hiLink?: {height: number; rating: string; inline: boolean};
   name: string;
   // Extra search terms (abbreviations, part families) that don't appear in `name`.
   keywords?: string[];
@@ -369,6 +372,39 @@ function brassSpacer(height: number): AdvancedComponentDefinition {
   };
 }
 
+// Hi-Link 2M, PM and 5M, top views in docs/component-footprints.md. Centre each
+// case on the outermost snapped holes to share the pitch error between leads.
+function hiLinkModules(watts: 2 | 3 | 5): AdvancedComponentDefinition[] {
+  const inline = watts === 2;
+  const outputs: [string, number][] = watts === 3
+    ? [["PM01", 5], ["PM03", 3.3], ["PM12", 12]]
+    : [5, 3.3, 9, 12, 15, 24].map(volts => [`${watts}M${String(Math.floor(volts)).padStart(2, "0")}`, volts]);
+  const height = {2: 19, 3: 15, 5: 18}[watts];
+  return outputs.map(([suffix, volts]) => {
+    const model = `HLK-${suffix}`;
+    return {
+      id: model.toLowerCase(), refPrefix: "M", category: "modules.power",
+      name: `Hi-Link ${model} AC-DC Power Supply (${volts} V, ${watts} W)`, fallbackLabel: model,
+      keywords: ["hilink", "hi link", model.replace("-", ""), "acdc", "ac to dc", "mains", "converter", "module", `${volts}v`, `${watts}w`],
+      hiLink: {height, rating: `${volts} VDC / ${watts} W`, inline},
+      bodyColor: "#292a2d", pinLabels: ["AC", "AC", "-Vo", "+Vo"],
+      ...(inline ? {
+        pinOffsets: [0, 2, 8, 9].map(dx => ({dx, dy: 0})),
+        ...moduleBoardMm(30, 16, 15 - 4.5 * 2.54, 8),
+        pinLabelOffset: LABEL_BELOW_PINS,
+      } : watts === 3 ? {
+        pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 11, dy: -2}, {dx: 11, dy: 4}],
+        ...moduleBoardMm(34.8, 20.5, 17.4 - 5.5 * 2.54, 10.25 - 2.54),
+        pinLabelOffsets: padLabelSpots(2, 2),
+      } : {
+        pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 13, dy: -2}, {dx: 13, dy: 5}],
+        ...moduleBoardMm(38, 23, 19 - 6.5 * 2.54, 11.5 - 1.5 * 2.54),
+        pinLabelOffsets: padLabelSpots(2, 2),
+      }),
+    };
+  });
+}
+
 export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     id: "transistor", refPrefix: "Q", category: "semiconductors.transistors", name: "Transistor (TO-92)", fallbackLabel: "Q",
@@ -596,7 +632,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // 5 × 5 mm body, 6 mm to the top of the plunger. Allow one unused hole between the leads.
-    id: "tactile-2pin-6mm", refPrefix: "SW", category: "switches", name: "Tactile Switch (2-pin, 6 mm tall)", fallbackLabel: "BTN",
+    id: "tactile-2pin-6mm", refPrefix: "SW", category: "switches", name: "Tactile Switch (2-pin, 6 mm tall, approximate)", approximateFootprint: true, fallbackLabel: "BTN",
     symbol: "push-button",
     keywords: ["push button", "pushbutton", "6mm button", "6 mm button", "2-pin button", "2 pin button", "two pin", "two lead", "momentary", "normally open", "spst", "5x5"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
@@ -607,7 +643,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     // Self-locking DPDT switch: two rows of three at 2.5 mm, 6 mm apart, formed to 2.54 mm and a
     // 2-hole row spacing. The middle pin of each row is that pole's common.
     id: "latching-switch", refPrefix: "SW", category: "switches", name: "Latching Push Switch (8 × 8 mm DPDT, formed)", fallbackLabel: "LATCH",
-    keywords: ["self locking", "push on push off", "power switch", "dpdt", "8x8"],
+    keywords: ["self locking", "push on push off", "power switch", "dpdt", "8x8", "482793"],
+    pinLabels: ["1", "COM1", "3", "4", "COM2", "6"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}, {dx: 2, dy: 0}, {dx: 0, dy: -2}, {dx: 1, dy: -2}, {dx: 2, dy: -2}],
     bodyOutline: rectangularOutline(-0.575, -2.575, 2.575, 0.575), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: 0}
@@ -864,7 +901,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     // The little USB-C power board, about 11 × 13 mm: the receptacle at the top with 5.1 kΩ from CC1
     // and CC2 to ground, so a USB-C charger gives it 5 V, and two pads two holes apart. No data lines.
-    id: "usb-c-power-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin)", fallbackLabel: "USB-C",
+    id: "usb-c-power-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin, approximate)", approximateFootprint: true, fallbackLabel: "USB-C",
     keywords: ["usb-c", "usb c", "type-c", "type c", "power input", "5v", "charger", "vbus", "module"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}], pinLabels: ["VBUS", "GND"], bodyColor: "#1c3f86",
     ...moduleBoard(-1.15, -4.4, 3.15, 0.6), pinLabelOffset: LABEL_ABOVE_PINS,
@@ -1024,7 +1061,10 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     ...moduleBoardMm(18, 20, 2.65, 18.73), pinLabelOffset: LABEL_ABOVE_PINS,
     front: {side: "up", what: "card slot"}
   },
-  // Power modules have bare pads, not a header, and their spacing varies by maker: these spans are
+  ...hiLinkModules(2),
+  ...hiLinkModules(3),
+  ...hiLinkModules(5),
+  // These power modules have bare pads, not a header, and their spacing varies by maker: these spans are
   // the nearest holes, for stiff wire legs or header pins bent to fit.
   {
     // 43 × 21 mm step-down board: pads about 40 × 17.8 mm apart, input at one end, output at the other.

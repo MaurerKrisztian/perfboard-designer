@@ -79,9 +79,10 @@ J and K move, A approves, L keeps a build to its link, X takes it down, S select
 Admins can also press T to approve and trust an author or Z to undo the last moderation action.
 
 **What the server points out** (`mcp/src/build-posts/flags.ts`), none of which refuses a build:
-- suspicious, so it waits under either setting: links to sites it doesn't know, words spam uses, an email
-  address or phone number, a public name that could be taken for the site's own, the same board as somebody
-  else's earlier build, a title in capitals;
+- suspicious, so it waits under either setting: links to sites it doesn't know (in what's written, or in
+  the board: the datasheets of the author's own parts, or a note), words spam uses, an email address or
+  phone number, a public name that could be taken for the site's own, the same board as somebody else's
+  earlier build, a title in capitals;
 - only worth knowing: no photo, little text, the author's first build.
 
 **Changes.** A live build its author changes stays live, and comes back to *To look at* marked as changed. It

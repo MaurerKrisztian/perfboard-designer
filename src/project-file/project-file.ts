@@ -212,6 +212,10 @@ export interface SavedIc {
   // The catalog category the chip was placed from; "modules…" parts are drawn as boards. Absent in
   // files from before this was recorded.
   category?: string;
+  // A user-made chip's datasheet: a link to it, http or https, at most 500 characters
+  // (keptDatasheetLink in src/parts/datasheets.ts). A built-in chip's is known by its name and
+  // isn't in the file. Older readers skip it.
+  datasheet?: string;
 }
 
 export interface SavedStandardComponent {
@@ -256,6 +260,7 @@ export interface SavedAdvancedComponent {
   // fixed-pin part (e.g. "transistor", a TO-92), it's that part's package with its own name and pin
   // names: the package decides its pins' holes (`cols`, `rows` and each `at` are written to match,
   // so a reader without shapes still finds the same pins) and how it's drawn; `color` is unused.
+  // `datasheet` may link to its datasheet, as a chip's does.
   custom?: CustomPartSpec;
 }
 
@@ -269,6 +274,8 @@ export interface SavedCustomIc {
   pinDescription: Record<number, string>;
   // Where the part is listed in the Components panel; absent in files from before the catalog.
   category?: string;
+  // A link to its datasheet, as a placed chip's.
+  datasheet?: string;
 }
 
 // The order to build the board in, as its maker set it (version 12): the steps of its build guide,
@@ -347,4 +354,24 @@ export interface ProjectFile {
   placedStandardComponents: SavedStandardComponent[];
   placedAdvancedComponents: SavedAdvancedComponent[];
   customIcs: SavedCustomIc[];
+}
+
+// Project files carry the browser's custom IC catalog. Only repeat a catalog link if the same
+// name and URL are already in the project itself. Unrelated chips can share a name.
+export function projectIcEntries(catalog: SavedCustomIc[], project: Pick<ProjectFile, "placedIcs" | "breadboard" | "schematic" | "requirements">): SavedCustomIc[] {
+  if (!catalog.some(ic => ic.datasheet)) return catalog;
+  const links = new Set<string>();
+  const remember = ({name, datasheet}: Pick<SavedCustomIc, "name" | "datasheet">) => {
+    if (datasheet) links.add(JSON.stringify([name, datasheet]));
+  };
+  project.placedIcs.forEach(remember);
+  project.breadboard?.placedIcs.forEach(remember);
+  for (const {part} of project.schematic?.symbols ?? []) if (part.kind === "ic") remember(part);
+  for (const {part} of project.requirements?.components ?? []) if (part?.kind === "ic") remember(part);
+  return catalog.map(ic => {
+    if (!ic.datasheet || links.has(JSON.stringify([ic.name, ic.datasheet]))) return ic;
+    const copy = {...ic};
+    delete copy.datasheet;
+    return copy;
+  });
 }

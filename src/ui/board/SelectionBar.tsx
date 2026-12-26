@@ -1,7 +1,8 @@
+import {useDatasheetWords} from "../hooks/use-datasheet-words";
 import {SelectionState} from "../../state/SelectionState";
 import {Icon} from "../components/Icon";
 import {shallowEqual, useEditor} from "../hooks/use-editor";
-import {ACTIONS, availableActions, deselect, MENU_ONLY, runSelectionAction, selectionLabel} from "./selection-actions";
+import {ACTIONS, selectedDatasheet, availableActions, deselect, MENU_ONLY, runSelectionAction, selectionLabel} from "./selection-actions";
 
 // What can be done to the selected part, wire or pad (or to several parts and wires), as a bar
 // floating over the board's bottom edge: the same actions as the context menu. It stays up while
@@ -11,6 +12,7 @@ export function SelectionBar() {
   const adding = useEditor(() => SelectionState.adding);
   const label = useEditor(selectionLabel);
   const actions = useEditor(() => availableActions().filter(action => !MENU_ONLY.includes(action)), shallowEqual);
+  const sheet = useDatasheetWords(selectedDatasheet);
   // On narrow screens, balance long selections over two rows, including the close button.
   const columns = Math.ceil((actions.length + 1) / 2);
   return (
@@ -18,7 +20,8 @@ export function SelectionBar() {
       style={{gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`}}>
       <span className="selection-bar-label">{label}</span>
       {actions.map(action => {
-        const {icon, label, title} = ACTIONS[action];
+        const {icon} = ACTIONS[action];
+        const {label, title} = action === "datasheet" && sheet ? sheet : ACTIONS[action];
         const toggle = action === "select-more";
         const className = action === "delete" ? "is-danger" : toggle && adding ? "is-on" : undefined;
         return (

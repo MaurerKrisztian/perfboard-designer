@@ -31,6 +31,8 @@ export class Ic implements PlacedPart {
   public category: CategoryId = "ics.custom";
   // The IC_DEFINITIONS entry a built-in template came from; undefined for custom parts.
   public definitionId?: string;
+  // A custom part's link to its datasheet (src/parts/datasheets.ts), which each placed one carries.
+  public datasheet?: string;
   // Set on the armed copy of a catalog template (see selectIc); undefined everywhere else.
   public armedFrom?: Ic;
   public rotationAngle = 0; // 0, 90, 180, 270
@@ -70,6 +72,7 @@ export class Ic implements PlacedPart {
       heightPin: ic.heightPin,
       pinDescription: ic.pinDescription,
       category: ic.category,
+      ...(ic.datasheet ? {datasheet: ic.datasheet} : {}),
     }));
   }
 
@@ -90,6 +93,7 @@ export class Ic implements PlacedPart {
       if (data.id !== undefined) newIc.id = data.id;
       // Entries saved before categories existed have none, and land in ICs > Custom.
       newIc.category = isCategoryId(data.category) ? data.category : "ics.custom";
+      newIc.datasheet = data.datasheet;
       Ic.IC_CONTAINER.push(newIc);
       added++;
     }
@@ -157,6 +161,7 @@ export class Ic implements PlacedPart {
       pinDescription: this.pinDescription || {},
       at: toGridPos(this.topLeftDot ?? {x: 0, y: 0}),
       category: this.category,
+      ...(this.datasheet ? {datasheet: this.datasheet} : {}),
     };
   }
 
@@ -173,6 +178,7 @@ export class Ic implements PlacedPart {
     copy.category = this.category;
     copy.mounting = this.mounting;
     copy.definitionId = this.definitionId;
+    copy.datasheet = this.datasheet;
     return copy;
   }
 
@@ -213,14 +219,17 @@ export interface CustomIcSpec {
   heightPin: number;
   pinDescription: Record<number, string>;
   category: CategoryId;
+  datasheet?: string;
 }
 
 // Saves a custom chip from the IC editor: a new catalog entry, or `editing`'s new shape. Chips
-// already placed on the board keep their own copy.
+// already placed on the board keep their own copy; a new link to its datasheet is given to those by
+// updateCustomIc() (edit-custom-part.ts), which an edit goes through.
 export function saveCustomIc(spec: CustomIcSpec, editing?: Ic) {
   if (!editing) {
     const ic = new Ic(spec.widthPin, spec.heightPin, spec.pinDescription, spec.name, true);
     ic.category = spec.category;
+    ic.datasheet = spec.datasheet;
     Ic.add(ic, true);
     return ic;
   }
@@ -229,6 +238,7 @@ export function saveCustomIc(spec: CustomIcSpec, editing?: Ic) {
   editing.heightPin = spec.heightPin;
   editing.pinDescription = spec.pinDescription;
   editing.category = spec.category;
+  editing.datasheet = spec.datasheet;
   Ic.saveCustomIcsToLocalStorage();
   notifyCatalogChanged();
 }

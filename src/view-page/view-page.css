@@ -527,6 +527,27 @@
   line-height: 1.25;
 }
 
+/* A part's datasheet, beside its name. */
+.view-datasheet {
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.72rem;
+  display: inline-flex;
+  flex: none;
+  margin: -0.3rem;
+  padding: 0.4rem;
+  color: var(--text-muted);
+}
+
+.view-datasheet:hover {
+  color: #67e8f9;
+}
+
+.view-datasheet:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--accent-cyan);
+}
+
 .view-table .view-col-qty {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;

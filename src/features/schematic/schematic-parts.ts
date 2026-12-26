@@ -42,6 +42,7 @@ export function icPlan(ic: Ic): RequiredPart {
   return {
     kind: "ic", name: ic.name, widthPin: ic.widthPin, heightPin: ic.heightPin,
     pinDescription: {...ic.pinDescription}, ...(ic.category ? {category: ic.category} : {}),
+    ...(ic.datasheet ? {datasheet: ic.datasheet} : {}),
   };
 }
 

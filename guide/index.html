@@ -165,11 +165,7 @@
           <p>
             Open the <a href="../app/">designer</a>. A small perfboard is ready to use, and your work
             is saved in the browser as you go, so there's nothing to set up first. On your first visit
-            the <a href="../watch/">demo video</a> opens, a narrated tour of everything the editor does;
-            watch it again from <strong>Help › Demo Video</strong>. For something shorter,
-            <strong>Help › Tour</strong> shows the basics in six steps, then offers a chapter on how
-            boards work (what wires and solder paths join, the solder side and stripboard strips) and
-            one on more features. The clips in this guide come from that tour.
+            the <a href="../watch/">demo video</a> opens. You can replay it from <strong>Help › Demo Video</strong>.
           </p>
           <ol class="steps">
             <li>
@@ -281,12 +277,6 @@
             top, jacks at the sides. The box beside it sets how many holes of room there are on each
             side.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Parts off the board</span></div>
-            <video src="../tour/off-board.mp4" poster="../tour/off-board.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="Parts off the board"></video>
-            <figcaption>Off-board parts keeps room round the board: a pot placed there and wired to a pin header ends in dupont plugs, on the flat board and in 3D.</figcaption>
-          </figure>
           <p>
             Wire them to the board with the Wire tool: from a hole on the board to a pin of the part off
             it. Off the board there are no holes and no copper, so a wire's end joins only the pin it's
@@ -330,12 +320,6 @@
             (with OLEDs and character LCDs), sensors, batteries (with a 9 V battery on its snap), relays,
             buzzers and speakers, and motors (a micro servo, a 28BYJ-48 stepper and a DC motor).
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Placing parts</span></div>
-            <video src="../tour/parts.mp4" poster="../tour/parts.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="Placing parts"></video>
-            <figcaption>Search the parts list, pick a part, and click where its leads go.</figcaption>
-          </figure>
           <p>
             Choose <strong>Part</strong> or press <kbd>A</kbd> or <kbd>/</kbd> to search by name, value or part number,
             such as "555", "header" or "electrolytic". In the popup, narrow the list by category,
@@ -419,9 +403,9 @@
           </p>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Layout</span></div>
-            <img src="../images/hero-board.webp" width="1440" height="960" loading="lazy" decoding="async"
-                 alt="A perfboard layout in Perfboard Designer with an Arduino Nano, an NE555 timer, logic chips, a MOSFET, a potentiometer, LEDs, resistors and colored jumper wires on the hole grid" />
-            <figcaption>Chips, dev boards and two-lead parts on a perfboard, with part labels turned on.</figcaption>
+            <img src="../images/learn/blinker-perfboard.webp" width="1440" height="1074" loading="lazy" decoding="async"
+                 alt="The 555 LED blinker on green perfboard with silver solder paths and a red jumper" />
+            <figcaption>A 555 timer, resistors, capacitors and an LED on perfboard.</figcaption>
           </figure>
         </section>
 
@@ -434,14 +418,10 @@
             own: values understand the usual prefixes, <code>4k7</code>, <code>4.7k</code>,
             <code>100n</code>, <code>10u</code>. The drawing
             follows the value: a resistor gets the right color bands, and a ceramic capacitor the
-            three-digit code printed on it (such as 104 for 100 nF).
+            three-digit code printed on it (such as 104 for 100 nF). A transistor, MOSFET or diode takes
+            its part number, such as <code>2N3904</code>, which also finds
+            <a href="#datasheets">its datasheet</a>.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Values and colours</span></div>
-            <video src="../tour/values-colors.mp4" poster="../tour/values-colors.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="Values and colours"></video>
-            <figcaption>A resistor's value sets its colour bands; an LED's colour is picked from a menu.</figcaption>
-          </figure>
           <p>
             For an LED, <strong>Change Color</strong> picks red, green, blue, yellow or RGB. Click
             <strong>Labels</strong> above the board to show every part's name and value right on the
@@ -472,6 +452,25 @@
             pins are numbered row by row from its top-left pin, and their names move with them when
             you rotate it.
           </p>
+          <p id="datasheets">
+            To open a part’s documentation, use the open book in the parts list, or select a
+            part on the board or schematic and look for <strong>Datasheet</strong>,
+            <strong>Example</strong> or <strong>Footprint</strong>. You can also right-click a part
+            on the board. The PDF opens in a new tab. For many modules the datasheet covers the chip
+            on the module. Point at the button to see which one.
+          </p>
+          <p>
+            <strong>Example</strong> opens a reference for one model in the same family. Your part
+            may have different ratings or pin order. <strong>Footprint</strong> opens a supplier’s
+            dimensional drawing for an example package. Parts marked <strong>approximate</strong>
+            have no matching drawing. Check their dimensions and pin order before assembly.
+          </p>
+          <p>
+            For a transistor or diode, set its <strong>Value</strong> to the part number printed on it,
+            or pick a suggested number. A recognized number such as <code>BC547B</code> opens its
+            datasheet in place of the example. You can also <a href="#own-datasheet">add a link to
+            your own parts</a>.
+          </p>
         </section>
 
         <section id="custom-ics">
@@ -487,12 +486,6 @@
             Use <strong>Back</strong> to change the type. Once you save the new part, click or tap to place it
             on the board or schematic.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">A custom module</span></div>
-            <video src="../tour/custom-part.mp4" poster="../tour/custom-part.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="A custom module"></video>
-            <figcaption>Custom part… makes a module: name it, click its pins, save it and place it.</figcaption>
-          </figure>
           <h3>IC chips and dev boards</h3>
           <p>For a part with two rows of pins, like a DIP chip or an ESP32 board, set:</p>
           <ul>
@@ -539,9 +532,18 @@
             lists it next to its package (a TO-92 under Semiconductors › Transistors). The board
             and 3D view show the package you picked with your pin names.
           </p>
+          <h3 id="own-datasheet">A datasheet for your part</h3>
+          <p>
+            Each of these takes a <strong>Datasheet link</strong> (optional): paste the PDF's web address
+            and the part gets a <strong>Datasheet</strong> button like any other. The link goes along
+            with every board that has the part, for whoever opens it. A part named after a number the
+            editor knows, such as BC337 or LM358N, has its datasheet without a link.
+          </p>
+          <h3>Change or delete one</h3>
           <p>
             Click <strong>✎</strong> beside a custom part in the list to change it, or
-            <strong>✕</strong> to delete it. Parts already on a board keep the way they were placed:
+            <strong>✕</strong> to delete it. Parts already on a board keep the way they were placed
+            (only a new datasheet link reaches them, on the board that's open):
             custom parts are kept in your browser and travel with every project and share link that
             uses them, so a board opens with its parts intact on any computer.
           </p>
@@ -567,12 +569,6 @@
             <strong>Start Wire Here</strong>. On a phone, dragging pans the board instead: see
             <a href="#phone">On a phone or tablet</a>.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The wire tool</span></div>
-            <video src="../tour/wires.mp4" poster="../tour/wires.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="The wire tool"></video>
-            <figcaption>Press W, click one pin, then the other; empty holes on the way bend the wire.</figcaption>
-          </figure>
           <p>
             To route a wire your own way, click <strong>Wire Tool</strong> or press <kbd>W</kbd>, then
             click the hole where the wire starts and each hole on its way:
@@ -602,12 +598,6 @@
             Click a wire with the Select tool and it shows handles: a white one on each bend and a
             small dot in the middle of each straight stretch.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Bending a wire</span></div>
-            <video src="../tour/reshape-wire.mp4" poster="../tour/reshape-wire.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="Bending a wire"></video>
-            <figcaption>Drag a selected wire to pull out a bend, drag the bend to move it, and Straighten takes it out.</figcaption>
-          </figure>
           <ul>
             <li><strong>Drag the wire</strong> anywhere along it (or by its middle dot) to pull out a new bend. It follows the pointer from hole to hole.</li>
             <li><strong>Drag a bend</strong> to move it. Let go of it in line with the holes either side and it's gone.</li>
@@ -623,12 +613,6 @@
             move a long run out of a crowded board. It shows faded in the normal view, and at full
             strength in the solder side view. Select it and choose <strong>To top</strong> to bring it back.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">A wire on the solder side</span></div>
-            <video src="../tour/wire-back.mp4" poster="../tour/wire-back.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="A wire on the solder side"></video>
-            <figcaption>To solder side moves the selected wire under the board; the solder side view shows it in full.</figcaption>
-          </figure>
           <h3>How wires connect</h3>
           <p>
             Give a top jumper its own hole next to a header or socket, then bridge the two pads with
@@ -649,12 +633,6 @@
             <strong>Connect to Wire</strong>, or select the part and click <strong>Connect to
             wire</strong> in the bar. The wire is split there and joined to it.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Crossing wires</span></div>
-            <video src="../tour/wires-join.mp4" poster="../tour/wires-join.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="Crossing wires"></video>
-            <figcaption>Two wires that cross stay apart: the Nets panel lists two separate nets.</figcaption>
-          </figure>
           <p>
             Every hole you'll solder, one holding a pin, a lead or a wire's end, shows silver solder
             inside its copper ring, so you can see at a glance where the joints are. A hole a wire
@@ -669,12 +647,6 @@
             it exactly like a wire: click the holes it runs through, or drag from one hole to another.
             The editor draws it as silver solder with a bead on each hole, under the jumper wires.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Solder paths</span></div>
-            <video src="../tour/solder-paths.mp4" poster="../tour/solder-paths.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="Solder paths"></video>
-            <figcaption>A solder path joins every hole it runs over, so a second one can join it anywhere along it.</figcaption>
-          </figure>
           <ul>
             <li><strong>A solder path connects every hole it runs over</strong>: its ends, its bends and each hole along the way, plus any other solder path it touches. Run it only over holes that should be joined.</li>
             <li>It has no color or thickness. Select, bend, erase and undo work on it the same as on a wire.</li>
@@ -698,24 +670,6 @@
             <li><strong>Note</strong>: click a hole to write a note on it, such as "to 9V battery" or "solder last". Notes show in the bar below the board when you point at the hole. With a hole selected, <kbd>D</kbd> adds a note and <kbd>Shift</kbd>+<kbd>D</kbd> removes it.</li>
             <li><strong>Undo</strong> and <strong>Redo</strong> with <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>. On macOS you can use <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>. You can also use the arrow buttons above the board. They're greyed out when there's nothing to undo or redo.</li>
           </ul>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Move, rotate and undo</span></div>
-            <video src="../tour/edit-parts.mp4" poster="../tour/edit-parts.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="Move, rotate and undo"></video>
-            <figcaption>Drag a part to move it, R rotates the selected part, and Ctrl+Z and Ctrl+Y undo and redo.</figcaption>
-          </figure>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Select several and duplicate</span></div>
-            <video src="../tour/multi-select.mp4" poster="../tour/multi-select.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="Select several and duplicate"></video>
-            <figcaption>Shift-drag a box round parts and wires to select them, then Ctrl+D puts a copy beside them.</figcaption>
-          </figure>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">A note on a hole</span></div>
-            <video src="../tour/notes.mp4" poster="../tour/notes.webp" width="960" height="562"
-                   controls muted loop playsinline preload="none" aria-label="A note on a hole"></video>
-            <figcaption>The Note tool writes a note on a hole; point at the hole to read it along the foot of the board.</figcaption>
-          </figure>
         </section>
 
         <section id="navigation">
@@ -753,12 +707,6 @@
             same strip are joined without a wire, and the Nets panel counts the strips as
             connections.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Cutting a strip</span></div>
-            <video src="../tour/strips-cuts.mp4" poster="../tour/strips-cuts.webp" width="960" height="562"
-                   controls muted loop playsinline preload="none" aria-label="Cutting a strip"></video>
-            <figcaption>A strip joins both leads of this resistor; the Cut tool breaks the strip between them.</figcaption>
-          </figure>
           <p>
             To separate two parts on one strip, cut it: pick the <strong>Cut</strong> tool (it
             appears in Tools on a stripboard) and click the hole where the strip should break. A cut
@@ -768,7 +716,7 @@
           </p>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Stripboard layout</span></div>
-            <img src="../images/stripboard-layout.webp" width="1440" height="864" loading="lazy" decoding="async"
+            <img src="../images/learn/blinker-stripboard.webp" width="1440" height="1074" loading="lazy" decoding="async"
                  alt="An NE555 LED blinker on a stripboard in Perfboard Designer, with the strips cut under the chip so its two pin rows don't short" />
             <figcaption>A 555 blinker on stripboard: the strips are cut under the chip so its two rows of pins stay apart.</figcaption>
           </figure>
@@ -788,12 +736,6 @@
             can be, for example GND, VCC or OUT, with a ground or supply symbol before a rail. Each
             pin shows its part's icon from the parts list.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The Nets panel</span></div>
-            <video src="../tour/nets.mp4" poster="../tour/nets.webp" width="832" height="520"
-                   controls muted loop playsinline preload="none" aria-label="The Nets panel"></video>
-            <figcaption>Click a net in the Nets panel to light up its holes and wires on the board.</figcaption>
-          </figure>
           <ul>
             <li><strong>Detailed</strong> (the switch at the top of the panel) gives each pin a line
               saying what it is: <strong>D1</strong> LED · Red, cathode (K), or <strong>U1</strong>
@@ -836,12 +778,6 @@
             hole it reaches. Pins in different colours are never connected, even where their wires
             cross.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The circuit view</span></div>
-            <video src="../tour/circuit-view.mp4" poster="../tour/circuit-view.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="The circuit view"></video>
-            <figcaption>Circuit view redraws the board like a circuit diagram; a net lit from the Nets panel shows where its colour runs.</figcaption>
-          </figure>
           <ul>
             <li>Supply rails keep the colours you'd wire them in: the positive supply red, ground
               blue, a negative supply violet. A second positive rail, such as 3V3 beside 5V, gets a
@@ -863,12 +799,6 @@
           <p>
             This checks how the board is wired. To see how the circuit behaves, <a href="#simulate">run it</a>.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">A part in backwards</span></div>
-            <video src="../tour/polarity.mp4" poster="../tour/polarity.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="A part in backwards"></video>
-            <figcaption>An LED turned the wrong way between the supply rails shows under Looks backwards; Turn round fixes it.</figcaption>
-          </figure>
         </section>
 
         <section id="solder-side">
@@ -883,12 +813,6 @@
             the holes it's soldered into, and stops short, with a gap, of any joint it only passes
             over, so you can tell at a glance which joints it belongs to.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The solder side</span></div>
-            <video src="../tour/solder-side.mp4" poster="../tour/solder-side.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="The solder side"></video>
-            <figcaption>Solder side turns the board over, mirrored, with every joint to solder marked.</figcaption>
-          </figure>
           <ul>
             <li>A yellow square marks pin 1 of every chip and other part with more than two pins, so nothing goes in backwards.</li>
             <li>Each part's name sits by its joints, so you can tell which joint is which.</li>
@@ -909,12 +833,6 @@
             <strong>Build guide</strong>, a list of the steps, and a bar over the board shows the step
             you're on.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Build mode</span></div>
-            <video src="../tour/build-mode.mp4" poster="../tour/build-mode.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="Build mode"></video>
-            <figcaption>Build shows the board a step at a time: each step's parts appear marked, to click as you solder them.</figcaption>
-          </figure>
           <ol>
             <li>Each step's parts appear on the board, outlined in blue with a ring on every hole they go in, over what the steps before put on. The steps that come later aren't there yet.</li>
             <li>Point at a line in the panel and its part stands out on the board, the rest of the step faded back, so you can tell which is which; point at a part on the board and its line lights up.</li>
@@ -1199,12 +1117,6 @@
             connections, changed by changing the schematic.
             Pins left out of every net aren't checked, and this checks connectivity, not whether the
             circuit will operate. <strong>Remove list</strong> takes it away.</p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Required connections</span></div>
-            <video src="../tour/required-nets.mp4" poster="../tour/required-nets.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="Required connections"></video>
-            <figcaption>Use current wiring copies the board's connections as the plan; a deleted wire leaves its net unticked.</figcaption>
-          </figure>
 
           <h3 id="kicad">Import a KiCad schematic</h3>
           <p>Drew the circuit in KiCad? Bring its parts and connections in, and lay the board out from
@@ -1347,12 +1259,6 @@
             there just as on the flat one. Press <strong>Layout</strong> (or <strong>Layout view</strong> at the
             top) to go back to the normal view.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The 3D view</span></div>
-            <video src="../tour/view3d.mp4" poster="../tour/view3d.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="The 3D view"></video>
-            <figcaption>3D view shows the board as it will look, and names a part's pins; drag to turn it round, or pick Bottom for its copper side.</figcaption>
-          </figure>
           <h3>Edit in 3D</h3>
           <ul>
             <li><strong>Everything works as on the flat board</strong>: pick a part in the parts list and click where it goes (it stands there, see-through, until you do), draw wires with <kbd>W</kbd>, solder paths with <kbd>S</kbd>, cut strips, add notes, erase, undo and redo. The selection bar, the right-click menu and the keyboard shortcuts are the same too.</li>
@@ -1381,8 +1287,8 @@
           </ul>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">3D view</span></div>
-            <img src="../images/board-3d-detail.webp" width="1000" height="660" loading="lazy" decoding="async"
-                 alt="Close-up of the 3D view of a stereo amplifier board: a red RCA jack, a dual potentiometer, TDA2030A power amplifier chips, a fuse holder, electrolytic capacitors, resistors and jumper wires" />
+            <img src="../images/blinker-3d.webp" width="1500" height="990" loading="lazy" decoding="async"
+                 alt="The 555 LED blinker in 3D with a red LED, timer, capacitors and screw terminal" />
             <figcaption>The 3D view shows how tall parts and wires sit on the finished board.</figcaption>
           </figure>
           <p>The 3D view needs WebGL. If it doesn't open, turn on hardware acceleration in your browser's settings or try another browser.</p>
@@ -1449,12 +1355,6 @@
             shared link without signing in. Sign in to create a live link or a snapshot, or choose
             <strong>Self-contained</strong> to share as a guest.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Sharing a board</span></div>
-            <video src="../tour/save-share.mp4" poster="../tour/save-share.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="Sharing a board"></video>
-            <figcaption>File › Share Link makes a link that opens a copy of the board for anyone.</figcaption>
-          </figure>
           <p>
             <strong>Live link</strong> opens first. Click <strong>Create live link</strong> to share
             a project from your account. The view page follows your saved edits. Opening the link
@@ -1502,7 +1402,7 @@
           <p>
             In the Share dialog, <strong>Opens: View page</strong> makes any of its links open a page
             about the board instead of the editor: its name and size, a picture of it, your description,
-            its parts with their icons and its nets, with buttons that open a copy in the editor,
+            its parts with their icons and datasheets, and its nets, with buttons that open a copy in the editor,
             walk through <a href="#build-mode">building it step by step</a>, download the project PDF and
             show it in 3D. The preview button beside the link
             opens that page in a new tab, as the people you send it to will see it. The picture
@@ -1551,12 +1451,6 @@
             <strong>Black &amp; white</strong>: the board is drawn white, with its wires black, its solder
             grey, larger labels and thick lines that print well on any printer, so what you're building stands out, and it takes less ink. The circuit view keeps its colours. Your choices are remembered for next time.
           </p>
-          <figure class="hero-shot tour-clip">
-            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Component list and PDF</span></div>
-            <video src="../tour/parts-list-pdf.mp4" poster="../tour/parts-list-pdf.webp" width="960" height="600"
-                   controls muted loop playsinline preload="none" aria-label="Component list and PDF"></video>
-            <figcaption>File › Component List lists every part; File › Export PDF makes one document of the project.</figcaption>
-          </figure>
           <h3 id="component-list">Component list</h3>
           <p>
             <strong>File › Component List…</strong> shows every part on the board in a table: its

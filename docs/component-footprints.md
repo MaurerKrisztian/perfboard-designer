@@ -68,8 +68,8 @@ Parts named **formed** describe a planned lead arrangement after bending the pin
 | --- | --- | --- |
 | LED (3 mm) | Two leads, user-chosen holes | T-1 version of the 5 mm LED, with the same color menu. |
 | Tactile Switch (6 × 6 mm) | Four holes on a 7.62 × 5.08 mm rectangle | [Omron B3F-1000](https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf#page=4), 4.3 mm tall. Spread the leads from their nominal 6.5 × 4.5 mm spacing to fit the grid. In the editor's numbering, pins 1–2 and 3–4 are internally joined. Pressing connects the two pairs. For two wires, use opposite corners such as 1 and 3. |
-| Tactile Switch (2-pin, 6 mm tall) | Two inline pins, one unused hole between them | Normally open momentary push button with a 5 × 5 mm body. The [product drawing](https://a.co/d/0brbylGv) shows 6 mm from the base to the top of the plunger. The footprint assumes 5.08 mm between lead centers. Check the spacing on your switch. |
-| Latching Push Switch (8 × 8 mm DPDT) | Two rows of three, 2.54 mm pitch, rows two holes apart | Generic self-locking push-on/push-off switch. No manufacturer drawing was found; retailer listings give 2.5 mm pin pitch and 6 mm between rows, so both are formed to the grid. The middle pin of each row is that pole's common. |
+| Tactile Switch (2-pin, 6 mm tall) | Two inline pins, one unused hole between them | **Approximate.** The model assumes a normally open button with a 5 × 5 mm body, a height of 6 mm and 5.08 mm between lead centres. Measure the lead spacing on your switch. |
+| Latching Push Switch (8 × 8 mm DPDT) | Two rows of three, 2.54 mm pitch, rows 5.08 mm apart | [Switch Electronics 482793](https://cdn.shopify.com/s/files/1/0695/1347/8453/files/482793.pdf) has 2.5 mm pitch and 6 mm between rows. Form the leads to fit the grid. The model allows 1 mm under the 8 mm housing for the bends, with the released plunger 14.5 mm above the board. The middle pins (2 and 5) are the commons. |
 | Toggle Switch (MTS-102 SPDT / MTS-202 DPDT) | Three pins two holes apart; the DPDT has a second row two holes above | Generic miniature toggles with 4.7 mm (0.185") pin spacing, formed to 5.08 mm. Body sizes vary between makers, so the outlines are representative. The middle pin of each row is the common. |
 | LED Bar Graph (10-segment) | Two rows of ten, 7.62 mm apart | Kingbright DC-10EWA, 25.4 × 10.16 mm. Pins 1–10 (`A1`–`A10`) are the anodes; pins 20–11 (`K1`–`K10`) the matching cathodes, straight above each anode. |
 | 4-Digit 7-Segment Displays | Two rows of six, 15.24 mm apart | 0.56 inch four-digit display with the common 5641AS (common cathode) and 5641BS (common anode) pinout: `E`, `D`, `DP`, `C`, `G`, `DG4`, `B`, `DG3`, `DG2`, `F`, `A`, `DG1`. `DG1`–`DG4` are the digit commons, so the digits are multiplexed. Pinouts differ between makers; check yours. |
@@ -157,6 +157,16 @@ These stand on header pins, drawn top view. Their holes aren't covered: wires ca
 | Relay module | `VCC`, `GND`, `IN` | about 26 × 50 mm | Order varies by maker. The switched load goes to the module's own screw terminals. |
 | DFPlayer Mini | `VCC`, `RX`, `TX`, `DAC_R`, `DAC_L`, `SPK1`, `GND`, `SPK2`; `BUSY`, `USB-`, `USB+`, `ADKEY2`, `ADKEY1`, `IO2`, `GND`, `IO1` | 20.7 × 20.7 mm | Rows about 17.78 mm apart: no maker's drawing was found, so measure yours. |
 
+### Hi-Link AC-DC power supplies
+
+The 2 W and 5 W families each include 3.3, 5, 9, 12, 15 and 24 V outputs. The 3 W family includes HLK-PM01 (5 V), HLK-PM03 (3.3 V) and HLK-PM12 (12 V). In top view, pins 1–4 are `AC`, `AC`, `-Vo`, `+Vo`. The app approximates all three packages on a 2.54 mm grid. Check the actual pin fit before assembly. Placement does not verify mains isolation, creepage or clearance.
+
+| Family | Case (L × W × H) | Pin positions in mm from the top left | Grid offsets from pin 1 |
+| --- | --- | --- | --- |
+| [HLK-2M series](https://evelta.com/content/datasheets/098-HLK-2MX.pdf#page=15) | 30 × 16 × 19 mm | One row at y = 8, x = 3, 8, 24.5, 27 | (0, 0), (2, 0), (8, 0), (9, 0) |
+| [HLK-PM series](https://hilinkpower.com/Uploads/ProductClass/rj1rtkksoadx5.pdf#page=12) | 34.8 × 20.5 × 15 mm | (2.86, 7.75), (2.86, 12.75), (31.94, 2.75), (31.94, 17.75) | (0, 0), (0, 2), (11, −2), (11, 4) |
+| [HLK-5M series](https://agelectronica.lat/pdfs/textos/H/HLK-5M05.PDF#page=15) | 38 × 23 × 18 mm | (2.2, 8.5), (2.2, 14.5), (35.8, 2.5), (35.8, 20.5) | (0, 0), (0, 2), (13, −2), (13, 5) |
+
 ### Power modules
 
 These have bare pads rather than a header, and the pads' spacing varies, so their footprints are the nearest holes, reached with stiff wire legs or bent header pins. Set a buck or boost module's output with its trimmer before connecting anything to it.
@@ -220,7 +230,7 @@ These are made to go on a case and be wired to the board (Parts off the board, i
 | Panel Push Button (red and black, momentary, 7 mm) | Two pins two holes apart, at its solder lugs | A PBS-110 style round push button, normally open, for a 7 mm hole: its cap on the thread, the hex nut that holds it to the case, about 12 mm across, and two solder lugs underneath. Lug spacing varies by maker; either way round. The circuit view draws it as a push button. Representative. |
 | Rotary Switch (1P12T, 2P6T, 3P4T, 4P3T, Lorlin-style) | Twelve position tags on the holes nearest a circle 4 holes out, pins 1–12 clockwise from the top, then one common per pole inside, pins 13 on, named `A`–`D` | A Lorlin CK-style single-wafer switch, 30° a position, with a 27.5 mm body and a 6 mm D shaft, from above. Each pole takes the next run of tags (2P6T: `A1`–`A6` are tags 1–6, `B1`–`B6` tags 7–12) and its common sits inside, by them. A stop washer sets how many positions it turns to. Real switches put their tags and commons where they put them: check yours with a meter. Representative, not a maker's drawing. |
 | Membrane Keypad (4 × 4 and 3 × 4) | One row, 2.54 mm pitch: `R1`–`R4`, then `C1`–`C4` (or `C1`–`C3`) | A membrane matrix keypad, about 70 × 77 × 1 mm, face up, its 85 mm ribbon tail drawn short; the pins are its 2.54 mm socket, which pushes onto a row of header pins on the board. A key joins its row to its column. This row-then-column order is the usual one (as on [Adafruit's 3 × 4](https://www.adafruit.com/product/419)), but some keypads mix rows and columns: check yours with a meter. It needs about 40 holes of room on its side of the board. |
-| USB-C Power Breakout (5 V, 2-pin) | Two pins two holes apart: `VBUS`, `GND` | A USB-C receptacle board with 5.1 kΩ from CC1 and CC2 to ground, as [Pololu's usb07a](https://www.pololu.com/product/2585) has, which a USB-C charger needs to see before it gives 5 V. About 11 × 13 mm. Representative: these boards come in many layouts, and some bring out the data lines too. |
+| USB-C Power Breakout (5 V, 2-pin) | Two pins 5.08 mm apart | **Approximate.** The model assumes an 11 × 13 mm board with the socket facing up, VBUS on the left and GND on the right. Check the board dimensions, spacing, polarity and whether CC1 and CC2 each have a 5.1 kΩ pull-down. |
 
 ## Through-hole connectors, switches and sensors
 
@@ -236,6 +246,9 @@ The following layouts use the component-side view at zero rotation. Pin spacing 
 | Lever microswitch | 5.08 mm pitch | Representative formed SPDT terminals in COM, NC, NO order. |
 | Songle SRD-05VDC-SL-C | 22 × 18 mm adapter under the relay | The bare relay has an off-grid drilling pattern. This model assumes a custom passive adapter. Relative to COM, A1 and A2 are at (1, 3) and (1, −3), NO and NC at (7, 3) and (7, −3) in grid steps. Positive rows run down the board. [Songle drilling and wiring diagram](https://www.circuitbasics.com/wp-content/uploads/2015/11/SRD-05VDC-SL-C-Datasheet.pdf) |
 | TL431 | Three adjacent holes | With the flat side toward you, the terminals run REF, A, K from left to right. Pin 1 is K on the right. [TI LP package, page 4](https://www.ti.com/lit/ds/symlink/tl431.pdf) |
-| Horizontal trimmer | Three adjacent holes | Single-turn top adjustment with inline CCW, wiper and CW terminals. |
+| Horizontal trimmer | Three adjacent holes, CCW, wiper and CW from left to right | [Bourns 3386T, page 2](https://www.bourns.com/docs/Product-Datasheets/3386.pdf#page=2). The pin row is 0.76 mm from the top edge of the 9.53 mm square body in this view. Older layouts used the opposite side of the row. Check clearance when reopening them. |
+| Toroidal inductor, flat | 10.16 mm span | **Approximate.** Allow a 16 mm diameter and check the wound diameter and lead exits. |
+| Toroidal inductor, upright | 5.08 mm span | **Approximate.** The model uses a 16 × 6.2 mm footprint. Check winding thickness and lead exits. |
+| Air-core inductor | 12.7 mm span | **Approximate.** The model allows 13.7 × 6 mm including the formed leads. Measure the actual coil and bends. |
 | Bicolor LED | Two or three adjacent holes | Two-pin red/green antiparallel pair with the red anode on the left, or three pins with red on the left, common in the middle and green on the right. Choose common anode or common cathode to match the LED. |
 | JST-PH | Two adjacent holes | The mating contacts stay 2 mm apart. The model assumes tails spread to 2.54 mm. Check the battery cable polarity separately. [JST PH series](https://www.jst-mfg.com/product/index.php?lang=en&series=199) |

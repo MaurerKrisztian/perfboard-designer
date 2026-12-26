@@ -200,6 +200,7 @@ export function partKind(plan: RequiredPart, refPrefix: string): PartKindInfo {
       const entry: SavedIc = {
         ref: "U0", name: plan.name, widthPin: turned ? plan.heightPin : plan.widthPin, heightPin: turned ? plan.widthPin : plan.heightPin,
         rotation, pinDescription: {...plan.pinDescription}, at: [0, 0], ...(plan.category ? {category: plan.category} : {}),
+        ...(plan.datasheet ? {datasheet: plan.datasheet} : {}),
       };
       return shapeOf({kind: "ic", entry}) ?? [];
     });

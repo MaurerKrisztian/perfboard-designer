@@ -66,7 +66,7 @@ async function execute({project, steps, breadboard, link, name, expectNets}: {
     const params = {...args};
     if (tool === "get_schematic") delete params.reviewPlacement;
     const starts = ["new_project", "create_circuit", "read_share_link"].includes(tool);
-    if (starts || tool === "list_parts" || tool === "get_part") {
+    if (starts || tool === "list_parts" || (tool === "get_part" && params.ref === undefined)) {
       if (tool === "read_share_link") {
         const fragment = link?.slice(link.indexOf("#") + 1).trim() ?? "";
         if (readShareFragment(fragment)?.kind !== "embedded") throw new Error("Paste a self-contained project link.");

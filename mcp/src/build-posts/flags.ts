@@ -3,12 +3,16 @@ import {type PostFlag, POST_LIMITS, type PostText, shouts, storyText} from "../e
 // What the server can tell about a post by itself (build-post-moderation.ts), so a moderator sees at a glance
 // what to look at. Suggestions only: nothing here refuses a post.
 
-const LINK = /https?:\/\/([^\s/()<>"']+)/gi;
+// A backslash ends one too: in a board's file, a line break is written "\n".
+const LINK = /https?:\/\/([^\s/()<>"'\\]+)/gi;
 // Sites a write-up about a board has every reason to name.
 const KNOWN_SITES = [
   "perfboarddesigner.com", "github.com", "gitlab.com", "wikipedia.org", "youtube.com", "youtu.be", "hackaday.io", "hackaday.com", "instructables.com",
   "ti.com", "st.com", "microchip.com", "espressif.com", "arduino.cc", "raspberrypi.com", "adafruit.com", "sparkfun.com", "analog.com", "onsemi.com",
   "allaboutcircuits.com", "electronics-tutorials.ws", "stackexchange.com", "reddit.com",
+  // Where the makers of parts keep their datasheets.
+  "vishay.com", "infineon.com", "nexperia.com", "diodes.com", "bosch-sensortec.com", "allegromicro.com", "kingbrightusa.com", "sameskydevices.com",
+  "bourns.com", "omron.com", "jst-mfg.com", "neutrik.com",
 ];
 const SPAM = /\b(casinos?|betting|viagra|cialis|payday loans?|crypto (?:investment|giveaway|trading)|forex|seo services?|backlinks?|escorts?|adult (?:chat|dating)|earn money|make money (?:fast|online)|work from home|whatsapp|telegram|discount codes?|promo codes?|buy (?:now|followers|cheap)|essay writing|replica watches)\b/gi;
 // Looked for from the start of a run of its characters only: from every one of them, a long run without an @ takes a
@@ -27,9 +31,11 @@ export function outsideLinks(text: string): string[] {
   return unique([...text.matchAll(LINK)].map(([, host]) => host.toLowerCase().replace(/^www\./, "").replace(/[.,;:]+$/, ""))).filter(host => !isKnown(host));
 }
 
-export function postFlags(text: PostText, on: {captions: string[]; photos: number; firstPost: boolean; duplicateOf?: string}): PostFlag[] {
+// `board` is its file as text, whose links are for whoever opens a copy: to the datasheets of the author's own parts,
+// or in a note.
+export function postFlags(text: PostText, on: {captions: string[]; photos: number; firstPost: boolean; duplicateOf?: string; board?: string}): PostFlag[] {
   const written = [text.title, text.summary, text.story, text.author, ...text.tags, ...on.captions].join("\n");
-  const links = outsideLinks(written);
+  const links = unique([...outsideLinks(written), ...outsideLinks(on.board ?? "")]);
   const words = unique([...written.matchAll(SPAM)].map(([word]) => word.toLowerCase()));
   const contact = EMAIL.exec(written)?.[0] ?? PHONE.exec(written)?.[0];
   const flags: PostFlag[] = [];

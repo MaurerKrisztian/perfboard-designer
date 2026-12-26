@@ -36,11 +36,11 @@ export const DISCRETES: AdvancedComponentDefinition[] = [
     keywords: ["polyfuse", "polyswitch", "polymer", "overcurrent"], symbol: "fuse", buildStage: "medium", ...footprint(2, 8, 3),
   },
   {
-    id: "toroidal-inductor", name: "Toroidal Inductor (16 mm, flat)", refPrefix: "L", fallbackLabel: "L", category: "passives",
+    id: "toroidal-inductor", name: "Toroidal Inductor (16 mm, flat, approximate)", approximateFootprint: true, refPrefix: "L", fallbackLabel: "L", category: "passives",
     keywords: ["toroid", "induction coil", "choke", "power"], symbol: "inductor", unit: "H", buildStage: "medium", ...footprint(4, 16, 16),
   },
   {
-    id: "toroidal-inductor-upright", name: "Toroidal Inductor (16 mm, upright)", refPrefix: "L", fallbackLabel: "L", category: "passives",
+    id: "toroidal-inductor-upright", name: "Toroidal Inductor (16 mm, upright, approximate)", approximateFootprint: true, refPrefix: "L", fallbackLabel: "L", category: "passives",
     keywords: ["toroid", "induction coil", "choke", "power", "vertical", "standing", "on edge"], symbol: "inductor", unit: "H",
     buildStage: "tall", ...footprint(2, 16, 6.2),
   },
@@ -70,7 +70,7 @@ export const DISCRETES: AdvancedComponentDefinition[] = [
     keywords: ["positive temperature coefficient", "thermal", "sensor"], symbol: "thermistor", unit: "Ω", buildStage: "medium", ...footprint(2, 8, 3.6),
   },
   {
-    id: "air-core-inductor", name: "Air Core Inductor (horizontal, 12.7 mm)", refPrefix: "L", fallbackLabel: "L", category: "passives",
+    id: "air-core-inductor", name: "Air Core Inductor (horizontal, 12.7 mm, approximate)", approximateFootprint: true, refPrefix: "L", fallbackLabel: "L", category: "passives",
     keywords: ["coil", "rf", "radio"], symbol: "inductor", unit: "H", buildStage: "small", ...axial(5, 6),
   },
 ];

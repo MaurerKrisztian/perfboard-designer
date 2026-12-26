@@ -22,8 +22,8 @@
 
 <p align="center">
   <a href="https://perfboarddesigner.com/app/">
-    <img src="docs/images/editor-side-by-side.webp" width="900"
-         alt="Perfboard Designer with a 555 LED blinker's schematic side by side with its perfboard layout: the TIMING net is lit on both, and the Required connections panel shows all 8 nets wired" />
+    <img src="assets/images/schematic-and-board.webp" width="900"
+         alt="Perfboard Designer with a 555 LED blinker's schematic side by side with its perfboard layout: the Required connections panel shows all 8 nets wired" />
   </a>
 </p>
 
@@ -77,11 +77,6 @@ Switch between **Schematic**, **Breadboard** and **Perfboard** (or **Stripboard*
 the editor, or open **Side by side** to see the schematic beside either build. It's one circuit: a
 part picked on one side is picked on the other, and a value changed on one changes on both.
 
-<p align="center">
-  <img src="docs/images/editor-schematic.webp" width="900"
-       alt="The 555 LED blinker's schematic in Perfboard Designer: the NE555 with its resistors, capacitors, LED, diode and screw terminal, VCC and GND ports and TIMING net labels, beside a panel showing the perfboard and the breadboard both built as drawn" />
-</p>
-
 - ✏️ **Quick to draw**: press `A` and type `10k resistor`, `100nF` or `red LED`, click to place
   it (`R` turns it, `X` mirrors it), and drag from a pin to wire it. Add supplies and grounds (`P`,
   `G`), net labels that join wires by name (`L`), and mark the pins you mean to leave free (`Q`).
@@ -126,11 +121,6 @@ one too: the same circuit and the same parts, checked against the same schematic
   board's page show the breadboard too.
 
 ### Lay out the board
-
-<p align="center">
-  <img src="docs/images/editor-perfboard.webp" width="900"
-       alt="A ten-LED chaser on a perfboard in Perfboard Designer: an NE555 clocking a CD4017 counter, ten LEDs in rainbow colors with their resistors, a colored jumper to each, and the Nets panel listing every net" />
-</p>
 
 - 📐 **Perfboard or stripboard, any size**: start from a common size (2×8 cm up to 8×12 cm) or
   enter your own hole count, and switch the board type at any time. Columns and rows are numbered
@@ -254,7 +244,7 @@ one too: the same circuit and the same parts, checked against the same schematic
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the
   [MCP server](#design-boards-with-ai-mcp-server), describe a circuit, and get back a link that
   opens the finished board in the editor.
-- 🎬 **Easy to learn**: a short tour on your first visit, an example board to start from, a
+- 🎬 **Easy to learn**: a [555 blinker example](examples) to start from, a
   narrated [demo video](https://perfboarddesigner.com/watch/), the
   [user guide](https://perfboarddesigner.com/guide/) and
   [beginner articles](https://perfboarddesigner.com/learn/) on layout and soldering.
@@ -305,16 +295,7 @@ one too: the same circuit and the same parts, checked against the same schematic
 ## Autoroute
 
 List the connections your circuit needs (draw the schematic, import a KiCad netlist, click their
-pins or copy the board's wiring), place the parts, and press **Autoroute**. Here's the 555 blinker
-with its parts placed and every connection still a dashed ratsnest line (left), and one click later
-(right):
-
-<p align="center">
-  <img src="docs/images/editor-autoroute-before.webp" width="49%"
-       alt="The 555 LED blinker's parts placed on a perfboard with no wiring yet: dashed ratsnest lines run from pin to pin for each of the 8 connections still to wire" />
-  <img src="docs/images/editor-autoroute-after.webp" width="49%"
-       alt="The same board after one click on Autoroute: solder paths and jumpers join every pin, and the panel reports 17 solder paths and 5 jumpers added, 8 of 8 nets wired" />
-</p>
+pins or copy the board's wiring), place the parts, and press **Autoroute**.
 
 - It wires only what's still missing and keeps the wires you've laid, or with **All** routes the
   whole board again from scratch. Each net can also be routed on its own from its row.
@@ -337,7 +318,7 @@ looks (right):
 <p align="center">
   <img src="assets/images/circuit-view.webp" width="49%"
        alt="An NE555 LED blinker on a perfboard in Perfboard Designer's circuit view: the +9 V rail in red and ground in blue, every other net in a color of its own, the resistors, capacitors, diode and LED drawn as schematic symbols and the NE555 as a box with its pin names" />
-  <img src="assets/images/circuit-view-realistic.webp" width="49%"
+  <img src="assets/images/learn/blinker-perfboard.webp" width="49%"
        alt="The same blinker as it normally looks in the editor: the green perfboard with its real parts and silver wires" />
 </p>
 
@@ -355,8 +336,8 @@ connected. Use the **Cut** tool to break a strip at a hole, for example under a 
 two rows of pins don't short. Click a cut again to mend it.
 
 <p align="center">
-  <img src="docs/images/editor-stripboard.webp" width="49%"
-       alt="The NE555 LED blinker on a stripboard in Perfboard Designer: horizontal copper strips, cuts under the chip, wire links, and the Nets panel listing each net and its pins" />
+  <img src="assets/images/learn/blinker-stripboard.webp" width="49%"
+       alt="The NE555 LED blinker on a stripboard in Perfboard Designer: horizontal copper strips, cuts under the chip, wire links" />
   <img src="assets/images/stripboard-copper-side.webp" width="49%"
        alt="The copper side of the same stripboard in the 3D view, showing the copper strips, the cuts under the chip and a solder joint on every lead" />
 </p>
@@ -375,8 +356,8 @@ place parts, draw wires, move, rotate and erase them, and light up nets right th
 same tools, menus, shortcuts and undo as the flat board.
 
 <p align="center">
-  <img src="assets/images/hero-amp-3d.webp" width="900"
-       alt="A stereo audio amplifier on a perfboard in Perfboard Designer's 3D view: two TDA2030A power amplifier chips, electrolytic capacitors, RCA jacks, a dual potentiometer, a fuse holder, a DC barrel jack and screw terminals" />
+  <img src="assets/images/blinker-3d.webp" width="900"
+       alt="The 555 LED blinker in 3D with a red LED, timer, capacitors and screw terminal" />
 </p>
 
 - Drag bare board or right-drag to turn it, middle-drag to pan and scroll to zoom, or jump to an
@@ -391,19 +372,7 @@ same tools, menus, shortcuts and undo as the flat board.
 Component variants use the board's 2.54 mm hole grid. Check the
 [component footprint notes](docs/component-footprints.md) for package details, pin labels,
 and parts whose leads must be formed to fit the grid. The models are layout previews, not
-manufacturing drawings. To explore the expanded catalog in 2D and 3D, import one of the component
-galleries: [connectors](examples/new-components-connectors.json),
-[batteries](examples/new-components-batteries.json), [switches](examples/new-components-switches.json),
-[displays and LEDs](examples/new-components-displays-leds.json),
-[passives and sensors](examples/new-components-passives-sensors.json) and
-[DIP chips](examples/new-components-dip-chips.json). They show parts, not working circuits.
-
-<p align="center">
-  <img src="assets/images/hero-amp-board.webp" width="49%"
-       alt="The same amplifier as a 2D perfboard layout, with components and wires on the hole grid" />
-  <img src="assets/images/board-3d-detail.webp" width="49%"
-       alt="Close-up of the 3D view of a stereo amplifier board: a red RCA jack, a dual potentiometer, TDA2030A power amplifier chips, a fuse holder, electrolytic capacitors, resistors and jumper wires" />
-</p>
+manufacturing drawings.
 
 ## Build it step by step
 
@@ -411,11 +380,6 @@ At the bench, press `G` for **Build mode**: the board a step at a time, in the o
 The lowest parts go in first, so the board rests on them when you turn it over, then the wires, a
 test, and the chips into their sockets. Tick each part off as you solder it, and the next step
 comes up.
-
-<p align="center">
-  <img src="docs/images/editor-build-mode.webp" width="900"
-       alt="Build mode in Perfboard Designer on the 555 blinker's Wire links step: the one wire link to fit is highlighted on the board, and the build guide says to cut it 26 mm long and strip 4 mm at each end" />
-</p>
 
 - Each line says what a part is and which way round it goes: a diode's band, an LED's flat side, an
   electrolytic capacitor's stripe or a chip's pin 1, by its hole.
@@ -642,13 +606,6 @@ What the assistant can do with it:
 - Read a board link you share with it, change the board and give you a new link.
 - Let you watch it work: with the hosted server, a read-only live preview link shows each edit as
   it lands, with the changes lit up, in 2D and in 3D.
-
-<p align="center">
-  <img src="docs/images/ai-live-preview.webp" width="49%"
-       alt="Perfboard Designer's live preview of an AI assistant at work: revision 4 of a 555 LED blinker with its latest wiring lit up, a list of recent edits and the parts placed so far" />
-  <img src="docs/images/ai-live-preview-3d.webp" width="49%"
-       alt="The same live preview in 3D: the board as the assistant has built it so far, with its latest change, D1 and four wires, named above it" />
-</p>
 
 **Use the hosted server:** add this address to your assistant as a remote MCP server (connector),
 with no authentication:

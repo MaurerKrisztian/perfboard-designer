@@ -47,6 +47,7 @@ export interface CatalogPin {
 }
 
 export interface AdvancedCatalogPart extends CatalogPartBase {
+  approximateFootprint?: true;
   kind: "advanced-component";
   valueUnit?: string;
   // The user picks the block's rows and cols (header pins): pins form a rows x cols lattice whose
@@ -138,6 +139,7 @@ function advancedPart(def: AdvancedComponentDefinition): AdvancedCatalogPart {
     kind: "advanced-component", id: def.id, name: def.name, category: categoryName(def.category),
     ...(def.keywords ? {keywords: def.keywords} : {}), refPrefix: def.refPrefix,
     ...(def.unit ? {valueUnit: def.unit} : {}),
+    approximateFootprint: def.approximateFootprint,
     sizable: def.gridSizable === true,
     pins: def.pinOffsets.map((o, i) => ({pin: i + 1, ...(def.pinLabels?.[i] ? {label: def.pinLabels[i]} : {}), ...offset(o)})),
     coveredHoles: (def.shadedOffsets ?? []).map(offset),

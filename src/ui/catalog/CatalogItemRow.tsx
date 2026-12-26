@@ -5,6 +5,7 @@ import type {CatalogItem} from "./catalog-items";
 import {Icon} from "../components/Icon";
 import {CatalogIcon} from "./CatalogIcon";
 import {FavouriteButton} from "./Favourites";
+import {DatasheetLink} from "./DatasheetLink";
 
 // Indents a catalog row by its depth in the tree (style.css reads --depth).
 export const depthStyle = (depth: number) => ({"--depth": depth}) as CSSProperties;
@@ -31,6 +32,7 @@ export function CatalogItemActions({item}: {item: CatalogItem}) {
   };
   return (
     <>
+      <DatasheetLink item={item}/>
       {!item.isAction && <FavouriteButton item={item}/>}
       {edit && <button type="button" className="catalog-edit-btn" title="Edit custom part" onClick={() => edit()}>✎</button>}
       {remove && <button type="button" className="catalog-delete-btn" title="Delete custom part" onClick={() => void confirmRemove()}>✕</button>}

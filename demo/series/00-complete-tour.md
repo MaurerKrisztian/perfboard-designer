@@ -67,7 +67,7 @@ by line; the gist is here.
 
 ### 3:40 · Check before you solder (06)
 
-- **Shows:** Nets lit from the Nets panel; Circuit view; Solder side; the LED put in backwards, flagged, turned round from the warning; a wire deleted: its connection missing, a dashed line, Ctrl+Z; then the board of deliberate mistakes (examples/board-checks-perfboard.json): its Problems, one lit on the board.
+- **Shows:** Nets lit from the Nets panel; Circuit view; Solder side; the LED put in backwards, flagged, turned round from the warning; a wire deleted: its connection missing, a dashed line, Ctrl+Z; then the board of deliberate mistakes (demo/fixtures/board-checks-perfboard.json): its Problems, one lit on the board.
 - **Says:** "Every connection is listed live in the Nets panel. Click a net, and it lights up on the board." "Circuit view redraws the board like a schematic: every net in its own colour, every part as its symbol." "Solder side flips it over, mirrored, exactly the way you'll hold it under the iron." "It also catches mistakes before your iron does. Put an LED in backwards, and it's flagged right away. One click turns it round." "Miss a wire, and the connection it should make shows up as missing, with a dashed line where it goes." "And the board checks catch the rest: two pins in one hole, a part shorted out, a loose wire end, or the supply shorted to ground."
 
 ### 4:31 · See it in 3D (07)
@@ -92,7 +92,7 @@ by line; the gist is here.
 
 ### 5:51 · Import from KiCad (11)
 
-- **Shows:** The LM386 amplifier's netlist (examples/kicad/lm386-amplifier/) dropped on an empty board with room round it; the import, each part beside its match; To place: two placed, the rest (its knob, jacks, switch and speaker round the board) in fast forward; the ratsnest; Autoroute wiring every net, the leads to the case parts too.
+- **Shows:** The LM386 amplifier's netlist (demo/fixtures/kicad/lm386-amplifier/) dropped on an empty board with room round it; the import, each part beside its match; To place: two placed, the rest (its knob, jacks, switch and speaker round the board) in fast forward; the ratsnest; Autoroute wiring every net, the leads to the case parts too.
 - **Says:** "Already have the schematic in KiCad? Export its netlist, and drop it on the page." "Each part is matched to one from the library, by its footprint and value. Change any that aren't right, then import." "The parts wait in a list. Click where each one goes, and the next one follows." "The schematic's connections come along too, each one a dashed line still to wire." "Then, just as before, one click on Autoroute wires the whole board."
 
 ### 6:24 · Parts on the case (12)
@@ -227,8 +227,8 @@ The editor scenes pick up where the previous chapter left off.
   stop if the board isn't as planned. Side by side goes into Focus, so both sides have room.
 - **`04-perfboard`** lays the example's wires but two, which **`05-autoroute`** wires (and stops if
   one Undo doesn't go back to them).
-- **`10-kicad`** imports `examples/kicad/lm386-amplifier/` onto an empty board with room round it and
-  places its parts where `examples/lm386-amp-off-board.json` has them, but C6 the other way round:
+- **`10-kicad`** imports `demo/fixtures/kicad/lm386-amplifier/` onto an empty board with room round it and
+  places its parts where `demo/fixtures/lm386-amp-off-board.json` has them, but C6 the other way round:
   with C6 and J1 both turned from the netlist's numbering, the required connections' check reports
   the autorouted board's +9 V and ground as joined (an editor bug: `turnedParts()` in
   `src/project-file/requirements.ts` counts each turned part's pins as the other's evidence and

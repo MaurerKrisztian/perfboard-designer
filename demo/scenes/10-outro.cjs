@@ -5,7 +5,7 @@ const { openViewer, cleanViewer, canvasMiddle, slowDrag, wheelAt } = require("..
 
 module.exports = async (d) => {
   const { page } = d;
-  await d.open("Stereo amplifier", "examples/stereo-tda2030a-amplifier.json");
+  await d.open("Stereo amplifier", "demo/fixtures/stereo-tda2030a-amplifier.json");
   await openViewer(d);
   await cleanViewer(page, true);
   await ov.cursor(page, false);

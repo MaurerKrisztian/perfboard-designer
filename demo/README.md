@@ -10,7 +10,7 @@ changes, rather than filmed by hand:
 - **The narration**, `narration.json`, is spoken by a local text-to-speech model (Qwen3-TTS, through
   the `tts` command), one clip per line.
 - **The pictures** are the editor itself, driven by scripts (`scenes/`) in a headless browser and
-  filmed by `tools/demo-video/record.cjs`, as the editor's tour clips are. Each scene paces itself to
+  filmed by `tools/demo-video/record.cjs`. Each scene paces itself to
   its narration: a line starts as the step it talks about starts.
 - **The music** is synthesized by `music.cjs`, from nothing: it drops in on the first chapter, swells
   into every chapter after it, and dips under each line of narration.

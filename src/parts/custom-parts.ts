@@ -41,6 +41,8 @@ export interface CustomPartSpec {
   // `cols`, `rows` and the pins' holes are then the package's (shapedPartSpec), so a reader that
   // doesn't know the shape still has the same pins, and draws it as a plain module.
   shape?: string;
+  // A link to its datasheet, as keptDatasheetLink (datasheets.ts) keeps one.
+  datasheet?: string;
 }
 
 export const CUSTOM_REF_PREFIX = "M";
@@ -79,7 +81,7 @@ export function shapeHoles(shape: AdvancedComponentDefinition): {cols: number; r
 // with its number): its size and pins' holes are the package's.
 export function shapedPartSpec(
   shape: AdvancedComponentDefinition,
-  fields: {id?: string; name: string; refPrefix?: string; labels: readonly string[]},
+  fields: {id?: string; name: string; refPrefix?: string; labels: readonly string[]; datasheet?: string},
 ): CustomPartSpec {
   const {cols, rows, pins} = shapeHoles(shape);
   return {
@@ -92,6 +94,7 @@ export function shapedPartSpec(
       return {at, ...(label ? {label} : {})};
     }),
     shape: shape.id,
+    ...(fields.datasheet ? {datasheet: fields.datasheet} : {}),
   };
 }
 
