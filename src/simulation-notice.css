@@ -27,6 +27,21 @@ dialog.simulation-notice {
 .simulation-notice li + li { margin-top: 6px; }
 .simulation-notice li::marker { color: #edac65; }
 .simulation-notice a { color: #9ad5ff; text-decoration: underline; }
+.simulation-notice a.simulation-notice-video {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 8px;
+  border: 1px solid #2d3a42;
+  border-radius: 10px;
+  color: #cad7dd;
+  font-size: 13px;
+  text-decoration: none;
+}
+.simulation-notice a.simulation-notice-video:hover { border-color: #edac65; }
+.simulation-notice-video img { flex: none; border-radius: 6px; background: #0b1417; }
+.simulation-notice-video strong { display: block; color: #e8eef0; font-size: 14px; }
 .simulation-notice form > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .simulation-notice button {
   padding: 9px 14px;

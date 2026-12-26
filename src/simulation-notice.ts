@@ -17,6 +17,10 @@ export function confirmSimulation(): Promise<boolean> {
       </ul>
       <p><strong>Check your design independently before building or applying power.</strong></p>
       <a href="../terms/" target="_blank" rel="noopener">Simulator terms and limitations</a>
+      <a class="simulation-notice-video" href="../watch/simulator-tour/" target="_blank" rel="noopener">
+        <img src="../video/circuit-simulator-tour-small.webp" alt="" width="96" height="54" />
+        <span><strong>New to it? Watch the tour</strong> 3½ minutes, opens in a new tab</span>
+      </a>
       <div>
         <button value="cancel" autofocus>Cancel</button>
         <button value="run">Run simulation</button>
