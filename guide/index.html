@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-23",
+          "dateModified": "2026-12-26",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -75,10 +75,10 @@
     }
     </script>
   <link rel="stylesheet" href="../assets/landing.04c8f2cc.css">
-  <link rel="stylesheet" href="../assets/guide.5e33b6b7.css">
+  <link rel="stylesheet" href="../assets/guide.fbd8d4d4.css">
 </head>
 
-<body>
+<body class="guide-page">
   <header class="site-header">
     <a class="brand" href="../" aria-label="Perfboard Designer home">
       <span class="brand-icon" aria-hidden="true">
@@ -128,7 +128,7 @@
 
     <div class="guide-layout">
       <nav class="guide-toc" aria-labelledby="toc-title">
-        <h2 id="toc-title">On this page</h2>
+        <h2 id="toc-title">In this guide</h2>
         <ol>
           <li><a href="#quick-start">Quick start</a></li>
           <li><a href="#editor">The editor at a glance</a></li>
@@ -147,6 +147,8 @@
           <li><a href="#schematic">Draw the schematic</a></li>
           <li><a href="#breadboard">Try it on a breadboard</a></li>
           <li><a href="#several-breadboards">Several breadboards</a></li>
+          <li><a href="#simulate">Run the circuit</a></li>
+          <li><a href="audio-processing/">Audio processing</a></li>
           <li><a href="#requirements">Required connections</a> and <a href="#kicad">importing from KiCad</a></li>
           <li><a href="#autoplace">Auto-place</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
@@ -798,8 +800,7 @@
               opens to read has it beside the top and the solder side.</li>
           </ul>
           <p>
-            Perfboard Designer checks how the board is wired, not how the circuit behaves: it doesn't
-            simulate your circuit.
+            This checks how the board is wired. To see how the circuit behaves, <a href="#simulate">run it</a>.
           </p>
         </section>
 
@@ -1057,6 +1058,41 @@
               others stay where they are. <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it all back.</li>
           </ul>
         </section>
+        <section id="simulate">
+          <h2>Simulate: run the circuit before you build it</h2>
+          <p>
+            Click <strong>Simulate</strong> (or press <kbd>O</kbd>), read the <a href="../terms/">beta limitations</a>
+            and choose <strong>Run simulation</strong>. Results may be inaccurate. The circuit runs where
+            it's drawn: on the board, the breadboard, the schematic or in 3D. It's worked out from how it's
+            wired there, so a missing wire on the board shows even when the schematic is right.
+          </p>
+          <ul>
+            <li><strong>See it work.</strong> Wires take the colour of their voltage, dots run along them with the
+              current, LED brightness reflects estimated current, and buzzers and speakers sound.</li>
+            <li><strong>Try it.</strong> Press its buttons, flip its switches and turn its knobs on the picture, or in
+              the panel under Power and controls, where you also set each supply's voltage and switch it off.</li>
+            <li><strong>Read it.</strong> Point at a wire, a pin or a part to see its voltage and current. Click a wire
+              to put the scope on it. Drag across the scope to measure between two moments.</li>
+            <li><strong>Find mistakes.</strong> The panel can flag parts that may burn out, what has no supply,
+              what's shorted or in backwards, and what to do about it.</li>
+            <li><strong>Slow it down.</strong> A circuit too fast to see runs up to a million times slower; the panel
+              suggests a speed. <kbd>Shift</kbd>+<kbd>O</kbd> pauses it.</li>
+            <li><strong>Listen to a recording through your circuit.</strong> Open
+              <a href="audio-processing/">Audio processing</a> (Experimental) to try a tone filter or diode clipper,
+              compare the original and processed sound, and save a WAV.</li>
+          </ul>
+          <p>
+            Values are typical ones for each part, and what had to be assumed is listed under Taken for granted.
+            An Arduino or other dev board doesn't run its program here: set each of its wired pins by hand, to
+            high, low, blink or PWM. What displays show and data sent between modules aren't simulated either. Real
+            parts vary, so still power up the real board the careful way.
+          </p>
+          <p>
+            The page a <a href="#saving">view link</a> opens has it too, as <strong>See it run</strong>, so anyone you
+            send a board to can try it.
+          </p>
+        </section>
+
         <section id="requirements">
           <h2>Required connections: check the board against your schematic</h2>
           <p>Optionally, list the nets your circuit should have, and the editor ticks each one off
@@ -1551,6 +1587,8 @@
                 <tr><td><kbd>V</kbd></td><td>Turn the circuit view on or off</td></tr>
                 <tr><td><kbd>X</kbd></td><td>See through chips and modules, or show them solid again</td></tr>
                 <tr><td><kbd>G</kbd></td><td>Turn build mode on or off: the board a step at a time as you build it</td></tr>
+                <tr><td><kbd>O</kbd></td><td>Simulate: run the circuit, or stop it</td></tr>
+                <tr><td><kbd>Shift</kbd>+<kbd>O</kbd></td><td>Pause the running circuit, or go on</td></tr>
                 <tr><td><kbd>←</kbd> <kbd>→</kbd> in build mode</td><td>The step before or after</td></tr>
                 <tr><td><kbd>Space</kbd> + drag</td><td>Pan the board with any tool</td></tr>
               </tbody>
