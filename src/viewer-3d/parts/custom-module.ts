@@ -18,15 +18,29 @@ const PIN_PROUD = 1.1;
 const NAME_GAP = 1.2, NAME_HEIGHT = 1.05;
 export const MODULE_BOARD_TOP = MODULE_STANDOFF_MM + MODULE_BOARD_THICKNESS;
 
+// A place on a board, in mm from its middle.
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 /** What makes a module's board its own, placed in mm from the middle of its outline. */
 export interface ModuleLook {
   // The board stops this short of the outline's top edge, which a socket reaches past it to.
   overhang?: number;
+  // How wide what reaches past it is, for the picture's edge.
+  socketWidth?: number;
+  // How far its corners are rounded.
+  corner?: number;
   drills?: readonly Drill[];
   print?: (print: BoardPrint) => void;
   parts?: (parts: BoardParts) => void;
   // Its pins' names aren't printed on it: what stands on it would hide them.
   unnamed?: boolean;
+  // What something standing on it hides: its pins' names keep clear of that, smaller or left out.
+  covers?: Box;
 }
 
 /** The pins under a module, up through its board to `top`: header pins in their plastic, or plain wire
@@ -60,14 +74,6 @@ export function printPads(print: BoardPrint, spots: readonly PinSpot[]) {
   for (const {x, z} of spots) print.disc(x, z, 1, "#b98f3c");
 }
 
-// A place on a board, in mm from its middle.
-interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
 // A pin's name beside it: where it's printed, and what that takes up at most.
 interface PinName extends Box {
   text: string;
@@ -85,9 +91,13 @@ const padBox = ({x, z}: PinSpot) => boxAt(x, z, 2.1, 2.1);
 
 // A pin's name on one side of it, `sx` and `sz` pointing there, if there's room: as far as the board's
 // edge, or halfway to the next pin that way, which has a name of its own.
-function nameBeside(text: string, {x, z}: PinSpot, [sx, sz]: readonly [number, number], spots: readonly PinSpot[], width: number, depth: number): PinName[] {
+function nameBeside(text: string, {x, z}: PinSpot, [sx, sz]: readonly [number, number], spots: readonly PinSpot[], width: number, depth: number, covers?: Box): PinName[] {
   const ahead = spots.map(pin => sx ? [(pin.x - x) * sx, pin.z - z] : [(pin.z - z) * sz, pin.x - x])
     .filter(([on, aside]) => on > 0.1 && Math.abs(aside) < 1.5).map(([on]) => on / 2);
+  if (sx && covers && z > covers.top - NAME_HEIGHT / 2 && z < covers.bottom + NAME_HEIGHT / 2) {
+    const near = sx > 0 ? covers.left - x : x - covers.right;
+    if (near > 0) ahead.push(near);
+  }
   const room = Math.min(sx ? width / 2 - x * sx : depth / 2 - z * sz, ...ahead) - NAME_GAP;
   if (sx) {
     const start = x + sx * NAME_GAP, wide = Math.min(2.7, room - 0.1);
@@ -99,9 +109,9 @@ function nameBeside(text: string, {x, z}: PinSpot, [sx, sz]: readonly [number, n
 
 // The pins' names there's room for on the board, clear of its pins and of each other: each on the side the
 // 2D board has it, else in from whichever of the board's edges it's nearest, else in from the other.
-function pinNames(def: AdvancedComponentDefinition, spots: readonly PinSpot[]): PinName[] {
+function pinNames(def: AdvancedComponentDefinition, spots: readonly PinSpot[], covers?: Box): PinName[] {
   const {width, depth} = bodyBounds(def);
-  const pads = spots.map(padBox), names: PinName[] = [];
+  const pads = [...spots.map(padBox), ...(covers ? [covers] : [])], names: PinName[] = [];
   spots.forEach((pin, i) => {
     const text = def.pinLabels?.[i];
     if (!text) return;
@@ -109,7 +119,7 @@ function pinNames(def: AdvancedComponentDefinition, spots: readonly PinSpot[]): 
     const sides: [number, number][] = [[-Math.sign(pin.x) || 1, 0], [0, -Math.sign(pin.z) || 1]];
     if (width / 2 - Math.abs(pin.x) > depth / 2 - Math.abs(pin.z)) sides.reverse();
     if (dx || dy) sides.unshift(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
-    const name = sides.flatMap(side => nameBeside(text, pin, side, spots, width, depth))
+    const name = sides.flatMap(side => nameBeside(text, pin, side, spots, width, depth, covers))
       .find(place => ![...pads, ...names].some(box => overlaps(box, place)));
     if (name) names.push(name);
   });
@@ -124,7 +134,7 @@ const boardSpots = (def: AdvancedComponentDefinition): PinSpot[] => {
 /** A module on its pins. `key` names its look, for modules that share one picture of it. */
 export function buildModuleBoard(kit: SceneKit, def: AdvancedComponentDefinition, look: ModuleLook, {key, wireLegs, upright}: {key?: string; wireLegs: boolean; upright?: UprightProfile}): Group {
   const {centerX, centerZ, width, depth} = bodyBounds(def);
-  const {overhang = 0} = look;
+  const {overhang = 0, corner = 0.5} = look;
   const pins = def.pinOffsets.map(({dx, dy}) => ({x: dx * PITCH, z: dy * PITCH}));
   const group = modulePosts(kit, pins, wireLegs, upright ? {top: upright.bendHeightMm, bend: upright.direction * UPRIGHT_PIN_TIP_MM} : {});
   const spots = boardSpots(def);
@@ -132,12 +142,12 @@ export function buildModuleBoard(kit: SceneKit, def: AdvancedComponentDefinition
   board.position.set(centerX, MODULE_BOARD_TOP, centerZ);
   board.add(moduleJoints(kit, spots), buildPcb(kit, {
     key: key && [key, ...(def.pinLabels ?? [])].join("|"), mask: def.bodyColor ?? DEFAULT_BOARD_COLOR, drills: look.drills,
-    outline: rectangle(width, depth - overhang, 0.5, {z: overhang / 2, steps: 2}),
+    outline: rectangle(width, depth - overhang, corner, {z: overhang / 2, steps: corner > 1 ? 6 : 2}),
     print: print => {
       printPads(print, spots);
       look.print?.(print);
       if (look.unnamed) return;
-      for (const {text, at: [x, z], left, right, align} of pinNames(def, spots)) print.text(text, x, z, right - left, NAME_HEIGHT, {align});
+      for (const {text, at: [x, z], left, right, align} of pinNames(def, spots, look.covers)) print.text(text, x, z, right - left, NAME_HEIGHT, {align});
     },
   }));
   const parts = new BoardParts(kit, board);

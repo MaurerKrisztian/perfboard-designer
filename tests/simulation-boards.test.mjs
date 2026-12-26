@@ -90,6 +90,24 @@ test("A board makes its own voltages of what feeds it, and gives them to what's 
   near(pico.volts("W"), 3.3, 0.01);
 });
 
+test("A Feather runs from USB or a battery, stops with its EN pin low, and lights an LED", () => {
+  const feathers = ADVANCED_COMPONENT_DEFINITIONS.filter(({id}) => id.startsWith("feather-"));
+  assert.equal(feathers.length, 8);
+  for (const {id} of feathers) {
+    const load = {R1: "resistor 330", R2: "resistor 330", D1: "led red"};
+    const nets = {W: "U1.3V3 R1.1", O: "U1.D13 R2.1", A: "R2.2 D1.A", GND: "U1.GND R1.2 D1.K"};
+    const usb = new Bench({U1: id, ...load}, nets).run(0.05);
+    near(usb.volts("W") - usb.volts("GND"), 3.3, 0.01, id);
+    // A cell charged to 3.7 V, with nothing in the USB socket.
+    const cell = new Bench({BT1: "battery-18650", U1: id, ...load}, {...nets, P: "BT1.1 U1.VBAT", GND: `${nets.GND} BT1.2`}).run(0.05);
+    near(cell.volts("W") - cell.volts("GND"), 3.3, 0.02, id);
+    between(mean(pin(cell, "U1", "d13", "High"), "D1", 2, 0.05), 2e-3, 6e-3, id);
+    assert.deepEqual(wrong(cell), [], id);
+    const off = new Bench({BT1: "battery-18650", U1: id, ...load}, {...nets, P: "BT1.1 U1.VBAT", GND: `${nets.GND} BT1.2 U1.EN`}).run(0.05);
+    between(mean(pin(off, "U1", "d13", "High"), "D1", 2, 0.05), 0, 1e-5, id);
+  }
+});
+
 test("A bare ATmega328P runs from its supply, a button resets it, and its crystal's pins say nothing", () => {
   const b = on(5, {U1: "atmega328p", Y1: "crystal-hc49", C1: "ceramic-capacitor 22pF", C2: "ceramic-capacitor 22pF", R1: "resistor 10k", SW1: "tactile-2pin-6mm", R2: "resistor 330", D1: "led green"},
     {P: "J1.1 U1.VCC U1.AVCC R1.1", X: "U1.9 Y1.1 C1.1", Y: "U1.10 Y1.2 C2.1", R: "U1.1 R1.2 SW1.1", O: "U1.19 R2.1", A: "R2.2 D1.A", GND: "J1.2 U1.8 U1.22 C1.2 C2.2 SW1.2 D1.K"}).run(0.05);

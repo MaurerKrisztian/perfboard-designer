@@ -269,7 +269,8 @@ one too: the same circuit and the same parts, checked against the same schematic
   optocouplers; MAX7219, MCP23017, PCF8574, MCP3008, 24LC256, DS1307 and MAX232.
 - **Dev boards**: Arduino Nano, Nano 33 IoT, Micro, Pro Micro and Pro Mini; ESP32 DevKit (30 and 38
   pins), ESP32-S3 and ESP32-C3 DevKits, NodeMCU, Wemos D1 Mini and ESP-01; Raspberry Pi Pico; STM32
-  Blue Pill and Black Pill; Teensy 4.0 and Seeed XIAO.
+  Blue Pill and Black Pill; Teensy 4.0 and Seeed XIAO; Adafruit Feathers (RP2040, ESP32-S3, ESP32 V2,
+  HUZZAH32, M0 and M4 Express, nRF52840 Express, 32u4 Basic Proto).
 - **Modules**: HC-SR04, HC-SR501 PIR, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05, NEO-6M
   and SIM800L GSM radios and a W5500 Lite Ethernet module; DS3231 clock and microSD card modules (full
   size and mini); LM2596, MP1584, MT3608 and TP4056 power modules;

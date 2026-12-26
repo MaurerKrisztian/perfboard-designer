@@ -211,6 +211,7 @@ export function keptTags(tags: unknown): string[] {
 const PART_TAGS: [RegExp, string][] = [
   [/\b(NE)?55[56]\b/, "555"],
   [/arduino/i, "arduino"],
+  [/feather/i, "feather"],
   [/esp32/i, "esp32"],
   [/esp8266|esp-01|nodemcu|wemos/i, "esp8266"],
   [/raspberry pi pico/i, "raspberry-pi-pico"],

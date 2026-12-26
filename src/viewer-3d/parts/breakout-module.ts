@@ -5,6 +5,7 @@ import {ink, SceneKit} from "../scene-kit";
 import {drum, lathe, loft, outline, pipe, prism, rectangle, sheet, strip} from "../shapes";
 import {buildModuleBoard, ModuleLook} from "./custom-module";
 import {CHARACTER_LCD, OLED} from "./display-module";
+import {FEATHER_LOOKS} from "./feather";
 import {bushing, knurledShaft} from "./hardware";
 import {bodyBounds} from "./part-geometry";
 import {Drill} from "./pcb";
@@ -125,6 +126,7 @@ const stepperDriver = (chipZ: number, trimmerZ: number, name: string): ModuleLoo
 });
 
 export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
+  ...FEATHER_LOOKS,
   "oled-ssd1306-i2c": OLED,
   "oled-ssd1306-spi": OLED,
   "lcd-1602": CHARACTER_LCD,
@@ -254,7 +256,7 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
     },
   },
   "w5500-lite": {
-    overhang: 3, unnamed: true,
+    overhang: 3, socketWidth: 16.1, unnamed: true,
     print: print => print.text("W5500 Lite", 0, 12.4, 12, 1.6, {weight: "700"}),
     parts(on) {
       ethernetJack(on, -14);
@@ -299,7 +301,7 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
     },
   },
   "microsd-mini": {
-    overhang: 2,
+    overhang: 2, socketWidth: 13,
     drills: pair(1, 7.15, 4.8),
     print: print => print.frame(0, 6.6, 11.6, 0, 0, 0.12),
     parts(on) {

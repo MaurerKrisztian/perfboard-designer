@@ -44,6 +44,13 @@ export interface Legged {
   mark?: string;
 }
 
+// The JST sockets, seen into their opening, and how far back they go from it.
+const JST_SOCKETS = {
+  ph: {width: 7.9, height: 5.4, depth: 7.6, pins: 2, pitch: 2, wall: 0.8},
+  sh: {width: 6, height: 2.95, depth: 4.25, pins: 4, pitch: 1, wall: 0.5},
+  "sh-up": {width: 6, height: 2.9, depth: 4.25, pins: 4, pitch: 1, wall: 0.5},
+};
+
 // A gull-wing leg out of a body's side at x = 0: down to the board and out along it, toward +x.
 function gullWing(reach: number, height: number, width: number): BufferGeometry {
   const thick = Math.min(0.18, height * 0.2);
@@ -155,10 +162,11 @@ export class BoardParts {
     part.add(this.kit.box(0.95, 0.4, 0.8, this.kit.standard(`pcb-led:${color}`, {color, roughness: 0.25, emissive: color, emissiveIntensity: 0.35}), new Vector3(0, 0.48, 0), 0.1));
   }
 
-  /** A white full-colour LED, its chip showing through a round window. */
-  colorLed(x: number, z: number) {
+  /** A white full-colour LED `size` mm across, its chip showing through a round window. */
+  colorLed(x: number, z: number, size = 5) {
     const {kit} = this;
     const part = this.at(x, z);
+    part.scale.setScalar(size / 5);
     part.add(kit.solid(prism(rectangle(5, 5, 0.2), 1.5, {chamfer: 0.08, holes: [circle(1.95, 24)]}), kit.paint("#eceae2", 0.5)));
     part.add(kit.solid(drum(1.95, 1.15, {chamfer: 0, segments: 24}), kit.paint("#e8d9a0", 0.25)));
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) part.add(kit.box(0.5, 0.3, 1, kit.metal("tin"), new Vector3(sx * 2.45, 0.15, sz * 1.6), 0));
@@ -452,10 +460,37 @@ export class BoardParts {
     part.add(kit.solid(drum(0.22, 0.7, {segments: 10}), kit.metal("gold"), 0, 0.33, 0));
   }
 
-  /** A pin header standing up on the board, its middle at x, z. */
-  header(x: number, z: number, cols: number, rows: number, {turn = 0, above = 6, color}: {turn?: number; above?: number; color?: string} = {}) {
+  /** A JST socket, its opening at x, z looking toward -z: "ph", a battery's, or "sh", the little four-pin one
+   *  I2C boards are chained by. "sh-up" is that one standing on its back, round x, z, open at the top. */
+  jst(kind: "ph" | "sh" | "sh-up", x: number, z: number, turn = 0) {
     const {kit} = this;
     const part = this.at(x, z, turn);
+    const {width, height, depth, pins, pitch, wall} = JST_SOCKETS[kind];
+    const plastic = kit.paint(EPOXY, 0.5), tin = kit.metal("tin");
+    const up = kind === "sh-up";
+    // Drawn from its opening, which looks up on one that stands.
+    const face = (points: Outline, length: number, back: number, options?: Parameters<typeof prism>[2]) => up
+      ? prism(points, length, options).translate(0, depth - back - length, 0)
+      : facingBack(points, length, options).translate(0, 0, back);
+    const middle = up ? 0 : height / 2 + 0.05;
+    const outside = rectangle(width, height, 0.15, {z: middle}), inside = rectangle(width - 2 * wall, height - 2 * wall, 0, {z: middle});
+    const floor = depth * 0.72;
+    part.add(kit.solid(face(outside, floor, 0, {chamfer: 0.06, holes: [inside]}), plastic));
+    part.add(kit.solid(face(outside, depth - floor, floor, {chamfer: 0}), plastic));
+    for (let i = 0; i < pins; i++) {
+      const at = (i - (pins - 1) / 2) * pitch, size = pitch * 0.25;
+      part.add(kit.solid(face(rectangle(size, size, 0, {x: at, z: middle}), floor * 0.75, floor * 0.25, {chamfer: 0}), tin));
+      part.add(kit.box(size * 1.2, 0.2, 1, tin, new Vector3(at, 0.1, up ? height / 2 + 0.4 : depth + 0.4), 0));
+    }
+    // The tabs that hold it down.
+    for (const side of [-1, 1]) part.add(kit.box(0.9, 0.25, up ? 1.2 : 2, tin, new Vector3(side * (width / 2 + 0.2), 0.125, up ? -height * 0.3 : depth * 0.3), 0));
+  }
+
+  /** A pin header standing up on the board, its middle at x, z: at half its size, with `fine`, a 1.27 mm one. */
+  header(x: number, z: number, cols: number, rows: number, {turn = 0, above = 6, color, fine}: {turn?: number; above?: number; color?: string; fine?: boolean} = {}) {
+    const {kit} = this;
+    const part = this.at(x, z, turn);
+    if (fine) part.scale.setScalar(0.5);
     const spots: PinSpot[] = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols - (cols - 1) / 2) * PITCH, z: (Math.floor(i / cols) - (rows - 1) / 2) * PITCH}));
     part.add(headerPlastic(kit, spots, {plastic: color ? kit.paint(color, 0.5) : undefined}));
     for (const spot of spots) part.add(headerPin(kit, spot, 2.5 + above, -2.4, kit.metal("gold")));

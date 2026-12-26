@@ -136,9 +136,9 @@ export class BoardArt {
     });
   }
 
-  colorLed(x, z) {
+  colorLed(x, z, size = 5) {
     const {art} = this;
-    art.group({x, y: z}, () => {
+    art.group({x, y: z, ...(size === 5 ? {} : {scale: size / 5})}, () => {
       for (const side of [-1, 1]) for (const end of [-1, 1]) art.rect(side * 2.55, end * 1.6, 0.7, 1, {fill: "#d3d8dd", stroke: "#6d757e", w: 0.04});
       art.block(0, 0, 5, 5, "#eceae2", {r: 0.25, bevel: 0.22, height: 1.5, gloss: 0.5});
       art.circle(0, 0, 1.95, {fill: art.radial(["#fffbe8", [0.6, "#eadca4"], [1, "#b7a566"]], {x: 0.42, y: 0.38, r: 0.68}), stroke: "#8f8a78", w: 0.08});
@@ -402,9 +402,26 @@ export class BoardArt {
     });
   }
 
-  header(x, z, cols, rows, {turn = 0, color = "#232629"} = {}) {
-    const {art} = this, pitch = 2.54;
+  /** A JST socket from above, its opening toward -z; "sh-up" stands round x, z and opens toward us. */
+  jst(kind, x, z, turn = 0) {
+    const {art} = this;
+    const [width, depth, pins, pitch, height] = {ph: [7.9, 7.6, 2, 2, 5.4], sh: [6, 4.25, 4, 1, 2.95], "sh-up": [6, 2.9, 4, 1, 4.25]}[kind];
+    const up = kind === "sh-up", middle = up ? 0 : depth / 2, back = middle + depth / 2;
+    const at = i => (i - (pins - 1) / 2) * pitch;
     art.group({x, y: z, turn}, () => {
+      for (const side of [-1, 1]) art.rect(side * (width / 2 + 0.2), middle - depth * 0.22, 0.9, up ? 1.2 : 2, {fill: "#d3d8dd", stroke: "#6d757e", w: 0.04}, 0.08);
+      for (let i = 0; i < pins; i++) art.rect(at(i), back + 0.4, pitch * 0.32, 1, {fill: "#d3d8dd", stroke: "#6d757e", w: 0.04});
+      art.block(0, middle, width, depth, "#33373c", {r: 0.2, bevel: 0.28, height: height * 0.7, gloss: 0.16});
+      if (up) art.rect(0, 0, width - 1, depth - 1, {fill: "#0d0f11", stroke: "#4b5157", w: 0.06}, 0.1);
+      // The way in for the plug, and the window over it that its latch shows in.
+      else art.rect(0, depth * 0.3, width - 2 * pitch * 0.8, depth * 0.6, {fill: "#0d0f11", stroke: "#4b5157", w: 0.06});
+      for (let i = 0; i < pins; i++) art.rect(at(i), up ? 0 : depth * 0.36, pitch * 0.25, up ? pitch * 0.25 : depth * 0.44, {fill: art.linear(["#ffffff", "#9aa2aa"], 0)});
+    });
+  }
+
+  header(x, z, cols, rows, {turn = 0, color = "#232629", fine = false} = {}) {
+    const {art} = this, pitch = 2.54;
+    art.group({x, y: z, turn, ...(fine ? {scale: 0.5} : {})}, () => {
       headerStrip(art, cols, rows, color);
       for (let i = 0; i < cols * rows; i++) art.pin((i % cols - (cols - 1) / 2) * pitch, (Math.floor(i / cols) - (rows - 1) / 2) * pitch, 0.68);
     });

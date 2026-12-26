@@ -129,6 +129,7 @@ Listed with the USB end, or for Wi-Fi boards the antenna end, at the top. Clones
 | NodeMCU ESP8266 (Amica) | 15, 22.86 mm | NodeMCU DevKit v1.0. |
 | NodeMCU ESP8266 (LoLin V3) | 15, 27.94 mm | The Amica's pinout on a wider board; `VU` is USB power. |
 | ESP32-S3 DevKitC-1 | 22, 22.86 mm | [Espressif user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html), spacing from [Espressif's KiCad footprint](https://github.com/espressif/kicad-libraries). |
+| Adafruit Feathers | 16 and 12, 20.32 mm | RP2040, ESP32-S3, ESP32 V2, HUZZAH32, M0 Express, M4 Express, nRF52840 Express and 32u4 Basic Proto. Fixed-pin parts, as their rows differ: the short one starts level with the long one's fourth pin. Board, holes and parts from [Adafruit's board files](https://github.com/adafruit), pins from its guides (each board's datasheet link). The pins printed `BAT` and `USB` are `VBAT` and `VBUS` here. Not included: a Feather's prototyping holes, which connect to nothing (but the rows beside its pins, `GND` and `3V3`). |
 | ESP32-C3 DevKitM-1 | 15, 22.86 mm | [Espressif user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html), spacing from the same footprint library. |
 
 ## Breakout modules

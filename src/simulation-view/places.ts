@@ -70,6 +70,8 @@ type Shape = {bar: [Place, Place]; thick: number} | {dot: Place; radius: number}
 const LITTLE: Record<string, Record<string, Shape>> = {
   "relay-module": {relay: {dot: [0.277, 0.218], radius: 0.025}},
   "arduino-pro-mini": {power: {dot: [-0.114, 0.404], radius: 0.026}, led: {dot: [0.114, 0.404], radius: 0.026}},
+  ...Object.fromEntries(["rp2040", "esp32-s3", "esp32-v2", "huzzah32", "m0-express", "m4-express", "nrf52840", "32u4-basic"]
+    .map(board => [`feather-${board}`, {led: {dot: [0.261, -0.446], radius: 0.026}}])),
   "esp-01": {led: {dot: [0.36, -0.36], radius: 0.03}},
   "mpu6050-gy521": {power: {dot: [-0.283, -0.214], radius: 0.022}},
   "ds3231-module": {power: {dot: [0.338, 0.275], radius: 0.021}},

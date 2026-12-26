@@ -275,6 +275,33 @@ function padLabelSpots(left: number, right: number): PinOffset[] {
   ];
 }
 
+// Adafruit's Feather boards (learn.adafruit.com/adafruit-feather/feather-specification): 22.86 × 50.8 mm,
+// two rows 0.8" apart, 16 pins beside pin 1 and 12 opposite, level with the far end as the battery's socket
+// takes the room beside USB. Numbered like a DIP chip. The picture's box reaches past the board by as much as
+// the USB socket does.
+export const FEATHER_USB_PROUD_MM = 0.8;
+const FEATHER_ROWS = {across: 8, left: 16, right: 12};
+function featherBoard(id: string, name: string, keywords: string[], leftTopToBottom: string[], rightTopToBottom: string[]): AdvancedComponentDefinition {
+  const {across, left, right} = FEATHER_ROWS;
+  return {
+    id, breakout: true, refPrefix: "U", category: "modules.dev-boards", name, fallbackLabel: "FEATHER",
+    keywords: ["adafruit", "feather", "lipo", "module", ...keywords],
+    pinOffsets: [
+      ...Array.from({length: left}, (_, i) => ({dx: 0, dy: i})),
+      ...Array.from({length: right}, (_, i) => ({dx: across, dy: left - 1 - i})),
+    ],
+    pinLabels: dualRowLabels(leftTopToBottom, rightTopToBottom), bodyColor: "#17191c",
+    ...moduleBoard(-0.5, -2.5 - FEATHER_USB_PROUD_MM / 2.54, across + 0.5, 17.5),
+    pinLabelOffsets: Array.from({length: left + right}, (_, i) => ({dx: i < left ? 0.72 : -0.72, dy: 0})),
+    front: {side: "up", what: "USB socket"},
+  };
+}
+// What most of them have in common: their right row, and on the left all but AREF's place and the last pin.
+const FEATHER_RIGHT = ["VBAT", "EN", "VBUS", "D13", "D12", "D11", "D10", "D9", "D6", "D5", "SCL", "SDA"];
+const featherLeft = (third: string, last: string) =>
+  ["RST", "3V3", third, "GND", "A0", "A1", "A2", "A3", "A4", "A5", "SCK", "MOSI", "MISO", "RX", "TX", last];
+const FEATHER_ESP32_RIGHT = ["VBAT", "EN", "VBUS", "D13", "D12", "D27", "D33", "D15", "D32", "D14", "SCL", "SDA"];
+
 // A staggered TO-220 power amp names its front row's pins below them and its back row's above.
 function staggeredLabelSpots(pins: PinOffset[]): PinOffset[] {
   return pins.map(({dy}) => dy === 0 ? LABEL_BELOW_PINS : LABEL_ABOVE_PINS);
@@ -1144,6 +1171,26 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabels: dualRowLabels(["TXO", "RXI", "RST", "GND", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9"], ["RAW", "GND", "RST", "VCC", "A3", "A2", "A1", "A0", "D13", "D12", "D11", "D10"]), bodyColor: "#b5302a",
     ...moduleBoard(-0.5, -1.5, 6.5, 11.5), pinLabelOffsets: dualRowLabelSpots(12)
   },
+  // VBAT and VBUS are printed BAT and USB on the boards: named here so the nets know them for rails. An
+  // RP2040 Feather has D24 and D25 where the others have A4 and A5.
+  featherBoard("feather-rp2040", "Adafruit Feather RP2040", ["rp2040", "raspberry pi", "circuitpython", "stemma qt", "usb-c", "4884"],
+    ["RST", "3V3", "3V3", "GND", "A0", "A1", "A2", "A3", "D24", "D25", "SCK", "MOSI", "MISO", "RX", "TX", "D4"], FEATHER_RIGHT),
+  // Its last pin, DB, is the serial port its messages come out of.
+  featherBoard("feather-esp32-s3", "Adafruit Feather ESP32-S3", ["esp32-s3", "esp32", "esp", "wifi", "bluetooth", "circuitpython", "stemma qt", "usb-c", "5323", "5477"],
+    featherLeft("3V3", "DB"), FEATHER_RIGHT),
+  featherBoard("feather-esp32-v2", "Adafruit Feather ESP32 V2", ["esp32", "esp", "huzzah", "pico-mini", "wifi", "bluetooth", "stemma qt", "usb-c", "5400"],
+    featherLeft("NC", "D37"), FEATHER_ESP32_RIGHT),
+  featherBoard("feather-huzzah32", "Adafruit Feather HUZZAH32 (ESP32)", ["huzzah32", "esp32", "esp", "wroom", "wifi", "bluetooth", "3405", "3591"],
+    featherLeft("NC", "D21"), FEATHER_ESP32_RIGHT),
+  featherBoard("feather-m0-express", "Adafruit Feather M0 Express", ["samd21", "atsamd21", "arm", "cortex-m0", "circuitpython", "3403"],
+    featherLeft("AREF", "GND"), FEATHER_RIGHT),
+  featherBoard("feather-m4-express", "Adafruit Feather M4 Express", ["samd51", "atsamd51", "arm", "cortex-m4", "circuitpython", "3857"],
+    featherLeft("AREF", "D4"), FEATHER_RIGHT),
+  featherBoard("feather-nrf52840", "Adafruit Feather nRF52840 Express", ["nrf52840", "nordic", "bluefruit", "bluetooth", "ble", "arm", "cortex-m4", "circuitpython", "4062"],
+    featherLeft("AREF", "D2"), FEATHER_RIGHT),
+  featherBoard("feather-32u4-basic", "Adafruit Feather 32u4 Basic Proto", ["32u4", "atmega32u4", "avr", "arduino", "usb hid", "2771"],
+    featherLeft("AREF", "GND").map(name => ({RX: "D0/RX", TX: "D1/TX"})[name] ?? name),
+    ["VBAT", "EN", "VBUS", "D13", "D12", "D11", "D10", "D9", "D6", "D5", "D3/SCL", "D2/SDA"]),
   pentawattAmp("tda2030a", "TDA2030A Power Amplifier", ["tda2030", "14w", "18w", "hi-fi"], ["IN+", "IN-", "V-", "OUT", "V+"]),
   pentawattAmp("tda2050", "TDA2050 Power Amplifier", ["32w", "hi-fi"], ["IN+", "IN-", "V-", "OUT", "V+"]),
   pentawattAmp("lm1875", "LM1875 Power Amplifier", ["lm1875t", "20w", "30w", "hi-fi", "gainclone"], ["IN+", "IN-", "V-", "OUT", "V+"]),

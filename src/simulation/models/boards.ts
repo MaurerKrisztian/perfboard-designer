@@ -41,6 +41,8 @@ const STM32: Chip = {ohms: 30, limit: 0.07, volts: 3.3, amps: 0.02, together: 0.
 const ESP8266: Chip = {ohms: 35, limit: 0.05, volts: 3.3, amps: 0.012, pullUp: 45e3, low: 0.25, high: 0.75, counts: 1023};
 const ESP32: Chip = {ohms: 30, limit: 0.07, volts: 3.3, amps: 0.02, pullUp: 45e3, low: 0.25, high: 0.75, counts: 4095};
 const RP2040: Chip = {ohms: 45, limit: 0.05, volts: 3.3, amps: 0.012, together: 0.05, pullUp: 55e3, low: 0.25, high: 0.6, counts: 4095};
+// A pin left at its standard drive, which gives some 2 mA before it gives way much.
+const NRF52: Chip = {ohms: 200, limit: 0.015, volts: 3.3, amps: 0.005, together: 0.015, pullUp: 13e3, low: 0.3, high: 0.7, counts: 1023};
 const IMXRT: Chip = {ohms: 40, limit: 0.05, volts: 3.3, amps: 0.01, pullUp: 22e3, low: 0.3, high: 0.7, counts: 1023};
 
 // A way its supply gets on from one of a board's pins to another: a regulator, or with no `volts` a diode.
@@ -221,6 +223,28 @@ const pico: Board = {
   // Its LED is on GP25, which isn't one of its pins.
   analog: "GP26-28", pwm: all(1000), led: {pin: "GP25", color: GREEN},
 };
+
+// Adafruit's Feathers all run from USB or a LiPo cell, whichever is there, through one 3.3 V regulator, which
+// their EN pin turns off. A cell on VBAT gets to it by a transistor that hardly drops anything, USB by a diode.
+const feather: Board = {
+  ...THREE, chip: SAMD21, rail: "3V3", idle: 0.015, usb: "VBUS", resets: "RST EN",
+  ways: [
+    {from: "VBUS", to: "3V3", volts: 3.3, dropout: 0.55, amps: 0.5, watts: 0.6, usual: 5, most: 6},
+    {from: "VBAT", to: "3V3", volts: 3.3, dropout: 0.1, amps: 0.5, usual: 3.7, most: 4.35},
+  ],
+  analog: "A0-5", led: {pin: "D13", color: RED},
+};
+const featherM0: Board = {...feather, pwm: [[732, "D5-6 D9-13 A1-2"]]};
+const featherM4: Board = {...feather, idle: 0.025, pwm: [[732, "RX TX D4-6 D9-13 A2-5 SDA SCL"]]};
+const featherRp2040: Board = {...feather, chip: RP2040, idle: 0.025, analog: "A0-3", pwm: all(1000)};
+// Its LEDs are on D3 and D4, which aren't among its pins.
+const featherNrf52840: Board = {...feather, chip: NRF52, idle: 0.008, pwm: all(1000), led: {pin: "D3", color: RED}};
+const featherEsp32: Board = {
+  ...feather, chip: ESP32, idle: 0.08, analog: "A0-5 D12-15 D27 D32-33", only: "A2-4 D37", pwm: all(1000),
+};
+const featherEsp32S3: Board = {...feather, chip: ESP32, idle: 0.1, analog: "A0-5 D5-6 D9-13", pwm: all(1000)};
+// An AVR at 3.3 V, so at 8 MHz: half the PWM rates of one at 16.
+const feather32u4: Board = {...feather, chip: AVR, least: 2.7, most: 5.5, idle: 0.012, pwm: [[245, "D5-6 D9-10 D13"], [490, "D3 D11"]]};
 
 // PB6 and PB7, where an Arduino has its crystal, have no number of their own.
 const arduinoName = (name: string) => {
@@ -546,6 +570,14 @@ const model = (board: Board | ((part: SimPart) => Board)): PartModel => {
 export const BOARDS: Record<string, PartModel> = {
   "arduino-pro-mini": model(proMini),
   "esp-01": model(esp01),
+  "feather-rp2040": model(featherRp2040),
+  "feather-esp32-s3": model(featherEsp32S3),
+  "feather-esp32-v2": model(featherEsp32),
+  "feather-huzzah32": model(featherEsp32),
+  "feather-m0-express": model(featherM0),
+  "feather-m4-express": model(featherM4),
+  "feather-nrf52840": model(featherNrf52840),
+  "feather-32u4-basic": model(feather32u4),
 };
 
 // Dev boards are placed as chips are, and known by their names. The first that fits.

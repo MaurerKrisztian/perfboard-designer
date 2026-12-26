@@ -37,7 +37,7 @@ The times are in [`05-circuit-simulator.chapters.txt`](05-circuit-simulator.chap
 
 ## Publishing
 
-**Title:** Power up a circuit before you build it (free circuit simulator)
+**Title:** This Circuit Isn't Built Yet. It's Already Running! (Free Circuit Simulator)
 
 **Description:**
 
@@ -65,7 +65,7 @@ Questions, builds and ideas: https://discord.gg/tYYMgDhYC2
 breadboard, schematic, 555 timer, CD4017, LED chaser, relay, light theremin, diode clipper, distortion pedal,
 oscilloscope, DIY electronics
 
-**Thumbnail:** the chaser in 3D with one LED lit, from the intro. Text: "Not built yet. Already running."
+**Thumbnail:** `05-circuit-simulator-thumbnail.jpg`: the chaser in 3D with one LED lit, "Not built yet?! Already running".
 
 ## Making it
 

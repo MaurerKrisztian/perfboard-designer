@@ -41,6 +41,7 @@ export const bosch = maker("Bosch Sensortec", file => `https://www.bosch-sensort
 const ESP8266: Datasheet = {...espressif("0a-esp8266ex", 9), about: "ESP8266EX"};
 const ESP32_WROOM: Datasheet = {...espressif("esp32-wroom-32", 8), about: "ESP32-WROOM-32"};
 const SSD1306: Datasheet = {url: "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf", from: "Solomon Systech", page: 13, about: "SSD1306"};
+const adafruit = maker("Adafruit", file => `https://cdn-learn.adafruit.com/downloads/pdf/${file}.pdf`);
 const JST_XH: Datasheet = {url: "https://www.jst-mfg.com/product/pdf/eng/eXH.pdf", from: "JST"};
 // Match the drawings used in docs/component-footprints.md. Other PM revisions have different pin spacing.
 const HLK_2M: Datasheet = {url: "https://evelta.com/content/datasheets/098-HLK-2MX.pdf", from: "Hi-Link", page: 15};
@@ -107,6 +108,14 @@ const DATASHEETS = new Map<string, Datasheet>(Object.entries({
   "arduino-micro": {url: "https://docs.arduino.cc/resources/pinouts/A000053-full-pinout.pdf", from: "Arduino", pinout: true},
   "arduino-pro-micro": {url: "https://cdn.sparkfun.com/datasheets/Dev/Arduino/Boards/ProMicro16MHzv1.pdf", from: "SparkFun", pinout: true},
   "arduino-pro-mini": {url: "https://cdn.sparkfun.com/datasheets/Dev/Arduino/Boards/ProMini16MHzv1.pdf", from: "SparkFun", pinout: true},
+  "feather-rp2040": adafruit("adafruit-feather-rp2040-pico", 14),
+  "feather-esp32-s3": adafruit("adafruit-esp32-s3-feather", 13),
+  "feather-esp32-v2": adafruit("adafruit-esp32-feather-v2", 10),
+  "feather-huzzah32": adafruit("adafruit-huzzah32-esp32-feather", 9),
+  "feather-m0-express": adafruit("adafruit-feather-m0-express-designed-for-circuit-python-circuitpython", 13),
+  "feather-m4-express": adafruit("adafruit-feather-m4-express-atsamd51", 18),
+  "feather-nrf52840": adafruit("introducing-the-adafruit-nrf52840-feather", 23),
+  "feather-32u4-basic": adafruit("adafruit-feather-32u4-basic-proto", 6),
   "stm32-blue-pill": {...st("stm32f103c8", 26), about: "STM32F103C8"},
   "stm32-black-pill": {...st("stm32f411ce", 35), about: "STM32F411CE"},
   "teensy-40": {url: "https://www.pjrc.com/teensy/card10a_rev2_web.pdf", from: "PJRC", pinout: true},

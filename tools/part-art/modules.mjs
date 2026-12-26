@@ -217,18 +217,18 @@ function base(art, look, print, {width, height, mask, pins, x = 0, z = 0, r, see
 export function drawModule(look, {id, width, height, size, pins, mask}, api) {
   const art = new Art(width, height, {size});
   const on = new BoardArt(art);
-  const {overhang = 0} = look;
+  const {overhang = 0, corner = 0.6} = look;
   const edge = 0.08;
   // A socket reaches past its board's back edge over nothing.
   base(art, look, () => {
     on.fanOut(pins, 0, 0, width * 0.5, height * 0.5);
     look.print?.(boardPrint(on));
-  }, {width: width - edge, height: height - overhang - edge, z: overhang / 2, mask, pins, r: 0.6, seed: id});
+  }, {width: width - edge, height: height - overhang - edge, z: overhang / 2, mask, pins, r: corner, seed: id});
   look.parts?.(on);
   EXTRAS[id]?.(art, on, api);
   on.finish();
-  const body = roundRect(0, overhang / 2, width, height - overhang, 0.6);
-  return {art, shape: overhang ? body + roundRect(0, 0, ...(id === "w5500-lite" ? [16.1, height] : [13, height]), 0.3) : body};
+  const body = roundRect(0, overhang / 2, width, height - overhang, corner);
+  return {art, shape: overhang ? body + roundRect(0, 0, look.socketWidth, height, 0.3) : body};
 }
 
 /** A dev board, its pins' names left to the board that prints them (src/board-render/). */
