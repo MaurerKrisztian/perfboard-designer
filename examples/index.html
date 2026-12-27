@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <!-- Google Analytics, only once the visitor accepts it: consent.js -->
+    <script src="../consent.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Example Circuits for Perfboard and Breadboard, Free to Open</title>
+    <meta name="description" content="Free example circuits to open in your browser: a 555 blinker, electronic dice, a music box, a code lock and more, with schematic, perfboard and breadboard layouts." />
+    <link rel="canonical" href="https://perfboarddesigner.com/examples/" />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="icon" type="image/png" href="../favicon.png" />
+
+    <!-- Link previews (Facebook, LinkedIn, Discord, Slack, X...) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Perfboard Designer" />
+    <meta property="og:title" content="Example circuits to open, run and build" />
+    <meta property="og:description" content="Free example circuits to open in your browser: a 555 blinker, electronic dice, a music box, a code lock and more, with schematic, perfboard and breadboard layouts." />
+    <meta property="og:url" content="https://perfboarddesigner.com/examples/" />
+    <meta property="og:image" content="https://perfboarddesigner.com/images/og-image.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+    
+    
+    
+    
+
+    <!-- The list of examples for search engines, their cards below and how many there are are written by
+         tools/examples-page.mjs from the project files in this folder. -->
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"Example circuits for perfboard, stripboard and breadboard","itemListElement":[{"@type":"ListItem","position":1,"name":"555 blinker","description":"A timer chip flashes an LED about once a second. The one the Learn guides build, step by step.","url":"https://perfboarddesigner.com/examples/#perfboard-555-blinker"},{"@type":"ListItem","position":2,"name":"555 blinker on stripboard","description":"The same circuit on copper strips. Look at the solder side to find the six cuts.","url":"https://perfboarddesigner.com/examples/#stripboard-555-blinker"},{"@type":"ListItem","position":3,"name":"Police lights","description":"Two transistors take turns lighting a red and a blue LED. Turn RV1 to flash them faster.","url":"https://perfboarddesigner.com/examples/#police-lights"},{"@type":"ListItem","position":4,"name":"Night light","description":"Three LEDs come on as it gets dark. Dim the light on the sensor, and set how dark with RV1.","url":"https://perfboarddesigner.com/examples/#night-light"},{"@type":"ListItem","position":5,"name":"RGB mixer","description":"Three knobs mix any colour in one LED.","url":"https://perfboarddesigner.com/examples/#rgb-mixer"},{"@type":"ListItem","position":6,"name":"Light theremin","description":"The brighter the light, the higher the note. Turn the sound on and wave the light.","url":"https://perfboarddesigner.com/examples/#light-theremin"},{"@type":"ListItem","position":7,"name":"LED chase","description":"A light runs along ten LEDs, a step at a time.","url":"https://perfboarddesigner.com/examples/#led-chase"},{"@type":"ListItem","position":8,"name":"Traffic light","description":"Red, red and amber, green, amber: a timer and a counter keep the order.","url":"https://perfboarddesigner.com/examples/#traffic-light"},{"@type":"ListItem","position":9,"name":"Punk console","description":"Two timers and two knobs growl and squeal through a speaker. Turn the sound on.","url":"https://perfboarddesigner.com/examples/#punk-console"},{"@type":"ListItem","position":10,"name":"LED thermometer","description":"Warm the sensor and four LEDs light one by one, until the last sounds the alarm.","url":"https://perfboarddesigner.com/examples/#led-thermometer"},{"@type":"ListItem","position":11,"name":"Quiz buzzer","description":"The first player to press lights up and locks the other out until it's reset.","url":"https://perfboarddesigner.com/examples/#quiz-buzzer"},{"@type":"ListItem","position":12,"name":"Relay motor starter","description":"A switch pulls in a relay, which starts a motor. Load the motor and watch it slow down.","url":"https://perfboarddesigner.com/examples/#relay-starter"},{"@type":"ListItem","position":13,"name":"Electronic dice","description":"Press the button: the die rolls, slows down and stops on a face.","url":"https://perfboarddesigner.com/examples/#electronic-dice"},{"@type":"ListItem","position":14,"name":"Music box","description":"Ten notes of Ode to Joy, written in diodes. Turn the sound on and set the tempo with RV1.","url":"https://perfboarddesigner.com/examples/#music-box"},{"@type":"ListItem","position":15,"name":"Music box: full song","description":"All 15 notes of the first line of Ode to Joy, from two counter chips in turn. Turn the sound on.","url":"https://perfboarddesigner.com/examples/#music-box-full"},{"@type":"ListItem","position":16,"name":"Code lock","description":"Press four buttons in the right order and the relay pulls in. Two others start you over.","url":"https://perfboarddesigner.com/examples/#code-lock"}]}</script>
+  <link rel="stylesheet" href="../assets/index.2d40578b.css">
+  <link rel="stylesheet" href="../assets/landing.fb21b9c0.css">
+  <link rel="stylesheet" href="../assets/guide.fbd8d4d4.css">
+  <link rel="stylesheet" href="../assets/learn.307d648e.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="../" aria-label="Perfboard Designer home">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+          <circle cx="6" cy="6" r="2" />
+          <circle cx="18" cy="6" r="2" />
+          <circle cx="6" cy="18" r="2" />
+          <circle cx="18" cy="18" r="2" />
+          <path d="M8 6h8M6 8v8M18 8v8M8 18h8" />
+        </svg>
+      </span>
+      <span class="brand-title">Perfboard Designer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="./" aria-current="page">Examples</a>
+      <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
+      <a href="../guide/">Guide</a>
+      <a href="../mcp-server/">AI agents</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+    </nav>
+    <a class="button button-small" href="../app/">Open the designer</a>
+  </header>
+
+  <main>
+    <div class="learn-band">
+      <div class="guide-hero">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="../">Home</a></li>
+            <li aria-current="page">Examples</li>
+          </ol>
+        </nav>
+        <p class="eyebrow">16 circuits · Free to use</p>
+        <h1>Example circuits to open, run and build</h1>
+        <p class="lead">
+          Pick one and it opens in the designer as a project of your own. Change it, watch it work in the
+          simulator, or build it: most come with a schematic, a perfboard and a breadboard layout.
+        </p>
+      </div>
+    </div>
+
+    <section class="learn-index" aria-label="Example circuits">
+      <h2 id="start-here">Start here</h2>
+      <ul class="example-grid">
+        <li class="example-card" id="perfboard-555-blinker">
+          <a class="example-open" href="../app/#example=perfboard-555-blinker">
+            <img src="../images/examples/perfboard-555-blinker.svg" width="640" height="400" loading="lazy" decoding="async" alt="555 blinker, laid out on perfboard" />
+            <h3>555 blinker</h3>
+            <p>A timer chip flashes an LED about once a second. The one the Learn guides build, step by step.</p>
+            <p class="example-contents">11 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=perfboard-555-blinker" aria-label="Open 555 blinker in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=perfboard-555-blinker&amp;run=1" aria-label="Run 555 blinker in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="stripboard-555-blinker">
+          <a class="example-open" href="../app/#example=stripboard-555-blinker">
+            <img src="../images/examples/stripboard-555-blinker.svg" width="640" height="400" loading="lazy" decoding="async" alt="555 blinker on stripboard, laid out on stripboard" />
+            <h3>555 blinker on stripboard</h3>
+            <p>The same circuit on copper strips. Look at the solder side to find the six cuts.</p>
+            <p class="example-contents">11 parts · stripboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=stripboard-555-blinker" aria-label="Open 555 blinker on stripboard in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=stripboard-555-blinker&amp;run=1" aria-label="Run 555 blinker on stripboard in the simulator">▶ Run it</a>
+          </div>
+        </li>
+      </ul>
+      <h2 id="easy">Easy</h2>
+      <ul class="example-grid">
+        <li class="example-card" id="police-lights">
+          <a class="example-open" href="../app/#example=police-lights">
+            <img src="../images/examples/police-lights.svg" width="640" height="400" loading="lazy" decoding="async" alt="Police lights, laid out on perfboard" />
+            <h3>Police lights</h3>
+            <p>Two transistors take turns lighting a red and a blue LED. Turn RV1 to flash them faster.</p>
+            <p class="example-contents">12 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=police-lights" aria-label="Open Police lights in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=police-lights&amp;run=1" aria-label="Run Police lights in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="night-light">
+          <a class="example-open" href="../app/#example=night-light">
+            <img src="../images/examples/night-light.svg" width="640" height="400" loading="lazy" decoding="async" alt="Night light, laid out on perfboard" />
+            <h3>Night light</h3>
+            <p>Three LEDs come on as it gets dark. Dim the light on the sensor, and set how dark with RV1.</p>
+            <p class="example-contents">12 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=night-light" aria-label="Open Night light in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=night-light&amp;run=1" aria-label="Run Night light in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="rgb-mixer">
+          <a class="example-open" href="../app/#example=rgb-mixer">
+            <img src="../images/examples/rgb-mixer.svg" width="640" height="400" loading="lazy" decoding="async" alt="RGB mixer, laid out on perfboard" />
+            <h3>RGB mixer</h3>
+            <p>Three knobs mix any colour in one LED.</p>
+            <p class="example-contents">12 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=rgb-mixer" aria-label="Open RGB mixer in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=rgb-mixer&amp;run=1" aria-label="Run RGB mixer in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="light-theremin">
+          <a class="example-open" href="../app/#example=light-theremin">
+            <img src="../images/examples/light-theremin.svg" width="640" height="400" loading="lazy" decoding="async" alt="Light theremin, drawn as a schematic" />
+            <h3>Light theremin</h3>
+            <p>The brighter the light, the higher the note. Turn the sound on and wave the light.</p>
+            <p class="example-contents">7 parts · schematic</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=light-theremin" aria-label="Open Light theremin in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=light-theremin&amp;run=1" aria-label="Run Light theremin in the simulator">▶ Run it</a>
+          </div>
+        </li>
+      </ul>
+      <h2 id="medium">Medium</h2>
+      <ul class="example-grid">
+        <li class="example-card" id="led-chase">
+          <a class="example-open" href="../app/#example=led-chase">
+            <img src="../images/examples/led-chase.svg" width="640" height="400" loading="lazy" decoding="async" alt="LED chase, drawn as a schematic" />
+            <h3>LED chase</h3>
+            <p>A light runs along ten LEDs, a step at a time.</p>
+            <p class="example-contents">26 parts · schematic</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=led-chase" aria-label="Open LED chase in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=led-chase&amp;run=1" aria-label="Run LED chase in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="traffic-light">
+          <a class="example-open" href="../app/#example=traffic-light">
+            <img src="../images/examples/traffic-light.svg" width="640" height="400" loading="lazy" decoding="async" alt="Traffic light, laid out on perfboard" />
+            <h3>Traffic light</h3>
+            <p>Red, red and amber, green, amber: a timer and a counter keep the order.</p>
+            <p class="example-contents">21 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=traffic-light" aria-label="Open Traffic light in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=traffic-light&amp;run=1" aria-label="Run Traffic light in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="punk-console">
+          <a class="example-open" href="../app/#example=punk-console">
+            <img src="../images/examples/punk-console.svg" width="640" height="400" loading="lazy" decoding="async" alt="Punk console, laid out on perfboard" />
+            <h3>Punk console</h3>
+            <p>Two timers and two knobs growl and squeal through a speaker. Turn the sound on.</p>
+            <p class="example-contents">15 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=punk-console" aria-label="Open Punk console in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=punk-console&amp;run=1" aria-label="Run Punk console in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="led-thermometer">
+          <a class="example-open" href="../app/#example=led-thermometer">
+            <img src="../images/examples/led-thermometer.svg" width="640" height="400" loading="lazy" decoding="async" alt="LED thermometer, laid out on perfboard" />
+            <h3>LED thermometer</h3>
+            <p>Warm the sensor and four LEDs light one by one, until the last sounds the alarm.</p>
+            <p class="example-contents">20 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=led-thermometer" aria-label="Open LED thermometer in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=led-thermometer&amp;run=1" aria-label="Run LED thermometer in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="quiz-buzzer">
+          <a class="example-open" href="../app/#example=quiz-buzzer">
+            <img src="../images/examples/quiz-buzzer.svg" width="640" height="400" loading="lazy" decoding="async" alt="Quiz buzzer, laid out on perfboard" />
+            <h3>Quiz buzzer</h3>
+            <p>The first player to press lights up and locks the other out until it's reset.</p>
+            <p class="example-contents">19 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=quiz-buzzer" aria-label="Open Quiz buzzer in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=quiz-buzzer&amp;run=1" aria-label="Run Quiz buzzer in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="relay-starter">
+          <a class="example-open" href="../app/#example=relay-starter">
+            <img src="../images/examples/relay-starter.svg" width="640" height="400" loading="lazy" decoding="async" alt="Relay motor starter, laid out on perfboard" />
+            <h3>Relay motor starter</h3>
+            <p>A switch pulls in a relay, which starts a motor. Load the motor and watch it slow down.</p>
+            <p class="example-contents">10 parts · schematic, perfboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=relay-starter" aria-label="Open Relay motor starter in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=relay-starter&amp;run=1" aria-label="Run Relay motor starter in the simulator">▶ Run it</a>
+          </div>
+        </li>
+      </ul>
+      <h2 id="hard">Hard</h2>
+      <ul class="example-grid">
+        <li class="example-card" id="electronic-dice">
+          <a class="example-open" href="../app/#example=electronic-dice">
+            <img src="../images/examples/electronic-dice.svg" width="640" height="400" loading="lazy" decoding="async" alt="Electronic dice, laid out on perfboard" />
+            <h3>Electronic dice</h3>
+            <p>Press the button: the die rolls, slows down and stops on a face.</p>
+            <p class="example-contents">28 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=electronic-dice" aria-label="Open Electronic dice in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=electronic-dice&amp;run=1" aria-label="Run Electronic dice in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="music-box">
+          <a class="example-open" href="../app/#example=music-box">
+            <img src="../images/examples/music-box.svg" width="640" height="400" loading="lazy" decoding="async" alt="Music box, laid out on perfboard" />
+            <h3>Music box</h3>
+            <p>Ten notes of Ode to Joy, written in diodes. Turn the sound on and set the tempo with RV1.</p>
+            <p class="example-contents">36 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=music-box" aria-label="Open Music box in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=music-box&amp;run=1" aria-label="Run Music box in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="music-box-full">
+          <a class="example-open" href="../app/#example=music-box-full">
+            <img src="../images/examples/music-box-full.svg" width="640" height="400" loading="lazy" decoding="async" alt="Music box: full song, laid out on perfboard" />
+            <h3>Music box: full song</h3>
+            <p>All 15 notes of the first line of Ode to Joy, from two counter chips in turn. Turn the sound on.</p>
+            <p class="example-contents">46 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=music-box-full" aria-label="Open Music box: full song in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=music-box-full&amp;run=1" aria-label="Run Music box: full song in the simulator">▶ Run it</a>
+          </div>
+        </li>
+        <li class="example-card" id="code-lock">
+          <a class="example-open" href="../app/#example=code-lock">
+            <img src="../images/examples/code-lock.svg" width="640" height="400" loading="lazy" decoding="async" alt="Code lock, laid out on perfboard" />
+            <h3>Code lock</h3>
+            <p>Press four buttons in the right order and the relay pulls in. Two others start you over.</p>
+            <p class="example-contents">24 parts · schematic, perfboard, breadboard</p>
+          </a>
+          <div class="example-actions">
+            <a class="button button-small" href="../app/#example=code-lock" aria-label="Open Code lock in the designer">Open</a>
+            <a class="button button-small button-ghost" href="../app/#example=code-lock&amp;run=1" aria-label="Run Code lock in the simulator">▶ Run it</a>
+          </div>
+        </li>
+      </ul>
+
+      <div class="learn-cta">
+        <div>
+          <h2>Have a circuit of your own in mind?</h2>
+          <p>Start from an empty board, or see what other people have built and shared.</p>
+        </div>
+        <a class="button" href="../app/">Open the designer</a>
+        <a class="button button-ghost" href="https://builds.perfboarddesigner.com/">Community builds</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Perfboard Designer is open source, made by
+      <a href="https://github.com/MaurerKrisztian" target="_blank" rel="noopener">@MaurerKrisztian</a>
+      and <a href="../contributors/">contributors</a>.
+    </p>
+    <nav aria-label="Footer">
+      <a href="../">Home</a>
+      <a href="../app/">Designer</a>
+      <a href="./">Examples</a>
+      <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
+      <a href="../guide/">Guide</a>
+      <a href="../mcp-server/">MCP server</a>
+      <a href="../contributors/">Contributors</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">Report a bug</a>
+      <a href="../privacy/">Privacy</a>
+      <a href="#cookie-settings" data-consent-settings>Cookie settings</a>
+    </nav>
+  </footer>
+</body>
+</html>
