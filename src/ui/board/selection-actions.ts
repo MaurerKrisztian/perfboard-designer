@@ -76,6 +76,7 @@ export function routeActions(dot: IDot): SelectionAction[] {
 
 // Offer both actions for a mix of solid and individually see-through parts.
 function seeThroughActions(): SelectionAction[] {
+  if (ViewState.solderSide) return [];
   const {solid, seeThrough} = seeThroughChoices();
   return [...(solid.length ? ["see-through" as const] : []), ...(seeThrough.length ? ["make-solid" as const] : [])];
 }
@@ -97,7 +98,9 @@ export function availableActions(): SelectionAction[] {
   if (selection.kind === "dot" && selection.dot.offBoard) return [...connect, "wire"];
   if (selection.kind === "dot") {
     const zoom: SelectionAction[] = BoardState.isBreadboard && !ViewState.board3d && ViewState.zoom < 0.8 ? ["zoom"] : [];
-    return [...zoom, ...connect, ...routeActions(selection.dot), "note", ...(selection.dot.description ? ["delete" as const] : [])];
+    // The solder side view shows no notes.
+    const note: SelectionAction[] = ViewState.solderSide ? [] : ["note", ...(selection.dot.description ? ["delete" as const] : [])];
+    return [...zoom, ...connect, ...routeActions(selection.dot), ...note];
   }
   const {part} = selection;
   const actions: SelectionAction[] = [...connect, "rotate"];

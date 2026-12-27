@@ -24,10 +24,10 @@ const endAt = (dot: IDot) => wireEndHole(dot) ?? dot;
 // What a wire is besides its route: a solder path, or a jumper with its colour and thickness.
 export type WireStyle = Pick<ILine, "kind" | "color" | "width" | "side">;
 
-// Whether a jumper drawn now goes on the solder side: drawn on the 3D board seen from below, it
-// goes where it's drawn.
+// Whether a jumper drawn now goes on the solder side: drawn in the solder side view, or on the 3D
+// board seen from below, it goes where it's drawn.
 export function drawsOnSolderSide(): boolean {
-  return !BoardState.isBreadboard && ViewState.board3d && ViewState.board3dFromBelow;
+  return !BoardState.isBreadboard && (ViewState.board3d ? ViewState.board3dFromBelow : ViewState.solderSide);
 }
 
 // A new wire from a route tool: a solder path, or a jumper in the active colour and thickness, on
@@ -222,7 +222,7 @@ const routeTool: ToolBehavior<RouteTool> = {
   },
 
   statusText(tool) {
-    // A jumper drawn on the 3D board seen from below goes on the solder side: it says so.
+    // A jumper drawn from below (drawsOnSolderSide) goes on the solder side: it says so.
     const names = tool.kind === "wire" && drawsOnSolderSide()
       ? {tool: "Wire on the solder side", drawing: "Drawing a wire on the solder side"} : NAMES[tool.kind];
     if (!tool.start) return `${names.tool} [Click a start pad, or drag pad to pad]`;

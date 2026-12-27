@@ -46,7 +46,6 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
       ? {solderSide: true, holeLabels: true, build: building.build}
       : {style: ViewState.boardStyle, partLabels: ViewState.showPartLabels, holeLabels: true, build: building.build};
   }
-  if (ViewState.solderSide) return {solderSide: true, holeLabels: true};
   const start = ToolState.pendingStart;
   const tool = ToolState.active;
   // While a required net's pins are being picked, they're what's lit.
@@ -56,6 +55,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
   const ratsnest = ratsnestView(project);
   const seeThrough = PartState.parts.filter(isSeeThrough).map(part => part.ref);
   return {
+    ...(ViewState.solderSide ? {solderSide: true} : {}),
     zoom: ViewState.zoom, style: ViewState.boardStyle,
     partLabels: ViewState.showPartLabels,
     holeLabels: true,

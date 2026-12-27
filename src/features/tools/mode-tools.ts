@@ -1,6 +1,7 @@
 import {HistoryState} from "../../state/HistoryState";
 import {LineState} from "../../state/LineState";
 import {SelectionState} from "../../state/SelectionState";
+import {ViewState} from "../../state/ViewState";
 import {ActiveTool} from "../../state/ToolState";
 import {selectAt, selectLine} from "../board-selection";
 import {addDescriptionToDot} from "../dot-notes";
@@ -36,7 +37,8 @@ export const eraserTool: ToolBehavior<Extract<ActiveTool, {kind: "eraser"}>> = {
       SelectionState.clear();
       return true;
     }
-    if (hoverDot?.description) hoverDot.description = undefined;
+    // The solder side view shows no notes, so it takes none away.
+    if (hoverDot?.description && !ViewState.solderSide) hoverDot.description = undefined;
     return true;
   },
   statusText: () => "Erase [Click a part, wire or note to remove it]",

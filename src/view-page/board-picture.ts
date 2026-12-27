@@ -35,7 +35,7 @@ const VIEWS: Record<Exclude<PictureView, "schematic" | "breadboard">, BoardView>
 export interface Lit {
   // Tells it from anything else that can be lit.
   key: string;
-  // A part ringed as the editor rings a selected one (but on the solder side).
+  // A part ringed as the editor rings a selected one.
   ref?: string;
   // A batch of parts changed in a live preview.
   refs?: string[];

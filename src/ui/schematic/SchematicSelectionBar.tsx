@@ -9,8 +9,11 @@ import {
 import {toggleLocks} from "../../features/schematic/schematic-modify";
 import {planName} from "../../features/schematic/schematic-parts";
 import {requestRedraw} from "../../features/redraw-request";
+import {ActionRow} from "../components/ActionRow";
 import {Icon, IconName} from "../components/Icon";
 import {shallowEqual, useEditor} from "../hooks/use-editor";
+import {usePhoneLayout} from "../hooks/use-media-query";
+import {cx} from "../lib/class-names";
 import {activeLayoutName} from "../../features/layouts";
 import {datasheetFor} from "../../parts/datasheets";
 import {openDatasheet} from "../lib/open-datasheet";
@@ -106,6 +109,7 @@ function deselect() {
 }
 
 export function SchematicSelectionBar() {
+  const phone = usePhoneLayout();
   const label = useEditor(() => selection().label);
   const actions = useEditor(() => selection().actions, shallowEqual);
   // Placing and showing are on the build open: the breadboard, or the board.
@@ -122,19 +126,21 @@ export function SchematicSelectionBar() {
       title: title.replace(/the board/g, `the ${build}`),
     };
   };
+  const button = (action: Action) => {
+    const {icon, label, short, title} = words(action);
+    return (
+      <button key={action} data-action={action} className={action === "delete" ? "is-danger" : action === "place" ? "is-primary" : undefined}
+        title={title} aria-label={label} onClick={() => run(action)}>
+        <Icon name={icon}/>
+        {short ? <><span className="label-long">{label}</span><span className="label-short">{short}</span></> : <span>{label}</span>}
+      </button>
+    );
+  };
   return (
-    <div id="schematicSelectionBar" className="selection-bar" role="toolbar" aria-label="Selected on the schematic" hidden={!actions.length}>
+    <div id="schematicSelectionBar" className={cx("selection-bar item-bar", !phone && "is-in-pane")} role="toolbar" aria-label="Selected on the schematic" hidden={!actions.length}>
       <span className="selection-bar-label">{label}</span>
-      {actions.map(action => {
-        const {icon, label, short, title} = words(action);
-        return (
-          <button key={action} data-action={action} className={action === "delete" ? "is-danger" : action === "place" ? "is-primary" : undefined}
-            title={title} aria-label={label} onClick={() => run(action)}>
-            <Icon name={icon}/>
-            {short ? <><span className="label-long">{label}</span><span className="label-short">{short}</span></> : <span>{label}</span>}
-          </button>
-        );
-      })}
+      <ActionRow key={label}>{actions.filter(action => action !== "delete").map(button)}</ActionRow>
+      {actions.includes("delete") && button("delete")}
       <button className="selection-bar-close" title="Deselect (Esc)" aria-label="Deselect" onClick={deselect}>
         <Icon name="x"/>
       </button>

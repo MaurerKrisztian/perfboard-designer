@@ -4,6 +4,8 @@ import type {IChange} from "../interfaces/change.interface";
 import {PartState} from "../state/PartState";
 import {Canvas} from "../state/Canvas";
 import {LineState} from "../state/LineState";
+import {BuildState} from "../state/BuildState";
+import {ViewState} from "../state/ViewState";
 import {catchesClick} from "./part-see-through";
 import {HistoryState} from "../state/HistoryState";
 import {SelectionState} from "../state/SelectionState";
@@ -140,16 +142,29 @@ export function removePart(part: Part): boolean {
   return true;
 }
 
+// Whether a part is on the board's copper side: a surface-mount one, or a module or header mounted there.
+function isOnCopperSide(part: Part): boolean {
+  return part.layer === "solder-side"
+    || (part.kind === "advanced-component" && part.mounting === "bottom" && !part.anchorDot.offBoard);
+}
+
+// Whether a part can be picked up from the side showing: in the solder side view only those on that
+// side, as the rest are behind the board. Build mode, which only ticks parts off, takes them all.
+export function isWithinReach(part: Part): boolean {
+  return !ViewState.solderSide || BuildState.on || isOnCopperSide(part);
+}
+
 // Topmost placed part under a canvas point, optionally limited to the parts `accept` allows.
 // Searches in reverse draw order (see drawBoard: the surface-mount parts on the copper side first,
 // faded, then the under-board layer, then the layer over the wires, each in list order), so a click
 // lands on the part that's visibly on top. At a
 // point a pointer on the 3D board was mapped to, only the part seen there is found
 // (Canvas.pointerMapper.seenPartAt): none seen from below the board, whose parts are on its other
-// side, and none where the pointer is on the board beside a part.
+// side, and none where the pointer is on the board beside a part. Likewise in the solder side view
+// (isWithinReach).
 export function findPartAt(x: number, y: number, accept?: (part: Part) => boolean): Part | undefined {
   const seen = Canvas.pointerMapper?.seenPartAt(x, y);
-  return topPartAt(x, y, part => (!accept || accept(part)) && (!seen || part.ref === seen.ref));
+  return topPartAt(x, y, part => isWithinReach(part) && (!accept || accept(part)) && (!seen || part.ref === seen.ref));
 }
 
 // The flat board's own hit test, whatever a pointer on the 3D board sees there. A see-through part is

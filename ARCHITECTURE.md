@@ -665,6 +665,13 @@ done to the selection lives in `src/ui/board/selection-actions.ts`: the context 
 selection bar over the board's bottom edge (`SelectionBar.tsx`) show only the actions
 `availableActions()` lists.
 
+On a phone the selection bar is the same size whatever is selected, so it covers little of the board and
+Delete and the close button are always in the same place. It says what's selected as the status would (a
+wire's gauge and length, `selectionStatus()` in `status-text.ts`), and the status over the board stays
+away meanwhile. Its actions are one row that scrolls sideways, with an arrow when there are more
+(`src/ui/components/ActionRow.tsx`). The schematic's bar is laid out the same way (`.item-bar`); wider
+screens show every action in the bar.
+
 **See through.** A large part can be shown as glass, to look and work under it:
 `src/features/see-through.ts` has the switches (the selection's See through and Make solid, kept per
 project in this browser as `project-see-through:<id>`; the toolbar's See through or <kbd>X</kbd>, for
@@ -1925,9 +1932,9 @@ placed, so a part moved or changed after it's ticked comes back to do.
 **Build mode** (`src/features/build-mode.ts`, `build-guide.ts`, `build-plan.ts`; `BuildState`): the
 board bar's Build or <kbd>G</kbd>. `buildModeDrawing()` gives `draw-canvas.ts` the board to draw at
 the step showing, with its marks and, with What's next on, the later steps' parts faintly; the
-canvas keeps the whole board's margins, so it doesn't jump as parts appear. The board is read-only
-as on the solder side, but a click or tap ticks off what's under it (`buildClickAt()`: what's
-soldered into the hole there, else a part's body, else a wire; from below, mirrored), and the last
+canvas keeps the whole board's margins, so it doesn't jump as parts appear. The board is read-only,
+but a click or tap ticks off what's under it (`buildClickAt()`: what's
+soldered into the hole there, else a part's body, else a wire; from below too), and the last
 tick of a step moves on to the next, the flat board turning over for copper-side steps. What the
 pointer is on, a thing on the board or a line in the guide (`src/ui/build/points-at.ts`, mouse and
 pen only), is `BuildState.hovered`, set by `setBuildHovered()`: its line lights up and it stands
@@ -2177,7 +2184,14 @@ schematic:
   crosses (`layers/solder-side.ts`). The blobs would hide a wire's dark edges, so there a jumper is
   drawn broken by a gap round each joint it only passes over, and runs into the joints it ends in
   (`drawWiresFromBelow()` in `layers/wires.ts`). The editor shows it with the board bar's Solder side button or
-  <kbd>B</kbd> (`src/features/solder-view.ts`), read-only while it's on, and downloads it as shown.
+  <kbd>B</kbd> (`src/features/solder-view.ts`), and downloads it as shown. It's edited there by the same
+  code as from above: `Canvas.toDrawingCoordinates` gives the board's own point under the pointer
+  (`Canvas.mirrorX()`), so only what's about the screen itself knows it's mirrored (the arrow keys, previews drawn
+  in a `flipX` group). A jumper drawn goes on the solder side (`drawsOnSolderSide()`), Select, Erase, Cut,
+  Wire and Solder work there and any other tool turns the view off, and parts behind the board
+  can't be picked up (`isWithinReach()` in `placed-parts.ts`). `selected`, `hovered`, `startHole`,
+  `highlight` and `ratsnest` are drawn there too, over the joints: a selected part behind the board as
+  its outline and a ring round each joint
 - `build`: a build guide's step, drawn on the board as it stands then (`buildStepView()`): `todo`,
   what the step still has to do, gets a dashed outline round each part's `extent()`, a glow along
   each wire and a ring on every hole it's soldered into (`layers/build-marks.ts`), those holes

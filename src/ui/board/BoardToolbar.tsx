@@ -1,4 +1,5 @@
 import {ToolState, isPlacementTool} from "../../state/ToolState";
+import {SelectionState} from "../../state/SelectionState";
 import {ViewState} from "../../state/ViewState";
 import {rotateSelectedPart} from "../../features/rotate-part";
 import {cancelPlacement} from "../../features/select";
@@ -24,7 +25,7 @@ import {StatusBadge} from "./StatusBadge";
 const VIEWS: {view: BoardViewName; id: string; icon: IconName; label: string; title: string; badge?: string}[] = [
   {view: "layout", id: "layoutViewBtn", icon: "board", label: "Layout", title: "Layout: the board as you lay it out, the normal view"},
   {view: "circuit", id: "circuitViewBtn", icon: "nets", label: "Circuit view", title: "Circuit view: every net in its own colour, to check what's connected (V)"},
-  {view: "solder", id: "solderViewBtn", icon: "solder", label: "Solder side", title: "Solder side: the board from below, with every joint to solder (B)"},
+  {view: "solder", id: "solderViewBtn", icon: "solder", label: "Solder side", title: "Solder side: the board from below, with every joint to solder, to wire it there (B)"},
   {view: "3d", id: "board3dBtn", icon: "cube", label: "3D", title: "3D: see the board as it will look, and edit it there too (3)"},
 ];
 
@@ -36,6 +37,8 @@ export function BoardToolbar() {
   const tool = useEditor(() => ToolState.active.kind);
   const placing = useEditor(() => isPlacementTool(ToolState.active));
   const solderSide = useEditor(() => ViewState.solderSide);
+  // With something selected the selection bar says what; else the solder side says how to use it.
+  const quiet = useEditor(() => ToolState.active.kind === "select" && (!ViewState.solderSide || SelectionState.current !== undefined || SelectionState.adding));
   const board3d = useEditor(() => ViewState.board3d);
   const shownView = useEditor(shownBoardView);
   const zoom = useEditor(() => Math.round(ViewState.zoom * 100));
@@ -54,7 +57,7 @@ export function BoardToolbar() {
   return (
     <div className="status-bar" id="boardBar">
       {/* Nothing to say beyond what the selection bar shows in Select mode: narrow panes hide it then. */}
-      <div className={cx("status-lead", tool === "select" && !solderSide && "is-quiet")} id="statusLead">
+      <div className={cx("status-lead", quiet && "is-quiet")} id="statusLead">
         <StatusBadge withHints={phone}/>
         <BarButton id="rotateToolBtn" icon="rotate" title="Rotate the part before placing it (R)" ariaLabel="Rotate"
           hidden={tool !== "ic" && tool !== "advanced-component"} onClick={rotateSelectedPart}/>

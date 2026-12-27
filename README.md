@@ -211,7 +211,8 @@ one too: the same circuit and the same parts, checked against the same schematic
   prefer (few bends or short wires, diagonals, no crossings, jumpers under parts, colors, effort)
   ([see below](#autoroute)).
 - 🔍 **Solder side view**: turn the board over to see it as you'll hold it to solder, mirrored,
-  with every joint to make marked, pin 1 of each chip flagged and every strip cut shown.
+  with every joint to make marked, pin 1 of each chip flagged and every strip cut shown, and draw
+  its wires, solder paths and cuts right there.
 - 🧊 **3D board**: see the finished board in 3D and keep editing it there (place parts, draw wires,
   move, erase, check nets), with the pins of the part you point at named on the model, turn it over
   to check the copper side, and export it as a `.glb` model ([see below](#3d-board-preview)).

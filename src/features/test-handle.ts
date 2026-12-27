@@ -74,8 +74,8 @@ export interface TestHandle {
     status: string; problems: string[]; nets: {name?: string; pins: string[]; wired: boolean}[];
     toPlace: string[]; placing?: string;
   } | null;
-  // Where to click or tap to hit hole [col, row], in page (client) pixels. Component side: the
-  // solder side view is mirrored, and only pans and zooms anyway. On the 3D board, the hole on
+  // Where to click or tap to hit hole [col, row], in page (client) pixels, mirrored as the board is
+  // in the solder side view. On the 3D board, the hole on
   // the face toward the camera (a part in front of it would take the click).
   holeToScreen(col: number, row: number): {x: number; y: number};
   // Where to click or tap to hit a part's body, in page pixels: on the 3D board its model's
@@ -144,7 +144,7 @@ function holeToScreen(col: number, row: number) {
   if (in3d) return in3d;
   const rect = Canvas.c.getBoundingClientRect();
   return {
-    x: rect.left + (Canvas.margin.left + gridToPx(col)) * rect.width / Canvas.drawingWidth,
+    x: rect.left + (Canvas.margin.left + Canvas.mirrorX(gridToPx(col))) * rect.width / Canvas.drawingWidth,
     y: rect.top + (Canvas.margin.top + gridToPx(row)) * rect.height / Canvas.drawingHeight,
   };
 }
@@ -256,7 +256,7 @@ export function installTestHandle() {
     hover: () => {
       const text = hoverReadout();
       return {
-        ...(!ViewState.solderSide && DotState.hoverDot ? {at: toGridPos(DotState.hoverDot)} : {}),
+        ...(DotState.hoverDot ? {at: toGridPos(DotState.hoverDot)} : {}),
         ...(text ? {text} : {}),
       };
     },

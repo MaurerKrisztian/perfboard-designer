@@ -2,6 +2,7 @@ import {isPlacementTool, isRouteTool, ToolState} from "../../state/ToolState";
 import {SelectionState} from "../../state/SelectionState";
 import {ViewState} from "../../state/ViewState";
 import {isSeeThrough} from "../../features/part-see-through";
+import {isWithinReach} from "../../features/placed-parts";
 import {SeeThroughState} from "../../state/SeeThroughState";
 import {behaviorOf} from "../../features/tools";
 import {toGridPos} from "../../project-file/grid";
@@ -46,12 +47,12 @@ export function statusMessage(): StatusMessage {
     const side = ViewState.solderSide ? ", from the solder side" : "";
     return {text: `Build mode${side}${hints("Click a part when it's soldered in", "← → for the steps", "Esc to leave")}`};
   }
-  if (ViewState.solderSide) {
-    const count = ViewState.solderJointCount;
-    return {text: `Solder side, seen from below: ${count} joint${count === 1 ? "" : "s"} to solder [A square pad is pin 1]`};
-  }
   const tool = ToolState.active;
   const selection = SelectionState.current;
+  if (ViewState.solderSide && tool.kind === "select" && !selection && !SelectionState.adding) {
+    const count = ViewState.solderJointCount;
+    return {text: `Solder side, seen from below: ${count} joint${count === 1 ? "" : "s"} to solder${hints("Drag from a pad to draw a wire", "A square pad is pin 1")}`};
+  }
   if (SelectionState.adding && tool.kind === "select") {
     const what = selection ? selectionLabel() : "nothing yet";
     return {text: `Select more: ${what}${hints("Click a part or wire to add or remove it", "Drag a box around more")}`, swatch: SELECTED_PART_COLOR};
@@ -62,7 +63,8 @@ export function statusMessage(): StatusMessage {
   // A selected part outranks a placement tool, which outranks a selected wire or pad.
   if (selection?.kind === "part") {
     const part = selection.part;
-    const moving = isSeeThrough(part) ? "Drag its edge to move" : "Drag to move";
+    // From the solder side, a part behind the board can't be picked up.
+    const moving = !isWithinReach(part) ? "B to turn the board over and move it" : isSeeThrough(part) ? "Drag its edge to move" : "Drag to move";
     if (part.kind === "ic") return {text: `${part.ref} ${part.name}${hints(moving, "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     if (part.kind === "advanced-component") {
       const def = part.getDefinition();
@@ -84,11 +86,19 @@ export function statusMessage(): StatusMessage {
     return {text: `Wire, ${size}${lengthText(line)}${tips}`, swatch: line.color || "#777676"};
   }
   if (selection?.kind === "dot" && selection.dot.offBoard) return {text: `Off the board${hints("Drag from it to draw a wire")}`};
-  if (selection?.kind === "dot") return {text: `Pad ${openHoleName(toGridPos(selection.dot))}${hints("D to add a note")}`};
+  if (selection?.kind === "dot") return {text: `Pad ${openHoleName(toGridPos(selection.dot))}${ViewState.solderSide ? "" : hints("D to add a note")}`};
   if (SeeThroughState.all && tool.kind === "select") {
     return {text: `Select${hints("Click through chips and modules to what's under them", "Drag one by its edge to move it")}`};
   }
   return {text: behaviorOf(tool).statusText(tool), armed: isRouteTool(tool)};
+}
+
+// What's selected, as the status says it without its hints, for a phone's selection bar. With a tool
+// armed the status is about the tool, so just the selection's name.
+export function selectionStatus(): {main: string; swatch?: string} {
+  if (ToolState.active.kind !== "select" || BuildState.on) return {main: selectionLabel()};
+  const {text, swatch} = statusMessage();
+  return {main: splitHints(text).main, swatch};
 }
 
 export function sameMessage(a: StatusMessage, b: StatusMessage): boolean {
@@ -102,7 +112,7 @@ export function forTouch(text: string): string {
     .replace("Drag from a pad to draw a wire", "Hold a pad, then drag, to draw a wire")
     .replace(", or drag pad to pad", "")
     .replace("Drag pad to pad for an L", "Hold a pad and drag for an L")
-    .replace(/\[([^\]]*)\]/g, (_, list: string) => `[${list.split(" • ").filter(hint => !/^(R|Del|D) to |^Shift|^Esc |^Enter |^Ctrl|^Drag a box|^← /i.test(hint)).join(" • ")}]`)
+    .replace(/\[([^\]]*)\]/g, (_, list: string) => `[${list.split(" • ").filter(hint => !/^(R|Del|D|B) to |^Shift|^Esc |^Enter |^Ctrl|^Drag a box|^← /i.test(hint)).join(" • ")}]`)
     .replace(/ or press (Esc|Enter)\b/g, "")
     .replace(/\bClick\b/g, "Tap")
     .replace(/\bclick\b/g, "tap");

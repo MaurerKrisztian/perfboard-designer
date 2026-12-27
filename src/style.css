@@ -1467,7 +1467,7 @@ button.board3d-dock-btn.is-on {
     display: none;
   }
 
-  #boardBar .status-lead {
+  .canvas-viewport > #boardBar .status-lead {
     flex-basis: 7rem;
   }
 }
@@ -1489,7 +1489,7 @@ button.board3d-dock-btn.is-on {
     display: none;
   }
 
-  #boardBar .status-lead {
+  .canvas-viewport > #boardBar .status-lead {
     flex-basis: max(7rem, 100% - 9.5rem);
   }
 }
@@ -5183,6 +5183,21 @@ button.has-badge {
   border-right: 1px solid var(--line-strong);
 }
 
+.selection-bar-label .status-swatch {
+  display: inline-block;
+  margin: 0 0.5rem 0 0.2rem;
+}
+
+/* A row of its own on a phone only: here its buttons are the bar's. */
+.selection-bar-actions,
+.selection-bar-row {
+  display: contents;
+}
+
+.selection-bar button.selection-bar-more {
+  display: none;
+}
+
 .selection-bar button {
   gap: 0.35rem;
   padding: 0.4rem 0.6rem;
@@ -5554,18 +5569,21 @@ button.ask-chip:hover {
     display: none;
   }
 
+  /* One run of text, what's going on and then its hints, across the board's width: two lines at
+     most phones' widths. */
   .status-badge {
-    flex-wrap: wrap;
-    justify-content: center;
+    display: block;
     min-width: 0;
-    padding: 0.45rem 0.9rem;
+    padding: 0.4rem 0.75rem;
     background-color: rgba(16, 27, 23, 0.94);
     backdrop-filter: blur(8px);
     border: 1px solid var(--line-strong);
-    border-radius: 999px;
+    border-radius: 12px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-    font-size: 0.85rem;
+    font-size: 0.78rem;
+    line-height: 1.4;
     text-align: center;
+    text-wrap: balance;
     white-space: normal;
   }
 
@@ -5573,8 +5591,13 @@ button.ask-chip:hover {
     border-color: var(--copper-line);
   }
 
-  .status-hint::before {
-    display: none;
+  .status-badge .status-swatch {
+    display: inline-block;
+    margin-right: 0.45rem;
+  }
+
+  .status-badge .status-hint::before {
+    content: "· ";
   }
 
   .status-lead button.bar-btn {
@@ -5605,12 +5628,71 @@ button.ask-chip:hover {
     height: 20px;
   }
 
-  /* Keep short selections on one line. Longer ones get two rows of equal touch targets. */
-  #selectionBar button {
-    flex: 1 1 54px;
+  /* What's selected and its actions, all in one row. The actions scroll sideways when they don't
+     fit, fading out at the edge; Delete and the close button stay where they are. */
+  .item-bar:not([hidden]) {
+    display: grid;
+    grid-template-columns: fit-content(14rem) minmax(0, 1fr) auto auto;
+    grid-template-areas: "label actions delete close";
+    gap: 0;
+  }
+
+  .item-bar .selection-bar-label {
+    display: block;
+    grid-area: label;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .item-bar .selection-bar-actions {
+    position: relative;
+    display: block;
+    grid-area: actions;
+    min-width: 0;
+  }
+
+  .item-bar .selection-bar-row {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+
+  .item-bar .selection-bar-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Room for the arrow after the last action. */
+  .item-bar [data-more] .selection-bar-row {
+    padding-right: 34px;
+  }
+
+  .item-bar [data-more] button.selection-bar-more {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    min-width: 40px;
+    padding: 0 0 0 10px;
+    color: var(--copper-hi);
+    background: linear-gradient(to right, transparent, #101b17 45%);
+    border-radius: 0;
+  }
+
+  .item-bar button {
+    flex: 1 0 auto;
+    min-width: 58px;
     min-height: 48px;
-    padding-inline: 2px;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+  }
+
+  .item-bar > button.is-danger {
+    grid-area: delete;
+  }
+
+  .item-bar button.selection-bar-close {
+    grid-area: close;
+    min-width: 44px;
   }
 
   /* The 3D board's dock sits higher, clear of the selection bar, and its hint under the buttons
@@ -5967,25 +6049,31 @@ button.ask-chip:hover {
   }
 }
 
+/* On a narrow screen, what's selected goes above its actions. The bar is always the same size, so
+   Delete and the close button are always in the same place. */
 @media (max-width: 640px) {
-  #selectionBar:not([hidden]):has(button:nth-of-type(6)) {
-    display: grid;
+  .item-bar:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label close" "actions delete";
     width: min(100% - 12px, 30rem);
-    align-items: stretch;
   }
 
-  #selectionBar button {
-    min-width: 0;
+  .item-bar .selection-bar-label {
+    border-right: none;
   }
 
-  /* With an odd number of buttons the close control gets the last column to itself. */
-  #selectionBar:has(button:nth-of-type(6)) .selection-bar-close:nth-of-type(odd) {
-    grid-column: -2;
-    grid-row: 1 / 3;
+  .item-bar .selection-bar-actions:not(:has(+ .is-danger)) {
+    grid-column: 1 / -1;
   }
 
-  .board-stage:has(#selectionBar:not([hidden]) button:nth-of-type(6)) .board3d-dock {
-    bottom: 154px;
+  .item-bar button.selection-bar-close {
+    justify-self: end;
+    min-height: 36px;
+    padding-block: 0;
+  }
+
+  .board-stage:has(.item-bar:not([hidden])) .board3d-dock {
+    bottom: 110px;
   }
 }
 

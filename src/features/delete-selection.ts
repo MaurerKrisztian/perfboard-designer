@@ -3,6 +3,7 @@ import {HistoryState} from "../state/HistoryState";
 import {redrawCanvas} from "./draw-canvas";
 import {removePart, takeOffBoard} from "./placed-parts";
 import {SelectionState} from "../state/SelectionState";
+import {ViewState} from "../state/ViewState";
 import {PartState} from "../state/PartState";
 import type {Part} from "../interfaces/placed-part.interface";
 import type {ILine} from "../interfaces/line.interface";
@@ -56,7 +57,8 @@ export function deleteSelection() {
       return;
     }
   }
-  if (SelectionState.dot) {
+  // The solder side view shows no notes, so it takes none away.
+  if (SelectionState.dot && !ViewState.solderSide) {
     SelectionState.dot.description = undefined;
     SelectionState.clear("dot");
     redrawCanvas();

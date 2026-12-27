@@ -314,7 +314,9 @@ board (`BoardSetupFields.tsx`, the same fields as the empty board's Change; `src
 from the board picked last time). Actions on the selection live in `src/ui/board/selection-actions.ts`: the context
 menu (`BoardMenus.tsx`; the core's `board-menus.ts` says which menu is open, where) and the
 selection bar floating over the board (`SelectionBar.tsx`) show only the actions that apply
-(`availableActions()`). Icons are `<Icon name="…"/>` (`src/ui/components/Icon.tsx`, one SVG sprite
+(`availableActions()`). On a phone the bar (`.item-bar`, the schematic's too) is one size whatever is
+selected: what it is (`selectionStatus()`, so the status over the board stays away) and the close button,
+then one row of actions that scrolls sideways (`ActionRow.tsx`), Delete staying put. Icons are `<Icon name="…"/>` (`src/ui/components/Icon.tsx`, one SVG sprite
 that `App` renders); use them, not emoji.
 
 **See through**: a chip's, module's or any part's body as glass, to work on what's under it: one by one
@@ -456,7 +458,10 @@ left bare and ringed from below, the thing pointed at, `focus`, standing out wit
 in yet drawn as their empty sockets), or `solderSide` (the board from
 below for soldering, mirrored with a `flipX` group, every joint marked: `layers/solder-side.ts`,
 a jumper broken by a gap round each joint it only passes over: `drawWiresFromBelow()`,
-shown read-only by `src/features/solder-view.ts`), or `style: "circuit"` (the circuit view, for
+shown by `src/features/solder-view.ts` and edited there with Select, Erase, Cut, Wire and Solder: any
+other tool turns it off, a jumper drawn goes on the solder side, `Canvas.toDrawingCoordinates` un-mirrors
+the pointer (never mirror a point again after it) and parts behind the board can't be picked up,
+`isWithinReach()`; the view's selection, hover, start hole, ratsnest and lit net are drawn over its joints), or `style: "circuit"` (the circuit view, for
 checking what's connected: a flat board, every net in a colour of its own on its strips, solder
 paths, wires and holes, and the parts as schematic symbols, each lead in its pin's net's colour,
 drawn by `drawCircuitBoard()` stacked as the realistic board is; the colours from `net-colors.ts`:
@@ -1039,7 +1044,7 @@ at a step (a cut-down project file) with what the step still has to do as `Board
 comes back to do. **Build mode** (the board bar's Build, G; `src/features/build-mode.ts`, state in
 `BuildState`): the editor's board drawn at the step showing (`build-guide.ts`'s `buildModeDrawing()`,
 which `draw-canvas.ts` draws instead of the board, the canvas keeping the whole board's margins; the
-3D board shows the same, `buildMarks3d()`), read-only like the solder side but a click or tap ticks
+3D board shows the same, `buildMarks3d()`), read-only but a click or tap ticks
 off what's there (from below too, mirrored), the last tick of a step moving on to the next, what the
 pointer is on, on the board or by its line in the guide, standing out on the board and lit in the
 guide (`setBuildHovered()`, `BuildState.hovered`, drawn as `build.focus`), and the
@@ -1244,7 +1249,7 @@ at a mapped point, `seenPartAt`, so an unseen part is never selected, erased or 
 drag bare board or right-drag turns, middle-drag/Shift+right-drag/Space pans, wheel zooms to the
 pointer, a right click opens the menu; one finger turns, two pinch/pan/twist, a finger moves a part
 only once it's selected); seen from below (`onFaceChange` → `ViewState.board3dFromBelow`) a jumper
-drawn goes on the solder side (`drawsOnSolderSide()` in `wire-tool.ts`; `connectsAt(dot, side)`
+drawn goes on the solder side (`drawsOnSolderSide()` in `wire-tool.ts`, as in the solder side view; `connectsAt(dot, side)`
 counts only jumpers on that face passing over a hole) and the marks lying on the board (routes,
 rings, the box) go on the face being viewed; `src/ui/board/Board3dView.tsx` hosts it with the camera dock (Angled,
 Top, Front, Bottom, mirrored like the Solder side; Picture; Model). **The read-only viewer**
@@ -1257,7 +1262,7 @@ component list names it ("R1 Resistor 10kΩ"); the GLTFExporter is imported only
 
 **Canvas coordinates**: mouse events are mapped to canvas drawing-space coordinates via
 `Canvas.toDrawingCoordinates(e)`, which accounts for CSS scaling of the canvas element (its
-rendered size vs. its `width`/`height` attributes), or while the 3D board shows asks it
+rendered size vs. its `width`/`height` attributes) and the solder side's mirroring, or while the 3D board shows asks it
 (`Canvas.pointerMapper`) — always go through this helper rather than using `clientX`/`clientY`
 directly, and `Canvas.drawingPerCssPx()` for how far a pointer's reach goes on the board. A drag
 that moves the view goes through `board-navigation.ts` (the flat board's is `board-scroll.ts`). The canvas is bigger than the board by what parts reach past its

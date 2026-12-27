@@ -817,12 +817,13 @@ button.symbol-led {
   container-type: inline-size;
 }
 
+/* In a pane too narrow for words, the bar is icons. A phone's has a row of its own for them. */
 @container (width < 54rem) {
-  #schematicSelectionBar button > span {
+  #schematicSelectionBar.is-in-pane button > span {
     display: none;
   }
 
-  #schematicSelectionBar button {
+  #schematicSelectionBar.is-in-pane button {
     min-width: 0;
     padding: 0.55rem;
     flex: 1 1 2.6rem;
@@ -830,19 +831,19 @@ button.symbol-led {
 }
 
 @container (width < 31rem) {
-  #schematicSelectionBar {
+  #schematicSelectionBar.is-in-pane {
     box-sizing: border-box;
     width: min(22rem, 100% - 12px);
     max-width: none;
   }
 
-  #schematicSelectionBar .selection-bar-label {
+  #schematicSelectionBar.is-in-pane .selection-bar-label {
     display: none;
   }
 }
 
 @container (width < 18rem) {
-  #schematicSelectionBar {
+  #schematicSelectionBar.is-in-pane {
     flex-wrap: wrap;
   }
 }

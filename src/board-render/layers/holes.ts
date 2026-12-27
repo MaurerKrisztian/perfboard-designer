@@ -6,7 +6,7 @@ import {isInWorkspace, isOnBoard} from "../../project-file/off-board";
 import {BoardView, isHovered, isSelected, soleSelected} from "../board-view";
 import {BoardLook} from "../board-looks/board-look";
 import {Painter, Point, Stamp} from "../painter/painter";
-import {HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE} from "../palette";
+import {HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS} from "../palette";
 import {INK_NOTE_SIZE, isInk} from "../ink";
 import {solderJoints} from "./solder-side";
 import {buildJoints, waitsForSolder} from "./build-marks";
@@ -83,11 +83,12 @@ export function drawHoleMarks(painter: Painter, project: ProjectFile, view: Boar
 }
 
 // One ring per hole at most: selected wins over a placement's start, which wins over hover. A place
-// in the space round the board for parts off it is ringed as a hole is.
-function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
+// in the space round the board for parts off it is ringed as a hole is. On the solder side they go
+// round the joints.
+export function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
   // Not where a breadboard has no hole (its channel, its margins): nothing goes there.
   const onBoard = (at: GridPos) => isInWorkspace(board, at) && (board.type !== "breadboard" || !isOnBoard(board, at) || hasHole(board, at));
-  const radius = board.type === "perfboard" && view.style !== "circuit" ? SURFACE_PAD_RADIUS : PAD_RADIUS;
+  const radius = view.solderSide ? SOLDER_JOINT_RADIUS + 1 : board.type === "perfboard" && view.style !== "circuit" ? SURFACE_PAD_RADIUS : PAD_RADIUS;
   const sole = soleSelected(view);
   const selected = sole?.kind === "hole" && onBoard(sole.at) ? sole.at : undefined;
   if (selected) {

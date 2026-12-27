@@ -3,10 +3,11 @@ import {SelectionState} from "../state/SelectionState";
 import {redrawCanvas} from "./draw-canvas";
 import {BoardState} from "../state/BoardState";
 
-const toolListeners: (() => void)[] = [];
+const toolListeners: ((tool: ActiveTool) => void)[] = [];
 
-// Runs `listener` whenever a tool is picked (the solder side view turns itself off then).
-export function onToolPicked(listener: () => void) {
+// Runs `listener` whenever a tool is picked (the solder side view turns itself off for one that works
+// only from above, solder-view.ts).
+export function onToolPicked(listener: (tool: ActiveTool) => void) {
   toolListeners.push(listener);
 }
 
@@ -17,7 +18,7 @@ export function setActiveTool(tool: ActiveTool) {
   ToolState.active = facingBreadboard(tool);
   // Select more is for Select mode.
   if (tool.kind !== "select") SelectionState.adding = false;
-  for (const listener of toolListeners) listener();
+  for (const listener of toolListeners) listener(tool);
   redrawCanvas();
 }
 

@@ -1,3 +1,5 @@
+import {ViewState} from "./ViewState";
+
 // Each pointer event's board point, as first mapped (Canvas.toDrawingCoordinates).
 const mappedEvents = new WeakMap<MouseEvent, {x: number, y: number}>();
 
@@ -40,6 +42,12 @@ export class Canvas {
     return Canvas.c !== undefined;
   }
 
+  // Where a board point x shows across the canvas, in drawing px, and the other way round: the solder
+  // side view is the board mirrored left to right.
+  static mirrorX(x: number): number {
+    return ViewState.solderSide ? Canvas.gridWidth - x : x;
+  }
+
   static attach(canvas: HTMLCanvasElement, viewport: HTMLElement) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("The board needs a 2D canvas, which this browser doesn't offer.");
@@ -48,7 +56,8 @@ export class Canvas {
     Canvas.viewport = viewport;
   }
 
-  // Where a pointer event is on the board, in drawing px. An event keeps the point it was first
+  // Where a pointer event is on the board, in drawing px: the board's own point, whichever way it's
+  // shown (from below, mirrored), so nothing that takes it has to know. An event keeps the point it was first
   // mapped to: a gesture maps its landing event again when it ends (a tap lifts, a long press opens
   // the menu), and by then the board may have moved on screen, since React lays out what the
   // landing changed after the event. Mapped afresh, it would aim at the wrong hole.
@@ -63,7 +72,7 @@ export class Canvas {
       const scaleX = Canvas.drawingWidth / rect.width;
       const scaleY = Canvas.drawingHeight / rect.height;
       point = {
-        x: (e.clientX - rect.left) * scaleX - Canvas.margin.left,
+        x: Canvas.mirrorX((e.clientX - rect.left) * scaleX - Canvas.margin.left),
         y: (e.clientY - rect.top) * scaleY - Canvas.margin.top,
       };
     }

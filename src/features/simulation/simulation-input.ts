@@ -62,8 +62,7 @@ function pointOn(name: Workspace, e: PointerEvent): {x: number; y: number} {
     const {x, y} = sheetPoint(e.clientX, e.clientY);
     return {x: x * SCHEMATIC_GRID_PX, y: y * SCHEMATIC_GRID_PX};
   }
-  const {x, y} = Canvas.toDrawingCoordinates(e);
-  return {x: ViewState.solderSide ? Canvas.gridWidth - x : x, y};
+  return Canvas.toDrawingCoordinates(e);
 }
 
 const reachOn = (name: Workspace, px: number) => name === "schematic" ? sheetReach(px) * SCHEMATIC_GRID_PX : px * Canvas.drawingPerCssPx();

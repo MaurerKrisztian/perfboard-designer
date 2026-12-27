@@ -50,7 +50,7 @@ export function zoomToHole(dot: IDot) {
   const viewport = Canvas.viewport;
   const frame = viewport.getBoundingClientRect();
   const canvas = Canvas.c.getBoundingClientRect();
-  viewport.scrollLeft += canvas.left + (Canvas.margin.left + dot.x) * canvas.width / Canvas.drawingWidth - frame.left - frame.width / 2;
+  viewport.scrollLeft += canvas.left + (Canvas.margin.left + Canvas.mirrorX(dot.x)) * canvas.width / Canvas.drawingWidth - frame.left - frame.width / 2;
   viewport.scrollTop += canvas.top + (Canvas.margin.top + dot.y) * canvas.height / Canvas.drawingHeight - frame.top - frame.height / 2;
 }
 
