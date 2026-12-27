@@ -1,6 +1,6 @@
 import type {Part} from "../interfaces/placed-part.interface";
 import type {IDot} from "../interfaces/dot.interface";
-import {advancedDefinitionFor} from "../parts/custom-parts";
+import {plannedDefinitionFor} from "../parts/custom-parts";
 import {GRID_PITCH_PX, gridToPx, HOLE_PITCH_MM, holesAlong} from "../project-file/grid";
 import {MOUNT_MM, MountingHole, mountingHoles} from "../project-file/mounting-holes";
 import {BoardState} from "../state/BoardState";
@@ -26,7 +26,7 @@ export function spacerMountAt(x: number, y: number): IDot | undefined {
 
 export function placingSpacer() {
   const tool = ToolState.active;
-  return tool.kind === "advanced-component" && !tool.custom && !!advancedDefinitionFor(tool)?.spacerHeightMm;
+  return tool.kind === "advanced-component" && !tool.custom && !!plannedDefinitionFor(tool)?.spacerHeightMm;
 }
 
 export function previewDot() {

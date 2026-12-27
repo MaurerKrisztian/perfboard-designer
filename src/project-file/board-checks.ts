@@ -12,7 +12,7 @@ import {RailLevel, ShortedRails, shortedRails, supplyRails} from "./rails";
 import {breadboardHole, breadboardBlocks, singleContact, railName} from "./breadboard";
 import {ShortedPart, shortedParts} from "./shorted-parts";
 import {PolarityWarning, polarityWarnings} from "./polarity";
-import {CUSTOM_PART_ID} from "../parts/custom-parts";
+import {CUSTOM_PART_ID, footprintCorrection} from "../parts/custom-parts";
 import {smdPackageOf} from "../parts/component-definitions";
 import {smdPadsFit} from "../parts/smd-packages";
 import {needsEsp32WidthCheck} from "../parts/dev-boards";
@@ -49,6 +49,9 @@ export type BoardProblem = {level: CheckLevel} & (
   | {kind: "custom-without-spec"; ref: string}
   | {kind: "unknown-part"; ref: string; id: string}
   | {kind: "esp32-header-width"; ref: string}
+  // A part placed before its catalog footprint was corrected (src/parts/footprint-corrections.ts): its
+  // `pins` are in the wrong holes, or else only its body is wrong.
+  | {kind: "footprint-outdated"; ref: string; pins: boolean}
   // A part partly on the board and partly off it (only where the board keeps space round it).
   | {kind: "across-edge"; ref: string; off: PlacedPin[]}
   // A pin off the board, or out of the space it keeps round it (`space`).
@@ -149,6 +152,7 @@ export function problemPlaces(problem: BoardProblem, project: ProjectFile): {hol
   case "custom-without-spec":
   case "unknown-part":
   case "esp32-header-width":
+  case "footprint-outdated":
   case "across-edge":
     return {holes: pinsOf(problem.ref), wires: []};
   case "pin-off-board":
@@ -224,6 +228,12 @@ function checkParts({project, parts, problems}: Board) {
   const {board} = project;
   for (const ic of project.placedIcs) {
     if (needsEsp32WidthCheck(ic)) problems.push({level: "error", kind: "esp32-header-width", ref: ic.ref});
+  }
+  for (const part of project.placedAdvancedComponents) {
+    const correction = footprintCorrection(part);
+    if (!correction) continue;
+    const pins = correction.wrong === "pins";
+    problems.push({level: pins || correction.orientation ? "error" : "warning", kind: "footprint-outdated", ref: part.ref, pins});
   }
   const space = offBoardSpace(board);
   for (const part of parts) {

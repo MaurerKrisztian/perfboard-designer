@@ -455,7 +455,7 @@ npm run learn-links  # rewrite learn/'s example share links from examples/*.json
 npm run part-art     # draw every part's 2D picture again (tools/part-art/)
 npm run check-datasheets  # find datasheet links that have died (src/parts/datasheet-*.ts)
 npm run lint         # eslint ./src
-npm test             # regression tests of pure code: Auto-place, Autoroute, build posts…
+npm test             # regression tests of pure code: footprints, Auto-place, Autoroute, build posts…
 npm run format       # prettier
 npm run deploy       # build + publish to GitHub Pages
 ```
@@ -958,6 +958,37 @@ Every consumer uses it:
 
 Change a footprint rule there and everything follows.
 
+**Footprints are held to real parts.** `tests/footprints.test.mjs` compares every fixed-pin part, chip and
+dev board with what it measures, in mm and in all four rotations: pins in order, the body's edges, which
+way an opening faces. The numbers are in `tests/fixtures/footprints/`: `kicad.json` (pads and outlines from
+KiCad's library), `chip-pins.json` (pin names from KiCad's symbols), and `references.mjs`, which says what
+each part is compared with, how far its leads may be bent, and which parts can't be held to one source
+(`REPRESENTATIVE`, with why). A part in none of its lists fails. `docs/component-footprints.md` gives the
+sources for people.
+
+**A footprint the catalog had wrong** is corrected without touching boards already laid out, which may be
+built. The definition gets the right footprint, and `src/parts/footprint-corrections.ts` keeps what it was
+(`was`), what was wrong (`problem`), where the right one is from (`source`), whether pins moved (`wrong`)
+and whether + and − swapped (`polarity`):
+
+- A part placed now is saved with `footprint: 2` (`newFootprint()` in `custom-parts.ts`); one without it is
+  from before. `advancedDefinitionFor(part)` and `catalogDefinitionFor(part)` give each its own, so nothing
+  else asks. For a part not placed yet (a plan, a tool's preview, the catalog) use
+  `plannedDefinitionFor()` or `plannedCatalogDefinitionFor()`.
+- The board check `footprint-outdated` flags pin and orientation errors and warns about clearance. The Nets panel's Update footprint
+  (`src/features/footprint-fix.ts`, one undoable `batch`) and the MCP server's `update_footprint` both use
+  `correctFootprint()` in `src/project-file/footprint-fix.ts`. Where pins move, each keeps its number, and
+  the wires and female header on it go along, to the nearest place that joins and breaks nothing. Without
+  one, with a note on a hole it leaves, or with pin names of its own on a part whose + and − swapped, it
+  refuses and changes nothing.
+- The old picture is kept as `was-<id>.svg`, drawn by `tools/part-art/` like the others.
+
+> **Extend: correct a footprint.** Find the drawing first; never guess. Change the definition, its picture and
+> its 3D model, add the entry with the old values and the source, give the part its real numbers in
+> `references.mjs` (the test checks that the old footprint fails them) and add it to the tables in
+> `docs/component-footprints.md`. A footprint can be corrected once this way: a second time needs a
+> `footprint: 3`.
+
 All placed parts implement `PlacedPart` (`src/interfaces/placed-part.interface.ts`): hit-testing,
 pin and occupied positions, anchor dots, `layer`, `ref` and `serialize()` (its project-file
 entry). Drawing isn't on it: the renderer draws every part from its `serialize()` entry
@@ -988,7 +1019,8 @@ category tree. It only decides where parts are *listed*.
 > the right system's definitions file, and draw its picture (section 10, Part artwork): a fixed-pin part's
 > in `tools/part-art/`, a two-lead part's in `artists/lead-parts.ts`, then `npm run part-art`. A chip
 > needs none. That's all: the catalog, the board, exports, thumbnails and the MCP server pick it
-> up. Optional extras:
+> up. A fixed-pin part or chip also needs its real measurements in `tests/fixtures/footprints/`, from a
+> drawing, or the footprint test fails. Optional extras:
 > - a 3D model: a builder in `src/viewer-3d/parts/`, wired in `build-catalog-parts.ts` (section 11, The
 >   parts' models); a breakout module or a dev board needs only an entry in its file's
 >   looks (`BREAKOUT_LOOKS` in `parts/breakout-module.ts`, `DEV_BOARD_LOOKS` in `parts/dev-board.ts`): what's
@@ -1226,7 +1258,8 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 17 (several breadboards; version 16 added the
+- `project-file.ts` defines version 18 (a corrected footprint, `footprint`: section 6, Part geometry;
+  version 17 several breadboards; version 16 added the
   breadboard, version 15 the schematic, both under Requirements above, and the board's own hole
   names, `holeNames`: section 6;
   version 14 added what to place for a required part, and a required net's
@@ -1240,7 +1273,8 @@ MCP server.
   with refs (a custom module with its whole spec, a fixed-pin part's own pin names), and the
   user's custom ICs. It's written to be read by people and programs: facts only, nothing derivable
   (no nets, strip segments or resolved pin positions).
-- A file says the oldest version that holds it (`fileVersionFor()`): 17 with several breadboards, else
+- A file says the oldest version that holds it (`fileVersionFor()`): 18 with a part whose
+  corrected footprint has its pins in other holes than before, else 17 with several breadboards, else
   13 with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
   a wire bends, else 3. So a board without them still opens in editors and MCP servers from before.
   The description doesn't raise it (nor do part identities, a part's own pin names, the build
@@ -1248,7 +1282,7 @@ MCP server.
   breadboard): older readers skip
   the field, and the board is the same without it, its pins going by the part's own names, its build
   by the automatic order and its holes by the usual names. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
-  and the Worker are released together for these (and for versions 13 and 17, which older readers refuse).
+  and the Worker are released together for these (and for versions 13, 17 and 18, which older readers refuse).
 - `description.ts` owns the description: what the board is and how it works, in its maker's words,
   in a small part of Markdown. Its `descriptionHtml()` is the one place that text becomes HTML, for
   the editor's dialog (`src/ui/dialogs/DescriptionDialog.tsx`), the project PDF and the shared
@@ -1503,7 +1537,8 @@ they never disagree.
 - **Errors** make the board wrong, as drawn it can't be built: two parts' pins in one hole (but for
   a part plugged into female headers, or a surface-mount part's pad on the copper side, section 5),
   a pin off the board, a part across its edge or unknown, a two-lead part with both leads in one
-  hole, a surface-mount part off its pads, two SMD parts sharing both pads, a wire of no length.
+  hole, a surface-mount part off its pads, two SMD parts sharing both pads, a wire of no length, a part
+  on a footprint the catalog had wrong (section 6).
 - **Warnings** are likely mistakes: two parts' thin leads in one hole (they fit, but are hard to
   solder well), overlapping bodies, duplicate wires, a wire end in an empty hole (on a perfboard)
   or a cut one, a pin in a cut hole, two plugs on one pin, a part shorted out, supply rails shorted,

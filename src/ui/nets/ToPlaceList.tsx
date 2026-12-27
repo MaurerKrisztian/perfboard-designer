@@ -5,7 +5,7 @@ import {partIcons} from "../../board-render";
 import {plannedPartValue} from "../../project-file/part-list";
 import {planForLayout} from "../../project-file/part-plans";
 import {getComponentDefinition} from "../../parts/component-definitions";
-import {advancedDefinitionFor} from "../../parts/custom-parts";
+import {newFootprint, plannedDefinitionFor} from "../../parts/custom-parts";
 import {placeRequiredParts, placingRequiredPart} from "../../features/parts-to-place";
 import {forgetRequiredPart} from "../../features/required-nets";
 import {autoplaceParts, redoWholeLayout, shownAutoplaceOutcome} from "../../features/autoplace";
@@ -38,7 +38,7 @@ function planName(plan: RequiredPart): string {
     const name = getComponentDefinition(plan.definitionId)?.name ?? plan.definitionId;
     return value ? `${name} ${value}` : name;
   }
-  const def = advancedDefinitionFor(plan);
+  const def = plannedDefinitionFor(plan);
   const name = plan.custom?.name ?? def?.name ?? plan.definitionId;
   const size = plan.rows && plan.cols && def?.gridSizable ? ` ${plan.cols}×${plan.rows}` : "";
   return `${name}${size}${value ? ` ${value}` : ""}`;
@@ -51,7 +51,7 @@ function planIcon(ref: string, plan: RequiredPart): string | undefined {
     ? {...none, placedStandardComponents: [{ref, definitionId: plan.definitionId, from: [0, 0], to: [1, 0]}]}
     : plan.kind === "ic"
       ? {...none, placedIcs: [{ref, name: plan.name, widthPin: plan.widthPin, heightPin: plan.heightPin, rotation: 0, pinDescription: plan.pinDescription, at: [0, 0], category: plan.category}]}
-      : {...none, placedAdvancedComponents: [{ref, definitionId: plan.definitionId, at: [0, 0], rotation: 0, rows: plan.rows ?? 1, cols: plan.cols ?? 1, ...(plan.custom ? {custom: plan.custom} : {})}]};
+      : {...none, placedAdvancedComponents: [{ref, definitionId: plan.definitionId, at: [0, 0], rotation: 0, rows: plan.rows ?? 1, cols: plan.cols ?? 1, ...newFootprint(plan), ...(plan.custom ? {custom: plan.custom} : {})}]};
   return partIcons(board as unknown as ProjectFile).get(ref);
 }
 

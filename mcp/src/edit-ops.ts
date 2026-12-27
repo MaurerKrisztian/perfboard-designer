@@ -150,6 +150,10 @@ export const editOp = z.discriminatedUnion("op", [
     pinNames: z.record(z.string(), z.string()).optional()
       .describe('A fixed-pin part\'s own pin names, by pin number (1 to its pin count), each up to 24 characters: {"1": "+5V", "2": "GND"} on a JST connector or header. They replace the part\'s numbers or names on the board, in the nets ("J6.+5V") and in the list of unconnected pins. This is the whole set: a pin left out goes by the catalog\'s name, "" shows a pin by its number, and {} gives the part back the catalog\'s names. Only this part is renamed, never the catalog entry.'),
   }),
+  z.object({
+    op: z.literal("update_footprint"),
+    ref: z.string().describe("A part validate_project says is on an older footprint this catalog had wrong. Each pin keeps its number and connections: where pins move, the wires that end on them move too, and nothing changes if that can't be done safely. Never do it on a board that may be soldered already without asking the user."),
+  }),
   z.object({op: z.literal("remove_parts"), refs: z.array(z.string()).min(1)}),
   z.object({
     op: z.literal("add_wire"),

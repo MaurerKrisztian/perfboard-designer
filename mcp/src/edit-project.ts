@@ -1,5 +1,5 @@
 import {
-  cornerHole, cornerName, mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
+  cornerHole, cornerName, mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, newFootprint, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, icPins, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
   pinName, type PinNames, pluggedParts, ProjectFile, readCustomPart, readDescription, type Rotation, type SavedAdvancedComponent, SavedCustomIc, SavedIc, SavedWire,
   shapedPartSpec, boardMountings, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
@@ -11,7 +11,7 @@ import {emptyHolesOfStrip, findWire, takenHoles, withHolesRead} from "./op-holes
 import {holeKey, joinList, offBoard, outsideSpace, placeOf, plural, sameHole, showHole, showPlace, toGridPos} from "./text";
 import {
   ensureComponentIds, includeRequiredComponents, placedPartPlan, planForLayout, type RequiredPart, requiredPartName, type SavedBuildItem, schematicInStep,
-  getComponentDefinition, SMD_PACKAGES, smdPadsFit, withSchematic,
+  correctFootprint, getComponentDefinition, SMD_PACKAGES, smdPadsFit, withSchematic,
 } from "./editor";
 import {OpError} from "./edit-error";
 import {resolveAppearance} from "./board-appearance";
@@ -104,6 +104,7 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
       syncPlacedSymbols(project, op.newRef ?? op.ref);
       return said;
     }
+    case "update_footprint": return updateFootprint(project, op, placed);
     case "remove_parts": return removeParts(project, op);
     case "add_wire": return addWire(project, op);
     case "update_wire": return updateWire(project, op);
@@ -330,7 +331,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
     if (!part.sizable) notFor(`${part.id} (not a pin block)`, op, ["rows", "cols"]);
     const ref = claimRef(project, op.ref, part.refPrefix);
     const entry = turnedToFit(project, op.rotation, {
-      ref, definitionId: part.id, at, rotation: usual, rows: op.rows ?? 1, cols: op.cols ?? 1,
+      ref, definitionId: part.id, at, rotation: usual, rows: op.rows ?? 1, cols: op.cols ?? 1, ...newFootprint({definitionId: part.id}),
       ...(op.value ? {value: op.value} : {}),
     });
     if (op.cornerMount) {
@@ -509,7 +510,7 @@ function placeCustomPart(project: ProjectFile, op: Op<"add_part">, spec: CustomP
   const at = placedBy(project, op);
   const ref = claimRef(project, op.ref, customPartDefinition(spec).refPrefix);
   const entry = turnedToFit(project, op.rotation, {
-    ref, definitionId: CUSTOM_PART_ID, at, rotation: 0, rows: 1, cols: 1,
+    ref, definitionId: CUSTOM_PART_ID, at, rotation: 0, rows: 1, cols: 1, ...newFootprint({definitionId: CUSTOM_PART_ID, custom: spec}),
     ...(op.value ? {value: op.value} : {}), custom: spec,
   });
   project.placedAdvancedComponents.push(entry);
@@ -572,6 +573,22 @@ function hashOf(text: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
   return (hash >>> 0) % 1_000_000_000;
+}
+
+// Gives a part placed on a footprint the catalog had wrong the corrected one, as the editor's Update footprint does.
+function updateFootprint(project: ProjectFile, op: Op<"update_footprint">, placed: Set<string>): string {
+  const {ref} = findRef(project, op.ref).entry;
+  const fixed = correctFootprint(project, ref);
+  if (!fixed) throw new OpError(`${ref} already has its catalog entry's footprint.`);
+  if ("refused" in fixed) throw new OpError(`${ref}'s footprint can't be updated safely: ${{
+    "own-pin-names": "its + and − pads were swapped, and it has pin names of its own that may allow for that already. Check them against the real module, clear them with update_part's pinNames {}, then update it.",
+    "hole-note": "one of the holes its pins leave has a note naming what's in it. Remove or move the note with set_pad first.",
+    "no-room": "no place near it keeps every connection without a new problem. Move what's around it, or remove the part and place it again.",
+  }[fixed.refused]}`);
+  Object.assign(project, fixed.project);
+  placed.add(ref);
+  const overlaps = fixed.news.length ? " Its real body now overlaps something: see the problems below." : "";
+  return `${ref} now has its corrected footprint.${overlaps}`;
 }
 
 function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<string>): string {

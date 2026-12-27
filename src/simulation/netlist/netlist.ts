@@ -1,4 +1,4 @@
-import {catalogDefinitionFor, modelIdFor} from "../../parts/custom-parts";
+import {plannedCatalogDefinitionFor, modelIdFor} from "../../parts/custom-parts";
 import {getComponentDefinition} from "../../parts/component-definitions";
 import {breadboardHole, railName} from "../../project-file/breadboard";
 import {layoutProject} from "../../project-file/layouts";
@@ -118,7 +118,7 @@ class PartList {
         ...value, ...(plan.color ? {color: plan.color} : {}),
       }) - 1;
     }
-    const definition = catalogDefinitionFor(plan);
+    const definition = plannedCatalogDefinitionFor(plan);
     this.marks.push([...(definition?.pinLabels ?? [])]);
     return this.parts.push({
       ...base, definitionId: modelIdFor(plan), name: plan.custom?.name ?? definition?.name ?? plan.definitionId, ...value,
@@ -259,7 +259,7 @@ function pinMarks(net: SimNet, parts: SimPart[]): RailMark[] {
 
 /** Whether a part is a supply of its own: a battery. */
 export function isPowerSource(part: SimPart): boolean {
-  return part.kind === "advanced-component" && !!catalogDefinitionFor({definitionId: part.definitionId ?? ""})?.powerSource;
+  return part.kind === "advanced-component" && !!plannedCatalogDefinitionFor({definitionId: part.definitionId ?? ""})?.powerSource;
 }
 
 function railOf(marks: RailMark[]): SimRail | undefined {

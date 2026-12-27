@@ -61,6 +61,8 @@ export interface ViewerAdvancedPart {
   custom?: CustomPartSpec;
   // This placed part's own pin names (SavedAdvancedComponent.pinDescription).
   pinDescription?: PinNames;
+  // Whether it has its corrected footprint (SavedAdvancedComponent.footprint).
+  footprint?: 2;
   value?: string;
   rotationAngle: Rotation;
   anchorX: number;
@@ -127,7 +129,7 @@ export function viewerAdvancedPart(part: SavedAdvancedComponent, label = part.re
   return {
     label,
     definitionId: part.definitionId, mounting: part.mounting, upright: part.upright, ...(part.custom ? {custom: part.custom} : {}),
-    ...(part.pinDescription ? {pinDescription: part.pinDescription} : {}),
+    ...(part.pinDescription ? {pinDescription: part.pinDescription} : {}), ...(part.footprint ? {footprint: part.footprint} : {}),
     value: part.value, rotationAngle: part.rotation,
     anchorX: anchor.x, anchorY: anchor.y, rows: part.rows, cols: part.cols,
   };

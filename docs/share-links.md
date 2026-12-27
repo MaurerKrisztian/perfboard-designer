@@ -252,7 +252,8 @@ doesn't need a newer version on its own. A top-level `schematic` of another shap
 older editors, is ignored.
 
 A share link carries the same project file as **File → Save Project to File**. Every version
-opens, but write the oldest one that holds your board: version 17 with several breadboards, else
+opens, but write the oldest one that holds your board: version 18 with a part
+whose corrected footprint has other holes than before (`footprint` below), else 17 with several breadboards, else
 version 13 with a part or wire off the board, else version 9 with a wire on the solder side, else version 8 with requirements, else version 6 with a custom module, else 5
 with a solder path, else 4 if a wire bends, else 3 (the same without any of them), which older
 editors open too. It's documented field by field in
@@ -285,7 +286,11 @@ editors open too. It's documented field by field in
   this one part's own pin names, by pin number, which replace the part's own numbers or names on
   the board and in the nets (`"J6.+5V"`). Only that placed part is renamed. A blank name (`""`)
   shows a pin the part names by its number; names are at most 24 characters, and names for pins
-  the part doesn't have are ignored. A user-made module has `"definitionId": "custom"` and carries the
+  the part doesn't have are ignored. **Write `"footprint": 2` on every built-in part listed in
+  [`footprint-corrections.ts`](../src/parts/footprint-corrections.ts)** (version 18): the catalog once had
+  those wrong, and one without it is taken to be from a board laid out then, so it keeps the old footprint
+  and is reported as an error. It's ignored on any other part, and raises the file's version only for the
+  three whose pins moved (`battery-2xaa`, `mp1584-module`, `mt3608-module`). A user-made module has `"definitionId": "custom"` and carries the
   whole part in `custom` (version 6): `name`, optional `refPrefix`, its size in holes `cols` and
   `rows`, its `pins` in order as `{"at": [c, r], "label": "VCC"}` (holes within the body from its
   top-left hole; pin 1 is the anchor `at`) and an optional `color`. With `"shape"`, the id of a

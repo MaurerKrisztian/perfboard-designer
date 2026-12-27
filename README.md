@@ -571,7 +571,7 @@ part with its reference designator and any pin names you gave it, the descriptio
 required connections (with the nets' names and the parts still to place that an imported schematic
 brings), the board's own build order if you set one, and the schematic and the breadboard layout if
 the project has them, all as `[column, row]` grid positions rather than pixels. The format is at
-version 17, but each file says the oldest version that holds it, so a simple board still opens in
+version 18, but each file says the oldest version that holds it, so a simple board still opens in
 older editors, and files from older versions still open. The format is documented field by field
 in [`src/project-file/project-file.ts`](src/project-file/project-file.ts), and the
 [`examples/`](examples) folder has sample projects to open with **File → Import Project from File**.

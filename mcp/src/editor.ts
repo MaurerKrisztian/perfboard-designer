@@ -24,6 +24,7 @@ export {
   boardPins, comparePins, computeNets, isPowerNet, type Net, type Netlist, type NetPin, pinId, pinName,
 } from "../../src/project-file/nets";
 export {layoutProjectWires, type WireLayout} from "../../src/project-file/wire-crossings";
+export {correctFootprint} from "../../src/project-file/footprint-fix";
 export {type BoardProblem, checkBoard, type CheckLevel, problemPlaces} from "../../src/project-file/board-checks";
 export {descriptionHtml, MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
 export {
@@ -43,7 +44,7 @@ export {
 } from "../../src/parts/advanced-component-definitions";
 export {CATALOG_ICS, type IcDefinition} from "../../src/parts/ic-definitions";
 export {
-  catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
+  catalogDefinitionFor, plannedCatalogDefinitionFor, footprintCorrection, newFootprint, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
 } from "../../src/parts/custom-parts";
 export {advancedPinCount, icPins, turnedSide} from "../../src/parts/part-geometry";
 export {keptPinNames, MAX_PIN_NAME_LENGTH, type PinNames} from "../../src/parts/pin-names";

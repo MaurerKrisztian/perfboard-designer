@@ -2284,6 +2284,13 @@ button.polarity-fix {
   white-space: nowrap;
 }
 
+a.polarity-fix {
+  margin-top: 0.15rem;
+  padding: 0.2rem 0.35rem;
+  color: var(--silk-dim);
+  font-size: 0.75rem;
+}
+
 button.polarity-fix:hover {
   background-color: var(--ink-2);
 }

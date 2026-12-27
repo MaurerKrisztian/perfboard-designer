@@ -73,26 +73,29 @@ const rca = color => ({height: 9, draw(art, {width: w, height: h}) {
   return roundRect(-w / 4, 0, w / 2, h, 0.4) + roundRect(w / 4, 0, w / 2, h * 0.85, 0.2);
 }});
 
-const phoneJack = stereo => ({height: 12, draw(art, {width: w, height: h, pins}) {
-  const left = -w / 2;
-  const [bx, bw] = [left + 3, w * 0.777];
-  art.block(left + 1.7, 0, 3.3, h * 0.66, "#17191c", {r: 0.3, bevel: 0.35});
-  thread(art, left + 3 + bw - 0.1, 0, w / 2 - (left + 3 + bw) - 0.02, h * 0.5);
-  art.rect(left + 3 + bw + 0.28, 0, 0.6, h * 0.6, {fill: art.linear(["#7d858d", "#ffffff", "#b0b8c0", "#5e666e"], 90), stroke: "#4a5158", w: 0.07}, 0.12);
-  art.block(bx + bw / 2, 0, bw, h - 0.08, "#26292e", {r: 0.45, bevel: 0.55});
+// Opening to the right, or to the `left`, its springs, ribs and light the same either way.
+const phoneJack = (stereo, left = false) => ({height: 12, draw(art, {width: w, height: h, pins}) {
+  // From its closed end to its nose, whichever way that is.
+  const way = left ? -1 : 1, x = along => way * (along - w / 2);
+  const bw = w * 0.777, face = 3 + bw;
+  const nose = (from, length) => thread(art, left ? x(from + length) : x(from), 0, length, h * 0.5);
+  art.block(x(1.7), 0, 3.3, h * 0.66, "#17191c", {r: 0.3, bevel: 0.35});
+  nose(face - 0.1, w - face - 0.02);
+  art.rect(x(face + 0.28), 0, 0.6, h * 0.6, {fill: art.linear(["#7d858d", "#ffffff", "#b0b8c0", "#5e666e"], 90), stroke: "#4a5158", w: 0.07}, 0.12);
+  art.block(x(3 + bw / 2), 0, bw, h - 0.08, "#26292e", {r: 0.45, bevel: 0.55});
   // Ribs, and the window its springs show in.
-  for (const side of [-1, 1]) art.rect(bx + bw / 2, side * h * 0.36, bw - 2, 0.5, {fill: art.linear(["#4b5057", "#16181a"], 90)}, 0.2);
-  art.rect(bx + bw * 0.5, 0, bw - 3, h * 0.5, {fill: "#0d0f11", stroke: "#474c53", w: 0.1}, 0.4);
+  for (const side of [-1, 1]) art.rect(x(3 + bw / 2), side * h * 0.36, bw - 2, 0.5, {fill: art.linear(["#4b5057", "#16181a"], 90)}, 0.2);
+  art.rect(x(3 + bw * 0.5), 0, bw - 3, h * 0.5, {fill: "#0d0f11", stroke: "#474c53", w: 0.1}, 0.4);
   const springs = stereo ? [-2.6, 0.2, 2.9] : [-2, 2.2];
   for (const y of springs) {
-    art.line([[bx + 2.4, y], [bx + bw * 0.55, y * 0.75], [bx + bw - 3.1, y * 1.05]], "#7c5a1a", 0.95);
-    art.line([[bx + 2.4, y], [bx + bw * 0.55, y * 0.75], [bx + bw - 3.1, y * 1.05]], "#e9c469", 0.72);
-    art.line([[bx + 2.4, y - 0.16], [bx + bw * 0.55, y * 0.75 - 0.16]], "#fff4d0", 0.18);
+    art.line([[x(5.4), y], [x(3 + bw * 0.55), y * 0.75], [x(face - 3.1), y * 1.05]], "#7c5a1a", 0.95);
+    art.line([[x(5.4), y], [x(3 + bw * 0.55), y * 0.75], [x(face - 3.1), y * 1.05]], "#e9c469", 0.72);
+    art.line([[x(5.4), y - 0.16], [x(3 + bw * 0.55), y * 0.75 - 0.16]], "#fff4d0", 0.18);
   }
   // Printed between the names of the last two pins along its front edge.
   const [second, last] = pins.filter(pin => pin.z > 0).map(pin => pin.x).sort((a, b) => a - b).slice(-2);
   art.text(stereo ? "STEREO" : "MONO", (second + last) / 2, h * 0.36, 1.15, {color: "#aeb6be"});
-  return roundRect(left + 1.7, 0, 3.3, h * 0.66, 0.3) + roundRect(bx + bw / 2, 0, bw, h, 0.45) + roundRect(w / 2 - 1.3, 0, 2.6, h * 0.5, 0.2);
+  return roundRect(x(1.7), 0, 3.3, h * 0.66, 0.3) + roundRect(x(3 + bw / 2), 0, bw, h, 0.45) + roundRect(x(w - 1.3), 0, 2.6, h * 0.5, 0.2);
 }});
 
 const bindingPost = color => ({height: 16, draw(art, {width: w}) {
@@ -165,6 +168,7 @@ export const CONNECTORS = {
     return roundRect(-mouth / 2, 0, body, h, 0.3) + roundRect(w / 2 - mouth / 2, 0, mouth, h * 0.52, 0.1);
   }},
   "rca-jack-black": rca("#2b2e33"), "rca-jack-red": rca("#d0322c"), "rca-jack-white": rca("#ecebe6"),
-  "phone-jack-mono": phoneJack(false), "phone-jack-stereo": phoneJack(true),
+  "phone-jack-mono": phoneJack(false, true), "phone-jack-stereo": phoneJack(true, true),
+  "was-phone-jack-mono": phoneJack(false), "was-phone-jack-stereo": phoneJack(true),
   "binding-post-red": bindingPost("#d8322d"), "binding-post-black": bindingPost("#33373c"),
 };

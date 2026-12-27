@@ -17,7 +17,7 @@ export function buildFuseHolder(kit: SceneKit, definition: AdvancedComponentDefi
   const {left, right, front, width, depth, centerX, centerZ: z} = bodyBounds(definition);
   const spring = kit.metal("tin");
   // The base from the front: its end walls, and its floor lower between the clips.
-  const wall = 1.2, top = AXIS + CAP + 0.2, step = 4.4, floor = BASE - 0.7;
+  const wall = Math.min(1.2, right - centerX - FUSE / 2 - 0.7), top = AXIS + CAP + 0.2, step = 4.4, floor = BASE - 0.7;
   const base = plate([
     [left, BOTTOM], [left, top], [left + wall, top], [left + wall, BASE], [centerX - step, BASE], [centerX - step, floor],
     [centerX + step, floor], [centerX + step, BASE], [right - wall, BASE], [right - wall, top], [right, top], [right, BOTTOM],

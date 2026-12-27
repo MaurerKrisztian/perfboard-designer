@@ -1,5 +1,5 @@
 import {
-  advancedPinCount, boardLayoutParts, catalogDefinitionFor, componentId, CUSTOM_PART_ID, isValidRef, keptPinNames,
+  advancedPinCount, boardLayoutParts, plannedCatalogDefinitionFor, componentId, CUSTOM_PART_ID, isValidRef, keptPinNames,
   labelKey, layoutSchematic, type LayoutNet, type LayoutOptions, type LayoutPart, MAX_PIN_NAME_LENGTH, type NetPin,
   type PinNames, placedPartPlan, type ProjectFile,
   type RequiredPart, type RequiredPin, requiredPartName, requiredPartPins, type SavedSchematic, schematicConnections, schematicFromBoard,
@@ -299,7 +299,7 @@ export function planOf(project: ProjectFile, item: SpecPart): RequiredPart | str
 // A catalog part's own pin names as set_schematic's `pinNames` gives them, kept as the editor keeps
 // them (keptPinNames: a name the catalog already gives a pin isn't stored), or why they can't be.
 function namedPins(id: string, rows: number, cols: number, given: Record<string, string>): PinNames | undefined | string {
-  const def = catalogDefinitionFor({definitionId: id});
+  const def = plannedCatalogDefinitionFor({definitionId: id});
   if (!def) return `"${id}"'s pins can't be named.`;
   const count = advancedPinCount(def, rows, cols);
   for (const [pin, name] of Object.entries(given)) {

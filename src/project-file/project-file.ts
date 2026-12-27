@@ -1,15 +1,17 @@
 import type {BoardAppearance} from "./board-appearance";
 import {GridPos} from "./grid";
-import type {CustomPartSpec} from "../parts/custom-parts";
+import {type CustomPartSpec, modelIdFor} from "../parts/custom-parts";
+import {FOOTPRINT_CORRECTIONS} from "../parts/footprint-corrections";
 import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
 import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
 import type {BreadboardSetup} from "./breadboard";
 
-// The project file format, version 17. Positions are grid [column, row] pairs counted from the
+// The project file format, version 18. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
+// - version 17: the same as 18, minus parts with a corrected footprint (a placed part's `footprint`).
 // - version 16: one breadboard only.
 // - version 15: the same, minus the breadboard (`breadboard`), the circuit built a second way.
 // - version 14: the same, minus the names the board's own printing gives its holes (the board's
@@ -29,9 +31,10 @@ import type {BreadboardSetup} from "./breadboard";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 17;
+export const PROJECT_FILE_VERSION = 18;
 
-// A file says the oldest version that holds everything in it: 17 with several breadboards, else 13
+// A file says the oldest version that holds everything in it: 18 with a part whose corrected footprint
+// has its pins in other holes than before (`footprint`), else 17 with several breadboards, else 13
 // with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
 // custom part, else 5 with a solder path, else 4 if a wire bends, else 3. So a board without them
 // still opens in editors and tools from before. Part identities (version 7) don't raise it: older
@@ -47,12 +50,15 @@ export const PROJECT_FILE_VERSION = 17;
 // Nor does the breadboard (version 16, `breadboard`): older readers open the board without it. A
 // file whose own board is a breadboard (one of the breadboard's views, as programs pass it round,
 // breadboardProject() in layouts.ts) is 16: no older reader knows that board. Several breadboards
-// (version 17) do raise it: an older reader would keep only the first one's circuit.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17;
+// (version 17) do raise it: an older reader would keep only the first one's circuit. A corrected footprint
+// (version 18) raises it only when its pins moved: an older reader would connect the wrong holes. One
+// whose body alone changed connects the same there, so it doesn't.
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18;
 
 export function fileVersionFor(
   project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements" | "breadboard">,
 ): FileVersion {
+  if ([project, project.breadboard].some(layout => layout?.placedAdvancedComponents.some(hasMovedPins))) return 18;
   if (project.breadboard?.board.arrangement || (project.board.type === "breadboard" && project.board.arrangement)) return 17;
   if (project.board.type === "breadboard") return 16;
   if (hasOffBoardItems(project)) return 13;
@@ -61,6 +67,11 @@ export function fileVersionFor(
   if (project.placedAdvancedComponents.some(part => part.custom)) return 6;
   if (project.wires.some(wire => wire.kind === "solder")) return 5;
   return project.wires.some(wire => wire.via?.length) ? 4 : 3;
+}
+
+// Whether a placed part's pins are in other holes than an older reader would put them.
+function hasMovedPins(part: SavedAdvancedComponent): boolean {
+  return !!part.footprint && FOOTPRINT_CORRECTIONS[modelIdFor(part)]?.wrong === "pins";
 }
 
 export type Rotation = 0 | 90 | 180 | 270;
@@ -244,6 +255,11 @@ export interface SavedAdvancedComponent {
   rows: number;
   cols: number;
   value?: string;
+  // Version 18: 2 on a part whose catalog footprint was corrected (src/parts/footprint-corrections.ts) and
+  // that has the corrected one. Absent on such a part, it's from before that and keeps the pins' holes and
+  // the body it was placed with, which the board checks report. Never on any other part. Only a corrected
+  // part whose pins moved raises the file's version, as an older reader would put them where they were.
+  footprint?: 2;
   // Version 11: this one part's pin names, by pin number ("1": "+5V", "2": "GND"), for a connector
   // whose pins mean something here. They replace the definition's own names on the board and in
   // the nets; a blank one ("") shows a pin the definition names by its number. Only pins the part

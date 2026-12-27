@@ -3,7 +3,7 @@ import type {RequiredPart} from "../requirements";
 import type {PlacedEntry} from "../part-plans";
 import {partPins} from "../pin-positions";
 import {getComponentBodyAcross, getComponentBodySize, getComponentDefinition, type ComponentDefinition} from "../../parts/component-definitions";
-import {advancedDefinitionFor} from "../../parts/custom-parts";
+import {newFootprint, plannedDefinitionFor} from "../../parts/custom-parts";
 import type {PartSide} from "../../parts/advanced-component-definitions";
 import {turnedSide, type GridBox} from "../../parts/part-geometry";
 import {GRID_PITCH_PX, HOLE_PITCH_MM} from "../grid";
@@ -206,7 +206,7 @@ export function partKind(plan: RequiredPart, refPrefix: string): PartKindInfo {
     });
     return {shapes: distinct(shapes), chip: true, twoLead: false, capacitor: false, pinCount: plan.heightPin * 2};
   }
-  const def = advancedDefinitionFor(plan);
+  const def = plannedDefinitionFor(plan);
   // An upright card slot or USB socket opens above the board.
   const front = plan.upright ? undefined : def?.front;
   const planned = [plan.rows ?? 1, plan.cols ?? 1];
@@ -218,7 +218,7 @@ export function partKind(plan: RequiredPart, refPrefix: string): PartKindInfo {
     : [[0, planned[0], planned[1]], ...(Math.min(...planned) === 1 ? [[0, planned[1], planned[0]] as [Rotation, number, number]] : [])];
   const shapes = ways.flatMap(([rotation, rows, cols]) => {
     const entry: SavedAdvancedComponent = {
-      ref: "X0", definitionId: plan.definitionId, at: [0, 0], rotation, rows, cols,
+      ref: "X0", definitionId: plan.definitionId, at: [0, 0], rotation, rows, cols, ...newFootprint(plan),
       ...(plan.upright ? {upright: true} : {}),
       ...(plan.value ? {value: plan.value} : {}),
       ...(plan.pinDescription ? {pinDescription: {...plan.pinDescription}} : {}),

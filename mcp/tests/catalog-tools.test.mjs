@@ -40,10 +40,7 @@ test("get_part gives a link or flags an approximate footprint without expanding 
   const {parts} = await call({ids});
   assert.deepEqual(parts.map(p => p.id), ids);
   for (const {id, datasheet, approximateFootprint} of parts) {
-    if (approximateFootprint) {
-      assert.equal(datasheet, undefined, id);
-      continue;
-    }
+    if (approximateFootprint && !datasheet) continue;
     assert.match(datasheet.url, /^https?:\/\//, id);
     assert.ok(["exact", "example", "footprint"].includes(datasheet.type), id);
   }

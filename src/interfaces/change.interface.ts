@@ -32,6 +32,8 @@ type IcFootprint = Pick<Ic, "name" | "widthPin" | "heightPin" | "topLeftDot" | "
 // from/to shape covers every kind of part.
 export type IChange =
   | {type: "set"; kind: "ic-footprint"; part: Ic; from: IcFootprint; to: IcFootprint}
+  // A placed fixed-pin part given its corrected footprint (SavedAdvancedComponent.footprint).
+  | {type: "set"; kind: "footprint"; part: PlacedAdvancedComponent; from: 2 | undefined; to: 2 | undefined}
   | {type: "set"; kind: "layout"; from: LayoutContents; to: LayoutContents}
   | {type: "set"; kind: "requirements"; from?: CircuitRequirements; to?: CircuitRequirements}
   | {type: "set"; kind: "description"; from?: string; to?: string}

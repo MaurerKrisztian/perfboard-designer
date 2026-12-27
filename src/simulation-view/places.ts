@@ -66,6 +66,11 @@ const FOUR = {width: 992, from: 30, step: 238, point: 215};
 
 type Shape = {bar: [Place, Place]; thick: number} | {dot: Place; radius: number};
 
+// What a part goes by in the lists below: `was-` its id when it's on its footprint from before that was
+// corrected (as its picture's file is named), if it differs there.
+const listed = <T>(list: Record<string, T>, definition: string, {uncorrected}: {uncorrected?: boolean}): T | undefined =>
+  (uncorrected ? list[`was-${definition}`] : undefined) ?? list[definition];
+
 // The little lights soldered on a board: the one that says it's on, and an Arduino's own.
 const LITTLE: Record<string, Record<string, Shape>> = {
   "relay-module": {relay: {dot: [0.277, 0.218], radius: 0.025}},
@@ -75,7 +80,8 @@ const LITTLE: Record<string, Record<string, Shape>> = {
   "esp-01": {led: {dot: [0.36, -0.36], radius: 0.03}},
   "mpu6050-gy521": {power: {dot: [-0.283, -0.214], radius: 0.022}},
   "ds3231-module": {power: {dot: [0.338, 0.275], radius: 0.021}},
-  "hc-05": {power: {dot: [0.269, 0.084], radius: 0.03}},
+  "hc-05": {power: {dot: [0, -0.338], radius: 0.03}},
+  "was-hc-05": {power: {dot: [0, 0.338], radius: 0.03}},
   "sim800l-evb": {power: {dot: [0.04, -0.408], radius: 0.024}},
   // Its glass is lit from its side.
   "lcd-1602": {backlight: {bar: [[0.425, -0.13], [0.425, 0.18]], thick: 0.012}},
@@ -89,7 +95,7 @@ function segment(name: string, face: number, from: number, point: number): Shape
 }
 
 // Where a light is, by its part and its name there; its thickness and radius as shares of the width.
-function shapeOf(definition: string, light: string): Shape | undefined {
+function shapeOf(definition: string, light: string, frame: ScenePart): Shape | undefined {
   if (definition.startsWith("seven-segment-4")) {
     const digit = Number(light[0]) - 1;
     return segment(light.slice(1), FOUR.width, FOUR.from + digit * FOUR.step, FOUR.point + digit * FOUR.step);
@@ -99,7 +105,7 @@ function shapeOf(definition: string, light: string): Shape | undefined {
     const x = (25 + 50 * (Number(light) - 1)) / 500 - 0.5;
     return {bar: [[x, 68 / 200 - 0.5], [x, 132 / 200 - 0.5]], thick: 26 / 500};
   }
-  return LITTLE[definition]?.[light];
+  return listed(LITTLE, definition, frame)?.[light];
 }
 
 /** The lamps on a part. `symbol`: it's drawn as its schematic symbol, small. */
@@ -113,7 +119,7 @@ export function lampsOn(circuit: SimulationCircuit, part: number, frame: ScenePa
     return lights.map(({i}, k) => ({part, lights: [i], at: placeOn(frame, [(k - (lights.length - 1) / 2) * 14 / frame.width, 0.5 - 10 / frame.height]), radius: 5}));
   }
   if (!definition) return lights.map(({id, i}) => ({part, lights: [i], at: onDevBoard(frame, id === "power" ? -18 : 18), radius: 5}));
-  const shaped = lights.map(({id, i}) => ({i, shape: shapeOf(definition, id)}));
+  const shaped = lights.map(({id, i}) => ({i, shape: shapeOf(definition, id, frame)}));
   if (!shaped.some(({shape}) => shape)) {
     // Its lens is its whole body, as an LED's is, whatever colours are in it. A board's little lights
     // go along its edge.
@@ -168,7 +174,7 @@ export function actionsOn(circuit: SimulationCircuit, index: number, frame: Scen
 
 // Where a knob or a cap is, when it isn't in the middle of its body.
 const HANDLES: Record<string, Place> = {
-  "potentiometer": [0, -0.27], "potentiometer-dual": [-0.36, 0], "trimmer": [-0.3, 0],
+  "potentiometer": [0, -0.16], "was-potentiometer": [0, -0.27], "potentiometer-dual": [-0.36, 0], "trimmer": [-0.3, 0],
 };
 // A keypad's keys, in rows, on its face: how far apart, from the first one.
 const KEYPADS: Record<string, {first: Place; step: Place; rows: string[]}> = {
@@ -201,7 +207,7 @@ export function controlsOn(circuit: SimulationCircuit, index: number, frame: Sce
   // One thing to work on a part's picture: its first. A dev board's pins, each a group, are worked from a
   // list, as is what holds a motor back, whose picture shows it turning.
   if (own[0] !== circuit.controls[index] || group || own.length > 6 || circuit.actions.some(action => action.part === part)) return undefined;
-  const at = placeOn(frame, (!symbol && HANDLES[definitionId]) || [0, 0]);
+  const at = placeOn(frame, (!symbol && listed(HANDLES, definitionId, frame)) || [0, 0]);
   const shape = kind === "slider" ? "knob" as const : kind;
   return {...base, shape, at, radius: symbol ? Math.max(14, small * 0.5) : Math.max(20, small * (shape === "button" ? 0.42 : 0.4))};
 }

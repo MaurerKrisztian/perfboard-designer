@@ -1,5 +1,5 @@
 import {boardSizePx, drawBoard, iconsUsedBy, PLAIN_VIEW} from "../board-render";
-import {CUSTOM_PART_ID, customPartDefinition, CustomPartSpec} from "../parts/custom-parts";
+import {CUSTOM_PART_ID, customPartDefinition, CustomPartSpec, newFootprint} from "../parts/custom-parts";
 import {advancedPartShape} from "../parts/part-geometry";
 import {DEFAULT_APPEARANCES} from "../project-file/board-appearance";
 import type {ProjectFile} from "../project-file/project-file";
@@ -33,7 +33,7 @@ function previewProject(spec: CustomPartSpec): ProjectFile {
       appearance: {...DEFAULT_APPEARANCES.perfboard, mounting: false, edgePads: false, rounded: false},
     },
     pads: [], wires: [], placedIcs: [], placedStandardComponents: [],
-    placedAdvancedComponents: [{ref: "", definitionId: CUSTOM_PART_ID, at: [-left, -top], rotation: 0, rows: 1, cols: 1, custom: spec}],
+    placedAdvancedComponents: [{ref: "", definitionId: CUSTOM_PART_ID, at: [-left, -top], rotation: 0, rows: 1, cols: 1, custom: spec, ...newFootprint({definitionId: CUSTOM_PART_ID, custom: spec})}],
     customIcs: [],
   };
 }

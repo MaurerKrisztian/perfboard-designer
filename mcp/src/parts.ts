@@ -1,6 +1,6 @@
 import {
   ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, bridgeGap, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
-  ComponentDefinition, freeOnOneBoard, getCategoryPath, CATALOG_ICS, IcDefinition, inches, isModuleCategory, PartKind, type PartFront, partPins,
+  ComponentDefinition, freeOnOneBoard, getCategoryPath, CATALOG_ICS, IcDefinition, inches, isModuleCategory, newFootprint, PartKind, type PartFront, partPins,
   type PartSide, PinOffset, type ProjectFile, Rotation, SavedIc, SMD_PACKAGES, turnedSide,
 } from "./editor";
 import {plural} from "./text";
@@ -145,7 +145,7 @@ function advancedPart(def: AdvancedComponentDefinition): AdvancedCatalogPart {
     coveredHoles: (def.shadedOffsets ?? []).map(offset),
     body: bodyBox({
       placedIcs: [],
-      placedAdvancedComponents: [{ref: "X1", definitionId: def.id, at: [0, 0], rotation: 0, rows: 1, cols: 1}],
+      placedAdvancedComponents: [{ref: "X1", definitionId: def.id, at: [0, 0], rotation: 0, rows: 1, cols: 1, ...newFootprint({definitionId: def.id})}],
     }),
     ...(def.front ? {front: frontOf(def.front)} : {}),
   };
@@ -254,7 +254,7 @@ export function exampleEntry(part: CatalogPart, at: [number, number] = [1, 1], r
     case "advanced-component":
       return {
         list: "placedAdvancedComponents",
-        entry: {ref, definitionId: part.id, at, rotation: 0, rows: 1, cols: part.sizable ? 4 : 1},
+        entry: {ref, definitionId: part.id, at, rotation: 0, rows: 1, cols: part.sizable ? 4 : 1, ...newFootprint({definitionId: part.id})},
       };
     case "ic":
       return {list: "placedIcs", entry: icEntry(part, at, 0, ref)};
@@ -316,6 +316,7 @@ export function placementNotes(part: CatalogPart): string {
           part.coveredHoles.length ? "`coveredHoles` are holes under its body that nothing else can use." : "",
           "`body` is the box its body takes at rotation 0, in holes from pin 1 like the pins (it reaches past them, sometimes by a hole or more); turned, its corners (left, top) and (right, bottom) turn as offsets do, and the box is between them.",
           KEEP_BODIES_APART,
+          newFootprint({definitionId: part.id}).footprint ? "In a project file keep the entry's `footprint`: 2. Without it the part is read as one placed before its footprint was corrected, on the old, wrong one." : "",
           part.front ? `Its front (its ${part.front.what}) has to face out of the board, so put it at an edge: \`front.faces\` is the way the front faces at each rotation (up: toward row 0, down: toward the last row, left: toward column 0, right: toward the last column).` : "",
           part.valueUnit ? `\`value\` is optional, in ${part.valueUnit}.` : FREE_TEXT_VALUE,
         ].filter(Boolean).join(" ");

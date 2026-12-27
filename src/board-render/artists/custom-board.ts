@@ -1,4 +1,4 @@
-import {CUSTOM_PART_ID, CustomPartSpec} from "../../parts/custom-parts";
+import {CUSTOM_PART_ID, CustomPartSpec, newFootprint} from "../../parts/custom-parts";
 import {Painter, Point} from "../painter/painter";
 import {SvgPainter} from "../painter/svg-painter";
 import {PX_PER_MM} from "../palette";
@@ -24,7 +24,7 @@ export function drawCustomBoard(painter: Painter, g: Pick<AdvancedGeometry, "def
 
 /** A small picture of one, for the parts list. */
 export function customPartIconSvg(spec: CustomPartSpec): string {
-  const g = advancedPartGeometry({definitionId: CUSTOM_PART_ID, custom: spec, at: [0, 0], rotation: 0, rows: 1, cols: 1});
+  const g = advancedPartGeometry({definitionId: CUSTOM_PART_ID, custom: spec, at: [0, 0], rotation: 0, rows: 1, cols: 1, ...newFootprint({definitionId: CUSTOM_PART_ID, custom: spec})});
   const painter = new SvgPainter();
   if (!g) return painter.toSvg(1, 1);
   drawCustomBoard(painter, g, lightFor(0));

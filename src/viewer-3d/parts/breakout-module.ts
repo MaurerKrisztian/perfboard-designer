@@ -1,5 +1,6 @@
 import {BufferGeometry, Float32BufferAttribute, Group, Vector3} from "three";
 import {AdvancedComponentDefinition, getAdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
+import {getIconFile} from "../../parts/component-definitions";
 import {MODULE_BOARD_THICKNESS, uprightProfile} from "../../parts/part-geometry";
 import {ink, SceneKit} from "../scene-kit";
 import {drum, lathe, loft, outline, pipe, prism, rectangle, sheet, strip} from "../shapes";
@@ -125,6 +126,36 @@ const stepperDriver = (chipZ: number, trimmerZ: number, name: string): ModuleLoo
   },
 });
 
+// The Bluetooth module an HC-05 carries.
+const hc05Radio = (own: BoardParts) => {
+  own.antenna(0, -9.9, 9.6, 3.2, 7);
+  own.flatChip(0, -2, 5.6, {pads: 9, height: 0.8, mark: "BC417"});
+  own.flatChip(0, 5.4, 4.4, {pads: 6, height: 0.75, mark: "MX29"});
+  own.crystal(-3.8, 9.6, 0, [2.6, 1.8]);
+  own.small("ccrc", 90, [-4.2, -3], [4.2, -3], [4.2, -0.4], [2.6, 9.6]);
+};
+
+// A GY-NEO6MV2 with its header along the bottom, or (`way` -1) turned round, along the top.
+const gpsLook = (way: 1 | -1): ModuleLook => {
+  const turn = way > 0 ? 0 : 180;
+  return {
+    drills: holes(1.5, [-10.4, -15.4 * way], [10.4, -15.4 * way], [-10.4, 13 * way], [10.4, 13 * way]),
+    print: print => print.text("GY-GPS6MV2", 0, 12.2 * way, 12, 1.7, {weight: "700"}),
+    parts(on) {
+      on.shield(0, -5.4 * way, 12.6, 12.2, 2.4, ["u-blox", "NEO-6M", "0-001"]);
+      // The little cell that keeps its clock going.
+      const cell = on.at(-4.4 * way, 5 * way);
+      cell.add(on.kit.solid(drum(3.1, 1.9, {chamfer: 0.25}), on.kit.metal("nickel")));
+      cell.add(on.kit.solid(drum(2.4, 0.05, {chamfer: 0}), on.kit.metal("steel"), 0, 1.9, 0));
+      on.aerialSocket(5.9 * way, 4.4 * way);
+      on.chip(1.2 * way, 5.2 * way, {size: [2.6, 3], height: 1.3, legs: 4, pitch: 0.7, reach: 0.6, legWidth: 0.3, turn: 90 + turn});
+      on.sot(6 * way, 8.6 * way, 90 + turn, [3, 2]);
+      on.led(-8.4 * way, 9.4 * way, RED, 90 + turn);
+      on.small("rcr", turn, [-9 * way, 0], [-9 * way, 2 * way], [9 * way, 0]);
+    },
+  };
+};
+
 export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
   ...FEATHER_LOOKS,
   "oled-ssd1306-i2c": OLED,
@@ -198,37 +229,27 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
       on.capacitor(5.6, 1, 0, 2);
     },
   },
+  // Header at the top here, radio at the far end.
   "hc-05": {
+    print: print => print.text("HC-05", 0, -9.2, 8, 2, {weight: "700"}),
+    parts(on) {
+      on.daughter(0, 5.9, [12.7, 24.4], {key: "hc-05", mask: "#23694a", turn: 180, pads: 11, clear: 5}, hc05Radio);
+      on.sot(3.8, -12.7, 270, [3, 2]);
+      on.button(-3.8, -12.6, 180, {size: [3.8, 2.8], height: 1.6});
+      on.led(0, -12.6, RED, 270);
+    },
+  },
+  "was-hc-05": {
     print: print => print.text("HC-05", 0, 9.2, 8, 2, {weight: "700"}),
     parts(on) {
-      on.daughter(0, -5.9, [12.7, 24.4], {key: "hc-05", mask: "#23694a", pads: 11, clear: 5}, own => {
-        own.antenna(0, -9.9, 9.6, 3.2, 7);
-        own.flatChip(0, -2, 5.6, {pads: 9, height: 0.8, mark: "BC417"});
-        own.flatChip(0, 5.4, 4.4, {pads: 6, height: 0.75, mark: "MX29"});
-        own.crystal(-3.8, 9.6, 0, [2.6, 1.8]);
-        own.small("ccrc", 90, [-4.2, -3], [4.2, -3], [4.2, -0.4], [2.6, 9.6]);
-      });
+      on.daughter(0, -5.9, [12.7, 24.4], {key: "hc-05", mask: "#23694a", pads: 11, clear: 5}, hc05Radio);
       on.sot(-3.8, 12.7, 90, [3, 2]);
       on.button(3.8, 12.6, 0, {size: [3.8, 2.8], height: 1.6});
       on.led(0, 12.6, RED, 90);
     },
   },
-  "gps-neo6m": {
-    drills: holes(1.5, [-10.4, -15.4], [10.4, -15.4], [-10.4, 13], [10.4, 13]),
-    print: print => print.text("GY-GPS6MV2", 0, 12.2, 12, 1.7, {weight: "700"}),
-    parts(on) {
-      on.shield(0, -5.4, 12.6, 12.2, 2.4, ["u-blox", "NEO-6M", "0-001"]);
-      // The little cell that keeps its clock going.
-      const cell = on.at(-4.4, 5);
-      cell.add(on.kit.solid(drum(3.1, 1.9, {chamfer: 0.25}), on.kit.metal("nickel")));
-      cell.add(on.kit.solid(drum(2.4, 0.05, {chamfer: 0}), on.kit.metal("steel"), 0, 1.9, 0));
-      on.aerialSocket(5.9, 4.4);
-      on.chip(1.2, 5.2, {size: [2.6, 3], height: 1.3, legs: 4, pitch: 0.7, reach: 0.6, legWidth: 0.3, turn: 90});
-      on.sot(6, 8.6, 90, [3, 2]);
-      on.led(-8.4, 9.4, RED, 90);
-      on.small("rcr", 0, [-9, 0], [-9, 2], [9, 0]);
-    },
-  },
+  "gps-neo6m": gpsLook(-1),
+  "was-gps-neo6m": gpsLook(1),
   "sim800l-evb": {
     drills: holes(2, [-16.55, -10.55], [16.55, -10.55], [-16.55, 10.55]),
     print(print) {
@@ -339,6 +360,18 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
     parts(on) {
       on.coil(-7, -0.6, 6.6, 3.2, "220");
       on.sot(0.4, -4, 90, [3, 3], [1.6, 2.9, 1.1]);
+      on.diode(-0.4, -0.6);
+      on.trimmer(6.6, 2.2);
+      on.capacitor(-12.4, -0.6, 90, 3.2);
+      on.capacitor(9.8, -5.6, 0, 3.2);
+      on.small("rr", 0, [4.4, -4.6], [4.4, -6.2]);
+    },
+  },
+  "was-mt3608-module": {
+    print: print => print.text("MT3608", 0.6, 6.4, 8, 1.4, {weight: "700"}),
+    parts(on) {
+      on.coil(-7, -0.6, 6.6, 3.2, "220");
+      on.sot(0.4, -4, 90, [3, 3], [1.6, 2.9, 1.1]);
       on.diode(0.6, 0.6);
       on.trimmer(8.4, 1.8);
       on.capacitor(-12.4, -0.6, 90, 3.2);
@@ -412,6 +445,11 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
     },
   },
   "micro-usb-breakout": {
+    drills: pair(1.3, 5.7, -0.1),
+    print: print => print.text("Micro USB", 0, -1.4, 8, 1.5, {weight: "700"}),
+    parts: on => on.usb("micro", 0, 7.6, 180),
+  },
+  "was-micro-usb-breakout": {
     drills: pair(1.3, 5.7, 0.1),
     print: print => print.text("Micro USB", 0, 1.4, 8, 1.5, {weight: "700"}),
     parts: on => on.usb("micro", 0, -7.6),
@@ -464,5 +502,8 @@ export function isBreakoutModule(id: string): boolean {
 }
 
 export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition, wireLegs: boolean, upright = false): Group {
-  return buildModuleBoard(kit, def, BREAKOUT_LOOKS[id], {key: id, wireLegs, upright: upright ? uprightProfile(def) : undefined});
+  // One from before its footprint was corrected has its old picture's name, and its old look where that differs.
+  const picture = getIconFile(def).replace(/\.svg$/, "");
+  const key = picture.startsWith("was-") ? picture : id;
+  return buildModuleBoard(kit, def, BREAKOUT_LOOKS[key] ?? BREAKOUT_LOOKS[id], {key, wireLegs, upright: upright ? uprightProfile(def) : undefined});
 }

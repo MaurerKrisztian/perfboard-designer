@@ -49,6 +49,10 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     Object.assign(change.part, direction === "apply" ? change.to : change.from);
     return;
   }
+  if (change.kind === "footprint") {
+    change.part.footprint = direction === "apply" ? change.to : change.from;
+    return;
+  }
   if (change.kind === "layout") {
     replaceLayout(direction === "apply" ? change.to : change.from, false);
     fitToScreen(true);

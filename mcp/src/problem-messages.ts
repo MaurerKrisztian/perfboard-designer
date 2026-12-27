@@ -1,4 +1,4 @@
-import {BoardProblem, breadboardHoleName, GridPos, pinName, PROJECT_FILE_VERSION, ProjectFile} from "./editor";
+import {BoardProblem, breadboardHoleName, footprintCorrection, GridPos, pinName, PROJECT_FILE_VERSION, ProjectFile} from "./editor";
 import {partsLike} from "./parts";
 import {WireIndex} from "./nets-report";
 import {joinList, offBoard, outsideSpace, plural, showHole, showPlace, wireName} from "./text";
@@ -16,6 +16,11 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
   switch (problem.kind) {
   case "esp32-header-width":
     return `${problem.ref} uses the old 10-column ESP32 DevKit V1 footprint. Verify the header spacing before changing wiring. In the editor’s Nets panel, choose Fix to 11 columns for 25.40 mm or Keep 10 columns for 22.86 mm.`;
+  case "footprint-outdated": {
+    const part = project.placedAdvancedComponents.find(entry => entry.ref === problem.ref);
+    const correction = part && footprintCorrection(part);
+    return `${problem.ref} has an older footprint this catalog had wrong. ${correction?.problem ?? ""} Correct it with edit_project's {"op": "update_footprint", "ref": "${problem.ref}"}${problem.pins ? ", which moves its pins and the wires on them" : ", which moves no pins"}. Never change \`footprint\` in the file by hand${problem.pins ? ": its wires would stay behind" : ""}.`;
+  }
   case "custom-without-spec":
     return `${problem.ref}: definitionId "custom" is a custom part, which needs its "custom" spec in a version ${PROJECT_FILE_VERSION} file.`;
   case "unknown-part": {

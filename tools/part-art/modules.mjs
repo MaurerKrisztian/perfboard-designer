@@ -29,6 +29,13 @@ function dots(text, x, y, dot) {
   return d;
 }
 
+// The cell that keeps a GPS module's clock going.
+const clockCell = (art, x, y) => art.group({x, y}, () => {
+  art.rect(0, 0, 8, 1.6, {fill: art.metal("nickel", 90), stroke: "#565e66", w: 0.06}, 0.3);
+  art.turned(0, 0, 3.1, "nickel", {height: 1.9});
+  art.text("+", 0, 0, 2.2, {color: "#5b636b"});
+});
+
 const EXTRAS = {
   oled(art) {
     // Two sheets of black glass, the upper one short of the ledge its driver and ribbon are bonded to.
@@ -84,14 +91,8 @@ const EXTRAS = {
     }
     art.rect(0, z + 2.2, 11.6, 8, {stroke: "#9aa2aa", w: 0.1, op: 0.8}, 0.5);
   },
-  "gps-neo6m"(art) {
-    // The cell that keeps its clock going.
-    art.group({x: -4.4, y: 5}, () => {
-      art.rect(0, 0, 8, 1.6, {fill: art.metal("nickel", 90), stroke: "#565e66", w: 0.06}, 0.3);
-      art.turned(0, 0, 3.1, "nickel", {height: 1.9});
-      art.text("+", 0, 0, 2.2, {color: "#5b636b"});
-    });
-  },
+  "gps-neo6m": art => clockCell(art, 4.4, -5),
+  "was-gps-neo6m": art => clockCell(art, -4.4, 5),
   "sim800l-evb"(art) {
     // The radio's shield carries a label; the code on it is made up.
     art.group({x: -1.6, y: 4}, () => {
@@ -218,14 +219,16 @@ export function drawModule(look, {id, width, height, size, pins, mask}, api) {
   const art = new Art(width, height, {size});
   const on = new BoardArt(art);
   const {overhang = 0, corner = 0.6} = look;
+  // The same board as before its footprint was corrected, but for what differs.
+  const name = id.replace(/^was-/, "");
   const edge = 0.08;
   // A socket reaches past its board's back edge over nothing.
   base(art, look, () => {
     on.fanOut(pins, 0, 0, width * 0.5, height * 0.5);
     look.print?.(boardPrint(on));
-  }, {width: width - edge, height: height - overhang - edge, z: overhang / 2, mask, pins, r: corner, seed: id});
+  }, {width: width - edge, height: height - overhang - edge, z: overhang / 2, mask, pins, r: corner, seed: name});
   look.parts?.(on);
-  EXTRAS[id]?.(art, on, api);
+  (EXTRAS[id] ?? EXTRAS[name])?.(art, on, api);
   on.finish();
   const body = roundRect(0, overhang / 2, width, height - overhang, corner);
   return {art, shape: overhang ? body + roundRect(0, 0, look.socketWidth, height, 0.3) : body};

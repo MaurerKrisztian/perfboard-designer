@@ -20,7 +20,7 @@
   "placedAdvancedComponents": [
     {"ref":"J1","instanceId":"j1","definitionId":"rca-jack-white","at":[7,6],"rotation":180,"rows":1,"cols":1},
     {"ref":"J2","instanceId":"j2","definitionId":"rca-jack-red","at":[22,6],"rotation":0,"rows":1,"cols":1},
-    {"ref":"RV1","instanceId":"rv1","definitionId":"potentiometer","value":"10k","at":[14,6],"rotation":0,"rows":1,"cols":1}
+    {"ref":"RV1","instanceId":"rv1","definitionId":"potentiometer","value":"10k","at":[14,6],"rotation":0,"rows":1,"cols":1,"footprint":2}
   ],
   "customIcs": [],
   "schematic": {

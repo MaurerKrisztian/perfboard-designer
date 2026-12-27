@@ -2,7 +2,7 @@ import {spacerMountAt} from "../spacer-mounts";
 import {drawPart} from "../../board-render";
 import {ActiveTool, ToolState} from "../../state/ToolState";
 import {IDot} from "../../interfaces/dot.interface";
-import {advancedDefinitionFor} from "../../parts/custom-parts";
+import {newFootprint, plannedDefinitionFor} from "../../parts/custom-parts";
 import {PlacedAdvancedComponent} from "../advanced-components/placed-advanced-component";
 import {findDotAt} from "../dot-lookup";
 import {placePart} from "../placed-parts";
@@ -23,6 +23,7 @@ type AdvancedComponentTool = Extract<ActiveTool, {kind: "advanced-component"}>;
 function partAt(tool: AdvancedComponentTool, dot: IDot, rotation = tool.rotation): PlacedAdvancedComponent {
   const part = new PlacedAdvancedComponent(tool.definitionId, dot, rotation);
   if (tool.custom) part.custom = tool.custom;
+  part.footprint = newFootprint(tool).footprint;
   if (tool.planned) applyPlan(part, tool.planned);
   part.setAnchorDots([landingDot(dot, pinsFrom(part, dot), part.kind)]);
   return part;
@@ -47,7 +48,7 @@ function spannedBlock(definitionId: string, a: IDot, b: IDot): PlacedAdvancedCom
 // The part as the tool would place it with the pointer on `hoverDot`: the second half of a
 // two-click span previews the whole block the commit would place.
 function ghostAt(tool: AdvancedComponentTool, hoverDot: IDot): PlacedAdvancedComponent | undefined {
-  const def = advancedDefinitionFor(tool);
+  const def = plannedDefinitionFor(tool);
   if (!def) return undefined;
   return (def.gridSizable && !tool.planned && tool.start && spannedBlock(def.id, tool.start, hoverDot))
     || partAt(tool, hoverDot, def.gridSizable ? 0 : tool.rotation);
@@ -64,7 +65,7 @@ const inTheWay = (ghost: PlacedAdvancedComponent) => holesInTheWay(ghost.getPinP
 // armed.
 export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   onPointerDown(tool, {hoverDot, keepArmed, x, y}) {
-    const def = advancedDefinitionFor(tool);
+    const def = plannedDefinitionFor(tool);
     if (!tool.custom && def?.spacerHeightMm) hoverDot = spacerMountAt(x, y) ?? hoverDot;
     if (!hoverDot) return false;
     if (tool.planned) {
@@ -115,7 +116,7 @@ export const advancedComponentTool: ToolBehavior<AdvancedComponentTool> = {
   },
 
   statusText(tool) {
-    const def = advancedDefinitionFor(tool);
+    const def = plannedDefinitionFor(tool);
     const name = def?.name ?? "Component";
     if (tool.planned) {
       const size = tool.planned.rows && tool.planned.cols ? ` ${tool.planned.cols}×${tool.planned.rows}` : "";

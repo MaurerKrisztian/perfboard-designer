@@ -24,8 +24,8 @@ const vite = await createServer({
   root, configFile: false, logLevel: "error", server: {middlewareMode: true, hmr: false, watch: null}, optimizeDeps: {noDiscovery: true},
 });
 const load = file => vite.ssrLoadModule(`/src/${file}`);
-const [{ADVANCED_COMPONENT_DEFINITIONS}, {getIconFile}, {advancedPartShape}, {IC_DEFINITIONS}, {DEV_BOARD_EDGE, PIN_NAME_ROOM, PIN_NAMES_IN}, {BREAKOUT_LOOKS}, {DEV_BOARD_LOOKS}, {leadPartIcons}, {dipIconSvg}, {moduleIconSvg}] = await Promise.all([
-  load("parts/advanced-component-definitions.ts"), load("parts/component-definitions.ts"), load("parts/part-geometry.ts"),
+const [{ADVANCED_COMPONENT_DEFINITIONS}, {getIconFile}, {uncorrectedDefinitions}, {advancedPartShape}, {IC_DEFINITIONS}, {DEV_BOARD_EDGE, PIN_NAME_ROOM, PIN_NAMES_IN}, {BREAKOUT_LOOKS}, {DEV_BOARD_LOOKS}, {leadPartIcons}, {dipIconSvg}, {moduleIconSvg}] = await Promise.all([
+  load("parts/advanced-component-definitions.ts"), load("parts/component-definitions.ts"), load("parts/footprint-corrections.ts"), load("parts/part-geometry.ts"),
   load("parts/ic-definitions.ts"), load("parts/dev-boards.ts"), load("viewer-3d/parts/breakout-module.ts"), load("viewer-3d/parts/dev-board.ts"),
   load("board-render/artists/lead-part-icons.ts"), load("board-render/artists/ic-package/dip-shape.ts"), load("board-render/artists/ic-package/module-shape.ts"),
 ]);
@@ -33,17 +33,18 @@ const [{ADVANCED_COMPONENT_DEFINITIONS}, {getIconFile}, {advancedPartShape}, {IC
 const round = mm => Math.round(mm * 100) / 100;
 const pictures = new Map(), shapes = {}, boards = {}, missing = [];
 
-for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
-  const file = getIconFile(def), id = file.replace(/\.svg$/, "");
+// A part whose footprint was corrected keeps its old picture too, for boards from before (footprint-corrections.ts).
+for (const def of [...ADVANCED_COMPONENT_DEFINITIONS, ...uncorrectedDefinitions()]) {
+  const file = getIconFile(def), id = file.replace(/\.svg$/, ""), name = id.replace(/^was-/, "");
   if (def.noIcon || pictures.has(file)) continue;
   const {body, pins} = advancedPartShape(def, {at: [0, 0], rotation: 0, rows: 1, cols: 1});
-  const drawing = def.hiLink ? hiLink(def) : id.startsWith("angled-") ? angledHeader : DRAWINGS[id];
+  const drawing = def.hiLink ? hiLink(def) : id.startsWith("angled-") ? angledHeader : DRAWINGS[id] ?? DRAWINGS[name];
   // Its body's box, which the picture is stretched over; a pin block's is one of its pins' tile.
   const box = drawing?.tile ? [50, 50] : def.iconSize ? [def.iconSize, def.iconSize] : [(body.right - body.left) * 50, (body.bottom - body.top) * 50];
   const [width, height] = box.map(px => px / PX_PER_MM);
   const middle = {x: (body.left + body.right) / 2, y: (body.top + body.bottom) / 2};
   const spots = pins.map(pin => ({x: (pin.x - middle.x) * PITCH, z: (pin.y - middle.y) * PITCH}));
-  const look = BREAKOUT_LOOKS[id] ?? BREAKOUT_LOOKS[def.id];
+  const look = BREAKOUT_LOOKS[id] ?? BREAKOUT_LOOKS[name] ?? BREAKOUT_LOOKS[def.id];
   if (look) {
     const {art, shape} = drawModule(look, {id, width, height, size: box, pins: spots, mask: def.bodyColor}, {terminal});
     pictures.set(file, art);

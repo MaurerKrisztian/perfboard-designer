@@ -98,7 +98,24 @@ function keypad(rows) {
 }
 
 export const CONTROLS = {
-  potentiometer: {height: 9, draw(art, {width: w, height: h}) {
+  potentiometer: {height: 18, draw(art, {width: w, height: h}) {
+    // Alps's RK163, lying down: 10.5 mm of case, then its M7 bushing, turned to lie down the page.
+    const top = -h / 2, house = 10.5, long = h - house;
+    art.group({y: top + house, turn: 90}, () => {
+      thread(art, 0.3, 0, long - 0.35, 6.9);
+      art.rect(0.3, 0, 0.7, 8.4, {fill: art.linear(["#7d858d", "#fbfcfd", "#aab1b9", "#5e666e"], 90), stroke: "#4a5158", w: 0.08}, 0.15);
+      // Its shaft's end, which goes on as long as it's cut.
+      art.rect(long - 0.35, 0, 0.6, 5.9, {fill: art.linear([[0, "#7d858d"], [0.2, "#dfe3e7"], [0.4, "#ffffff"], [0.62, "#c4cad0"], [1, "#6d757e"]], 90), stroke: "#4a5158", w: 0.08}, 0.12);
+    });
+    // From the back: the steel can, the wafer its pins are riveted to, the plastic front.
+    art.rect(0, top + house / 2, w - 0.06, house - 0.06, {fill: art.linear(["#4c5157", "#2a2d31", "#121416"], 78), stroke: "#08090a", w: 0.09}, 0.8);
+    art.rect(0, top + 2.95, w - 0.3, 5.5, {fill: art.linear([[0, "#8d959d"], [0.14, "#e9ecef"], [0.4, "#bfc6cc"], [0.55, "#f7f8f9"], [0.8, "#b5bcc3"], [1, "#7a828a"]], 0), stroke: "#4a5158", w: 0.09}, 0.6);
+    art.rect(0, top + 0.75, w - 1.8, 0.16, {fill: "#fff", op: 0.75});
+    art.rect(0, top + 6.2, w - 0.4, 1, {fill: art.linear(["#a4743c", "#6d4820"], 90), stroke: "#3f280f", w: 0.06}, 0.15);
+    for (const side of [-1, 1]) art.rect(side * 6, top + 5.9, 2.1, 2.5, {fill: art.linear(["#dfe3e7", "#9aa2aa"], 90), stroke: "#4a5158", w: 0.07}, 0.2);
+    return roundRect(0, top + house / 2, w, house, 0.8) + roundRect(0, top + house + long / 2, 7, long, 0.1);
+  }},
+  "was-potentiometer": {height: 9, draw(art, {width: w, height: h}) {
     const top = -h / 2, house = 4.02;
     // The shaft and bushing out of its front, turned to lie down the page.
     art.group({y: top + house, turn: 90}, () => {

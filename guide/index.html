@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-26",
+          "dateModified": "2026-12-27",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -336,6 +336,7 @@
             <div class="place-card">
               <h3>Fixed-footprint parts</h3>
               <p>Transistors, pots, switches, connectors and displays have fixed pins. Press <kbd>R</kbd> to turn the part, then click the hole to drop it. Header pins and female headers take two clicks: two opposite corners of the block.</p>
+              <p>A part with <strong>approximate</strong> in its name doesn't sit exactly on the 2.54 mm grid, or its copies differ. Measure yours before you solder it, and go by the names printed on it.</p>
             </div>
             <div class="place-card">
               <h3>ICs and dev boards</h3>
@@ -753,6 +754,14 @@
               duplicate wires; a wire end or a pin in an empty or cut hole. Click one to light it up
               on the board. Parts across a shorted supply, such as its capacitors, aren't listed on
               their own: fix the short.</li>
+            <li><strong>Older footprints</strong>: a few parts in the catalog were once the wrong size,
+              had a pin in the wrong hole or had their board on the wrong side of the pins. A project
+              made then opens just as you left it, in case it's already built, and links to the drawing for each
+              affected part. Incorrect pin positions and orientation appear as errors. Size and clearance
+              issues appear as warnings. Click
+              <strong>Update footprint</strong> to put it right: its wires stay on the same pins, and
+              <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back. If there's no room, or the part's pins have
+              names of your own, it says so and changes nothing.</li>
             <li><strong>Worth a look</strong>, folded below, lists what's often meant but worth a
               second glance: a wire passing over a pin it doesn't join, a strip joining a chip's own
               pins, wires crossing. These are fine if you meant them.</li>

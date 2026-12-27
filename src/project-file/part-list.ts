@@ -8,7 +8,7 @@ import {partPins} from "./pin-positions";
 import {PartKind} from "./part-refs";
 import type {RequiredPart} from "./requirements";
 import {COMPONENT_ICON_DIR, ComponentDefinition, ComponentUnit, getIconFile, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
-import {advancedDefinitionFor} from "../parts/custom-parts";
+import {advancedDefinitionFor, plannedDefinitionFor} from "../parts/custom-parts";
 import {icDefinitionByName} from "../parts/ic-definitions";
 import {CATALOG_CATEGORIES, CategoryId, getCategoryPath, isCategoryId} from "../parts/catalog-categories";
 import {isModuleName} from "../parts/ic-package";
@@ -78,7 +78,7 @@ const twoLeadValue = (def: ComponentDefinition | undefined, part: {value?: strin
 export function plannedPartValue(plan: RequiredPart): string | undefined {
   if (plan.kind === "ic") return undefined;
   if (plan.kind === "standard-component") return twoLeadValue(getComponentDefinition(plan.definitionId), plan).value;
-  return valueOf(plan.value, advancedDefinitionFor(plan)?.unit).value;
+  return valueOf(plan.value, plannedDefinitionFor(plan)?.unit).value;
 }
 
 // A chip's category: the one it was placed from, else a built-in chip's by its name, else custom.

@@ -118,7 +118,23 @@ export const POWER = {
     art.ellipse(-0.85, -1.15, 0.85, 0.46, {fill: art.radial([[0, "#fff", 0.95], [1, "#fff", 0]]), transform: "rotate(-38 -.85 -1.15)"});
     return flange;
   }},
-  "fuse-holder": {height: 8, draw(art, {width: w, height: h}) {
+  // The holder's floor between its insulating side walls, open at the ends, where its contacts come out.
+  "fuse-holder": {height: 12.7, draw(art, {width: w, height: h}) {
+    art.block(0, 0, w - 0.08, h - 0.08, "#24272b", {r: 0.4, bevel: 0.35});
+    art.rect(0, 0, w - 1.4, h - 2.2, {fill: "#0d0f11"}, 0.3);
+    art.rect(0, 0, 9, h - 2.2, {fill: art.linear(["#1a1c20", "#0a0b0d"], 90)}, 0.2);
+    // The glass, its wire and the filler's shimmer, between two nickelled caps in their clips.
+    art.rect(0, 0, 15.6, 3.1, {fill: art.linear([[0, "#5d7280"], [0.18, "#cfe3ee"], [0.32, "#ffffff"], [0.46, "#bcd3e0"], [0.8, "#7f97a6"], [1, "#43535f"]], 90), op: 0.9});
+    art.line([[-7.6, 0.1], [-3, 0.35], [2.5, -0.05], [7.6, 0.15]], "#3f454b", 0.22);
+    art.rect(0, -0.85, 14.6, 0.36, {fill: "#fff", op: 0.9}, 0.18);
+    for (const side of [-1, 1]) {
+      art.rect(side * 8.6, 0, 4.2, 6.2, {fill: art.linear(tube("#aeb5bb"), 90), stroke: "#4a5158", w: 0.09}, 0.3);
+      art.rect(side * 8.2, 0, 4.6, 5.2, {fill: art.linear(tube("#d3d8dd"), 90), stroke: "#4a5158", w: 0.09}, 0.3);
+      art.rect(side * 8.4, 0, 1.6, 6.4, {fill: art.linear(tube("#cfd5da"), 90), stroke: "#4a5158", w: 0.09}, 0.25);
+      art.rect(side * 10.85, 0, 0.7, 3, {fill: art.metal("tin", 90), stroke: "#4a5158", w: 0.08}, 0.15);
+    }
+  }},
+  "was-fuse-holder": {height: 8, draw(art, {width: w, height: h}) {
     art.block(0, 0, w - 0.08, h - 0.08, "#24272b", {r: 0.4, bevel: 0.4});
     art.rect(0, 0, w - 5.4, h - 1.5, {fill: "#0d0f11"}, 0.3);
     // The glass, its wire and the filler's shimmer, between two nickelled caps in their clips.
@@ -131,7 +147,25 @@ export const POWER = {
       art.rect(side * 11.4, 0, 1.1, h - 1.6, {fill: art.metal("tin", 90), stroke: "#4a5158", w: 0.08}, 0.15);
     }
   }},
-  "coin-cell-holder": {height: 5.5, draw(art, {width: w, height: h}) {
+  // A round holder, the cell in it, its clip up from the + pin on a tab at the left. The − pin is under the cell.
+  "coin-cell-holder": {height: 9, draw(art, {width: w, height: h}) {
+    const r = h / 2 - 0.08, x = w / 2 - h / 2, edge = -w / 2 + 0.08, tab = 3.75;
+    const outline = `M${edge} ${-tab}L${x - Math.sqrt(r * r - tab * tab)} ${-tab}A${r} ${r} 0 1 1 ${x - Math.sqrt(r * r - tab * tab)} ${tab}L${edge} ${tab}Z`;
+    art.path(outline, {fill: art.linear(["#4a4d52", "#26292e", "#151719"], 60), stroke: "#0f1012", w: 0.1, join: "round"});
+    art.circle(x, 0, 10.25, {fill: "#0a0b0d"});
+    art.turned(x, 0, 10, "nickel", {height: 1.6, rim: 0.07});
+    art.circle(x, 0, 8.6, {stroke: "#8a929b", w: 0.16, op: 0.75});
+    art.text("+", x, -5.2, 4.4, {color: "#555d65"});
+    art.text("CR2032", x + 1.6, 0.2, 2.5, {color: "#555d65"});
+    art.text("3V LITHIUM", x + 0.8, 3.7, 1.5, {color: "#6d757e"});
+    // The contact spring over its edge.
+    const tip = x - 5.8;
+    art.group({x: 0.4, y: 0.6, op: 0.35}, () => art.path(`M${edge + 0.3} -1.7L${tip - 2.2} -1.7L${tip} 0L${tip - 2.2} 1.7L${edge + 0.3} 1.7Z`, {fill: "#000"}));
+    art.path(`M${edge + 0.2} -1.8L${tip - 2.2} -1.8L${tip} 0L${tip - 2.2} 1.8L${edge + 0.2} 1.8Z`, {fill: art.linear(tube("#ccd2d8"), 90), stroke: "#4a5158", w: 0.11, join: "round"});
+    art.circle(tip - 1.6, 0, 0.5, {fill: "#7d858d", stroke: "#fff", w: 0.07});
+    return outline;
+  }},
+  "was-coin-cell-holder": {height: 5.5, draw(art, {width: w, height: h}) {
     const r = h / 2 - 0.08;
     art.drum(0, 0, r, "#26292e", {bevel: 0.7});
     art.circle(0.6, 0, 10.25, {fill: "#0a0b0d"});

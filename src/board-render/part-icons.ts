@@ -1,6 +1,6 @@
-import {getAdvancedComponentDefinition, getAdvancedIconPath} from "../parts/advanced-component-definitions";
+import {getAdvancedIconPath} from "../parts/advanced-component-definitions";
 import {COMPONENT_ICON_DIR, getComponentDefinition, getIconPath} from "../parts/component-definitions";
-import {customPartShape} from "../parts/custom-parts";
+import {catalogDefinitionFor, customPartShape} from "../parts/custom-parts";
 import type {ProjectFile} from "../project-file/project-file";
 import {customPartIconSvg} from "./artists/custom-board";
 import {ChipPlace, isBoard} from "./artists/ic-package/chip-body";
@@ -32,12 +32,11 @@ export function partIcons(project: ProjectFile): Map<string, string> {
     if (def) icons.set(entry.ref, getIconPath(def));
   }
   for (const entry of project.placedAdvancedComponents) {
-    if (entry.custom) {
-      const shape = customPartShape(entry.custom.shape);
-      icons.set(entry.ref, shape ? getAdvancedIconPath(shape) : svgDataUri(customPartIconSvg(entry.custom)));
+    if (entry.custom && !customPartShape(entry.custom.shape)) {
+      icons.set(entry.ref, svgDataUri(customPartIconSvg(entry.custom)));
       continue;
     }
-    const def = getAdvancedComponentDefinition(entry.definitionId);
+    const def = catalogDefinitionFor(entry);
     if (def && !def.noIcon) icons.set(entry.ref, getAdvancedIconPath(def));
   }
   for (const ic of project.placedIcs) icons.set(ic.ref, chipIcon(ic));

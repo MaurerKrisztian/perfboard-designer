@@ -2,6 +2,7 @@ import {
   ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, getAdvancedComponentDefinition, PinOffset,
 } from "./advanced-component-definitions";
 import {getIconFile} from "./component-definitions";
+import {CORRECTED_FOOTPRINT, FOOTPRINT_CORRECTIONS, FootprintCorrection, uncorrectedDefinition} from "./footprint-corrections";
 import {PinNames, pinLabelsWith} from "./pin-names";
 import {advancedPinCount} from "./part-geometry";
 
@@ -43,6 +44,14 @@ export interface CustomPartSpec {
   shape?: string;
   // A link to its datasheet, as keptDatasheetLink (datasheets.ts) keeps one.
   datasheet?: string;
+}
+
+// What says which part a placed one is and where its pins and body are, as its entry in the file has it.
+export interface PlacedFootprint {
+  definitionId: string;
+  custom?: CustomPartSpec;
+  // CORRECTED_FOOTPRINT once it's right; for a part the catalog had wrong, absent means the old one.
+  footprint?: 2;
 }
 
 export const CUSTOM_REF_PREFIX = "M";
@@ -99,14 +108,19 @@ export function shapedPartSpec(
 }
 
 const definitions = new WeakMap<CustomPartSpec, AdvancedComponentDefinition>();
+const uncorrected = new WeakMap<CustomPartSpec, AdvancedComponentDefinition>();
 
 // The spec as a fixed-pin part definition: its shape's, renamed, or one of its own.
-export function customPartDefinition(spec: CustomPartSpec): AdvancedComponentDefinition {
-  const cached = definitions.get(spec);
+// `asShaped` gives the shape's definition to use, for one placed before its package was corrected.
+export function customPartDefinition(
+  spec: CustomPartSpec, asShaped?: (shape: AdvancedComponentDefinition) => AdvancedComponentDefinition,
+): AdvancedComponentDefinition {
+  const cache = asShaped ? uncorrected : definitions;
+  const cached = cache.get(spec);
   if (cached) return cached;
   const shape = customPartShape(spec.shape);
-  const definition = shape ? shapedDefinition(spec, shape) : moduleDefinition(spec);
-  definitions.set(spec, definition);
+  const definition = shape ? shapedDefinition(spec, asShaped?.(shape) ?? shape) : moduleDefinition(spec);
+  cache.set(spec, definition);
   return definition;
 }
 
@@ -166,7 +180,7 @@ function moduleDefinition(spec: CustomPartSpec): AdvancedComponentDefinition {
 // through here, so a renamed pin is one wherever it's shown; only the placed part is affected,
 // never the catalog or another board.
 export function advancedDefinitionFor(
-  part: {definitionId: string; custom?: CustomPartSpec; pinDescription?: PinNames; rows?: number; cols?: number},
+  part: PlacedFootprint & {pinDescription?: PinNames; rows?: number; cols?: number},
 ): AdvancedComponentDefinition | undefined {
   const def = catalogDefinitionFor(part);
   if (!def || !part.pinDescription) return def;
@@ -174,9 +188,31 @@ export function advancedDefinitionFor(
 }
 
 // The same definition as the catalog (or a custom part's own spec) has it, without the placed
-// part's own pin names: what its pins are called by default.
-export function catalogDefinitionFor(part: {definitionId: string; custom?: CustomPartSpec}): AdvancedComponentDefinition | undefined {
-  return part.custom ? customPartDefinition(part.custom) : getAdvancedComponentDefinition(part.definitionId);
+// part's own pin names: what its pins are called by default. A part placed before its footprint was
+// corrected (footprint-corrections.ts) has the one it was placed with.
+export function catalogDefinitionFor(part: PlacedFootprint): AdvancedComponentDefinition | undefined {
+  if (part.custom) return customPartDefinition(part.custom, footprintCorrection(part) ? uncorrectedDefinition : undefined);
+  const def = getAdvancedComponentDefinition(part.definitionId);
+  return def && footprintCorrection(part) ? uncorrectedDefinition(def) : def;
+}
+
+// What was wrong with a placed part's footprint, if it still has the one from before it was corrected.
+export function footprintCorrection(part: PlacedFootprint): FootprintCorrection | undefined {
+  return part.footprint === CORRECTED_FOOTPRINT ? undefined : FOOTPRINT_CORRECTIONS[modelIdFor(part)];
+}
+
+// What a part placed now says of its footprint in its entry: only one the catalog once had wrong says anything.
+export function newFootprint(part: {definitionId: string; custom?: CustomPartSpec}): {footprint?: typeof CORRECTED_FOOTPRINT} {
+  return FOOTPRINT_CORRECTIONS[modelIdFor(part)] ? {footprint: CORRECTED_FOOTPRINT} : {};
+}
+
+// The definition of a part not placed yet (a tool's, a required part's), as it will be.
+export function plannedDefinitionFor<P extends Omit<Parameters<typeof advancedDefinitionFor>[0], "footprint">>(part: P): AdvancedComponentDefinition | undefined {
+  return advancedDefinitionFor({...part, footprint: CORRECTED_FOOTPRINT});
+}
+
+export function plannedCatalogDefinitionFor(part: {definitionId: string; custom?: CustomPartSpec}): AdvancedComponentDefinition | undefined {
+  return catalogDefinitionFor({...part, footprint: CORRECTED_FOOTPRINT});
 }
 
 // What a placed fixed-pin part is modelled as: its shape's id for a shaped custom part, else its

@@ -33,6 +33,18 @@ function tabbed(art, {width: w, height: h}, {tab = 0.7, name, notch = true} = {}
 
 const amplifier = name => (art, size) => tabbed(art, size, {tab: size.height * 0.24, name});
 
+// The same standing where it really does, behind its pins: `width` × `depth` mm at the back of its box, its
+// leads bent out to the holes in front of it.
+const formedAmplifier = (name, width, depth, tab) => ({height: 9, draw(art, {height: h, pins}) {
+  const y = -h / 2 + depth / 2, front = y + depth / 2;
+  const out = pins.filter(pin => pin.z > front - 0.4), pitch = width * 0.68 / (pins.length - 1);
+  leads(art, out, pin => [(pins.indexOf(pin) - (pins.length - 1) / 2) * pitch, front - 0.3], 0.7);
+  art.group({y}, () => tabbed(art, {width, height: depth}, {tab}));
+  // On its tab, as the back row's names are printed over its epoxy.
+  art.text(name, 0, -h / 2 + tab / 2 + 0.02, tab * 0.8, {color: "#2f353c"});
+  return roundRect(0, y, width, depth, 0.2) + out.map(pin => roundRect(pin.x, (front + pin.z) / 2, 0.7, pin.z - front + 0.4, 0.2)).join("");
+}});
+
 // A round can or a capsule's metal rim.
 const ring = (art, x, y, r, inner, kind = "aluminium") => {
   art.circle(x, y, r, {fill: art.metal(kind, 55), stroke: darker(METALS[kind][4], 0.45), w: 0.1});
@@ -81,7 +93,21 @@ const dht = (color, slotColor, name) => (art, {width: w, height: h}) => {
 };
 
 export const PACKAGES = {
-  transistor: {height: 4.6, draw(art, {pins}) {
+  transistor: {height: 4.6, draw(art, {height: h, pins}) {
+    leads(art, pins);
+    // TO-92, its real 2.4 mm round about the pins' row: flat 1.75 mm in front of it, its top's edge lit.
+    const z = pins[0].z, r = 2.3, flat = h / 2 - 0.04;
+    const shape = (radius, front) => {
+      const half = Math.sqrt(radius ** 2 - (front - z) ** 2);
+      return `M${-half} ${front}A${radius} ${radius} 0 1 1 ${half} ${front}Z`;
+    };
+    const body = shape(r, flat);
+    art.path(body, {fill: art.linear(["#5d636b", "#2b2e33", "#0f1113"], 65), stroke: "#08090a", w: 0.08, join: "round"});
+    art.path(shape(r - 0.3, flat - 0.3), {fill: art.linear(["#43484e", "#2a2d31", "#1d1f22"], 65)});
+    art.path(`M${-r * 0.66} ${z - r * 0.5}A${r * 0.83} ${r * 0.83} 0 0 1 ${r * 0.25} ${z - r * 0.79}`, {stroke: "#ffffff", w: 0.1, op: 0.35, cap: "round"});
+    return body;
+  }},
+  "was-transistor": {height: 4.6, draw(art, {pins}) {
     leads(art, pins);
     // TO-92: flat to the front, round behind, its top's edge lit.
     const body = "M-1.62 0.98A1.9 1.9 0 0 1 -1.3 -0.72Q-0.7 -1.09 0 -1.09Q0.7 -1.09 1.3 -0.72A1.9 1.9 0 0 1 1.62 0.98Q1.6 1.07 1.45 1.07L-1.45 1.07Q-1.6 1.07 -1.62 0.98Z";
@@ -90,13 +116,13 @@ export const PACKAGES = {
     art.line([[-0.95, -0.52], [0, -0.74], [0.5, -0.68]], "#ffffff", 0.09, {op: 0.35});
     return body;
   }},
-  mosfet: {height: 9, draw: (art, size) => void tabbed(art, size)},
+  mosfet: {height: 9, draw: (art, size) => void tabbed(art, size, {tab: 1.27})},
+  "was-mosfet": {height: 9, draw: (art, size) => void tabbed(art, size)},
   "transistor-to126": {height: 8, draw: (art, size) => void tabbed(art, size, {tab: 0.5, notch: false})},
-  tda2030a: {height: 9, draw: (art, size) => void amplifier("TDA2030A")(art, size)},
-  tda2050: {height: 9, draw: (art, size) => void amplifier("TDA2050")(art, size)},
-  lm1875: {height: 9, draw: (art, size) => void amplifier("LM1875")(art, size)},
-  tda2003: {height: 9, draw: (art, size) => void amplifier("TDA2003")(art, size)},
-  tda7297: {height: 9, draw: (art, size) => void amplifier("TDA7297")(art, size)},
+  ...Object.fromEntries(["TDA2030A", "TDA2050", "LM1875", "TDA2003"].map(name => [name.toLowerCase(), formedAmplifier(name, 10, 4.4, 1.27)])),
+  tda7297: formedAmplifier("TDA7297", 20.2, 5, 1.6),
+  ...Object.fromEntries(["TDA2030A", "TDA2050", "LM1875", "TDA2003", "TDA7297"].map(name =>
+    [`was-${name.toLowerCase()}`, {height: 9, draw: (art, size) => void amplifier(name)(art, size)}])),
   "bridge-rectifier": {height: 3, draw(art, {width: w, height: h, pins}) {
     for (const pin of pins) {
       art.rect(Math.sign(pin.x) * (w / 2 + 0.1), pin.z, 1.6, 1.1, {fill: art.metal("tin", 90), stroke: "#565e66", w: 0.07}, 0.1);

@@ -845,7 +845,7 @@
         33
       ],
       "to": [
-        44,
+        58,
         33
       ],
       "color": "#1f2937"
@@ -867,7 +867,7 @@
         35
       ],
       "to": [
-        44,
+        58,
         34
       ],
       "via": [
@@ -916,7 +916,7 @@
         35
       ],
       "to": [
-        44,
+        58,
         35
       ],
       "color": "#f8fafc"
@@ -974,6 +974,17 @@
           45,
           32
         ]
+      ],
+      "color": "#ef4444"
+    },
+    {
+      "from": [
+        44,
+        32
+      ],
+      "to": [
+        58,
+        32
       ],
       "color": "#ef4444"
     }
@@ -1190,12 +1201,13 @@
       "ref": "M5",
       "definitionId": "hc-05",
       "at": [
-        44,
+        58,
         31
       ],
       "rotation": 90,
       "rows": 1,
-      "cols": 1
+      "cols": 1,
+      "footprint": 2
     },
     {
       "instanceId": "f8b03e26-4853-44e5-bc2f-d6bc7893e9c6",
@@ -1232,7 +1244,8 @@
       "rotation": 0,
       "rows": 1,
       "cols": 1,
-      "value": "TIP120"
+      "value": "TIP120",
+      "footprint": 2
     },
     {
       "instanceId": "5cbbb76e-c67b-43f6-b880-ebc875dd4bd3",

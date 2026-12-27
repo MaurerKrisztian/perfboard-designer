@@ -7,8 +7,9 @@ import {
 } from "./project-file";
 import {BoardRefs, refPrefixFor} from "./part-refs";
 import {
-  catalogDefinitionFor, CUSTOM_PART_ID, CustomPartPin, CustomPartSpec, customPartShape, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
+  newFootprint, plannedCatalogDefinitionFor, CUSTOM_PART_ID, CustomPartPin, CustomPartSpec, customPartShape, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
 } from "../parts/custom-parts";
+import {CORRECTED_FOOTPRINT} from "../parts/footprint-corrections";
 import {AdvancedComponentDefinition} from "../parts/advanced-component-definitions";
 import {advancedPinCount} from "../parts/part-geometry";
 import {keptDatasheetLink} from "../parts/datasheets";
@@ -166,7 +167,7 @@ export function readRequiredPart(value: unknown): RequiredPart | undefined {
     const isCustom = entry.custom !== undefined || definitionId === CUSTOM_PART_ID;
     const custom = isCustom ? readCustomPart(entry.custom) : undefined;
     if (isCustom && !custom) return undefined;
-    const def = catalogDefinitionFor({definitionId, custom});
+    const def = plannedCatalogDefinitionFor({definitionId, custom});
     if (!def?.pinOffsets.length) return undefined;
     const rows = wholeCount(entry.rows) ?? 1;
     const cols = wholeCount(entry.cols) ?? 1;
@@ -359,10 +360,10 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 17: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard. A version 2 board
+// Versions 2 to 18: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
 
 function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
@@ -481,7 +482,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
     if (isCustom && !custom) return undefined;
     const rows = wholeCount(entry.rows) ?? 1;
     const cols = wholeCount(entry.cols) ?? 1;
-    const def = catalogDefinitionFor({definitionId, custom});
+    const def = plannedCatalogDefinitionFor({definitionId, custom});
     const drill = entry.cornerMount === true && !custom && def?.spacerHeightMm && board.type !== "breadboard"
       && board.appearance?.mounting && Array.isArray(entry.at) && entry.at.length === 2
       && cornerHole(board, [entry.at[0], entry.at[1]]);
@@ -493,6 +494,8 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
       ...(drill ? {cornerMount: true as const} : {}),
       ...optional("mounting", readMounting({definitionId, custom}, board.type === "breadboard" && def?.gridSizable ? undefined : entry.mounting)),
       ...(entry.upright === true && def?.uprightBody ? {upright: true as const} : {}),
+      // Only this says it's not the footprint from before a correction, which it otherwise keeps.
+      ...(entry.footprint === CORRECTED_FOOTPRINT ? newFootprint({definitionId, custom}) : {}),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
     };

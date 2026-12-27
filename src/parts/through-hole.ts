@@ -55,7 +55,7 @@ export const THROUGH_HOLE_PARTS: Part[] = [
   },
   {
     // Component side. The adapter brings the native 12 × 12.2 mm contact pattern out to grid holes.
-    id: "songle-srd-05vdc-sl-c", name: "Songle SRD-05VDC-SL-C Relay (SPDT, grid adapter)", category: "outputs", refPrefix: "K", fallbackLabel: "SRD",
+    id: "songle-srd-05vdc-sl-c", name: "Songle SRD-05VDC-SL-C Relay (SPDT, needs a grid adapter, approximate)", approximateFootprint: true, category: "outputs", refPrefix: "K", fallbackLabel: "SRD",
     keywords: ["5v", "standalone", "coil", "power relay", "songle relay"], buildStage: "tall",
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 3}, {dx: 7, dy: 3}, {dx: 7, dy: -3}, {dx: 1, dy: -3}],
     pinLabels: ["COM", "A1", "NO", "NC", "A2"],

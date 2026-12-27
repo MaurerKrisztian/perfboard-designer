@@ -2,7 +2,7 @@ import type {Rotation} from "../project-file";
 import type {RequiredPart} from "../requirements";
 import {SchematicLabelKind, SchematicPoint, SchematicSymbol, SymbolVariant} from "./schematic-file";
 import {getComponentDefinition, ledColorLabel, ledPaint} from "../../parts/component-definitions";
-import {catalogDefinitionFor, advancedDefinitionFor} from "../../parts/custom-parts";
+import {plannedCatalogDefinitionFor, plannedDefinitionFor} from "../../parts/custom-parts";
 import {advancedPinOffsets} from "../../parts/part-geometry";
 import {isInlineThree, symbolReversed, TwoTerminalSymbol} from "../../parts/part-symbols";
 import {requiredPartPins} from "../part-plans";
@@ -155,7 +155,7 @@ export function symbolTitle(part: RequiredPart): string | undefined {
   if (part.kind === "ic") return part.name;
   if (part.value) return part.value;
   if (part.custom) return part.custom.name;
-  const def = catalogDefinitionFor(part);
+  const def = plannedCatalogDefinitionFor(part);
   if (def?.gridSizable) return `${def.name} ${part.rows ?? 1}×${part.cols ?? 1}`;
   // A short name that's only its ref's letters (a transistor's Q) says nothing more.
   return def?.fallbackLabel !== def?.refPrefix ? def?.fallbackLabel : undefined;
@@ -178,8 +178,8 @@ function makeShape(part: RequiredPart, variant: SymbolVariant | undefined): Symb
     const right = pins.slice(height).map(pin => pin.pin).reverse();
     return boxShape(pins, left, right, title);
   }
-  const def = catalogDefinitionFor(part);
-  const named = advancedDefinitionFor(part);
+  const def = plannedCatalogDefinitionFor(part);
+  const named = plannedDefinitionFor(part);
   if (!def || !named) return boxShape(pins, pins.map(pin => pin.pin), [], title);
   const catalogNames = (def.pinLabels ?? []).map(upper);
   const has = (...names: string[]) => names.every(name => catalogNames.includes(name));

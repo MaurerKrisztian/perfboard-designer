@@ -93,7 +93,7 @@ frontend, MCP and hosted reader together for format-9 files, and for description
 parts' own pin names (version 11), build orders (version 12), requirements' parts to place and
 nets' names (version 14), both schematics and boards' own hole names (version 15), breadboards (version 16) and custom parts' datasheet links: files holding them still open in older readers, which skip them,
 but the hosted Worker stores projects as its reader reads them, so an older Worker's snapshot links
-would lose them. Versions 13 (parts off the board) and 17 (several breadboards) are refused by older
+would lose them. Versions 13 (parts off the board), 17 (several breadboards) and 18 (a corrected footprint whose pins moved) are refused by older
 readers, the Worker too.
 
 **Schematic** (version 15's optional `schematic`, never raising a file's version; a `schematic` of
@@ -515,7 +515,8 @@ placed for "Recently used…"); `catalogItems()` builds the items again only the
 part's highlight follows `ToolState.active`. To add a part:
 add a definition to the relevant system's definitions file with a `category`, and its picture's drawing
 (a fixed-pin part's in `tools/part-art/`, a two-lead part's in `artists/lead-parts.ts`, then
-`npm run part-art`; a chip needs none) — nothing else (a
+`npm run part-art`; a chip needs none), and a fixed-pin part's or chip's real measurements in
+`tests/fixtures/footprints/` — nothing else (a
 `symbol`, if it has one, draws it as that in the circuit view; without one it's a box; a fixed-pin
 part's `front`, if a side of it has to face out of the board (a jack's opening, a screw terminal's
 wire openings, a shaft along the board), tells the MCP server's agents which way, and a screw
@@ -690,6 +691,21 @@ their side). Everything uses it — `src/project-file/pin-positions.ts` (nets, M
 `PlacedAdvancedComponent`'s pins and hit test), `Ic.getRealPinPositions` and the 3D viewer — so
 never work out pin positions anywhere else.
 
+**Footprints held to real parts**: `tests/footprints.test.mjs` compares every fixed-pin part, chip and dev
+board with its real measurements (mm, all four rotations, body edges, which way an opening faces) in
+`tests/fixtures/footprints/` (KiCad's pads and pin names, makers' drawings, module sizes; `references.mjs`
+says what each is held to, and `REPRESENTATIVE` which can't be, with why). A new part needs its numbers
+there from its own source, never from the definition; never guess a dimension. Sources for people:
+`docs/component-footprints.md`. **Corrected footprints** (`src/parts/footprint-corrections.ts`): where the
+catalog was wrong, a placed part without `footprint: 2` keeps the old geometry (`was`), as its board may
+be built, and gets a `footprint-outdated` error for pins or orientation, a warning for clearance; never change one unasked.
+`advancedDefinitionFor()`/`catalogDefinitionFor()` give a placed part its own; for one not placed yet use
+`plannedDefinitionFor()`/`plannedCatalogDefinitionFor()`, and spread `newFootprint()` into every new
+placement. `correctFootprint()` (`src/project-file/footprint-fix.ts`) is the one fix, for the Nets panel's
+Update footprint (`src/features/footprint-fix.ts`, one undoable `batch`) and the MCP server's
+`update_footprint`: pins that move take their wires and female header along, every connection kept, or it
+refuses. Old pictures are kept as `was-*.svg`, from `tools/part-art/` too.
+
 All three placed-part classes implement `PlacedPart` (`src/interfaces/placed-part.interface.ts`):
 hit-testing, pin/occupied positions, anchor dots, `serialize()` (its entry, which the renderer draws) and `ref`, the part's
 reference designator (R1, U2…), unique on the board ignoring case. `placePart` gives a new part
@@ -716,12 +732,12 @@ board is replaced (load, reset, resize) via `resetForNewBoard()`.
 
 **Persistence**: the project file format lives in `src/project-file/` — pure code (no DOM, no
 editor state) shared by the editor and the 3D viewer. `project-file.ts` defines the current format
-(version 17 adds several breadboards, the breadboard's `arrangement` and `gap` (Several breadboards above), raising a file's version whenever there's more than one; version 16 adds the breadboard, `breadboard` (Breadboard above), skipped by older readers so it never raises a file's version, though a file whose own board is a breadboard, a layout's project file, is 16; version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), and the optional `schematic` (Schematic above), both skipped by older readers so neither raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
+(version 18 adds a placed fixed-pin part's `footprint: 2`, the catalog's corrected footprint (Corrected footprints above), raising a file's version only where that moved its pins; version 17 adds several breadboards, the breadboard's `arrangement` and `gap` (Several breadboards above), raising a file's version whenever there's more than one; version 16 adds the breadboard, `breadboard` (Breadboard above), skipped by older readers so it never raises a file's version, though a file whose own board is a breadboard, a layout's project file, is 16; version 15 adds the board's own hole names, the board entry's `holeNames` (Hole names above), and the optional `schematic` (Schematic above), both skipped by older readers so neither raises a file's version; version 14 adds what to place for a required part not on the board yet, a requirements component's `part`, and a required net's own `name`, which an imported KiCad netlist brings and older readers skip, so it never raises a file's version; version 13 adds parts and wires off the board, in the space the board's `offBoardSpace` keeps round it (Parts off the board above), raising a file's version only once something is there; version 12 adds the board's own build order, `build`, which older readers skip too, so it never raises a file's version either (Build guide above); version 11 adds a placed fixed-pin part's own pin names, `pinDescription`, which older readers skip too, so it never raises a file's version either; version 10 adds an optional `description`, which older readers skip, so it never raises a file's version: what the board is and how it works, in a small part of Markdown, `src/project-file/description.ts`, whose `descriptionHtml()` is the one place it becomes HTML, escaping everything since share links carry anyone's text, and which turns the board's part names in it (a ref as the board writes it, or a pin: `U1.8`, `D1.K`) into `part-ref` buttons when given `partMentions(project)`, `src/project-file/part-mentions.ts`; the editor holds it in `DescriptionState`, edited in `DescriptionDialog.tsx`, which keeps what was typed however it's closed, one undoable `set` from `src/features/project-description.ts`; version 9 adds a jumper's optional `side: "bottom"`, the solder side, which the editor sets with a selected wire's Move to Solder Side action and which only crosses wires on its own face (`wire-crossings.ts`); version 8 adds optional requirements; version 7 part identities; grid `[col, row]` positions, the board type with a stripboard's strip direction and
 cuts, only holes with notes, wires with the corners they bend at (`via`) and their `kind` (absent:
 a jumper, whose corners never join; `"solder"`: a solder path, which joins every hole it covers;
 `wire-path.ts` gives a wire's points, legs and a solder path's holes), per-kind part arrays with
 each part's `ref` (a custom module with its whole spec in `custom`), the user's custom ICs). A file
-says the oldest version that holds it (`fileVersionFor()`: 17 with several breadboards, else 13 with a part or wire off the board, else 9 with a solder-side wire, else 8 with requirements, else 6 with a custom module, else 5 with a
+says the oldest version that holds it (`fileVersionFor()`: 18 with a part whose corrected footprint has other holes than before, else 17 with several breadboards, else 13 with a part or wire off the board, else 9 with a solder-side wire, else 8 with requirements, else 6 with a custom module, else 5 with a
 solder path, else 4 if a wire bends, else 3), so boards without them
 still open in older editors and the published MCP server. It's
 written to be read by people and programs (e.g. the MCP server) as well as the editor: facts
@@ -963,7 +979,8 @@ undoable `move`).
 `checkBoard(project, nets)`, from a project file and its nets alone like the nets, so the editor's
 Nets panel, the project PDF's Checks and the MCP server's `validate_project` report the same
 problems at the same level. An error makes the board wrong (two parts' pins in one hole, but for a
-part plugged into female headers or a surface-mount part's pad; a part off the board or unknown; an
+part plugged into female headers or a surface-mount part's pad; a part off the board or unknown; one on a
+footprint the catalog had wrong; an
 SMD part off its pads, two SMD parts sharing both pads); a warning is a likely mistake
 (two parts' leads in one hole, overlapping bodies, duplicate wires, a wire end in an empty or cut
 hole, a pin in a cut hole, two plugs on one pin, a part shorted out, supply rails shorted, a part in

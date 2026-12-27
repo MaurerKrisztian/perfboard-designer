@@ -10,14 +10,17 @@ const BOTTOM = 0.4, HEIGHT = 15, NOSE = 2.92, REAR = 3;
 const BORE = 3.2;
 const ALONG = new Vector3(1, 0, 0), ACROSS = new Vector3(0, 0, 1);
 
-// A Neutrik M series 6.35 mm jack opening toward +x: a moulded box with its contacts' legs down slots in
+// A Neutrik M series 6.35 mm jack, built opening toward +x and turned round when it opens to the left: a moulded box with its contacts' legs down slots in
 // its sides, a short block behind it, and a threaded nose with its nut.
 export function buildPhoneJack(kit: SceneKit, definition: AdvancedComponentDefinition): Group {
   const group = new Group();
-  const {left, right, front, back, centerZ: z} = bodyBounds(definition);
+  const {left, right, front, back, centerX, centerZ: z} = bodyBounds(definition);
+  const turned = definition.front?.side === "left";
   const plastic = kit.blackPlasticMaterial, tin = kit.metal("tin");
   const face = right - NOSE, tail = left + REAR, axis = BOTTOM + HEIGHT / 2, top = BOTTOM + HEIGHT;
-  const pins = definition.pinOffsets.map(({dx, dy}) => ({x: dx * PITCH, z: dy * PITCH}));
+  const pins = definition.pinOffsets.map(({dx, dy}) => (turned
+    ? {x: 2 * centerX - dx * PITCH, z: 2 * z - dy * PITCH}
+    : {x: dx * PITCH, z: dy * PITCH}));
 
   // Moulded top down, then turned over onto the board and closed below by a plate.
   const slot = 2.4, slotTop = 8;
@@ -30,8 +33,15 @@ export function buildPhoneJack(kit: SceneKit, definition: AdvancedComponentDefin
   group.add(kit.solid(body, plastic));
   group.add(kit.box(face - tail - 2.8, 0.6, front - back - 2.8, plastic, new Vector3(middle, BOTTOM + 0.5, z)));
   group.add(kit.box(REAR + 1, HEIGHT * 0.72, 11.4, plastic, new Vector3(left + (REAR + 1) / 2, axis, z), 0.3));
-  addTopLabel(group, "6.35", 9, 3.4, new Vector3(middle, sunk + 0.01, z - 1.2), "#9aa5b1");
-  addTopLabel(group, definition.id === "phone-jack-stereo" ? "STEREO" : "MONO", 9, 2, new Vector3(middle, sunk + 0.01, z + 2), "#9aa5b1");
+  const label = (text: string, size: number, toward: number) => {
+    const print = new Group();
+    addTopLabel(print, text, 9, size, new Vector3(0, 0, turned ? -toward : toward), "#9aa5b1");
+    if (turned) print.children[0].rotation.z = Math.PI;
+    print.position.set(middle, sunk + 0.01, z);
+    group.add(print);
+  };
+  label("6.35", 3.4, -1.2);
+  label(definition.pinOffsets.length > 4 ? "STEREO" : "MONO", 2, 2);
 
   for (const {x, z: at} of pins) {
     const inward = Math.sign(z - at);
@@ -47,5 +57,8 @@ export function buildPhoneJack(kit: SceneKit, definition: AdvancedComponentDefin
     piece.position.set(x, axis, z);
     group.add(piece);
   }
-  return group;
+  if (!turned) return group;
+  group.rotation.y = Math.PI;
+  group.position.set(2 * centerX, 0, 2 * z);
+  return new Group().add(group);
 }

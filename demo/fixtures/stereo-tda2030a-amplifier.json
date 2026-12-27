@@ -1261,7 +1261,8 @@
       ],
       "rotation": 0,
       "rows": 1,
-      "cols": 1
+      "cols": 1,
+      "footprint": 2
     },
     {
       "instanceId": "1d39e28e-a526-47d0-bd64-9cc3476d4fc2",
@@ -1298,7 +1299,8 @@
       ],
       "rotation": 0,
       "rows": 1,
-      "cols": 1
+      "cols": 1,
+      "footprint": 2
     },
     {
       "instanceId": "e5ec4c12-0c85-4dec-ba6e-967b85435cfe",
@@ -1385,7 +1387,8 @@
       "rotation": 0,
       "rows": 1,
       "cols": 1,
-      "value": "3A"
+      "value": "3A",
+      "footprint": 2
     },
     {
       "instanceId": "70cf5b8d-8e44-4be1-bbe2-bbb3c831c817",

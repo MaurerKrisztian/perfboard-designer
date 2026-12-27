@@ -76,25 +76,30 @@ function straightLeg(kit: SceneKit, x: number, bottom: number, wide: number, nar
   return stood(kit.solid(shape, kit.leadMaterial), x, 0, -thickness / 2);
 }
 
-export function buildTo220(kit: SceneKit, value?: string): Group {
+export function buildTo220(kit: SceneKit, value?: string, definition?: AdvancedComponentDefinition): Group {
   const group = new Group();
   const bottom = 3.5;
-  addTabPackage(group, kit, {cx: PITCH, cz: 0, width: 10, bottom, body: 9.2, tab: 6.4, thickness: 4.5, plate: 1.3, notch: [0.7, 1.25], value});
+  // Its leads come out near its front, but it's centred on them on a board from before that was corrected.
+  const cz = definition ? bodyBounds(definition).centerZ : 0;
+  addTabPackage(group, kit, {cx: PITCH, cz, width: 10, bottom, body: 9.2, tab: 6.4, thickness: cz ? 4.4 : 4.5, plate: 1.3, notch: [0.7, 1.25], value});
   for (let i = 0; i < 3; i++) group.add(straightLeg(kit, i * PITCH, bottom, 1.35, 0.8, 0.5));
   return group;
 }
 
-// A power amp's Pentawatt or Multiwatt: the body between its two rows of holes, each leg bent from its
-// place along the body's foot out to its hole.
+// A power amp's Pentawatt or Multiwatt: the body standing behind its holes, each leg bent from its place
+// along the body's foot out to its hole. On a board from before that was corrected it's between their rows,
+// its outline the body's own rather than taking in the legs.
 export function buildStaggeredTo220(kit: SceneKit, definition: AdvancedComponentDefinition, value: string): Group {
   const group = new Group();
-  const {centerX: cx, centerZ: cz, width, depth: thickness} = bodyBounds(definition);
+  const {centerX: cx, centerZ, back, width, depth} = bodyBounds(definition);
   const bottom = 5.5;
   const pins = definition.pinOffsets;
   const multiwatt = pins.length > 5;
+  const real = multiwatt ? 5 : 4.4;
+  const [thickness, cz] = depth > real + 1 ? [real, back + real / 2] : [depth, centerZ];
   addTabPackage(group, kit, multiwatt
     ? {cx, cz, width, bottom, body: 10.6, tab: 6.9, thickness, plate: 1.6, notch: [1.1, 2.2], value}
-    : {cx, cz, width: width - 0.3, bottom, body: 9.2, tab: 6.4, thickness, plate: 1.3, notch: [0.7, 1.25], value});
+    : {cx, cz, width: Math.min(10.37, width - 0.3), bottom, body: 9.2, tab: 6.4, thickness, plate: 1.3, notch: [0.7, 1.25], value});
   const [pitch, legWidth] = multiwatt ? [1.27, 0.72] : [1.7, 0.9];
   pins.forEach(({dx, dy}, i) => {
     const x = dx * PITCH, z = dy * PITCH, foot = cx + (i - (pins.length - 1) / 2) * pitch;

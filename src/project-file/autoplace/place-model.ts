@@ -10,7 +10,7 @@ import {requiredPartRefPrefix} from "../part-plans";
 import {breadboardAt, breadboardBlocks, breadboardHole, breadboardShape, breadboardSpan, breadboardStrips} from "../breadboard";
 import {railSide, MINUS, PLUS, type RailLevel} from "../rails";
 import {getComponentDefinition} from "../../parts/component-definitions";
-import {advancedDefinitionFor} from "../../parts/custom-parts";
+import {plannedDefinitionFor} from "../../parts/custom-parts";
 import type {GridBox} from "../../parts/part-geometry";
 import {partKind, type PartKindInfo} from "./part-shapes";
 
@@ -355,7 +355,7 @@ export function preparePlacement(
   for (const component of requirements?.components ?? []) {
     const plan = component.part;
     const twoLead = plan?.kind === "standard-component" || (!plan && !!getComponentDefinition(component.name));
-    const powerSource = plan?.kind === "advanced-component" && advancedDefinitionFor(plan)?.powerSource;
+    const powerSource = plan?.kind === "advanced-component" && plannedDefinitionFor(plan)?.powerSource;
     for (const pin of component.pins) {
       if (!pin.label) continue;
       if (powerSource && (PLUS.test(pin.label) || MINUS.test(pin.label))) labels.set(requiredPinKey({componentId: component.id, pin: pin.pin}), PLUS.test(pin.label) ? "VCC" : "GND");

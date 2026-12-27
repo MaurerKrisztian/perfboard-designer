@@ -4,7 +4,7 @@ import type {RequiredPart} from "../../project-file/requirements";
 import type {SchematicSymbol, SymbolVariant} from "../../project-file/schematic/schematic-file";
 import {isValidRef} from "../../project-file/part-refs";
 import {getComponentDefinition, LED_COLORS} from "../../parts/component-definitions";
-import {catalogDefinitionFor} from "../../parts/custom-parts";
+import {plannedCatalogDefinitionFor} from "../../parts/custom-parts";
 import {valueKind, readValue} from "../../features/schematic/schematic-modify";
 import {commonNumbers} from "../../parts/datasheets";
 import {MAX_PIN_NAME_LENGTH} from "../../parts/pin-names";
@@ -35,7 +35,7 @@ type Transistor = "bjt" | "mosfet";
 // whose pins are named so.
 function transistorKind(part: RequiredPart): Transistor | undefined {
   if (part.kind !== "advanced-component") return undefined;
-  const def = catalogDefinitionFor(part);
+  const def = plannedCatalogDefinitionFor(part);
   if (!def) return undefined;
   if (def.id === "transistor") return "bjt";
   if (def.id === "mosfet") return "mosfet";
@@ -57,7 +57,7 @@ function SymbolDialog({symbol}: {symbol: SchematicSymbol}) {
   const kind = valueKind(part);
   const numbers = part.kind === "ic" ? [] : commonNumbers(part.definitionId);
   const common = kind.unit ? COMMON_VALUES[kind.unit] : numbers;
-  const def = part.kind === "advanced-component" ? catalogDefinitionFor(part) : undefined;
+  const def = part.kind === "advanced-component" ? plannedCatalogDefinitionFor(part) : undefined;
   const mounted = useEditor(() => !!mountedPart(symbol.id));
   const sizable = !!def?.gridSizable && !mounted;
 

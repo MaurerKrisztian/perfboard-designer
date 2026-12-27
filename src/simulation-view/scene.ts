@@ -1,6 +1,7 @@
 import {
   advancedPartGeometry, boardSizePx, DEFAULT_WIRE_WIDTH, DIP_OVERHANG, type Point, type Rect, roundedWireLine, SOLDER_PATH_WIDTH, standardPartSpan,
 } from "../board-render";
+import {footprintCorrection} from "../parts/custom-parts";
 import {getComponentDefinition} from "../parts/component-definitions";
 import {SMD_PACKAGES} from "../parts/smd-packages";
 import {GRID_PITCH_PX, gridToPx, HOLE_PITCH_MM} from "../project-file/grid";
@@ -43,6 +44,8 @@ export interface ScenePart extends PartFrame {
   pins: Point[];
   // On the board's copper side.
   under: boolean;
+  // On the footprint it had before its catalog entry was corrected, so it looks as it did then.
+  uncorrected?: boolean;
 }
 
 export interface SimulationScene {
@@ -154,7 +157,7 @@ function bodyFrame(placed: PlacedEntry): Omit<ScenePart, "pins"> | undefined {
   const turned = rotation === 90 || rotation === 270;
   return {
     middle: def.iconFillsBody ? iconAnchor : {x: x + w / 2, y: y + h / 2}, angle: rotation * Math.PI / 180,
-    width: turned ? h : w, height: turned ? w : h, under: false,
+    width: turned ? h : w, height: turned ? w : h, under: false, ...(footprintCorrection(placed.entry) ? {uncorrected: true} : {}),
   };
 }
 

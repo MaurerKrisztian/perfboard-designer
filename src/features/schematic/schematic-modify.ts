@@ -5,7 +5,7 @@ import {circuitPinGroups} from "../../project-file/circuit";
 import type {SchematicPoint, SchematicSymbol} from "../../project-file/schematic/schematic-file";
 import {moveSymbols, updateSymbols} from "../../project-file/schematic/schematic-edit";
 import {ComponentUnit, getComponentDefinition} from "../../parts/component-definitions";
-import {catalogDefinitionFor} from "../../parts/custom-parts";
+import {plannedCatalogDefinitionFor} from "../../parts/custom-parts";
 import {formatComponentValue, parseComponentValue} from "../../parts/component-value";
 import {VALUE_EXAMPLES} from "../standard-components/standard-component-actions";
 import {SchematicState} from "../../state/SchematicState";
@@ -20,7 +20,7 @@ export function valueKind(part: RequiredPart): {unit?: ComponentUnit; free: bool
     const def = getComponentDefinition(part.definitionId);
     return {unit: def?.unit, free: !def?.unit, has: !def?.led};
   }
-  const def = catalogDefinitionFor(part);
+  const def = plannedCatalogDefinitionFor(part);
   return {unit: def?.unit, free: !def?.unit || !!def?.freeFormValue, has: true};
 }
 

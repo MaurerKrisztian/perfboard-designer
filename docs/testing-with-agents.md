@@ -56,9 +56,9 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `stripboard-555-blinker.json` | stripboard 20×15 | 11 | 6 | 8 | 0 |
 
 The two `demo/fixtures/board-checks-*.json` boards are made of deliberate mistakes, one of each kind the board
-checks find (`src/project-file/board-checks.ts`): opened, the Nets panel shows 13 problems (5 of
-them errors), 4 notes under Worth a look, 1 part in backwards, 10 pins not connected and 1 wire
-connecting no pins on the perfboard one, and 3 problems and 1 note on the stripboard one. The MCP
+checks find (`src/project-file/board-checks.ts`): opened, the Nets panel shows 39 problems (6 of
+them errors), 10 notes under Worth a look, 1 part in backwards, 13 pins not connected and 1 wire
+connecting no pins on the perfboard one, and 4 problems and 1 note on the stripboard one. The MCP
 server's `validate_project` reports the same, worded for agents.
 
 The perfboard blinker's nets: GND (C1.- C2.2 C3.- C4.1 D1.K J1.2 U1.1), VCC (C3.+ C4.2 D2.K R1.1
