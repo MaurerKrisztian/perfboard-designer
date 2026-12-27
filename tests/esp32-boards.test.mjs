@@ -148,7 +148,17 @@ test("One editor action changes both placements and wires, with undo and redo", 
   loadProject(project);
   const {catalogItems} = await load("ui/catalog/catalog-items");
   const v1Names = () => catalogItems().filter(item => item.name.startsWith("ESP32 DevKit V1")).map(item => item.name);
-  const available = [getIcDefinition("esp32-devkit-v1-30").name];
+  const available = ["ESP32 DevKit V1 (30-pin, 11×15)"];
+  const boards = catalogItems().filter(item => item.categoryId === "modules.dev-boards");
+  for (const board of boards) assert.match(board.name, /\d+×\d+\)$/, board.name);
+  for (const name of ["ESP32 DevKitC (38-pin, 11×19)", "ESP32-S3 DevKitC-1 (44-pin, 10×22)",
+    "ESP32-C3 DevKitM-1 (30-pin, 10×15)", "Adafruit Feather ESP32-S3 (9×16)", "Arduino Pro Mini (7×12)"]) {
+    assert.ok(boards.some(board => board.name === name), name);
+  }
+  const v1 = boards.find(board => board.name === available[0]);
+  assert.equal(v1.plan().name, getIcDefinition("esp32-devkit-v1-30").name);
+  const {searchCatalog} = await load("ui/catalog/catalog-search");
+  assert.ok(searchCatalog("11x15", boards).some(result => result.item === v1));
   assert.deepEqual(v1Names(), available);
   const original = getSaveJson();
   fixEsp32Width("v1", 11);

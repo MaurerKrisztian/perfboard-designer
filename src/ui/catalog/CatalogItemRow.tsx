@@ -18,7 +18,7 @@ export function CatalogItemRow({item, depth}: {item: CatalogItem; depth: number}
       <button type="button" style={depthStyle(depth)} onClick={() => item.activate()}
         className={cx("catalog-row catalog-item-btn", item.isAction && "catalog-action", item.isArmed() && "active-mode")}>
         {item.isAction ? <Icon name="plus"/> : <CatalogIcon item={item}/>}
-        <span className="catalog-name">{item.name}</span>
+        <span className={cx("catalog-name", item.categoryId === "modules.dev-boards" && "dev-board-name")}>{item.name}</span>
       </button>
       <CatalogItemActions item={item}/>
     </div>

@@ -40,7 +40,7 @@ export function CatalogResults({query, results, activeIndex, onHover, onPick}: C
               result.type === "item" && result.item.isArmed() && "active-mode")}>
             {result.type === "item" ? <CatalogIcon item={result.item}/> : <span className="catalog-icon">{result.category.icon ?? "📁"}</span>}
             <span className="catalog-result-text">
-              <span className="catalog-name">{result.type === "item" ? result.item.name : result.category.name}</span>
+              <span className={cx("catalog-name", result.type === "item" && result.item.categoryId === "modules.dev-boards" && "dev-board-name")}>{result.type === "item" ? result.item.name : result.category.name}</span>
               <span className="catalog-breadcrumb">{breadcrumb(result)}</span>
             </span>
           </button>

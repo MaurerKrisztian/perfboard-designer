@@ -1,7 +1,7 @@
 import {COMPONENT_DEFINITIONS, getIconPath} from "../../parts/component-definitions";
-import {ADVANCED_COMPONENT_DEFINITIONS, getAdvancedIconPath} from "../../parts/advanced-component-definitions";
+import {ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, getAdvancedIconPath} from "../../parts/advanced-component-definitions";
 import {deleteCustomIc, Ic, selectIc} from "../../features/ic";
-import {getIcDefinition} from "../../parts/ic-definitions";
+import {getIcDefinition, IcDefinition} from "../../parts/ic-definitions";
 import {chipIcon, customPartIconSvg} from "../../board-render";
 import {ToolState} from "../../state/ToolState";
 import {setActiveTool} from "../../features/active-tool";
@@ -90,6 +90,24 @@ function svgDataUri(svg: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
+// Catalog labels only. The saved name still identifies the footprint, artwork and pinout.
+function catalogLabel(def: IcDefinition | AdvancedComponentDefinition) {
+  const {name, keywords = []} = def;
+  if (def.category !== "modules.dev-boards") return {name, keywords};
+
+  // Include both outer pin positions, even on boards with unequal header lengths.
+  const span = (values: number[]) => Math.max(...values) - Math.min(...values) + 1;
+  const [width, height] = "pinOffsets" in def
+    ? [span(def.pinOffsets.map(p => p.dx)), span(def.pinOffsets.map(p => p.dy))]
+    : [def.widthPin, def.heightPin];
+  const size = `${width}×${height}`;
+  // The ESP32 DevKits share similar names, so show the pin count alongside the size.
+  const label = def.id.startsWith("esp32-") && "heightPin" in def
+    ? `${name.split(" (")[0]} (${2 * height}-pin, ${size})`
+    : name.endsWith(")") ? `${name.slice(0, -1)}, ${size})` : `${name} (${size})`;
+  return {name: label, keywords: [...keywords, name, `${width}x${height}`]};
+}
+
 // Built fresh on every call: custom ICs come and go at runtime, and the catalog is small.
 // Within a category, items appear in this order: actions, then each source's definition order.
 export function buildCatalog(): CatalogItem[] {
@@ -115,8 +133,8 @@ export function buildCatalog(): CatalogItem[] {
 
   for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
     const item: CatalogItem = {
-      key: advancedKey(def.id), isAction: false, name: def.name, categoryId: def.category,
-      keywords: def.keywords ?? [], iconPath: getAdvancedIconPath(def), emoji: "🧩", datasheet: getDatasheet(def.id),
+      key: advancedKey(def.id), isAction: false, ...catalogLabel(def), categoryId: def.category,
+      iconPath: getAdvancedIconPath(def), emoji: "🧩", datasheet: getDatasheet(def.id),
       activate: () => setActiveTool(isArmed("advanced-component", def.id)
         ? {kind: "select"}
         : {kind: "advanced-component", definitionId: def.id, rotation: 0}),
@@ -129,8 +147,9 @@ export function buildCatalog(): CatalogItem[] {
   for (const ic of Ic.IC_CONTAINER) {
     const def = ic.definitionId ? getIcDefinition(ic.definitionId) : undefined;
     items.push(onSchematicToo({
-      key: icKey(ic), isAction: false, name: ic.name, categoryId: ic.category,
-      keywords: def?.keywords ?? [], iconPath: chipIcon({name: ic.name, category: ic.category, widthPin: ic.widthPin, heightPin: ic.heightPin, rotation: 0}), emoji: ic.category.indexOf("modules") === 0 ? "📟" : "📦",
+      key: icKey(ic), isAction: false, categoryId: ic.category,
+      ...(def ? catalogLabel(def) : {name: ic.name, keywords: []}),
+      iconPath: chipIcon({name: ic.name, category: ic.category, widthPin: ic.widthPin, heightPin: ic.heightPin, rotation: 0}), emoji: ic.category.indexOf("modules") === 0 ? "📟" : "📦",
       datasheet: datasheetFor(ic),
       activate: () => selectIc(ic.id),
       isArmed: () => {

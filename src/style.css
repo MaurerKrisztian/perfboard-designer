@@ -2515,6 +2515,11 @@ button.catalog-category-row {
   white-space: nowrap;
 }
 
+.catalog-name.dev-board-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .catalog-count {
   font-size: 0.7rem;
   font-weight: 500;
