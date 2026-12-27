@@ -645,6 +645,16 @@ a.showcase-media {
   }
 }
 
+/* Links to the page's own sections, and ones the footer has too, make room for the rest. */
+@media (max-width: 1080px) {
+  .landing .site-nav a[href="#faq"],
+  body:not(.landing) .site-nav a[href^="#"],
+  .site-nav a[href*="github.com"],
+  .site-nav a[href*="discord.gg"] {
+    display: none;
+  }
+}
+
 @media (max-width: 970px) {
   .site-nav {
     display: none;

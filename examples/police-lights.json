@@ -1,0 +1,527 @@
+{
+  "version": 8,
+  "board": {
+    "type": "perfboard",
+    "cols": 24,
+    "rows": 18,
+    "appearance": {
+      "autoMargins": true,
+      "color": "#126346",
+      "finish": "tin",
+      "sides": "double",
+      "pads": "round",
+      "silk": "white",
+      "mounting": true,
+      "rounded": true
+    }
+  },
+  "pads": [],
+  "wires": [
+    {"from": [1, 7], "to": [19, 4], "via": [[4, 7], [4, 0], [19, 0]], "kind": "solder"},
+    {"from": [9, 2], "to": [9, 0], "kind": "solder"},
+    {"from": [5, 4], "to": [8, 4], "kind": "solder"},
+    {"from": [18, 4], "to": [15, 4], "kind": "solder"},
+    {"from": [8, 8], "to": [8, 14], "kind": "solder"},
+    {"from": [15, 8], "to": [15, 14], "kind": "solder"},
+    {"from": [9, 10], "to": [8, 10], "kind": "solder"},
+    {"from": [14, 10], "to": [15, 10], "kind": "solder"},
+    {"from": [13, 2], "to": [13, 4], "kind": "solder"},
+    {"from": [11, 2], "to": [11, 4], "kind": "solder"},
+    {"from": [10, 4], "to": [13, 4], "kind": "solder"},
+    {"from": [10, 8], "to": [14, 14], "via": [[10, 13], [14, 13]], "kind": "solder"},
+    {"from": [13, 8], "to": [13, 12], "kind": "solder"},
+    {"from": [13, 12], "to": [9, 13], "via": [[9, 12]], "color": "#facc15"},
+    {"from": [9, 13], "to": [9, 14], "kind": "solder"},
+    {"from": [10, 14], "to": [13, 14], "kind": "solder"},
+    {"from": [1, 9], "to": [11, 14], "via": [[3, 9], [3, 16], [11, 16]], "kind": "solder"}
+  ],
+  "placedIcs": [],
+  "placedStandardComponents": [
+    {"instanceId": "id-D1", "ref": "D1", "definitionId": "led", "from": [5, 4], "to": [4, 4], "color": "red"},
+    {"instanceId": "id-R1", "ref": "R1", "definitionId": "resistor", "from": [8, 4], "to": [8, 8], "value": "330Ω"},
+    {
+      "instanceId": "id-C1",
+      "ref": "C1",
+      "definitionId": "electrolytic-capacitor",
+      "from": [10, 10],
+      "to": [9, 10],
+      "value": "10µF"
+    },
+    {"instanceId": "id-R2", "ref": "R2", "definitionId": "resistor", "from": [10, 4], "to": [10, 8], "value": "15kΩ"},
+    {"instanceId": "id-D2", "ref": "D2", "definitionId": "led", "from": [18, 4], "to": [19, 4], "color": "blue"},
+    {"instanceId": "id-R4", "ref": "R4", "definitionId": "resistor", "from": [15, 4], "to": [15, 8], "value": "220Ω"},
+    {
+      "instanceId": "id-C2",
+      "ref": "C2",
+      "definitionId": "electrolytic-capacitor",
+      "from": [13, 10],
+      "to": [14, 10],
+      "value": "10µF"
+    },
+    {"instanceId": "id-R3", "ref": "R3", "definitionId": "resistor", "from": [13, 4], "to": [13, 8], "value": "15kΩ"}
+  ],
+  "placedAdvancedComponents": [
+    {
+      "instanceId": "id-RV1",
+      "ref": "RV1",
+      "definitionId": "potentiometer",
+      "at": [13, 2],
+      "rotation": 180,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "50kΩ"
+    },
+    {
+      "instanceId": "id-J1",
+      "ref": "J1",
+      "definitionId": "screw-terminal-2",
+      "at": [1, 7],
+      "rotation": 90,
+      "rows": 1,
+      "cols": 1,
+      "value": "5V",
+      "pinDescription": {"1": "+5V", "2": "GND"}
+    },
+    {
+      "instanceId": "id-Q1",
+      "ref": "Q1",
+      "definitionId": "transistor",
+      "at": [10, 14],
+      "rotation": 180,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "2N3904",
+      "pinDescription": {"1": "E", "2": "B", "3": "C"}
+    },
+    {
+      "instanceId": "id-Q2",
+      "ref": "Q2",
+      "definitionId": "transistor",
+      "at": [13, 14],
+      "rotation": 0,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "2N3904",
+      "pinDescription": {"1": "E", "2": "B", "3": "C"}
+    }
+  ],
+  "customIcs": [],
+  "requirements": {
+    "validate": true,
+    "components": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "name": "screw-terminal-2",
+        "pins": [{"pin": 1, "label": "+5V"}, {"pin": 2, "label": "GND"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "5V",
+          "pinDescription": {"1": "+5V", "2": "GND"}
+        }
+      },
+      {
+        "id": "id-RV1",
+        "ref": "RV1",
+        "name": "potentiometer",
+        "pins": [{"pin": 1}, {"pin": 2}, {"pin": 3}],
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "50kΩ"}
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"}
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "15kΩ"}
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "15kΩ"}
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "220Ω"}
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "red"}
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "blue"}
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "name": "electrolytic-capacitor",
+        "pins": [{"pin": 1, "label": "-"}, {"pin": 2, "label": "+"}],
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"}
+      },
+      {
+        "id": "id-C2",
+        "ref": "C2",
+        "name": "electrolytic-capacitor",
+        "pins": [{"pin": 1, "label": "-"}, {"pin": 2, "label": "+"}],
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"}
+      },
+      {
+        "id": "id-Q1",
+        "ref": "Q1",
+        "name": "transistor",
+        "pins": [{"pin": 1, "label": "E"}, {"pin": 2, "label": "B"}, {"pin": 3, "label": "C"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3904",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        }
+      },
+      {
+        "id": "id-Q2",
+        "ref": "Q2",
+        "name": "transistor",
+        "pins": [{"pin": 1, "label": "E"}, {"pin": 2, "label": "B"}, {"pin": 3, "label": "C"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3904",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        }
+      }
+    ],
+    "nets": [
+      {
+        "id": "net-1",
+        "name": "+5V",
+        "pins": [
+          {"componentId": "id-J1", "pin": 1},
+          {"componentId": "id-RV1", "pin": 3},
+          {"componentId": "id-D1", "pin": 2},
+          {"componentId": "id-D2", "pin": 2}
+        ]
+      },
+      {
+        "id": "net-2",
+        "name": "GND",
+        "pins": [{"componentId": "id-J1", "pin": 2}, {"componentId": "id-Q1", "pin": 1}, {"componentId": "id-Q2", "pin": 1}]
+      },
+      {
+        "id": "net-3",
+        "pins": [
+          {"componentId": "id-RV1", "pin": 1},
+          {"componentId": "id-RV1", "pin": 2},
+          {"componentId": "id-R2", "pin": 1},
+          {"componentId": "id-R3", "pin": 1}
+        ]
+      },
+      {"id": "net-4", "pins": [{"componentId": "id-R1", "pin": 1}, {"componentId": "id-D1", "pin": 1}]},
+      {
+        "id": "net-5",
+        "pins": [{"componentId": "id-R1", "pin": 2}, {"componentId": "id-C1", "pin": 2}, {"componentId": "id-Q1", "pin": 3}]
+      },
+      {
+        "id": "net-6",
+        "pins": [{"componentId": "id-R2", "pin": 2}, {"componentId": "id-C1", "pin": 1}, {"componentId": "id-Q2", "pin": 2}]
+      },
+      {
+        "id": "net-7",
+        "pins": [{"componentId": "id-R3", "pin": 2}, {"componentId": "id-C2", "pin": 1}, {"componentId": "id-Q1", "pin": 2}]
+      },
+      {"id": "net-8", "pins": [{"componentId": "id-R4", "pin": 1}, {"componentId": "id-D2", "pin": 1}]},
+      {
+        "id": "net-9",
+        "pins": [{"componentId": "id-R4", "pin": 2}, {"componentId": "id-C2", "pin": 2}, {"componentId": "id-Q2", "pin": 3}]
+      }
+    ],
+    "unused": []
+  },
+  "description": "Two transistors take turns to flash a red and a blue LED, like the lights on a police car.\n\n**Try it.** Turn RV1. In the middle each LED flashes about twice a second. Turned all the way up, it's more than six times a second.\n\n**How it works.** Q1 and Q2 switch each other off in turn. When Q1 switches on, it lights D1, and C1 pulls the base of Q2 below ground, so Q2 and the blue LED go off. C1 then charges through R2 and RV1 until Q2 can switch on again. That lights D2, and C2 does the same to Q1. RV1 feeds both sides, so one knob sets the speed of both.\n\n**Building it.** It runs from 5 V. Bigger capacitors for C1 and C2 make it slower. The two halves are mirror images of each other on the board and on the breadboard, so build one side and then copy it.",
+  "schematic": {
+    "symbols": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "5V",
+          "pinDescription": {"1": "+5V", "2": "GND"}
+        },
+        "at": [4, 14],
+        "rotation": 0,
+        "mirror": true
+      },
+      {
+        "id": "id-RV1",
+        "ref": "RV1",
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "50kΩ"},
+        "at": [24, 6],
+        "rotation": 270
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"},
+        "at": [12, 12],
+        "rotation": 90
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "15kΩ"},
+        "at": [20, 13],
+        "rotation": 90
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "15kΩ"},
+        "at": [28, 13],
+        "rotation": 90
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "220Ω"},
+        "at": [36, 12],
+        "rotation": 90
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "red"},
+        "at": [12, 7],
+        "rotation": 90
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "blue"},
+        "at": [36, 7],
+        "rotation": 90
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"},
+        "at": [16, 17],
+        "rotation": 0
+      },
+      {
+        "id": "id-C2",
+        "ref": "C2",
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"},
+        "at": [32, 17],
+        "rotation": 180
+      },
+      {
+        "id": "id-Q1",
+        "ref": "Q1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3904",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        },
+        "at": [13, 24],
+        "rotation": 0,
+        "mirror": true
+      },
+      {
+        "id": "id-Q2",
+        "ref": "Q2",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3904",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        },
+        "at": [35, 24],
+        "rotation": 0
+      }
+    ],
+    "wires": [
+      {"from": [7, 14], "to": [9, 14]},
+      {"from": [9, 14], "to": [9, 3]},
+      {"from": [9, 3], "to": [36, 3]},
+      {"from": [36, 3], "to": [36, 5]},
+      {"from": [12, 5], "to": [12, 3]},
+      {"from": [24, 4], "to": [24, 3]},
+      {"from": [12, 9], "to": [12, 10]},
+      {"from": [12, 14], "to": [12, 22]},
+      {"from": [14, 17], "to": [12, 17]},
+      {"from": [36, 9], "to": [36, 10]},
+      {"from": [36, 14], "to": [36, 22]},
+      {"from": [34, 17], "to": [36, 17]},
+      {"from": [24, 8], "to": [24, 10]},
+      {"from": [26, 6], "to": [26, 8]},
+      {"from": [26, 8], "to": [24, 8]},
+      {"from": [20, 11], "to": [20, 10]},
+      {"from": [20, 10], "to": [28, 10]},
+      {"from": [28, 10], "to": [28, 11]},
+      {"from": [20, 15], "to": [20, 21]},
+      {"from": [20, 21], "to": [31, 21]},
+      {"from": [31, 21], "to": [31, 24]},
+      {"from": [31, 24], "to": [33, 24]},
+      {"from": [18, 17], "to": [20, 17]},
+      {"from": [28, 15], "to": [28, 24]},
+      {"from": [28, 24], "to": [15, 24]},
+      {"from": [30, 17], "to": [28, 17]},
+      {"from": [7, 15], "to": [9, 15]},
+      {"from": [9, 15], "to": [9, 28]},
+      {"from": [9, 28], "to": [36, 28]},
+      {"from": [36, 28], "to": [36, 26]},
+      {"from": [12, 26], "to": [12, 28]}
+    ],
+    "labels": [
+      {"kind": "power", "name": "+5V", "at": [9, 3], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [24, 28], "rotation": 0}
+    ],
+    "noConnects": [],
+    "texts": [{"at": [1, 0], "text": "Q1 and Q2 switch each other off in turn"}, {"at": [27, 8], "text": "Flash rate"}]
+  },
+  "breadboard": {
+    "board": {"type": "breadboard", "size": "half", "cols": 32, "rows": 18},
+    "pads": [],
+    "wires": [
+      {"from": [4, 3], "to": [4, 0], "color": "#ef4444", "width": 5},
+      {"from": [8, 3], "to": [8, 0], "color": "#ef4444", "width": 5},
+      {"from": [24, 3], "to": [24, 0], "color": "#ef4444", "width": 5},
+      {"from": [8, 6], "to": [14, 6], "color": "#ef4444", "width": 5},
+      {"from": [10, 10], "to": [13, 10], "color": "#f97316", "width": 5},
+      {"from": [19, 10], "to": [22, 10], "color": "#0ea5e9", "width": 5},
+      {"from": [2, 7], "to": [2, 17], "color": "#1e293b", "width": 5},
+      {"from": [11, 14], "to": [11, 17], "color": "#1e293b", "width": 5},
+      {"from": [21, 14], "to": [21, 17], "color": "#1e293b", "width": 5},
+      {"from": [15, 5], "to": [16, 5], "color": "#a855f7", "width": 5},
+      {"from": [16, 6], "to": [17, 6], "color": "#a855f7", "width": 5},
+      {"from": [17, 5], "to": [18, 5], "color": "#a855f7", "width": 5},
+      {"from": [17, 13], "to": [12, 13], "color": "#facc15", "width": 5},
+      {"from": [15, 14], "to": [20, 14], "color": "#16a34a", "width": 5}
+    ],
+    "placedIcs": [],
+    "placedStandardComponents": [
+      {"instanceId": "id-D1", "ref": "D1", "definitionId": "led", "from": [10, 4], "to": [8, 4], "color": "red"},
+      {
+        "instanceId": "id-R1",
+        "ref": "R1",
+        "definitionId": "resistor",
+        "from": [10, 7],
+        "to": [10, 11],
+        "value": "330Ω"
+      },
+      {
+        "instanceId": "id-C1",
+        "ref": "C1",
+        "definitionId": "electrolytic-capacitor",
+        "from": [15, 11],
+        "to": [13, 11],
+        "value": "10µF"
+      },
+      {
+        "instanceId": "id-R2",
+        "ref": "R2",
+        "definitionId": "resistor",
+        "from": [15, 7],
+        "to": [15, 10],
+        "value": "15kΩ"
+      },
+      {"instanceId": "id-D2", "ref": "D2", "definitionId": "led", "from": [22, 4], "to": [24, 4], "color": "blue"},
+      {
+        "instanceId": "id-R4",
+        "ref": "R4",
+        "definitionId": "resistor",
+        "from": [22, 7],
+        "to": [22, 11],
+        "value": "220Ω"
+      },
+      {
+        "instanceId": "id-C2",
+        "ref": "C2",
+        "definitionId": "electrolytic-capacitor",
+        "from": [17, 11],
+        "to": [19, 11],
+        "value": "10µF"
+      },
+      {
+        "instanceId": "id-R3",
+        "ref": "R3",
+        "definitionId": "resistor",
+        "from": [17, 7],
+        "to": [17, 10],
+        "value": "15kΩ"
+      }
+    ],
+    "placedAdvancedComponents": [
+      {
+        "instanceId": "id-J1",
+        "ref": "J1",
+        "definitionId": "screw-terminal-2",
+        "at": [4, 5],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "value": "5V",
+        "pinDescription": {"1": "+5V", "2": "GND"}
+      },
+      {
+        "instanceId": "id-RV1",
+        "ref": "RV1",
+        "definitionId": "potentiometer",
+        "at": [18, 3],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "50kΩ"
+      },
+      {
+        "instanceId": "id-Q1",
+        "ref": "Q1",
+        "definitionId": "transistor",
+        "at": [11, 12],
+        "rotation": 0,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "2N3904",
+        "pinDescription": {"1": "E", "2": "B", "3": "C"}
+      },
+      {
+        "instanceId": "id-Q2",
+        "ref": "Q2",
+        "definitionId": "transistor",
+        "at": [21, 12],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "2N3904",
+        "pinDescription": {"1": "E", "2": "B", "3": "C"}
+      }
+    ]
+  }
+}

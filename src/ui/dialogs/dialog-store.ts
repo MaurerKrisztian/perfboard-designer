@@ -23,6 +23,8 @@ export type CustomPartEditor =
 export type OpenDialog =
   | {kind: "projects"; startNew: boolean}
   | {kind: "share"}
+  // The example projects, to open one (ExampleProjectsDialog.tsx).
+  | {kind: "examples"}
   // The open project published as a build with its own page, or the published one named changed (../posts/). `built`:
   // every step of its build guide is ticked off, so it says so.
   | {kind: "publish"; postId?: string; built?: boolean}

@@ -40,6 +40,19 @@ address bar. A `src` project is downloaded only once the reader agrees, as in th
 as a parameter before the project's own, it opens on its build guide, to build the board step by step; with
 `run=1` there, with its circuit running.
 
+## Links to the examples
+
+The [example projects](https://perfboarddesigner.com/examples/) have short links of their own, by the
+name of their file in [`examples/`](../examples/):
+
+```
+https://perfboarddesigner.com/app/#example=music-box
+https://perfboarddesigner.com/app/#example=music-box&run=1
+```
+
+The first opens a copy as a new project, the second opens it running in the simulator. They work in the
+editor only, and always open the example as it is now.
+
 ## Format
 
 ```

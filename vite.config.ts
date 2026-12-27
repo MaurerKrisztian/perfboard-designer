@@ -1,5 +1,6 @@
 import type { ConfigEnv, Plugin, UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { examplesPage } from "./tools/examples-page.mjs";
 
 // Perfboard Designer's own OAuth client for Sign in with Google (docs/accounts.md), which only
 // perfboarddesigner.com (and localhost) may use. Public: every page that signs in carries it.
@@ -22,7 +23,7 @@ const withoutAssistant = (): Plugin => ({
 const config = ({command, mode}: ConfigEnv): UserConfig => ({
   base: "",
   // The editor's UI is React (src/ui/); the other pages are static HTML.
-  plugins: [react(), ...(assistantUrl({command, mode}) ? [] : [withoutAssistant()])],
+  plugins: [react(), examplesPage(), ...(assistantUrl({command, mode}) ? [] : [withoutAssistant()])],
   publicDir: 'assets',
   server: {
     port: 3000,
@@ -60,7 +61,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
   build: {
     rollupOptions: {
       // Multi-page build: the landing page at the root, the designer at /app/ and the
-      // standalone user guide (/guide/), learn articles (/learn/), contributors
+      // standalone user guide (/guide/), learn articles (/learn/), example projects (/examples/, filled in by tools/examples-page.mjs), contributors
       // (/contributors/), MCP server (/mcp-server/), shared board (/view/), privacy (/privacy/) and demo
       // video (/watch/) pages, the 3D board other pages show in a frame (/embed/) and the maintainers'
       // page for the builds people publish (/moderate/).
@@ -80,6 +81,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         learnGlossary: "learn/glossary/index.html",
         learnBenchCard: "learn/bench-card/index.html",
         learn555LedBlinker: "learn/555-led-blinker/index.html",
+        examples: "examples/index.html",
         contributors: "contributors/index.html",
         mcpServer: "mcp-server/index.html",
         view: "view/index.html",

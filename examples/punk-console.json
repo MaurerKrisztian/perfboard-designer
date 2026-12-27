@@ -1,0 +1,788 @@
+{
+  "version": 8,
+  "board": {
+    "type": "perfboard",
+    "cols": 31,
+    "rows": 16,
+    "appearance": {
+      "autoMargins": true,
+      "color": "#126346",
+      "finish": "tin",
+      "sides": "double",
+      "pads": "round",
+      "silk": "white",
+      "mounting": true,
+      "rounded": true
+    }
+  },
+  "pads": [],
+  "wires": [
+    {"from": [1, 5], "to": [11, 5], "via": [[7, 5], [7, 6], [11, 6]], "kind": "solder"},
+    {"from": [10, 6], "to": [10, 11], "kind": "solder"},
+    {"from": [10, 11], "to": [11, 11], "kind": "solder"},
+    {"from": [11, 11], "to": [18, 11], "color": "#ef4444"},
+    {"from": [18, 11], "to": [18, 14], "kind": "solder"},
+    {"from": [1, 7], "to": [19, 4], "via": [[0, 7], [0, 1], [19, 1]], "kind": "solder"},
+    {"from": [1, 7], "to": [4, 6], "via": [[4, 7]], "kind": "solder"},
+    {"from": [1, 7], "to": [13, 8], "via": [[1, 15], [13, 15]], "kind": "solder"},
+    {"from": [7, 8], "to": [7, 14], "kind": "solder"},
+    {"from": [8, 8], "to": [12, 8], "via": [[8, 12], [12, 12]], "kind": "solder"},
+    {"from": [9, 8], "to": [9, 10], "kind": "solder"},
+    {"from": [5, 10], "to": [3, 14], "via": [[5, 14]], "kind": "solder"},
+    {"from": [11, 8], "to": [13, 5], "via": [[11, 7], [13, 7]], "kind": "solder"},
+    {"from": [7, 4], "to": [16, 5], "via": [[8, 4], [8, 2], [16, 2]], "kind": "solder"},
+    {"from": [8, 4], "to": [9, 5], "via": [[8, 5]], "kind": "solder"},
+    {"from": [9, 4], "to": [10, 5], "via": [[10, 4]], "kind": "solder"},
+    {"from": [16, 9], "to": [14, 14], "via": [[16, 14]], "kind": "solder"},
+    {"from": [12, 5], "to": [12, 3], "kind": "solder"},
+    {"from": [13, 3], "to": [14, 3], "kind": "solder"},
+    {"from": [18, 3], "to": [19, 7], "via": [[18, 7]], "kind": "solder"}
+  ],
+  "placedIcs": [
+    {
+      "instanceId": "id-U1",
+      "ref": "U1",
+      "name": "NE556 Dual Timer",
+      "widthPin": 7,
+      "heightPin": 4,
+      "rotation": 270,
+      "pinDescription": {
+        "1": "DIS1",
+        "2": "THR1",
+        "3": "CTL1",
+        "4": "RST1",
+        "5": "OUT1",
+        "6": "TRG1",
+        "7": "GND",
+        "8": "TRG2",
+        "9": "OUT2",
+        "10": "RST2",
+        "11": "CTL2",
+        "12": "THR2",
+        "13": "DIS2",
+        "14": "VCC"
+      },
+      "at": [7, 5],
+      "category": "ics.timers"
+    }
+  ],
+  "placedStandardComponents": [
+    {
+      "instanceId": "id-C6",
+      "ref": "C6",
+      "definitionId": "electrolytic-capacitor",
+      "from": [4, 6],
+      "to": [4, 5],
+      "value": "100µF"
+    },
+    {"instanceId": "id-R1", "ref": "R1", "definitionId": "resistor", "from": [7, 11], "to": [10, 11], "value": "1kΩ"},
+    {"instanceId": "id-R2", "ref": "R2", "definitionId": "resistor", "from": [5, 10], "to": [8, 10], "value": "47kΩ"},
+    {
+      "instanceId": "id-C1",
+      "ref": "C1",
+      "definitionId": "ceramic-capacitor",
+      "from": [10, 12],
+      "to": [10, 15],
+      "value": "6.8nF"
+    },
+    {
+      "instanceId": "id-C3",
+      "ref": "C3",
+      "definitionId": "ceramic-capacitor",
+      "from": [9, 10],
+      "to": [13, 10],
+      "value": "10nF"
+    },
+    {
+      "instanceId": "id-C2",
+      "ref": "C2",
+      "definitionId": "ceramic-capacitor",
+      "from": [7, 4],
+      "to": [7, 1],
+      "value": "15nF"
+    },
+    {
+      "instanceId": "id-C4",
+      "ref": "C4",
+      "definitionId": "ceramic-capacitor",
+      "from": [9, 4],
+      "to": [9, 1],
+      "value": "10nF"
+    },
+    {
+      "instanceId": "id-R3",
+      "ref": "R3",
+      "definitionId": "resistor",
+      "from": [16, 5],
+      "to": [16, 9],
+      "value": "4.7kΩ"
+    },
+    {
+      "instanceId": "id-C5",
+      "ref": "C5",
+      "definitionId": "electrolytic-capacitor",
+      "from": [13, 3],
+      "to": [12, 3],
+      "value": "10µF"
+    },
+    {"instanceId": "id-R4", "ref": "R4", "definitionId": "resistor", "from": [14, 3], "to": [18, 3], "value": "47Ω"}
+  ],
+  "placedAdvancedComponents": [
+    {
+      "instanceId": "id-J1",
+      "ref": "J1",
+      "definitionId": "screw-terminal-2",
+      "at": [1, 5],
+      "rotation": 90,
+      "rows": 1,
+      "cols": 1,
+      "value": "9V",
+      "pinDescription": {"1": "+9V", "2": "GND"}
+    },
+    {
+      "instanceId": "id-RV1",
+      "ref": "RV1",
+      "definitionId": "potentiometer",
+      "at": [3, 14],
+      "rotation": 0,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "500kΩ"
+    },
+    {
+      "instanceId": "id-RV2",
+      "ref": "RV2",
+      "definitionId": "potentiometer",
+      "at": [14, 14],
+      "rotation": 0,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "500kΩ"
+    },
+    {
+      "instanceId": "id-LS1",
+      "ref": "LS1",
+      "definitionId": "speaker-28",
+      "at": [19, 7],
+      "rotation": 270,
+      "rows": 1,
+      "cols": 1,
+      "value": "8Ω"
+    }
+  ],
+  "customIcs": [],
+  "requirements": {
+    "validate": true,
+    "components": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "name": "screw-terminal-2",
+        "pins": [{"pin": 1, "label": "+9V"}, {"pin": 2, "label": "GND"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "9V",
+          "pinDescription": {"1": "+9V", "2": "GND"}
+        }
+      },
+      {
+        "id": "id-U1",
+        "ref": "U1",
+        "name": "NE556 Dual Timer",
+        "pins": [
+          {"pin": 1, "label": "DIS1"},
+          {"pin": 2, "label": "THR1"},
+          {"pin": 3, "label": "CTL1"},
+          {"pin": 4, "label": "RST1"},
+          {"pin": 5, "label": "OUT1"},
+          {"pin": 6, "label": "TRG1"},
+          {"pin": 7, "label": "GND"},
+          {"pin": 8, "label": "TRG2"},
+          {"pin": 9, "label": "OUT2"},
+          {"pin": 10, "label": "RST2"},
+          {"pin": 11, "label": "CTL2"},
+          {"pin": 12, "label": "THR2"},
+          {"pin": 13, "label": "DIS2"},
+          {"pin": 14, "label": "VCC"}
+        ],
+        "part": {
+          "kind": "ic",
+          "name": "NE556 Dual Timer",
+          "widthPin": 4,
+          "heightPin": 7,
+          "pinDescription": {
+            "1": "DIS1",
+            "2": "THR1",
+            "3": "CTL1",
+            "4": "RST1",
+            "5": "OUT1",
+            "6": "TRG1",
+            "7": "GND",
+            "8": "TRG2",
+            "9": "OUT2",
+            "10": "RST2",
+            "11": "CTL2",
+            "12": "THR2",
+            "13": "DIS2",
+            "14": "VCC"
+          },
+          "category": "ics.timers"
+        }
+      },
+      {
+        "id": "id-RV1",
+        "ref": "RV1",
+        "name": "potentiometer",
+        "pins": [{"pin": 1}, {"pin": 2}, {"pin": 3}],
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "500kΩ"}
+      },
+      {
+        "id": "id-RV2",
+        "ref": "RV2",
+        "name": "potentiometer",
+        "pins": [{"pin": 1}, {"pin": 2}, {"pin": 3}],
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "500kΩ"}
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"}
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "47kΩ"}
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "4.7kΩ"}
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "47Ω"}
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "name": "ceramic-capacitor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "6.8nF"}
+      },
+      {
+        "id": "id-C2",
+        "ref": "C2",
+        "name": "ceramic-capacitor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "15nF"}
+      },
+      {
+        "id": "id-C3",
+        "ref": "C3",
+        "name": "ceramic-capacitor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "10nF"}
+      },
+      {
+        "id": "id-C4",
+        "ref": "C4",
+        "name": "ceramic-capacitor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "10nF"}
+      },
+      {
+        "id": "id-C5",
+        "ref": "C5",
+        "name": "electrolytic-capacitor",
+        "pins": [{"pin": 1, "label": "-"}, {"pin": 2, "label": "+"}],
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"}
+      },
+      {
+        "id": "id-C6",
+        "ref": "C6",
+        "name": "electrolytic-capacitor",
+        "pins": [{"pin": 1, "label": "-"}, {"pin": 2, "label": "+"}],
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "100µF"}
+      },
+      {
+        "id": "id-LS1",
+        "ref": "LS1",
+        "name": "speaker-28",
+        "pins": [{"pin": 1, "label": "+"}, {"pin": 2, "label": "−"}],
+        "part": {"kind": "advanced-component", "definitionId": "speaker-28", "value": "8Ω"}
+      }
+    ],
+    "nets": [
+      {
+        "id": "net-1",
+        "name": "+9V",
+        "pins": [
+          {"componentId": "id-J1", "pin": 1},
+          {"componentId": "id-U1", "pin": 4},
+          {"componentId": "id-U1", "pin": 14},
+          {"componentId": "id-U1", "pin": 10},
+          {"componentId": "id-RV2", "pin": 3},
+          {"componentId": "id-R1", "pin": 1},
+          {"componentId": "id-C6", "pin": 2}
+        ]
+      },
+      {
+        "id": "net-2",
+        "name": "GND",
+        "pins": [
+          {"componentId": "id-J1", "pin": 2},
+          {"componentId": "id-U1", "pin": 7},
+          {"componentId": "id-C1", "pin": 2},
+          {"componentId": "id-C2", "pin": 2},
+          {"componentId": "id-C3", "pin": 2},
+          {"componentId": "id-C4", "pin": 2},
+          {"componentId": "id-C6", "pin": 1},
+          {"componentId": "id-LS1", "pin": 2}
+        ]
+      },
+      {
+        "id": "net-3",
+        "pins": [{"componentId": "id-U1", "pin": 1}, {"componentId": "id-RV1", "pin": 3}, {"componentId": "id-R1", "pin": 2}]
+      },
+      {
+        "id": "net-4",
+        "pins": [
+          {"componentId": "id-U1", "pin": 2},
+          {"componentId": "id-U1", "pin": 6},
+          {"componentId": "id-R2", "pin": 2},
+          {"componentId": "id-C1", "pin": 1}
+        ]
+      },
+      {"id": "net-5", "pins": [{"componentId": "id-U1", "pin": 3}, {"componentId": "id-C3", "pin": 1}]},
+      {"id": "net-6", "pins": [{"componentId": "id-U1", "pin": 5}, {"componentId": "id-U1", "pin": 8}]},
+      {
+        "id": "net-7",
+        "pins": [
+          {"componentId": "id-U1", "pin": 13},
+          {"componentId": "id-U1", "pin": 12},
+          {"componentId": "id-R3", "pin": 2},
+          {"componentId": "id-C2", "pin": 1}
+        ]
+      },
+      {"id": "net-8", "pins": [{"componentId": "id-U1", "pin": 11}, {"componentId": "id-C4", "pin": 1}]},
+      {"id": "net-9", "pins": [{"componentId": "id-U1", "pin": 9}, {"componentId": "id-C5", "pin": 2}]},
+      {
+        "id": "net-10",
+        "pins": [
+          {"componentId": "id-RV1", "pin": 1},
+          {"componentId": "id-RV1", "pin": 2},
+          {"componentId": "id-R2", "pin": 1}
+        ]
+      },
+      {
+        "id": "net-11",
+        "pins": [
+          {"componentId": "id-RV2", "pin": 1},
+          {"componentId": "id-RV2", "pin": 2},
+          {"componentId": "id-R3", "pin": 1}
+        ]
+      },
+      {"id": "net-12", "pins": [{"componentId": "id-R4", "pin": 1}, {"componentId": "id-C5", "pin": 1}]},
+      {"id": "net-13", "pins": [{"componentId": "id-R4", "pin": 2}, {"componentId": "id-LS1", "pin": 1}]}
+    ],
+    "unused": []
+  },
+  "description": "Two knobs and a small speaker: turn either knob and the note doesn't slide, it jumps in steps. A toy synthesizer from one NE556.\n\n**Try it.** Leave RV1 in the middle and turn RV2 slowly from one end to the other: the note steps from about 120 Hz to 175 Hz to 350 Hz, and holds in between. Now leave RV2 in the middle and turn RV1: the note climbs, drops back and climbs again.\n\n**How it works.** The first half of U1 is an oscillator, with its pitch set by RV1, R2 and C1. Each of its pulses, from U1.5, triggers the second half, a one-shot: U1.9 goes high for a time set by RV2, R3 and C2. Pulses that come while it's still high are swallowed, so the speaker gets every pulse, every second one or every third. C5 and R4 pass the sound on to LS1.\n\n**Build it.** It runs on a 9 V battery. A bigger C1 lowers every note.",
+  "schematic": {
+    "symbols": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "9V",
+          "pinDescription": {"1": "+9V", "2": "GND"}
+        },
+        "at": [16, 24],
+        "rotation": 0,
+        "mirror": true
+      },
+      {
+        "id": "id-U1",
+        "ref": "U1",
+        "part": {
+          "kind": "ic",
+          "name": "NE556 Dual Timer",
+          "widthPin": 4,
+          "heightPin": 7,
+          "pinDescription": {
+            "1": "DIS1",
+            "2": "THR1",
+            "3": "CTL1",
+            "4": "RST1",
+            "5": "OUT1",
+            "6": "TRG1",
+            "7": "GND",
+            "8": "TRG2",
+            "9": "OUT2",
+            "10": "RST2",
+            "11": "CTL2",
+            "12": "THR2",
+            "13": "DIS2",
+            "14": "VCC"
+          },
+          "category": "ics.timers"
+        },
+        "at": [26, 13],
+        "rotation": 0
+      },
+      {
+        "id": "id-RV1",
+        "ref": "RV1",
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "500kΩ"},
+        "at": [6, 12],
+        "rotation": 270
+      },
+      {
+        "id": "id-RV2",
+        "ref": "RV2",
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "500kΩ"},
+        "at": [40, 4],
+        "rotation": 270
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"},
+        "at": [6, 5],
+        "rotation": 90
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "47kΩ"},
+        "at": [6, 17],
+        "rotation": 90
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "4.7kΩ"},
+        "at": [40, 9],
+        "rotation": 90
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "47Ω"},
+        "at": [40, 22],
+        "rotation": 0
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "6.8nF"},
+        "at": [6, 23],
+        "rotation": 90
+      },
+      {
+        "id": "id-C2",
+        "ref": "C2",
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "15nF"},
+        "at": [40, 15],
+        "rotation": 90
+      },
+      {
+        "id": "id-C3",
+        "ref": "C3",
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "10nF"},
+        "at": [14, 15],
+        "rotation": 90
+      },
+      {
+        "id": "id-C4",
+        "ref": "C4",
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "10nF"},
+        "at": [35, 15],
+        "rotation": 90
+      },
+      {
+        "id": "id-C5",
+        "ref": "C5",
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "10µF"},
+        "at": [35, 22],
+        "rotation": 0
+      },
+      {
+        "id": "id-C6",
+        "ref": "C6",
+        "part": {"kind": "standard-component", "definitionId": "electrolytic-capacitor", "value": "100µF"},
+        "at": [26, 25],
+        "rotation": 90
+      },
+      {
+        "id": "id-LS1",
+        "ref": "LS1",
+        "part": {"kind": "advanced-component", "definitionId": "speaker-28", "value": "8Ω"},
+        "at": [44, 25],
+        "rotation": 90
+      }
+    ],
+    "wires": [
+      {"from": [6, 3], "to": [6, 1]},
+      {"from": [6, 1], "to": [40, 1]},
+      {"from": [40, 1], "to": [40, 2]},
+      {"from": [30, 10], "to": [30, 1]},
+      {"from": [6, 7], "to": [6, 10]},
+      {"from": [22, 10], "to": [6, 10]},
+      {"from": [8, 12], "to": [8, 14]},
+      {"from": [8, 14], "to": [6, 14]},
+      {"from": [6, 14], "to": [6, 15]},
+      {"from": [6, 19], "to": [6, 21]},
+      {"from": [22, 11], "to": [12, 11]},
+      {"from": [12, 11], "to": [12, 20]},
+      {"from": [12, 20], "to": [6, 20]},
+      {"from": [22, 15], "to": [18, 15]},
+      {"from": [18, 15], "to": [18, 20]},
+      {"from": [18, 20], "to": [12, 20]},
+      {"from": [22, 12], "to": [14, 12]},
+      {"from": [14, 12], "to": [14, 13]},
+      {"from": [22, 14], "to": [19, 14]},
+      {"from": [19, 14], "to": [19, 19]},
+      {"from": [19, 19], "to": [30, 19]},
+      {"from": [30, 19], "to": [30, 16]},
+      {"from": [22, 16], "to": [21, 16]},
+      {"from": [30, 11], "to": [32, 11]},
+      {"from": [32, 11], "to": [32, 12]},
+      {"from": [30, 12], "to": [40, 12]},
+      {"from": [42, 4], "to": [42, 6]},
+      {"from": [42, 6], "to": [40, 6]},
+      {"from": [40, 6], "to": [40, 7]},
+      {"from": [40, 11], "to": [40, 13]},
+      {"from": [30, 13], "to": [35, 13]},
+      {"from": [30, 15], "to": [32, 15]},
+      {"from": [32, 15], "to": [32, 22]},
+      {"from": [32, 22], "to": [33, 22]},
+      {"from": [37, 22], "to": [38, 22]},
+      {"from": [42, 22], "to": [44, 22]},
+      {"from": [44, 22], "to": [44, 23]},
+      {"from": [19, 24], "to": [22, 24]},
+      {"from": [22, 24], "to": [22, 23]},
+      {"from": [22, 23], "to": [26, 23]},
+      {"from": [19, 25], "to": [22, 25]},
+      {"from": [22, 25], "to": [22, 27]},
+      {"from": [22, 27], "to": [26, 27]}
+    ],
+    "labels": [
+      {"kind": "power", "name": "+9V", "at": [23, 1], "rotation": 0},
+      {"kind": "power", "name": "+9V", "at": [22, 13], "rotation": 270},
+      {"kind": "power", "name": "+9V", "at": [30, 14], "rotation": 90},
+      {"kind": "power", "name": "+9V", "at": [22, 23], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [6, 25], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [14, 17], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [21, 16], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [40, 17], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [35, 17], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [44, 27], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [22, 27], "rotation": 0}
+    ],
+    "noConnects": [],
+    "texts": [
+      {"at": [9, 14], "text": "Pitch"},
+      {"at": [43, 6], "text": "Width"},
+      {
+        "at": [10, 4],
+        "text": "Left of U1: an oscillator, RV1 sets its pitch\nRight of U1: a one-shot, RV2 sets its width"
+      }
+    ]
+  },
+  "breadboard": {
+    "board": {"type": "breadboard", "size": "full", "cols": 65, "rows": 18},
+    "pads": [],
+    "wires": [
+      {"from": [4, 3], "to": [4, 0], "color": "#ef4444", "width": 5},
+      {"from": [4, 7], "to": [4, 16], "color": "#ef4444", "width": 5},
+      {"from": [2, 3], "to": [2, 1], "color": "#1e293b", "width": 5},
+      {"from": [2, 7], "to": [2, 17], "color": "#1e293b", "width": 5},
+      {"from": [14, 11], "to": [16, 11], "color": "#a855f7", "width": 5},
+      {"from": [18, 12], "to": [21, 12], "color": "#0ea5e9", "width": 5},
+      {"from": [20, 14], "to": [22, 14], "color": "#16a34a", "width": 5},
+      {"from": [22, 13], "to": [26, 13], "color": "#16a34a", "width": 5},
+      {"from": [24, 14], "to": [24, 16], "color": "#ef4444", "width": 5},
+      {"from": [27, 13], "to": [30, 17], "via": [[30, 13]], "color": "#1e293b", "width": 5},
+      {"from": [25, 11], "to": [27, 6], "via": [[29, 11], [29, 6]], "color": "#facc15", "width": 5},
+      {"from": [21, 3], "to": [21, 0], "color": "#ef4444", "width": 5},
+      {"from": [21, 4], "to": [25, 4], "color": "#ef4444", "width": 5},
+      {"from": [18, 3], "to": [18, 1], "color": "#1e293b", "width": 5},
+      {"from": [22, 6], "to": [23, 6], "color": "#f97316", "width": 5},
+      {"from": [23, 5], "to": [32, 5], "color": "#f97316", "width": 5},
+      {"from": [32, 11], "to": [34, 11], "color": "#a855f7", "width": 5},
+      {"from": [36, 11], "to": [38, 16], "via": [[38, 11]], "color": "#ef4444", "width": 5},
+      {"from": [26, 4], "to": [39, 4], "color": "#3b82f6", "width": 5},
+      {"from": [48, 3], "to": [48, 1], "color": "#1e293b", "width": 5}
+    ],
+    "placedIcs": [
+      {
+        "instanceId": "id-U1",
+        "ref": "U1",
+        "name": "NE556 Dual Timer",
+        "widthPin": 7,
+        "heightPin": 4,
+        "rotation": 270,
+        "pinDescription": {
+          "1": "DIS1",
+          "2": "THR1",
+          "3": "CTL1",
+          "4": "RST1",
+          "5": "OUT1",
+          "6": "TRG1",
+          "7": "GND",
+          "8": "TRG2",
+          "9": "OUT2",
+          "10": "RST2",
+          "11": "CTL2",
+          "12": "THR2",
+          "13": "DIS2",
+          "14": "VCC"
+        },
+        "at": [21, 7],
+        "category": "ics.timers"
+      }
+    ],
+    "placedStandardComponents": [
+      {
+        "instanceId": "id-C6",
+        "ref": "C6",
+        "definitionId": "electrolytic-capacitor",
+        "from": [9, 17],
+        "to": [9, 16],
+        "value": "100µF"
+      },
+      {
+        "instanceId": "id-R1",
+        "ref": "R1",
+        "definitionId": "resistor",
+        "from": [21, 11],
+        "to": [24, 11],
+        "value": "1kΩ"
+      },
+      {
+        "instanceId": "id-R2",
+        "ref": "R2",
+        "definitionId": "resistor",
+        "from": [16, 10],
+        "to": [20, 10],
+        "value": "47kΩ"
+      },
+      {
+        "instanceId": "id-C1",
+        "ref": "C1",
+        "definitionId": "ceramic-capacitor",
+        "from": [26, 14],
+        "to": [26, 17],
+        "value": "6.8nF"
+      },
+      {
+        "instanceId": "id-C3",
+        "ref": "C3",
+        "definitionId": "ceramic-capacitor",
+        "from": [23, 12],
+        "to": [27, 12],
+        "value": "10nF"
+      },
+      {
+        "instanceId": "id-C2",
+        "ref": "C2",
+        "definitionId": "ceramic-capacitor",
+        "from": [22, 5],
+        "to": [18, 5],
+        "value": "15nF"
+      },
+      {
+        "instanceId": "id-C4",
+        "ref": "C4",
+        "definitionId": "ceramic-capacitor",
+        "from": [24, 3],
+        "to": [24, 1],
+        "value": "10nF"
+      },
+      {
+        "instanceId": "id-R3",
+        "ref": "R3",
+        "definitionId": "resistor",
+        "from": [32, 10],
+        "to": [32, 7],
+        "value": "4.7kΩ"
+      },
+      {
+        "instanceId": "id-C5",
+        "ref": "C5",
+        "definitionId": "electrolytic-capacitor",
+        "from": [40, 6],
+        "to": [39, 6],
+        "value": "10µF"
+      },
+      {
+        "instanceId": "id-R4",
+        "ref": "R4",
+        "definitionId": "resistor",
+        "from": [40, 4],
+        "to": [45, 4],
+        "value": "47Ω"
+      }
+    ],
+    "placedAdvancedComponents": [
+      {
+        "instanceId": "id-J1",
+        "ref": "J1",
+        "definitionId": "screw-terminal-2",
+        "at": [4, 5],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "value": "9V",
+        "pinDescription": {"1": "+9V", "2": "GND"}
+      },
+      {
+        "instanceId": "id-RV1",
+        "ref": "RV1",
+        "definitionId": "potentiometer",
+        "at": [14, 14],
+        "rotation": 0,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "500kΩ"
+      },
+      {
+        "instanceId": "id-RV2",
+        "ref": "RV2",
+        "definitionId": "potentiometer",
+        "at": [32, 14],
+        "rotation": 0,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "500kΩ"
+      },
+      {
+        "instanceId": "id-LS1",
+        "ref": "LS1",
+        "definitionId": "speaker-28",
+        "at": [45, 5],
+        "rotation": 0,
+        "rows": 1,
+        "cols": 1,
+        "value": "8Ω"
+      }
+    ]
+  }
+}

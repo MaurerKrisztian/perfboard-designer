@@ -1,0 +1,504 @@
+{
+  "version": 8,
+  "board": {
+    "type": "perfboard",
+    "cols": 23,
+    "rows": 14,
+    "appearance": {
+      "autoMargins": true,
+      "color": "#126346",
+      "finish": "tin",
+      "sides": "double",
+      "pads": "round",
+      "silk": "white",
+      "mounting": true,
+      "rounded": true
+    }
+  },
+  "pads": [],
+  "wires": [
+    {"from": [1, 5], "to": [20, 0], "via": [[4, 5], [4, 0]], "kind": "solder"},
+    {"from": [5, 2], "to": [5, 0], "kind": "solder"},
+    {"from": [7, 2], "to": [9, 4], "via": [[7, 4]], "kind": "solder"},
+    {"from": [9, 2], "to": [9, 4], "kind": "solder"},
+    {"from": [9, 8], "to": [9, 11], "kind": "solder"},
+    {"from": [9, 8], "to": [12, 8], "kind": "solder"},
+    {"from": [12, 9], "to": [16, 9], "kind": "solder"},
+    {"from": [12, 4], "to": [12, 5], "kind": "solder"},
+    {"from": [16, 4], "to": [16, 5], "kind": "solder"},
+    {"from": [20, 4], "to": [20, 5], "kind": "solder"},
+    {"from": [12, 7], "to": [20, 7], "kind": "solder"},
+    {"from": [12, 6], "to": [12, 7], "kind": "solder"},
+    {"from": [16, 6], "to": [16, 8], "kind": "solder"},
+    {"from": [20, 6], "to": [20, 7], "kind": "solder"},
+    {"from": [1, 7], "to": [16, 10], "via": [[4, 7], [4, 12], [16, 12]], "kind": "solder"},
+    {"from": [7, 11], "to": [7, 12], "kind": "solder"}
+  ],
+  "placedIcs": [],
+  "placedStandardComponents": [
+    {"instanceId": "id-R1", "ref": "R1", "definitionId": "resistor", "from": [9, 4], "to": [9, 8], "value": "4.7kΩ"},
+    {"instanceId": "id-R3", "ref": "R3", "definitionId": "resistor", "from": [12, 0], "to": [12, 4], "value": "150Ω"},
+    {"instanceId": "id-R4", "ref": "R4", "definitionId": "resistor", "from": [16, 0], "to": [16, 4], "value": "150Ω"},
+    {"instanceId": "id-R5", "ref": "R5", "definitionId": "resistor", "from": [20, 0], "to": [20, 4], "value": "150Ω"},
+    {"instanceId": "id-D1", "ref": "D1", "definitionId": "led", "from": [12, 6], "to": [12, 5], "color": "yellow"},
+    {"instanceId": "id-D2", "ref": "D2", "definitionId": "led", "from": [16, 6], "to": [16, 5], "color": "yellow"},
+    {"instanceId": "id-D3", "ref": "D3", "definitionId": "led", "from": [20, 6], "to": [20, 5], "color": "yellow"}
+  ],
+  "placedAdvancedComponents": [
+    {
+      "instanceId": "id-J1",
+      "ref": "J1",
+      "definitionId": "screw-terminal-2",
+      "at": [1, 5],
+      "rotation": 90,
+      "rows": 1,
+      "cols": 1,
+      "value": "5V",
+      "pinDescription": {"1": "+5V", "2": "GND"}
+    },
+    {
+      "instanceId": "id-RV1",
+      "ref": "RV1",
+      "definitionId": "potentiometer",
+      "at": [9, 2],
+      "rotation": 180,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "50kΩ"
+    },
+    {"instanceId": "id-R2", "ref": "R2", "definitionId": "ldr", "at": [9, 11], "rotation": 180, "rows": 1, "cols": 1},
+    {
+      "instanceId": "id-Q1",
+      "ref": "Q1",
+      "definitionId": "transistor",
+      "at": [12, 9],
+      "rotation": 270,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "2N3904",
+      "pinDescription": {"1": "E", "2": "B", "3": "C"}
+    },
+    {
+      "instanceId": "id-Q2",
+      "ref": "Q2",
+      "definitionId": "transistor",
+      "at": [16, 10],
+      "rotation": 270,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "2N2222",
+      "pinDescription": {"1": "E", "2": "B", "3": "C"}
+    }
+  ],
+  "customIcs": [],
+  "requirements": {
+    "validate": true,
+    "components": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "name": "screw-terminal-2",
+        "pins": [{"pin": 1, "label": "+5V"}, {"pin": 2, "label": "GND"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "5V",
+          "pinDescription": {"1": "+5V", "2": "GND"}
+        }
+      },
+      {
+        "id": "id-RV1",
+        "ref": "RV1",
+        "name": "potentiometer",
+        "pins": [{"pin": 1}, {"pin": 2}, {"pin": 3}],
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "50kΩ"}
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "4.7kΩ"}
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "name": "ldr",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "advanced-component", "definitionId": "ldr"}
+      },
+      {
+        "id": "id-Q1",
+        "ref": "Q1",
+        "name": "transistor",
+        "pins": [{"pin": 1, "label": "E"}, {"pin": 2, "label": "B"}, {"pin": 3, "label": "C"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3904",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        }
+      },
+      {
+        "id": "id-Q2",
+        "ref": "Q2",
+        "name": "transistor",
+        "pins": [{"pin": 1, "label": "E"}, {"pin": 2, "label": "B"}, {"pin": 3, "label": "C"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N2222",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        }
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "150Ω"}
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "150Ω"}
+      },
+      {
+        "id": "id-R5",
+        "ref": "R5",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "150Ω"}
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"}
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"}
+      },
+      {
+        "id": "id-D3",
+        "ref": "D3",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"}
+      }
+    ],
+    "nets": [
+      {
+        "id": "net-1",
+        "name": "+5V",
+        "pins": [
+          {"componentId": "id-J1", "pin": 1},
+          {"componentId": "id-RV1", "pin": 3},
+          {"componentId": "id-R3", "pin": 1},
+          {"componentId": "id-R4", "pin": 1},
+          {"componentId": "id-R5", "pin": 1}
+        ]
+      },
+      {
+        "id": "net-2",
+        "name": "GND",
+        "pins": [{"componentId": "id-J1", "pin": 2}, {"componentId": "id-R2", "pin": 2}, {"componentId": "id-Q2", "pin": 1}]
+      },
+      {
+        "id": "net-3",
+        "pins": [
+          {"componentId": "id-RV1", "pin": 1},
+          {"componentId": "id-RV1", "pin": 2},
+          {"componentId": "id-R1", "pin": 1}
+        ]
+      },
+      {
+        "id": "net-4",
+        "pins": [{"componentId": "id-R1", "pin": 2}, {"componentId": "id-R2", "pin": 1}, {"componentId": "id-Q1", "pin": 2}]
+      },
+      {
+        "id": "net-5",
+        "pins": [
+          {"componentId": "id-Q1", "pin": 3},
+          {"componentId": "id-Q2", "pin": 3},
+          {"componentId": "id-D1", "pin": 1},
+          {"componentId": "id-D2", "pin": 1},
+          {"componentId": "id-D3", "pin": 1}
+        ]
+      },
+      {"id": "net-6", "pins": [{"componentId": "id-Q1", "pin": 1}, {"componentId": "id-Q2", "pin": 2}]},
+      {"id": "net-7", "pins": [{"componentId": "id-R3", "pin": 2}, {"componentId": "id-D1", "pin": 2}]},
+      {"id": "net-8", "pins": [{"componentId": "id-R4", "pin": 2}, {"componentId": "id-D2", "pin": 2}]},
+      {"id": "net-9", "pins": [{"componentId": "id-R5", "pin": 2}, {"componentId": "id-D3", "pin": 2}]}
+    ],
+    "unused": []
+  },
+  "description": "Three yellow LEDs that come on by themselves when it gets dark.\n\n**Try it.** R2 is the light sensor. Slide its light down: with RV1 in the middle, D1, D2 and D3 come on below about 10 lux, the light of a candle nearby. Turn RV1 up to 1 and they already come on below about 150 lux, a dim living room.\n\n**How it works.** RV1 and R1 on top and R2 below share out the 5 V. In the dark R2's resistance climbs, so the voltage between R1 and R2 rises. Q1 and Q2 are a Darlington pair: Q1 feeds its current into Q2's base, so the trickle through RV1 is enough to switch all three LEDs. It turns on at about 1.3 V. R3, R4 and R5 hold each LED at about 15 mA.\n\n**Building it.** Point R2 away from the LEDs, or their own light tells it that it's day.",
+  "schematic": {
+    "symbols": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "5V",
+          "pinDescription": {"1": "+5V", "2": "GND"}
+        },
+        "at": [4, 14],
+        "rotation": 0,
+        "mirror": true
+      },
+      {
+        "id": "id-RV1",
+        "ref": "RV1",
+        "part": {"kind": "advanced-component", "definitionId": "potentiometer", "value": "50kΩ"},
+        "at": [12, 7],
+        "rotation": 270
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "4.7kΩ"},
+        "at": [12, 13],
+        "rotation": 90
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "part": {"kind": "advanced-component", "definitionId": "ldr"},
+        "at": [12, 21],
+        "rotation": 90
+      },
+      {
+        "id": "id-Q1",
+        "ref": "Q1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3904",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        },
+        "at": [19, 17],
+        "rotation": 0
+      },
+      {
+        "id": "id-Q2",
+        "ref": "Q2",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N2222",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        },
+        "at": [26, 21],
+        "rotation": 0
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "150Ω"},
+        "at": [20, 6],
+        "rotation": 90
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "150Ω"},
+        "at": [27, 6],
+        "rotation": 90
+      },
+      {
+        "id": "id-R5",
+        "ref": "R5",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "150Ω"},
+        "at": [34, 6],
+        "rotation": 90
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"},
+        "at": [20, 11],
+        "rotation": 90
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"},
+        "at": [27, 11],
+        "rotation": 90
+      },
+      {
+        "id": "id-D3",
+        "ref": "D3",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"},
+        "at": [34, 11],
+        "rotation": 90
+      }
+    ],
+    "wires": [
+      {"from": [7, 14], "to": [8, 14]},
+      {"from": [8, 14], "to": [8, 3]},
+      {"from": [8, 3], "to": [34, 3]},
+      {"from": [34, 3], "to": [34, 4]},
+      {"from": [12, 5], "to": [12, 3]},
+      {"from": [20, 4], "to": [20, 3]},
+      {"from": [27, 4], "to": [27, 3]},
+      {"from": [14, 7], "to": [14, 10]},
+      {"from": [14, 10], "to": [12, 10]},
+      {"from": [12, 9], "to": [12, 11]},
+      {"from": [12, 15], "to": [12, 19]},
+      {"from": [17, 17], "to": [12, 17]},
+      {"from": [20, 8], "to": [20, 9]},
+      {"from": [27, 8], "to": [27, 9]},
+      {"from": [34, 8], "to": [34, 9]},
+      {"from": [20, 13], "to": [20, 15]},
+      {"from": [27, 13], "to": [27, 14]},
+      {"from": [27, 14], "to": [27, 19]},
+      {"from": [20, 14], "to": [27, 14]},
+      {"from": [27, 14], "to": [34, 14]},
+      {"from": [34, 14], "to": [34, 13]},
+      {"from": [20, 19], "to": [20, 21]},
+      {"from": [20, 21], "to": [24, 21]},
+      {"from": [7, 15], "to": [8, 15]},
+      {"from": [8, 15], "to": [8, 26]},
+      {"from": [8, 26], "to": [27, 26]},
+      {"from": [27, 26], "to": [27, 23]},
+      {"from": [12, 23], "to": [12, 26]}
+    ],
+    "labels": [
+      {"kind": "power", "name": "+5V", "at": [8, 3], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [18, 26], "rotation": 0}
+    ],
+    "noConnects": [],
+    "texts": [
+      {"at": [1, 0], "text": "RV1 sets how dark it has to be"},
+      {"at": [30, 24], "text": "In the dark R2's resistance rises"},
+      {"at": [30, 25], "text": "and turns Q1 and Q2 on"}
+    ]
+  },
+  "breadboard": {
+    "board": {"type": "breadboard", "size": "half", "cols": 32, "rows": 18},
+    "pads": [],
+    "wires": [
+      {"from": [5, 3], "to": [5, 0], "color": "#ef4444", "width": 5},
+      {"from": [5, 7], "to": [8, 7], "color": "#ef4444", "width": 5},
+      {"from": [3, 7], "to": [3, 17], "color": "#1e293b", "width": 5},
+      {"from": [10, 6], "to": [12, 6], "color": "#3b82f6", "width": 5},
+      {"from": [12, 11], "to": [14, 11], "color": "#facc15", "width": 5},
+      {"from": [15, 11], "to": [17, 11], "color": "#16a34a", "width": 5},
+      {"from": [10, 14], "to": [10, 17], "color": "#1e293b", "width": 5},
+      {"from": [16, 14], "to": [16, 17], "color": "#1e293b", "width": 5},
+      {"from": [13, 10], "to": [18, 10], "color": "#f97316", "width": 5},
+      {"from": [18, 11], "to": [20, 11], "color": "#f97316", "width": 5},
+      {"from": [20, 12], "to": [24, 12], "color": "#f97316", "width": 5},
+      {"from": [24, 11], "to": [28, 11], "color": "#f97316", "width": 5}
+    ],
+    "placedIcs": [],
+    "placedStandardComponents": [
+      {
+        "instanceId": "id-R1",
+        "ref": "R1",
+        "definitionId": "resistor",
+        "from": [12, 7],
+        "to": [12, 10],
+        "value": "4.7kΩ"
+      },
+      {
+        "instanceId": "id-R3",
+        "ref": "R3",
+        "definitionId": "resistor",
+        "from": [20, 0],
+        "to": [20, 4],
+        "value": "150Ω"
+      },
+      {
+        "instanceId": "id-R4",
+        "ref": "R4",
+        "definitionId": "resistor",
+        "from": [24, 0],
+        "to": [24, 4],
+        "value": "150Ω"
+      },
+      {
+        "instanceId": "id-R5",
+        "ref": "R5",
+        "definitionId": "resistor",
+        "from": [28, 0],
+        "to": [28, 4],
+        "value": "150Ω"
+      },
+      {"instanceId": "id-D1", "ref": "D1", "definitionId": "led", "from": [20, 10], "to": [20, 7], "color": "yellow"},
+      {"instanceId": "id-D2", "ref": "D2", "definitionId": "led", "from": [24, 10], "to": [24, 7], "color": "yellow"},
+      {"instanceId": "id-D3", "ref": "D3", "definitionId": "led", "from": [28, 10], "to": [28, 7], "color": "yellow"}
+    ],
+    "placedAdvancedComponents": [
+      {
+        "instanceId": "id-J1",
+        "ref": "J1",
+        "definitionId": "screw-terminal-2",
+        "at": [5, 5],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "value": "5V",
+        "pinDescription": {"1": "+5V", "2": "GND"}
+      },
+      {
+        "instanceId": "id-RV1",
+        "ref": "RV1",
+        "definitionId": "potentiometer",
+        "at": [12, 4],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "50kΩ"
+      },
+      {
+        "instanceId": "id-R2",
+        "ref": "R2",
+        "definitionId": "ldr",
+        "at": [12, 12],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1
+      },
+      {
+        "instanceId": "id-Q1",
+        "ref": "Q1",
+        "definitionId": "transistor",
+        "at": [15, 12],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "2N3904",
+        "pinDescription": {"1": "E", "2": "B", "3": "C"}
+      },
+      {
+        "instanceId": "id-Q2",
+        "ref": "Q2",
+        "definitionId": "transistor",
+        "at": [16, 12],
+        "rotation": 0,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "2N2222",
+        "pinDescription": {"1": "E", "2": "B", "3": "C"}
+      }
+    ]
+  }
+}

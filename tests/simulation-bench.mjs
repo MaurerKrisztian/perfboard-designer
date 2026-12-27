@@ -13,7 +13,7 @@ import {createServer} from "vite";
 // like any other. Nothing here looks at the clock: a test counts the circuit's own time and the steps
 // it took, which are the same on every machine.
 
-const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
+export const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
 after(() => vite.close());
 export const load = name => vite.ssrLoadModule(`/src/${name}.ts`);
 
@@ -24,7 +24,7 @@ const {getIcDefinition} = await load("parts/ic-definitions");
 const {railSide} = await load("project-file/rails");
 const {readProjectFile} = await load("project-file/read-project-file");
 const {symbolPins} = await load("project-file/schematic/schematic-symbols");
-export const {explain, Simulation, simulationNetlist, simulationSources} = await load("simulation/index");
+export const {explain, isWiredAlike, Simulation, simulationNetlist, simulationSources} = await load("simulation/index");
 
 /** A chip the catalog hasn't got, by its type, its pins only numbered. */
 export const chip = (name, pins = 14) => ({chip: name, pins});

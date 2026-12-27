@@ -1983,6 +1983,22 @@ schematic's) makes of its parts. Nothing of it is saved in the file, and nothing
 It's `import()`ed when it's first asked for, so none of it is in a page's main bundle: `simulate-mode.ts` and
 `simulation-state.ts`, which are, import only types from it. ESLint holds all of these borders.
 
+**The examples** (File › Open Example Project, and an empty Simulation panel's More examples) are the project
+files in `examples/`, whatever is there: `src/features/project/example-projects.ts` takes in the folder with
+`import.meta.glob`, and `examples/index.json` gives them their order, group, name and line. One that isn't in it
+is listed last, under More, by its file's name and its description. `open-example.ts` loads that module when the
+examples are first asked for, and opens one (`openExample()`) or opens it running (`runExample()`).
+`src/ui/dialogs/ExampleProjectsDialog.tsx` shows them as cards. Most have a schematic, a board and a breadboard
+wired alike. The site's `examples/` page (`examples/index.html`) lists the same ones: the Vite plugin
+`tools/examples-page.mjs` writes its cards and draws their pictures (`images/examples/`) at each build, and on
+the dev server at each request. Its links, `app/#example=<file name>` with `&run=1` to run it, are opened by
+`open-shared-link.ts`.
+
+> **Extend: add an example.** Put its project file, with a description, in `examples/`; no code changes. Then an
+> entry in `examples/index.json`, a row in `examples/README.md`, and in `tests/simulation-examples.test.mjs` a test of
+> what it does and, if it's built on a board and a breadboard too, its name in `BUILT`, which holds the three
+> to the same connections and to no errors or warnings.
+
 Taken for granted: no program runs on a dev board (its wired pins are set by hand), modules send no data,
 and what displays show isn't worked out. Whatever a model assumes it says (`assumptions`), and it's listed.
 

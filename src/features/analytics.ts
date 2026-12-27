@@ -55,8 +55,9 @@ export type UsageEvent =
   // The project's description changed. Says only that it did, never what it says.
   | {name: "edit_description"}
   // A share link opened in the editor, by the kind of link: z= / json= (the board in the link),
-  // src= (a file elsewhere, or "build" for one published on the builds site) or p= (a short link).
-  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "build" | "p" | "live"}
+  // src= (a file elsewhere, or "build" for one published on the builds site), p= (a short link) or
+  // example= (one of the site's examples).
+  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "build" | "p" | "live" | "example"}
   // A project file opened: picked (File › Import Project from File, or the Projects dialog) or
   // dropped on the page.
   | {name: "import_project"; import_from: "picker" | "drop"}

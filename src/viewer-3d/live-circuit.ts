@@ -231,6 +231,8 @@ export class LiveCircuitLayer {
     for (const {glow} of this.lamps) glow?.removeFromParent();
     for (const material of this.materials) material.dispose();
     for (const light of this.shining) light.intensity = 0;
+    this.rings?.removeFromParent();
+    this.rings?.geometry.dispose();
     this.rings?.dispose();
     this.rings = undefined;
     this.worn = [];

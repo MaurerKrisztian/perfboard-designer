@@ -17,7 +17,6 @@ import {importProjectFile} from "../../features/project/current-project";
 import {BUILDS_SITE} from "../../features/project/hosted-project";
 import {PUBLISHING} from "../../features/build-posts/build-posts";
 import {openPublishDialog} from "../posts/PublishDialog";
-import {open555Example, runExample, simulationExamples} from "../../features/project/open-example";
 import {exportCustomParts, importCustomParts} from "../../features/project/custom-parts-library";
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
@@ -73,10 +72,7 @@ export function AppHeader() {
             <Menu label="File" control={menu}>
               <MenuItem onClick={() => openProjectsDialog(true)}>New Project...</MenuItem>
               <MenuItem onClick={() => openProjectsDialog(false)}>Open Project...</MenuItem>
-              <MenuItem onClick={open555Example}>Open 555 Example</MenuItem>
-              {simulationExamples.map(example => (
-                <MenuItem key={example.name} onClick={() => runExample(example)}>Simulate {example.name}</MenuItem>
-              ))}
+              <MenuItem onClick={() => openDialog({kind: "examples"})}>Open Example Project...</MenuItem>
               <MenuItem onClick={() => void importProjectFromFile()}>Import Project from File...</MenuItem>
               <MenuItem onClick={() => void importNetlistFromFile()}>Import {importSources()} Netlist...</MenuItem>
               <MenuDivider/>
@@ -100,6 +96,7 @@ export function AppHeader() {
             <Menu label="Help" control={menu}>
               <MenuItem onClick={() => openDialog({kind: "demo-video"})}>Demo Video...</MenuItem>
               <MenuLink href="../guide/">User Guide</MenuLink>
+              <MenuLink href="../examples/">Example Circuits</MenuLink>
               <MenuLink href="../learn/">Layout &amp; Soldering Guides</MenuLink>
               <MenuLink href="../mcp-server/">Design with AI (MCP)</MenuLink>
               {BUILDS_SITE && <MenuLink href={BUILDS_SITE}>Community Builds</MenuLink>}

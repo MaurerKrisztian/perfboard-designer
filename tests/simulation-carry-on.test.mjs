@@ -102,7 +102,7 @@ for (const [folder, required] of [
   ["./fixtures/simulation/", ["555-metronome-off-board", "greenhouse-controller", "stereo-tda2030a-amplifier", "component-gallery"]],
 ]) {
   const directory = new URL(folder, import.meta.url);
-  const names = readdirSync(directory).filter(name => name.endsWith(".json")).map(name => name.slice(0, -5));
+  const names = readdirSync(directory).filter(name => name.endsWith(".json") && name !== "index.json").map(name => name.slice(0, -5));
   test(`${folder} contains the regression circuits`, () => {
     for (const name of required) assert.ok(names.includes(name), name);
   });

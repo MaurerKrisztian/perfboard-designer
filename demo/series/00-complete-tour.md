@@ -169,7 +169,7 @@ Chapters
 8:57 Outro
 
 Try it, free, no sign-up: https://perfboarddesigner.com/app/
-The 555 blinker from this video (also File › Open 555 Example in the editor): https://perfboarddesigner.com/learn/555-led-blinker/
+The 555 blinker from this video (also File › Open Example Project in the editor): https://perfboarddesigner.com/learn/555-led-blinker/
 User guide: https://perfboarddesigner.com/guide/
 Learn the craft, from picking a board to testing it: https://perfboarddesigner.com/learn/
 Design boards with AI: https://perfboarddesigner.com/mcp-server/

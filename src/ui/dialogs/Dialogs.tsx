@@ -4,6 +4,7 @@ import {closeDialog, dialogStore, openDialog} from "./dialog-store";
 import {AskDialog} from "./AskDialog";
 import {ProjectsDialog} from "./ProjectsDialog";
 import {ShareDialog} from "./ShareDialog";
+import {ExampleProjectsDialog} from "./ExampleProjectsDialog";
 import {DescriptionDialog} from "./DescriptionDialog";
 import {PartListDialog} from "./PartListDialog";
 import {ExportPdfDialog} from "./ExportPdfDialog";
@@ -33,6 +34,7 @@ export function Dialogs() {
     <>
       {open?.kind === "projects" && <ProjectsDialog startNew={open.startNew} onClose={closeDialog}/>}
       {open?.kind === "share" && <ShareDialog onClose={closeDialog}/>}
+      {open?.kind === "examples" && <ExampleProjectsDialog onClose={closeDialog}/>}
       {open?.kind === "publish" && <PublishDialog key={open.postId} postId={open.postId} built={open.built} onClose={closeDialog}/>}
       {open?.kind === "my-builds" && <MyBuildsDialog onClose={closeDialog}/>}
       {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share"}) : closeDialog}/>}

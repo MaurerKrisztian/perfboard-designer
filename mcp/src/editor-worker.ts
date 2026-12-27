@@ -72,7 +72,7 @@ async function execute({project, steps, breadboard, link, name, expectNets}: {
         if (readShareFragment(fragment)?.kind !== "embedded") throw new Error("Paste a self-contained project link.");
         params.link = fragment;
       }
-      if (tool === "new_project" && params.example) throw new Error("Use File → Examples to open an example.");
+      if (tool === "new_project" && params.example) throw new Error("Use File → Open Example Project to open an example.");
     } else {
       params.projectId = held.id;
       // The side in front, unless its ops say which one they're for.

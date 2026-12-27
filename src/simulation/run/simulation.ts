@@ -107,6 +107,8 @@ export const seenBrightness = (share: number) => share <= 0 ? 0 : share ** 0.45;
 
 // The lowest pitch that's heard as one, in Hz.
 const HEARD_FROM = 20;
+// How many of its waves a sound misses before it's another one that starts.
+const SILENCE = 4;
 // Less than this and it's a pin's own capacitance settling after an edge: nothing to read or show.
 const BRIEF = 1e-8;
 
@@ -608,6 +610,8 @@ class Sound {
   private count = 0;
   // When it last rose through its middle, some of the last times.
   private readonly rises: number[] = [];
+  private starting = true;
+  private rising = false;
   private last = 0;
 
   constructor(private readonly read: Read, private readonly full: number, private readonly tone?: number) {}
@@ -620,11 +624,23 @@ class Sound {
     this.count++;
     const above = value > this.middle;
     if (above && !this.above) {
-      // Where between the two steps it crossed.
-      this.rises.push(time);
-      if (this.rises.length > 64) this.rises.shift();
+      const {rises} = this, last = rises[rises.length - 1];
+      // After a silence it's another note, whose pitch the one before says nothing of.
+      if (rises.length > 1 && time - last > SILENCE * (last - rises[rises.length - 2])) {
+        rises.length = 0;
+        this.starting = true;
+      }
+      rises.push(time);
+      // Its first wave starts from rest, and so isn't as long as the rest of them.
+      if (this.starting && rises.length === 3) {
+        const one = rises[2] - rises[1];
+        if (Math.abs(rises[1] - rises[0] - one) > 0.1 * one) rises.shift();
+        this.starting = false;
+      }
+      if (rises.length > 64) rises.shift();
     }
     this.above = above;
+    if (value !== this.last) this.rising = value > this.last;
     this.last = value;
   }
 
@@ -635,8 +651,18 @@ class Sound {
     const mean = this.count ? this.sum / this.count : this.last;
     const middle = swing > full * 0.01 ? (low + high) / 2 : this.middle;
     // What rose through another middle says nothing of its pitch: as it starts, that's not known yet.
-    if (Math.abs(middle - this.middle) > 0.2 * swing) rises.length = 0;
+    if (Math.abs(middle - this.middle) > 0.2 * swing) {
+      rises.length = 0;
+      this.starting = true;
+    }
     this.middle = middle;
+    // The middle may have moved past where the wave is, on its way up: its rise is just now, or is still to come.
+    const above = this.last > middle;
+    if (above !== this.above && this.rising) {
+      if (above) rises.push(time);
+      else rises.pop();
+    }
+    this.above = above;
     while (rises.length && rises[0] < time - 0.25) rises.shift();
     const pitch = rises.length > 2 ? (rises.length - 1) / (rises[rises.length - 1] - rises[0]) : 0;
     this.low = Infinity;

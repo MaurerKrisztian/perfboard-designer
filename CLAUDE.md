@@ -236,6 +236,11 @@ after them on the dev server, so a rule there changing a shared class names that
   `vite.config.ts` input, a sitemap entry, a card on the index, and the pager links of its neighbors.
   When a change alters a feature an article mentions (solder side, Nets panel, Cut tool, Export PDF),
   update the article too.
+- `examples/index.html` — static page of the example projects, JS-free but for the consent banner, on the
+  landing's, the guide's and the `learn/` styles plus `src/examples-page/`. Its cards, their pictures and its
+  structured data are written by the Vite plugin `tools/examples-page.mjs` from the project files beside it, at each
+  build and dev-server request: never by hand. A card opens its example in the editor by `#example=<file name>`
+  (`&run=1`: running; `src/features/project/open-shared-link.ts`).
 - `contributors/index.html` — standalone page (`src/contributors/`) listing contributors live from
   the GitHub API; imports nothing from the editor.
 - `mcp-server/index.html` — how to connect AI agents (Claude Code, claude.ai, ChatGPT, Cursor…) to
@@ -1059,7 +1064,11 @@ Nothing of it is in the file; settings are this browser's (`project-simulation:<
 first asked for, so `simulate-mode.ts` and `simulation-state.ts` import only its types. The live 3D layer is
 `src/viewer-3d/live-circuit.ts`, which knows nothing of simulation. Not simulated: a dev board's program (its
 pins are set by hand), data between modules, what displays show. A new catalog part gets a model in
-`models/` and a test.
+`models/` and a test. The circuits to try it on are the example projects (File › Open Example Project,
+`ExampleProjectsDialog.tsx`; a card's Run opens one running): every `examples/*.json`, taken in by
+`src/features/project/example-projects.ts` when they're asked for, so a new one is a file put there, with its
+order, group, name and line in `examples/index.json` (else it's under More, by its file name). Those in `BUILT` (`tests/simulation-examples.test.mjs`) have a schematic, a board and a breadboard, wired the same and
+drawn tidily by hand: keep them so.
 
 **Component list** (`src/project-file/part-list.ts`): the parts as a bill of materials, from a
 project file alone like the nets: each part's ref, catalog name, value with its unit (an LED's
