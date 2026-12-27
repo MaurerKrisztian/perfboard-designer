@@ -1,4 +1,4 @@
-import {IC_DEFINITIONS} from "../../parts/ic-definitions";
+import {icDefinitionByName} from "../../parts/ic-definitions";
 import type {Circuit, Terminal} from "../engine/circuit";
 import {Diode, Driver, Regulator} from "../engine/devices";
 import type {SimPart} from "../netlist/netlist";
@@ -117,7 +117,8 @@ function list(text = ""): Set<string> {
 // from before all of a chip's pins had names) is what the catalog calls it.
 type Names = Map<number, string>;
 function namesOf({name, pins}: SimPart): Names {
-  const known = IC_DEFINITIONS.find(item => item.name === name && item.heightPin * 2 === pins.length)?.pinDescription ?? {};
+  const def = icDefinitionByName(name);
+  const known = def && def.heightPin * 2 === pins.length ? def.pinDescription : {};
   return new Map(pins.map(({pin, mark, label}) =>
     [pin, (mark || label || known[pin] || "").trim().toUpperCase().split("/")[0].replace(/^~/, "").replace(/^(\d+)$/, "D$1")]));
 }

@@ -2,7 +2,7 @@ import type {SchematicPart} from "./netlist";
 import type {RequiredPart} from "../project-file/requirements";
 import {ComponentDefinition, ComponentUnit, getComponentDefinition, LED_COLORS} from "../parts/component-definitions";
 import {getAdvancedComponentDefinition} from "../parts/advanced-component-definitions";
-import {IC_DEFINITIONS, IcDefinition} from "../parts/ic-definitions";
+import {CATALOG_ICS, IcDefinition} from "../parts/ic-definitions";
 import {CustomPartPin, customPartShape, MAX_CUSTOM_PART_SIDE, shapedPartSpec} from "../parts/custom-parts";
 import {formatComponentValue, parseComponentValue} from "../parts/component-value";
 import {MAX_PIN_NAME_LENGTH} from "../parts/pin-names";
@@ -217,7 +217,7 @@ export function catalogChip(f: PartFacts): IcDefinition | undefined {
   const names = [f.part.value, f.part.symbol ?? ""].map(name => name.toLowerCase().replace(/[^a-z0-9]/g, "")
     // 74LS125, 74HCT14, CD74HC00: the editor lists the 74HC part.
     .replace(/^(?:sn|cd|mc|m)?74(?:ls|hct|hc|ac|act|als|lv|lvc|f)?(\d)/, "74hc$1"));
-  const fitting = IC_DEFINITIONS.filter(def => def.heightPin * 2 === f.pins);
+  const fitting = CATALOG_ICS.filter(def => def.heightPin * 2 === f.pins);
   for (const name of names) {
     if (!name) continue;
     for (const [pattern, id] of CHIP_ALIASES) {

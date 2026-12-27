@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {after, test} from "node:test";
 import {createServer} from "vite";
 
-// Adafruit's Feathers share one shape: 16 pins down the left, 12 up the right that start three holes lower,
+// Adafruit's Feathers share one shape: 16 pins down the left, 12 up the right that start four holes lower,
 // 0.8″ apart. Where a pin is on a real one, by the name printed there.
 
 const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
@@ -19,6 +19,10 @@ test("Every Feather has the shared 28-pin layout, its power pins in the same pla
   for (const {id, pinOffsets, pinLabels} of FEATHERS) {
     assert.equal(pinOffsets.length, 28, id);
     assert.equal(pinLabels.length, 28, id);
+    assert.deepEqual(pinOffsets, [
+      ...Array.from({length: 16}, (_, dy) => ({dx: 0, dy})),
+      ...Array.from({length: 12}, (_, i) => ({dx: 8, dy: 15 - i})),
+    ], id);
     const holes = pinOffsets.map(({dx, dy}) => `${dx},${dy}`);
     assert.equal(new Set(holes).size, 28, id);
     const at = (dx, dy) => pinLabels[holes.indexOf(`${dx},${dy}`)];

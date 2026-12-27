@@ -196,7 +196,8 @@ export const BOARD_ART: Readonly<Record<string, {nameAt: number; nameSize: numbe
   "nodemcu-lolin-v3": {nameAt: 4.5, nameSize: 1.6, nameRoom: 20.54},
   "esp32-s3-devkitc": {nameAt: 1.5, nameSize: 1.6, nameRoom: 16.46},
   "esp32-c3-devkitm": {nameAt: -0.7, nameSize: 1.6, nameRoom: 15.46},
-  "esp32-devkit-v1-30": {nameAt: 5.2, nameSize: 1.5, nameRoom: 16.46},
+  "esp32-devkit-v1-30": {nameAt: 5.2, nameSize: 1.5, nameRoom: 19},
+  "esp32-devkit-v1-30-narrow": {nameAt: 5.2, nameSize: 1.5, nameRoom: 16.46},
   "esp32-devkitc-38": {nameAt: 1.1, nameSize: 1.6, nameRoom: 18},
   "wemos-d1-mini": {nameAt: -6.2, nameSize: 1.4, nameRoom: 16.06},
 };

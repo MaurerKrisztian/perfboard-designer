@@ -11,7 +11,7 @@ import {readCustomIcs} from "../project-file/read-project-file";
 import {isModuleCategory} from "../parts/ic-package";
 import {chipBody} from "../board-render";
 import {icPins} from "../parts/part-geometry";
-import {IC_DEFINITIONS} from "../parts/ic-definitions";
+import {CATALOG_ICS} from "../parts/ic-definitions";
 import {CategoryId, isCategoryId} from "../parts/catalog-categories";
 import {notifyCatalogChanged} from "./catalog/catalog-events";
 
@@ -29,7 +29,7 @@ export class Ic implements PlacedPart {
   public isCustom?: boolean = false;
   // Where a catalog template is listed in the Components panel tree.
   public category: CategoryId = "ics.custom";
-  // The IC_DEFINITIONS entry a built-in template came from; undefined for custom parts.
+  // The CATALOG_ICS entry a built-in template came from; undefined for custom parts.
   public definitionId?: string;
   // A custom part's link to its datasheet (src/parts/datasheets.ts), which each placed one carries.
   public datasheet?: string;
@@ -191,7 +191,7 @@ export class Ic implements PlacedPart {
 }
 
 // Built-in catalog templates, then the user's custom ones from localStorage
-for (const def of IC_DEFINITIONS) {
+for (const def of CATALOG_ICS) {
   const ic = new Ic(def.widthPin, def.heightPin, {...def.pinDescription}, def.name);
   ic.category = def.category;
   ic.definitionId = def.id;

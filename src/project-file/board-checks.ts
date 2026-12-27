@@ -15,6 +15,7 @@ import {PolarityWarning, polarityWarnings} from "./polarity";
 import {CUSTOM_PART_ID} from "../parts/custom-parts";
 import {smdPackageOf} from "../parts/component-definitions";
 import {smdPadsFit} from "../parts/smd-packages";
+import {needsEsp32WidthCheck} from "../parts/dev-boards";
 
 // Every check of a board, in one place: what's wrong with it, or worth a look, from a project file
 // and its nets alone, like the nets themselves. The editor's Nets panel, the project PDF and the
@@ -47,6 +48,7 @@ export type BoardProblem = {level: CheckLevel} & (
   // A custom part without its spec, or a part this catalog doesn't know.
   | {kind: "custom-without-spec"; ref: string}
   | {kind: "unknown-part"; ref: string; id: string}
+  | {kind: "esp32-header-width"; ref: string}
   // A part partly on the board and partly off it (only where the board keeps space round it).
   | {kind: "across-edge"; ref: string; off: PlacedPin[]}
   // A pin off the board, or out of the space it keeps round it (`space`).
@@ -146,6 +148,7 @@ export function problemPlaces(problem: BoardProblem, project: ProjectFile): {hol
   switch (problem.kind) {
   case "custom-without-spec":
   case "unknown-part":
+  case "esp32-header-width":
   case "across-edge":
     return {holes: pinsOf(problem.ref), wires: []};
   case "pin-off-board":
@@ -219,6 +222,9 @@ function holeUsers(parts: PartPins[]): Board["holes"] {
 // hole.
 function checkParts({project, parts, problems}: Board) {
   const {board} = project;
+  for (const ic of project.placedIcs) {
+    if (needsEsp32WidthCheck(ic)) problems.push({level: "error", kind: "esp32-header-width", ref: ic.ref});
+  }
   const space = offBoardSpace(board);
   for (const part of parts) {
     if (!part.known && part.part === CUSTOM_PART_ID) problems.push({level: "error", kind: "custom-without-spec", ref: part.ref});

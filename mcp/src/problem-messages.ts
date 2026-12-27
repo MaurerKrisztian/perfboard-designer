@@ -14,6 +14,8 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
   const noHole = (at: GridPos) => `${showHole(at)}${project.board.type === "breadboard" ? ` (${breadboardHoleName(project.board, at)})` : ""}`;
   const {cols, rows} = project.board;
   switch (problem.kind) {
+  case "esp32-header-width":
+    return `${problem.ref} uses the old 10-column ESP32 DevKit V1 footprint. Verify the header spacing before changing wiring. In the editor’s Nets panel, choose Fix to 11 columns for 25.40 mm or Keep 10 columns for 22.86 mm.`;
   case "custom-without-spec":
     return `${problem.ref}: definitionId "custom" is a custom part, which needs its "custom" spec in a version ${PROJECT_FILE_VERSION} file.`;
   case "unknown-part": {

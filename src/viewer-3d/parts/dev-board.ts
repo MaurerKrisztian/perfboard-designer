@@ -39,6 +39,19 @@ const esp8266 = (on: BoardParts, z: number, depth = 24) =>
 const esp32 = (on: BoardParts, z: number, width: number, name: string, marks: string[]) =>
   on.radio(0, z, [width, 25], {key: `${name}:${width}`, antenna: 6, can: [width - 2, 16.6, 2.6], marks: [name, ...marks], pads: 12});
 
+const esp32V1 = (radioWidth: number): DevBoard => ({
+  mask: "#17191c", name: [6.3, 1.5], nameRoom: 1.8,
+  parts(on, end) {
+    esp32(on, -end + 12.5, radioWidth, "ESP32", ["WROOM-32", "Wi-Fi  BT"]);
+    on.regulator(-4.4, 11.2, 0, {size: [3, 5, 1.6]});
+    on.flatChip(4.4, 10.8, 4.4, {pads: 7, mark: "CP2102"});
+    on.led(0.2, 10.2, RED, 90);
+    on.led(0.2, 12.7, BLUE, 90);
+    for (const side of [-1, 1]) on.button(side * 5.9, 16.6, 90, {size: [4, 3], height: 1.8});
+    on.usb("micro", 0, end + PROUD, 180);
+  },
+});
+
 export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
   "arduino-nano": {
     mask: "#174f86", name: [11.4, 1.5],
@@ -217,18 +230,8 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
       on.usb("micro", 0, end + PROUD, 180);
     },
   },
-  "esp32-devkit-v1-30": {
-    mask: "#17191c", name: [6.3, 1.5], nameRoom: 1.8,
-    parts(on, end) {
-      esp32(on, -end + 12.5, 16.4, "ESP32", ["WROOM-32", "Wi-Fi  BT"]);
-      on.regulator(-4.4, 11.2, 0, {size: [3, 5, 1.6]});
-      on.flatChip(4.4, 10.8, 4.4, {pads: 7, mark: "CP2102"});
-      on.led(0.2, 10.2, RED, 90);
-      on.led(0.2, 12.7, BLUE, 90);
-      for (const side of [-1, 1]) on.button(side * 5.9, 16.6, 90, {size: [4, 3], height: 1.8});
-      on.usb("micro", 0, end + PROUD, 180);
-    },
-  },
+  "esp32-devkit-v1-30": esp32V1(18),
+  "esp32-devkit-v1-30-narrow": esp32V1(16.4),
   "esp32-devkitc-38": {
     mask: "#17191c", name: [2.2, 1.6],
     parts(on, end) {

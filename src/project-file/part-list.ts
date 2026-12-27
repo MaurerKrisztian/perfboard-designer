@@ -9,7 +9,7 @@ import {PartKind} from "./part-refs";
 import type {RequiredPart} from "./requirements";
 import {COMPONENT_ICON_DIR, ComponentDefinition, ComponentUnit, getIconFile, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
 import {advancedDefinitionFor} from "../parts/custom-parts";
-import {IC_DEFINITIONS} from "../parts/ic-definitions";
+import {icDefinitionByName} from "../parts/ic-definitions";
 import {CATALOG_CATEGORIES, CategoryId, getCategoryPath, isCategoryId} from "../parts/catalog-categories";
 import {isModuleName} from "../parts/ic-package";
 import {formatComponentValue, parseComponentValue} from "../parts/component-value";
@@ -84,7 +84,7 @@ export function plannedPartValue(plan: RequiredPart): string | undefined {
 // A chip's category: the one it was placed from, else a built-in chip's by its name, else custom.
 function chipCategory(name: string, category: string | undefined): CategoryId {
   if (isCategoryId(category)) return category;
-  return IC_DEFINITIONS.find(def => def.name === name)?.category ?? (isModuleName(name) ? "modules.custom" : "ics.custom");
+  return icDefinitionByName(name)?.category ?? (isModuleName(name) ? "modules.custom" : "ics.custom");
 }
 
 // Every placed part, in ref order (R1, R2, R10...).

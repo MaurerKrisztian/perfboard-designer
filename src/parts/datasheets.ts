@@ -3,7 +3,7 @@ import {getComponentDefinition} from "./component-definitions";
 import {Datasheet, datasheetEntries as exactEntries} from "./datasheet-links";
 import {datasheetByNumber} from "./datasheet-numbers";
 import {referenceEntries} from "./datasheet-references";
-import {IC_DEFINITIONS} from "./ic-definitions";
+import {icDefinitionByName} from "./ic-definitions";
 
 export type {Datasheet} from "./datasheet-links";
 export {commonNumbers} from "./datasheet-numbers";
@@ -41,8 +41,6 @@ export function typedDatasheetLink(text: string): string | undefined {
   return keptDatasheetLink(text) ?? (text.includes("://") ? undefined : keptDatasheetLink(`https://${text.trim()}`));
 }
 
-const CHIP_IDS = new Map(IC_DEFINITIONS.map(def => [def.name, def.id]));
-
 function ownDatasheet(link: string | undefined): PartDatasheet | undefined {
   const url = keptDatasheetLink(link);
   return url === undefined ? undefined : {url, from: new URL(url).host.replace(/^www\./, ""), own: true};
@@ -69,7 +67,7 @@ export type DatasheetPart =
 // name of a part of their own), else the catalog's. A placed chip keeps only its type's name.
 export function datasheetFor(part: DatasheetPart): PartDatasheet | undefined {
   if (part.kind === "ic") {
-    const id = CHIP_IDS.get(part.name);
+    const id = icDefinitionByName(part.name)?.id;
     return ownDatasheet(part.datasheet) ?? (id === undefined ? undefined : getDatasheet(id)) ?? numberedDatasheet(part.name);
   }
   if (part.custom) return ownDatasheet(part.custom.datasheet) ?? numberedDatasheet(part.custom.name) ?? numberedDatasheet(part.value);

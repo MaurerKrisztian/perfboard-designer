@@ -2,7 +2,7 @@ import {
   advancedChoice, blockChoice, catalogChip, catalogChipChoice, chip, guess, leaveOut, packageChoice, PartFacts, regulator,
   standard, Suggestion, sure,
 } from "../part-choices";
-import {IC_DEFINITIONS} from "../../parts/ic-definitions";
+import {CATALOG_ICS} from "../../parts/ic-definitions";
 
 // What a KiCad part is here, by KiCad's own names: its libraries' footprints ("Resistor_THT",
 // "CP_Radial_D6.3mm", "DIP-8_W7.62mm", "TO-92", "PinHeader_2x05", terminal blocks…) and symbols
@@ -97,7 +97,7 @@ export function suggestKicadPart(f: PartFacts): Suggestion | undefined {
   const so = fp.match(/^(?:soic|sop|so|tssop|ssop|msop|vssop)-(\d+)/);
   if (so) return guess(chip(f, 4).choice, SMD_NOTE);
   if (fpLib === "module") {
-    const def = catalogChip(f) ?? IC_DEFINITIONS.find(d => d.heightPin * 2 === count && fp.replace(/[^a-z0-9]/g, "").includes(d.id.replace(/[^a-z0-9]/g, "")));
+    const def = catalogChip(f) ?? CATALOG_ICS.find(d => d.heightPin * 2 === count && fp.replace(/[^a-z0-9]/g, "").includes(d.id.replace(/[^a-z0-9]/g, "")));
     if (def) return sure(catalogChipChoice(def));
   }
 

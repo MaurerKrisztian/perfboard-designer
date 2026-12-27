@@ -30,6 +30,12 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
   };
   const Wire = (i: number) => sentence(wire(i)).slice(0, -1);
   switch (problem.kind) {
+  case "esp32-header-width":
+    return {
+      title: `Check ${problem.ref}'s ESP32 DevKit V1 width`,
+      detail: "This older footprint spans 10 columns. Measure between opposite pin centres. The standard DOIT board needs 11 columns (25.40 mm). Keep 10 only for 22.86 mm.",
+      refs: [problem.ref],
+    };
   case "custom-without-spec":
     return {title: `${problem.ref} is a custom part without its spec`, detail: "It can't be drawn or checked: place it again from the catalog.", refs: [problem.ref]};
   case "unknown-part":

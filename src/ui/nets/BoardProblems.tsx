@@ -1,4 +1,5 @@
 import {ReactNode, useState} from "react";
+import {fixEsp32Width} from "../../features/esp32-width";
 import {litProblem, problemKey, toggleProblemHighlight} from "../../features/board-nets";
 import type {BoardProblem, ProblemKind} from "../../project-file/board-checks";
 import {problemText} from "../../project-file/problem-text";
@@ -53,12 +54,13 @@ export function BoardProblems({problems, project}: {problems: BoardProblem[]; pr
 function ProblemRow({problem, project, lit}: {problem: BoardProblem; project: ProjectFile; lit: boolean}) {
   const text = problemText(problem, project);
   const parts = partInfo(project);
+  const id = problem.kind === "esp32-header-width" ? project.placedIcs.find(p => p.ref === problem.ref)?.instanceId : undefined;
   let icon: ReactNode;
   if (problem.kind === "rails-shorted") icon = <Icon name="bolt" className="icon problem-icon"/>;
   else if (text.refs.length === 1) icon = <PartIcon part={parts.get(text.refs[0])}/>;
   else icon = <Icon name={text.refs.length ? "chip" : "wire"} className="icon problem-icon"/>;
   return (
-    <li className={cx("polarity-item", `is-${problem.level}`, lit && "selected")}>
+    <li className={cx("polarity-item", `is-${problem.level}`, id && "width-problem", lit && "selected")}>
       <button type="button" className="polarity-show" title={lit ? "Click to stop showing it on the board" : "Click to show it on the board"}
         aria-pressed={lit} onClick={() => toggleProblemHighlight(problem)}>
         {icon}
@@ -67,6 +69,12 @@ function ProblemRow({problem, project, lit}: {problem: BoardProblem; project: Pr
           <span className="polarity-detail">{text.detail}</span>
         </span>
       </button>
+      {id && (
+        <div className="width-actions">
+          <button type="button" className="polarity-fix" onClick={() => fixEsp32Width(id, 11)}>Fix to 11 columns</button>
+          <button type="button" className="polarity-fix" onClick={() => fixEsp32Width(id, 10)}>Keep 10 columns</button>
+        </div>
+      )}
     </li>
   );
 }

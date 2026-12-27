@@ -1,4 +1,4 @@
-import {IC_DEFINITIONS} from "./ic-definitions";
+import {icDefinitionByName, LEGACY_ESP32_V1_NAME} from "./ic-definitions";
 
 // The boards of dual-row modules (Modules › Dev Boards, and the user's own): how far each reaches round
 // its two rows of pins, and what a plain one has on it. Shared by the 2D board, the 3D one and the
@@ -17,8 +17,15 @@ export const LED_LIGHTS = {red: "#ff5a4d", green: "#5fe08a", blue: "#5aa2ff", am
 // The catalog's own board of that name, if it's that size too (a file may hold any chip by any name):
 // its id in IC_DEFINITIONS.
 export function catalogDevBoard(name: string, pinsPerRow: number, rowsApart: number): string | undefined {
-  const own = IC_DEFINITIONS.find(def => def.name === name);
+  const own = icDefinitionByName(name);
   return own && own.heightPin === pinsPerRow && own.widthPin - 1 === rowsApart ? own.id : undefined;
+}
+
+// Only the original unqualified 30-pin footprint needs a decision. A chosen 0.9" board is valid.
+export function needsEsp32WidthCheck(ic: {name: string; widthPin: number; heightPin: number; rotation: number}): boolean {
+  if (ic.name !== LEGACY_ESP32_V1_NAME) return false;
+  const [across, along] = ic.rotation % 180 ? [ic.heightPin, ic.widthPin] : [ic.widthPin, ic.heightPin];
+  return across === 10 && along === 15;
 }
 
 // What a board nobody has drawn gets, for any size: as much of a socket, a chip, a button and lights as

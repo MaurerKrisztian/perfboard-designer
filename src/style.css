@@ -2302,6 +2302,16 @@ button.polarity-fix .icon {
   color: var(--silk-dim);
 }
 
+.polarity-item.width-problem {
+  flex-direction: column;
+}
+
+.width-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
 .polarity-item.is-error {
   background-color: var(--danger-wash);
   border-left-color: var(--danger);

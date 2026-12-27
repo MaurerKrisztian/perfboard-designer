@@ -1,6 +1,6 @@
 import {
   ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, bridgeGap, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
-  ComponentDefinition, freeOnOneBoard, getCategoryPath, IC_DEFINITIONS, IcDefinition, inches, isModuleCategory, PartKind, type PartFront, partPins,
+  ComponentDefinition, freeOnOneBoard, getCategoryPath, CATALOG_ICS, IcDefinition, inches, isModuleCategory, PartKind, type PartFront, partPins,
   type PartSide, PinOffset, type ProjectFile, Rotation, SavedIc, SMD_PACKAGES, turnedSide,
 } from "./editor";
 import {plural} from "./text";
@@ -167,7 +167,7 @@ function icPart(def: IcDefinition): IcCatalogPart {
 export const CATALOG: readonly CatalogPart[] = [
   ...COMPONENT_DEFINITIONS.map(standardPart),
   ...ADVANCED_COMPONENT_DEFINITIONS.map(advancedPart),
-  ...IC_DEFINITIONS.map(icPart),
+  ...CATALOG_ICS.map(icPart),
 ];
 
 export function findPart(id: string): CatalogPart | undefined {
@@ -268,7 +268,7 @@ export function icEntry(part: IcCatalogPart, at: [number, number], rotation: Rot
   return {
     ref, name: part.name, at, rotation,
     widthPin: turned ? part.heightPin : part.widthPin, heightPin: turned ? part.widthPin : part.heightPin,
-    pinDescription: {...part.pinDescription}, category: IC_DEFINITIONS.find(def => def.id === part.id)?.category ?? "ics",
+    pinDescription: {...part.pinDescription}, category: CATALOG_ICS.find(def => def.id === part.id)?.category ?? "ics",
   };
 }
 

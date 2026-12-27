@@ -39,8 +39,7 @@ export interface BreadboardSetup {
 export const MAX_BREADBOARDS = 4;
 export const MAX_BREADBOARD_GAP = 12;
 
-// How far apart the header rows of a common wide dev board are, in holes: 0.9″, as on a NodeMCU or a
-// 30-pin ESP32 DevKit.
+// The header spacing of a common wide dev board in grid steps, 0.9″ on a NodeMCU Amica or ESP32-C3 DevKitM-1.
 const USUAL_PITCH = 9;
 
 export type RailSide = "top" | "bottom";

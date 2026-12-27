@@ -1,3 +1,4 @@
+import type {Ic} from "../features/ic";
 import type {LayoutContents} from "../state/LayoutState";
 import {ILine} from "./line.interface";
 import {IDot} from "./dot.interface";
@@ -25,9 +26,12 @@ export interface MountingSettings {
   upright?: true;
 }
 
+type IcFootprint = Pick<Ic, "name" | "widthPin" | "heightPin" | "topLeftDot" | "definitionId">;
+
 // A drag records the part's anchor dots before and after (see PlacedPart.getAnchorDots), so one
 // from/to shape covers every kind of part.
 export type IChange =
+  | {type: "set"; kind: "ic-footprint"; part: Ic; from: IcFootprint; to: IcFootprint}
   | {type: "set"; kind: "layout"; from: LayoutContents; to: LayoutContents}
   | {type: "set"; kind: "requirements"; from?: CircuitRequirements; to?: CircuitRequirements}
   | {type: "set"; kind: "description"; from?: string; to?: string}

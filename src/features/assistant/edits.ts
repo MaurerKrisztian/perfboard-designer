@@ -1,7 +1,7 @@
 import {getComponentDefinition, LED_COLORS} from "../../parts/component-definitions";
 import {getAdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {formatComponentValue, parseComponentValue} from "../../parts/component-value";
-import {IC_DEFINITIONS} from "../../parts/ic-definitions";
+import {CATALOG_ICS} from "../../parts/ic-definitions";
 import {withParts} from "../../project-file/autoplace/placement";
 import {checkBoard} from "../../project-file/board-checks";
 import {boardPins, computeNets, pinId} from "../../project-file/nets";
@@ -81,7 +81,7 @@ function plan(id: string, value: string): RequiredPart {
     requireEdit(!value, "Use an empty value for this part.");
     return part;
   }
-  const ic = IC_DEFINITIONS.find(item => item.id === id);
+  const ic = CATALOG_ICS.find(item => item.id === id);
   requireEdit(ic, "Unavailable catalog part: " + id);
   requireEdit(!value || value.toLowerCase() === ic.name.toLowerCase(), "Use the catalog part number for chips.");
   const {name, widthPin, heightPin, category, pinDescription} = ic;

@@ -41,7 +41,7 @@ export {SMD_PACKAGES, smdPadsFit} from "../../src/parts/smd-packages";
 export {
   ADVANCED_COMPONENT_DEFINITIONS, type AdvancedComponentDefinition, type PartFront, type PartSide, type PinOffset,
 } from "../../src/parts/advanced-component-definitions";
-export {IC_DEFINITIONS, type IcDefinition} from "../../src/parts/ic-definitions";
+export {CATALOG_ICS, type IcDefinition} from "../../src/parts/ic-definitions";
 export {
   catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
 } from "../../src/parts/custom-parts";

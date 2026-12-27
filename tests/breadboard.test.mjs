@@ -176,7 +176,8 @@ test("The gap suits the project's dev boards, on boards of each size, until it's
   assert.equal(suitedGap(esp32, "full"), 3);
   // Too long for a mini board, so it doesn't say how far apart those go.
   assert.equal(suitedGap(esp32, "mini"), 0);
-  assert.equal(suitedGap(moduleProject("esp32-devkit-v1-30", 2), "mini"), 6);
+  assert.equal(suitedGap(moduleProject("esp32-devkit-v1-30", 3), "mini"), 7);
+  assert.equal(suitedGap(moduleProject("esp32-devkit-v1-30-narrow", 2), "mini"), 6);
   assert.equal(suitedGap(moduleProject("esp32-devkit-v1-30", 5), "mini"), 5);
   const alone = moduleProject("esp32-devkitc-38", 0, [], ALONE);
   assert.deepEqual(breadboardsToTry(alone).map(({arrangement, gap}) => [arrangement?.join("/"), gap]), [[undefined, 3], ["A/B", 3], ["A/B/C", 3], ["A/B/C/D", 3]]);
@@ -237,7 +238,10 @@ function moduleProject(id, gap, connections = [], setup = {}) {
 }
 
 test("Auto-place fits both headers of wide dev boards across the gap", () => {
-  for (const [id, pitch] of [["esp32-devkit-v1-30", 9], ["esp32-devkitc-38", 10], ["nodemcu-lolin-v3", 11]]) {
+  for (const [id, pitch] of [
+    ["esp32-devkit-v1-30", 10], ["esp32-devkit-v1-30-narrow", 9], ["esp32-devkitc-38", 10],
+    ["esp32-c3-devkitm", 9], ["esp32-s3-devkitc", 9], ["nodemcu-lolin-v3", 11],
+  ]) {
     const gap = bridgeGap("half", pitch);
     const project = moduleProject(id, gap);
     const layout = autoplace(project, {effort: "fast", spacing: "normal"});
@@ -278,7 +282,7 @@ test("A dev board across two breadboards stays in as the gap changes, unless som
 });
 
 test("Autoroute bridges signal and ground across a spanning ESP32, with real jumper ends", () => {
-  const project = moduleProject("esp32-devkit-v1-30", 2, [[14, 17], [3, 26]]);
+  const project = moduleProject("esp32-devkit-v1-30", 3, [[14, 17], [3, 26]]);
   const placed = withPlacement(project, autoplace(project, {effort: "fast"}));
   assert.equal(placed.placedIcs[0]?.at[1], 14);
   assert.notEqual(validateRequirements(placed).status, "match");

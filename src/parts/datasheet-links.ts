@@ -125,6 +125,7 @@ const DATASHEETS = new Map<string, Datasheet>(Object.entries({
   "esp32-s3-devkitc": {...espressif("esp32-s3-wroom-1_wroom-1u", 10), about: "ESP32-S3-WROOM-1"},
   "esp32-c3-devkitm": {...espressif("esp32-c3-mini-1", 10), about: "ESP32-C3-MINI-1"},
   "esp32-devkit-v1-30": ESP32_WROOM,
+  "esp32-devkit-v1-30-narrow": ESP32_WROOM,
   "esp32-devkitc-38": ESP32_WROOM,
   "raspberry-pi-pico": {url: "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf", from: "Raspberry Pi", page: 5},
 
