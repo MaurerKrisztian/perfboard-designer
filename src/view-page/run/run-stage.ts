@@ -102,9 +102,10 @@ export class RunStage {
     const scene = this.scene();
     const reading = thing && pointer && circuit && frame && scene ? readingAt(thing, circuit, frame, scene.conductors, told.statuses) : undefined;
     tip.hidden = !reading;
-    if (!reading || !thing || !circuit || !pointer) return;
+    if (!reading || !thing || !circuit || !frame || !pointer) return;
     const {title, about, main} = reading;
-    const lines = [...(thing.control === undefined ? [] : [hintFor(circuit.controls[thing.control])]), ...reading.lines, ...this.offers(thing, circuit)];
+    const hints = thing.control === undefined ? [] : [hintFor(circuit.controls[thing.control], frame.controls[thing.control])];
+    const lines = [...hints, ...reading.lines, ...this.offers(thing, circuit)];
     const key = JSON.stringify([title, about, main, lines]);
     if (tip.dataset.says !== key) {
       tip.dataset.says = key;

@@ -9,8 +9,11 @@ const FULL_TURN = 170;
 const LEAST_PRESS = 90;
 
 /** What to do with it on the picture, in a few words. */
-export const hintFor = ({kind, positions}: SimControl) =>
-  kind === "button" ? "Press and hold" : kind === "slider" ? "Drag to turn" : (positions?.length ?? 2) > 2 ? "Click for the next position" : "Click to switch";
+export function hintFor(control: SimControl, value: number) {
+  if (control.kind === "slider") return `${control.label} · ${knobText(control, value)} · Drag to turn`;
+  if (control.kind === "button") return "Press and hold";
+  return (control.positions?.length ?? 2) > 2 ? "Click for the next position" : "Click to switch";
+}
 
 /** Whether it does anything now: a pin's brightness only while it's set to dim. `placeOf`: where another
  *  control of the circuit stands. */

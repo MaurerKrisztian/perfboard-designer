@@ -49,9 +49,9 @@ export function hoveredReading(): Reading | undefined {
   if (!runner?.circuit || !runner.frame || !scene) return undefined;
   const {thing} = hovered;
   const reading = readingAt(thing, runner.circuit, runner.frame, scene.conductors, runner.told.statuses);
-  const control = thing.control === undefined ? undefined : runner.circuit.controls[thing.control];
-  if (!control || !reading) return reading;
-  return {...reading, lines: [hintFor(control), ...reading.lines]};
+  if (thing.control === undefined || !reading) return reading;
+  const hint = hintFor(runner.circuit.controls[thing.control], runner.frame.controls[thing.control]);
+  return {...reading, lines: [hint, ...reading.lines]};
 }
 
 // --- Where things are ---

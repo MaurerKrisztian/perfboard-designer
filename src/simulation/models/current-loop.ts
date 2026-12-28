@@ -6,6 +6,8 @@ import {quantity} from "./values";
 // Approximate compliance with a 100 Ω output path near the supply rail.
 class LoopTransmitter extends Device {
   on = false;
+  low = 0.004;
+  high = 0.020;
 
   protected get active() {
     return this.on;
@@ -13,12 +15,14 @@ class LoopTransmitter extends Device {
 
   protected evaluate(v: Float64Array) {
     const input = v[2] - v[3];
-    const target = 0.004 + 0.0032 * Math.max(0, Math.min(5, input));
-    const level = Math.max(0, v[0] - v[1]) / (100 * target);
+    const gain = (this.high - this.low) / 5;
+    const target = this.low + gain * Math.max(0, Math.min(5, input));
+    // At the zero endpoint of a 0–20 mA loop there is no current to supply.
+    const level = target > 0 ? Math.max(0, v[0] - v[1]) / (100 * target) : 0;
     const fraction = Math.tanh(level);
     const slope = 1 - fraction * fraction;
-    const bySupply = v[0] >= v[1] ? slope / 100 : 0;
-    const byInput = input > 0 && input < 5 ? 0.0032 * (fraction - level * slope) : 0;
+    const bySupply = target > 0 && v[0] >= v[1] ? slope / 100 : 0;
+    const byInput = input > 0 && input < 5 ? gain * (fraction - level * slope) : 0;
     this.amps[0] = target * fraction;
     this.amps[1] = -this.amps[0];
     this.slopes.set([bySupply, -bySupply, byInput, -byInput, -bySupply, bySupply, -byInput, byInput]);
@@ -31,6 +35,17 @@ const transmitter: PartModel = {
     const vcc = b.pin(1), ground = b.pin(2), plus = b.input(3), minus = b.input(4), out = b.pin(5);
     b.resistor(plus, minus, 100e3);
     const loop = b.device(new LoopTransmitter([vcc, out, plus, minus]));
+    // Model the two calibrated endpoints directly, in amps.
+    for (const id of ["low", "high"] as const) {
+      const low = id === "low";
+      loop[id] = b.control({
+        id, kind: "slider", label: low ? "LOW at 0 V" : "HIGH at 5 V", unit: "A",
+        min: low ? 0 : 0.010, max: low ? 0.008 : 0.020, value: loop[id],
+      }, value => {
+        loop[id] = value;
+        b.circuit.jumped = true;
+      });
+    }
     b.supply(vcc, ground, {least: 7, most: 30}, powered => {
       loop.on = powered;
       b.circuit.jumped = true;

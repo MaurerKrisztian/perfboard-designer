@@ -150,6 +150,9 @@ interface Switching {
   stops: number;
   // What a trimmer sets its output between, or else what it's made for.
   trimmer?: [min: number, max: number];
+  // Boards with separate current and input cutoff trimmers. Peak current is
+  // distinct from the continuous rating used for overload warnings.
+  protectionTrimmers?: {peak: number};
   volts: number;
   // What its input usually comes from, and the least it's meant for.
   input: number;
@@ -182,7 +185,7 @@ function outputSetting(type: Switching, part: SimPart) {
 
 const converter = (type: Switching): PartModel => ({
   build(b) {
-    const {way, trimmer, amps, draws, starts, stops, most} = type;
+    const {way, trimmer, amps, draws, starts, stops, most, protectionTrimmers} = type;
     const at = terminalsOf(b.part);
     const [inPlus, inMinus, outPlus, outMinus] = [at.inPlus, at.inMinus, at.outPlus, at.outMinus].map(pin => b.pin(pin));
     if (!type.isolated && at.inMinus !== at.outMinus) b.contact(inMinus, outMinus, true, 0.01);
@@ -201,17 +204,36 @@ const converter = (type: Switching): PartModel => ({
       rise.set(1 / (running ? 2000 : 200), running ? wanted : 0);
     };
     if (trimmer) {
-      wanted = b.control({id: "volts", kind: "slider", label: "Output (its trimmer)", value: start, min: trimmer[0], max: trimmer[1], unit: "V"}, volts => {
+      wanted = b.control({id: "volts", kind: "slider", label: "Output voltage", value: start, min: trimmer[0], max: trimmer[1], unit: "V"}, volts => {
         wanted = volts;
         show();
       });
     }
-    const item = b.device(new Converter(inPlus, inMinus, outPlus, outMinus, aim, {ohms: 0.05 / Math.max(1, amps), limit: amps * 1.3, efficiency: type.efficiency ?? 0.88}, way));
+    const spec = {ohms: 0.05 / Math.max(1, amps), limit: amps * 1.3, efficiency: type.efficiency ?? 0.88};
+    let cutoff = stops;
+    if (protectionTrimmers) {
+      spec.limit = b.control({
+        id: "amps", kind: "slider", label: "Current limit", unit: "A",
+        min: 0.1, max: protectionTrimmers.peak, log: true, value: spec.limit,
+      }, value => {
+        spec.limit = value;
+        b.circuit.jumped = true;
+      });
+      cutoff = b.control({
+        id: "cutoff", kind: "slider", label: "Input cutoff", unit: "V",
+        min: stops, max: most - (starts - stops), value: stops,
+      }, value => {
+        cutoff = value;
+        b.circuit.jumped = true;
+      });
+    }
+    const item = b.device(new Converter(inPlus, inMinus, outPlus, outMinus, aim, spec, way));
     b.capacitor(inPlus, inMinus, 100e-6, 0.1);
     b.capacitor(outPlus, outMinus, 100e-6, 0.1);
     const input = (now: Float64Array) => now[inPlus.node] - now[inMinus.node];
     const output = (now: Float64Array) => now[outPlus.node] - now[outMinus.node];
-    b.watch(now => input(now) - (fed ? stops : starts), on => {
+    // Move the restart threshold with the cutoff, keeping the hysteresis.
+    b.watch(now => input(now) - cutoff - (fed ? 0 : starts - stops), on => {
       fed = on;
       show();
     }, 0.02);
@@ -237,7 +259,10 @@ const converter = (type: Switching): PartModel => ({
     if (type.watts) b.limit("output-power", type.watts, now => -item.current(2, now) * output(now), {over: 1});
     if (draws) b.limit("current", draws, now => item.current(0, now), {over: 1, where: "its input"});
     b.status(now => {
-      if (fed && enabled) return `giving ${quantity(output(now), "V")}`;
+      if (fed && enabled) {
+        if (protectionTrimmers && -item.current(2, now) >= 0.999 * spec.limit) return `limiting to ${quantity(spec.limit, "A")}`;
+        return `giving ${quantity(output(now), "V")}`;
+      }
       if (input(now) < 0.5) return "no input";
       return fed ? "turned off" : "its input is too low";
     });
@@ -344,7 +369,10 @@ export const REGULATORS: Record<string, PartModel> = {
     way: "down", most: 24, amps: 1.5, starts: 4.5, stops: 4, trimmer: [0.8, 22], volts: 5, input: 12, enable: {on: 1.4, off: 1.25, ohms: 100e3},
   }),
   "mt3608-module": boostModule(24, 0.8),
-  "ltc3780-module": converter({way: "either", most: 32, amps: 7, watts: 80, least: 5, starts: 4.9, stops: 4.5, trimmer: [1, 30], volts: 12, input: 12}),
+  "ltc3780-module": converter({
+    way: "either", most: 32, amps: 7, watts: 80, least: 5, starts: 4.9, stops: 4.5,
+    trimmer: [1, 30], protectionTrimmers: {peak: 10}, volts: 12, input: 12,
+  }),
   "b0505s-1wr3": isolatedSupply(5, 0.2, 0.82),
   "b0512s-1wr3": isolatedSupply(12, 0.084, 0.83),
   "xl6009-module": boostModule(32, 2.5, {least: 5, max: 35, draws: 4}),

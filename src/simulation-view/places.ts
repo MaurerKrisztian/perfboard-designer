@@ -176,6 +176,21 @@ export function actionsOn(circuit: SimulationCircuit, index: number, frame: Scen
 const HANDLES: Record<string, Place> = {
   "potentiometer": [0, -0.16], "was-potentiometer": [0, -0.27], "potentiometer-dual": [-0.36, 0], "trimmer": [-0.3, 0],
 };
+
+// Screw centres in the module artwork, relative to the board centre. The brass
+// screw on a W103 is 3 mm to the left of the trimmer's centre.
+const TRIMMERS: Record<string, Record<string, Place>> = {
+  "lm2596-module": {volts: [-6 / 43, 6.4 / 21]},
+  "mp1584-module": {volts: [-5.2 / 22, 3 / 17]},
+  "mt3608-module": {volts: [3.6 / 37.2, 2.2 / 17.27]},
+  "was-mt3608-module": {volts: [5.4 / 36, 1.8 / 17]},
+  "mini360-module": {volts: [2.9 / 17, -3.75 / 11]},
+  "xl4015-module": {volts: [-5.6 / 54, -8.75 / 23]},
+  "mp2315-module": {volts: [3.3 / 11, -7.3 / 20]},
+  "xl6009-module": {volts: [6.4 / 45, -7.2 / 20]},
+  "ltc3780-module": {cutoff: [-14 / 81, 19 / 45], amps: [-3 / 81, 19 / 45], volts: [8 / 81, 19 / 45]},
+  "ctvib01-module": {high: [-18 / 42, -7.6 / 21], low: [-18 / 42, 7.6 / 21]},
+};
 // A keypad's keys, in rows, on its face: how far apart, from the first one.
 const KEYPADS: Record<string, {first: Place; step: Place; rows: string[]}> = {
   "keypad-4x4": {first: [246.06 / 1377.95 - 0.5, 263.29 / 1940.75 - 0.5], step: [295.28 / 1377.95, 329.72 / 1940.75], rows: ["123A", "456B", "789C", "*0#D"]},
@@ -204,7 +219,12 @@ export function controlsOn(circuit: SimulationCircuit, index: number, frame: Sce
     const at = placeOn(frame, [keypad.first[0] + keypad.step[0] * keypad.rows[row].indexOf(label), keypad.first[1] + keypad.step[1] * row]);
     return {...base, shape: "button", at, radius: Math.min(keypad.step[0] * frame.width, keypad.step[1] * frame.height) * 0.42};
   }
-  // One thing to work on a part's picture: its first. A dev board's pins, each a group, are worked from a
+  const screw = listed(TRIMMERS, definitionId, frame)?.[id];
+  if (screw && !symbol) {
+    const radius = Math.min(small * 0.21, 64);
+    return {...base, shape: "knob", at: placeOn(frame, screw), radius};
+  }
+  // Otherwise work the first control on a part's picture. A dev board's pins, each a group, are worked from a
   // list, as is what holds a motor back, whose picture shows it turning.
   if (own[0] !== circuit.controls[index] || group || own.length > 6 || circuit.actions.some(action => action.part === part)) return undefined;
   const at = placeOn(frame, (!symbol && listed(HANDLES, definitionId, frame)) || [0, 0]);

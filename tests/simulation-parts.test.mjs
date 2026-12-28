@@ -308,6 +308,30 @@ test("An LTC3780 holds the same setting above and below its input voltage", () =
   }
 });
 
+test("The LTC3780 switches between voltage and current regulation as its trimmers move", () => {
+  const b = on(18, {U1: "ltc3780-module", R1: "resistor 10 25W"}, {
+    P: "J1.1 U1.IN+", OUT: "U1.OUT+ R1.1", GND: "J1.2 U1.IN- U1.OUT- R1.2",
+  }, {controls: {"id-U1": {volts: 12, amps: 0.5}}}).run(0.2);
+  near(b.volts("OUT"), 5);
+  assert.match(b.status("U1"), /limiting/);
+  near(b.set("U1", "volts", 15).run(0.2).volts("OUT"), 5);
+  near(b.set("U1", "amps", 0.1).run(0.2).volts("OUT"), 1);
+  near(b.set("U1", "amps", 2).run(0.2).volts("OUT"), 15);
+  assert.match(b.status("U1"), /giving/);
+});
+
+test("The LTC3780 input cutoff and restart threshold move together", () => {
+  const b = on(12, {U1: "ltc3780-module", R1: "resistor 100"}, {
+    P: "J1.1 U1.IN+", OUT: "U1.OUT+ R1.1", GND: "J1.2 U1.IN- U1.OUT- R1.2",
+  }, {controls: {"id-U1": {volts: 5, cutoff: 13}}}).run(0.2);
+  assert.equal(b.status("U1"), "its input is too low");
+  near(b.set("U1", "cutoff", 11).run(0.2).volts("OUT"), 5);
+  near(b.set("U1", "cutoff", 11.8).run(0.2).volts("OUT"), 5);
+  between(b.set("U1", "cutoff", 13).run(0.2).volts("OUT"), -0.01, 0.01);
+  between(b.set("U1", "cutoff", 11.8).run(0.2).volts("OUT"), -0.01, 0.01);
+  near(b.set("U1", "cutoff", 11).run(0.2).volts("OUT"), 5);
+});
+
 test("XL converters need sufficient input voltage to start regulating", () => {
   for (const [id, input, target] of [["xl4015-module", 6, 3.3], ["xl6009-module", 3.7, 12]]) {
     const b = on(input, {U1: id, R1: "resistor 100"}, {
@@ -369,6 +393,20 @@ test("A 4–20 mA transmitter drives the receiver shunt and ADC output across th
     near(b.volts("LOOP") - b.volts("GND"), amps * 120);
     near(b.volts("ADC"), amps * 120);
   }
+});
+
+test("CTVIB01 LOW and HIGH set the current at 0 V and 5 V independently", () => {
+  const b = on(12, {U1: "ctvib01-module", U2: "r-78e5v0", RV1: "potentiometer 1k", R1: "resistor 100"}, {
+    P: "J1.1 U1.VCC U2.VIN", GND: "J1.2 U1.GND U1.VI- U2.GND RV1.1 R1.2",
+    FIVE: "U2.VOUT RV1.3", IN: "RV1.2 U1.VI+", OUT: "U1.OUT R1.1",
+  }, {controls: {"id-U1": {low: 0, high: 0.016}, "id-RV1": {turn: 0}}}).run(0.1);
+  between(b.volts("OUT"), 0, 0.005);
+  near(b.set("RV1", "turn", 1).run(0.1).volts("OUT"), 1.6);
+  near(b.set("U1", "low", 0.006).run(0.1).volts("OUT"), 1.6);
+  near(b.set("RV1", "turn", 0.5).run(0.1).volts("OUT"), 1.1);
+  near(b.set("U1", "high", 0.020).run(0.1).volts("OUT"), 1.3);
+  near(b.set("RV1", "turn", 0).run(0.1).volts("OUT"), 0.6);
+  between(b.set("U1", "low", 0).run(0.1).volts("OUT"), 0, 0.005);
 });
 
 test("The loop transmitter needs power and cannot drive a load beyond its supply", () => {

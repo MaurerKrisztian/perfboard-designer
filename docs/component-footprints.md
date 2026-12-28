@@ -278,10 +278,15 @@ The others have a 2.54 mm header or legs, so they go straight into a board. Pins
 
 | Catalog part | Connections | Body | Simulation |
 | --- | --- | --- | --- |
-| [LTC3780 buck-boost](https://www.jamtronic.com/wp-content/uploads/2022/07/LTC3780.pdf#page=3) | `IN+`, `IN-` left, `OUT+`, `OUT-` right | 81 × 45 mm | Adjust the output from 1 to 30 V. The model warns above 7 A or 80 W continuous. It omits the adjustable current limit and low-voltage cutoff trimmers. |
+| [LTC3780 buck-boost](https://www.jamtronic.com/wp-content/uploads/2022/07/LTC3780.pdf#page=3) | `IN+`, `IN-` left, `OUT+`, `OUT-` right | 81 × 45 mm | From left to right with IN on the left, the trimmers set input cutoff, output current limit and output voltage (1–30 V). The model warns above 7 A or 80 W continuous. |
 | [MORNSUN B0505S and B0512S-1WR3](https://www.radiomag.com.de/datasheets/B05_S-1WR3.pdf#page=4) | `IN-`, `IN+`, `OUT-`, `OUT+` left to right with the marked face toward you | 11.6 × 6 mm, SIP-4 | 5 V in, nominal 5 or 12 V out with separate returns. These are unregulated. The model approximates nominal output and omits load regulation, isolation breakdown and leakage. |
 | [DFRobot SEN0262](https://wiki.dfrobot.com/sen0262/) receiver | `I+`, `I-` left, `GND`, `VCC`, `SIGNAL` right | 30 × 22 mm | Power from 3.3–5.5 V. A 120 Ω shunt and differential amplifier give 0.48, 1.44 and 2.40 V at 4, 12 and 20 mA. |
-| [Eletechsup CTVIB01](https://www.485io.com/analog-io-module-c-1_31/ctvib01-5v-05v-to-420ma020ma-voltage-to-current-analog-io-module-transmitter-vi-linear-converter-for-plc-rs485-sensor-p-171.html) transmitter | `VI+`, `VI-` left, `VCC`, shared `GND`, `OUT` right | 42 × 21 mm | The 0–5 V version calibrated for 4–20 mA. Supply 7–30 V. Output current falls when the supply cannot drive the load. |
+| [Eletechsup CTVIB01](https://www.485io.com/analog-io-module-c-1_31/ctvib01-5v-05v-to-420ma020ma-voltage-to-current-analog-io-module-transmitter-vi-linear-converter-for-plc-rs485-sensor-p-171.html) transmitter | `VI+`, `VI-` left, `VCC`, shared `GND`, `OUT` right | 42 × 21 mm | The 0–5 V version. LOW sets the current at 0 V and HIGH sets it at 5 V, initially 4 and 20 mA. Supply 7–30 V. Output current falls when the supply cannot drive the load. |
+
+In Simulate mode, drag a trimmer on the board or use **Power and controls**. Hovering over a knob shows its setting. The following ranges describe the simulation. Physical adjustment ranges vary by board.
+
+- **[LTC3780](https://handsontec.com/dataspecs/module/Power%20Supply/LTC3780%20Module.pdf#page=2)** — The current limit spans 0.1–10 A and starts at 9.1 A to preserve the previous model. When the load demands more, the output voltage falls. The input cutoff starts at 4.5 V. The model restarts about 0.4 V above the chosen cutoff to avoid rapid switching.
+- **CTVIB01** — The model interpolates linearly between LOW (0–8 mA) and HIGH (10–20 mA). Set LOW to zero for a 0–20 mA loop. The controls set the calibrated endpoints directly.
 
 Only the SIP-4 parts plug straight into perfboard. The other three footprints reserve space for the module and show **approximate wire landing points**. Follow the markings on your board when connecting its cables or screw terminals. For a test loop, connect transmitter OUT to receiver I+ and I− to the transmitter’s shared GND. Read SIGNAL relative to the receiver’s GND.
 

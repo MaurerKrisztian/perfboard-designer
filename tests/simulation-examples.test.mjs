@@ -322,7 +322,11 @@ test("The converter lab drives all 13 indicators and sends a 4–20 mA signal to
   const {parts, controls, supplies} = sim.circuit;
   const part = ref => parts.find(item => item.ref === ref);
   const voltage = (ref, pin) => sim.voltsAt(part(ref).pins[pin - 1].net);
-  const set = (ref, value) => sim.setControl(controls.findIndex(control => parts[control.part].ref === ref), value);
+  const set = (ref, id, value) => {
+    const index = controls.findIndex(control => parts[control.part].ref === ref && control.id === id);
+    assert.ok(index >= 0, `${ref}.${id}`);
+    sim.setControl(index, value);
+  };
   const settle = () => {
     assert.ok(sim.advance(0.25));
     sim.frame();
@@ -341,12 +345,48 @@ test("The converter lab drives all 13 indicators and sends a 4–20 mA signal to
     ["U1", 3, 2, 5], ["U2", 3, 2, 3.3], ["U3", 3, 2, 12], ["U4", 4, 3, 5], ["U5", 4, 3, 12],
   ]) near(voltage(ref, plus) - voltage(ref, minus), target, 0.01, ref);
 
-  set("M1", 22);
+  set("M1", "volts", 22);
   for (const [turn, mA] of [[0, 4], [0.5, 12], [1, 20]]) {
-    set("RV1", turn);
+    set("RV1", "turn", turn);
     const frame = settle();
     near(voltage("M1", 3) - voltage("M1", 4), 22);
     near(-frame.amps[part("M4").amps[4]] * 1000, mA, 0.01);
     near(voltage("M5", 5) - voltage("M5", 3), mA * 0.12, 0.01);
   }
+
+  set("M1", "amps", 0.1);
+  set("M4", "high", 0.016);
+  settle();
+  near(voltage("M1", 3) - voltage("M1", 4), 9.8);
+  near(voltage("M5", 5) - voltage("M5", 3), 1.92);
+  set("M1", "cutoff", 20);
+  set("M4", "low", 0);
+  set("RV1", "turn", 0);
+  settle();
+  between(voltage("M1", 3) - voltage("M1", 4), -0.01, 0.01);
+  between(voltage("M5", 5) - voltage("M5", 3), -0.01, 0.01);
+});
+
+test("Each converter lab trimmer can be picked separately at its screw", async () => {
+  const {simulationScene, controlAt} = await load("simulation-view/index");
+  const project = example("converter-lab");
+  const {circuit} = new Simulation(project, "board");
+  const scene = simulationScene(project, circuit);
+  const check = (ref, id, x, y) => {
+    const part = circuit.parts.findIndex(item => item.ref === ref);
+    const {middle} = scene.parts[part];
+    const scale = scene.pitch / 2.54;
+    const index = controlAt(scene, {x: middle.x + x * scale, y: middle.y + y * scale}, 5);
+    assert.equal(circuit.controls[index]?.part, part, ref);
+    assert.equal(circuit.controls[index].id, id, ref);
+  };
+  check("M1", "cutoff", -14, 19);
+  check("M1", "amps", -3, 19);
+  check("M1", "volts", 8, 19);
+  check("M4", "high", -18, -7.6);
+  check("M4", "low", -18, 7.6);
+  check("M2", "volts", -5.6, -8.75);
+  check("M3", "volts", 2.9, -3.75);
+  check("M6", "volts", 6.4, -7.2);
+  check("M7", "volts", 3.3, -7.3);
 });
