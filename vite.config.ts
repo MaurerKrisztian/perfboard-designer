@@ -1,4 +1,4 @@
-import type { ConfigEnv, Plugin, UserConfig } from "vite";
+import type { ConfigEnv, Plugin, UserConfig, ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { examplesPage } from "./tools/examples-page.mjs";
 
@@ -20,10 +20,20 @@ const withoutAssistant = (): Plugin => ({
   load: id => id === "\0without-assistant" ? "export default undefined;" : undefined,
 });
 
+// Match the static host's directory redirect so relative video links resolve under /watch/.
+function watchRedirect({middlewares}: Pick<ViteDevServer, "middlewares">) {
+  middlewares.use((req, res, next) => {
+    if (!req.url || !/^\/watch(?:\?|$)/.test(req.url)) return next();
+    res.writeHead(302, {Location: req.url.replace("/watch", "/watch/")});
+    res.end();
+  });
+}
+
 const config = ({command, mode}: ConfigEnv): UserConfig => ({
   base: "",
   // The editor's UI is React (src/ui/); the other pages are static HTML.
-  plugins: [react(), examplesPage(), ...(assistantUrl({command, mode}) ? [] : [withoutAssistant()])],
+  plugins: [react(), examplesPage(),
+    {name: "watch-redirect", configureServer: watchRedirect, configurePreviewServer: watchRedirect}, ...(assistantUrl({command, mode}) ? [] : [withoutAssistant()])],
   publicDir: 'assets',
   server: {
     port: 3000,
@@ -93,6 +103,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         watch: "watch/index.html",
         circuitSimulatorVideo: "watch/circuit-simulator/index.html",
         simulatorTourVideo: "watch/simulator-tour/index.html",
+        multiBoardVideo: "watch/multi-board/index.html",
         breadboardsVideo: "watch/breadboards/index.html",
         schematicShowcase: "watch/schematic-editor/index.html",
         communityBuildsVideo: "watch/community-builds/index.html",
