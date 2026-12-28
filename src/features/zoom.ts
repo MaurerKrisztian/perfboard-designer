@@ -1,3 +1,4 @@
+import {wheelZoomFactor, wheelZoomPixels} from "./wheel-zoom";
 import type {IDot} from "../interfaces/dot.interface";
 import {Canvas} from "../state/Canvas";
 import {ViewState} from "../state/ViewState";
@@ -123,10 +124,11 @@ export function keepFitAsMarginChanges() {
 export function attachWheelZoom(canvas: HTMLCanvasElement): () => void {
   let pending: {zoom: number; x: number; y: number} | undefined;
   const onWheel = (e: WheelEvent) => {
-    e.preventDefault();
+    const pixels = wheelZoomPixels(e);
+    if (!pixels) return;
     const base = pending?.zoom ?? ViewState.zoom;
     const first = !pending;
-    pending = {zoom: base + (e.deltaY < 0 ? STEP : -STEP), x: e.clientX, y: e.clientY};
+    pending = {zoom: base * wheelZoomFactor(pixels, e.ctrlKey), x: e.clientX, y: e.clientY};
     if (!first) return;
     requestAnimationFrame(() => {
       if (!pending) return;

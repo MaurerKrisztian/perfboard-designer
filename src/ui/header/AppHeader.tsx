@@ -21,6 +21,7 @@ import {exportCustomParts, importCustomParts} from "../../features/project/custo
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
 import {DescriptionState} from "../../state/DescriptionState";
+import {toggleWheelZoomModifier} from "../../features/wheel-zoom";
 import {ViewState} from "../../state/ViewState";
 import {toggleBoard3d} from "../../features/board-3d/board-3d";
 import {showBoardView} from "../../features/board-style";
@@ -203,6 +204,7 @@ function SimulateMenuItem() {
 }
 
 function ViewMenu({control}: {control: MenuControl}) {
+  const requireAlt = useEditor(() => ViewState.requireAltForZoom);
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
   return (
     <Menu label="View" control={control} className="menu view-menu">
@@ -214,6 +216,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <SimulateMenuItem/>
       <BuildModeMenuItem/>
       <MenuDivider/>
+      <MenuCheckbox id="toggleWheelZoomModifier" checked={requireAlt} onClick={toggleWheelZoomModifier}>Require Option/Alt for Wheel Zoom</MenuCheckbox>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>
       <MenuCheckbox id="toggleShortcutsBtn" checked={sidebars.nets} onClick={() => toggleSidebar("nets")}>Nets &amp; Shortcuts</MenuCheckbox>
     </Menu>

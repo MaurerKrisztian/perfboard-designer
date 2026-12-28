@@ -9,6 +9,7 @@ import {attachWheelZoom, fitToScreen, keepFitAsMarginChanges, watchDevicePixelRa
 import {listenForShortcuts} from "./shortcut-keys";
 import {registerEditorShortcuts} from "./keyboard-shortcuts";
 import {listenForWireDragKeys} from "./wire-drag";
+import {restoreWheelZoomPreference} from "./wheel-zoom";
 import {restorePartLabels} from "./part-labels";
 import {restoreRatsnest} from "./ratsnest-view";
 import {restoreAutorouteSettings} from "./autoroute";
@@ -59,6 +60,7 @@ export function startEditor() {
   listenForShortcuts();
   listenForWireDragKeys();
   restorePartLabels();
+  restoreWheelZoomPreference();
   restoreRatsnest();
   restoreAutorouteSettings();
   restoreAutoplaceSettings();
