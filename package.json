@@ -18,7 +18,9 @@
     "test": "node --test tests/*.test.mjs",
     "build": "tsc && node tools/learn-share-links.mjs --check && vite build",
     "typecheck": "tsc",
+    "part-art": "node tools/part-art/make.mjs",
     "learn-links": "node tools/learn-share-links.mjs",
+    "check-datasheets": "node tools/check-datasheets.mjs",
     "serve": "vite preview",
     "lint": "eslint ./src --ext .ts,.tsx",
     "format": "prettier --write \"./**\"",
@@ -28,11 +30,13 @@
   },
   "license": "AGPL-3.0-only",
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "manifold-3d": "3.2.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.160.1",
-    "vanilla-picker": "2.12.1"
+    "vanilla-picker": "2.12.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

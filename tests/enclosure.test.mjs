@@ -34,7 +34,7 @@ function measure(raw) {
 test("Enclosure settings stay optional, bounded and portable", () => {
   assert.equal(readProjectFile(stock).project.enclosure, undefined);
   const design = {...DEFAULT_ENCLOSURE, openings: [{shape: "round", face: "lid", width: 5, height: 5, u: 1, v: 0, follow: "d1"}]};
-  const {project} = readProjectFile({...stock, version: 17, enclosure: design});
+  const {project} = readProjectFile({...stock, version: 20, enclosure: design});
   assert.equal(project.version, 3);
   assert.deepEqual(readProjectFile(JSON.parse(JSON.stringify(project))).project.enclosure, design);
   assert.deepEqual(readEnclosure({wall: -3, lift: Infinity, vents: 1e9, color: "red", openings: [null, {}, {face: "floor"}]}),
@@ -212,8 +212,28 @@ test("Linked lens fits through a matching aperture and stays inside if the apert
   assert.equal(moved.height, planCase(board, DEFAULT_ENCLOSURE).height);
 });
 
+// The catalog's corrected parts, and the same ones on boards from before (footprint-corrections.ts).
+test("Linked cutouts follow a part's own footprint, and its shaft goes through though it shares a mesh with its body", () => {
+  const port = (definitionId, footprint) => {
+    const board = measure({...stock, version: 18, board: {type: "perfboard", cols: 60, rows: 60}, placedAdvancedComponents: [
+      {definitionId, ref: "X1", instanceId: "x", rotation: 0, at: [30, 30], rows: 1, cols: 1, ...(footprint ? {footprint} : {})},
+    ]});
+    return {board, port: board.ports[0]};
+  };
+  assert.deepEqual([port("phone-jack-mono").port.face, port("phone-jack-mono", 2).port.face], ["right", "left"]);
+  assert.deepEqual([port("potentiometer").port.y, port("potentiometer", 2).port.y], [6.76, 9.7]);
+  for (const footprint of [undefined, 2]) {
+    const {port: pot} = port("potentiometer", footprint);
+    const tip = Math.max(...pot.meshSizes.map(solid => solid.reach));
+    const through = pot.meshSizes.filter(solid => solid.radius < 3.85);
+    // All that reaches the tip fits an 8 mm hole. The can and the plate behind it don't.
+    assert.ok(through.some(solid => solid.reach === tip));
+    assert.ok(pot.meshSizes.every(solid => solid.radius < 3.85 || solid.reach < tip - 5));
+  }
+});
+
 test("Fit includes off-board parts and rejects unsafe panel cuts", () => {
-  const file = JSON.parse(readFileSync("examples/new-components-case-parts.json", "utf8"));
+  const file = JSON.parse(readFileSync("tests/fixtures/simulation/new-components-case-parts.json", "utf8"));
   const board = measure(file);
   const cut = {shape: "rectangle", face: "front", u: 0, v: 10, width: 12, height: 4};
   const plan = planCase(board, {...DEFAULT_ENCLOSURE, openings: [cut, {...cut, u: 5}, {...cut, v: 0}]});

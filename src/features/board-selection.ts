@@ -2,26 +2,36 @@ import {DotState} from "../state/DotState";
 import {LineState} from "../state/LineState";
 import {GridConfig} from "../state/GridConfig";
 import {SelectionState} from "../state/SelectionState";
+import {ViewState} from "../state/ViewState";
 import {PartState} from "../state/PartState";
 import {ILine} from "../interfaces/line.interface";
 import type {Part} from "../interfaces/placed-part.interface";
 import {Point} from "../interfaces/point.interface";
 import {beginDrag} from "./component-drag";
-import {findPartAt} from "./placed-parts";
+import {findPartAt, isWithinReach} from "./placed-parts";
 import {distanceToLine, linePoints} from "./line-path";
 
 // Selecting pads, wires and parts by clicking them, and several parts and wires at once
 // (Shift-click, a box, Select all). Nothing here redraws: callers do, once.
 
+// Which of two wires equally near the pointer is meant, the higher: the one drawn over the other. From
+// above a jumper lies over the solder paths; from the solder side the jumpers there do, and those on
+// top of the board are behind it.
+function wireRank(line: ILine): number {
+  if (!ViewState.solderSide) return line.kind === "solder" ? 0 : 1;
+  if (line.kind === "solder") return 1;
+  return line.side === "bottom" ? 2 : 0;
+}
+
 function findLineAt(x: number, y: number): ILine | undefined {
   let closest: ILine | undefined;
   let closestDistance = GridConfig.lineSelectTolerance;
   for (const line of LineState.lines) {
-    // How close, not just whether it's within tolerance, so the nearest wire wins: a jumper on a
-    // tie, since it's drawn over the solder paths.
+    // How close, not just whether it's within tolerance, so the nearest wire wins: on a tie, the one
+    // drawn over the other.
     const distance = distanceToLine(x, y, line);
-    const jumperOverSolder = distance === closestDistance && closest?.kind === "solder" && line.kind !== "solder";
-    if (distance < closestDistance || jumperOverSolder) {
+    const liesOver = distance === closestDistance && closest && wireRank(line) > wireRank(closest);
+    if (distance < closestDistance || liesOver) {
       closest = line;
       closestDistance = distance;
     }
@@ -32,14 +42,15 @@ function findLineAt(x: number, y: number): ILine | undefined {
 // A hovered dot only outranks a wire under the cursor when the click actually lands on the
 // dot itself (dotClickPriorityRadius) - otherwise the dot's generous hover/snap radius would
 // swallow clicks on most of a short wire, since wires span only 50px between dots.
-function dotOutranksLineAt(x: number, y: number): boolean {
+export function wireAtPointer(x: number, y: number): ILine | undefined {
   const hole = DotState.hoverHole;
-  return !!hole && Math.hypot(x - hole.x, y - hole.y) <= GridConfig.dotClickPriorityRadius;
+  if (hole && Math.hypot(x - hole.x, y - hole.y) <= GridConfig.dotClickPriorityRadius) return undefined;
+  return findLineAt(x, y);
 }
 
 // Selects the wire at (x, y), if a dot doesn't outrank it; otherwise drops a wire selection.
 export function selectLine(x: number, y: number) {
-  const line = dotOutranksLineAt(x, y) ? undefined : findLineAt(x, y);
+  const line = wireAtPointer(x, y);
   if (line) {
     SelectionState.current = {kind: "line", line};
   } else {
@@ -49,12 +60,10 @@ export function selectLine(x: number, y: number) {
 
 // Selects the wire or else the hovered pad at (x, y).
 export function setSelection(x: number, y: number) {
-  if (!dotOutranksLineAt(x, y)) {
-    const line = findLineAt(x, y);
-    if (line) {
-      SelectionState.current = {kind: "line", line};
-      return;
-    }
+  const line = wireAtPointer(x, y);
+  if (line) {
+    SelectionState.current = {kind: "line", line};
+    return;
   }
 
   const hole = DotState.hoverHole;
@@ -118,10 +127,10 @@ export interface Box {
 }
 
 // Selects `base` and every part and wire whose holes all lie inside `box`: a part's pins and the
-// holes it covers, a wire's ends and corners.
+// holes it covers, a wire's ends and corners. From the solder side, not the parts behind the board.
 export function selectInBox(box: Box, base: {parts: Part[]; lines: ILine[]}) {
   const inside = ({x, y}: Point) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-  const boxed = PartState.parts.filter(part => [...part.getOccupiedPositions(), ...part.getPinPositions()].every(inside));
+  const boxed = PartState.parts.filter(part => isWithinReach(part) && [...part.getOccupiedPositions(), ...part.getPinPositions()].every(inside));
   const lines = LineState.lines.filter(line => linePoints(line).every(inside));
   SelectionState.select(
     [...base.parts, ...boxed.filter(part => !base.parts.includes(part))],
@@ -129,7 +138,7 @@ export function selectInBox(box: Box, base: {parts: Part[]; lines: ILine[]}) {
   );
 }
 
-// Every part and wire on the board.
+// Every part and wire on the board; from the solder side, not the parts behind it.
 export function selectEverything() {
-  SelectionState.select(PartState.parts, LineState.lines);
+  SelectionState.select(PartState.parts.filter(isWithinReach), LineState.lines);
 }

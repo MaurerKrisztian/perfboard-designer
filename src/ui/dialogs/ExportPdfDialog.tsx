@@ -4,6 +4,7 @@ import {initialLayout, layoutProject} from "../../project-file/layouts";
 import {ProjectState} from "../../state/ProjectState";
 import {getSaveJson} from "../../features/project/save-project";
 import {exportProjectPdf, PDF_SECTIONS, pdfSections, PdfSection} from "../../features/project/project-document";
+import {CHECK_BAR_MM, CHECK_BAR_RANGE, PrintInk, printScale} from "../../features/project/print-board";
 import {Paper, PAPERS, regionalPaper} from "../../features/project/print-style";
 import {SegmentedControl} from "../components/SegmentedControl";
 import {Modal} from "../components/Modal";
@@ -17,13 +18,26 @@ const STORAGE_KEY = "pdf_sections";
 // Every section there was when they were picked, so one added since is in by default.
 const KNOWN_KEY = "pdf_sections_known";
 const PAPER_KEY = "pdf_paper";
+// What the 50 mm bar measured on this browser's printer, to correct what's printed 1:1.
+const BAR_KEY = "pdf_bar_measured";
+const INK_KEY = "pdf_ink";
+const INK_OPTIONS: {value: PrintInk; label: string}[] = [{value: "color", label: "Color"}, {value: "mono", label: "Black & white"}];
+const TRUE_SCALE_SECTIONS: PdfSection[] = ["cutting-guide", "bare-wire", "true-size"];
 const PAPER_OPTIONS = (Object.keys(PAPERS) as Paper[]).map(paper => ({value: paper, label: PAPERS[paper].label}));
 
 function storedPaper(): Paper {
-  const stored = readStored<unknown>(PAPER_KEY, regionalPaper());
+  const stored = readStored<unknown>(PAPER_KEY, regionalPaper(), raw => raw);
   return stored === "a4" || stored === "letter" ? stored : regionalPaper();
 }
-const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "wires", "build", "nets", "checks"];
+
+const validBar = (value: number) => value >= CHECK_BAR_RANGE.min && value <= CHECK_BAR_RANGE.max;
+
+function storedBar(): string {
+  const stored = Number(readStored<unknown>(BAR_KEY, CHECK_BAR_MM));
+  return String(validBar(stored) ? stored : CHECK_BAR_MM);
+}
+
+const DEFAULT_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "wires", "nets", "checks", "cutting-guide", "true-size"];
 // The sections there were before KNOWN_KEY was kept.
 const FIRST_SECTIONS: PdfSection[] = ["overview", "description", "board", "circuit", "components", "shopping", "build", "nets", "checks", "true-size"];
 
@@ -40,10 +54,16 @@ function storedSections(): PdfSection[] {
 export function ExportPdfDialog({onClose}: {onClose: () => void}) {
   const [chosen, setChosen] = useState(() => new Set(storedSections()));
   const [paper, setPaper] = useState(storedPaper);
+  const [ink, setInk] = useState<PrintInk>(() => readStored<string>(INK_KEY, "color", raw => raw) === "mono" ? "mono" : "color");
+  const [bar, setBar] = useState(storedBar);
   const [busy, setBusy] = useState(false);
   const [project] = useState(getSaveJson);
   const layout = initialLayout(project, LayoutState.active);
   const offered = pdfSections(project, layout);
+
+  const printsTrueScale = offered.some(section => chosen.has(section.id) && TRUE_SCALE_SECTIONS.includes(section.id));
+  const barMeasured = Number(bar);
+  const barWrong = printsTrueScale && !validBar(barMeasured);
 
   const toggle = (id: PdfSection) => setChosen(current => {
     const next = new Set(current);
@@ -57,6 +77,8 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
     writeStored(STORAGE_KEY, sections);
     writeStored(KNOWN_KEY, PDF_SECTIONS.map(section => section.id));
     writeStored(PAPER_KEY, paper);
+    writeStored(INK_KEY, ink);
+    if (validBar(barMeasured)) writeStored(BAR_KEY, barMeasured);
     const icons = partInfo(layoutProject(project, layout));
     setBusy(true);
     try {
@@ -65,6 +87,8 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
         name: ProjectState.current?.name?.trim() || "Perfboard project",
         sections,
         paper,
+        ink,
+        scale: printScale(barMeasured),
         iconFor: ref => icons.get(ref)?.icon,
       });
       onClose();
@@ -92,11 +116,30 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
           <span>Paper</span>
           <SegmentedControl id="pdfPaperSwitch" options={PAPER_OPTIONS} value={paper} onChange={setPaper}/>
         </div>
+        <div className="pdf-paper">
+          <span>Board pictures</span>
+          <SegmentedControl id="pdfInkSwitch" options={INK_OPTIONS} value={ink} onChange={setInk}/>
+        </div>
+        {printsTrueScale && (
+          <div className="pdf-bar">
+            <label className="pdf-bar-field">
+              <span>The {CHECK_BAR_MM} mm bar measured</span>
+              <input type="number" inputMode="decimal" min={CHECK_BAR_RANGE.min} max={CHECK_BAR_RANGE.max} step="0.1"
+                     value={bar} aria-invalid={barWrong} aria-describedby="pdfBarHint" onChange={e => setBar(e.target.value)}/>
+              <span>mm</span>
+            </label>
+            <p id="pdfBarHint">{barWrong
+              ? `Enter a length from ${CHECK_BAR_RANGE.min} to ${CHECK_BAR_RANGE.max} mm.`
+              : barMeasured === CHECK_BAR_MM
+                ? "Printed too small or too big? Measure the bar on the 1:1 pages and enter it here."
+                : `The 1:1 pages are corrected to ${Math.round(printScale(barMeasured) * 1000) / 10}%. Print with the same settings as before.`}</p>
+          </div>
+        )}
       </div>
       <div className="modal-footer projects-footer">
         <span className="projects-footer-hint">Opens your browser's print dialog: choose <strong>Save as PDF</strong> as the printer.</span>
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" disabled={!offered.some(section => chosen.has(section.id)) || busy} onClick={() => void exportPdf()}>Export PDF</button>
+        <button className="btn-primary" disabled={!offered.some(section => chosen.has(section.id)) || barWrong || busy} onClick={() => void exportPdf()}>Export PDF</button>
       </div>
     </Modal>
   );

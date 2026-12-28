@@ -1,0 +1,155 @@
+1
+00:00:01,100 --> 00:00:03,610
+This board doesn't exist yet.
+
+2
+00:00:04,167 --> 00:00:09,717
+Nobody has soldered it, and there's no battery. But it's already running.
+
+3
+00:00:10,067 --> 00:00:13,801
+This is the circuit simulator in Perfboard Designer.
+
+4
+00:00:13,811 --> 00:00:17,777
+Let's power some things up, and then let's break one.
+
+5
+00:00:18,826 --> 00:00:23,896
+Here's that same board, switched off. Click Simulate, or just press O.
+
+6
+00:00:24,098 --> 00:00:27,344
+It's in beta, and the results are estimates.
+
+7
+00:00:27,354 --> 00:00:31,648
+So think of it as a lab partner, not a safety inspector.
+
+8
+00:00:32,133 --> 00:00:33,609
+And we have power.
+
+9
+00:00:33,619 --> 00:00:41,033
+Red wires are at a high voltage, blue ones are low, and the moving dots are the current.
+
+10
+00:00:41,238 --> 00:00:45,658
+Point at any part to read it, live, while it runs.
+
+11
+00:00:46,929 --> 00:00:51,599
+It's a bit quick to follow, though. So slow down time.
+
+12
+00:00:51,799 --> 00:00:55,861
+At a tenth of the speed, you can watch each clock pulse arrive,
+
+13
+00:00:55,871 --> 00:00:58,219
+and the light move one step along.
+
+14
+00:00:58,721 --> 00:01:03,791
+The scope shows the same thing: the clock in orange, and one of the outputs in blue.
+
+15
+00:01:04,491 --> 00:01:11,321
+Want a faster chase? Change one resistor, from 68k to 22k. You don't even have to stop it.
+
+16
+00:01:14,367 --> 00:01:20,077
+Next, something with a bit of muscle: a switch, a relay and a motor.
+
+17
+00:01:20,300 --> 00:01:23,061
+Click the switch, right there on the board.
+
+18
+00:01:23,071 --> 00:01:27,280
+The relay pulls in, red turns to green, and the motor spins up.
+
+19
+00:01:27,700 --> 00:01:32,930
+Give the motor some work to do, and it slows down and draws more current, like a real one.
+
+20
+00:01:33,956 --> 00:01:39,976
+Now let's be mean to it. That's a five volt relay, so naturally, we'll give it twelve.
+
+21
+00:01:40,536 --> 00:01:44,443
+The motor gets too much voltage, and the relay's coil overheats.
+
+22
+00:01:44,453 --> 00:01:47,846
+On a real bench, you'd smell that before you read it.
+
+23
+00:01:49,508 --> 00:01:53,433
+This is my favourite part. The same circuit, twice:
+
+24
+00:01:53,443 --> 00:01:57,298
+the drawing on the left, the board on the right.
+
+25
+00:01:57,498 --> 00:02:03,608
+Flip the switch, and in the drawing, the motor runs. On the board, nothing.
+
+26
+00:02:04,458 --> 00:02:07,634
+The drawing is right. The board is missing a wire.
+
+27
+00:02:07,644 --> 00:02:12,318
+The simulator runs what you actually wired, not what you meant to wire.
+
+28
+00:02:12,619 --> 00:02:16,169
+So add the wire, and there it goes.
+
+29
+00:02:18,690 --> 00:02:23,564
+It makes sound, too. Here's a light sensor, a timer and a buzzer.
+
+30
+00:02:23,574 --> 00:02:27,030
+The brighter the light, the higher the note.
+
+31
+00:02:27,232 --> 00:02:31,022
+Which means, if you're careful with the light...
+
+32
+00:02:42,764 --> 00:02:46,074
+Every one of those notes came out of the simulated circuit.
+
+33
+00:02:47,259 --> 00:02:50,407
+Or play a recording through your circuit.
+
+34
+00:02:50,417 --> 00:02:56,959
+This one is a resistor and two diodes, the trick behind a lot of distortion pedals.
+
+35
+00:02:57,159 --> 00:02:58,709
+Here's the clean guitar.
+
+36
+00:03:01,460 --> 00:03:04,290
+And here's what the circuit does to it.
+
+37
+00:03:11,833 --> 00:03:16,263
+It's still a simulation, so check the real board before you power it.
+
+38
+00:03:16,633 --> 00:03:21,340
+But it's free, it runs in your browser, and it's one key away.
+
+39
+00:03:21,350 --> 00:03:23,783
+Press O, and see what happens.

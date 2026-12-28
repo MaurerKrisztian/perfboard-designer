@@ -1,15 +1,18 @@
+import {confirmSimulation} from "../simulation-notice";
 import {boardSizeMm} from "../project-file/board-size";
-import {breadboardShape} from "../project-file/breadboard";
+import {breadboardSummary} from "../project-file/breadboard";
 import {initialLayout, layoutProject, LayoutKind} from "../project-file/layouts";
 import {DEFAULT_WIRE_COLOR, partIcons, SOLDER_COLOR, solderJoints} from "../board-render";
 import {embeddedIcons} from "../features/project/embedded-icons";
-import {downloadHostedProject, hostedProjectAddress} from "../features/project/hosted-project";
+import {downloadHostedProject, hostedProjectAddress, isPublishedBoard} from "../features/project/hosted-project";
 import {exportProjectPdf, PdfSection} from "../features/project/project-document";
 import {regionalPaper} from "../features/project/print-style";
 import {fetchLiveProject, fetchStoredProject} from "../features/project/project-storage";
 import {descriptionHtml} from "../project-file/description";
 import {computeNets, Net, Netlist, pinName} from "../project-file/nets";
-import {billOfMaterials, groupPartList, partList, PartListGroup, PartListRow} from "../project-file/part-list";
+import {datasheetAddress, datasheetLabel, datasheetTitle, PartDatasheet} from "../parts/datasheets";
+import {groupDatasheet, partDatasheets} from "../project-file/part-datasheets";
+import {billOfMaterials, groupPartList, partList, PartListRow} from "../project-file/part-list";
 import {partMentions} from "../project-file/part-mentions";
 import {ProjectFile} from "../project-file/project-file";
 import {Rail, supplyRails} from "../project-file/rails";
@@ -18,11 +21,12 @@ import {decodeEmbeddedProject, linkedProjectName, makeShareFragment, readShareFr
 import {isSolderPath} from "../project-file/wire-path";
 import {stripCell, wireColorText, wireList, WireListRow, wireListNote, wireListSum, wireTotalLength} from "../project-file/wire-list";
 import {BoardPicture, connectLights, lightsFor} from "./board-picture";
-import {openBoardZoom} from "./board-zoom";
+import {type LayOver, openBoardZoom} from "./board-zoom";
 import {viewSwitch} from "./view-switch";
 import {icon, IconName} from "./view-icons";
 import {buildGuide} from "./build-guide";
 import {previewChanges} from "./preview-changes";
+import type {RunOnPage} from "./run/run-circuit";
 import {Preview, watchProject} from "./watch-project";
 
 // The shared board's page (view/index.html): a share link's board for reading, with its description,
@@ -34,13 +38,17 @@ import {Preview, watchProject} from "./watch-project";
 // The board can be seen as it looks, in the circuit view or from the solder side, and up close
 // (board-zoom.ts), and every part, pin, wire and net the page names lights up on it (board-picture.ts). The PDF is the editor's project PDF.
 // "Build it step by step" turns the page into the board's build guide (build-guide.ts), whose ticks
-// are the one thing the page keeps, in the browser.
+// are the one thing the page keeps, in the browser. "See it run" runs its circuit on the picture (run/), with
+// the simulator loaded when it's asked for.
 //
 // A link can hold anything, so everything from it goes in as text. There are two exceptions, both
 // made safe: the description comes from descriptionHtml, which escapes all of it, and the picture is
 // an <img>, in which an SVG can't run scripts or fetch anything, whatever got into it.
 
 const page = document.getElementById("viewPage") as HTMLElement;
+
+// Under the picture while its circuit runs.
+const RUN_HINT = "Running. Press a button or turn a knob on the picture, point at a wire to read it, click one to put the scope on it.";
 
 // The PDF's sections, as the editor's Export PDF picks them unless told otherwise.
 const PDF_SECTIONS: PdfSection[] = ["overview", "description", "schematic", "breadboard", "board", "circuit", "components", "shopping", "wires", "build", "nets", "checks"];
@@ -114,8 +122,10 @@ function statsList(project: ProjectFile, rows: PartListRow[], nets: Net[]): HTML
   const solderPaths = project.wires.length - jumpers;
   const list = element("ul", "view-stats");
   list.append(
-    ...(board.type === "breadboard"
-      ? [stat("board", breadboardShape(board.size).name, "breadboard"), stat("ruler", String(breadboardShape(board.size).tiePoints), "holes")]
+    ...(board.panels ? [stat("board", String(board.panels.length), "boards"),
+      stat("ruler", String(board.panels.reduce((total, p) => total + p.cols * p.rows, 0)), "holes")]
+      : board.type === "breadboard"
+      ? [stat("board", breadboardSummary(board).name, "breadboard"), stat("ruler", String(breadboardSummary(board).tiePoints), "holes")]
       : [stat("board", `${board.cols} × ${board.rows}`, `holes · ${board.type}`), stat("ruler", `${mm(size.width)} × ${mm(size.height)}`, size.nominal ? "mm" : "mm (approx.)")]),
     stat("chip", String(rows.length), rows.length === 1 ? "part" : "parts"),
     stat("nets", String(nets.length), nets.length === 1 ? "net" : "nets"),
@@ -137,19 +147,35 @@ function refButton(ref: string, title: string): HTMLButtonElement {
   return button;
 }
 
-function partsTable(groups: PartListGroup[], icons: Map<string, string>): HTMLElement {
+// A part's datasheet, in a tab of its own. The link on a part of the board's maker's own is theirs, as one
+// in the description is.
+function datasheetLink(part: string, sheet: PartDatasheet): HTMLAnchorElement {
+  const link = element("a", "view-datasheet");
+  link.href = datasheetAddress(sheet);
+  link.target = "_blank";
+  link.rel = sheet.own ? "noopener noreferrer nofollow ugc" : "noopener noreferrer";
+  link.title = datasheetTitle(sheet);
+  link.setAttribute("aria-label", `${part}: ${link.title}`);
+  link.append(icon("datasheet"));
+  if (sheet.example || sheet.drawing) link.append(datasheetLabel(sheet));
+  return link;
+}
+
+function partsTable(project: ProjectFile, icons: Map<string, string>): HTMLElement {
+  const sheets = partDatasheets(project);
   const table = element("table", "view-table");
   const head = table.createTHead().insertRow();
   for (const [title, className] of [["Part", "view-col-part"], ["Value", ""], ["Qty", "view-col-qty"], ["Refs", ""]]) head.append(element("th", className, title));
   const body = table.createTBody();
-  for (const group of groups) {
+  for (const group of groupPartList(billOfMaterials(project))) {
     const row = body.insertRow();
     const part = row.insertCell();
     part.className = "view-col-part";
     // One line a part: what kind it is goes in its tooltip.
     const name = element("span", "view-part-name", group.part);
     if (group.type.length) name.title = group.type.join(" › ");
-    part.append(iconTile(group.hardwareIcon ?? icons.get(group.refs[0]), true), name);
+    const sheet = groupDatasheet(group, sheets);
+    part.append(iconTile(group.hardwareIcon ?? icons.get(group.refs[0]), true), name, ...(sheet ? [datasheetLink(group.part, sheet)] : []));
     row.insertCell().textContent = group.value ?? "";
     const quantity = row.insertCell();
     quantity.className = "view-col-qty";
@@ -282,49 +308,102 @@ function pdfButton(project: ProjectFile, name: string, icons: Map<string, string
   });
 }
 
-// The board's picture, with its view switch and a way to see it up close.
-function boardFigure(picture: BoardPicture, name: string): {figure: HTMLElement; caption: HTMLElement} {
+// The board's picture, with its view switch and a way to see it up close, with whatever `over` says lies
+// over it then. `box` holds the picture and nothing else.
+interface BoardFigure {
+  figure: HTMLElement;
+  caption: HTMLElement;
+  box: HTMLElement;
+  image: HTMLImageElement;
+}
+
+function boardFigure(picture: BoardPicture, name: string, over: () => LayOver | undefined = () => undefined): BoardFigure {
   const figure = element("figure", "view-board");
   const bar = element("div", "view-board-bar");
   const closeUp = element("button", "view-board-expand");
   closeUp.type = "button";
   closeUp.title = "See the board up close, full screen";
   closeUp.append(icon("expand"), element("span", "", "Full screen"));
-  closeUp.addEventListener("click", () => openBoardZoom(picture, name));
+  closeUp.addEventListener("click", () => openBoardZoom(picture, name, over()));
   bar.append(viewSwitch(picture).element, closeUp);
 
   const frame = element("button", "view-board-frame");
   frame.type = "button";
   frame.setAttribute("aria-label", "See the board up close, full screen");
-  frame.append(picture.image(`The board "${name}", with its parts and wires`));
-  frame.addEventListener("click", () => openBoardZoom(picture, name));
+  const image = picture.image(`The board "${name}", with its parts and wires`);
+  frame.append(image);
+  frame.addEventListener("click", () => openBoardZoom(picture, name, over()));
+  const box = element("div", "view-board-box");
+  box.append(frame);
 
   const caption = element("figcaption");
   caption.setAttribute("aria-live", "polite");
-  figure.append(bar, frame, caption);
-  return {figure, caption};
+  figure.append(bar, box, caption);
+  return {figure, caption, box, image};
 }
 
 // The picture on show, kept to let go of it when the page shows another board.
 let shownPicture: BoardPicture | undefined;
+// Its circuit, while it runs.
+let running: RunOnPage | undefined;
+
+function stopRunning() {
+  running?.stop();
+  running = undefined;
+}
 
 async function showBoard(project: ProjectFile, name: string, skipped: number, isCurrent: () => boolean) {
   const svgIcons = await embeddedIcons(project);
   if (!isCurrent()) return;
 
+  stopRunning();
   shownPicture?.dispose();
   const picture = shownPicture = new BoardPicture(project, svgIcons);
-  const {figure, caption} = boardFigure(picture, name);
+  const {figure, caption, box, image} = boardFigure(picture, name, () => running?.over);
 
   const main = element("div", "view-main");
   // Building it: the guide in place of the page's other sections, and back.
   const guide = buildGuide({
     project, picture, icons: partIcons(project), tile: src => iconTile(src, true),
     onToggle: open => {
+      if (open) endRun();
       for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = open;
     },
   });
   main.append(guide.element);
+
+  // Its circuit running, in place of the page's other sections too.
+  const showOnlyRun = () => {
+    if (!running) return;
+    for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = child !== running.element;
+    caption.textContent = RUN_HINT;
+  };
+  let captionBefore = "";
+  const endRun = () => {
+    if (!running) return;
+    stopRunning();
+    for (const child of main.children) if (child !== guide.element) (child as HTMLElement).hidden = false;
+    caption.textContent = captionBefore;
+  };
+  function playbackFailed(error: unknown) {
+    if (!isCurrent()) return;
+    console.error("Simulator stopped", error);
+    endRun();
+    caption.textContent = "Simulator stopped. You can still view the board.";
+  }
+  async function run(scroll: boolean) {
+    if (running || !await confirmSimulation() || !isCurrent()) return;
+    const {runCircuit} = await import("./run/run-circuit");
+    // Asked for twice, or another board shown meanwhile.
+    if (running || !isCurrent()) return;
+    guide.close();
+    picture.light(undefined);
+    captionBefore = caption.textContent ?? "";
+    running = runCircuit({project, picture, box, image, close: endRun, failed: playbackFailed});
+    main.append(running.element);
+    showOnlyRun();
+    if (scroll) figure.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  }
 
   const head = element("header", "view-head");
   const file = project;
@@ -337,7 +416,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     shown = kind;
     stopLights?.();
     picture.light(undefined);
-    main.replaceChildren(guide.element);
+    main.replaceChildren(guide.element, ...(running ? [running.element] : []));
     const project = layoutProject(file, kind);
     const icons = partIcons(project);
     const rows = partList(project);
@@ -346,6 +425,17 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     const actions = element("div", "view-actions");
     actions.append(
       linkButton("Open a copy in the editor", editorLink(), "button", "pencil"),
+      ...(rows.length || file.schematic?.symbols.length ? [actionButton("See it run", "play", "Run the circuit: its lights, its voltages and currents, its buttons and knobs", async button => {
+        button.disabled = true;
+        try {
+          await run(true);
+        } catch (err) {
+          console.error(err);
+          button.lastChild?.replaceWith("The simulator couldn't be loaded");
+          return;
+        }
+        button.disabled = false;
+      })] : []),
       ...(kind === "board" ? [actionButton("Build it step by step", "iron", "Its build guide: the parts a step at a time, lowest first, marked on the board, to tick off as you solder them", () => guide.open())] : []),
       pdfButton(file, name, icons, kind), threeDButton(viewer => viewer.openViewer3d(project)),
     );
@@ -360,7 +450,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
       lit.push(description);
     }
     if (rows.length) {
-      const parts = section("Components", "chip", partsTable(groupPartList(billOfMaterials(project)), icons));
+      const parts = section("Components", "chip", partsTable(project, icons));
       main.append(parts);
       lit.push(parts);
     }
@@ -384,7 +474,8 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
       hint: "Point at or tap a part, pin, wire or net on this page to find it on the board.",
       lightOf: lightsFor(project, nets),
     });
-
+    captionBefore = caption.textContent ?? "";
+    showOnlyRun();
   }
   showDetails();
   picture.onViewChange(showDetails);
@@ -398,13 +489,21 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
   content.push(layout);
   page.replaceChildren(...content);
   document.title = `${name} | Perfboard Designer`;
-  // Being built here last time: carry on.
-  if (guide.resume && picture.view !== "breadboard") guide.open(false);
+  // Being built here last time: carry on. A link may ask for the guide itself (a published build's Build it
+  // step by step), or for its circuit running.
+  const asked = new URLSearchParams(location.hash.slice(1));
+  if (asked.get("run") === "1") void run(false).catch(playbackFailed);
+  else if ((guide.resume || asked.get("guide") === "1") && picture.view !== "breadboard") guide.open(false);
 }
 
-// A hosted project is downloaded only once the visitor agrees, as that shows the other site the visit.
-function askBeforeDownloading(link: Extract<ShareLink, {kind: "hosted"}>, isCurrent: () => boolean) {
+// A hosted project is downloaded only once the visitor agrees, as that shows the other site the visit: but for a
+// published build's board, which comes from Perfboard Designer's own builds site.
+function showHosted(link: Extract<ShareLink, {kind: "hosted"}>, isCurrent: () => boolean) {
   const url = hostedProjectAddress(link);
+  if (isPublishedBoard(url)) {
+    void show(link, () => downloadHostedProject(url), isCurrent);
+    return;
+  }
   const download = element("button", "button", "Download and show it");
   download.type = "button";
   download.addEventListener("click", () => void show(link, () => downloadHostedProject(url), isCurrent));
@@ -520,7 +619,7 @@ function showPreview(key: string) {
     caption.textContent = view === "schematic" ? plural(project.schematic?.symbols.length ?? 0, "symbol")
       : `${project.board.cols} × ${project.board.rows} ${project.board.type} · ${plural(rows.length, "part")} · ${plural(project.wires.length, "wire")}`;
     if (rows.length) {
-      const parts = section("Components", "chip", partsTable(groupPartList(billOfMaterials(project)), partIcons(project)));
+      const parts = section("Components", "chip", partsTable(project, partIcons(project)));
       main.append(parts);
       const nets = computeNets(project).nets.filter(net => net.pins.length > 1);
       stopLights = connectLights({containers: [parts], picture, figure, caption, hint: caption.textContent, lightOf: lightsFor(project, nets)});
@@ -599,6 +698,7 @@ function showLinkedBoard() {
   const shown = ++showing;
   stopPreview?.();
   stopPreview = undefined;
+  stopRunning();
   document.querySelector<HTMLDialogElement>("dialog.view-zoom")?.close();
   if (location.hash.startsWith("#watch=")) {
     shownPicture?.dispose();
@@ -613,7 +713,7 @@ function showLinkedBoard() {
     return;
   }
   try {
-    if (link.kind === "hosted") askBeforeDownloading(link, isCurrent);
+    if (link.kind === "hosted") showHosted(link, isCurrent);
     else void show(link, () => link.kind === "stored" ? fetchStoredProject(link.id) : link.kind === "live" ? fetchLiveProject(link.key) : decodeEmbeddedProject(link), isCurrent);
   } catch (err) {
     console.error(err);

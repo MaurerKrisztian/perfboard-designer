@@ -53,6 +53,7 @@
             "Auto-placer: lays out the schematic's parts in one click, connectors at the edges",
             "Autorouter: wires the connections your circuit needs in one click, on perfboard or stripboard",
             "Save, load and PNG export",
+            "Publish a build as a page of its own, with photos, a 3D view, parts list and build steps, for others to react to and copy",
             "MCP server for designing boards with AI agents"
           ],
           "applicationCategory": "DesignApplication",
@@ -89,10 +90,12 @@
       <a class="nav-extra" href="#circuit-view">Circuit view</a>
       <a class="nav-extra" href="#stripboard">Stripboard</a>
       <a class="nav-extra" href="#3d-view">3D view</a>
-      <a href="#how-it-works">How it works</a>
+      <a class="nav-extra" href="#how-it-works">How it works</a>
       <a href="#faq">FAQ</a>
       <a href="guide/">Guide</a>
+      <a href="examples/">Examples</a>
       <a href="learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
       <a href="mcp-server/">AI agents</a>
       <a class="nav-extra" href="contributors/">Contributors</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
@@ -138,13 +141,13 @@
       <div class="hero-media">
         <figure class="hero-shot">
           <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">3D view</span></div>
-          <img src="images/hero-amp-3d.webp" width="1440" height="792" fetchpriority="high"
-               alt="A stereo audio amplifier on a perfboard, rendered in Perfboard Designer's 3D view: two TDA2030A power amplifier chips, electrolytic capacitors, RCA jacks, a dual potentiometer, a fuse holder, a DC barrel jack and screw terminals" />
+          <img src="images/blinker-3d.webp" width="1500" height="990" fetchpriority="high"
+               alt="The 555 LED blinker in 3D with a red LED, timer, capacitors and screw terminal" />
         </figure>
         <figure class="hero-shot hero-inset">
           <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Layout</span></div>
-          <img src="images/hero-amp-board.webp" width="1440" height="751"
-               alt="The same amplifier as a 2D layout in the Perfboard Designer editor, with components and wires on the hole grid" />
+          <img src="images/learn/blinker-perfboard.webp" width="1440" height="1074"
+               alt="The 555 LED blinker on green perfboard with silver solder paths and a red jumper" />
         </figure>
       </div>
     </section>
@@ -206,7 +209,7 @@
 
     <section id="demo" class="section">
       <h2>Watch a circuit go from schematic to breadboard to finished perfboard</h2>
-      <p class="section-lead">A narrated tour: a 555 LED blinker drawn as a schematic, tried on a breadboard,
+      <p class="section-lead">Follow a 555 LED blinker drawn as a schematic, tried on a breadboard,
         laid out on a perfboard, wired by the autorouter, checked, seen in 3D and built step by step, then
         stripboard, KiCad import, parts on the case, bigger boards, custom parts, sharing and designing with AI.</p>
       <figure class="hero-shot demo-video">
@@ -287,8 +290,8 @@
       <a class="showcase-media" href="watch/schematic-editor/" aria-label="Watch the schematic editor showcase">
         <figure class="hero-shot">
           <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Schematic and board</span></div>
-          <img src="images/schematic-and-board.webp" width="1440" height="810" loading="lazy" decoding="async"
-               alt="The TIMING net highlighted in pink on the 555 LED blinker schematic and the matching perfboard layout" />
+          <img src="images/schematic-and-board.webp" width="1800" height="1125" loading="lazy" decoding="async"
+               alt="The 555 LED blinker schematic beside its perfboard layout" />
         </figure>
       </a>
     </section>
@@ -318,7 +321,7 @@
         </figure>
         <figure class="hero-shot showcase-inset">
           <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">As it looks</span></div>
-          <img src="images/circuit-view-realistic.webp" width="1000" height="746" loading="lazy" decoding="async"
+          <img src="images/learn/blinker-perfboard.webp" width="1440" height="1074" loading="lazy" decoding="async"
                alt="The same blinker as it normally looks in the editor: the green perfboard with its real parts and silver wires" />
         </figure>
       </div>
@@ -344,12 +347,12 @@
       <div class="showcase-media">
         <figure class="hero-shot">
           <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Stripboard layout</span></div>
-          <img src="images/stripboard-layout.webp" width="1440" height="864" loading="lazy" decoding="async"
+          <img src="images/learn/blinker-stripboard.webp" width="1440" height="1074" loading="lazy" decoding="async"
                alt="An NE555 LED blinker laid out on a stripboard in Perfboard Designer: copper strips, strip cuts under the chip so its pin rows don't short, resistors R1 to R3, capacitors C1 and C2, LED D1 and wire links" />
         </figure>
         <figure class="hero-shot showcase-inset">
           <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Copper side</span></div>
-          <img src="images/stripboard-copper-side.webp" width="1000" height="621" loading="lazy" decoding="async"
+          <img src="images/stripboard-copper-side.webp" width="1440" height="1074" loading="lazy" decoding="async"
                alt="The copper side of the same stripboard in the 3D view: copper strips, the cuts under the chip, and a solder joint on every lead" />
         </figure>
       </div>
@@ -374,9 +377,43 @@
       </div>
       <figure class="hero-shot">
         <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-        <img src="images/board-3d-detail.webp" width="1000" height="660" loading="lazy" decoding="async"
-             alt="Close-up of the 3D view of a stereo amplifier board: a red RCA jack, a dual potentiometer, TDA2030A power amplifier chips, a fuse holder, electrolytic capacitors, resistors and jumper wires" />
+        <img src="images/blinker-3d.webp" width="1500" height="990" loading="lazy" decoding="async"
+             alt="The 555 LED blinker in 3D with a red LED, timer, capacitors and screw terminal" />
       </figure>
+    </section>
+
+    <section id="community-builds" class="section showcase showcase-reverse">
+      <div class="showcase-text">
+        <p class="eyebrow">New · Community builds</p>
+        <h2>Built it? Show it off</h2>
+        <p>
+          Publish your board as a page of its own, with your photos and the story behind it. The 3D
+          view, the wiring, the parts list and the step by step build guide come straight from your
+          project, so it takes about five minutes.
+        </p>
+        <ul class="showcase-list">
+          <li>Readers light up its LEDs: <strong>Nice work</strong>, <strong>Clean wiring</strong>, <strong>Clever</strong> or <strong>I'd build it</strong>.</li>
+          <li>Anyone can open a copy in the designer and build it too, with your name on it.</li>
+          <li>Every build has an address of its own to share, and one worth finding in a search.</li>
+        </ul>
+        <div class="hero-actions">
+          <a class="button" href="https://builds.perfboarddesigner.com/">See community builds →</a>
+          <a class="button button-ghost" href="app/#publish">Publish yours</a>
+          <a class="button button-ghost" href="watch/community-builds/">Watch how (0:38)</a>
+        </div>
+      </div>
+      <div class="showcase-media">
+        <figure class="hero-shot">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">A published build</span></div>
+          <img src="images/community-build.webp" width="1440" height="1175" loading="lazy" decoding="async"
+               alt="A published build's page: an LM386 mini amplifier on a perfboard, with its title, its author and a large 3D picture of the board with its speaker, jacks and switch" />
+        </figure>
+        <figure class="hero-shot showcase-inset">
+          <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Reactions</span></div>
+          <img src="images/community-build-reactions.webp" width="676" height="318" loading="lazy" decoding="async"
+               alt="Four LEDs to light up under a build: Nice work, Clean wiring, Clever and I'd build it, three of them lit" />
+        </figure>
+      </div>
     </section>
 
     <section id="how-it-works" class="section">
@@ -414,7 +451,7 @@
         </details>
         <details>
           <summary>Where are my designs saved?</summary>
-          <p>On your own device. Your projects are saved in this browser automatically as you edit: open, rename, duplicate or delete them from File → Open Project. "Save Project to File" downloads a project file you can import again or share. Nothing is uploaded to a server unless you ask for it: a short share link stores a copy of the board so the link can be short, and if you sign in with Google (optional), the projects you keep in your account are stored there too. If you accept analytics cookies, Google Analytics counts which pages are visited and which features are used, never what's on your boards; Cookie settings at the foot of the page changes that. The <a href="privacy/">privacy policy</a> has the details.</p>
+          <p>On your own device. Your projects are saved in this browser automatically as you edit: open, rename, duplicate or delete them from File → Open Project. "Save Project to File" downloads a project file you can import again or share. Nothing is uploaded to a server unless you ask for it: a short share link stores a copy of the board so the link can be short, a build you publish gets a public page, and if you sign in with Google (optional), the projects you keep in your account are stored there too. If you accept analytics cookies, Google Analytics counts which pages are visited and which features are used, never what's on your boards; Cookie settings at the foot of the page changes that. The <a href="privacy/">privacy policy</a> has the details.</p>
         </details>
         <details>
           <summary>Does it work for stripboard (Veroboard)?</summary>
@@ -426,22 +463,22 @@
         </details>
         <details>
           <summary>Does it simulate or check my circuit?</summary>
-          <p>It checks the wiring, not the circuit. The Nets panel shows which pins are connected to which, and points out pins left unconnected, wires that connect nothing and polarized parts in backwards. The <a href="#circuit-view">circuit view</a> gives every net its own colour, and Required connections ticks off the nets of your schematic as you wire them, or the autorouter wires them for you. It doesn't simulate how the circuit behaves.</p>
+          <p>Both. Press Simulate and the circuit runs on your board, breadboard or schematic: LEDs light up, current flows along the wires, buttons and knobs work, and a scope draws the voltages. It tells you what would burn out or is missing. It doesn't run a microcontroller's program: you set its pins by hand. The wiring is checked as you draw: the Nets panel shows which pins are connected to which, and points out pins left unconnected, wires that connect nothing and polarized parts in backwards. The <a href="#circuit-view">circuit view</a> gives every net its own colour, and Required connections ticks off the nets of your schematic as you wire them, or the autorouter wires them for you.</p>
         </details>
         <details>
           <summary>Can I contribute?</summary>
           <p>Please do! Bug reports, ideas and pull requests are welcome on <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>, and you can talk them over on <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>. See the <a href="contributors/">contributors</a> who already helped.</p>
         </details>
         <details>
-          <summary>Where can I ask a question or show my build?</summary>
-          <p>Join the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a>. Show your boards and finished builds, ask about circuits, layouts and soldering, and tell us what you'd like the editor to do next. Beginners are very welcome.</p>
+          <summary>Where can I show my build, or ask a question?</summary>
+          <p>Publish it: <strong>File › Publish Build…</strong> in the designer gives your board a page of its own among the <a href="https://builds.perfboarddesigner.com/">community builds</a>, where people react to it and can build their own copy. For questions and a chat, join the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a>: ask about circuits, layouts and soldering, and tell us what you'd like the editor to do next. Beginners are very welcome.</p>
         </details>
       </div>
     </section>
 
     <section class="cta">
       <h2>Ready to plan your next build?</h2>
-      <p>Open the designer and lay out your first board in a few minutes. New to perfboard or soldering? Start with the <a href="learn/">guides</a>: <a href="learn/perfboard-layout/">how to plan a perfboard layout</a>, <a href="learn/how-to-solder/">how to solder</a>, or <a href="learn/555-led-blinker/">build a 555 LED blinker</a> step by step. Stuck, or want to show what you made? Come say hi on <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>.</p>
+      <p>Open the designer and lay out your first board in a few minutes. New to perfboard or soldering? Start with the <a href="learn/">guides</a>: <a href="learn/perfboard-layout/">how to plan a perfboard layout</a>, <a href="learn/how-to-solder/">how to solder</a>, or <a href="learn/555-led-blinker/">build a 555 LED blinker</a> step by step. Want ideas? Look through what others <a href="https://builds.perfboarddesigner.com/">have built</a>. Stuck? Come say hi on <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>.</p>
       <a class="button" href="app/">Open the designer →</a>
     </section>
   </main>
@@ -456,12 +493,15 @@
       <a href="app/">Designer</a>
       <a href="watch/">Demo video</a>
       <a href="guide/">Guide</a>
+      <a href="examples/">Examples</a>
       <a href="learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
       <a href="mcp-server/">MCP server</a>
       <a href="contributors/">Contributors</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
       <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">Report a bug</a>
+      <a href="terms/">Simulator terms</a>
       <a href="privacy/">Privacy</a>
       <a href="#cookie-settings" data-consent-settings>Cookie settings</a>
     </nav>

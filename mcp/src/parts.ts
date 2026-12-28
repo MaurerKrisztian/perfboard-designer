@@ -1,6 +1,6 @@
 import {
-  ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
-  ComponentDefinition, getCategoryPath, IC_DEFINITIONS, IcDefinition, isModuleCategory, PartKind, type PartFront, partPins,
+  ADVANCED_COMPONENT_DEFINITIONS, AdvancedComponentDefinition, type Box, bridgeGap, CATALOG_CATEGORIES, CategoryId, COMPONENT_DEFINITIONS,
+  ComponentDefinition, freeOnOneBoard, getCategoryPath, CATALOG_ICS, IcDefinition, inches, isModuleCategory, newFootprint, PartKind, type PartFront, partPins,
   type PartSide, PinOffset, type ProjectFile, Rotation, SavedIc, SMD_PACKAGES, turnedSide,
 } from "./editor";
 import {plural} from "./text";
@@ -47,6 +47,7 @@ export interface CatalogPin {
 }
 
 export interface AdvancedCatalogPart extends CatalogPartBase {
+  approximateFootprint?: true;
   kind: "advanced-component";
   valueUnit?: string;
   // The user picks the block's rows and cols (header pins): pins form a rows x cols lattice whose
@@ -138,12 +139,13 @@ function advancedPart(def: AdvancedComponentDefinition): AdvancedCatalogPart {
     kind: "advanced-component", id: def.id, name: def.name, category: categoryName(def.category),
     ...(def.keywords ? {keywords: def.keywords} : {}), refPrefix: def.refPrefix,
     ...(def.unit ? {valueUnit: def.unit} : {}),
+    approximateFootprint: def.approximateFootprint,
     sizable: def.gridSizable === true,
     pins: def.pinOffsets.map((o, i) => ({pin: i + 1, ...(def.pinLabels?.[i] ? {label: def.pinLabels[i]} : {}), ...offset(o)})),
     coveredHoles: (def.shadedOffsets ?? []).map(offset),
     body: bodyBox({
       placedIcs: [],
-      placedAdvancedComponents: [{ref: "X1", definitionId: def.id, at: [0, 0], rotation: 0, rows: 1, cols: 1}],
+      placedAdvancedComponents: [{ref: "X1", definitionId: def.id, at: [0, 0], rotation: 0, rows: 1, cols: 1, ...newFootprint({definitionId: def.id})}],
     }),
     ...(def.front ? {front: frontOf(def.front)} : {}),
   };
@@ -165,7 +167,7 @@ function icPart(def: IcDefinition): IcCatalogPart {
 export const CATALOG: readonly CatalogPart[] = [
   ...COMPONENT_DEFINITIONS.map(standardPart),
   ...ADVANCED_COMPONENT_DEFINITIONS.map(advancedPart),
-  ...IC_DEFINITIONS.map(icPart),
+  ...CATALOG_ICS.map(icPart),
 ];
 
 export function findPart(id: string): CatalogPart | undefined {
@@ -252,7 +254,7 @@ export function exampleEntry(part: CatalogPart, at: [number, number] = [1, 1], r
     case "advanced-component":
       return {
         list: "placedAdvancedComponents",
-        entry: {ref, definitionId: part.id, at, rotation: 0, rows: 1, cols: part.sizable ? 4 : 1},
+        entry: {ref, definitionId: part.id, at, rotation: 0, rows: 1, cols: part.sizable ? 4 : 1, ...newFootprint({definitionId: part.id})},
       };
     case "ic":
       return {list: "placedIcs", entry: icEntry(part, at, 0, ref)};
@@ -266,13 +268,24 @@ export function icEntry(part: IcCatalogPart, at: [number, number], rotation: Rot
   return {
     ref, name: part.name, at, rotation,
     widthPin: turned ? part.heightPin : part.widthPin, heightPin: turned ? part.widthPin : part.heightPin,
-    pinDescription: {...part.pinDescription}, category: IC_DEFINITIONS.find(def => def.id === part.id)?.category ?? "ics",
+    pinDescription: {...part.pinDescription}, category: CATALOG_ICS.find(def => def.id === part.id)?.category ?? "ics",
   };
 }
 
 // What get_part says about `body` and `value`, where they apply.
 const KEEP_BODIES_APART = "Keep other parts' bodies out of it: two bodies overlapping is a warning (edges touching is fine).";
 const FREE_TEXT_VALUE = "`value` is optional free text, e.g. its part number or rating (\"1N5822\", \"12V\", \"2A\"); the component list shows it with the part's name.";
+
+// How a chip or dev board goes on breadboards.
+function breadboardNotes({module, widthPin}: IcCatalogPart): string {
+  const lies = "On a breadboard it lies across the channel: with add_part leave out `rotation` and give `at` as pin 1's hole, in row e (\"e5\").";
+  const pitch = widthPin - 1;
+  const gap = module ? bridgeGap("half", pitch) : undefined;
+  if (gap === undefined) return lies;
+  const free = freeOnOneBoard(pitch);
+  return `${lies} Its header rows are ${inches(pitch)} apart, which leaves ${free ? plural(free, "free hole") : "no free hole"} by the pins down one side; `
+    + `across a breadboard and the one below it there are four by every pin: set_breadboard with arrangement ["A","B"] and gap ${gap}, then \`at\` "A:a5", its top-left pin.`;
+}
 
 // How to place a part, in words, for get_part.
 export function placementNotes(part: CatalogPart): string {
@@ -303,6 +316,7 @@ export function placementNotes(part: CatalogPart): string {
           part.coveredHoles.length ? "`coveredHoles` are holes under its body that nothing else can use." : "",
           "`body` is the box its body takes at rotation 0, in holes from pin 1 like the pins (it reaches past them, sometimes by a hole or more); turned, its corners (left, top) and (right, bottom) turn as offsets do, and the box is between them.",
           KEEP_BODIES_APART,
+          newFootprint({definitionId: part.id}).footprint ? "In a project file keep the entry's `footprint`: 2. Without it the part is read as one placed before its footprint was corrected, on the old, wrong one." : "",
           part.front ? `Its front (its ${part.front.what}) has to face out of the board, so put it at an edge: \`front.faces\` is the way the front faces at each rotation (up: toward row 0, down: toward the last row, left: toward column 0, right: toward the last column).` : "",
           part.valueUnit ? `\`value\` is optional, in ${part.valueUnit}.` : FREE_TEXT_VALUE,
         ].filter(Boolean).join(" ");
@@ -313,6 +327,7 @@ export function placementNotes(part: CatalogPart): string {
         "Rotated 90 or 270, swap widthPin and heightPin in the entry (they describe the part as placed); `at` stays its top-left pin. Use get_pin_positions to see where each pin lands.",
         "The holes between the two pin rows are under the body and can't be used.",
         `\`body\` is the box its body takes at rotation 0, in holes from \`at\`; rotated 90 or 270, swap its right and bottom as you swap widthPin and heightPin. ${KEEP_BODIES_APART}`,
+        breadboardNotes(part),
       ].join(" ");
   }
 }

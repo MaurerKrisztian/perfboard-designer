@@ -34,6 +34,12 @@ const QUAD_GATE_PINS = dualRowPins(
   ["VCC", "4B", "4A", "4Y", "3B", "3A", "3Y"]
 );
 
+// ESP32 DevKit V1, antenna at the top. Both widths have the same header order.
+const ESP32_V1_PINS = dualRowPins(
+  ["EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "D13", "GND", "VIN"],
+  ["D23", "D22", "TX0", "RX0", "D21", "D19", "D18", "D5", "TX2", "RX2", "D4", "D2", "D15", "GND", "3V3"]
+);
+
 export const IC_DEFINITIONS: IcDefinition[] = [
   {
     id: "ne555", category: "ics.timers", name: "NE555 Timer", keywords: ["555", "timer", "oscillator"],
@@ -472,16 +478,17 @@ export const IC_DEFINITIONS: IcDefinition[] = [
       ["GND", "TX", "RX", "GND", "IO9", "IO8", "GND", "IO7", "IO6", "IO5", "IO4", "GND", "IO18", "IO19", "GND"]
     )
   },
-  // DOIT ESP32 DevKit V1, 30-pin: 0.9" between rows (some clones are 1.0" - check yours).
-  // Antenna at the top, USB at the bottom.
+  // DOIT V1: 25.40 mm between header centres, ten intervals spanning eleven columns.
   {
-    id: "esp32-devkit-v1-30", category: "modules.dev-boards", name: "ESP32 DevKit V1 (30-pin)",
-    keywords: ["esp32", "esp", "doit", "wifi", "bluetooth"],
-    widthPin: 10, heightPin: 15,
-    pinDescription: dualRowPins(
-      ["EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "D13", "GND", "VIN"],
-      ["D23", "D22", "TX0", "RX0", "D21", "D19", "D18", "D5", "TX2", "RX2", "D4", "D2", "D15", "GND", "3V3"]
-    )
+    id: "esp32-devkit-v1-30", category: "modules.dev-boards", name: "ESP32 DevKit V1 (1.0\", 30-pin)",
+    keywords: ["esp32", "esp", "doit", "wifi", "bluetooth", "25.4mm"],
+    widthPin: 11, heightPin: 15, pinDescription: ESP32_V1_PINS
+  },
+  // Keep the former footprint for existing layouts and boards measured at 22.86 mm.
+  {
+    id: "esp32-devkit-v1-30-narrow", category: "modules.dev-boards", name: "ESP32 DevKit V1 (0.9\" legacy, 30-pin)",
+    keywords: ["esp32", "esp", "wifi", "bluetooth", "narrow", "22.86mm"],
+    widthPin: 10, heightPin: 15, pinDescription: ESP32_V1_PINS
   },
   // Espressif ESP32-DevKitC V4, 38-pin: 1.0" between rows. Antenna at the top, USB at the bottom.
   {
@@ -515,6 +522,16 @@ export const IC_DEFINITIONS: IcDefinition[] = [
   },
 ];
 
+// Keep old footprints available to saved projects, but never offer them for new placements.
+export const CATALOG_ICS = IC_DEFINITIONS.filter(def => def.id !== "esp32-devkit-v1-30-narrow");
+
 export function getIcDefinition(id: string): IcDefinition | undefined {
   return IC_DEFINITIONS.find(def => def.id === id);
+}
+
+// Placed chips store their names and pin geometry. The original, unqualified V1 was 0.9" wide.
+export const LEGACY_ESP32_V1_NAME = "ESP32 DevKit V1 (30-pin)";
+const CHIPS_BY_NAME = new Map(IC_DEFINITIONS.map(def => [def.name, def]));
+export function icDefinitionByName(name: string): IcDefinition | undefined {
+  return name === LEGACY_ESP32_V1_NAME ? getIcDefinition("esp32-devkit-v1-30-narrow") : CHIPS_BY_NAME.get(name);
 }

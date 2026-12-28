@@ -69,6 +69,16 @@ function clearLongPress() {
 // The view a gesture moves: the 3D board's while it shows, else the flat board's scrolling.
 const navigation = () => navigationOverride() ?? scrollNavigation;
 
+// Ignore any remaining moves and releases after the board changes orientation.
+export function cancelTouchGesture() {
+  lastBendTap = undefined;
+  if (!gesture) return;
+  clearLongPress();
+  if (gesture.kind === "pinch") navigation().endPinch();
+  fingers.clear();
+  gesture = undefined;
+}
+
 function twoFingers() {
   const [a, b] = Array.from(fingers.values());
   return [a, b] as const;
@@ -92,9 +102,8 @@ function onFingerDown(e: PointerEvent) {
 
   if (fingers.size === 1) {
     hideBoardMenus();
-    if (ViewState.solderSide || buildModeHasBoard()) {
-      // Only for looking at: a finger pans, and a long press does nothing. A tap does nothing on the
-      // solder side, and in build mode ticks off what's there.
+    if (buildModeHasBoard()) {
+      // Not for editing: a finger pans, a long press does nothing, and a tap ticks off what's there.
       gesture = {kind: "press", down: e};
       return;
     }
@@ -207,8 +216,6 @@ function liftFinger(e: PointerEvent) {
   clearLongPress();
   if (gesture?.kind === "press" && e.type === "pointerup" && buildModeHasBoard()) {
     buildClickAt(gesture.down);
-  } else if (gesture?.kind === "press" && e.type === "pointerup" && ViewState.solderSide) {
-    // A tap on the solder side does nothing.
   } else if (gesture?.kind === "press" && e.type === "pointerup" && gesture.grip) {
     // A tap on the selected wire's handle leaves it selected; a second quick tap on a bend
     // takes the bend out.

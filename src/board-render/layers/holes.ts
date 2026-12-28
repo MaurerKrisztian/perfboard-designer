@@ -1,3 +1,5 @@
+import {boardLookFor} from "../board-looks";
+import {inkLook} from "../board-looks/ink-look";
 import {SURFACE_PAD_RADIUS} from "../board-looks/surface-look";
 import {squarePad} from "../board-surface";
 import {GridPos, gridToPx} from "../../project-file/grid";
@@ -6,7 +8,8 @@ import {isInWorkspace, isOnBoard} from "../../project-file/off-board";
 import {BoardView, isHovered, isSelected, soleSelected} from "../board-view";
 import {BoardLook} from "../board-looks/board-look";
 import {Painter, Point, Stamp} from "../painter/painter";
-import {HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE} from "../palette";
+import {HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS} from "../palette";
+import {INK_NOTE_SIZE, isInk} from "../ink";
 import {solderJoints} from "./solder-side";
 import {buildJoints, waitsForSolder} from "./build-marks";
 import {boardHoles, hasHole} from "../../project-file/board-holes";
@@ -35,20 +38,22 @@ const SOLDER_FILL: Stamp = {
   },
 };
 
-export function stampHoles(painter: Painter, board: SavedBoard, look: BoardLook, hidden?: Set<string>) {
+export function stampHoles(painter: Painter, board: SavedBoard, look: BoardLook, hidden?: Set<string>, x = 0, y = 0) {
   const holes: Point[] = [], markers: Point[] = [];
   for (const at of boardHoles(board)) {
-    if (hidden?.has(key(at))) continue;
+    if (hidden?.has(key([at[0] + x, at[1] + y]))) continue;
     const [col, row] = at;
     const points = look.locator && squarePad("locator", col, row) ? markers : holes;
-    points.push({x: gridToPx(col), y: gridToPx(row)});
+    points.push({x: gridToPx(col + x), y: gridToPx(row + y)});
   }
   painter.stamp(look.hole, holes);
   if (look.locator) painter.stamp(look.locator, markers);
 }
 
 export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLook, hidden: Set<string>, view: BoardView) {
-  stampHoles(painter, project.board, look, hidden);
+  if (project.board.panels) {
+    for (const p of project.board.panels) stampHoles(painter, p, isInk(project, view) ? inkLook(p) : boardLookFor(p), hidden, p.x, p.y);
+  } else stampHoles(painter, project.board, look, hidden);
   // A breadboard's holes are held, not soldered; its strips light up under the pointer.
   if (project.board.type === "breadboard") {
     drawBreadboardHover(painter, project, view);
@@ -68,24 +73,26 @@ export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLoo
 export function drawHoleMarks(painter: Painter, project: ProjectFile, view: BoardView) {
   drawHoleRings(painter, view, project.board);
   const surface = project.board.type !== "breadboard" && view.style !== "circuit";
+  const ink = isInk(project, view);
   for (const pad of project.pads) {
     const hovered = isHovered(view, {kind: "hole", at: pad.at});
     const text = hovered ? pad.note : pad.note.substring(0, NOTE_PREVIEW_LENGTH);
     const roomBelow = pad.at[1] < project.board.rows - 1;
-    const offset = surface && roomBelow ? SURFACE_PAD_RADIUS + 12 : PAD_RADIUS + 11;
+    const offset = surface && roomBelow ? SURFACE_PAD_RADIUS + (ink ? 14 : 12) : PAD_RADIUS + 11;
     painter.text(text, gridToPx(pad.at[0]), gridToPx(pad.at[1]) + offset, {
-      font: NOTE_FONT, color: surface ? "#ffffff" : NOTE_COLOR, align: "center",
+      font: ink ? {...NOTE_FONT, size: INK_NOTE_SIZE, weight: 600} : NOTE_FONT, color: surface ? "#ffffff" : NOTE_COLOR, align: "center",
       ...(surface ? {halo: {color: "#101914", width: 2}} : {}),
     });
   }
 }
 
 // One ring per hole at most: selected wins over a placement's start, which wins over hover. A place
-// in the space round the board for parts off it is ringed as a hole is.
-function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
+// in the space round the board for parts off it is ringed as a hole is. On the solder side they go
+// round the joints.
+export function drawHoleRings(painter: Painter, view: BoardView, board: SavedBoard) {
   // Not where a breadboard has no hole (its channel, its margins): nothing goes there.
   const onBoard = (at: GridPos) => isInWorkspace(board, at) && (board.type !== "breadboard" || !isOnBoard(board, at) || hasHole(board, at));
-  const radius = board.type === "perfboard" && view.style !== "circuit" ? SURFACE_PAD_RADIUS : PAD_RADIUS;
+  const radius = view.solderSide ? SOLDER_JOINT_RADIUS + 1 : board.type === "perfboard" && view.style !== "circuit" ? SURFACE_PAD_RADIUS : PAD_RADIUS;
   const sole = soleSelected(view);
   const selected = sole?.kind === "hole" && onBoard(sole.at) ? sole.at : undefined;
   if (selected) {
@@ -114,7 +121,7 @@ function drawBreadboardHover(painter: Painter, project: ProjectFile, view: Board
   const board = project.board;
   if (board.type !== "breadboard") return;
   const hole = view.hovered?.find(item => item.kind === "hole");
-  const strip = hole?.kind === "hole" ? breadboardStripAt(board.size, hole.at) : undefined;
+  const strip = hole?.kind === "hole" ? breadboardStripAt(board, hole.at) : undefined;
   if (!strip) return;
   const xs = strip.map(([col]) => gridToPx(col)), ys = strip.map(([, row]) => gridToPx(row));
   const pad = PAD_RADIUS + 3;

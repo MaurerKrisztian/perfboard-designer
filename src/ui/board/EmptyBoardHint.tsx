@@ -1,8 +1,5 @@
 import {useState} from "react";
 import {BoardState} from "../../state/BoardState";
-import {DotState} from "../../state/DotState";
-import {LineState} from "../../state/LineState";
-import {PartState} from "../../state/PartState";
 import {ProjectState} from "../../state/ProjectState";
 import {changeOpenBoard, NewBoard} from "../../features/project/new-board";
 import {boardSize} from "../../features/project/resize-grid";
@@ -12,6 +9,7 @@ import {BoardSetupFields, boardSpan, describeBoard} from "../components/BoardSet
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {Icon} from "../components/Icon";
+import {openDesignAssistant, useAssistantProfile} from "../assistant/Assistant";
 import {placeRequiredParts, placingRequiredPart, requiredPartsToPlace} from "../../features/parts-to-place";
 import {autoplaceParts} from "../../features/autoplace";
 import {AutoplaceState} from "../../state/AutoplaceState";
@@ -24,16 +22,15 @@ import {showWorkspace} from "../../features/schematic/workspace";
 import {EmptyBreadboardHint} from "./EmptyBreadboardHint";
 import {BuildOtherCircuitChoice, ShowConnections} from "./BuildOtherCircuitChoice";
 import {canBuildOtherCircuit} from "../../features/breadboard";
+import {isBoardEmpty} from "../../features/layouts";
 
 // Over an empty board: the board it's on (to change before anything is placed on it), and five
 // ways to start: from scratch (which puts the card away), by drawing the schematic first (the
 // schematic's side, src/ui/schematic/), from the 555 blinker example, by having an AI agent design
-// it through the MCP server (its page, in a new tab), or from a schematic's netlist
+// it through the optional assistant or the MCP server, or from a schematic's netlist
 // (src/ui/integrations/). Once a netlist has brought parts to place, it offers to place
 // them instead, all at once laid out for you (Auto-place) or by hand, and steps aside while they're placed. It goes once the board has anything on it (a part, a wire or a note),
 // or when put away, until another project is opened.
-
-const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
 
 // The breadboard's card, or the board's.
 export function EmptyBoardHint() {
@@ -41,6 +38,8 @@ export function EmptyBoardHint() {
   const project = useEditor(() => ProjectState.current?.id);
   const choice = useEditor(() => requiredPartsToPlace().length ? "place" : canBuildOtherCircuit() ? "build" : "empty");
   const dismissed = useStore(layoutStore, state => state.dismissed);
+  const assembly = useEditor(() => !!BoardState.setup.panels);
+  if (assembly) return null;
   if (dismissed?.project === project && dismissed?.layouts[layout] === choice) return null;
   const dismiss = () => dismissStartCard(choice);
   return layout === "breadboard" ? <EmptyBreadboardHint dismiss={dismiss}/> : <EmptySolderedBoardHint dismiss={dismiss}/>;
@@ -48,6 +47,7 @@ export function EmptyBoardHint() {
 
 function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
   const empty = useEditor(isBoardEmpty);
+  const assistant = useAssistantProfile();
   const phone = usePhoneLayout();
   const projectId = useEditor(() => ProjectState.current?.id);
   const {type, strips, appearances} = useEditor(() => BoardState.setup);
@@ -144,14 +144,28 @@ function EmptySolderedBoardHint({dismiss}: {dismiss: () => void}) {
             </button>
           )}
           <OpenExampleChoice/>
-          <a className="empty-board-choice" href="../mcp-server/" target="_blank" rel="noopener"
-            onClick={() => reportUsage({name: "empty_board_choice", start_choice: "ai"})}>
-            <Icon name="sparkle" className="icon empty-board-choice-icon"/>
-            <span className="empty-board-choice-text">
-              <strong>Design it with AI <Icon name="external" className="icon empty-board-external"/></strong>
-              <span>Connect Claude, ChatGPT or Cursor to our MCP server and describe the circuit you want.</span>
-            </span>
-          </a>
+          {__PERFBOARD_AI_URL__ && assistant?.plan === "pro" && board.type === "perfboard" ? (
+            <button className="empty-board-choice" onClick={() => {
+              reportUsage({name: "empty_board_choice", start_choice: "ai"});
+              dismiss();
+              openDesignAssistant();
+            }}>
+              <Icon name="sparkle" className="icon empty-board-choice-icon"/>
+              <span className="empty-board-choice-text">
+                <strong>Design it with AI</strong>
+                <span>Describe your circuit in the assistant. Review parts and wiring before applying.</span>
+              </span>
+            </button>
+          ) : (
+            <a className="empty-board-choice" href="../mcp-server/" target="_blank" rel="noopener"
+              onClick={() => reportUsage({name: "empty_board_choice", start_choice: "ai"})}>
+              <Icon name="sparkle" className="icon empty-board-choice-icon"/>
+              <span className="empty-board-choice-text">
+                <strong>Connect an MCP client <Icon name="external" className="icon empty-board-external"/></strong>
+                <span>Connect Claude, ChatGPT or Cursor to our MCP server and describe the circuit you want.</span>
+              </span>
+            </a>
+          )}
           <button className="empty-board-choice" onClick={() => {
             reportUsage({name: "empty_board_choice", start_choice: "import"});
             void importNetlistFromFile();

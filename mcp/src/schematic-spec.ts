@@ -1,5 +1,5 @@
 import {
-  advancedPinCount, boardLayoutParts, catalogDefinitionFor, componentId, CUSTOM_PART_ID, isValidRef, keptPinNames,
+  advancedPinCount, boardLayoutParts, plannedCatalogDefinitionFor, componentId, CUSTOM_PART_ID, isValidRef, keptPinNames,
   labelKey, layoutSchematic, type LayoutNet, type LayoutOptions, type LayoutPart, MAX_PIN_NAME_LENGTH, type NetPin,
   type PinNames, placedPartPlan, type ProjectFile,
   type RequiredPart, type RequiredPin, requiredPartName, requiredPartPins, type SavedSchematic, schematicConnections, schematicFromBoard,
@@ -40,6 +40,13 @@ function shorthand(ref: string, value: string): SpecPart {
   if (findPart(given)) return {ref, part: given};
   const [first, ...more] = given.split(/\s+/);
   const rest = more.join(" ");
+  // A pin block and its size: "header-pins 1x4", or "header-pins 4" for a row of 4.
+  const size = /^(\d+)(?: ?[x×] ?(\d+))?$/i.exec(rest), block = findPart(first);
+  if (size && block?.kind === "advanced-component" && block.sizable) {
+    const [rows, cols] = size[2] ? [Number(size[1]), Number(size[2])] : [1, Number(size[1])];
+    if (!rows || !cols || rows > 100 || cols > 100) throw new OpError(`${ref}: a pin block has 1 to 100 rows and columns.`);
+    return {ref, part: first, rows, cols};
+  }
   if (rest.toLowerCase() === "led" && Object.hasOwn(LED_COLORS, first.toLowerCase())) {
     return {ref, part: "led", color: LED_COLORS[first.toLowerCase()]};
   }
@@ -84,7 +91,11 @@ export function pinReader(parts: LayoutPart[]) {
   const used = new Map<string, string>();
   return (name: string, where: string): RequiredPin => {
     const pin = findPin(name, lookup);
-    if (typeof pin === "string") throw new OpError(`${where}: ${pin}.`);
+    if (typeof pin === "string") {
+      const part = parts.find(({ref}) => name.trim().toUpperCase().startsWith(`${ref.toUpperCase()}.`))?.part;
+      const size = part?.kind === "advanced-component" && part.rows ? ` Its size is ${part.rows}x${part.cols}: give a pin block's with it, like "${part.definitionId} 1x4", or as rows and cols.` : "";
+      throw new OpError(`${where}: ${pin}.${size}`);
+    }
     const key = `${pin.ref}.${pin.pin}`;
     const before = used.get(key);
     if (before) throw new OpError(`${where}: ${key} is in ${before} already. A pin is on one net only: list each net once with all its pins.`);
@@ -271,7 +282,7 @@ export function planOf(project: ProjectFile, item: SpecPart): RequiredPart | str
   if (chip) {
     const why = notFor("a chip", ["rows", "cols", "value", "color", "pinNames"]);
     if (why) return why;
-    return {kind: "ic", name: chip.name, widthPin: chip.widthPin, heightPin: chip.heightPin, pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {})};
+    return {kind: "ic", name: chip.name, widthPin: chip.widthPin, heightPin: chip.heightPin, pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}), ...(chip.datasheet ? {datasheet: chip.datasheet} : {})};
   }
   // A custom part of this name on the board, or in the schematic (not placed yet).
   const custom = project.placedAdvancedComponents.find(entry => entry.custom?.name.toLowerCase() === wanted)?.custom
@@ -288,7 +299,7 @@ export function planOf(project: ProjectFile, item: SpecPart): RequiredPart | str
 // A catalog part's own pin names as set_schematic's `pinNames` gives them, kept as the editor keeps
 // them (keptPinNames: a name the catalog already gives a pin isn't stored), or why they can't be.
 function namedPins(id: string, rows: number, cols: number, given: Record<string, string>): PinNames | undefined | string {
-  const def = catalogDefinitionFor({definitionId: id});
+  const def = plannedCatalogDefinitionFor({definitionId: id});
   if (!def) return `"${id}"'s pins can't be named.`;
   const count = advancedPinCount(def, rows, cols);
   for (const [pin, name] of Object.entries(given)) {

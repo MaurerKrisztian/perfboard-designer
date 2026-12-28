@@ -1,4 +1,6 @@
-import type {ProjectFile} from "../project-file";
+import {panelGrid} from "../panels";
+import type {GridPos} from "../grid";
+import type {ProjectFile, SavedBreadboard} from "../project-file";
 import {computeNets} from "../nets";
 import {partPins, type PartPins} from "../pin-positions";
 import {isOnBoard, offBoardSpace} from "../off-board";
@@ -6,10 +8,10 @@ import {isBottomWire, isSolderPath, solderPathHoles, wireLegs, holesAlong} from 
 import {alignedRequirements, partsToPlace, placedIds, requiredPinKey, type CircuitRequirements, type RequiredComponent} from "../requirements";
 import {planForLayout} from "../part-plans";
 import {requiredPartRefPrefix} from "../part-plans";
-import {breadboardHole, breadboardShape, breadboardStrips} from "../breadboard";
+import {breadboardAt, breadboardBlocks, breadboardHole, breadboardShape, breadboardSpan, breadboardStrips} from "../breadboard";
 import {railSide, MINUS, PLUS, type RailLevel} from "../rails";
 import {getComponentDefinition} from "../../parts/component-definitions";
-import {advancedDefinitionFor} from "../../parts/custom-parts";
+import {plannedDefinitionFor} from "../../parts/custom-parts";
 import type {GridBox} from "../../parts/part-geometry";
 import {partKind, type PartKindInfo} from "./part-shapes";
 
@@ -49,17 +51,22 @@ export interface MovablePart {
   nets: number[];
   // Free holes kept round its body, with each spacing.
   chip: boolean;
+  // Which of several breadboards it's to go on (an index into them, -1: one there isn't).
+  block?: number;
 }
 
-// A breadboard's rails, by row: their sign and where their holes are.
+// One of a breadboard's rails: its row, its sign, where its holes are, and the half of a board it
+// runs beside.
 export interface ModelRail {
   row: number;
   sign: "+" | "-";
   left: number;
   right: number;
+  half: number;
 }
 
 export interface PlaceModel {
+  panelAt?: Uint8Array;
   cols: number;
   rows: number;
   n: number;
@@ -97,6 +104,11 @@ export interface PlaceModel {
   // The required parts it can't place at all (nothing to place, or a part this catalog doesn't know).
   unknown: RequiredComponent[];
   rails: ModelRail[];
+  // A breadboard's strips by the half of a board they're in: two halves to a board, its upper one
+  // first, the boards in order.
+  groupHalf: Int32Array;
+  // Several breadboards, in the order of their letters.
+  blocks?: ModelBlocks;
   // Decoupling capacitors and the chip each sits beside: the capacitor's pin on each supply rail and
   // the chip's pins on it (on the board already, or a part to place), as the holes or pins to bring
   // together.
@@ -108,7 +120,25 @@ export interface Decoupling {
   ties: {pin: number; to: {part: number; pin: number}[] | {hole: number}[]}[];
 }
 
-export function preparePlacement(project: ProjectFile, options: {cuts: boolean}, ids?: readonly string[]): PlaceModel {
+// Where several breadboards stand: each in a place among them, `cols` wide and `rows` deep with the gap
+// below it.
+export interface ModelBlocks {
+  cols: number;
+  rows: number;
+  // The board in each place, along each row of them in turn (-1: none), and how many places a row has.
+  at: Int32Array;
+  across: number;
+  // Each board's middle, and how far its edges are from there.
+  middles: [number, number][];
+  reach: [number, number];
+  // How many boards are crossed to join those of each set of them (bit i: board i), at the least.
+  crossed: number[];
+}
+
+// `ids`: only these parts, `boards`: the breadboard some are to go on (AutoplaceRequest).
+export function preparePlacement(
+  project: ProjectFile, options: {cuts: boolean}, ids?: readonly string[], boards?: Readonly<Record<string, string>>,
+): PlaceModel {
   const {board} = project;
   const {cols, rows} = board;
   const n = cols * rows;
@@ -117,16 +147,21 @@ export function preparePlacement(project: ProjectFile, options: {cuts: boolean},
   const stripboard = board.type === "stripboard";
   const horizontal = board.type === "stripboard" && board.strips === "horizontal";
 
+  const grid = board.panels && panelGrid(board.panels, cols, rows);
   const blockedPin = new Uint8Array(n), blockedTop = new Uint8Array(n), blockedBottom = new Uint8Array(n);
   const fixedOwner = new Int32Array(n).fill(-1);
 
   // Where nothing may go: a stripboard's cuts, a breadboard's places with no hole and its rails (the
   // autorouter brings the supply to them with jumpers).
+  if (grid) {
+    for (let i = 0; i < n; i++) if (!grid.boardAt[i]) blockedPin[i] = 1;
+    for (const h of grid.cuts) blockedPin[h] = 1;
+  }
   if (board.type === "stripboard") for (const [c, r] of board.cuts) if (at(c, r) >= 0) blockedPin[at(c, r)] = 1;
   if (board.type === "breadboard") {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const hole = breadboardHole(board.size, [c, r]);
+        const hole = breadboardHole(board, [c, r]);
         if (!hole || hole.kind === "rail") blockedPin[r * cols + c] = 1;
       }
     }
@@ -231,7 +266,8 @@ export function preparePlacement(project: ProjectFile, options: {cuts: boolean},
 
   // The strips: a stripboard's runs between its cuts, a breadboard's terminal strips of five.
   const group = new Int32Array(n).fill(-1), along = new Int32Array(n).fill(-1);
-  const groupHoles: number[][] = [];
+  const groupHoles: number[][] = grid?.runs ?? [];
+  groupHoles.forEach((run, g) => run.forEach((h, i) => { group[h] = g; along[h] = i; }));
   if (board.type === "stripboard") {
     const cuts = new Set(board.cuts.map(([c, r]) => at(c, r)));
     const lines = horizontal ? rows : cols, length = horizontal ? cols : rows;
@@ -254,7 +290,7 @@ export function preparePlacement(project: ProjectFile, options: {cuts: boolean},
     }
   }
   if (board.type === "breadboard") {
-    for (const strip of breadboardStrips(board.size)) {
+    for (const strip of breadboardStrips(board)) {
       if (strip.length !== 5 || strip[0][0] !== strip[4][0]) continue;
       const holes = strip.map(([c, r]) => at(c, r)).filter(h => h >= 0);
       holes.forEach((h, i) => {
@@ -280,6 +316,9 @@ export function preparePlacement(project: ProjectFile, options: {cuts: boolean},
   // The parts to place, with every way each can lie.
   const all = partsToPlace(requirements, placedIds(project));
   const wanted = ids ? all.filter(part => ids.includes(part.id)) : all;
+  const blocks = board.type === "breadboard" ? breadboardBlocks(board) : [];
+  const blockLabels = board.panels?.map(p => p.id) ?? blocks.map(block => block.label || "A");
+  const blockFor = (id: string) => blockLabels.length && boards?.[id] ? {block: blockLabels.indexOf(boards[id])} : {};
   const parts: MovablePart[] = [];
   const unknown: RequiredComponent[] = [];
   for (const component of wanted) {
@@ -294,7 +333,7 @@ export function preparePlacement(project: ProjectFile, options: {cuts: boolean},
     const owner = new Map<number, number>();
     for (const pin of usable[0].pins) owner.set(pin.pin, ownerOf(component.id, pin.pin));
     const shape = JSON.stringify(usable.map(s => [s.pins.map(pin => [pin.dx, pin.dy]), s.cells, s.box, s.bottom]));
-    parts.push({id: component.id, ref: component.ref, info: {...info, shapes: usable}, shape, owner, nets: [], chip: info.chip});
+    parts.push({id: component.id, ref: component.ref, info: {...info, shapes: usable}, shape, owner, nets: [], chip: info.chip, ...blockFor(component.id)});
   }
 
   // The nets to bring together: each required net with two or more of its pins on the board or to
@@ -325,7 +364,7 @@ export function preparePlacement(project: ProjectFile, options: {cuts: boolean},
   for (const component of requirements?.components ?? []) {
     const plan = component.part;
     const twoLead = plan?.kind === "standard-component" || (!plan && !!getComponentDefinition(component.name));
-    const powerSource = plan?.kind === "advanced-component" && advancedDefinitionFor(plan)?.powerSource;
+    const powerSource = plan?.kind === "advanced-component" && plannedDefinitionFor(plan)?.powerSource;
     for (const pin of component.pins) {
       if (!pin.label) continue;
       if (powerSource && (PLUS.test(pin.label) || MINUS.test(pin.label))) labels.set(requiredPinKey({componentId: component.id, pin: pin.pin}), PLUS.test(pin.label) ? "VCC" : "GND");
@@ -341,14 +380,50 @@ export function preparePlacement(project: ProjectFile, options: {cuts: boolean},
     }
   }
 
-  const rails: ModelRail[] = board.type === "breadboard"
-    ? breadboardShape(board.size).rails.map(rail => ({row: rail.row, sign: rail.sign, left: Math.min(...rail.cols), right: Math.max(...rail.cols)}))
-    : [];
+  const rails: ModelRail[] = blocks.flatMap((block, b) => block.rails.map(rail => ({
+    row: rail.row, sign: rail.sign, left: Math.min(...rail.cols), right: Math.max(...rail.cols), half: b * 2 + (rail.side === "top" ? 0 : 1),
+  })));
+  const groupHalf = new Int32Array(groupHoles.length);
+  if (board.type === "breadboard") groupHoles.forEach((holes, g) => {
+    const first: GridPos = [holes[0] % cols, Math.floor(holes[0] / cols)];
+    const on = breadboardAt(board, first);
+    const b = blocks.findIndex(block => block.left === on?.left && block.top === on.top);
+    groupHalf[g] = b * 2 + (blocks[b].upper.includes(first[1]) ? 0 : 1);
+  });
 
   return {
+    ...(grid ? {panelAt: grid.boardAt} : {}),
     cols, rows, n, type: board.type, space: offBoardSpace(board), horizontal, cuttable: stripboard && options.cuts,
+    ...(board.type === "breadboard" && board.arrangement ? {blocks: modelBlocks(board)} : {}),
     blockedPin, blockedTop, blockedBottom, fixedBoxes, group, along, groupHoles, fixedOwner, protectedCopper, netIndex, groupUsed,
-    owners, nets, parts, unknown, rails, decoupling: decouplingOf(parts, nets, placed, idOf, ownerOf, at),
+    owners, nets, parts, unknown, rails, groupHalf, decoupling: decouplingOf(parts, nets, placed, idOf, ownerOf, at),
+  };
+}
+
+function modelBlocks(board: SavedBreadboard): ModelBlocks {
+  const shape = breadboardShape(board.size);
+  const boards = breadboardBlocks(board);
+  const {across, down} = breadboardSpan(board.arrangement);
+  const at = new Int32Array(across * down).fill(-1);
+  boards.forEach((block, b) => at[block.down * across + block.across] = b);
+  const apart = (a: number, b: number) => Math.abs(boards[a].across - boards[b].across) + Math.abs(boards[a].down - boards[b].down);
+  // The shortest tree joining each set of boards, grown from its first.
+  const crossed = Array.from({length: 1 << boards.length}, (_, set) => {
+    const left = boards.flatMap((_, b) => set >> b & 1 ? [b] : []);
+    const joined = left.splice(0, 1);
+    let sum = 0;
+    while (left.length) {
+      const away = left.map(b => Math.min(...joined.map(a => apart(a, b))));
+      const nearest = away.indexOf(Math.min(...away));
+      sum += away[nearest];
+      joined.push(...left.splice(nearest, 1));
+    }
+    return sum;
+  });
+  const reach: [number, number] = [(shape.cols - 1) / 2, (shape.rows - 1) / 2];
+  return {
+    cols: shape.cols, rows: shape.rows + (board.gap ?? 0), at, across, crossed, reach,
+    middles: boards.map(({left, top}) => [left + reach[0], top + reach[1]]),
   };
 }
 

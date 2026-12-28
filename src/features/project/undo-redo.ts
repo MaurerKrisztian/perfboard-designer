@@ -10,6 +10,7 @@ import {ProjectState} from "../../state/ProjectState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {buildChanged} from "../build-guide";
+import {moveBuildTicks} from "../build-ticks";
 import {RequirementsState} from "../../state/RequirementsState";
 import {SelectionState} from "../../state/SelectionState";
 import {PartState} from "../../state/PartState";
@@ -31,6 +32,12 @@ function indexOfLine(line: ILine): number {
   return LineState.lines.findIndex(l => route(l).length === route(line).length && route(l).every((dot, i) => dot === route(line)[i]));
 }
 
+export function applyAndRecord(change: IChange) {
+  applyChange(change, "apply");
+  HistoryState.record(change);
+  redrawCanvas();
+}
+
 // "apply" replays the change as it originally happened, "revert" puts the board back the way it
 // was before it. A move isn't expressible as an add or a remove, hence the direction rather than
 // the change's own type driving this.
@@ -38,6 +45,14 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
   if (change.kind === "batch") {
     const changes = direction === "apply" ? change.changes : [...change.changes].reverse();
     for (const item of changes) applyChange(item, direction);
+    return;
+  }
+  if (change.kind === "ic-footprint") {
+    Object.assign(change.part, direction === "apply" ? change.to : change.from);
+    return;
+  }
+  if (change.kind === "footprint") {
+    change.part.footprint = direction === "apply" ? change.to : change.from;
     return;
   }
   if (change.kind === "layout") {
@@ -72,6 +87,11 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
   if (change.kind === "build") {
     BuildState.plan = direction === "apply" ? change.to : change.from;
     buildChanged();
+    return;
+  }
+  if (change.kind === "build-ticks") {
+    if (direction === "apply") moveBuildTicks(change.from, change.to);
+    else moveBuildTicks(change.to, change.from);
     return;
   }
   if (change.kind === "mounting") {

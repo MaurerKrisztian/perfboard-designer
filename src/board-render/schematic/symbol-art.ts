@@ -21,7 +21,7 @@ export interface SymbolStyle {
 
 const G = SCHEMATIC_GRID_PX;
 
-export function drawSymbolArt(painter: Painter, symbol: SchematicSymbol, style: SymbolStyle, pinNumbers = true) {
+export function drawSymbolArt(painter: Painter, symbol: SchematicSymbol, style: SymbolStyle, pinNumbers = true, switchPosition = 0) {
   const shape = symbolShape(symbol);
   const at = (x: number, y: number): Point => {
     const p = toSheetPoint(symbol, x, y);
@@ -58,15 +58,17 @@ export function drawSymbolArt(painter: Painter, symbol: SchematicSymbol, style: 
       line([[0, 2], [0, 0.5]]);
       head(0, 0.42, 0, 2);
       break;
-    case "spdt":
+    case "spdt": {
+      const side = switchPosition ? 1 : -1;
       line([[-2, 0], [-0.72, 0]]);
       ring(-0.6, 0);
       ring(0.75, -1);
       ring(0.75, 1);
       line([[0.88, -1], [2, -1]]);
       line([[0.88, 1], [2, 1]]);
-      line([[-0.5, -0.08], [0.6, -0.88]], 2.4);
+      line([[-0.5, side * 0.08], [0.6, side * 0.88]], 2.4);
       break;
+    }
     case "bjt": {
       const c = at(0.3, 0);
       painter.circle(c.x, c.y, 1.35 * G, {stroke: stroke(1.8)});

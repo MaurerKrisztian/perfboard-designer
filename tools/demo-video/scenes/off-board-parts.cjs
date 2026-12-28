@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { REPO } = require("../director.cjs");
 
-const EXAMPLE = "examples/555-metronome-off-board.json";
+const EXAMPLE = "demo/fixtures/555-metronome-off-board.json";
 
 // The example before its case parts: the board alone, with no room round it.
 function bareBoard() {

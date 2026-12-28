@@ -3,6 +3,7 @@ import {startEditor} from "../features/editor";
 import {ToolState} from "../state/ToolState";
 import {IconSprite} from "./components/Icon";
 import {AppHeader} from "./header/AppHeader";
+import {Assistant} from "./assistant/Assistant";
 import {ToolRail} from "./sidebar/ToolRail";
 import {ToolsSidebar} from "./sidebar/ToolsSidebar";
 import {BoardWorkspace} from "./board/BoardWorkspace";
@@ -12,6 +13,7 @@ import {MobileNav} from "./mobile/MobileNav";
 import {Dialogs} from "./dialogs/Dialogs";
 import {showWelcome} from "./dialogs/SignInDialog";
 import {offerDiscordInvite} from "./dialogs/DiscordInviteDialog";
+import {openFromAddress} from "./posts/open-from-address";
 import {layoutStore, setFocusMode, setSheet, toggleFocusMode} from "./layout/layout-store";
 import {ProjectFileDrop} from "./layout/ProjectFileDrop";
 import {useStore} from "./lib/store";
@@ -32,6 +34,8 @@ import {SchematicWorkspace} from "./schematic/SchematicWorkspace";
 // as the core keeps its canvas: it's hidden while the schematic shows alone.
 export function App() {
   useEffect(startEditor, []);
+  // Before the welcome, which waits for another visit when a dialog is open.
+  useEffect(openFromAddress, []);
   useEffect(showWelcome, []);
   useEffect(offerDiscordInvite, []);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
@@ -50,6 +54,7 @@ export function App() {
         <ToolsSidebar/>
         {layout !== "board" && <SchematicWorkspace focused={layout === "split" && focus === "schematic"}/>}
         <BoardWorkspace hidden={layout === "schematic"} focused={layout === "split" && focus === "board"}/>
+        {!!__PERFBOARD_AI_URL__ && <Assistant/>}
         <NetsSidebar/>
       </main>
       <MobileNav/>

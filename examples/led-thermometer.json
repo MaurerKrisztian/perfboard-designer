@@ -1,0 +1,904 @@
+{
+  "version": 8,
+  "board": {
+    "type": "perfboard",
+    "cols": 26,
+    "rows": 21,
+    "appearance": {
+      "autoMargins": true,
+      "color": "#126346",
+      "finish": "tin",
+      "sides": "double",
+      "pads": "round",
+      "silk": "white",
+      "mounting": true,
+      "rounded": true
+    }
+  },
+  "pads": [],
+  "wires": [
+    {"from": [1, 3], "to": [3, 3], "kind": "solder"},
+    {"from": [21, 2], "to": [3, 10], "via": [[21, 1], [3, 1]], "kind": "solder"},
+    {"from": [2, 10], "to": [8, 10], "kind": "solder"},
+    {"from": [16, 1], "to": [16, 7], "kind": "solder"},
+    {"from": [1, 5], "to": [23, 9], "via": [[1, 19], [23, 19]], "kind": "solder"},
+    {"from": [2, 12], "to": [1, 12], "kind": "solder"},
+    {"from": [14, 18], "to": [14, 19], "kind": "solder"},
+    {"from": [11, 10], "to": [23, 10], "kind": "solder"},
+    {"from": [5, 2], "to": [5, 3], "kind": "solder"},
+    {"from": [8, 2], "to": [8, 3], "kind": "solder"},
+    {"from": [11, 2], "to": [11, 3], "kind": "solder"},
+    {"from": [14, 2], "to": [14, 3], "kind": "solder"},
+    {"from": [5, 7], "to": [8, 9], "via": [[5, 9]], "kind": "solder"},
+    {"from": [8, 7], "to": [8, 8], "kind": "solder"},
+    {"from": [11, 7], "to": [11, 8], "kind": "solder"},
+    {"from": [14, 7], "to": [14, 9], "kind": "solder"},
+    {"from": [11, 9], "to": [18, 7], "via": [[18, 9]], "kind": "solder"},
+    {"from": [18, 3], "to": [21, 3], "kind": "solder"},
+    {"from": [21, 4], "to": [21, 9], "kind": "solder"},
+    {"from": [2, 11], "to": [11, 14], "via": [[9, 11], [9, 14]], "kind": "solder"},
+    {"from": [8, 13], "to": [9, 13], "kind": "solder"},
+    {"from": [11, 12], "to": [9, 12], "kind": "solder"},
+    {"from": [11, 11], "to": [16, 11], "kind": "solder"},
+    {"from": [14, 11], "to": [14, 12], "kind": "solder"},
+    {"from": [18, 12], "to": [18, 14], "kind": "solder"},
+    {"from": [18, 13], "to": [11, 13], "kind": "solder"},
+    {"from": [14, 14], "to": [14, 16], "kind": "solder"},
+    {"from": [14, 15], "to": [8, 14], "via": [[8, 15]], "kind": "solder"},
+    {"from": [18, 16], "to": [18, 18], "kind": "solder"},
+    {"from": [18, 17], "to": [8, 12], "via": [[5, 17], [5, 12]], "kind": "solder"}
+  ],
+  "placedIcs": [
+    {
+      "instanceId": "id-U1",
+      "ref": "U1",
+      "name": "LM339 Quad Comparator",
+      "widthPin": 4,
+      "heightPin": 7,
+      "rotation": 0,
+      "pinDescription": {
+        "1": "OUT2",
+        "2": "OUT1",
+        "3": "VCC",
+        "4": "IN1-",
+        "5": "IN1+",
+        "6": "IN2-",
+        "7": "IN2+",
+        "8": "IN3-",
+        "9": "IN3+",
+        "10": "IN4-",
+        "11": "IN4+",
+        "12": "GND",
+        "13": "OUT4",
+        "14": "OUT3"
+      },
+      "at": [8, 8],
+      "category": "ics.analog"
+    }
+  ],
+  "placedStandardComponents": [
+    {
+      "instanceId": "id-C1",
+      "ref": "C1",
+      "definitionId": "ceramic-capacitor",
+      "from": [3, 8],
+      "to": [1, 8],
+      "value": "100nF"
+    },
+    {"instanceId": "id-D1", "ref": "D1", "definitionId": "led", "from": [5, 2], "to": [5, 1], "color": "blue"},
+    {"instanceId": "id-D2", "ref": "D2", "definitionId": "led", "from": [8, 2], "to": [8, 1], "color": "green"},
+    {"instanceId": "id-D3", "ref": "D3", "definitionId": "led", "from": [11, 2], "to": [11, 1], "color": "yellow"},
+    {"instanceId": "id-D4", "ref": "D4", "definitionId": "led", "from": [14, 2], "to": [14, 1], "color": "red"},
+    {"instanceId": "id-R6", "ref": "R6", "definitionId": "resistor", "from": [5, 3], "to": [5, 7], "value": "330Ω"},
+    {"instanceId": "id-R7", "ref": "R7", "definitionId": "resistor", "from": [8, 3], "to": [8, 7], "value": "330Ω"},
+    {"instanceId": "id-R8", "ref": "R8", "definitionId": "resistor", "from": [11, 3], "to": [11, 7], "value": "330Ω"},
+    {"instanceId": "id-R9", "ref": "R9", "definitionId": "resistor", "from": [14, 3], "to": [14, 7], "value": "330Ω"},
+    {
+      "instanceId": "id-R10",
+      "ref": "R10",
+      "definitionId": "resistor",
+      "from": [18, 7],
+      "to": [18, 3],
+      "value": "4.7kΩ"
+    },
+    {
+      "instanceId": "id-R1",
+      "ref": "R1",
+      "definitionId": "resistor",
+      "from": [16, 7],
+      "to": [16, 11],
+      "value": "47kΩ"
+    },
+    {
+      "instanceId": "id-R2",
+      "ref": "R2",
+      "definitionId": "resistor",
+      "from": [14, 12],
+      "to": [18, 12],
+      "value": "1kΩ"
+    },
+    {
+      "instanceId": "id-R3",
+      "ref": "R3",
+      "definitionId": "resistor",
+      "from": [18, 14],
+      "to": [14, 14],
+      "value": "1kΩ"
+    },
+    {
+      "instanceId": "id-R4",
+      "ref": "R4",
+      "definitionId": "resistor",
+      "from": [14, 16],
+      "to": [18, 16],
+      "value": "1kΩ"
+    },
+    {
+      "instanceId": "id-R5",
+      "ref": "R5",
+      "definitionId": "resistor",
+      "from": [18, 18],
+      "to": [14, 18],
+      "value": "2.2kΩ"
+    }
+  ],
+  "placedAdvancedComponents": [
+    {
+      "instanceId": "id-J1",
+      "ref": "J1",
+      "definitionId": "screw-terminal-2",
+      "at": [1, 3],
+      "rotation": 90,
+      "rows": 1,
+      "cols": 1,
+      "value": "5V",
+      "pinDescription": {"1": "+5V", "2": "GND"}
+    },
+    {
+      "instanceId": "id-U2",
+      "ref": "U2",
+      "definitionId": "lm35",
+      "at": [2, 10],
+      "rotation": 90,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2
+    },
+    {
+      "instanceId": "id-Q1",
+      "ref": "Q1",
+      "definitionId": "transistor",
+      "at": [21, 2],
+      "rotation": 90,
+      "rows": 1,
+      "cols": 1,
+      "footprint": 2,
+      "value": "2N3906",
+      "pinDescription": {"1": "E", "2": "B", "3": "C"}
+    },
+    {
+      "instanceId": "id-BZ1",
+      "ref": "BZ1",
+      "definitionId": "buzzer",
+      "at": [21, 9],
+      "rotation": 0,
+      "rows": 1,
+      "cols": 1,
+      "value": "5V"
+    }
+  ],
+  "customIcs": [],
+  "requirements": {
+    "validate": true,
+    "components": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "name": "screw-terminal-2",
+        "pins": [{"pin": 1, "label": "+5V"}, {"pin": 2, "label": "GND"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "5V",
+          "pinDescription": {"1": "+5V", "2": "GND"}
+        }
+      },
+      {
+        "id": "id-U1",
+        "ref": "U1",
+        "name": "LM339 Quad Comparator",
+        "pins": [
+          {"pin": 1, "label": "OUT2"},
+          {"pin": 2, "label": "OUT1"},
+          {"pin": 3, "label": "VCC"},
+          {"pin": 4, "label": "IN1-"},
+          {"pin": 5, "label": "IN1+"},
+          {"pin": 6, "label": "IN2-"},
+          {"pin": 7, "label": "IN2+"},
+          {"pin": 8, "label": "IN3-"},
+          {"pin": 9, "label": "IN3+"},
+          {"pin": 10, "label": "IN4-"},
+          {"pin": 11, "label": "IN4+"},
+          {"pin": 12, "label": "GND"},
+          {"pin": 13, "label": "OUT4"},
+          {"pin": 14, "label": "OUT3"}
+        ],
+        "part": {
+          "kind": "ic",
+          "name": "LM339 Quad Comparator",
+          "widthPin": 4,
+          "heightPin": 7,
+          "pinDescription": {
+            "1": "OUT2",
+            "2": "OUT1",
+            "3": "VCC",
+            "4": "IN1-",
+            "5": "IN1+",
+            "6": "IN2-",
+            "7": "IN2+",
+            "8": "IN3-",
+            "9": "IN3+",
+            "10": "IN4-",
+            "11": "IN4+",
+            "12": "GND",
+            "13": "OUT4",
+            "14": "OUT3"
+          },
+          "category": "ics.analog"
+        }
+      },
+      {
+        "id": "id-U2",
+        "ref": "U2",
+        "name": "lm35",
+        "pins": [{"pin": 1, "label": "VS"}, {"pin": 2, "label": "OUT"}, {"pin": 3, "label": "GND"}],
+        "part": {"kind": "advanced-component", "definitionId": "lm35"}
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "47kΩ"}
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"}
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"}
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"}
+      },
+      {
+        "id": "id-R5",
+        "ref": "R5",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "2.2kΩ"}
+      },
+      {
+        "id": "id-R6",
+        "ref": "R6",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"}
+      },
+      {
+        "id": "id-R7",
+        "ref": "R7",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"}
+      },
+      {
+        "id": "id-R8",
+        "ref": "R8",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"}
+      },
+      {
+        "id": "id-R9",
+        "ref": "R9",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"}
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "blue"}
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "green"}
+      },
+      {
+        "id": "id-D3",
+        "ref": "D3",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"}
+      },
+      {
+        "id": "id-D4",
+        "ref": "D4",
+        "name": "led",
+        "pins": [{"pin": 1, "label": "K"}, {"pin": 2, "label": "A"}],
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "red"}
+      },
+      {
+        "id": "id-Q1",
+        "ref": "Q1",
+        "name": "transistor",
+        "pins": [{"pin": 1, "label": "E"}, {"pin": 2, "label": "B"}, {"pin": 3, "label": "C"}],
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3906",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        }
+      },
+      {
+        "id": "id-R10",
+        "ref": "R10",
+        "name": "resistor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "4.7kΩ"}
+      },
+      {
+        "id": "id-BZ1",
+        "ref": "BZ1",
+        "name": "buzzer",
+        "pins": [{"pin": 1, "label": "+"}, {"pin": 2, "label": "−"}],
+        "part": {"kind": "advanced-component", "definitionId": "buzzer", "value": "5V"}
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "name": "ceramic-capacitor",
+        "pins": [{"pin": 1}, {"pin": 2}],
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "100nF"}
+      }
+    ],
+    "nets": [
+      {
+        "id": "net-1",
+        "name": "+5V",
+        "pins": [
+          {"componentId": "id-J1", "pin": 1},
+          {"componentId": "id-U1", "pin": 3},
+          {"componentId": "id-U2", "pin": 1},
+          {"componentId": "id-R1", "pin": 1},
+          {"componentId": "id-D1", "pin": 2},
+          {"componentId": "id-D2", "pin": 2},
+          {"componentId": "id-D3", "pin": 2},
+          {"componentId": "id-D4", "pin": 2},
+          {"componentId": "id-Q1", "pin": 1},
+          {"componentId": "id-C1", "pin": 1}
+        ]
+      },
+      {
+        "id": "net-2",
+        "name": "GND",
+        "pins": [
+          {"componentId": "id-J1", "pin": 2},
+          {"componentId": "id-U1", "pin": 12},
+          {"componentId": "id-U2", "pin": 3},
+          {"componentId": "id-R5", "pin": 2},
+          {"componentId": "id-BZ1", "pin": 2},
+          {"componentId": "id-C1", "pin": 2}
+        ]
+      },
+      {"id": "net-3", "pins": [{"componentId": "id-U1", "pin": 1}, {"componentId": "id-R7", "pin": 2}]},
+      {"id": "net-4", "pins": [{"componentId": "id-U1", "pin": 2}, {"componentId": "id-R6", "pin": 2}]},
+      {
+        "id": "net-5",
+        "name": "TEMP",
+        "pins": [
+          {"componentId": "id-U1", "pin": 4},
+          {"componentId": "id-U1", "pin": 6},
+          {"componentId": "id-U1", "pin": 10},
+          {"componentId": "id-U1", "pin": 8},
+          {"componentId": "id-U2", "pin": 2}
+        ]
+      },
+      {
+        "id": "net-6",
+        "pins": [{"componentId": "id-U1", "pin": 5}, {"componentId": "id-R4", "pin": 2}, {"componentId": "id-R5", "pin": 1}]
+      },
+      {
+        "id": "net-7",
+        "pins": [{"componentId": "id-U1", "pin": 7}, {"componentId": "id-R3", "pin": 2}, {"componentId": "id-R4", "pin": 1}]
+      },
+      {"id": "net-8", "pins": [{"componentId": "id-U1", "pin": 14}, {"componentId": "id-R8", "pin": 2}]},
+      {
+        "id": "net-9",
+        "pins": [
+          {"componentId": "id-U1", "pin": 13},
+          {"componentId": "id-R9", "pin": 2},
+          {"componentId": "id-R10", "pin": 1}
+        ]
+      },
+      {
+        "id": "net-10",
+        "pins": [{"componentId": "id-U1", "pin": 11}, {"componentId": "id-R1", "pin": 2}, {"componentId": "id-R2", "pin": 1}]
+      },
+      {
+        "id": "net-11",
+        "pins": [{"componentId": "id-U1", "pin": 9}, {"componentId": "id-R2", "pin": 2}, {"componentId": "id-R3", "pin": 1}]
+      },
+      {"id": "net-12", "pins": [{"componentId": "id-R6", "pin": 1}, {"componentId": "id-D1", "pin": 1}]},
+      {"id": "net-13", "pins": [{"componentId": "id-R7", "pin": 1}, {"componentId": "id-D2", "pin": 1}]},
+      {"id": "net-14", "pins": [{"componentId": "id-R8", "pin": 1}, {"componentId": "id-D3", "pin": 1}]},
+      {"id": "net-15", "pins": [{"componentId": "id-R9", "pin": 1}, {"componentId": "id-D4", "pin": 1}]},
+      {"id": "net-16", "pins": [{"componentId": "id-Q1", "pin": 2}, {"componentId": "id-R10", "pin": 2}]},
+      {"id": "net-17", "pins": [{"componentId": "id-Q1", "pin": 3}, {"componentId": "id-BZ1", "pin": 1}]}
+    ],
+    "unused": []
+  },
+  "description": "Four lights show how warm it is, and a buzzer joins in at the top one.\n\n**Try it.** Slide U2's temperature up from 25 °C, where only the blue light D1 is on. Green D2 follows at about 31 °C, yellow D3 at 41 °C, and at 50 °C red D4 lights and BZ1 sounds. Below 22 °C all four go out.\n\n**How it works.** U2 gives 10 mV for every °C. R1 to R5 are a ladder across the supply, and their four joints sit at the voltages U2 gives at 22, 31, 41 and 50 °C. Each of the four comparators in U1 compares U2 with one joint and switches its light on once U2 is higher. The one for D4 also pulls current through R10, which turns on Q1 and so BZ1.\n\n**Building it.** It runs from 5 V. Keep U2 clear of the other parts so that it feels the room. With 100 kΩ for R1 every step comes at about half the temperature.",
+  "schematic": {
+    "symbols": [
+      {
+        "id": "id-J1",
+        "ref": "J1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "value": "5V",
+          "pinDescription": {"1": "+5V", "2": "GND"}
+        },
+        "at": [-20, -12],
+        "rotation": 0,
+        "mirror": true
+      },
+      {
+        "id": "id-U1",
+        "ref": "U1",
+        "part": {
+          "kind": "ic",
+          "name": "LM339 Quad Comparator",
+          "widthPin": 4,
+          "heightPin": 7,
+          "pinDescription": {
+            "1": "OUT2",
+            "2": "OUT1",
+            "3": "VCC",
+            "4": "IN1-",
+            "5": "IN1+",
+            "6": "IN2-",
+            "7": "IN2+",
+            "8": "IN3-",
+            "9": "IN3+",
+            "10": "IN4-",
+            "11": "IN4+",
+            "12": "GND",
+            "13": "OUT4",
+            "14": "OUT3"
+          },
+          "category": "ics.analog"
+        },
+        "at": [0, 0],
+        "rotation": 0
+      },
+      {
+        "id": "id-U2",
+        "ref": "U2",
+        "part": {"kind": "advanced-component", "definitionId": "lm35"},
+        "at": [-20, 0],
+        "rotation": 0,
+        "mirror": true
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "47kΩ"},
+        "at": [13, -2],
+        "rotation": 90
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"},
+        "at": [13, 2],
+        "rotation": 90
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"},
+        "at": [13, 6],
+        "rotation": 90
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "1kΩ"},
+        "at": [13, 10],
+        "rotation": 90
+      },
+      {
+        "id": "id-R5",
+        "ref": "R5",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "2.2kΩ"},
+        "at": [13, 14],
+        "rotation": 90
+      },
+      {
+        "id": "id-R6",
+        "ref": "R6",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"},
+        "at": [-9, -12],
+        "rotation": 90
+      },
+      {
+        "id": "id-R7",
+        "ref": "R7",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"},
+        "at": [-3, -12],
+        "rotation": 90
+      },
+      {
+        "id": "id-R8",
+        "ref": "R8",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"},
+        "at": [3, -12],
+        "rotation": 90
+      },
+      {
+        "id": "id-R9",
+        "ref": "R9",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "330Ω"},
+        "at": [9, -12],
+        "rotation": 90
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "blue"},
+        "at": [-9, -17],
+        "rotation": 90
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "green"},
+        "at": [-3, -17],
+        "rotation": 90
+      },
+      {
+        "id": "id-D3",
+        "ref": "D3",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "yellow"},
+        "at": [3, -17],
+        "rotation": 90
+      },
+      {
+        "id": "id-D4",
+        "ref": "D4",
+        "part": {"kind": "standard-component", "definitionId": "led", "color": "red"},
+        "at": [9, -17],
+        "rotation": 90
+      },
+      {
+        "id": "id-Q1",
+        "ref": "Q1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "transistor",
+          "value": "2N3906",
+          "pinDescription": {"1": "E", "2": "B", "3": "C"}
+        },
+        "at": [21, -9],
+        "rotation": 180,
+        "mirror": true,
+        "variant": "pnp"
+      },
+      {
+        "id": "id-R10",
+        "ref": "R10",
+        "part": {"kind": "standard-component", "definitionId": "resistor", "value": "4.7kΩ"},
+        "at": [15, -9],
+        "rotation": 0
+      },
+      {
+        "id": "id-BZ1",
+        "ref": "BZ1",
+        "part": {"kind": "advanced-component", "definitionId": "buzzer", "value": "5V"},
+        "at": [22, -3],
+        "rotation": 90
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "part": {"kind": "standard-component", "definitionId": "ceramic-capacitor", "value": "100nF"},
+        "at": [-14, -15],
+        "rotation": 90
+      }
+    ],
+    "wires": [
+      {"from": [-17, -12], "to": [-16, -12]},
+      {"from": [-16, -12], "to": [-16, -20]},
+      {"from": [-16, -20], "to": [22, -20]},
+      {"from": [22, -20], "to": [22, -11]},
+      {"from": [-14, -17], "to": [-14, -20]},
+      {"from": [-17, -11], "to": [-14, -11]},
+      {"from": [-14, -11], "to": [-14, -13]},
+      {"from": [-9, -19], "to": [-9, -20]},
+      {"from": [-3, -19], "to": [-3, -20]},
+      {"from": [3, -19], "to": [3, -20]},
+      {"from": [9, -19], "to": [9, -20]},
+      {"from": [-9, -15], "to": [-9, -14]},
+      {"from": [-3, -15], "to": [-3, -14]},
+      {"from": [3, -15], "to": [3, -14]},
+      {"from": [9, -15], "to": [9, -14]},
+      {"from": [-9, -10], "to": [-9, -2]},
+      {"from": [-9, -2], "to": [-4, -2]},
+      {"from": [-3, -10], "to": [-3, -7]},
+      {"from": [-3, -7], "to": [-5, -7]},
+      {"from": [-5, -7], "to": [-5, -3]},
+      {"from": [-5, -3], "to": [-4, -3]},
+      {"from": [3, -10], "to": [3, -7]},
+      {"from": [3, -7], "to": [5, -7]},
+      {"from": [5, -7], "to": [5, -3]},
+      {"from": [5, -3], "to": [4, -3]},
+      {"from": [9, -10], "to": [9, -2]},
+      {"from": [9, -2], "to": [4, -2]},
+      {"from": [9, -9], "to": [13, -9]},
+      {"from": [17, -9], "to": [19, -9]},
+      {"from": [22, -7], "to": [22, -5]},
+      {"from": [-17, 0], "to": [-4, 0]},
+      {"from": [4, 0], "to": [13, 0]},
+      {"from": [4, 2], "to": [8, 2]},
+      {"from": [8, 2], "to": [8, 4]},
+      {"from": [8, 4], "to": [13, 4]},
+      {"from": [-4, 3], "to": [-6, 3]},
+      {"from": [-6, 3], "to": [-6, 8]},
+      {"from": [-6, 8], "to": [13, 8]},
+      {"from": [-4, 1], "to": [-8, 1]},
+      {"from": [-8, 1], "to": [-8, 12]},
+      {"from": [-8, 12], "to": [13, 12]}
+    ],
+    "labels": [
+      {"kind": "power", "name": "+5V", "at": [-16, -20], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [-14, -11], "rotation": 0},
+      {"kind": "power", "name": "+5V", "at": [-17, -1], "rotation": 90},
+      {"kind": "ground", "name": "GND", "at": [-17, 1], "rotation": 270},
+      {"kind": "power", "name": "+5V", "at": [-4, -1], "rotation": 270},
+      {"kind": "ground", "name": "GND", "at": [4, -1], "rotation": 270},
+      {"kind": "net", "name": "TEMP", "at": [-4, 2], "rotation": 180},
+      {"kind": "net", "name": "TEMP", "at": [4, 1], "rotation": 0},
+      {"kind": "net", "name": "TEMP", "at": [4, 3], "rotation": 0},
+      {"kind": "net", "name": "TEMP", "at": [-12, 0], "rotation": 270},
+      {"kind": "power", "name": "+5V", "at": [13, -4], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [13, 16], "rotation": 0},
+      {"kind": "ground", "name": "GND", "at": [22, -1], "rotation": 0}
+    ],
+    "noConnects": [],
+    "texts": [
+      {"at": [-22, 5], "text": "Warm U2: a light more every 10 °C"},
+      {"at": [-7, 14], "text": "R1 to R5 set the four steps"},
+      {"at": [14, 0], "text": "50 °C"},
+      {"at": [14, 4], "text": "41 °C"},
+      {"at": [14, 8], "text": "31 °C"},
+      {"at": [14, 12], "text": "22 °C"}
+    ]
+  },
+  "breadboard": {
+    "board": {"type": "breadboard", "size": "full", "cols": 65, "rows": 18},
+    "pads": [],
+    "wires": [
+      {"from": [5, 3], "to": [5, 0], "color": "#ef4444", "width": 5},
+      {"from": [3, 3], "to": [3, 1], "color": "#1e293b", "width": 5},
+      {"from": [5, 7], "to": [5, 10], "color": "#ef4444", "width": 5},
+      {"from": [3, 7], "to": [3, 10], "color": "#1e293b", "width": 5},
+      {"from": [5, 14], "to": [5, 16], "color": "#ef4444", "width": 5},
+      {"from": [3, 14], "to": [3, 17], "color": "#1e293b", "width": 5},
+      {"from": [23, 7], "to": [23, 10], "color": "#f97316", "width": 5},
+      {"from": [29, 13], "to": [30, 16], "via": [[30, 13]], "color": "#ef4444", "width": 5},
+      {"from": [27, 10], "to": [27, 7], "color": "#92400e", "width": 5},
+      {"from": [33, 14], "to": [33, 16], "color": "#ef4444", "width": 5},
+      {"from": [33, 3], "to": [33, 1], "color": "#1e293b", "width": 5},
+      {"from": [11, 7], "to": [32, 12], "via": [[11, 12]], "color": "#3b82f6", "width": 5},
+      {"from": [15, 7], "to": [31, 11], "via": [[15, 11]], "color": "#16a34a", "width": 5},
+      {"from": [19, 6], "to": [31, 6], "color": "#facc15", "width": 5},
+      {"from": [23, 5], "to": [32, 5], "color": "#f97316", "width": 5},
+      {"from": [36, 5], "to": [39, 5], "color": "#06b6d4", "width": 5},
+      {"from": [37, 12], "to": [39, 12], "color": "#ec4899", "width": 5},
+      {"from": [35, 6], "to": [37, 6], "color": "#a855f7", "width": 5},
+      {"from": [37, 3], "to": [41, 3], "color": "#a855f7", "width": 5},
+      {"from": [34, 11], "to": [36, 11], "color": "#a855f7", "width": 5},
+      {"from": [36, 14], "to": [41, 14], "color": "#a855f7", "width": 5},
+      {"from": [41, 7], "to": [41, 10], "color": "#a855f7", "width": 5},
+      {"from": [41, 6], "to": [58, 6], "color": "#a855f7", "width": 5},
+      {"from": [57, 3], "to": [57, 0], "color": "#ef4444", "width": 5},
+      {"from": [59, 3], "to": [59, 1], "color": "#1e293b", "width": 5}
+    ],
+    "placedIcs": [
+      {
+        "instanceId": "id-U1",
+        "ref": "U1",
+        "name": "LM339 Quad Comparator",
+        "widthPin": 7,
+        "heightPin": 4,
+        "rotation": 270,
+        "pinDescription": {
+          "1": "OUT2",
+          "2": "OUT1",
+          "3": "VCC",
+          "4": "IN1-",
+          "5": "IN1+",
+          "6": "IN2-",
+          "7": "IN2+",
+          "8": "IN3-",
+          "9": "IN3+",
+          "10": "IN4-",
+          "11": "IN4+",
+          "12": "GND",
+          "13": "OUT4",
+          "14": "OUT3"
+        },
+        "at": [31, 7],
+        "category": "ics.analog"
+      }
+    ],
+    "placedStandardComponents": [
+      {
+        "instanceId": "id-C1",
+        "ref": "C1",
+        "definitionId": "ceramic-capacitor",
+        "from": [3, 12],
+        "to": [5, 12],
+        "value": "100nF"
+      },
+      {"instanceId": "id-D1", "ref": "D1", "definitionId": "led", "from": [8, 3], "to": [8, 0], "color": "blue"},
+      {"instanceId": "id-D2", "ref": "D2", "definitionId": "led", "from": [12, 3], "to": [12, 0], "color": "green"},
+      {"instanceId": "id-D3", "ref": "D3", "definitionId": "led", "from": [16, 3], "to": [16, 0], "color": "yellow"},
+      {"instanceId": "id-D4", "ref": "D4", "definitionId": "led", "from": [20, 3], "to": [20, 0], "color": "red"},
+      {
+        "instanceId": "id-R6",
+        "ref": "R6",
+        "definitionId": "resistor",
+        "from": [8, 4],
+        "to": [11, 4],
+        "value": "330Ω"
+      },
+      {
+        "instanceId": "id-R7",
+        "ref": "R7",
+        "definitionId": "resistor",
+        "from": [12, 4],
+        "to": [15, 4],
+        "value": "330Ω"
+      },
+      {
+        "instanceId": "id-R8",
+        "ref": "R8",
+        "definitionId": "resistor",
+        "from": [16, 4],
+        "to": [19, 4],
+        "value": "330Ω"
+      },
+      {
+        "instanceId": "id-R9",
+        "ref": "R9",
+        "definitionId": "resistor",
+        "from": [20, 4],
+        "to": [23, 4],
+        "value": "330Ω"
+      },
+      {
+        "instanceId": "id-R10",
+        "ref": "R10",
+        "definitionId": "resistor",
+        "from": [23, 13],
+        "to": [28, 13],
+        "value": "4.7kΩ"
+      },
+      {
+        "instanceId": "id-R1",
+        "ref": "R1",
+        "definitionId": "resistor",
+        "from": [34, 0],
+        "to": [34, 3],
+        "value": "47kΩ"
+      },
+      {
+        "instanceId": "id-R2",
+        "ref": "R2",
+        "definitionId": "resistor",
+        "from": [34, 4],
+        "to": [39, 4],
+        "value": "1kΩ"
+      },
+      {
+        "instanceId": "id-R3",
+        "ref": "R3",
+        "definitionId": "resistor",
+        "from": [39, 7],
+        "to": [39, 10],
+        "value": "1kΩ"
+      },
+      {
+        "instanceId": "id-R4",
+        "ref": "R4",
+        "definitionId": "resistor",
+        "from": [39, 13],
+        "to": [35, 13],
+        "value": "1kΩ"
+      },
+      {
+        "instanceId": "id-R5",
+        "ref": "R5",
+        "definitionId": "resistor",
+        "from": [35, 14],
+        "to": [35, 17],
+        "value": "2.2kΩ"
+      }
+    ],
+    "placedAdvancedComponents": [
+      {
+        "instanceId": "id-J1",
+        "ref": "J1",
+        "definitionId": "screw-terminal-2",
+        "at": [5, 5],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "value": "5V",
+        "pinDescription": {"1": "+5V", "2": "GND"}
+      },
+      {
+        "instanceId": "id-Q1",
+        "ref": "Q1",
+        "definitionId": "transistor",
+        "at": [29, 14],
+        "rotation": 180,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2,
+        "value": "2N3906",
+        "pinDescription": {"1": "E", "2": "B", "3": "C"}
+      },
+      {
+        "instanceId": "id-BZ1",
+        "ref": "BZ1",
+        "definitionId": "buzzer",
+        "at": [27, 3],
+        "rotation": 270,
+        "rows": 1,
+        "cols": 1,
+        "value": "5V"
+      },
+      {
+        "instanceId": "id-U2",
+        "ref": "U2",
+        "definitionId": "lm35",
+        "at": [57, 5],
+        "rotation": 0,
+        "rows": 1,
+        "cols": 1,
+        "footprint": 2
+      }
+    ]
+  }
+}

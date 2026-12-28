@@ -5,7 +5,7 @@ const { openViewer, cleanViewer, canvasMiddle, slowDrag, wheelAt } = require("..
 
 module.exports = async (d) => {
   const { page } = d;
-  await d.open("Greenhouse controller", "examples/greenhouse-controller.json");
+  await d.open("Greenhouse controller", "demo/fixtures/greenhouse-controller.json");
   await openViewer(d);
   await cleanViewer(page, true);
   await ov.cursor(page, false);

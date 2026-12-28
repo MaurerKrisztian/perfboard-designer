@@ -5,7 +5,7 @@ import {SelectionState} from "../../state/SelectionState";
 import {ProjectState} from "../../state/ProjectState";
 import {groupedPartListCsv, groupPartList, billOfMaterials, partListCsv, TYPE_SEPARATOR} from "../../project-file/part-list";
 import {
-  stripCell, wireColorText, wireList, wireListCsv, WireListRow, wireListNote, wireListSum, wireListTotals, wireTotalLength, wireTotalName,
+  extraWireFor, stripCell, wireColorText, wireList, wireListCsv, WireListRow, wireListNote, wireListSum, wireListTotals, wireTotalLength, wireTotalName,
 } from "../../project-file/wire-list";
 import type {WireKind} from "../../project-file/wire-lengths";
 import {DEFAULT_WIRE_COLOR, SOLDER_COLOR} from "../../board-render";
@@ -205,7 +205,7 @@ function WireTable({wires, onFind, onRowKey}: {
               <td className="part-list-ref">{row.name}</td>
               <td><span className="wire-color"><WireSwatch kind={length.kind} color={row.color}/>{wireColorText(row)}</span></td>
               <td className="part-list-number">{length.awg ?? "—"}</td>
-              <td className="part-list-number part-list-ref" title={length.asDrawn ? "Measured as drawn: cut it longer, to reach the part where it sits on the case" : undefined}>
+              <td className="part-list-number part-list-ref" title={length.asDrawn ? `Measured as drawn: cut it longer, ${extraWireFor([row])}` : undefined}>
                 {length.asDrawn ? "≥ " : ""}{length.cut} mm
               </td>
               <td className={`part-list-number${strip ? "" : " part-list-muted"}`} title={row.stripText}>{strip ? `${strip} mm` : "—"}</td>

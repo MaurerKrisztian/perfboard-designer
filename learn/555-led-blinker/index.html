@@ -45,7 +45,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/learn/555-led-blinker/",
           "image": "https://perfboarddesigner.com/images/learn/og/555-led-blinker.jpg",
           "datePublished": "2026-11-09",
-          "dateModified": "2026-12-05",
+          "dateModified": "2026-12-23",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "555 LED blinker, 555 LED flasher, 555 timer circuit, 555 astable, 555 blinker perfboard, 555 stripboard layout, LED flasher circuit",
@@ -140,6 +140,7 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <a href="../">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
       <a href="../../guide/">Guide</a>
       <a href="../../mcp-server/">AI agents</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
@@ -161,7 +162,7 @@
         <p class="eyebrow">Project · Beginner</p>
         <h1>Build a 555 LED blinker on perfboard</h1>
         <p class="lead">The classic first project, from schematic to switch-on: a 555 timer flashing an LED about once a second from a 9 V battery. Every part&#x27;s job, both layouts, and the build and test, step by step.</p>
-        <p class="guide-meta byline">By <a href="https://github.com/MaurerKrisztian" rel="author">Krisztian Maurer</a>, maker of Perfboard Designer · Updated <time datetime="2026-12-05">December 5, 2026</time></p>
+        <p class="guide-meta byline">By <a href="https://github.com/MaurerKrisztian" rel="author">Krisztian Maurer</a>, maker of Perfboard Designer · Updated <time datetime="2026-12-23">December 23, 2026</time></p>
         <p class="guide-meta">About 8 minutes to read · Written for beginners · New words? See the <a href="../glossary/">glossary</a></p>
       </div>
     </div>
@@ -179,6 +180,7 @@
           <li><a href="#build">Build it</a></li>
           <li><a href="#test">Test it, then switch on</a></li>
           <li><a href="#troubleshooting">If it doesn't blink</a></li>
+          <li><a href="#show">Show your build</a></li>
           <li><a href="#faq">Frequently asked questions</a></li>
           <li><a href="#sources">Further reading</a></li>
         </ol>
@@ -200,7 +202,7 @@
           </div>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">The plan</span></div>
-            <img src="../../images/learn/blinker-perfboard.webp" width="1000" height="746" loading="lazy" decoding="async" alt="The 555 LED blinker laid out on perfboard: the battery terminal on the left, the chip in the middle, the timing parts on the right and the LED at the bottom left" />
+            <img src="../../images/learn/blinker-perfboard.webp" width="1440" height="1074" loading="lazy" decoding="async" alt="The 555 LED blinker laid out on perfboard: the battery terminal on the left, the chip in the middle, the timing parts on the right and the LED at the bottom left" />
             <figcaption>The finished plan in Perfboard Designer, from the component side.</figcaption>
           </figure>
         </section>
@@ -309,12 +311,12 @@
           <div class="figure-pair">
             <figure class="hero-shot">
               <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Component side</span></div>
-              <img src="../../images/learn/blinker-perfboard.webp" width="1000" height="746" loading="lazy" decoding="async" alt="The 555 LED blinker on perfboard from the component side, with the chip's pin 1 at top left" />
+              <img src="../../images/learn/blinker-perfboard.webp" width="1440" height="1074" loading="lazy" decoding="async" alt="The 555 LED blinker on perfboard from the component side, with the chip's pin 1 at top left" />
               <figcaption>From above: the plan you place the parts by.</figcaption>
             </figure>
             <figure class="hero-shot">
               <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Solder side</span></div>
-              <img src="../../images/learn/blinker-perfboard-solder-side.webp" width="1000" height="746" loading="lazy" decoding="async" alt="The 555 LED blinker on perfboard turned over, mirrored, with every joint to solder marked" />
+              <img src="../../images/learn/blinker-perfboard-solder-side.webp" width="1440" height="1074" loading="lazy" decoding="async" alt="The 555 LED blinker on perfboard turned over, mirrored, with every joint to solder marked" />
               <figcaption>Turned over: the view you solder from.</figcaption>
             </figure>
           </div>
@@ -340,7 +342,7 @@
           <h2>The stripboard version</h2>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Component side</span></div>
-            <img src="../../images/learn/blinker-stripboard.webp" width="1000" height="750" loading="lazy" decoding="async" alt="The 555 LED blinker on stripboard with horizontal strips, six links and six cuts" />
+            <img src="../../images/learn/blinker-stripboard.webp" width="1440" height="1074" loading="lazy" decoding="async" alt="The 555 LED blinker on stripboard with horizontal strips, six links and six cuts" />
             <figcaption>The same circuit on stripboard: the strips do most of the wiring.</figcaption>
           </figure>
           <p>
@@ -410,6 +412,18 @@
           </div>
         </section>
 
+        <section id="show">
+          <h2>It blinks? Show your build</h2>
+          <p>
+            A first working board deserves to be seen. Take a photo of it, open your layout in the
+            designer and choose <strong>File › Publish Build…</strong>. It gets a page of its own among
+            the <a href="https://builds.perfboarddesigner.com/">community builds</a>, with the parts list
+            and the build steps made for you. Say what you changed and what went wrong: that's what the
+            next person to build one learns the most from.
+          </p>
+          <p><a class="button button-ghost" href="../../app/#publish">Publish your build →</a></p>
+        </section>
+
         <section id="faq">
           <h2>Frequently asked questions</h2>
           <div class="faq">
@@ -468,7 +482,9 @@
     <nav aria-label="Footer">
       <a href="../../">Home</a>
       <a href="../../app/">Designer</a>
+      <a href="../../examples/">Examples</a>
       <a href="../">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
       <a href="../../guide/">Guide</a>
       <a href="../../mcp-server/">MCP server</a>
       <a href="../../contributors/">Contributors</a>

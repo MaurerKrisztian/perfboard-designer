@@ -52,6 +52,7 @@ const EFFORTS: {value: RouteEffort; label: string}[] = [
 
 export function AutorouteDialog({onClose}: {onClose: () => void}) {
   const [settings, setSettings] = useState<AutorouteOptions>(() => AutorouteState.settings);
+  const assembly = useEditor(() => !!BoardState.setup.panels);
   const stripboard = useEditor(() => BoardState.isStripboard);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   const hasNets = useEditor(() => !!RequirementsState.current?.nets.length);
@@ -74,10 +75,13 @@ export function AutorouteDialog({onClose}: {onClose: () => void}) {
         <p className="share-note">
           How the autorouter wires the required connections. Wires are as wide as the Wire section says.
         </p>
+        {assembly && <p className="autoroute-note">
+          Jumpers connect boards. Existing strip cuts stay in place. Use Cut to separate strips before routing.
+        </p>}
         {breadboard ? (
           <p className="autoroute-note">
-            On a breadboard it plugs jumper wires in from strip to strip: each into an empty hole, as a
-            hole takes one lead or wire.
+            On breadboards it plugs jumper wires in from strip to strip, and from board to board: each
+            end into an empty hole, the wire arching over what&apos;s plugged in between.
           </p>
         ) : stripboard ? (
           <>
@@ -113,12 +117,13 @@ export function AutorouteDialog({onClose}: {onClose: () => void}) {
             text="Wires may also run at 45° from hole to hole."/>
           {(stripboard || settings.wires !== "solder") && (
             <Toggle checked={settings.underParts} onChange={underParts => set({underParts})} title="Jumpers under parts"
-              text={breadboard ? "Jumpers may pass under other parts, which then go in after them."
+              text={breadboard ? "Jumpers may pass under other parts wherever that's shorter. Off: only where there's no other way."
                 : "Top jumpers may pass under other parts, such as resistors. DIP chips and their sockets always stay clear."}/>
           )}
           {(stripboard || settings.wires !== "solder" || settings.bottomJumpers) && (
             <Toggle checked={settings.crossings === "never"} onChange={never => set({crossings: never ? "never" : "avoid"})} title="No crossings"
-              text="Jumpers never cross one another, even if a net then can't be wired."/>
+              text={breadboard ? "Jumpers never cross, or arch over another's end or a lead, even if a net then can't be wired."
+                : "Jumpers never cross one another, even if a net then can't be wired."}/>
           )}
         </div>
         <div className="autoroute-row">

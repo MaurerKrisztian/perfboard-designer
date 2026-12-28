@@ -2,7 +2,7 @@ import {GridPos, HOLE_PITCH_MM} from "./grid";
 import type {ProjectFile, SavedWire} from "./project-file";
 import {isOnBoard} from "./off-board";
 import {isBottomWire, isSolderPath, solderPathHoles, wireLegs} from "./wire-path";
-import {isLead, WireFitting, wireFittings} from "./wire-fittings";
+import {betweenBoards, isLead, WireFitting, wireFittings} from "./wire-fittings";
 import {layoutProjectWires} from "./wire-crossings";
 import {wireGauge} from "./wire-gauge";
 
@@ -89,8 +89,10 @@ export interface WireLength {
   cut: number;
   // How much insulation to strip off each end (mm), its `from` end first. Bare wire has none.
   strip?: [number, number];
-  // A lead, measured as drawn: it's cut longer, to reach the part where it sits on the case.
+  // A lead, measured as drawn: it's cut longer, to reach the part where it sits on the case, or for
+  // slack between two boards (`betweenBoards`).
   asDrawn?: true;
+  betweenBoards?: true;
 }
 
 // A solder path of two holes: a blob of solder, no wire.
@@ -126,7 +128,7 @@ export function wireLengths(project: ProjectFile): (WireLength | undefined)[] {
     return {
       index, kind, ...(gauge ? {awg: gauge.awg} : {}), route, humps: count, ends, span, cut: span + from.extra + to.extra,
       ...(from.strip && to.strip ? {strip: [from.strip, to.strip]} : {}),
-      ...(lead ? {asDrawn: true} : {}),
+      ...(betweenBoards(wire, board) ? {asDrawn: true, betweenBoards: true} : lead ? {asDrawn: true} : {}),
     };
   });
 }
@@ -190,6 +192,7 @@ export function wireStripText([a, b]: [number, number], ends?: [string, string])
 export function wireLengthText(length: WireLength, ends?: [string, string]): string {
   const strip = length.strip ? wireStripText(length.strip, ends) : "";
   const piece = `${mm(length.cut)}${length.awg ? ` of ${length.awg} AWG wire` : ""}`;
+  if (length.betweenBoards) return `cut at least ${piece}, allow slack between boards${strip ? `; ${strip}` : ""}`;
   if (length.asDrawn) return `cut at least ${piece}, more to reach the case${strip ? `; ${strip}` : ""}`;
   return strip ? `cut ${piece}, ${strip}` : `cut ${piece}`;
 }

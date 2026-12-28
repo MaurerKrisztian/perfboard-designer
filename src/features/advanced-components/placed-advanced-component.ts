@@ -25,6 +25,8 @@ export class PlacedAdvancedComponent implements PlacedPart {
   // This part's own pin names (SavedAdvancedComponent.pinDescription), when it has any: a
   // connector's "+5V"/"GND" on a JST, say. Only this part is renamed, never its catalog entry.
   public pinDescription?: PinNames;
+  // Whether it has its catalog entry's corrected footprint (SavedAdvancedComponent.footprint).
+  public footprint?: 2;
 
   constructor(
     public definitionId: string,
@@ -61,6 +63,7 @@ export class PlacedAdvancedComponent implements PlacedPart {
       cols: this.cols,
       custom: this.custom,
       pinDescription: this.pinDescription,
+      footprint: this.footprint,
     });
   }
 
@@ -120,6 +123,7 @@ export class PlacedAdvancedComponent implements PlacedPart {
       rotation: this.rotationAngle,
       rows: this.rows,
       cols: this.cols,
+      ...(this.footprint ? {footprint: this.footprint} : {}),
       ...(this.value ? {value: this.value} : {}),
       ...(this.custom ? {custom: this.custom} : {}),
       ...(this.pinDescription ? {pinDescription: this.pinDescription} : {}),

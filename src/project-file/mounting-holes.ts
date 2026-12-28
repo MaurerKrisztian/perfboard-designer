@@ -21,6 +21,10 @@ export function cornerIndex(count: number) {
 }
 
 export function mountingHoles(board: BoardGrid): MountingHole[] {
+  if (board.panels) return board.panels.flatMap(p => !p.appearance?.mounting ? [] : mountingHoles(p).map(h => ({
+    ...h, corner: [h.corner[0] + p.x, h.corner[1] + p.y] as GridPos,
+    center: [h.center[0] + p.x, h.center[1] + p.y] as GridPos,
+  })));
   const size = boardSizeMm(board);
   const x = size.width / 2 - MOUNT_INSET, y = size.height / 2 - MOUNT_INSET;
   const dx = x - board.cols * HOLE_PITCH_MM / 2, dy = y - board.rows * HOLE_PITCH_MM / 2;
@@ -36,7 +40,9 @@ export function cornerHole(board: BoardGrid, [col, row]: GridPos) {
   return mountingHoles(board).find(({corner}) => corner[0] === col && corner[1] === row);
 }
 
-export function cornerName([col, row]: GridPos) {
+export function cornerName([col, row]: GridPos, panels?: BoardGrid["panels"]): string {
+  const panel = panels?.find(p => cornerHole(p, [col - p.x, row - p.y]));
+  if (panel) return panel.id + " · " + cornerName([col - panel.x, row - panel.y]);
   return (row ? "Bottom" : "Top") + (col ? " right" : " left") + " mounting hole";
 }
 

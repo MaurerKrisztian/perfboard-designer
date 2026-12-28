@@ -1,5 +1,5 @@
-// From KiCad, then parts on the case: the LM386 amplifier's netlist (examples/kicad/lm386-amplifier/, the
-// circuit of examples/lm386-amp-off-board.json) dragged onto an empty board with room round it, its parts
+// From KiCad, then parts on the case: the LM386 amplifier's netlist (demo/fixtures/kicad/lm386-amplifier/, the
+// circuit of demo/fixtures/lm386-amp-off-board.json) dragged onto an empty board with room round it, its parts
 // matched in the import, then placed where the example has them (its knob, jacks, switch and speaker off the
 // board), two told about and the rest in fast forward; the ratsnest; Autoroute, wiring every net, leads to
 // the case parts and all. Then the same board in 3D, close up on the leads: plugs on the headers, wires in
@@ -14,12 +14,12 @@ const { readExample, switchBoard, dropFile, scrollWithin, canvasMiddle, wheelAt 
 const T = require("./tour.cjs");
 
 const FAST = 8;
-const NETLIST = "examples/kicad/lm386-amplifier/lm386-amplifier.net";
+const NETLIST = "demo/fixtures/kicad/lm386-amplifier/lm386-amplifier.net";
 const TOLD = 2;
 
 module.exports = async (d) => {
   const { page } = d;
-  const example = readExample("examples/lm386-amp-off-board.json");
+  const example = readExample("demo/fixtures/lm386-amp-off-board.json");
   // Off camera: the 3D board loaded once, so it shows at once later on; then an empty board of the
   // example's size, with its room round it, opened as a link opens one, so its start card shows.
   await d.blank("Setup", 10, 8);

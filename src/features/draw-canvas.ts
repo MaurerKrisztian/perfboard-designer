@@ -66,7 +66,7 @@ function fitMarginToParts(project: ProjectFile, view: BoardView): boolean {
   const parts = boardOverhang(project, view);
   const space = offBoardSpace(project.board) * GRID_PITCH_PX;
   const overhang = {
-    left: Math.max(parts.left, space), top: Math.max(parts.top, space),
+    left: Math.max(parts.left, space), top: Math.max(parts.top, space, project.board.panels ? 205 : 0),
     right: Math.max(parts.right, space), bottom: Math.max(parts.bottom, space),
   };
   const {left, top, right, bottom} = Canvas.margin;
@@ -107,12 +107,26 @@ export function redrawCanvas() {
   Canvas.ctx.clearRect(-left, -top, Canvas.drawingWidth, Canvas.drawingHeight);
   const boardPainter = painterFor(Canvas.ctx);
   drawBoard(boardPainter, shown, view);
-  // The wire being dragged out, or else the active tool's placement preview, over everything.
-  const tool = ToolState.active;
-  const dragFrom = wireDragFrom();
   if (building) {
     if (!ViewState.solderSide) drawBuildExtras(boardPainter, building);
-  } else if (dragFrom) {
+  } else if (ViewState.solderSide) {
+    // Mirrored, as the board is (a canvas keeps text readable in there).
+    boardPainter.group({flipX: Canvas.gridWidth}, () => drawPreviews(boardPainter));
+  } else {
+    drawPreviews(boardPainter);
+  }
+
+  for (const listener of redrawListeners) listener(project);
+  notifyEditorChanged();
+  if (marginChanged) for (const listener of marginListeners) listener();
+}
+
+// What the tool in hand would do, over everything: the wire being dragged out, or else the active
+// tool's placement preview, then a selection box.
+function drawPreviews(boardPainter: CanvasPainter) {
+  const tool = ToolState.active;
+  const dragFrom = wireDragFrom();
+  if (dragFrom) {
     if (DotState.hoverDot && DotState.hoverDot !== dragFrom) drawWirePreview(boardPainter, wireDragRoute(DotState.hoverDot), false, wireDragKind());
   } else {
     const dot = previewDot();
@@ -124,8 +138,4 @@ export function redrawCanvas() {
       fill: "rgba(56, 189, 248, 0.08)", stroke: {paint: SELECTION_COLOR, width: 1.5, dash: [6, 4]},
     });
   }
-
-  for (const listener of redrawListeners) listener(project);
-  notifyEditorChanged();
-  if (marginChanged) for (const listener of marginListeners) listener();
 }

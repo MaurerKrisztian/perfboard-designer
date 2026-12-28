@@ -5,7 +5,7 @@ import type {ProjectFile} from "../project-file/project-file";
 import {PartPins, partPins} from "../project-file/pin-positions";
 import {COMPONENT_DEFINITIONS, sameSortOfPart} from "../parts/component-definitions";
 import {ADVANCED_COMPONENT_DEFINITIONS} from "../parts/advanced-component-definitions";
-import {IC_DEFINITIONS} from "../parts/ic-definitions";
+import {CATALOG_ICS} from "../parts/ic-definitions";
 import {
   advancedChoice, blockChoice, catalogChipChoice, fallbackSuggestion, ImportedPad, madeChipChoice, madeRowChoice, ON_BOARD,
   PartChoice, PartFacts, SKIP, standardChoice,
@@ -130,7 +130,7 @@ export function partChoices(imported: PartImport): PartChoice[] {
   for (const def of ADVANCED_COMPONENT_DEFINITIONS) {
     if (!def.gridSizable && def.pinOffsets.length === f.pins) add(advancedChoice(f, def.id, "parts"));
   }
-  for (const def of IC_DEFINITIONS) if (def.heightPin * 2 === f.pins) add(catalogChipChoice(def, "chips"));
+  for (const def of CATALOG_ICS) if (def.heightPin * 2 === f.pins) add(catalogChipChoice(def, "chips"));
   add(SKIP);
   return choices;
 }

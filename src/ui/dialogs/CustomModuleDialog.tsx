@@ -1,15 +1,18 @@
 import {useEffect, useRef, useState} from "react";
 import {CUSTOM_REF_PREFIX, CustomPartPin, CustomPartSpec, MAX_CUSTOM_PART_SIDE} from "../../parts/custom-parts";
+import {typedDatasheetLink} from "../../parts/datasheets";
 import {CustomParts} from "../../features/custom-parts";
+import {updateCustomPart} from "../../features/edit-custom-part";
 import {placeNewPart} from "../catalog/catalog-items";
 import {reportUsage} from "../../features/analytics";
 import {Modal} from "../components/Modal";
 import {NumberField} from "../components/NumberField";
 import {cx} from "../lib/class-names";
+import {DATASHEET_LINK_ERROR, DatasheetField} from "./DatasheetField";
 
 // The custom module creator: a part with pins anywhere, made by clicking the holes of its board.
 // Saving a new one arms it for placing; saving an edit changes the catalog entry only, never parts
-// already placed.
+// already placed, but for its datasheet's link (edit-custom-part.ts).
 
 const COLORS = [
   {name: "Blue", value: "#1d4ed8"},
@@ -49,9 +52,11 @@ export function CustomModuleDialog({editing, initialName, onBack, onClose}: {edi
   const [color, setColor] = useState(editing?.color ?? COLORS[0].value);
   // In order: pin 1 first.
   const [pins, setPins] = useState(() => startingPins(editing, cols, rows));
+  const [link, setLink] = useState(editing?.datasheet ?? "");
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
+  const linkInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => nameInput.current?.focus(), []);
 
@@ -90,15 +95,22 @@ export function CustomModuleDialog({editing, initialName, onBack, onClose}: {edi
       setError("Add at least one pin: click a hole on the board above.");
       return;
     }
+    const datasheet = typedDatasheetLink(link);
+    if (link.trim() && !datasheet) {
+      setError(DATASHEET_LINK_ERROR);
+      linkInput.current?.focus();
+      return;
+    }
     const spec: CustomPartSpec = {
       name: name.trim() || "Custom Module",
       refPrefix: prefix,
       cols, rows, color,
       pins: pins.map(pin => ({at: pin.at, ...(pin.label?.trim() ? {label: pin.label.trim()} : {})})),
+      ...(datasheet ? {datasheet} : {}),
     };
     onClose();
     if (editing?.id) {
-      CustomParts.update(editing.id, spec);
+      updateCustomPart(editing.id, spec);
       reportUsage({name: "edit_custom_part", part_kind: "module"});
       return;
     }
@@ -180,6 +192,11 @@ export function CustomModuleDialog({editing, initialName, onBack, onClose}: {edi
             ))}
           </div>
         </div>
+        <DatasheetField id="customPartDatasheet" kind="advanced-component" name={name} value={link} inputRef={linkInput}
+          onChange={value => {
+            setLink(value);
+            setError("");
+          }}/>
         <p className="ask-error" aria-live="polite">{error}</p>
       </div>
 

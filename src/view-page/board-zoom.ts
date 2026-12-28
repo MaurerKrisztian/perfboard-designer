@@ -9,7 +9,8 @@ import {icon, IconName} from "./view-icons";
 //
 // The picture is an SVG in an <img>, zoomed by sizing the <img> rather than scaling it, so the
 // browser draws it sharp at every size, and moved by scrolling. So it's kept from growing past what
-// a browser can draw: about 48 million device pixels, and at most four times the editor's size.
+// a browser can draw: about 48 million device pixels, and at most four times the editor's size. What the
+// page has over the picture, the circuit running, it can lay over this one too (`over`).
 
 const MAX_DEVICE_PIXELS = 48e6;
 const MAX_SCALE = 4;
@@ -28,7 +29,10 @@ function iconButton(name: IconName, label: string, onClick: () => void): HTMLBut
   return button;
 }
 
-export function openBoardZoom(picture: BoardPicture, name: string) {
+// Lays something over an image of the picture, in the box it shows in. Returns what takes it off again.
+export type LayOver = (box: HTMLElement, image: HTMLImageElement) => () => void;
+
+export function openBoardZoom(picture: BoardPicture, name: string, over?: LayOver) {
   const dialog = document.createElement("dialog");
   dialog.className = "view-zoom";
   dialog.setAttribute("aria-label", `${name}, up close`);
@@ -43,6 +47,11 @@ export function openBoardZoom(picture: BoardPicture, name: string) {
   image.draggable = false;
   canvas.append(image);
   stage.append(canvas);
+  // The stage scrolls; what's over it doesn't.
+  const box = document.createElement("div");
+  box.className = "view-zoom-box";
+  box.append(stage);
+  const takeOff = over?.(box, image);
 
   const level = document.createElement("span");
   level.className = "view-zoom-level";
@@ -66,7 +75,7 @@ export function openBoardZoom(picture: BoardPicture, name: string) {
   const hint = document.createElement("p");
   hint.className = "view-zoom-hint";
   hint.textContent = "Drag to move · scroll or pinch to zoom · double-click to zoom in";
-  dialog.append(bar, stage, hint);
+  dialog.append(bar, box, hint);
 
   let scale = 1;
   // Fitted, it fits again as the window changes size.
@@ -171,6 +180,7 @@ export function openBoardZoom(picture: BoardPicture, name: string) {
   image.addEventListener("load", onResize);
   dialog.addEventListener("close", () => {
     window.removeEventListener("resize", onResize);
+    takeOff?.();
     views.stop();
     picture.release(image);
     dialog.remove();

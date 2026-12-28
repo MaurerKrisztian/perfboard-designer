@@ -46,7 +46,7 @@ function symbolTextBoxes(symbol: SavedSchematic["symbols"][number]): Box[] {
   return boxes;
 }
 
-function labelBox(label: SchematicLabel): Box {
+export function labelBox(label: SchematicLabel): Box {
   const [dx, dy] = pinVector(labelDirection(label.kind, label.rotation));
   const verticalRail = dy && label.kind !== "net";
   const length = verticalRail ? (label.kind === "ground" ? 2 : 1.5) : labelReach(label.kind, label.name);

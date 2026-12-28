@@ -3,8 +3,11 @@ import {AccountState} from "../../state/AccountState";
 import {deleteAccount, setEmailConsent, signOut} from "../../features/account/account";
 import {EMAIL_CONSENT} from "../../features/account/email-consent";
 import {linkedProjectIds, syncNow} from "../../features/account/account-sync";
+import {newReactions, PUBLISHING} from "../../features/build-posts/build-posts";
 import {useEditor} from "../hooks/use-editor";
+import {Icon} from "../components/Icon";
 import {Modal} from "../components/Modal";
+import {cx} from "../lib/class-names";
 import {forgetGoogleChoice} from "../lib/google-sign-in";
 import {openDialog} from "./dialog-store";
 import {MySharedLinks} from "./ShareDialog";
@@ -44,6 +47,7 @@ function SignedIn({onClose}: {onClose: () => void}) {
   const kept = useEditor(() => (AccountState.user ? linkedProjectIds(AccountState.user.email).length : 0));
   // How many projects the account may hold, once a sync has asked.
   const limit = useEditor(() => (AccountState.status === "signed-in" ? AccountState.projectLimit ?? 0 : 0));
+  const reactions = useEditor(newReactions);
   const [busy, setBusy] = useState(false);
   if (!user) return null;
 
@@ -71,6 +75,16 @@ function SignedIn({onClose}: {onClose: () => void}) {
             <span className="account-email">{user.email}</span>
           </div>
         </div>
+        {PUBLISHING && (
+          <button type="button" className={cx("account-builds", reactions > 0 && "has-news")} onClick={() => openDialog({kind: "my-builds"})}>
+            <Icon name="sparkle"/>
+            <span>
+              <strong>My builds</strong>
+              <span>{reactions ? `${reactions} new ${reactions === 1 ? "reaction" : "reactions"}!` : "What you've published, and the reactions it has had"}</span>
+            </span>
+            <Icon name="chevron-right"/>
+          </button>
+        )}
         <p className="share-note">
           {limit && kept >= limit
             ? `${kept} of ${limit} projects linked to your account, so it's full: new projects stay in this browser only until you delete some.`
@@ -82,6 +96,7 @@ function SignedIn({onClose}: {onClose: () => void}) {
         <div className="account-actions">
           <button className="btn" disabled={busy || syncing} onClick={() => void syncNow()}>Sync now</button>
           {user.admin && <button className="btn" onClick={() => openDialog({kind: "users"})}>Users and stats...</button>}
+          {(user.admin || user.moderator) && PUBLISHING && <a className="btn" href="../moderate/" target="_blank" rel="noopener">Moderate builds</a>}
         </div>
         <details className="account-more">
           <summary>More</summary>

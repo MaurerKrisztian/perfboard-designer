@@ -38,8 +38,14 @@ function labelRun(count: number, label: (i: number) => string): string {
   return all.length <= 4 ? all.join(", ") : `${all.slice(0, 3).join(", ")} … ${all[all.length - 1]}`;
 }
 
-export function HoleNamesDialog({onClose}: {onClose: () => void}) {
-  const [names, setNames] = useState<Names>(() => fullHoleNames(BoardState.holeNames));
+interface HoleNamesProps {
+  onClose: () => void;
+  panel?: {cols: number; rows: number; holeNames?: SavedHoleNames};
+  onSave?: (names: Names) => void;
+}
+
+export function HoleNamesDialog({onClose, panel, onSave = setHoleNames}: HoleNamesProps) {
+  const [names, setNames] = useState<Names>(() => fullHoleNames(panel ? panel.holeNames : BoardState.holeNames));
   // The first labels as typed, so a box can be cleared and typed again; they count once they read
   // as a label of their line (letters on the lettered one, a number on the other).
   const [firstCol, setFirstCol] = useState(() => labelText(names.firstCol, names.letters === "columns"));
@@ -50,7 +56,7 @@ export function HoleNamesDialog({onClose}: {onClose: () => void}) {
   const draft: Names = {...names, firstCol: colValue ?? names.firstCol, firstRow: rowValue ?? names.firstRow};
   const valid = colValue !== undefined && rowValue !== undefined;
 
-  const {cols, rows} = namedBoard();
+  const {cols, rows} = panel ?? namedBoard();
   const board = {cols, rows, holeNames: draft};
   const corner = (col: number, row: number) => holeName(board, [col, row]);
 
@@ -64,7 +70,7 @@ export function HoleNamesDialog({onClose}: {onClose: () => void}) {
   const save = () => {
     if (!valid) return;
     onClose();
-    setHoleNames(draft);
+    onSave(draft);
   };
 
   const hint = (lettered: boolean) => lettered ? "A letter, as printed: A, K, AB" : "A number, as printed: 1, 23";

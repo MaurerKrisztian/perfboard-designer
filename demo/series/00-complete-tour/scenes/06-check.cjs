@@ -1,7 +1,7 @@
 // Check before you solder, on the finished blinker (examples/perfboard-555-blinker.json): the Nets panel's
 // nets lit one by one, Circuit view, the solder side, the LED put in backwards and turned round from its
 // warning, a wire taken off (its connection missing, a dashed line where it goes) and put back; then the
-// board of deliberate mistakes (examples/board-checks-perfboard.json) and its Problems. Its jumpers are moved to
+// board of deliberate mistakes (demo/fixtures/board-checks-perfboard.json) and its Problems. Its jumpers are moved to
 // the solder side: on the top nearly every one ends in a pin's hole, a problem of its own (wire-end-on-pin)
 // that would bury the mistakes the line names.
 const { narrator } = require("../../../lib/narrator.cjs");
@@ -10,7 +10,7 @@ const B = require("../../../lib/blinker.cjs");
 const T = require("./tour.cjs");
 
 function mistakes() {
-  const file = readExample("examples/board-checks-perfboard.json");
+  const file = readExample("demo/fixtures/board-checks-perfboard.json");
   const { cols, rows } = file.board;
   const onBoard = ([c, r]) => c >= 0 && r >= 0 && c < cols && r < rows;
   for (const w of file.wires) if (w.kind !== "solder" && onBoard(w.from) && onBoard(w.to)) w.side = "bottom";

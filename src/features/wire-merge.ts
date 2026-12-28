@@ -61,7 +61,7 @@ export function connectsAt(dot: IDot, side?: WireSide): boolean {
 // strip of five or a rail; a place off the board (IDot.offBoard) has no copper at all.
 function isStripHole(dot: IDot): boolean {
   if (dot.offBoard) return false;
-  return (BoardState.isStripboard && !dot.cut) || (BoardState.isBreadboard && !dot.noHole);
+  return (BoardState.stripAt(dot) && !dot.cut) || (BoardState.isBreadboard && !dot.noHole);
 }
 
 const widthOf = (line: ILine) => line.width || DEFAULT_WIRE_WIDTH;

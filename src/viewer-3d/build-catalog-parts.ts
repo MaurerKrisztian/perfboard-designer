@@ -1,3 +1,5 @@
+import {buildThroughHole} from "./parts/through-hole";
+import {buildDiscrete} from "./parts/discretes";
 import {Group} from "three";
 import {AdvancedComponentDefinition, PinOffset} from "../parts/advanced-component-definitions";
 import {ViewerAdvancedPart} from "./project-data";
@@ -7,7 +9,7 @@ import {buildBattery9v} from "./parts/battery-9v";
 import {buildBindingPost} from "./parts/binding-post";
 import {buildBrassSpacer} from "./parts/brass-spacer";
 import {bodyBounds} from "./parts/part-geometry";
-import {buildBreakoutModule, buildUltrasonicSensor, isBreakoutModule} from "./parts/breakout-module";
+import {buildBreakoutModule, isBreakoutModule} from "./parts/breakout-module";
 import {buildBridgeRectifier} from "./parts/bridge-rectifier";
 import {buildBuzzer} from "./parts/buzzer";
 import {buildCellHolder} from "./parts/cell-holder";
@@ -35,6 +37,8 @@ import {buildPanelButton} from "./parts/panel-button";
 import {buildPhoneJack} from "./parts/phone-jack";
 import {buildPushButton, buildTactileSwitch} from "./parts/push-button";
 import {buildRcaJack} from "./parts/rca-jack";
+import {buildHiLink} from "./parts/hi-link";
+import {buildSipConverter} from "./parts/sip-converter";
 import {buildRelay} from "./parts/relay";
 import {buildRgbLed} from "./parts/rgb-led";
 import {buildRockerSwitch} from "./parts/rocker-switch";
@@ -51,13 +55,20 @@ import {buildStaggeredTo220} from "./parts/to220";
 import {buildToggleSwitch} from "./parts/toggle-switch";
 import {buildTransformer} from "./parts/transformer";
 import {buildTrimmer} from "./parts/trimmer";
+import {buildUltrasonicSensor} from "./parts/ultrasonic-sensor";
 
 export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, definition: AdvancedComponentDefinition | undefined, offsets: PinOffset[]): Group | null {
   if (!definition) return null;
+  if (definition.hiLink) return buildHiLink(kit, definition, definition.hiLink);
   if (definition.spacerHeightMm) return buildBrassSpacer(kit, definition.spacerHeightMm, bodyBounds(definition).width / 2);
   if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs", part.upright);
   switch (part.definitionId) {
     case "hc-sr04": return buildUltrasonicSensor(kit, definition, part.mounting === "wire-legs");
+    case "r-78e3v3":
+    case "r-78e5v0":
+    case "r-78e12":
+    case "b0505s-1wr3":
+    case "b0512s-1wr3": return buildSipConverter(kit, definition);
     case "bridge-rectifier": return buildBridgeRectifier(kit, definition);
     case "tda2030a":
     case "tda2050":
@@ -126,7 +137,7 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "seven-segment-4-cc":
     case "seven-segment-4-ca": return buildSevenSegment(kit, definition, 4);
     case "ir-receiver": return buildIrReceiver(kit, definition);
-    case "dht22": return buildDhtSensor(kit, definition, "#f1f2f0", 25, "DHT22");
+    case "dht22": return buildDhtSensor(kit, definition, "#dadddc", 25, "DHT22");
     case "dht11": return buildDhtSensor(kit, definition, "#3d8fd1", 15.5, "DHT11");
     case "electret-mic": return buildElectretMic(kit, definition);
     case "audio-jack-3-5mm": return buildAudioJack(kit, definition);
@@ -137,6 +148,6 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "coin-cell-holder": return buildCoinCellHolder(kit, definition);
     case "battery-2xaa": return buildCellHolder(kit, definition, {diameter: 14.5, length: 50.5, wrap: "#2f7d4a", plusTowardRight: [false, true]});
     case "battery-18650": return buildCellHolder(kit, definition, {diameter: 18.6, length: 65, wrap: "#2563a6", plusTowardRight: [false]});
-    default: return null;
+    default: return buildDiscrete(kit, definition, part.value) ?? buildThroughHole(kit, definition);
   }
 }

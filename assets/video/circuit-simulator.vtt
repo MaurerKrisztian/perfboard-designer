@@ -1,0 +1,94 @@
+WEBVTT
+
+00:00:00.115 --> 00:00:01.550 line:12%
+Before I solder anything,
+
+00:00:01.550 --> 00:00:02.890 line:12%
+I like to check two things.
+
+00:00:02.890 --> 00:00:04.766 line:12%
+Does the light blink at the right speed?
+
+00:00:04.766 --> 00:00:06.431 line:12%
+And is it drawing too much current?
+
+00:00:06.431 --> 00:00:10.048 line:12%
+Let’s open the 555 timer example in
+Perfboard Designer
+
+00:00:10.048 --> 00:00:11.167 line:12%
+and hit Simulate.
+
+00:00:11.167 --> 00:00:14.230 line:12%
+Those moving dots show us exactly where
+the current flows.
+
+00:00:14.230 --> 00:00:17.368 line:12%
+Let’s drop the supply from nine volts to
+six.
+
+00:00:17.368 --> 00:00:20.383 line:12%
+The light gets dimmer, but the timing
+barely changes.
+
+00:00:20.383 --> 00:00:21.120 line:12%
+Here’s why.
+
+00:00:21.120 --> 00:00:22.938 line:12%
+Open the scope on the schematic.
+
+00:00:22.938 --> 00:00:25.502 line:12%
+The blue line shows the capacitor
+charging up.
+
+00:00:25.502 --> 00:00:27.920 line:12%
+When it hits the top, the orange line
+drops.
+
+00:00:27.920 --> 00:00:29.024 line:12%
+The light goes out.
+
+00:00:29.024 --> 00:00:32.268 line:12%
+That’s one blink every 960 milliseconds.
+
+00:00:32.268 --> 00:00:34.306 line:12%
+Now, here’s a mistake that’s easy to
+miss.
+
+00:00:34.306 --> 00:00:38.435 line:12%
+I put in a 47 Ω resistor instead of 470.
+
+00:00:38.435 --> 00:00:39.617 line:12%
+The light still flashes,
+
+00:00:39.617 --> 00:00:40.794 line:12%
+but look at the current.
+
+00:00:40.794 --> 00:00:44.746 line:12%
+We’re getting about 86 milliamps through
+a part that’s only rated for 30.
+
+00:00:44.746 --> 00:00:47.474 line:12%
+That’s the sort of thing you want to
+catch before you build it.
+
+00:00:47.474 --> 00:00:49.541 line:12%
+So let’s put that missing zero back
+
+00:00:49.541 --> 00:00:50.775 line:12%
+and see what happens.
+
+00:00:50.775 --> 00:00:54.019 line:12%
+With the right resistor back in place,
+the warning clears.
+
+00:00:54.019 --> 00:00:56.239 line:12%
+You can check the breadboard wiring too.
+
+00:00:56.239 --> 00:00:58.938 line:12%
+And if you’re working with a friend,
+send them the link.
+
+00:00:58.938 --> 00:01:02.300 line:12%
+They can click “See it run” and try the
+circuit for themselves.

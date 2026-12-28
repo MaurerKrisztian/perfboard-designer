@@ -25,6 +25,9 @@ export interface AutoplaceOptions {
   connectorsAtEdges: boolean;
   // Decoupling capacitors (between a chip's supply pins) close beside the chip's supply pins.
   decouplingNearChips: boolean;
+  // On breadboards: another one beside those there are, up to four in all, for a circuit that doesn't
+  // fit on them or can't all be wired there.
+  addBreadboards: boolean;
   effort: PlaceEffort;
 }
 
@@ -33,6 +36,7 @@ export const DEFAULT_AUTOPLACE_OPTIONS: AutoplaceOptions = {
   icMounting: DIP_MOUNTINGS[0],
   connectorsAtEdges: true,
   decouplingNearChips: true,
+  addBreadboards: true,
   effort: "thorough",
 };
 
@@ -50,6 +54,7 @@ export function readAutoplaceOptions(value: unknown): AutoplaceOptions {
     icMounting: oneOf(raw.icMounting, DIP_MOUNTINGS, d.icMounting),
     connectorsAtEdges: flag(raw.connectorsAtEdges, d.connectorsAtEdges),
     decouplingNearChips: flag(raw.decouplingNearChips, d.decouplingNearChips),
+    addBreadboards: flag(raw.addBreadboards, d.addBreadboards),
     effort: oneOf(raw.effort, PLACE_EFFORTS, d.effort),
   };
 }

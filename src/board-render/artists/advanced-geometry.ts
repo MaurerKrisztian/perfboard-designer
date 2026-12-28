@@ -41,7 +41,7 @@ const toPx = (p: GridPoint): Point => ({x: gridToPx(p.x), y: gridToPx(p.y)});
 
 // Undefined for a part whose definition this build doesn't know.
 export function advancedPartGeometry(
-  part: AdvancedPlacement & {definitionId: string; custom?: CustomPartSpec; pinDescription?: PinNames},
+  part: AdvancedPlacement & {definitionId: string; custom?: CustomPartSpec; pinDescription?: PinNames; footprint?: 2},
 ): AdvancedGeometry | undefined {
   const def = advancedDefinitionFor(part);
   if (!def) return undefined;

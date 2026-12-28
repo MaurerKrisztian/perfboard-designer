@@ -18,7 +18,10 @@ export function WorkspaceSwitch() {
   const focus = useEditor(() => WorkspaceState.focus);
   const built = useEditor(() => LayoutState.active);
   // The project's own board's name, whichever is open: "Perfboard" or "Stripboard".
-  const boardName = useEditor(() => (BoardState.isBreadboard ? projectBoardLayout().setup.type : BoardState.setup.type) === "stripboard" ? "Stripboard" : "Perfboard");
+  const boardName = useEditor(() => {
+    const setup = BoardState.isBreadboard ? projectBoardLayout().setup : BoardState.setup;
+    return setup.panels ? "Boards" : setup.type === "stripboard" ? "Stripboard" : "Perfboard";
+  });
   const phone = usePhoneLayout();
   // Side by side, the one in front is the one lit (and a phone shows only it).
   const side = layout === "split" ? focus : layout;

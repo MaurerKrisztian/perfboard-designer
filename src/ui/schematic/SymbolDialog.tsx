@@ -4,10 +4,11 @@ import type {RequiredPart} from "../../project-file/requirements";
 import type {SchematicSymbol, SymbolVariant} from "../../project-file/schematic/schematic-file";
 import {isValidRef} from "../../project-file/part-refs";
 import {getComponentDefinition, LED_COLORS} from "../../parts/component-definitions";
-import {catalogDefinitionFor} from "../../parts/custom-parts";
+import {plannedCatalogDefinitionFor} from "../../parts/custom-parts";
 import {valueKind, readValue} from "../../features/schematic/schematic-modify";
+import {commonNumbers} from "../../parts/datasheets";
 import {MAX_PIN_NAME_LENGTH} from "../../parts/pin-names";
-import {COMMON_VALUES, VALUE_EXAMPLES} from "../../features/standard-components/standard-component-actions";
+import {COMMON_VALUES, numberExample, VALUE_EXAMPLES} from "../../features/standard-components/standard-component-actions";
 import {
   boardPartOf, deleteSchematicItems, placeSymbolOnBoard, refFreeFor, showSymbolOnBoard, stopEditingSymbol, updateSymbol,
 } from "../../features/schematic/schematic-actions";
@@ -34,7 +35,7 @@ type Transistor = "bjt" | "mosfet";
 // whose pins are named so.
 function transistorKind(part: RequiredPart): Transistor | undefined {
   if (part.kind !== "advanced-component") return undefined;
-  const def = catalogDefinitionFor(part);
+  const def = plannedCatalogDefinitionFor(part);
   if (!def) return undefined;
   if (def.id === "transistor") return "bjt";
   if (def.id === "mosfet") return "mosfet";
@@ -54,7 +55,9 @@ function SymbolDialog({symbol}: {symbol: SchematicSymbol}) {
   const build = useEditor(activeLayoutName);
   const transistor = transistorKind(part);
   const kind = valueKind(part);
-  const def = part.kind === "advanced-component" ? catalogDefinitionFor(part) : undefined;
+  const numbers = part.kind === "ic" ? [] : commonNumbers(part.definitionId);
+  const common = kind.unit ? COMMON_VALUES[kind.unit] : numbers;
+  const def = part.kind === "advanced-component" ? plannedCatalogDefinitionFor(part) : undefined;
   const mounted = useEditor(() => !!mountedPart(symbol.id));
   const sizable = !!def?.gridSizable && !mounted;
 
@@ -148,14 +151,14 @@ function SymbolDialog({symbol}: {symbol: SchematicSymbol}) {
             <label className="symbol-field">
               <span className="form-label">Value</span>
               <input type="text" className="ask-input" autoComplete="off" spellCheck={false} value={value}
-                placeholder={kind.unit ? VALUE_EXAMPLES[kind.unit] : "e.g. 5V, 1N4148"} onChange={e => setValue(e.target.value)}/>
+                placeholder={kind.unit ? VALUE_EXAMPLES[kind.unit] : numbers.length ? numberExample(numbers) : "e.g. 5V, 1N4148"} onChange={e => setValue(e.target.value)}/>
             </label>
           )}
         </div>
-        {kind.has && kind.unit && (
-          <div className="ask-chips" role="group" aria-label="Common values">
-            {COMMON_VALUES[kind.unit].map(common => (
-              <button key={common} type="button" className={cx("ask-chip", value === common && "is-on")} onClick={() => setValue(common)}>{common}</button>
+        {kind.has && common.length > 0 && (
+          <div className="ask-chips" role="group" aria-label={kind.unit ? "Common values" : "Common part numbers"}>
+            {common.map(option => (
+              <button key={option} type="button" className={cx("ask-chip", value === option && "is-on")} onClick={() => setValue(option)}>{option}</button>
             ))}
           </div>
         )}

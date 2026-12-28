@@ -36,6 +36,11 @@ export function boardOverhang(project: ProjectFile, view: BoardView = PLAIN_VIEW
     right = Math.max(right, x + w - width);
     bottom = Math.max(bottom, y + h - height);
   };
+  for (const p of project.board.panels ?? []) {
+    const m = boardMarginPx(p);
+    reach(p.x * GRID_PITCH_PX - m.x, p.y * GRID_PITCH_PX - m.y - 44,
+      p.cols * GRID_PITCH_PX + 2 * m.x, p.rows * GRID_PITCH_PX + 2 * m.y + 44);
+  }
   const offBoard = offBoardRefs(project);
   for (const part of boardParts(project)) {
     const extent = artistFor(part).extent(part.entry);

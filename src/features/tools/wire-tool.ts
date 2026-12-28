@@ -1,3 +1,5 @@
+import {panelAt} from "../../project-file/panels";
+import {toGridPos} from "../../project-file/grid";
 import {HistoryState} from "../../state/HistoryState";
 import {LineState} from "../../state/LineState";
 import {SelectionState} from "../../state/SelectionState";
@@ -14,7 +16,8 @@ import {wireEndHole, wireEndRefusal} from "../breadboard-holes";
 
 // A solder path is solder on the board's copper: it can't reach a place off the board (IDot.offBoard).
 export const SOLDER_STAYS_ON_BOARD = "Solder paths stay on the board";
-const refusedHere = (tool: RouteTool, dot: IDot) => tool.kind === "solder" && !!dot.offBoard;
+const refusedHere = (tool: RouteTool, dot: IDot) => tool.kind === "solder" && (!!dot.offBoard || !!dot.noHole ||
+  (!!BoardState.setup.panels && !!tool.start && panelAt(BoardState.setup.panels, toGridPos(tool.start)) !== panelAt(BoardState.setup.panels, toGridPos(dot))));
 // Why a wire can't end at `dot` (on a breadboard: where there's no hole, or a full strip), if it can't.
 const endRefusal = (tool: RouteTool, dot: IDot) => refusedHere(tool, dot) ? SOLDER_STAYS_ON_BOARD : wireEndRefusal(dot);
 // Where a wire put at `dot` ends: on a breadboard, the nearest empty hole of its strip when
@@ -24,10 +27,10 @@ const endAt = (dot: IDot) => wireEndHole(dot) ?? dot;
 // What a wire is besides its route: a solder path, or a jumper with its colour and thickness.
 export type WireStyle = Pick<ILine, "kind" | "color" | "width" | "side">;
 
-// Whether a jumper drawn now goes on the solder side: drawn on the 3D board seen from below, it
-// goes where it's drawn.
+// Whether a jumper drawn now goes on the solder side: drawn in the solder side view, or on the 3D
+// board seen from below, it goes where it's drawn.
 export function drawsOnSolderSide(): boolean {
-  return !BoardState.isBreadboard && ViewState.board3d && ViewState.board3dFromBelow;
+  return !BoardState.isBreadboard && (ViewState.board3d ? ViewState.board3dFromBelow : ViewState.solderSide);
 }
 
 // A new wire from a route tool: a solder path, or a jumper in the active colour and thickness, on
@@ -77,6 +80,9 @@ export function routeWire(points: IDot[], style: WireStyle, replacing?: ILine, n
   if (BoardState.isBreadboard && (style.kind === "solder" || style.side === "bottom"
     || wireEndHole(start, replacing) !== start || wireEndHole(end, replacing) !== end)) return undefined;
 
+  const panels = BoardState.setup.panels;
+  if (panels && (start.noHole || end.noHole || (style.kind === "solder" &&
+    route.some(dot => dot.offBoard || panelAt(panels, toGridPos(dot)) !== panelAt(panels, toGridPos(start)))))) return undefined;
   const removed: ILine[] = [];
   const added: ILine[] = [];
   let at = LineState.lines.length;
@@ -222,14 +228,14 @@ const routeTool: ToolBehavior<RouteTool> = {
   },
 
   statusText(tool) {
-    // A jumper drawn on the 3D board seen from below goes on the solder side: it says so.
+    // A jumper drawn from below (drawsOnSolderSide) goes on the solder side: it says so.
     const names = tool.kind === "wire" && drawsOnSolderSide()
       ? {tool: "Wire on the solder side", drawing: "Drawing a wire on the solder side"} : NAMES[tool.kind];
     if (!tool.start) return `${names.tool} [Click a start pad, or drag pad to pad]`;
     const bends = tool.via?.length ?? 0;
     // On a stripboard every hole but a cut one is on a strip, so a click there connects; on a
     // breadboard every hole is on one.
-    const strips = BoardState.isStripboard || BoardState.isBreadboard;
+    const strips = BoardState.hasStrips || BoardState.isBreadboard;
     const bendHint = strips ? "Drag hole to hole for an L" : "Click empty holes to bend";
     const shiftHint = strips ? "Shift-click to bend" : "Shift-click to bend over a pin or wire";
     return bends

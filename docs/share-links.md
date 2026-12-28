@@ -36,7 +36,22 @@ description, its parts and its nets, with buttons that open a copy in the editor
 project PDF and show it in 3D. Part names in the description, and the parts and nets listed,
 light up on the picture. It takes every form of the fragment below. It keeps
 nothing and changes nothing: the receiver's projects stay as they are, and the link stays in the
-address bar. A `src` project is downloaded only once the reader agrees, as in the editor.
+address bar. A `src` project is downloaded only once the reader agrees, as in the editor. With `guide=1`
+as a parameter before the project's own, it opens on its build guide, to build the board step by step; with
+`run=1` there, with its circuit running.
+
+## Links to the examples
+
+The [example projects](https://perfboarddesigner.com/examples/) have short links of their own, by the
+name of their file in [`examples/`](../examples/):
+
+```
+https://perfboarddesigner.com/app/#example=music-box
+https://perfboarddesigner.com/app/#example=music-box&run=1
+```
+
+The first opens a copy as a new project, the second opens it running in the simulator. They work in the
+editor only, and always open the example as it is now.
 
 ## Format
 
@@ -120,7 +135,8 @@ https://perfboarddesigner.com/app/#src=https%3A%2F%2Fexample.com%2Fmy-board.json
   the file (CORS). Raw GitHub Gist and raw GitHub file addresses
   (`gist.githubusercontent.com`, `raw.githubusercontent.com`) do. A gist's normal page does not.
 - The user is asked before anything is downloaded, since fetching the file shows that site the
-  visit.
+  visit. The boards of published builds (`https://builds.perfboarddesigner.com/boards/<id>.json`,
+  [build posts](build-posts.md)) are Perfboard Designer's own, so they open without asking.
 - Without a `name`, the project is named after the file (`my-board.json` → "my-board").
 - There's no size limit to worry about here, so this suits large boards and programs that can
   publish files.
@@ -178,10 +194,29 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&live=k7qd3mrw9x2hfpzt
 
 - The project file may be at most 5 MB once unpacked, and a board at most 500 holes on a side.
 - Links longer than about 8,000 characters may be cut off by some chat apps and mail clients; the
-  Share dialog warns about these. For scale, the boards in [`examples/`](../examples) make `z`
-  links of 0.8k to 2.7k characters.
+  Share dialog warns about these.
 
 ## The project file
+
+Version 16 adds an optional `breadboard`: the circuit built a second way, on a solderless breadboard,
+beside the board. It has a `board` of its own, `{"type": "breadboard", "size": "half"}` (`"half"`, 400
+holes, `"full"`, 830, or `"mini"`, 170 with no rails), and its own `pads`, `wires`, `placedIcs`,
+`placedStandardComponents` and `placedAdvancedComponents`, written like the board's below. A part on
+both has the same `instanceId` on both. Its wires are jumpers only, and each hole takes one lead or one
+wire's end. Positions are `[col, row]` on the breadboard's own grid. Column 1 is col 1. On a half or a
+full one, rows 0 and 1 are the top + and − rails, 3 to 7 the holes j to f, 8 and 9 the channel, 10 to
+14 the holes e to a, and 16 and 17 the bottom + and − rails; on a mini, rows 1 to 5 are j to f and 8 to
+12 are e to a. A board without one opens the same in older readers, which skip it.
+
+Version 17 adds more breadboards of the same size, up to four. `arrangement` on the breadboard's `board`
+is a picture of how they stand, seen from above: a string for each row of them, a capital letter for each
+one and a space where there's none. `["A", "B"]` has B below A, `["AB"]` has it to the right, `["AB", "C"]`
+has both and `["AB", "CD"]` is two by two. `gap` (0 to 12) is the empty rows between a board and the one
+below it; boards beside each other touch. They share one grid. A half-size board takes 32 columns and 18
+rows of it (a full one 65 and 18, a mini 19 and 14), so in `["AB", "CD"]` with a `gap` of 2, B starts at
+column 32, C at row 20 and D at both. Each has strips and rails of its own: only jumpers join them. Write
+`"version": 17` for these, as older readers would keep only the first. Leave `arrangement` out for one on
+its own.
 
 Version 15 adds the board's own hole names, `holeNames` on the board entry, for a board printed
 another way than the usual (rows lettered from A at the top, columns numbered from 1 at the left):
@@ -230,8 +265,9 @@ doesn't need a newer version on its own. A top-level `schematic` of another shap
 older editors, is ignored.
 
 A share link carries the same project file as **File → Save Project to File**. Every version
-opens, but write the oldest one that holds your board: version 9 with a wire on the solder side,
-else version 8 with requirements, else version 6 with a custom module, else 5
+opens. Write the oldest version that holds your board. Use version 19 with several soldered boards, else 18 with a part
+whose corrected footprint has other holes than before (`footprint` below), else 17 with several breadboards, else
+version 13 with a part or wire off the board, else version 9 with a wire on the solder side, else version 8 with requirements, else version 6 with a custom module, else 5
 with a solder path, else 4 if a wire bends, else 3 (the same without any of them), which older
 editors open too. It's documented field by field in
 [`src/project-file/project-file.ts`](../src/project-file/project-file.ts). In short:
@@ -240,6 +276,20 @@ editors open too. It's documented field by field in
   Neighbouring holes are 2.54 mm (0.1 in) apart.
 - `board`: `{"type": "perfboard", "cols": 12, "rows": 8}`, or a stripboard with
   `"strips": "horizontal" | "vertical"` and `"cuts": [[col, row], ...]`.
+- For several soldered boards (version 19), use a `"type":"perfboard"` workspace with a
+  `panels` array of 2 to 26 perfboards or stripboards. Give each a unique uppercase `id`
+  (A–Z), optional `name` (up to 32 characters) and zero-based `x` and `y` for its top-left
+  hole. Set the workspace `cols` to the largest `x + cols` and `rows` to the largest
+  `y + rows`, each at most 500. Leave a gap between the physical edges, including any
+  mounting margins. Each board has its own appearance, hole labels and local strip cuts.
+  Use workspace coordinates for parts, notes and wires. Only jumper bends can be in gaps.
+  For example, this places a perfboard and stripboard side by side.
+  ```json
+  {"version":19,"board":{"type":"perfboard","cols":30,"rows":10,"panels":[
+    {"id":"A","x":0,"y":0,"type":"perfboard","cols":12,"rows":10},
+    {"id":"B","x":20,"y":0,"type":"stripboard","cols":10,"rows":8,"strips":"horizontal","cuts":[[4,2]]}
+  ]},"wires":[{"from":[11,0],"to":[20,0]}]}
+  ```
 - `pads`: holes with a `note` (like `+9V` or `GND`), as `{"at": [c, r], "note": "+9V"}`. Purely
   a label: it doesn't connect anything.
 - `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`.
@@ -263,16 +313,23 @@ editors open too. It's documented field by field in
   this one part's own pin names, by pin number, which replace the part's own numbers or names on
   the board and in the nets (`"J6.+5V"`). Only that placed part is renamed. A blank name (`""`)
   shows a pin the part names by its number; names are at most 24 characters, and names for pins
-  the part doesn't have are ignored. A user-made module has `"definitionId": "custom"` and carries the
+  the part doesn't have are ignored. **Write `"footprint": 2` on every built-in part listed in
+  [`footprint-corrections.ts`](../src/parts/footprint-corrections.ts)** (version 18): the catalog once had
+  those wrong, and one without it is taken to be from a board laid out then, so it keeps the old footprint
+  and is reported as an error. It's ignored on any other part, and raises the file's version only for the
+  three whose pins moved (`battery-2xaa`, `mp1584-module`, `mt3608-module`). A user-made module has `"definitionId": "custom"` and carries the
   whole part in `custom` (version 6): `name`, optional `refPrefix`, its size in holes `cols` and
   `rows`, its `pins` in order as `{"at": [c, r], "label": "VCC"}` (holes within the body from its
   top-left hole; pin 1 is the anchor `at`) and an optional `color`. With `"shape"`, the id of a
   built-in fixed-pin part (e.g. `"transistor"` for a TO-92), it's that package with its own `name`
   and pin names (`pins` in the package's pin order, each `{"label": "B"}`): the package decides its
-  holes, and `cols`, `rows` and each `at` are written to match it.
+  holes, and `cols`, `rows` and each `at` are written to match it. Its optional `datasheet` is a link
+  to its datasheet, an `http://` or `https://` address of up to 500 characters, which whoever opens the
+  board can follow.
 - `placedIcs`: DIP chips and dual-row modules: `name`, `at` (top-left pin), `widthPin` (columns
   including both pin rows, 4 for a 0.3" DIP), `heightPin` (pins per side), `rotation`, and
-  `pinDescription` (`{"1": "GND", "2": "TRIG", ...}`, numbered counter-clockwise from pin 1).
+  `pinDescription` (`{"1": "GND", "2": "TRIG", ...}`, numbered counter-clockwise from pin 1). A
+  user-made one may have a `datasheet` too. Older readers skip these links.
 - `customIcs`: user-made catalog entries. `[]` is fine.
 - Every part should have a unique `ref` (R1, C2, U1...). Missing or duplicate refs are numbered
   automatically.

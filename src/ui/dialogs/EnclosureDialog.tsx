@@ -13,7 +13,9 @@ export function EnclosureDialog({onClose}: {onClose: () => void}) {
   const [project] = useState(() => structuredClone(getSaveJson()));
   const [Designer, setDesigner] = useState<Designer>();
   const [error, setError] = useState(false);
+  const several = !!project.board.panels;
   useEffect(() => {
+    if (several) return;
     let closed = false;
     import("../enclosure/Designer").then(async module => {
       await module.ready;
@@ -23,7 +25,13 @@ export function EnclosureDialog({onClose}: {onClose: () => void}) {
       if (!closed) setError(true);
     });
     return () => { closed = true; };
-  }, []);
+  }, [several]);
+  if (several) {
+    return <Modal title="3D Enclosure Designer" onClose={onClose}>
+      <div className="modal-body">The enclosure designer fits a case around one board, and this project has several.{" "}
+        {project.enclosure && "The design you saved stays in the project and opens again when there’s one board."}</div>
+    </Modal>;
+  }
   if (!Designer) {
     return <Modal title="3D Enclosure Designer" onClose={onClose}>
       <div className="modal-body" role="status">{error ? "Couldn’t load the 3D tools. Reload the page and try again." : "Preparing the enclosure…"}</div>

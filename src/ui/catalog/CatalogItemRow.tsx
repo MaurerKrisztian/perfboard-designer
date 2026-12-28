@@ -5,6 +5,7 @@ import type {CatalogItem} from "./catalog-items";
 import {Icon} from "../components/Icon";
 import {CatalogIcon} from "./CatalogIcon";
 import {FavouriteButton} from "./Favourites";
+import {DatasheetLink} from "./DatasheetLink";
 
 // Indents a catalog row by its depth in the tree (style.css reads --depth).
 export const depthStyle = (depth: number) => ({"--depth": depth}) as CSSProperties;
@@ -17,7 +18,7 @@ export function CatalogItemRow({item, depth}: {item: CatalogItem; depth: number}
       <button type="button" style={depthStyle(depth)} onClick={() => item.activate()}
         className={cx("catalog-row catalog-item-btn", item.isAction && "catalog-action", item.isArmed() && "active-mode")}>
         {item.isAction ? <Icon name="plus"/> : <CatalogIcon item={item}/>}
-        <span className="catalog-name">{item.name}</span>
+        <span className={cx("catalog-name", item.categoryId === "modules.dev-boards" && "dev-board-name")}>{item.name}</span>
       </button>
       <CatalogItemActions item={item}/>
     </div>
@@ -31,6 +32,7 @@ export function CatalogItemActions({item}: {item: CatalogItem}) {
   };
   return (
     <>
+      <DatasheetLink item={item}/>
       {!item.isAction && <FavouriteButton item={item}/>}
       {edit && <button type="button" className="catalog-edit-btn" title="Edit custom part" onClick={() => edit()}>✎</button>}
       {remove && <button type="button" className="catalog-delete-btn" title="Delete custom part" onClick={() => void confirmRemove()}>✕</button>}

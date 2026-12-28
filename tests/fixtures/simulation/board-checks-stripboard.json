@@ -1,0 +1,28 @@
+{
+  "version": 3,
+  "board": {"type": "stripboard", "cols": 24, "rows": 14, "strips": "horizontal", "cuts": [[2, 4], [13, 7], [5, 10], [5, 13]]},
+  "description": "The stripboard twin of board-checks-perfboard.json: a board of deliberate mistakes that only a stripboard can make, to see how the Nets panel, the project PDF's Checks and the MCP server's validate_project report them. A note on the hole beside each says what it is.\n\n# Warnings\n\n- **Shorted by a strip:** R1 lies along a strip, so both its leads are on it and it does nothing.\n- **Pin in a cut hole:** R2's top lead is in a cut hole, which has no copper.\n- **Wire end in a cut hole:** the wire from J2 ends in a cut hole.\n\n# Notes\n\n- **Chip pins share a strip:** U1 sits across the strips with cuts under its pins 1 and 8 and pins 4 and 5 but none under the two rows between, so its pins 2 and 7, and 3 and 6, are joined by the strips. Fine where that's meant; here it isn't.",
+  "pads": [
+    {"at": [1, 0], "note": "Shorted by a strip"},
+    {"at": [1, 3], "note": "Pin in a cut hole"},
+    {"at": [12, 3], "note": "Wire end in a cut hole"},
+    {"at": [1, 9], "note": "Note: chip pins share a strip"}
+  ],
+  "wires": [
+    {"from": [13, 5], "to": [13, 7]}
+  ],
+  "placedIcs": [
+    {"ref": "U1", "name": "NE555 Timer", "widthPin": 4, "heightPin": 4, "rotation": 0, "pinDescription": {"1": "GND", "2": "TRIG", "3": "OUT", "4": "RESET", "5": "CTRL", "6": "THRESH", "7": "DISCH", "8": "VCC"}, "at": [4, 10], "category": "ics.timers"}
+  ],
+  "placedStandardComponents": [
+    {"ref": "R1", "definitionId": "resistor", "from": [2, 1], "to": [6, 1], "value": "1k"},
+    {"ref": "R2", "definitionId": "resistor", "from": [2, 4], "to": [2, 7], "value": "1k"}
+  ],
+  "placedAdvancedComponents": [
+    {"ref": "J1", "definitionId": "header-pins", "at": [5, 7], "rotation": 0, "rows": 1, "cols": 1},
+    {"ref": "J2", "definitionId": "header-pins", "at": [13, 5], "rotation": 0, "rows": 1, "cols": 1},
+    {"ref": "J3", "definitionId": "header-pins", "at": [2, 10], "rotation": 0, "rows": 4, "cols": 1},
+    {"ref": "J4", "definitionId": "header-pins", "at": [9, 10], "rotation": 0, "rows": 4, "cols": 1}
+  ],
+  "customIcs": []
+}

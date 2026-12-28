@@ -15,7 +15,7 @@ import {MAX_OFF_BOARD_SPACE, resizedPlaces} from "../../project-file/off-board";
 import {boardSnapshot} from "./save-project";
 import {BoardState} from "../../state/BoardState";
 import {reportUsage} from "../analytics";
-import {breadboardHole, BreadboardSize} from "../../project-file/breadboard";
+import {breadboardHole, BreadboardSetup} from "../../project-file/breadboard";
 
 // The board's size in holes, as the Board section shows it.
 export function boardSize(): {cols: number; rows: number} {
@@ -27,7 +27,7 @@ export function boardSize(): {cols: number; rows: number} {
 // than recreated, a hole only as a hole and a place off the board only as one, so their color and
 // note survive, and so do the wires and parts anchored to them. On a breadboard of `breadboard`'s
 // size, the places it has no hole are marked so (IDot.noHole).
-export function makeDotGrid(cols: number, rows: number, keep?: Map<string, IDot>, space = 0, breadboard?: BreadboardSize): IDot[] {
+export function makeDotGrid(cols: number, rows: number, keep?: Map<string, IDot>, space = 0, breadboard?: BreadboardSetup): IDot[] {
   const width = cols * GridConfig.dotSpace;
   const height = rows * GridConfig.dotSpace;
   const dots: IDot[] = [];
@@ -56,7 +56,7 @@ export function createDotGrid(horizontalDotNumbers: number, verticalDotNumbers: 
   Canvas.gridHeight = verticalDotNumbers * GridConfig.dotSpace;
   BoardState.offBoardSpace = space;
   applyCanvasResolution(ViewState.zoom);
-  DotState.dots = makeDotGrid(horizontalDotNumbers, verticalDotNumbers, keep, space, BoardState.isBreadboard ? BoardState.breadboardSize : undefined);
+  DotState.dots = makeDotGrid(horizontalDotNumbers, verticalDotNumbers, keep, space, BoardState.isBreadboard ? BoardState.breadboard : undefined);
 }
 
 const plus = ([col, row]: GridPos, [dc, dr]: GridPos): GridPos => [col + dc, row + dr];
@@ -70,6 +70,7 @@ export async function resizeBoard(cols: number, rows: number, space = BoardState
   if (!(cols > 0 && rows > 0 && space >= 0)) return false;
   space = Math.min(Math.round(space), MAX_OFF_BOARD_SPACE);
   const old = boardSize();
+  if (BoardState.setup.panels && (cols !== old.cols || rows !== old.rows)) return false;
   const oldSpace = BoardState.offBoardSpace;
   if (cols === old.cols && rows === old.rows && space === oldSpace) return true;
   const project = boardSnapshot();

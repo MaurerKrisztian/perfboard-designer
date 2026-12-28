@@ -1,0 +1,19 @@
+[
+  {"file": "perfboard-555-blinker.json", "group": "Start here", "name": "555 blinker", "about": "A timer chip flashes an LED about once a second. The one the Learn guides build, step by step."},
+  {"file": "stripboard-555-blinker.json", "group": "Start here", "name": "555 blinker on stripboard", "about": "The same circuit on copper strips. Look at the solder side to find the six cuts."},
+  {"file": "police-lights.json", "group": "Easy", "name": "Police lights", "about": "Two transistors take turns lighting a red and a blue LED. Turn RV1 to flash them faster."},
+  {"file": "night-light.json", "group": "Easy", "name": "Night light", "about": "Three LEDs come on as it gets dark. Dim the light on the sensor, and set how dark with RV1."},
+  {"file": "rgb-mixer.json", "group": "Easy", "name": "RGB mixer", "about": "Three knobs mix any colour in one LED."},
+  {"file": "light-theremin.json", "group": "Easy", "name": "Light theremin", "about": "The brighter the light, the higher the note. Turn the sound on and wave the light."},
+  {"file": "led-chase.json", "group": "Medium", "name": "LED chase", "about": "A light runs along ten LEDs, a step at a time."},
+  {"file": "traffic-light.json", "group": "Medium", "name": "Traffic light", "about": "Red, red and amber, green, amber: a timer and a counter keep the order."},
+  {"file": "punk-console.json", "group": "Medium", "name": "Punk console", "about": "Two timers and two knobs growl and squeal through a speaker. Turn the sound on."},
+  {"file": "led-thermometer.json", "group": "Medium", "name": "LED thermometer", "about": "Warm the sensor and four LEDs light one by one, until the last sounds the alarm."},
+  {"file": "quiz-buzzer.json", "group": "Medium", "name": "Quiz buzzer", "about": "The first player to press lights up and locks the other out until it's reset."},
+  {"file": "relay-starter.json", "group": "Medium", "name": "Relay motor starter", "about": "A switch pulls in a relay, which starts a motor. Load the motor and watch it slow down."},
+  {"file": "electronic-dice.json", "group": "Hard", "name": "Electronic dice", "about": "Press the button: the die rolls, slows down and stops on a face."},
+  {"file": "music-box.json", "group": "Hard", "name": "Music box", "about": "Ten notes of Ode to Joy, written in diodes. Turn the sound on and set the tempo with RV1."},
+  {"file": "music-box-full.json", "group": "Hard", "name": "Music box: full song", "about": "All 15 notes of the first line of Ode to Joy, from two counter chips in turn. Turn the sound on."},
+  {"file": "converter-lab.json", "group": "Hard", "name": "DC-DC converter lab", "about": "Try 15 modules on one board. Adjust five converters and turn RV1 to send a 4–20 mA signal to a voltage receiver."},
+  {"file": "code-lock.json", "group": "Hard", "name": "Code lock", "about": "Press four buttons in the right order and the relay pulls in. Two others start you over."}
+]

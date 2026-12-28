@@ -8,11 +8,14 @@ import {drawProjectThumbnail} from "../../features/project/project-thumbnail";
 import {startSchematic} from "../../features/schematic/schematic-document";
 import {showWorkspace} from "../../features/schematic/workspace";
 import {fitToScreen} from "../../features/zoom";
-import {breadboardShape, BreadboardSize} from "../../project-file/breadboard";
+import {
+  breadboardBoard, breadboardShape, BreadboardSetup, BreadboardSize, breadboardSummary, gapForModules, withBreadboardAt, withoutBreadboard,
+} from "../../project-file/breadboard";
 import {breadboardProject, emptyBreadboard} from "../../project-file/layouts";
 import {BoardState} from "../../state/BoardState";
 import {WorkspaceState} from "../../state/WorkspaceState";
 import {BoardSetupFields, describeBoard} from "../components/BoardSetupFields";
+import {BreadboardMap} from "../components/BreadboardMap";
 import {Icon} from "../components/Icon";
 import {Modal} from "../components/Modal";
 import {dismissStartCard, setSheet} from "../layout/layout-store";
@@ -27,12 +30,15 @@ const STARTS = [
 type Start = typeof STARTS[number]["id"];
 const SIZES: BreadboardSize[] = ["mini", "half", "full"];
 
+// The breadboards picked, those below others far enough from them for a usual dev board to go across.
+const withGap = (setup: BreadboardSetup): BreadboardSetup => ({...setup, gap: gapForModules(setup.size)});
+
 export function NewProjectDialog({onCancel, onCreated}: {onCancel: () => void; onCreated: () => void}) {
   const [name, setName] = useState(() => unusedProjectName(DEFAULT_PROJECT_NAME));
   const [board, setBoard] = useState(lastNewBoard);
   const [start, setStart] = useState<Start>(() => WorkspaceState.focus === "schematic" ? "schematic"
     : BoardState.isBreadboard ? "breadboard" : board.type);
-  const [size, setSize] = useState(BoardState.breadboardSize);
+  const [setup, setSetup] = useState<BreadboardSetup>({size: BoardState.breadboard.size});
   const phone = usePhoneLayout();
   const input = useRef<HTMLInputElement>(null);
   // Don't cover the choices with the on-screen keyboard on opening.
@@ -51,7 +57,7 @@ export function NewProjectDialog({onCancel, onCreated}: {onCancel: () => void; o
     setStart(next);
   };
   const create = () => {
-    const breadboard = start === "breadboard" ? size : undefined;
+    const breadboard = start === "breadboard" ? withGap(setup) : undefined;
     if (!newProject(name.trim() || unusedProjectName(DEFAULT_PROJECT_NAME), latest.current, breadboard)) return;
     setActiveTool({kind: "select"});
     setSheet(undefined);
@@ -92,18 +98,22 @@ export function NewProjectDialog({onCancel, onCreated}: {onCancel: () => void; o
         ) : (
           <div className="project-new-setup">
             {start === "breadboard" ? (
-              <div role="group" aria-label="Breadboard size" className="project-breadboard-sizes">
-                {SIZES.map(value => {
-                  const shape = breadboardShape(value);
-                  return (
-                    <button type="button" key={value} aria-pressed={value === size} onClick={() => setSize(value)}>
-                      <strong>{shape.name}</strong><span>{shape.tiePoints} holes</span>
-                    </button>
-                  );
-                })}
+              <div className="project-breadboard">
+                <div role="group" aria-label="Breadboard size" className="project-breadboard-sizes">
+                  {SIZES.map(value => {
+                    const shape = breadboardShape(value);
+                    return (
+                      <button type="button" key={value} aria-pressed={value === setup.size} onClick={() => setSetup({...setup, size: value})}>
+                        <strong>{shape.name}</strong><span>{shape.tiePoints} holes</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <BreadboardMap setup={setup} onAdd={spot => setSetup(withBreadboardAt(setup, spot))}
+                  onRemove={letter => setSetup(breadboardBoard(withoutBreadboard(setup, letter)))}/>
               </div>
             ) : <BoardSetupFields hideType board={board} onChange={changeBoard} idPrefix="newProject"/>}
-            <BoardPreview board={board} size={start === "breadboard" ? size : undefined}/>
+            <BoardPreview board={board} breadboards={start === "breadboard" ? setup : undefined}/>
           </div>
         )}
       </div>
@@ -115,19 +125,21 @@ export function NewProjectDialog({onCancel, onCreated}: {onCancel: () => void; o
   );
 }
 
-function BoardPreview({board, size}: {board: NewBoard; size?: BreadboardSize}) {
+function BoardPreview({board, breadboards}: {board: NewBoard; breadboards?: BreadboardSetup}) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const shape = size && breadboardShape(size);
+  const shape = breadboards && breadboardShape(breadboards.size);
   useEffect(() => {
     const file = emptyProjectOn(board);
-    if (size) file.breadboard = emptyBreadboard(size);
-    if (canvas.current) drawProjectThumbnail(canvas.current, size ? breadboardProject(file) : file);
-  }, [board, size]);
+    if (breadboards) file.breadboard = emptyBreadboard(withGap(breadboards));
+    if (canvas.current) drawProjectThumbnail(canvas.current, breadboards ? breadboardProject(file) : file);
+  }, [board, breadboards]);
   return (
     <figure className="project-new-preview">
       <canvas ref={canvas} className="project-new-board" aria-hidden="true"/>
       <figcaption aria-live="polite">
-        {shape ? `${shape.columns} columns · ${shape.rails.length || "No"} power rails` : describeBoard(board)}
+        {!shape ? describeBoard(board)
+          : breadboards.arrangement ? `${breadboardSummary(breadboards).tiePoints} holes · joined by jumpers`
+            : `${shape.columns} columns · ${shape.rails.length || "No"} power rails`}
       </figcaption>
     </figure>
   );

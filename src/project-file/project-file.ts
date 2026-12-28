@@ -1,17 +1,21 @@
 import type {Enclosure} from "./enclosure";
 import type {BoardAppearance} from "./board-appearance";
 import {GridPos} from "./grid";
-import type {CustomPartSpec} from "../parts/custom-parts";
+import {type CustomPartSpec, modelIdFor} from "../parts/custom-parts";
+import {FOOTPRINT_CORRECTIONS} from "../parts/footprint-corrections";
 import type {PinNames} from "../parts/pin-names";
 import type {CircuitRequirements} from "./requirements";
 import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
-import type {BreadboardSize} from "./breadboard";
+import type {BreadboardSetup} from "./breadboard";
 
-// The project file format, version 17. Positions are grid [column, row] pairs counted from the
+// The project file format, version 20. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
-// - version 16: the same, minus the optional enclosure design (older readers skip it).
+// - version 19: the same, minus the optional enclosure design (`enclosure`).
+// - version 18: one soldered board.
+// - version 17: the same as 18, minus parts with a corrected footprint (a placed part's `footprint`).
+// - version 16: one breadboard only.
 // - version 15: the same, minus the breadboard (`breadboard`), the circuit built a second way.
 // - version 14: the same, minus the names the board's own printing gives its holes (the board's
 //   `holeNames`) and the schematic (`schematic`).
@@ -30,10 +34,12 @@ import type {BreadboardSize} from "./breadboard";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 17;
+export const PROJECT_FILE_VERSION = 20;
 
-// A file says the oldest version that holds everything in it: 13 with a part or wire off the
-// board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
+// A file says the oldest version that holds everything in it: 19 with several soldered boards,
+// else 18 with a part whose corrected footprint
+// has its pins in other holes than before (`footprint`), else 17 with several breadboards, else 13
+// with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
 // custom part, else 5 with a solder path, else 4 if a wire bends, else 3. So a board without them
 // still opens in editors and tools from before. Part identities (version 7) don't raise it: older
 // readers skip the field, and identities only matter to requirements, which are version 8. Nor does
@@ -47,12 +53,19 @@ export const PROJECT_FILE_VERSION = 17;
 // The schematic (version 15) also leaves the version unchanged. Older readers keep its requirements.
 // Nor does the breadboard (version 16, `breadboard`): older readers open the board without it. A
 // file whose own board is a breadboard (one of the breadboard's views, as programs pass it round,
-// breadboardProject() in layouts.ts) is 16: no older reader knows that board.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16;
+// breadboardProject() in layouts.ts) is 16: no older reader knows that board. Several breadboards
+// (version 17) do raise it: an older reader would keep only the first one's circuit. A corrected footprint
+// (version 18) raises it only when its pins moved: an older reader would connect the wrong holes. One
+// whose body alone changed connects the same there, so it doesn't. Nor does the enclosure (version 20): older
+// readers skip it, and the board is the same without it.
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18 | 19;
 
 export function fileVersionFor(
-  project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements">,
+  project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements" | "breadboard">,
 ): FileVersion {
+  if (project.board.panels) return 19;
+  if ([project, project.breadboard].some(layout => layout?.placedAdvancedComponents.some(hasMovedPins))) return 18;
+  if (project.breadboard?.board.arrangement || (project.board.type === "breadboard" && project.board.arrangement)) return 17;
   if (project.board.type === "breadboard") return 16;
   if (hasOffBoardItems(project)) return 13;
   if (project.wires.some(wire => wire.side === "bottom")) return 9;
@@ -60,6 +73,11 @@ export function fileVersionFor(
   if (project.placedAdvancedComponents.some(part => part.custom)) return 6;
   if (project.wires.some(wire => wire.kind === "solder")) return 5;
   return project.wires.some(wire => wire.via?.length) ? 4 : 3;
+}
+
+// Whether a placed part's pins are in other holes than an older reader would put them.
+function hasMovedPins(part: SavedAdvancedComponent): boolean {
+  return !!part.footprint && FOOTPRINT_CORRECTIONS[modelIdFor(part)]?.wrong === "pins";
 }
 
 export type Rotation = 0 | 90 | 180 | 270;
@@ -77,7 +95,13 @@ export type SolderedBoardType = Exclude<BoardType, "breadboard">;
 // "vertical": every hole in the same column is.
 export type StripDirection = "horizontal" | "vertical";
 
+// An assembly uses one grid for placements and jumpers. Only the panels have copper.
+// Each panel's cuts and printing are local to its top-left hole.
+export type Panel = {id: string; name?: string; x: number; y: number} &
+  (Omit<SavedPerfboard, "panels" | "offBoardSpace"> | Omit<SavedStripboard, "panels" | "offBoardSpace">);
+
 export interface SavedPerfboard {
+  panels?: Panel[];
   type: "perfboard";
   cols: number;
   rows: number;
@@ -87,6 +111,7 @@ export interface SavedPerfboard {
 }
 
 export interface SavedStripboard {
+  panels?: never;
   type: "stripboard";
   cols: number;
   rows: number;
@@ -100,15 +125,20 @@ export interface SavedStripboard {
 }
 
 // A solderless breadboard (version 16), as the project's `breadboard` has it. Its size says its
-// grid, holes and contacts (breadboard.ts: "half", 400 holes; "full", 830; "mini", 170, no rails),
-// so `cols` and `rows` are always that size's, written for programs that only want the grid.
-// Positions on it count from its grid's top-left corner, like any board's, though there's no hole
-// there: its holes are where breadboard.ts says (column 1 at grid column 1, rows j to f, the
-// channel, e to a, the rails beyond them). It may keep space round it for parts off it, as any
-// board may (a battery holder, a pot on its leads).
-export interface SavedBreadboard {
+// grid, holes and contacts (breadboard.ts: "half", 400 holes; "full", 830; "mini", 170, no rails).
+// There may be up to four of that size (version 17), beside each other and one below another as
+// `arrangement` pictures them: a line for each row of boards, a capital letter for each board and a
+// space where there's none (["AB", "C"]: B to the right of A, C below A). `gap`, 0 to 12, is the empty
+// rows between a board and the one below it, where there's more than one row. Both are absent for one
+// on its own. They share one grid, so `cols` and `rows` are the whole of it, gaps and places without a
+// board too, written for programs that only want the grid. Positions on it count from its grid's
+// top-left corner, like any board's, though there's no hole there: its holes are where breadboard.ts
+// says (column 1 at grid column 1, rows j to f, the channel, e to a, the rails beyond them), each other
+// board's as far from its own corner. It may keep space round it for parts off it, as any board may (a
+// battery holder, a pot on its leads).
+export interface SavedBreadboard extends BreadboardSetup {
+  panels?: never;
   type: "breadboard";
-  size: BreadboardSize;
   cols: number;
   rows: number;
   offBoardSpace?: number;
@@ -207,6 +237,10 @@ export interface SavedIc {
   // The catalog category the chip was placed from; "modules…" parts are drawn as boards. Absent in
   // files from before this was recorded.
   category?: string;
+  // A user-made chip's datasheet: a link to it, http or https, at most 500 characters
+  // (keptDatasheetLink in src/parts/datasheets.ts). A built-in chip's is known by its name and
+  // isn't in the file. Older readers skip it.
+  datasheet?: string;
 }
 
 export interface SavedStandardComponent {
@@ -235,6 +269,11 @@ export interface SavedAdvancedComponent {
   rows: number;
   cols: number;
   value?: string;
+  // Version 18: 2 on a part whose catalog footprint was corrected (src/parts/footprint-corrections.ts) and
+  // that has the corrected one. Absent on such a part, it's from before that and keeps the pins' holes and
+  // the body it was placed with, which the board checks report. Never on any other part. Only a corrected
+  // part whose pins moved raises the file's version, as an older reader would put them where they were.
+  footprint?: 2;
   // Version 11: this one part's pin names, by pin number ("1": "+5V", "2": "GND"), for a connector
   // whose pins mean something here. They replace the definition's own names on the board and in
   // the nets; a blank one ("") shows a pin the definition names by its number. Only pins the part
@@ -251,6 +290,7 @@ export interface SavedAdvancedComponent {
   // fixed-pin part (e.g. "transistor", a TO-92), it's that part's package with its own name and pin
   // names: the package decides its pins' holes (`cols`, `rows` and each `at` are written to match,
   // so a reader without shapes still finds the same pins) and how it's drawn; `color` is unused.
+  // `datasheet` may link to its datasheet, as a chip's does.
   custom?: CustomPartSpec;
 }
 
@@ -264,6 +304,8 @@ export interface SavedCustomIc {
   pinDescription: Record<number, string>;
   // Where the part is listed in the Components panel; absent in files from before the catalog.
   category?: string;
+  // A link to its datasheet, as a placed chip's.
+  datasheet?: string;
 }
 
 // The order to build the board in, as its maker set it (version 12): the steps of its build guide,
@@ -305,7 +347,8 @@ export type SavedBuildItem =
 // its symbol in the schematic does, and the requirements check both. Only jumper wires: nothing on
 // a breadboard is soldered, so no solder paths, cuts or wires on its underside, and a hole takes
 // one lead or one wire end (a check warns otherwise, board-checks.ts). Absent: nothing's on one.
-// Older readers skip it, so it never raises a file's version. layouts.ts gives it as a project file
+// Older readers skip it, so it doesn't raise a file's version unless there are several breadboards
+// (version 17). layouts.ts gives it as a project file
 // of its own (breadboardProject()) for everything that reads boards.
 export interface SavedBreadboardLayout {
   board: SavedBreadboard;
@@ -318,7 +361,7 @@ export interface SavedBreadboardLayout {
 }
 
 export interface ProjectFile {
-  // The enclosure of the soldered board (version 17). As with the build order this does not
+  // The enclosure of the soldered board (version 20). As with the build order this does not
   // raise the minimum reader version.
   enclosure?: Enclosure;
   requirements?: CircuitRequirements;
@@ -344,4 +387,24 @@ export interface ProjectFile {
   placedStandardComponents: SavedStandardComponent[];
   placedAdvancedComponents: SavedAdvancedComponent[];
   customIcs: SavedCustomIc[];
+}
+
+// Project files carry the browser's custom IC catalog. Only repeat a catalog link if the same
+// name and URL are already in the project itself. Unrelated chips can share a name.
+export function projectIcEntries(catalog: SavedCustomIc[], project: Pick<ProjectFile, "placedIcs" | "breadboard" | "schematic" | "requirements">): SavedCustomIc[] {
+  if (!catalog.some(ic => ic.datasheet)) return catalog;
+  const links = new Set<string>();
+  const remember = ({name, datasheet}: Pick<SavedCustomIc, "name" | "datasheet">) => {
+    if (datasheet) links.add(JSON.stringify([name, datasheet]));
+  };
+  project.placedIcs.forEach(remember);
+  project.breadboard?.placedIcs.forEach(remember);
+  for (const {part} of project.schematic?.symbols ?? []) if (part.kind === "ic") remember(part);
+  for (const {part} of project.requirements?.components ?? []) if (part?.kind === "ic") remember(part);
+  return catalog.map(ic => {
+    if (!ic.datasheet || links.has(JSON.stringify([ic.name, ic.datasheet]))) return ic;
+    const copy = {...ic};
+    delete copy.datasheet;
+    return copy;
+  });
 }

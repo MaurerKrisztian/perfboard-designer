@@ -1,4 +1,3 @@
-import {boardSizePx} from "../board-render";
 import {GridPos, toGridPos} from "../project-file/grid";
 import {BuildItem, buildItemHoles} from "../project-file/build-order";
 import {BuildState} from "../state/BuildState";
@@ -20,7 +19,8 @@ import {reportUsage} from "./analytics";
 import {askConfirm} from "./ask-dialog";
 import {buildChanged, BuildGuide, currentBuildGuide, isStepDone} from "./build-guide";
 import {moveBuildItem} from "./build-plan";
-import {readBuildProgress, writeBuildProgress} from "./project/project-store";
+import {saveBuildProgress} from "./build-ticks";
+import {readBuildProgress} from "./project/project-store";
 import {setSolderSide} from "./solder-view";
 
 // Build mode (the board bar's Build, G): the board shown a step at a time while it's built, with its
@@ -39,20 +39,10 @@ const MAX_TICKS = 3000;
 // The project whose progress BuildState holds.
 let progressOf: string | undefined;
 
-function saveProgress() {
-  const id = ProjectState.current?.id;
-  if (!id) return;
-  try {
-    writeBuildProgress(id, {on: BuildState.on, step: BuildState.step, done: [...BuildState.done], showNext: BuildState.showNext});
-  } catch (e) {
-    console.error("Can't keep the build's progress in local storage.", e);
-  }
-}
-
 // After any change to build mode's state: kept, and shown.
 function changed() {
   buildChanged();
-  saveProgress();
+  saveBuildProgress();
   redrawCanvas();
 }
 
@@ -216,12 +206,11 @@ function holeAt(x: number, y: number): GridPos | undefined {
 
 // What a click at (x, y), in drawing px, lands on among the items it could tick (the step
 // showing's) or move (any, while the order's changed): what's soldered into the hole there, else
-// the part whose body it's on, else the wire it's on. From below the board is mirrored.
+// the part whose body it's on, else the wire it's on.
 function itemAt(guide: BuildGuide, x: number, y: number): BuildItem | undefined {
   const candidates = BuildState.editing ? guide.steps.flatMap(step => step.items) : guide.steps[guide.step]?.items ?? [];
   if (!candidates.length) return undefined;
-  const px = ViewState.solderSide ? boardSizePx(guide.project.board).width - x : x;
-  const hole = holeAt(px, y);
+  const hole = holeAt(x, y);
   if (hole) {
     const there = candidates.filter(item => buildItemHoles(item, guide.project).some(at => at[0] === hole[0] && at[1] === hole[1]));
     // A part rather than a chip going into its socket, and what's still to do before what's done.
@@ -229,7 +218,7 @@ function itemAt(guide: BuildGuide, x: number, y: number): BuildItem | undefined 
     if (ranked.length) return ranked[0];
   }
   const refs = new Set(candidates.flatMap(item => item.kind === "part" || item.kind === "chip" ? [item.ref] : []));
-  const part = refs.size ? findPartAt(px, y, p => refs.has(p.ref)) : undefined;
+  const part = refs.size ? findPartAt(x, y, p => refs.has(p.ref)) : undefined;
   if (part) {
     const own = candidates.filter(item => (item.kind === "part" || item.kind === "chip") && item.ref === part.ref);
     return own.find(item => item.kind === "part") ?? own[0];
@@ -239,7 +228,7 @@ function itemAt(guide: BuildGuide, x: number, y: number): BuildItem | undefined 
   for (const item of candidates) {
     if (item.kind !== "wire") continue;
     const line = LineState.lines[item.index];
-    const distance = line ? distanceToLine(px, y, line) : Infinity;
+    const distance = line ? distanceToLine(x, y, line) : Infinity;
     if (distance < bestDistance) [best, bestDistance] = [item, distance];
   }
   return best;

@@ -1,7 +1,9 @@
 // Analytics consent for every page of perfboarddesigner.com. Google Analytics (GA4) runs only after
 // a visitor accepts it on the banner: until then nothing is loaded from Google and no cookie is set
-// (Consent Mode's basic setup). The choice is kept in localStorage for the whole site, as
-// "analytics_consent": "granted" or "denied". Anything with a data-consent-settings attribute (a
+// (Consent Mode's basic setup). The choice is kept for the whole site as "analytics_consent":
+// "granted" or "denied", in localStorage, and in a cookie that the builds site
+// (builds.perfboarddesigner.com, whose storage is its own) reads too, so nobody is asked twice.
+// In a frame on another page (embed/) nothing is asked. Anything with a data-consent-settings attribute (a
 // footer link, the editor's Help menu) opens the banner again to change it, as does
 // window.perfboardConsent.open(). Declining after accepting turns analytics off and deletes its
 // cookies.
@@ -18,6 +20,10 @@
   const STORAGE_KEY = "analytics_consent";
   const GRANTED = "granted";
   const DENIED = "denied";
+  // The site and its subdomains, which share the choice.
+  const SITE = "perfboarddesigner.com";
+  const ON_SITE = location.hostname === SITE || location.hostname.endsWith(`.${SITE}`);
+  const YEAR = 60 * 60 * 24 * 365;
   // Where the site is being worked on, not visited: it stays out of the real figures.
   const DEV_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/.test(location.hostname);
 
@@ -26,7 +32,12 @@
   let choice;
   let banner;
 
+  const sharedChoice = () => /(?:^|;\s*)analytics_consent=(granted|denied)(?:;|$)/.exec(document.cookie)?.[1];
+
+  // The cookie first: the choice may have been changed on another of the site's addresses since.
   function readChoice() {
+    const shared = sharedChoice();
+    if (shared) return shared;
     try {
       return localStorage.getItem(STORAGE_KEY);
     } catch {
@@ -35,6 +46,7 @@
   }
 
   function saveChoice(choice) {
+    if (ON_SITE) document.cookie = `${STORAGE_KEY}=${choice}; domain=${SITE}; path=/; max-age=${YEAR}; samesite=lax; secure`;
     try {
       localStorage.setItem(STORAGE_KEY, choice);
     } catch {
@@ -238,8 +250,10 @@
   });
 
   choice = readChoice();
+  // Chosen before the cookie was there, or it has run out: the site's other addresses hear of it now.
+  if ((choice === GRANTED || choice === DENIED) && ON_SITE && !sharedChoice()) saveChoice(choice);
   if (choice === GRANTED) startAnalytics();
-  if (choice !== GRANTED && choice !== DENIED) {
+  if (choice !== GRANTED && choice !== DENIED && window.top === window.self) {
     if (document.body) openBanner();
     else document.addEventListener("DOMContentLoaded", () => openBanner(), {once: true});
   }

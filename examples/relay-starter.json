@@ -1,0 +1,463 @@
+{
+  "version": 15,
+  "board": {
+    "type": "perfboard",
+    "cols": 32,
+    "rows": 19
+  },
+  "pads": [],
+  "wires": [
+    {
+      "from": [1, 5],
+      "to": [5, 15],
+      "via": [
+        [3, 5],
+        [3, 13],
+        [5, 13]
+      ],
+      "color": "#ef4444",
+      "width": 6
+    },
+    {
+      "from": [1, 5],
+      "to": [9, 8],
+      "via": [
+        [9, 5]
+      ],
+      "color": "#ef4444",
+      "width": 6
+    },
+    {
+      "from": [9, 8],
+      "to": [9, 11],
+      "kind": "solder"
+    },
+    {
+      "from": [6, 15],
+      "to": [6, 11],
+      "color": "#16a34a",
+      "width": 6
+    },
+    {
+      "from": [4, 12],
+      "to": [6, 11],
+      "via": [
+        [6, 12]
+      ],
+      "kind": "solder"
+    },
+    {
+      "from": [1, 7],
+      "to": [4, 8],
+      "via": [
+        [1, 8]
+      ],
+      "kind": "solder"
+    },
+    {
+      "from": [4, 8],
+      "to": [6, 8],
+      "kind": "solder"
+    },
+    {
+      "from": [1, 7],
+      "to": [11, 18],
+      "via": [
+        [1, 18]
+      ],
+      "color": "#171717",
+      "width": 6
+    },
+    {
+      "from": [11, 18],
+      "to": [13, 18],
+      "kind": "solder"
+    },
+    {
+      "from": [6, 8],
+      "to": [15, 7],
+      "via": [
+        [6, 7]
+      ],
+      "kind": "solder"
+    },
+    {
+      "from": [15, 7],
+      "to": [17, 7],
+      "kind": "solder"
+    },
+    {
+      "from": [13, 8],
+      "to": [15, 11],
+      "via": [
+        [14, 8],
+        [14, 11]
+      ],
+      "kind": "solder"
+    },
+    {
+      "from": [15, 11],
+      "to": [17, 11],
+      "kind": "solder"
+    },
+    {
+      "from": [11, 11],
+      "to": [11, 12],
+      "kind": "solder"
+    },
+    {
+      "from": [11, 16],
+      "to": [11, 17],
+      "kind": "solder"
+    },
+    {
+      "from": [13, 11],
+      "to": [13, 12],
+      "kind": "solder"
+    },
+    {
+      "from": [13, 16],
+      "to": [13, 17],
+      "kind": "solder"
+    }
+  ],
+  "placedIcs": [],
+  "placedStandardComponents": [
+    {
+      "ref": "D1",
+      "instanceId": "id-D1",
+      "definitionId": "diode",
+      "value": "1N4007",
+      "from": [4, 8],
+      "to": [4, 12]
+    },
+    {
+      "ref": "D2",
+      "instanceId": "id-D2",
+      "definitionId": "diode",
+      "value": "1N4007",
+      "from": [15, 7],
+      "to": [15, 11]
+    },
+    {
+      "ref": "R1",
+      "instanceId": "id-R1",
+      "definitionId": "resistor",
+      "value": "1k",
+      "from": [11, 12],
+      "to": [11, 16]
+    },
+    {
+      "ref": "R2",
+      "instanceId": "id-R2",
+      "definitionId": "resistor",
+      "value": "1k",
+      "from": [13, 12],
+      "to": [13, 16]
+    },
+    {
+      "ref": "D3",
+      "instanceId": "id-D3",
+      "definitionId": "led",
+      "color": "#ef4444",
+      "from": [11, 18],
+      "to": [11, 17]
+    },
+    {
+      "ref": "D4",
+      "instanceId": "id-D4",
+      "definitionId": "led",
+      "color": "#22c55e",
+      "from": [13, 18],
+      "to": [13, 17]
+    }
+  ],
+  "placedAdvancedComponents": [
+    {
+      "ref": "SW1",
+      "instanceId": "id-SW1",
+      "definitionId": "slide-switch",
+      "at": [4, 15],
+      "rotation": 0,
+      "rows": 1,
+      "cols": 1
+    },
+    {
+      "ref": "K1",
+      "instanceId": "id-K1",
+      "definitionId": "relay-dpdt",
+      "value": "5V",
+      "at": [6, 11],
+      "rotation": 0,
+      "rows": 1,
+      "cols": 1
+    },
+    {
+      "ref": "M1",
+      "instanceId": "id-M1",
+      "definitionId": "dc-motor-130",
+      "at": [17, 11],
+      "rotation": 180,
+      "rows": 1,
+      "cols": 1
+    },
+    {
+      "ref": "J1",
+      "instanceId": "id-J1",
+      "definitionId": "screw-terminal-2",
+      "pinDescription": {
+        "1": "+5V",
+        "2": "GND"
+      },
+      "at": [1, 5],
+      "rotation": 90,
+      "rows": 1,
+      "cols": 1,
+      "value": "5V"
+    }
+  ],
+  "customIcs": [],
+  "schematic": {
+    "symbols": [
+      {
+        "id": "id-SW1",
+        "ref": "SW1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "slide-switch"
+        },
+        "at": [10, 10],
+        "rotation": 0
+      },
+      {
+        "id": "id-K1",
+        "ref": "K1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "relay-dpdt",
+          "value": "5V"
+        },
+        "at": [24, 14],
+        "rotation": 0
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "diode",
+          "value": "1N4007"
+        },
+        "at": [23, 10],
+        "rotation": 0
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [10, 24],
+        "rotation": 90
+      },
+      {
+        "id": "id-D3",
+        "ref": "D3",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#ef4444"
+        },
+        "at": [10, 30],
+        "rotation": 90
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [18, 24],
+        "rotation": 90
+      },
+      {
+        "id": "id-D4",
+        "ref": "D4",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#22c55e"
+        },
+        "at": [18, 30],
+        "rotation": 90
+      },
+      {
+        "id": "id-M1",
+        "ref": "M1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "dc-motor-130"
+        },
+        "at": [27, 27],
+        "rotation": 90
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "diode",
+          "value": "1N4007"
+        },
+        "at": [35, 27],
+        "rotation": 270
+      },
+      {
+        "ref": "J1",
+        "id": "id-J1",
+        "part": {
+          "kind": "advanced-component",
+          "definitionId": "screw-terminal-2",
+          "rotation": 90,
+          "pinDescription": {
+            "1": "+5V",
+            "2": "GND"
+          },
+          "value": "5V"
+        },
+        "at": [5, 16],
+        "rotation": 0,
+        "mirror": true
+      }
+    ],
+    "wires": [
+      {"from": [12, 11], "to": [15, 11]},
+      {"from": [15, 11], "to": [15, 7]},
+      {"from": [15, 7], "to": [31, 7]},
+      {"from": [31, 7], "to": [31, 13]},
+      {"from": [31, 13], "to": [28, 13]},
+      {"from": [20, 13], "to": [17, 13]},
+      {"from": [17, 13], "to": [17, 10]},
+      {"from": [17, 10], "to": [21, 10]},
+      {"from": [25, 10], "to": [31, 10]},
+      {"from": [20, 16], "to": [16, 16]},
+      {"from": [28, 15], "to": [32, 15]},
+      {"from": [28, 16], "to": [32, 16]},
+      {"from": [10, 26], "to": [10, 28]},
+      {"from": [18, 26], "to": [18, 28]},
+      {"from": [27, 25], "to": [27, 23]},
+      {"from": [27, 23], "to": [35, 23]},
+      {"from": [35, 23], "to": [35, 25]},
+      {"from": [27, 29], "to": [27, 31]},
+      {"from": [27, 31], "to": [35, 31]},
+      {"from": [35, 31], "to": [35, 29]}
+    ],
+    "labels": [
+      {
+        "kind": "power",
+        "name": "+5V",
+        "at": [8, 10],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [17, 13],
+        "rotation": 90
+      },
+      {
+        "kind": "power",
+        "name": "+5V",
+        "at": [20, 14],
+        "rotation": 270
+      },
+      {
+        "kind": "power",
+        "name": "+5V",
+        "at": [28, 14],
+        "rotation": 90
+      },
+      {
+        "kind": "net",
+        "name": "RUN",
+        "at": [16, 16],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "IDLE",
+        "at": [32, 15],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "GO",
+        "at": [32, 16],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "IDLE",
+        "at": [10, 22],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [10, 32],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "GO",
+        "at": [18, 22],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [18, 32],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "RUN",
+        "at": [27, 23],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [27, 31],
+        "rotation": 0
+      },
+      {
+        "kind": "power",
+        "name": "+5V",
+        "at": [8, 16],
+        "rotation": 90
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [8, 17],
+        "rotation": 0
+      }
+    ],
+    "noConnects": [
+      [12, 9],
+      [20, 15]
+    ],
+    "texts": [
+      {
+        "at": [5, 3],
+        "text": "Relay starter   /   Slide SW1 to 3, then increase motor load"
+      }
+    ]
+  },
+  "description": "Slide SW1 to position 3. The relay switches from the red standby light to the green run light and starts the motor. Increase motor load and watch the current rise as speed falls. D1 and D2 catch the voltage spikes at switch-off."
+}

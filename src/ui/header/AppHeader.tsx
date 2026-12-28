@@ -2,6 +2,7 @@ import {Icon} from "../components/Icon";
 import {Menu, MenuBar, MenuCheckbox, MenuControl, MenuDivider, MenuItem, MenuLink} from "./Menu";
 import {ProjectNameButton} from "./ProjectNameButton";
 import {AccountButton} from "./AccountButton";
+import {AssistantButton} from "../assistant/Assistant";
 import {openDialog} from "../dialogs/dialog-store";
 import {openProjectsDialog} from "../dialogs/ProjectsDialog";
 import {DISCORD_INVITE_URL} from "../dialogs/DiscordInviteDialog";
@@ -13,7 +14,9 @@ import {open3dView} from "../../features/open-3d-view";
 import {saveProjectToFile} from "../../features/project/save-project";
 import {downloadAsImage, downloadAsSvg} from "../../features/project/save-image";
 import {importProjectFile} from "../../features/project/current-project";
-import {open555Example} from "../../features/project/open-example";
+import {BUILDS_SITE} from "../../features/project/hosted-project";
+import {PUBLISHING} from "../../features/build-posts/build-posts";
+import {openPublishDialog} from "../posts/PublishDialog";
 import {exportCustomParts, importCustomParts} from "../../features/project/custom-parts-library";
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
@@ -26,6 +29,9 @@ import {toggleBuildMode} from "../../features/build-mode";
 import {BuildState} from "../../state/BuildState";
 import {importNetlistFromFile, importSources} from "../integrations/import-netlist";
 import {WorkspaceSwitch} from "./WorkspaceSwitch";
+import {SimulateButton} from "../simulation/SimulateButton";
+import {toggleSimulation} from "../../features/simulation/simulate-mode";
+import {SimulationState} from "../../features/simulation/simulation-state";
 import {SchematicState} from "../../state/SchematicState";
 import {WorkspaceState} from "../../state/WorkspaceState";
 import {downloadSchematicPng, downloadSchematicSvg} from "../../features/schematic/schematic-export";
@@ -66,12 +72,14 @@ export function AppHeader() {
             <Menu label="File" control={menu}>
               <MenuItem onClick={() => openProjectsDialog(true)}>New Project...</MenuItem>
               <MenuItem onClick={() => openProjectsDialog(false)}>Open Project...</MenuItem>
-              <MenuItem onClick={open555Example}>Open 555 Example</MenuItem>
+              <MenuItem onClick={() => openDialog({kind: "examples"})}>Open Example Project...</MenuItem>
               <MenuItem onClick={() => void importProjectFromFile()}>Import Project from File...</MenuItem>
               <MenuItem onClick={() => void importNetlistFromFile()}>Import {importSources()} Netlist...</MenuItem>
               <MenuDivider/>
               <MenuItem onClick={saveProjectToFile}>Save Project to File...</MenuItem>
               <MenuItem onClick={() => openDialog({kind: "share"})}>Share Link...</MenuItem>
+              {PUBLISHING && <MenuItem onClick={() => openPublishDialog("menu")}>Publish Build...</MenuItem>}
+              {PUBLISHING && <MenuItem onClick={() => openDialog({kind: "my-builds"})}>My Builds...</MenuItem>}
               <MenuItem onClick={() => openDialog({kind: "description"})}>Description...</MenuItem>
               <MenuDivider/>
               <MenuItem onClick={() => void downloadAsImage()}>Download Image</MenuItem>
@@ -87,17 +95,17 @@ export function AppHeader() {
             <ViewMenu control={menu}/>
             <Menu label="Help" control={menu}>
               <MenuItem onClick={() => openDialog({kind: "demo-video"})}>Demo Video...</MenuItem>
-              <MenuItem onClick={() => openDialog({kind: "tour", chapter: "basics"})}>Tour: The Basics...</MenuItem>
-              <MenuItem onClick={() => openDialog({kind: "tour", chapter: "concepts"})}>Tour: How Boards Work...</MenuItem>
-              <MenuItem onClick={() => openDialog({kind: "tour", chapter: "features"})}>Tour: More Features...</MenuItem>
               <MenuLink href="../guide/">User Guide</MenuLink>
+              <MenuLink href="../examples/">Example Circuits</MenuLink>
               <MenuLink href="../learn/">Layout &amp; Soldering Guides</MenuLink>
               <MenuLink href="../mcp-server/">Design with AI (MCP)</MenuLink>
+              {BUILDS_SITE && <MenuLink href={BUILDS_SITE}>Community Builds</MenuLink>}
               <MenuDivider/>
               <MenuLink href={DISCORD_INVITE_URL} onClick={() => reportUsage({name: "discord_join", opened_by: "help"})}>
                 Join the Discord
               </MenuLink>
               <MenuLink href="https://github.com/MaurerKrisztian/perfboard-designer/issues">Report a Bug</MenuLink>
+              <MenuLink href="../terms/">Simulator Terms</MenuLink>
               <MenuLink href="../privacy/">Privacy Policy</MenuLink>
               {hasConsentSettings() && <MenuItem onClick={openConsentSettings}>Cookie Settings...</MenuItem>}
             </Menu>
@@ -108,6 +116,8 @@ export function AppHeader() {
 
       <div className="header-actions">
         <WorkspaceSwitch/>
+        <SimulateButton/>
+        {!!__PERFBOARD_AI_URL__ && <AssistantButton/>}
         <DescriptionButton/>
         <button className="btn btn-quiet" title="Share this board" onClick={() => openDialog({kind: "share"})}>
           <Icon name="link"/><span className="btn-label">Share</span>
@@ -187,6 +197,11 @@ function BuildModeMenuItem() {
   return <MenuCheckbox id="toggleBuildModeBtn" checked={building} onClick={toggleBuildMode}>Build Mode</MenuCheckbox>;
 }
 
+function SimulateMenuItem() {
+  const on = useEditor(() => SimulationState.on);
+  return <MenuCheckbox id="toggleSimulationBtn" checked={on} onClick={toggleSimulation}>Simulate the Circuit</MenuCheckbox>;
+}
+
 function ViewMenu({control}: {control: MenuControl}) {
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
   return (
@@ -197,6 +212,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <Board3dMenuItem/>
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
       <MenuItem id="enclosureMenuBtn" onClick={() => openDialog({kind: "enclosure"})}>3D Enclosure Designer...</MenuItem>
+      <SimulateMenuItem/>
       <BuildModeMenuItem/>
       <MenuDivider/>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>

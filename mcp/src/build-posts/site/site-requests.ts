@@ -1,0 +1,265 @@
+import {MAX_DESCRIPTION_LENGTH, POST_ID, postIdInPath, postTag, type ProjectFile, readProjectFile} from "../../editor";
+import {boardDetails, DETAILS_VERSION} from "../board-details";
+import {BuildPostsEnv, buildPostsOn, BuildPostsOn, Later, sitePage} from "../env";
+import {contentType, getFile, isFileName, readTextFile} from "../files";
+import {keptPage, PAGE_SECONDS} from "../page-cache";
+import {type BoardType, Post, type PostOrder, Posts} from "../posts";
+import {handleReader} from "../readers";
+import {feed, robots, sitemap} from "./feeds";
+import {AUTHOR_WORTH_FINDING, authorPage, galleryPage, type ListPlace, missingPage, PAGE_SIZE, rulesPage, searchPage, TAG_WORTH_FINDING} from "./gallery-pages";
+import {postPage} from "./post-page";
+import {assetFile, Site} from "./site";
+
+// The builds site (docs/build-posts.md): every request to its address comes here, and nothing else the Worker does
+// is there. Its pages are whole HTML documents, made from the database and kept for a few minutes (page-cache.ts).
+//   /  /top/  /stripboard/  /tag/<tag>/     lists of builds, each with /page/<n>/ after it
+//   /<title>-<id>/                          a build
+//   /by/<author>/  /search/?q=  /rules/
+//   /media/<id>/<file>                      a build's photos and board pictures
+//   /boards/<id>.json                       its board, as the editor opens it
+//   /assets/<file>                          the site's own style, script and fonts
+//   /sitemap.xml  /feed.xml  /robots.txt
+//   /api/<action>                           what readers do (../readers.ts)
+
+const HTML = "text/html; charset=utf-8";
+const FOR_GOOD = "public, max-age=31536000, immutable";
+const BOARDS: BoardType[] = ["perfboard", "stripboard", "breadboard"];
+// The pages but a build's, whose slash was left out.
+const PAGE = /^(?:\/(?:top|perfboard|stripboard|breadboard|tag\/[^/]+))?(?:\/page\/\d+)?$|^\/(?:by\/[^/]+|search|rules)$/;
+// How long a browser may show a page without asking whether it's still the one.
+const BROWSER_SECONDS = 30;
+const PICTURE_SECONDS = 600;
+
+export async function handleBuildsRequest(request: Request, env: BuildPostsEnv, path: string, later: Later): Promise<Response> {
+  if (!buildPostsOn(env)) return plain(404, "Published builds are turned off on this server.");
+  const get = request.method === "GET" || request.method === "HEAD";
+  try {
+    if (path.startsWith("/api/")) return await handleReader(request, env, path.slice("/api/".length), later);
+    if (request.method === "OPTIONS" && path.startsWith("/boards/")) return new Response(null, {status: 204, headers: ANY_SITE});
+    if (!get) return plain(405, "Method not allowed.");
+    const response = await answer(request, env, path, later);
+    return request.method === "HEAD" ? new Response(null, response) : response;
+  } catch (err) {
+    console.error(err);
+    return plain(500, "Something went wrong on the server. Try again in a minute.");
+  }
+}
+
+async function answer(request: Request, env: BuildPostsOn, path: string, later: Later): Promise<Response> {
+  const site = new Site(env);
+  if (path.startsWith("/assets/") || path === "/favicon.png" || path === "/favicon.ico") return asset(path);
+  if (path.startsWith("/media/")) return kept(env, later, path, PICTURE_SECONDS, () => picture(env, path));
+  if (path === "/robots.txt") return new Response(robots(site), {headers: {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600"}});
+  if (path.startsWith("/boards/")) return kept(env, later, path, PAGE_SECONDS, () => board(env, site, path));
+
+  if (path === "/sitemap.xml") return kept(env, later, path, 600, async () => xml("application/xml", await sitemapText(env, site)));
+  if (path === "/feed.xml") return kept(env, later, path, 600, async () => xml("application/rss+xml", feed(site, await new Posts(env).cards({}, 30))));
+
+  // Every page has one address, which ends in a slash. (A build's own page goes on to its right one by itself.)
+  const url = new URL(request.url);
+  if (/\.\w{2,5}$/.test(path)) return plain(404, "There's no such file.");
+  if (!path.endsWith("/") && PAGE.test(path)) return redirect(site.url(`${path}/`) + url.search);
+  if (path === "/search/") return page(request, site, await searchFor(env, site, url.searchParams.get("q")));
+  const response = await keptPage(env, later, path, PAGE_SECONDS, () => makePage(env, site, path, later));
+  return response.headers.get("Content-Type") === HTML ? page(request, site, response) : response;
+}
+
+// ---- Pages
+
+async function makePage(env: BuildPostsOn, site: Site, path: string, later: Later): Promise<Response> {
+  const posts = new Posts(env);
+  if (path === "/rules/") return document(rulesPage(site));
+
+  const [, list, , number] = /^(\/|\/top\/|\/(?:perfboard|stripboard|breadboard)\/|\/tag\/[a-z0-9-]{2,24}\/)(page\/(\d{1,5})\/)?$/.exec(path) ?? [];
+  if (list) {
+    // The first page has no number.
+    if (number && Number(number) < 2) return redirect(site.url(list));
+    if (number?.startsWith("0")) return redirect(site.url(`${list}page/${Number(number)}/`));
+    return await gallery(posts, site, list, number ? Number(number) : 1) ?? missing(posts, site, false);
+  }
+  if (/^\/tag\/[^/]+\/$/.test(path)) {
+    const tag = postTag(decoded(path.slice("/tag/".length, -1)));
+    return tag.length > 1 ? redirect(site.tag(tag)) : missing(posts, site, false);
+  }
+  const [, handle] = /^\/by\/([a-z0-9-]{1,60})\/$/.exec(path) ?? [];
+  if (handle) {
+    const author = await posts.authorByHandle(handle);
+    const cards = author ? await posts.cards({author: author.id}, 100) : [];
+    return author && cards.length ? document(authorPage(site, author, cards, cards.length)) : missing(posts, site, false);
+  }
+  const id = postIdInPath(path);
+  return id ? buildPage(env, posts, site, id, path, later) : missing(posts, site, false);
+}
+
+const decoded = (text: string) => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+};
+
+async function gallery(posts: Posts, site: Site, path: string, page: number): Promise<Response | undefined> {
+  const board = BOARDS.find(name => path === `/${name}/`);
+  const tag = /^\/tag\/(.+)\/$/.exec(path)?.[1];
+  if (tag) {
+    // A tag in its one spelling, and the boards have lists of their own.
+    if (BOARDS.includes(tag as BoardType)) return redirect(site.url(`/${tag}/`));
+    const normalized = postTag(tag);
+    if (normalized.length < 2) return undefined;
+    if (normalized !== tag) return redirect(site.tag(normalized));
+  }
+  const order: PostOrder = path === "/top/" ? "loved" : "new";
+  const place: ListPlace = {order, ...(board ? {board} : {}), ...(tag ? {tag} : {})};
+  const front = path === "/" && page === 1;
+  const [total, cards, tags, boards, featured] = await Promise.all([
+    posts.count(place), posts.cards(place, PAGE_SIZE, (page - 1) * PAGE_SIZE), posts.tags(2, 14), posts.boards(), front ? posts.featured(1) : [],
+  ]);
+  if ((tag || page > 1) && !cards.length) return undefined;
+  // The front page shows one large: a moderator's pick, else the newest, once there are enough to show others too.
+  const large = cards.length > 1 ? featured[0] ?? (front && cards.length > 3 ? cards[0] : undefined) : undefined;
+  return document(galleryPage(site, {
+    place, path, page, total, tags, boards: boards.map(({board}) => board), cards: cards.filter(card => card.id !== large?.id), ...(large ? {large: {post: large, picked: !!featured[0]}} : {}),
+  }));
+}
+
+async function buildPage(env: BuildPostsOn, posts: Posts, site: Site, id: string, path: string, later: Later): Promise<Response> {
+  const post = await posts.post(id);
+  if (!post) return missing(posts, site, await posts.isGone(id));
+  if (post.hidden || post.status === "removed") return missing(posts, site, true);
+  const right = `/${post.slug}-${post.id}/`;
+  if (path !== right) return redirect(site.url(right));
+  await refreshDetails(env, posts, post, later);
+  const [related, authorPosts] = await Promise.all([posts.related(post, 3), posts.count({author: post.authorId})]);
+  return document(postPage(site, {post, related, authorPosts}));
+}
+
+// What the page says of the board, worked out again when an older Worker did it.
+async function refreshDetails(env: BuildPostsOn, posts: Posts, post: Post, later: Later): Promise<void> {
+  if (post.details.version === DETAILS_VERSION) return;
+  const text = await readTextFile(env, post.id, post.files.board);
+  if (!text) return;
+  post.details = boardDetails(readProjectFile(JSON.parse(text)).project, sitePage(env, ""));
+  later(posts.db.run("UPDATE posts SET details = ? WHERE id = ?", JSON.stringify(post.details), post.id));
+}
+
+async function missing(posts: Posts, site: Site, gone: boolean): Promise<Response> {
+  return document(missingPage(site, gone, await posts.cards({}, 3)), gone ? 410 : 404);
+}
+
+async function searchFor(env: BuildPostsOn, site: Site, asked: string | null): Promise<Response> {
+  const query = (asked ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const posts = new Posts(env);
+  const [cards, tags] = await Promise.all([query ? posts.cards({search: query, order: "loved"}, 48) : [], posts.tags(1, 30)]);
+  return document(searchPage(site, query, cards, tags));
+}
+
+async function sitemapText(env: BuildPostsOn, site: Site): Promise<string> {
+  const posts = new Posts(env);
+  const [listed, tags, boards, authors] = await Promise.all([
+    posts.listed(20_000), posts.tags(TAG_WORTH_FINDING, 1000), posts.boards(), posts.authors(AUTHOR_WORTH_FINDING, 5000),
+  ]);
+  return sitemap(site, {posts: listed, tags: tags.map(({tag}) => tag), boards: boards.map(({board}) => board), authors});
+}
+
+// ---- Files
+
+const ANY_SITE = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS"};
+// A picture opened on its own is still only a picture: nothing in an SVG may run or load.
+const PICTURE_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
+
+async function picture(env: BuildPostsOn, path: string): Promise<Response> {
+  const [, , id, name] = path.split("/");
+  if (!POST_ID.test(id) || !name || !isFileName(name) || name.endsWith(".json")) return plain(404, "There's no such picture.");
+  const post = await new Posts(env).whereabouts(id);
+  if (!post || post.hidden || post.status === "removed") return plain(post ? 410 : 404, "This picture isn't here any more.");
+  const file = await getFile(env, id, name);
+  if (!file) return plain(404, "There's no such picture.");
+  return new Response(file.body, {
+    headers: {
+      "Content-Type": contentType(name), "Cache-Control": FOR_GOOD, "Content-Security-Policy": PICTURE_POLICY, "X-Content-Type-Options": "nosniff",
+      // The moderation page and link previews on other sites show them.
+      "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin",
+    },
+  });
+}
+
+// The board of a build as anyone opens it: its story and whose it is go with it as the project's description, so a
+// copy still says where it came from.
+async function board(env: BuildPostsOn, site: Site, path: string): Promise<Response> {
+  const id = /^\/boards\/([a-z0-9]{6})\.json$/.exec(path)?.[1];
+  const posts = new Posts(env);
+  const post = id && POST_ID.test(id) ? await posts.post(id) : undefined;
+  if (!post || post.hidden || post.status === "removed") return new Response("There's no such board.\n", {status: post ? 410 : 404, headers: {...ANY_SITE, "Content-Type": "text/plain; charset=utf-8"}});
+  const text = await readTextFile(env, post.id, post.files.board);
+  if (!text) return new Response("There's no such board.\n", {status: 404, headers: ANY_SITE});
+  const credit = `Copied from [${post.title.replace(/[[\]]/g, " ")}](${site.url(`/${post.slug}-${post.id}/`)}) by ${post.authorName}.`;
+  const words = [post.story, post.summary].find(words => words && words.length + credit.length + 2 <= MAX_DESCRIPTION_LENGTH);
+  const project: ProjectFile = {...JSON.parse(text) as ProjectFile, description: words ? `${words}\n\n${credit}` : credit};
+  return new Response(JSON.stringify(project), {
+    headers: {...ANY_SITE, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${BROWSER_SECONDS}`, "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff"},
+  });
+}
+
+function asset(path: string): Response {
+  const asked = path === "/favicon.ico" ? "favicon.png" : path.slice(path.lastIndexOf("/") + 1);
+  const name = asked.replace(/-[0-9a-f]{10}(?=\.\w+$)/, "");
+  const found = Object.hasOwn(SITE_ASSETS, name) ? SITE_ASSETS[name] : undefined;
+  if (!found) return plain(404, "There's no such file.");
+  const body = found.text ?? Uint8Array.from(atob(found.base64 ?? ""), character => character.charCodeAt(0));
+  return new Response(body, {
+    headers: {
+      "Content-Type": found.type, "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*",
+      // An older page asking for the version before this one gets this one, but isn't to keep it under that name.
+      "Cache-Control": asked === assetFile(name) ? FOR_GOOD : "public, max-age=300",
+    },
+  });
+}
+
+// ---- Answers
+
+const plain = (status: number, message: string) => new Response(`${message}\n`, {status, headers: {"Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff"}});
+const document = (html: string, status = 200) => new Response(html, {status, headers: {"Content-Type": HTML}});
+const redirect = (url: string) => new Response(null, {status: 301, headers: {Location: url, "Cache-Control": "public, max-age=300"}});
+const xml = (type: string, text: string) => new Response(text, {headers: {"Content-Type": `${type}; charset=utf-8`, "Cache-Control": "public, max-age=600"}});
+
+async function kept(env: BuildPostsOn, later: Later, path: string, seconds: number, make: () => Promise<Response>): Promise<Response> {
+  const response = await keptPage(env, later, path, seconds, make);
+  // The copy kept here says how long it's kept here; a browser keeps a file, which never changes, for good.
+  if (!path.startsWith("/media/") || response.status !== 200) return response;
+  const file = new Response(response.body, response);
+  file.headers.set("Cache-Control", FOR_GOOD);
+  return file;
+}
+
+// A page as it leaves: with what it may load and do, and its fingerprint, so one that hasn't changed isn't sent again.
+async function page(request: Request, site: Site, made: Response): Promise<Response> {
+  const text = await made.text();
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  const tag = `W/"${[...digest.subarray(0, 10)].map(byte => byte.toString(16).padStart(2, "0")).join("")}"`;
+  const headers = new Headers({
+    "Content-Type": HTML, "Cache-Control": `public, max-age=${made.status === 200 ? BROWSER_SECONDS : 0}`, ETag: tag,
+    "Content-Security-Policy": policy(site), "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()", "Strict-Transport-Security": "max-age=31536000",
+  });
+  if (made.status === 200 && request.headers.get("If-None-Match") === tag) return new Response(null, {status: 304, headers});
+  return new Response(text, {status: made.status, headers});
+}
+
+// Only the site's own script runs, and Google Analytics' once a visitor allows it (consent.js), whatever ends up in a
+// page's text.
+function policy(site: Site): string {
+  const mainSite = new URL(site.editor).origin;
+  return [
+    "default-src 'none'",
+    "script-src 'self' https://www.googletagmanager.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    `img-src 'self' data: ${mainSite} https://www.googletagmanager.com https://*.google-analytics.com`,
+    "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
+    `frame-src ${mainSite}`,
+    "form-action 'self'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}

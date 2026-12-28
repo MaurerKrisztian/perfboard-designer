@@ -6,6 +6,7 @@ import type {ProjectFile} from "../project-file/project-file";
 import type {AutorouteResult} from "../project-file/autoroute/autoroute";
 import {clearsCuts, connectionsLost, withoutWiring} from "../project-file/autoroute/from-scratch";
 import {AutorouteOptions, DEFAULT_AUTOROUTE_OPTIONS, readAutorouteOptions} from "../project-file/autoroute/options";
+import {couldGoAcross} from "../project-file/breadboard-modules";
 import {AutorouteOutcome, AutorouteState} from "../state/AutorouteState";
 import {BoardState} from "../state/BoardState";
 import {DotState} from "../state/DotState";
@@ -194,6 +195,7 @@ export async function routeRequiredNets(netIds?: string[], fromScratch = false) 
   }
   const outcome: AutorouteOutcome = {
     ...(netIds ? {nets: netIds} : {}), ...(scratch ? {fromScratch: true} : {}), stats: result.stats, reports: result.nets,
+    over: result.over, couldGoAcross: couldGoAcross(project, result.over),
   };
   if (boardKey(boardSnapshot()) !== before) {
     AutorouteState.last = {...outcome, stale: true};

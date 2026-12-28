@@ -1,7 +1,7 @@
 import type {RequiredPart} from "./requirements";
 import type {SavedAdvancedComponent, SavedIc, SavedStandardComponent} from "./project-file";
 import {getComponentDefinition, samePartAnyPackage} from "../parts/component-definitions";
-import {advancedDefinitionFor, catalogDefinitionFor} from "../parts/custom-parts";
+import {plannedDefinitionFor, plannedCatalogDefinitionFor} from "../parts/custom-parts";
 import {advancedPinCount} from "../parts/part-geometry";
 import {refPrefixFor} from "./part-refs";
 
@@ -27,7 +27,7 @@ export function requiredPartPins(part: RequiredPart): PlanPin[] {
       return {pin: i + 1, ...(label ? {label} : {})};
     });
   }
-  const def = advancedDefinitionFor(part);
+  const def = plannedDefinitionFor(part);
   if (!def) return [];
   return Array.from({length: advancedPinCount(def, part.rows ?? 1, part.cols ?? 1)}, (_, i) => {
     const label = def.pinLabels?.[i];
@@ -61,12 +61,12 @@ export function placedPartPlan(placed: PlacedEntry): RequiredPart {
     return {kind: "standard-component", definitionId, ...(value ? {value} : {}), ...(color ? {color} : {})};
   }
   if (placed.kind === "ic") {
-    const {name, widthPin, heightPin, rotation, pinDescription, category} = placed.entry;
+    const {name, widthPin, heightPin, rotation, pinDescription, category, datasheet} = placed.entry;
     // A turned chip's entry has its size as placed; a plan has it unturned.
     const turned = rotation === 90 || rotation === 270;
     return {
       kind: "ic", name, widthPin: turned ? heightPin : widthPin, heightPin: turned ? widthPin : heightPin,
-      pinDescription: {...pinDescription}, ...(category ? {category} : {}),
+      pinDescription: {...pinDescription}, ...(category ? {category} : {}), ...(datasheet ? {datasheet} : {}),
     };
   }
   const {definitionId, rotation, rows, cols, value, pinDescription, custom} = placed.entry;
@@ -74,7 +74,7 @@ export function placedPartPlan(placed: PlacedEntry): RequiredPart {
     kind: "advanced-component", definitionId,
     ...(rotation ? {rotation} : {}),
     ...(placed.entry.upright ? {upright: true} : {}),
-    ...(catalogDefinitionFor({definitionId, custom})?.gridSizable ? {rows, cols} : {}),
+    ...(plannedCatalogDefinitionFor({definitionId, custom})?.gridSizable ? {rows, cols} : {}),
     ...(value ? {value} : {}),
     ...(pinDescription ? {pinDescription: {...pinDescription}} : {}),
     ...(custom ? {custom} : {}),

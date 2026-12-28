@@ -10,10 +10,15 @@
 //                       showing and what's been ticked off (only once it's been built a bit)
 //   project-see-through:<id>  the parts shown see-through (see-through.ts), by instanceId (only
 //                       while some are)
+//   project-simulation:<id>  what's set of its circuit in Simulate mode (simulation/): supplies' voltages,
+//                       switches' and knobs' places, what the scope is on (only once something is)
+//   project-post:<id>   the build published from it (build-posts/build-posts.ts): which one, the board it
+//                       has, and what's been written for it and not sent yet
 // "current-project" holds the id of the project open last, to reopen on the next visit.
 // Storage only, no editor state. Writes throw when storage is turned off or full.
 
 import {STORED_ID} from "../../project-file/share-link";
+import type {SimulationRecord} from "../simulation/simulation-state";
 
 export interface StoredProject {
   id: string;
@@ -29,6 +34,8 @@ const SYNC_PREFIX = "project-sync:";
 const DELETED_PREFIX = "project-deleted:";
 const BUILD_PREFIX = "project-build:";
 const SEE_THROUGH_PREFIX = "project-see-through:";
+const SIMULATION_PREFIX = "project-simulation:";
+const POST_PREFIX = "project-post:";
 const LAST_OPEN_KEY = "current-project";
 // Where the one board was kept before there were projects.
 const LEGACY_SAVE_KEY = "save";
@@ -125,6 +132,8 @@ export function deleteStoredProject(id: string, forAccount = true) {
   localStorage.removeItem(SYNC_PREFIX + id);
   localStorage.removeItem(BUILD_PREFIX + id);
   localStorage.removeItem(SEE_THROUGH_PREFIX + id);
+  localStorage.removeItem(SIMULATION_PREFIX + id);
+  localStorage.removeItem(POST_PREFIX + id);
   if (sync && forAccount && sync.revision > 0) {
     try {
       localStorage.setItem(DELETED_PREFIX + id, JSON.stringify({account: sync.account}));
@@ -311,4 +320,58 @@ export function readSeeThroughParts(id: string): string[] {
 export function writeSeeThroughParts(id: string, parts: string[]) {
   if (parts.length) localStorage.setItem(SEE_THROUGH_PREFIX + id, JSON.stringify(parts));
   else localStorage.removeItem(SEE_THROUGH_PREFIX + id);
+}
+
+// What's set of a project's circuit in Simulate mode (simulation/simulate-mode.ts): not in the file, as
+// the project's circuit is the same however its switches stand.
+export function readSimulationRecord(id: string): SimulationRecord {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SIMULATION_PREFIX + id) ?? "null");
+    if (!raw || typeof raw !== "object") return {};
+    const {settings, channels} = raw as SimulationRecord;
+    return {
+      ...(settings && typeof settings === "object" ? {settings} : {}),
+      ...(Array.isArray(channels) ? {channels} : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+// Nothing set: nothing worth keeping.
+export function writeSimulationRecord(id: string, {settings = {}, channels = []}: SimulationRecord) {
+  const some = channels.length > 0 || Object.values(settings).some(part => part && Object.keys(part).length > 0);
+  if (some) localStorage.setItem(SIMULATION_PREFIX + id, JSON.stringify({settings, channels}));
+  else localStorage.removeItem(SIMULATION_PREFIX + id);
+}
+
+// What this browser knows of the build published from a project (docs/build-posts.md). Kept beside the
+// project rather than in its file: a shared copy of the board isn't its author's post.
+export interface ProjectPost {
+  // The post's id, once it's published.
+  id?: string;
+  // A fingerprint of the board it was published with (boardFingerprint), to say when the project has moved on.
+  board?: string;
+  // Where its 3D picture was taken from, to take it again from there once the board has changed.
+  pose?: {polar: number; azimuth: number; zoom?: number};
+  // What's been written for it and not sent yet, by field (tidyPostText() reads it). Photos aren't kept.
+  draft?: Record<string, unknown>;
+}
+
+export function readProjectPost(id: string): ProjectPost {
+  try {
+    const raw = JSON.parse(localStorage.getItem(POST_PREFIX + id) ?? "null") as ProjectPost | null;
+    return {
+      ...(typeof raw?.id === "string" ? {id: raw.id} : {}), ...(typeof raw?.board === "string" ? {board: raw.board} : {}),
+      ...(Number.isFinite(raw?.pose?.polar) && Number.isFinite(raw?.pose?.azimuth) ? {pose: raw?.pose} : {}),
+      ...(raw?.draft && typeof raw.draft === "object" ? {draft: raw.draft} : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+export function writeProjectPost(id: string, post: ProjectPost) {
+  if (post.id || post.draft) localStorage.setItem(POST_PREFIX + id, JSON.stringify(post));
+  else localStorage.removeItem(POST_PREFIX + id);
 }

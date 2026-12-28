@@ -129,6 +129,7 @@ const REASONS: Record<string, string> = {
 function AutorouteResult({last}: {last: AutorouteOutcome}) {
   const undoable = useEditor(canUndoAutoroute);
   const stripboard = useEditor(() => BoardState.isStripboard);
+  const breadboard = useEditor(() => BoardState.isBreadboard);
   if (last.stale) {
     return (
       <div className="reqs-route-result">
@@ -163,9 +164,17 @@ function AutorouteResult({last}: {last: AutorouteOutcome}) {
         {added.length ? `Added ${list(added)}: ${shown}.` : done === tried.length ? "Nothing to add: every net is wired." : "Nothing added."}
         {stats.crossings > 0 && ` ${plural(stats.crossings, "crossing")}.`}
       </p>
+      {last.over.length > 0 && (
+        <p className="reqs-muted">
+          {`${plural(stats.hidden, "jumper")} ${stats.hidden === 1 ? "goes" : "go"} in under ${list(last.over)}: plug ${stats.hidden === 1 ? "it" : "them"} in first.`}
+          {last.couldGoAcross.length > 0 && ` Across two breadboards, ${list(last.couldGoAcross)} would leave free holes by every pin.`}
+        </p>
+      )}
       {failed.map(report => <FailedNet key={report.id} report={report}/>)}
       {failed.some(report => report.reason === "no-room") && (
-        <p className="reqs-muted">Try other settings (both wire kinds, diagonal wires, jumpers under parts or on the solder side), or give the parts more room.</p>
+        <p className="reqs-muted">{breadboard
+          ? "Try diagonal wires or jumpers under parts, or spread the parts over another breadboard."
+          : "Try other settings (both wire kinds, diagonal wires, jumpers under parts or on the solder side), or give the parts more room."}</p>
       )}
       <div className="reqs-actions">
         {undoable && <button onClick={undoAutoroute}><Icon name="undo"/>Undo</button>}

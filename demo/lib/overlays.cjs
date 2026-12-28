@@ -57,6 +57,14 @@ const STYLE = `
 .demo-fast.is-on { opacity: 1; transform: none; }
 .demo-fast svg { width: 26px; height: 26px; fill: #1f1206; }
 
+.demo-pill { position: absolute; padding: 8px 16px; border-radius: 999px; background: rgba(16,27,23,.96); border: 1px solid #2c4038; font-size: 19px;
+  font-weight: 600; white-space: nowrap; box-shadow: 0 10px 26px rgba(0,0,0,.45); opacity: 0; transform: translate(-50%, 8px);
+  transition: opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1), border-color .3s ease, color .3s ease; }
+.demo-pill.is-on { opacity: 1; transform: translate(-50%, 0); }
+.demo-pill.good { border-color: #3fae7c; color: #7fe3b4; }
+.demo-pill.bad { border-color: #d9634f; color: #ff9c8a; }
+.demo-pill.music { color: #eaa96a; border-color: rgba(208,140,76,.6); }
+
 .demo-file { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translate(6px, 8px) scale(.85);
   transform-origin: 0 0; opacity: 0; transition: opacity .25s ease, transform .3s cubic-bezier(.2,.8,.2,1); }
 .demo-file.is-on { opacity: .95; transform: translate(6px, 8px); }
@@ -177,6 +185,16 @@ module.exports = {
         (label ? `<span class="demo-key-label">${esc(label)}</span>` : "")
     ),
   unkeys: (page) => hide(page, "demoKeys"),
+
+  /** A short label over the picture, its middle at {x, y}: `tone` "good", "bad" or "music" colours it. */
+  pill: async (page, id, text, { x, y, tone = "" }) => {
+    await onStage(page, (stage, { id, x, y }) => {
+      const el = document.getElementById(id) ?? stage.appendChild(Object.assign(document.createElement("div"), { id }));
+      Object.assign(el.style, { left: `${x}px`, top: `${y}px` });
+    }, { id, x, y });
+    await show(page, id, `demo-pill ${tone}`, esc(text));
+  },
+  unpill: (page, id) => hide(page, id),
 
   /** The fast-forward badge, top right. */
   fast: (page, text) => show(page, "demoFast", "demo-fast", `${FAST}<span>${esc(text)}</span>`),

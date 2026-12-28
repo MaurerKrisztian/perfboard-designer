@@ -140,6 +140,10 @@ export class UserIndex extends DurableObject {
     return found;
   }
 
+  async roleTarget(sub: string): Promise<{email: string; banned: number} | null> {
+    return this.ctx.storage.sql.exec<{email: string; banned: number}>("SELECT email, banned FROM users WHERE sub = ?", sub).toArray()[0] ?? null;
+  }
+
   async setEmails(sub: string, consent: EmailConsent): Promise<void> {
     this.ctx.storage.sql.exec(
       "UPDATE users SET emailNews = ?, emailDeals = ?, emailAt = ?, emailWording = ? WHERE sub = ?",
@@ -155,6 +159,16 @@ export class UserIndex extends DurableObject {
       sub: row.sub, email: row.email, ...(row.name ? {name: row.name} : {}),
       news: row.emailNews === 1, deals: row.emailDeals === 1, at: row.emailAt, wording: row.emailWording ?? "",
     }));
+  }
+
+  // Whose these accounts are, for the maintainers looking after what they publish (build-posts/moderation.ts).
+  async emails(subs: string[]): Promise<Record<string, string>> {
+    const emails: Record<string, string> = {};
+    for (const sub of subs) {
+      const [row] = this.ctx.storage.sql.exec<{email: string}>("SELECT email FROM users WHERE sub = ?", sub).toArray();
+      if (row) emails[sub] = row.email;
+    }
+    return emails;
   }
 
   async remove(sub: string): Promise<void> {

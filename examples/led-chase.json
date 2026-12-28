@@ -1,0 +1,662 @@
+{
+  "version": 15,
+  "board": {
+    "type": "perfboard",
+    "cols": 30,
+    "rows": 20
+  },
+  "pads": [],
+  "wires": [],
+  "placedIcs": [],
+  "placedStandardComponents": [],
+  "placedAdvancedComponents": [],
+  "customIcs": [],
+  "schematic": {
+    "symbols": [
+      {
+        "id": "id-U1",
+        "ref": "U1",
+        "part": {
+          "kind": "ic",
+          "name": "NE555 Timer",
+          "widthPin": 4,
+          "heightPin": 4,
+          "pinDescription": {
+            "1": "GND",
+            "2": "TRIG",
+            "3": "OUT",
+            "4": "RESET",
+            "5": "CTRL",
+            "6": "THRESH",
+            "7": "DISCH",
+            "8": "VCC"
+          },
+          "category": "ics.timers"
+        },
+        "at": [15, 12],
+        "rotation": 0
+      },
+      {
+        "id": "id-R1",
+        "ref": "R1",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "10k"
+        },
+        "at": [26, 10],
+        "rotation": 90
+      },
+      {
+        "id": "id-R2",
+        "ref": "R2",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "68k"
+        },
+        "at": [26, 15],
+        "rotation": 90
+      },
+      {
+        "id": "id-C1",
+        "ref": "C1",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "ceramic-capacitor",
+          "value": "2.2uF"
+        },
+        "at": [26, 20],
+        "rotation": 90
+      },
+      {
+        "id": "id-C2",
+        "ref": "C2",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "ceramic-capacitor",
+          "value": "10nF"
+        },
+        "at": [19, 20],
+        "rotation": 90
+      },
+      {
+        "id": "id-U2",
+        "ref": "U2",
+        "part": {
+          "kind": "ic",
+          "name": "CD4017 Decade Counter",
+          "widthPin": 4,
+          "heightPin": 8,
+          "pinDescription": {
+            "1": "Q5",
+            "2": "Q1",
+            "3": "Q0",
+            "4": "Q2",
+            "5": "Q6",
+            "6": "Q7",
+            "7": "Q3",
+            "8": "VSS",
+            "9": "Q8",
+            "10": "Q4",
+            "11": "Q9",
+            "12": "CO",
+            "13": "/EN",
+            "14": "CLK",
+            "15": "RST",
+            "16": "VDD"
+          },
+          "category": "ics.logic"
+        },
+        "at": [43, 13],
+        "rotation": 0
+      },
+      {
+        "id": "id-R3",
+        "ref": "R3",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [6, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D1",
+        "ref": "D1",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#ef4444"
+        },
+        "at": [6, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R4",
+        "ref": "R4",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [11, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D2",
+        "ref": "D2",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#eab308"
+        },
+        "at": [11, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R5",
+        "ref": "R5",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [16, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D3",
+        "ref": "D3",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#22c55e"
+        },
+        "at": [16, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R6",
+        "ref": "R6",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [21, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D4",
+        "ref": "D4",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#3b82f6"
+        },
+        "at": [21, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R7",
+        "ref": "R7",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [26, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D5",
+        "ref": "D5",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#f8fafc"
+        },
+        "at": [26, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R8",
+        "ref": "R8",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [31, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D6",
+        "ref": "D6",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#f8fafc"
+        },
+        "at": [31, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R9",
+        "ref": "R9",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [36, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D7",
+        "ref": "D7",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#3b82f6"
+        },
+        "at": [36, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R10",
+        "ref": "R10",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [41, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D8",
+        "ref": "D8",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#22c55e"
+        },
+        "at": [41, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R11",
+        "ref": "R11",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [46, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D9",
+        "ref": "D9",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#eab308"
+        },
+        "at": [46, 38],
+        "rotation": 90
+      },
+      {
+        "id": "id-R12",
+        "ref": "R12",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "resistor",
+          "value": "1k"
+        },
+        "at": [51, 32],
+        "rotation": 90
+      },
+      {
+        "id": "id-D10",
+        "ref": "D10",
+        "part": {
+          "kind": "standard-component",
+          "definitionId": "led",
+          "color": "#ef4444"
+        },
+        "at": [51, 38],
+        "rotation": 90
+      }
+    ],
+    "wires": [
+      {"from": [19, 11], "to": [21, 11]},
+      {"from": [21, 11], "to": [21, 7]},
+      {"from": [21, 7], "to": [26, 7]},
+      {"from": [26, 7], "to": [26, 8]},
+      {"from": [19, 12], "to": [26, 12]},
+      {"from": [26, 12], "to": [26, 13]},
+      {"from": [19, 13], "to": [22, 13]},
+      {"from": [22, 13], "to": [22, 17]},
+      {"from": [22, 17], "to": [26, 17]},
+      {"from": [26, 17], "to": [26, 18]},
+      {"from": [19, 14], "to": [19, 18]},
+      {"from": [40, 10], "to": [36, 10]},
+      {"from": [40, 11], "to": [36, 11]},
+      {"from": [40, 12], "to": [36, 12]},
+      {"from": [40, 13], "to": [36, 13]},
+      {"from": [40, 14], "to": [36, 14]},
+      {"from": [40, 15], "to": [36, 15]},
+      {"from": [40, 16], "to": [36, 16]},
+      {"from": [40, 17], "to": [36, 17]},
+      {"from": [46, 10], "to": [50, 10]},
+      {"from": [46, 11], "to": [50, 11]},
+      {"from": [46, 12], "to": [50, 12]},
+      {"from": [46, 13], "to": [50, 13]},
+      {"from": [46, 15], "to": [50, 15]},
+      {"from": [46, 16], "to": [50, 16]},
+      {"from": [46, 17], "to": [50, 17]},
+      {"from": [6, 29], "to": [6, 30]},
+      {"from": [6, 34], "to": [6, 36]},
+      {"from": [11, 29], "to": [11, 30]},
+      {"from": [11, 34], "to": [11, 36]},
+      {"from": [16, 29], "to": [16, 30]},
+      {"from": [16, 34], "to": [16, 36]},
+      {"from": [21, 29], "to": [21, 30]},
+      {"from": [21, 34], "to": [21, 36]},
+      {"from": [26, 29], "to": [26, 30]},
+      {"from": [26, 34], "to": [26, 36]},
+      {"from": [31, 29], "to": [31, 30]},
+      {"from": [31, 34], "to": [31, 36]},
+      {"from": [36, 29], "to": [36, 30]},
+      {"from": [36, 34], "to": [36, 36]},
+      {"from": [41, 29], "to": [41, 30]},
+      {"from": [41, 34], "to": [41, 36]},
+      {"from": [46, 29], "to": [46, 30]},
+      {"from": [46, 34], "to": [46, 36]},
+      {"from": [51, 29], "to": [51, 30]},
+      {"from": [51, 34], "to": [51, 36]}
+    ],
+    "labels": [
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [11, 11],
+        "rotation": 90
+      },
+      {
+        "kind": "net",
+        "name": "TIME",
+        "at": [11, 12],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "CLK",
+        "at": [11, 13],
+        "rotation": 180
+      },
+      {
+        "kind": "power",
+        "name": "+9V",
+        "at": [11, 14],
+        "rotation": 270
+      },
+      {
+        "kind": "power",
+        "name": "+9V",
+        "at": [26, 7],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "TIME",
+        "at": [26, 17],
+        "rotation": 0
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [26, 22],
+        "rotation": 0
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [19, 22],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q5",
+        "at": [36, 10],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "Q1",
+        "at": [36, 11],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "Q0",
+        "at": [36, 12],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "Q2",
+        "at": [36, 13],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "Q6",
+        "at": [36, 14],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "Q7",
+        "at": [36, 15],
+        "rotation": 180
+      },
+      {
+        "kind": "net",
+        "name": "Q3",
+        "at": [36, 16],
+        "rotation": 180
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [36, 17],
+        "rotation": 90
+      },
+      {
+        "kind": "power",
+        "name": "+9V",
+        "at": [50, 10],
+        "rotation": 90
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [50, 11],
+        "rotation": 270
+      },
+      {
+        "kind": "net",
+        "name": "CLK",
+        "at": [50, 12],
+        "rotation": 0
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [50, 13],
+        "rotation": 270
+      },
+      {
+        "kind": "net",
+        "name": "Q9",
+        "at": [50, 15],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q4",
+        "at": [50, 16],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q8",
+        "at": [50, 17],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q0",
+        "at": [6, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [6, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q1",
+        "at": [11, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [11, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q2",
+        "at": [16, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [16, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q3",
+        "at": [21, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [21, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q4",
+        "at": [26, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [26, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q5",
+        "at": [31, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [31, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q6",
+        "at": [36, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [36, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q7",
+        "at": [41, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [41, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q8",
+        "at": [46, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [46, 40],
+        "rotation": 0
+      },
+      {
+        "kind": "net",
+        "name": "Q9",
+        "at": [51, 29],
+        "rotation": 270
+      },
+      {
+        "kind": "ground",
+        "name": "GND",
+        "at": [51, 40],
+        "rotation": 0
+      }
+    ],
+    "noConnects": [
+      [46, 14]
+    ],
+    "texts": [
+      {
+        "at": [6, 4],
+        "text": "01   Clock   /   Probe CLK and TIME"
+      },
+      {
+        "at": [35, 4],
+        "text": "02   Decade counter"
+      },
+      {
+        "at": [6, 26],
+        "text": "03   Light chase   /   Try 100k for R2 to slow it down"
+      }
+    ]
+  },
+  "description": "A 555 clocks a CD4017. Watch the ten LEDs light in order. Change R2 to 100k to slow the chase, or compare CLK with the ramp on TIME in the scope."
+}

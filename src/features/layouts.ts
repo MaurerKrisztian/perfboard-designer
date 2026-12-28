@@ -1,3 +1,4 @@
+import {panelAt, panelCuts} from "../project-file/panels";
 import {cornerHole} from "../project-file/mounting-holes";
 import {mountDot} from "./spacer-mounts";
 import {DEFAULT_APPEARANCES} from "../project-file/board-appearance";
@@ -18,7 +19,7 @@ import {AutoplaceState} from "../state/AutoplaceState";
 import {GridConfig} from "../state/GridConfig";
 import {HeldLayout, LayoutContents, LayoutState} from "../state/LayoutState";
 import type {LayoutEntries, LayoutKind} from "../project-file/layouts";
-import {GridPos, gridToPx} from "../project-file/grid";
+import {GridPos, gridToPx, toGridPos} from "../project-file/grid";
 import {offBoardSpace} from "../project-file/off-board";
 import {breadboardBoard, BreadboardSize, DEFAULT_BREADBOARD_SIZE} from "../project-file/breadboard";
 import {makeDotGrid} from "./project/resize-grid";
@@ -47,6 +48,9 @@ import {onRedraw} from "./draw-canvas";
 
 const STORAGE_KEY = "layout";
 
+// Whether the layout open has nothing on it: no part, wire or note.
+export const isBoardEmpty = () => !PartState.parts.length && !LineState.lines.length && !DotState.dots.some(dot => dot.description);
+
 // The layout to open projects on: the one shown last.
 export function rememberedLayout(): LayoutKind {
   try {
@@ -69,13 +73,14 @@ function rememberLayout(kind: LayoutKind) {
 export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
   const {board} = entries;
   const space = offBoardSpace(board);
-  const breadboardSize = board.type === "breadboard" ? board.size : DEFAULT_BREADBOARD_SIZE;
-  const dots = makeDotGrid(board.cols, board.rows, undefined, space, board.type === "breadboard" ? board.size : undefined);
+  const breadboard = board.type === "breadboard" ? board : {size: DEFAULT_BREADBOARD_SIZE};
+  const dots = makeDotGrid(board.cols, board.rows, undefined, space, board.type === "breadboard" ? board : undefined);
   const index = new Map<string, IDot>();
   for (const dot of dots) index.set(dotPositionKey(dot.x, dot.y), dot);
   const dotAt = ([col, row]: GridPos): IDot => index.get(dotPositionKey(gridToPx(col), gridToPx(row))) as IDot;
   for (const pad of entries.pads) dotAt(pad.at).description = pad.note;
-  if (board.type === "stripboard") for (const at of board.cuts) dotAt(at).cut = true;
+  if (board.panels) for (const dot of dots) if (!dot.offBoard && !panelAt(board.panels, toGridPos(dot))) dot.noHole = true;
+  for (const at of panelCuts(board)) dotAt(at).cut = true;
   const parts: Part[] = [
     ...entries.placedIcs.map(entry => partFromEntry({kind: "ic", entry}, dotAt)),
     ...entries.placedStandardComponents.map(entry => partFromEntry({kind: "standard-component", entry}, dotAt)),
@@ -86,11 +91,12 @@ export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
   ];
   return {
     setup: {
+      ...(board.panels ? {panels: board.panels} : {}),
       type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal",
       appearances: board.type !== "breadboard" && board.appearance
         ? {...DEFAULT_APPEARANCES, [board.type]: board.appearance} : DEFAULT_APPEARANCES,
     },
-    breadboardSize,
+    breadboard,
     offBoardSpace: space,
     ...(board.type !== "breadboard" && board.holeNames ? {holeNames: board.holeNames} : {}),
     gridWidth: board.cols * GridConfig.dotSpace,
@@ -109,7 +115,7 @@ export function emptyBreadboardLayout(size: BreadboardSize = DEFAULT_BREADBOARD_
 // Makes `layout` the one being edited, as it is: no history recorded or cleared, nothing redrawn.
 export function putLayout(layout: LayoutContents) {
   setBoardSetup(layout.setup);
-  BoardState.breadboardSize = layout.breadboardSize;
+  BoardState.breadboard = layout.breadboard;
   BoardState.offBoardSpace = layout.offBoardSpace;
   BoardState.holeNames = layout.holeNames;
   Canvas.gridWidth = layout.gridWidth;
@@ -130,6 +136,10 @@ export function replaceLayout(layout: LayoutContents, record = true) {
   const change = {type: "set", kind: "layout", from: activeLayout(), to: layout} as const;
   if (record) HistoryState.record(change);
   putLayout(layout);
+  if (layout.setup.type !== "breadboard" && AutoplaceState.destinations.size) {
+    const letters = new Set(layout.setup.panels?.map(p => p.id));
+    AutoplaceState.destinations = new Map([...AutoplaceState.destinations].filter(([, id]) => letters.has(id)));
+  }
   NetHighlightState.current = undefined;
   AutorouteState.last = undefined;
   AutoplaceState.last = undefined;
@@ -270,15 +280,4 @@ export function trackLayouts() {
 // The project's own board (its perfboard or stripboard), whichever layout is being edited.
 export function projectBoardLayout(): LayoutContents {
   return LayoutState.active === "board" || !LayoutState.held ? activeLayout() : LayoutState.held;
-}
-
-// The breadboard's, when the project has one open or waiting (else undefined).
-export function breadboardLayout(): LayoutContents | undefined {
-  return LayoutState.active === "breadboard" ? activeLayout() : LayoutState.held;
-}
-
-// Whether the circuit's built on the breadboard at all: anything on it.
-export function breadboardInUse(): boolean {
-  const breadboard = breadboardLayout();
-  return !!breadboard && (breadboard.parts.length > 0 || breadboard.lines.length > 0);
 }

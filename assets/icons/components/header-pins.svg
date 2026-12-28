@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <!-- One male header pin seen from above: the black plastic shroud around a single
-       position, with the gold-plated pin tip in the middle. Drawn edge-to-edge so that
-       tiling this icon once per pin butts neighbouring positions into one solid strip. -->
-  <rect x="0" y="0" width="100" height="100" fill="#141418"/>
-  <rect x="2" y="2" width="96" height="96" fill="#1f1f26"/>
-  <circle cx="50" cy="50" r="17" fill="#c9a94f"/>
-  <circle cx="50" cy="50" r="13" fill="#e8d296"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="50" height="50"><defs><linearGradient id="g0" x1=".21" y1="0" x2=".79" y2="1"><stop offset="0" stop-color="#66686b"/><stop offset=".5" stop-color="#24272c"/><stop offset="1" stop-color="#121416"/></linearGradient><linearGradient id="g1" x1=".21" y1="0" x2=".79" y2="1"><stop offset="0" stop-color="#404347"/><stop offset=".5" stop-color="#24272c"/><stop offset="1" stop-color="#1d1f23"/></linearGradient><g id="u2"><rect x="-.37" y="-.22" width="1.42" height="1.42" rx=".38" fill="#000" opacity=".12"/><rect x="-.16" y="-.01" width=".93" height=".93" rx=".15" fill="#000" opacity=".22"/><rect x="-.37" y="-.37" width=".74" height=".74" fill="#e4b855" stroke="#5a3f11" stroke-width=".07"/><path d="M-.37 -.37L.37 -.37L0 0Z" fill="#fff3c4"/><path d="M-.37 -.37L0 0L-.37 .37Z" fill="#f8dc92"/><path d="M.37 -.37L.37 .37L0 0Z" fill="#b98a2e"/><path d="M-.37 .37L0 0L.37 .37Z" fill="#8a611a"/><rect x="-.13" y="-.13" width=".25" height=".25" fill="#fff5d0"/></g></defs><g transform="scale(19.685) translate(1.27 1.27)"><path d="M-.85 -1.27L.85 -1.27L1.27 -.85L1.27 .85L.85 1.27L-.85 1.27L-1.27 .85L-1.27 -.85Z" fill="url(#g0)"/><path d="M-.69 -1.07L.69 -1.07L1.07 -.69L1.07 .69L.69 1.07L-.69 1.07L-1.07 .69L-1.07 -.69Z" fill="url(#g1)"/><use href="#u2" x="0" y="0"/></g></svg>

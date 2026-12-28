@@ -1,4 +1,5 @@
-import {GridPos} from "./grid";
+import {panelAt} from "./panels";
+import {GridPos, HOLE_PITCH_MM} from "./grid";
 import type {ProjectFile, SavedBoard, SavedWire} from "./project-file";
 import {isOnBoard} from "./off-board";
 import {isSolderPath, solderPathHoles} from "./wire-path";
@@ -26,11 +27,13 @@ export interface WireFitting {
   pin: number;
   // The pin's hole.
   at: GridPos;
-  // A screw terminal's: which way its wire opening faces (a step of one hole, [columns, rows]: its
+  // For a side-entry plug or screw terminal, which way its wire opening faces (a step of one hole, [columns, rows]: its
   // definition's `front`, else its bottom edge, turned with it) and how far from the pin's hole the
   // opening is, in holes, out at the body's edge on that side.
   facing?: GridPos;
   reach?: number;
+  // A right-angle plug extends back from the wire entry along the connector axis (mm).
+  sidePlugLength?: number;
 }
 
 // A wire's two ends: undefined where it's soldered.
@@ -44,8 +47,18 @@ type Connectable = Pick<ProjectFile, "board" | "wires" | "placedAdvancedComponen
 const key = ([col, row]: readonly number[]) => `${col},${row}`;
 
 // Whether a wire runs off the board: an end or a corner of it off the board. A solder path never does.
-export function isLead(wire: SavedWire, board: Pick<SavedBoard, "cols" | "rows">): boolean {
-  return !isSolderPath(wire) && [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(board, at));
+type WireBoard = Pick<SavedBoard, "cols" | "rows" | "panels">;
+
+export function betweenBoards(wire: SavedWire, board: WireBoard): boolean {
+  if (!board.panels) return false;
+  const from = panelAt(board.panels, wire.from);
+  const to = panelAt(board.panels, wire.to);
+  return !!from && !!to && from !== to;
+}
+
+export function isLead(wire: SavedWire, board: WireBoard): boolean {
+  return !isSolderPath(wire) && ((wire.side !== "bottom" && betweenBoards(wire, board))
+    || [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(board, at)));
 }
 
 // Every connector pin a lead can be fastened to, by its hole.
@@ -56,6 +69,7 @@ export function connectorPins(project: Pick<ProjectFile, "board" | "placedAdvanc
     const kind = def?.connector;
     if (!def || !kind) continue;
     const screw = kind === "screw";
+    const sidePlugLength = def.front && (kind === "pin" || kind === "socket") ? (kind === "pin" ? 14 : 12) : undefined;
     const front = sideStep(def.front?.side ?? "down");
     const turned = rotateOffset(front.dx, front.dy, entry.rotation);
     const facing: GridPos = [turned.x, turned.y];
@@ -68,6 +82,7 @@ export function connectorPins(project: Pick<ProjectFile, "board" | "placedAdvanc
         kind, ref: entry.ref, definitionId: def.id, pin: i + 1, at,
         ...(entry.mounting === "bottom" && isOnBoard(project.board, at) ? {bottom: true} : {}),
         ...(screw ? {facing, reach} : {}),
+        ...(sidePlugLength ? {facing, sidePlugLength, reach: ((kind === "pin" ? 4 : 10) + sidePlugLength) / HOLE_PITCH_MM} : {}),
       });
     });
   }

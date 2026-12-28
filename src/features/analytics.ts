@@ -29,13 +29,23 @@ export type ExportFormat =
 // module with pins anywhere, or a built-in part's package with its own pinout.
 export type CustomPartKind = "ic" | "dev_board" | "module" | "package";
 
-export type SignInSource = "welcome" | "reminder" | "account" | "projects" | "live" | "snapshot";
+export type SignInSource = "welcome" | "reminder" | "account" | "projects" | "live" | "snapshot" | "publish";
+
+// Where the Publish dialog was opened from: the Share dialog, the File menu, My builds, a finished build guide, or a
+// link on the builds site.
+export type PublishOpenedFrom = "share" | "menu" | "my_builds" | "build_done" | "link";
+
+export type BreadboardAction = "size" | "add" | "remove" | "move" | "gap";
 
 export type UsageEvent =
   | {name: "export"; export_format: ExportFormat}
   // The Share dialog: the full link copied (opening the editor, or the page to read), or a short
   // link made.
   | {name: "share"; method: "full_link" | "page_link" | "short_link" | "live_link"}
+  // The Publish dialog opened, and a build published on the builds site, changed there or taken down
+  // (src/features/build-posts/), by how many photos it has: "3d" for only the editor's own picture of the board.
+  | {name: "publish_open"; publish_from: PublishOpenedFrom}
+  | {name: "publish_build"; publish_action: "publish" | "update" | "delete"; publish_photos: "none" | "3d" | "one" | "several"}
   // Signed in with Google (src/features/account/).
   | {name: "sign_in"; sign_in_source: SignInSource}
   | {name: "login_prompt"; sign_in_source: SignInSource; prompt_action: "shown" | "google" | "guest" | "dismiss" | "demo"}
@@ -45,8 +55,9 @@ export type UsageEvent =
   // The project's description changed. Says only that it did, never what it says.
   | {name: "edit_description"}
   // A share link opened in the editor, by the kind of link: z= / json= (the board in the link),
-  // src= (a file elsewhere) or p= (a short link).
-  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "p" | "live"}
+  // src= (a file elsewhere, or "build" for one published on the builds site), p= (a short link) or
+  // example= (one of the site's examples).
+  | {name: "open_shared_link"; link_type: "z" | "json" | "src" | "build" | "p" | "live" | "example"}
   // A project file opened: picked (File › Import Project from File, or the Projects dialog) or
   // dropped on the page.
   | {name: "import_project"; import_from: "picker" | "drop"}
@@ -99,9 +110,12 @@ export type UsageEvent =
   | {name: "workspace"; workspace_shown: "schematic" | "board" | "split"}
   // The other layout opened: the project's board, or its breadboard (src/features/layouts.ts).
   | {name: "layout"; layout_shown: "board" | "breadboard"}
-  // The breadboard: its size changed, or a circuit brought onto it (or onto the board) from the
-  // other layout (src/features/breadboard.ts).
-  | {name: "breadboard"; breadboard_action: "size" | "copy_circuit"}
+  // The breadboard: its size changed, another added beside it, taken away or moved, the gap between them
+  // changed, or a circuit brought onto it (or onto the board) from the other layout
+  // (src/features/breadboard.ts).
+  | {name: "breadboard"; breadboard_action: BreadboardAction | "copy_circuit"}
+  // Simulate mode turned on (the header's Simulate, O).
+  | {name: "simulate"}
   // Build mode turned on (the board bar's Build, G), and a build guide followed to its last tick.
   | {name: "build_mode"}
   | {name: "build_finished"}
@@ -112,11 +126,6 @@ export type UsageEvent =
   // each time it's opened).
   | {name: "demo_video_open"; opened_by: "first_visit" | "help"}
   | {name: "demo_video_play"; opened_by: "first_visit" | "help"}
-  // The slide tour, opened at a chapter from Help or the demo video's Take the quick tour (by
-  // itself on a first visit before the demo video took its place), and each chapter watched to its
-  // last slide.
-  | {name: "tour_open"; tour_chapter: string; opened_by: "help" | "demo_video"}
-  | {name: "tour_finish"; tour_chapter: string}
   // The invitation to the Discord server shown (once per browser, after a while in the editor), and its
   // link followed, from the invitation or from Help › Join the Discord.
   | {name: "discord_invite"}

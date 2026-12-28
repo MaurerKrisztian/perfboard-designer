@@ -42,7 +42,8 @@ export function Board3dView() {
 
 function CameraDock() {
   const current = useEditor(current3dView);
-  const breadboard = useEditor(() => BoardState.isBreadboard);
+  // An enclosure is for one soldered board.
+  const enclosure = useEditor(() => !BoardState.isBreadboard && !BoardState.setup.panels);
   return (
     <div className="board3d-dock" role="toolbar" aria-label="3D view">
       {VIEWS.map(({view, label, name, icon, title}) => (
@@ -52,7 +53,7 @@ function CameraDock() {
         </button>
       ))}
       <div className="board3d-dock-sep" role="separator"/>
-      {!breadboard && <button type="button" className="board3d-dock-btn" title="Design a printable enclosure for the soldered board"
+      {enclosure && <button type="button" className="board3d-dock-btn" title="Design a printable enclosure for the soldered board"
         aria-label="3D Enclosure Designer" onClick={() => openDialog({kind: "enclosure"})}>
         <Icon name="enclosure"/><span>Enclosure</span>
       </button>}

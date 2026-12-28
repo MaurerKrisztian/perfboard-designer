@@ -24,6 +24,9 @@ export interface BoardView {
   // "realistic" unless it says "circuit". Everything below applies to both, but the solder side has
   // a look of its own.
   style?: BoardStyle;
+  // "mono" draws it for a black and white printer (ink.ts): white, its empty holes faint, its wires
+  // black. Not the circuit view, whose colours are what it shows, nor a breadboard.
+  ink?: "mono";
   // Each part's ref and value next to it ("R1 10kΩ"); a chip's ref goes on its body.
   partLabels?: boolean;
   // Column numbers and row letters printed round the board's edge, as on a real board.
@@ -48,8 +51,8 @@ export interface BoardView {
   // (src/project-file/ratsnest.ts). While any are `strong`, those are bold and the rest faint.
   ratsnest?: {from: GridPos; to: GridPos; strong?: boolean}[];
   // The board from below, for soldering: mirrored, the component side faded, every joint marked.
-  // Nothing else in the view applies to it but holeLabels, highlight (lit from below, mirrored) and
-  // build.
+  // Of the rest of the view, holeLabels, selected, hovered, startHole, highlight, ratsnest and build
+  // apply to it, mirrored with it.
   solderSide?: boolean;
   // A step of the board's build guide (src/project-file/build-order.ts), drawn on the board as it
   // stands then (buildStepView()): what the step still has to do is marked where it goes, an outline

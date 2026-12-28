@@ -8,12 +8,15 @@ the board as it's saved, until its owner stops sharing it. The site's maintainer
 signed in and ban accounts. The editor requires a session to publish a snapshot. MCP can publish
 without an account through `make_share_link`. Snapshots are public and expire after a year unopened.
 In **My shared links**, the creator can delete snapshots published from their account on any device.
+An account can also publish a build, a page about a board somebody made, with photos and its story:
+[build posts](build-posts.md).
 
 Each account has a random private owner key generated on demand. Only the server uses it.
 The snapshot holder checks that key before deletion. The project index adds a nullable owner
 column to existing installations. Existing snapshots and anonymous MCP snapshots have no owner.
 Deleting an account discards its key and leaves public snapshots online. Signing up again creates
-a new key. Delete unwanted snapshots before deleting the account.
+a new key. Delete unwanted snapshots before deleting the account. The builds it published are deleted
+with it.
 
 The welcome card appears for guests on the first direct visit and once more after at least
 30 days. The browser stores the last display time and whether that was the reminder in
@@ -70,12 +73,22 @@ cookie belongs to `projects.perfboarddesigner.com`, which is the same site as th
 first-party cookie. A copy on another domain, such as the `github.io` address, would be a different
 site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
 
+That cookie reaches no other host. `SHARED_COOKIE_DOMAIN` (`mcp/wrangler.toml`) turns on a second one,
+`pd_identity`, for services on other subdomains to know who's signed in. Every host of the domain
+receives it, so it's good only for `GET /account/identity`: it can't read or change an account or its
+projects. Leave the setting unset for a server that has no such services.
+
 ## How it works
 
 - **Signing in.** Google's button (Google Identity Services, loaded when a sign-in option is visible) gives the page an ID token. The page posts it to `/account/sign-in`. The Worker checks
   the token's signature against Google's published keys, and checks that it was made for this
   client id, is current, and has a verified email. Then it sets an `HttpOnly`, `SameSite=Lax`
-  session cookie signed with `SESSION_SECRET`, good for 30 days. The page can't read it.
+  session cookie signed with `SESSION_SECRET`, good for 30 days. The page can't read it. The identity
+  cookie comes with it and ends with it. A session from before there was one gets it from `GET /account`,
+  which the editor asks when it opens.
+- **Other services** pass the `pd_identity` cookie they were sent to `GET /account/identity`, with an
+  allowed `Origin`. The Worker checks the signature and asks the account, so signing out everywhere, a
+  ban and deleting the account count there at once. `npm --prefix mcp test` covers both cookies.
 - **Storage.** Each account is one Durable Object (`AccountHolder`, named by Google's `sub` id). It
   holds the profile and a SQLite table of projects (name, file, revision, share key). Limits: 150
   projects, 50 MB per account, 1 MB per project (`MAX_ACCOUNT_PROJECTS` and `MAX_ACCOUNT_BYTES` in
@@ -110,24 +123,38 @@ site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
   a new key, so the old link stays dead.
 - **Signing out** sends any unsent changes first, then asks whether to remove the account's
   projects from this browser. *Sign out everywhere* ends every session made before now.
-  *Delete account* deletes the account and its projects from the server; the copies in the
-  browser stay, saved there only.
+  *Delete account* deletes the account, its projects and the builds it published from the server; the
+  copies in the browser stay, saved there only.
+- **Published builds** ([build posts](build-posts.md)) are kept apart from the account's projects, each with
+  a copy of its board of its own. The account button has a dot while they have reactions their author hasn't
+  seen (asked at most every 3 days on a browser that hasn't published any), and the Account dialog opens
+  **My builds**.
 - **The users list** (`UserIndex`, one Durable Object for the site) has everyone who has signed in:
   email, name, when they joined, when they were last seen, and how many projects they have, how
   big, and how many are shared. Google doesn't give a site this list, so this is the only copy.
   Accounts update it when they sign in, gain or lose a project, or share one or stop, and at most
   hourly otherwise. It also keeps a row of totals for each day something changed (users, projects,
   their size, how many are shared): counts only. For accounts whose email is in `ADMIN_EMAILS`,
-  the Account dialog shows **Users and stats…**:
+  the Account dialog shows **Moderate builds** (the page for looking after what people publish,
+  [build posts](build-posts.md), Moderation) and **Users and stats…**:
   - **Overview** (`SiteStats.tsx`): totals (users, new and active in the last 7 and 30 days,
     projects in accounts and their size, shared ones, snapshot links stored, banned), sign-ups per
     week, users and projects in accounts day by day, and snapshot links stored per week (that one
     goes back to the start, from the stored projects' own dates).
-  - **Users**: search, *Ban* and *Let back in*, and *Download CSV*. A ban ends the account's
-    sessions, stops it signing in, and turns off its live links. Its projects are kept. The
+  - **Users** includes *Make moderator* and *Remove moderator* when builds are enabled.
+    Moderators see *Moderate builds* in their account menu. Admins keep exclusive access to
+    *Users and stats*. A ban removes the moderator role and ends the account's
+    sessions, stops it signing in, turns off its live links and takes its published builds off the
+    builds site. Its projects and builds are kept, and letting it back in brings them back. The
     *Emails* column says what each user gets.
   - **Subscribers**: everyone who agreed to be emailed (see Emails below), banned accounts left
     out, with *Download CSV*.
+
+- **The list for other Workers** (`UserDirectory`, `mcp/src/accounts/user-directory.ts`). A Worker on
+  the same Cloudflare account can read ids and emails through a service binding to this entrypoint:
+  `GET /users?q=&offset=&limit=` answers `{users: [{sub, email}], more}`, at most 100 at a time, and
+  `GET /users/<sub>` one of them. No route leads to it, so it isn't on the internet, and it checks no
+  session: the Worker bound to it must show the list to maintainers only.
 
 ## Emails
 
@@ -176,11 +203,12 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 | `POST /projects` | `{project, id?, name?}` | Public snapshot and picture links |
 | `GET /account/snapshots?cursor=…` | | Own `{projects: [{id, name?, storedAt}], nextCursor}` |
 | `DELETE /account/snapshots/<id>` | | `{deleted: true}`, or 404 for a missing or unowned snapshot |
-| `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session cookie |
-| `POST /account/sign-out` | `{everywhere?: true}` | clears the cookie (`everywhere` ends every session) |
+| `POST /account/sign-in` | `{credential}`: Google's ID token | `{user}`, and the session and identity cookies |
+| `POST /account/sign-out` | `{everywhere?: true}` | clears the cookies (`everywhere` ends every session) |
+| `GET /account/identity` | | by the identity cookie alone: `{sub, user: {email, admin?}}` |
 | `GET /account` | | `{user: {email, name?, picture?, admin?, emails?: {news, deals, at}}}`: `emails` is absent until they've answered |
 | `PUT /account/emails` | `{news, deals, wording, source: "account" \| "prompt"}` | `{emails}`: the full record |
-| `DELETE /account` | | deletes the account and its projects |
+| `DELETE /account` | | deletes the account, its projects and its published builds |
 | `GET /account/projects` | | `{projects: [{id, name, revision, updatedAt, shareKey?, live?}], limit}`: `limit`, how many projects the account may hold |
 | `GET /account/projects/<id>` | | the same for one, plus `project`: its file |
 | `PUT /account/projects/<id>` | `{name, project, baseRevision}` | `{revision}`, or `409` with `current` when it was saved meanwhile from elsewhere, or `413` with `reason`: `project-limit` (a new project, the account holding `limit` already), `storage-full` or `too-big` |
@@ -188,10 +216,12 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 | `POST /account/projects/<id>/share` | `{shared: true \| false}` | `{shared, shareKey?, live?: {file, svg, png}}` |
 | `GET /unsubscribe?u=&t=` | | the unsubscribe page, for anyone with the link; a `POST` with `action=deals` or `action=all` (its buttons) or `List-Unsubscribe=One-Click` changes it |
 | `GET /live/<key>.json` (`.svg`, `.png`) | | a shared project's file (or pictures), for anyone (CORS `*`), `404` once private |
-| `GET /admin/users?q=&offset=&subscribed=1` | | `{users, total, matching, banned, subscribed}`, 100 at a time, newest first; `subscribed=1` lists only those who get emails |
+| `GET /admin/users?q=&offset=&subscribed=1` | | `{users, total, matching, banned, subscribed, moderationEnabled}`, including admin and moderator flags, 100 at a time |
 | `GET /admin/subscribers` | | `{subscribers: [{sub, email, name?, news, deals, at, wording, unsubscribe}]}`: everyone who gets emails, banned accounts left out |
 | `POST /admin/users/<sub>` | `{banned: true \| false}` | `{sub, banned}` |
+| `POST /admin/users/<sub>` | `{moderator: true \| false}` | `{sub, moderator}` |
 | `GET /admin/stats` | | `{users, projects, signupsByWeek, daily, shortLinks}`: counts only, for `ADMIN_EMAILS` |
+| `/account/builds…`, `/admin/builds…`, `/admin/build-…` | | published builds: [build posts](build-posts.md), The API |
 
 Project ids are the editor's own (4–40 lowercase letters and digits), the same in the browser and in
 the account.

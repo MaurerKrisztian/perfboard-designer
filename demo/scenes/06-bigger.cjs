@@ -6,7 +6,7 @@ const { zoomAtHole, switchBoard, canvasMiddle, slowDrag } = require("../lib/move
 
 module.exports = async (d) => {
   const { page } = d;
-  await d.open("Greenhouse controller", "examples/greenhouse-controller.json");
+  await d.open("Greenhouse controller", "demo/fixtures/greenhouse-controller.json");
   // The 3D board loads once off camera, so it shows at once later on.
   await page.click("#open3dViewBtn");
   await page.waitForSelector(".board3d-dock");
@@ -30,7 +30,7 @@ module.exports = async (d) => {
 
   // The amplifier, its case parts round it, in 3D.
   await n.line("big_2");
-  await switchBoard(d, "LM386 amplifier", "examples/lm386-amp-off-board.json");
+  await switchBoard(d, "LM386 amplifier", "demo/fixtures/lm386-amp-off-board.json");
   await d.click(page.locator(".board3d-dock [data-view=angled]"));
   await d.wait(1800);
   // Close in on the right edge: the speaker's JST plug and the power wires in the screw terminal.

@@ -3,7 +3,7 @@ import {after, test} from "node:test";
 import {Box3} from "three";
 import {createServer} from "vite";
 
-const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false}, optimizeDeps: {disabled: true}});
+const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
 after(() => vite.close());
 const load = name => vite.ssrLoadModule(`/src/${name}.ts`);
 const {ADVANCED_COMPONENT_DEFINITIONS} = await load("parts/advanced-component-definitions");

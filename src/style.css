@@ -937,6 +937,91 @@ button.preset-btn:hover {
   min-height: 1.9rem;
 }
 
+.breadboard-facts {
+  margin: 0;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.board-off-space.breadboard-gap {
+  justify-content: flex-start;
+}
+
+.board-off-space.breadboard-gap input[type="number"] {
+  width: 3.2rem;
+}
+
+/* The breadboards as they stand: a tile each, printed with holes, with its letter and ✕, and a + in
+   every place another could go (BreadboardMap.tsx). */
+.breadboard-map {
+  --map-tile: 2.4rem;
+  --map-edge: 1.7rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.breadboard-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: radial-gradient(circle, var(--line-strong) 1px, transparent 1.5px) center / 6px 6px var(--ink-0);
+  color: var(--silk);
+  font-size: 0.9rem;
+}
+
+.breadboard-tile strong {
+  padding: 0 0.3rem;
+  border-radius: var(--radius-s);
+  background: var(--ink-0);
+}
+
+.breadboard-tile:hover {
+  border-color: var(--copper-line);
+}
+
+.breadboard-tile button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1.6rem;
+  padding: 0;
+  border: none;
+  border-radius: 0 calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0;
+  background: var(--ink-0);
+  color: var(--silk-faint);
+}
+
+.breadboard-tile button:hover {
+  background: linear-gradient(var(--danger-wash), var(--danger-wash)) var(--ink-0);
+  color: var(--danger);
+}
+
+.breadboard-map svg.icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.breadboard-map button.breadboard-spot {
+  min-width: 0;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--silk-faint);
+}
+
+/* Not for a finger, which leaves the one it tapped lit. */
+@media (hover: hover) {
+  .breadboard-map button.breadboard-spot:hover {
+    border-color: var(--copper-line);
+    background: var(--copper-wash);
+    color: var(--copper-hi);
+  }
+}
+
 .board-off-switch {
   display: flex;
   align-items: center;
@@ -1068,6 +1153,71 @@ button.preset-btn:hover {
   position: absolute;
   border-radius: 3px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+/* Round the breadboards on the canvas, where another could go (AddBreadboardSlots.tsx): a strip past their
+   right end or under them, or a whole place among them. Words with no room beside the + wrap out of sight. */
+button.add-breadboard {
+  position: absolute;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 0 0.35rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  background: none;
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+button.add-breadboard.is-below {
+  margin: 0 3px;
+}
+
+button.add-breadboard.is-right {
+  margin: 3px 0;
+  writing-mode: vertical-rl;
+}
+
+button.add-breadboard.is-free {
+  align-content: center;
+  margin: 8px;
+}
+
+button.add-breadboard:hover,
+button.add-breadboard:focus-visible,
+button.add-breadboard.is-pointed {
+  border-color: var(--copper);
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+  transform: none;
+}
+
+/* As thick as the strip they're in, inside its border. */
+button.add-breadboard > * {
+  block-size: 26px;
+  line-height: 26px;
+}
+
+button.add-breadboard svg.icon {
+  inline-size: 0.9rem;
+}
+
+/* The breadboard its map points at. */
+.breadboard-pointed {
+  position: absolute;
+  border-radius: 6px;
+  outline: 3px solid var(--copper);
+  background: var(--copper-wash);
+  pointer-events: none;
+}
+
+.breadboard-pointed.is-removing {
+  outline-color: var(--danger);
+  background: var(--danger-wash);
 }
 
 /* While the 3D board shows, the flat one stays on the page, out of sight. */
@@ -1317,7 +1467,7 @@ button.board3d-dock-btn.is-on {
     display: none;
   }
 
-  #boardBar .status-lead {
+  .canvas-viewport > #boardBar .status-lead {
     flex-basis: 7rem;
   }
 }
@@ -1339,7 +1489,7 @@ button.board3d-dock-btn.is-on {
     display: none;
   }
 
-  #boardBar .status-lead {
+  .canvas-viewport > #boardBar .status-lead {
     flex-basis: max(7rem, 100% - 9.5rem);
   }
 }
@@ -1624,6 +1774,12 @@ button.bar-btn[hidden] {
   gap: 0.1rem;
   min-width: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.empty-board-setup .breadboard-map {
+  --map-tile: 2rem;
+  --map-edge: 1.5rem;
+  flex: 0 0 11rem;
 }
 
 .empty-board-setup-text strong {
@@ -2128,6 +2284,13 @@ button.polarity-fix {
   white-space: nowrap;
 }
 
+a.polarity-fix {
+  margin-top: 0.15rem;
+  padding: 0.2rem 0.35rem;
+  color: var(--silk-dim);
+  font-size: 0.75rem;
+}
+
 button.polarity-fix:hover {
   background-color: var(--ink-2);
 }
@@ -2144,6 +2307,16 @@ button.polarity-fix .icon {
 
 .notes-fold summary {
   color: var(--silk-dim);
+}
+
+.polarity-item.width-problem {
+  flex-direction: column;
+}
+
+.width-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .polarity-item.is-error {
@@ -2349,6 +2522,11 @@ button.catalog-category-row {
   white-space: nowrap;
 }
 
+.catalog-name.dev-board-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .catalog-count {
   font-size: 0.7rem;
   font-weight: 500;
@@ -2411,7 +2589,29 @@ button.catalog-star[aria-pressed="true"], button.catalog-star:hover {
   color: var(--copper-hi);
 }
 
+.catalog-datasheet {
+  align-items: center;
+  flex-direction: column;
+  font-size: 0.625rem;
+  line-height: 1;
+  text-decoration: none;
+  flex: none;
+  display: flex;
+  padding: 0.3rem;
+  color: var(--silk-dim);
+}
+
+.catalog-datasheet:hover {
+  color: var(--copper-hi);
+}
+
+.catalog-datasheet .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
 @media (hover: hover) {
+  .catalog-item:not(:hover, :focus-within) .catalog-datasheet,
   .catalog-item:not(:hover, :focus-within) button.catalog-star[aria-pressed="false"] {
     opacity: 0;
   }
@@ -2496,6 +2696,7 @@ button.catalog-row.catalog-result-active:not(.active-mode) {
 }
 
 .context-menu button {
+  display: flex;
   width: 100%;
   justify-content: flex-start;
   gap: 0.6rem;
@@ -2668,129 +2869,6 @@ button.close-btn:hover {
   gap: 0.5rem;
   padding: 0.85rem 1.25rem;
   border-top: 1px solid var(--line);
-}
-
-/* The tour: chapters, each a run of slides */
-/* Narrower on a short window, so the 16:10 clip, the text and the buttons fit without scrolling
-   (the card is at most 90vh tall; about 21rem of it isn't the clip). */
-.tour-card {
-  max-width: min(720px, calc((90vh - 21rem) * 1.6));
-}
-
-.tour {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.tour-chapters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.5rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-}
-
-button.tour-chapter {
-  padding: 0.35rem 0.75rem;
-  background: none;
-  border-color: transparent;
-  color: var(--silk-dim);
-}
-
-button.tour-chapter:hover {
-  background-color: var(--ink-2);
-  border-color: transparent;
-  color: var(--silk);
-}
-
-button.tour-chapter.is-active {
-  background-color: var(--copper-wash);
-  color: var(--copper-hi);
-}
-
-.tour-media {
-  aspect-ratio: 16 / 10;
-  background-color: var(--ink-0);
-  border-bottom: 1px solid var(--line);
-}
-
-.tour-media video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.tour-body {
-  gap: 0.4rem;
-  overflow: visible;
-}
-
-.tour-step {
-  color: var(--copper);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.tour-title {
-  margin: 0;
-  color: var(--silk);
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.tour-text {
-  margin: 0;
-  color: var(--silk-dim);
-  line-height: 1.5;
-}
-
-.tour-again {
-  margin: 0.35rem 0 0;
-  color: var(--silk-faint);
-  font-size: 0.85rem;
-}
-
-.tour-footer {
-  align-items: center;
-}
-
-.tour-dots {
-  display: flex;
-  gap: 0.15rem;
-  margin-right: auto;
-}
-
-button.tour-dot {
-  width: 1.4rem;
-  height: 1.4rem;
-  padding: 0;
-  background: none;
-  border: none;
-}
-
-button.tour-dot::before {
-  content: "";
-  display: block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin: auto;
-  border-radius: 50%;
-  background-color: var(--line-strong);
-}
-
-button.tour-dot:hover {
-  background: none;
-}
-
-button.tour-dot:hover::before {
-  background-color: var(--silk-faint);
-}
-
-button.tour-dot.is-active::before {
-  background-color: var(--copper);
 }
 
 /* The demo video (DemoVideoDialog.tsx): the 16:9 video, a line about it and the buttons. Narrower on
@@ -3116,6 +3194,33 @@ button.modal-back {
 .pdf-paper .board-switch {
   flex: 0 0 auto;
   min-width: 14rem;
+}
+
+.pdf-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+}
+
+.pdf-bar-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pdf-bar-field span:first-child {
+  flex: 1;
+}
+
+.pdf-bar-field input[type="number"] {
+  width: 5.5rem;
+}
+
+.pdf-bar p {
+  margin: 0;
+  font-size: 0.82rem;
 }
 
 .pdf-section-text {
@@ -3537,6 +3642,81 @@ button.share-another {
 .share-opens .share-note {
   grid-column: 2 / -1;
   font-size: 0.8rem;
+}
+
+/* The way to a page of the board's own (src/ui/posts/), its four reactions lit under the pointer. The same
+   in the account dialog, to the builds published. */
+button.share-publish,
+button.account-builds {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.8rem 0.9rem;
+  background: linear-gradient(100deg, rgba(29, 106, 76, 0.55), rgba(29, 106, 76, 0.16));
+  border: 1px solid #1d6a4c;
+  border-radius: var(--radius-m);
+  color: var(--silk);
+  text-align: left;
+  cursor: pointer;
+}
+
+button.share-publish:hover,
+button.account-builds:hover {
+  background-color: transparent;
+  border-color: var(--copper);
+}
+
+.share-publish > span:not(.share-publish-leds),
+.account-builds > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.share-publish > span > span,
+.account-builds > span > span {
+  color: var(--silk-dim);
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.account-builds.has-news > span > span {
+  color: #ffb23a;
+  font-weight: 600;
+}
+
+.share-publish .icon,
+.account-builds .icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--copper-hi);
+}
+
+.share-publish-leds {
+  display: grid;
+  grid-template-columns: repeat(2, 0.7rem);
+  gap: 0.4rem;
+}
+
+.share-publish-leds i {
+  height: 0.7rem;
+  border-radius: 50%;
+  background-color: rgb(var(--glow));
+  box-shadow: 0 0 8px rgb(var(--glow) / 0.55);
+  transition: box-shadow 0.2s;
+}
+
+.share-publish-leds i:nth-child(1) { --glow: 255 178 58; }
+.share-publish-leds i:nth-child(2) { --glow: 74 232 128; }
+.share-publish-leds i:nth-child(3) { --glow: 84 168 255; }
+.share-publish-leds i:nth-child(4) { --glow: 255 92 84; }
+
+.share-publish:hover .share-publish-leds i {
+  box-shadow: 0 0 14px 4px rgb(var(--glow) / 0.75);
 }
 
 /* Beside the links: the description that goes with them, and the project file instead. */
@@ -4036,6 +4216,10 @@ button.project-new-btn:hover .project-new-icon {
   font-size: 0.82rem;
 }
 
+.project-breadboard .breadboard-map {
+  margin-top: 0.7rem;
+}
+
 .project-new-preview {
   margin: 0;
   background: var(--ink-0);
@@ -4229,6 +4413,7 @@ button.size-preset.is-on .size-preset-holes {
    signed-in account's initial on a copper pad, ringed while sending and in the warning colour when
    it can't. */
 button.account-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4251,6 +4436,22 @@ button.account-btn.is-syncing {
 
 button.account-btn.has-problem {
   border-color: var(--warn);
+}
+
+/* New reactions to their published builds. */
+.account-news {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.35rem;
+  min-width: 1.05rem;
+  padding: 0 0.25rem;
+  border-radius: 99px;
+  background-color: #ffb23a;
+  box-shadow: 0 0 10px rgba(255, 178, 58, 0.7), 0 0 0 2px var(--ink-1);
+  color: #241500;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.05rem;
 }
 
 .account-initial {
@@ -4861,6 +5062,16 @@ svg.tool-icon {
   gap: 0.45rem;
 }
 
+/* Leave the menus and project name usable when the optional assistant is in the header.
+   The phone layout gives the workspace buttons a separate row. */
+@media (min-width: 1201px) and (max-width: 1480px) {
+  .header-actions:has(#assistantButton) .workspace-switch .btn-label { display: none; }
+}
+
+@media (min-width: 769px) and (max-width: 1120px) {
+  .header-actions:has(#assistantButton) > button:not(#assistantButton) .btn-label { display: none; }
+}
+
 /* A tag on a button's corner for a new feature people should spot ("New"):
    silkscreen white, ringed in the panel's colour so it reads as cut out of what's behind it. */
 button.has-badge {
@@ -4908,6 +5119,34 @@ button.has-badge {
   animation: selection-bar-in 0.15s ease-out;
 }
 
+/* A wide dev board in hand: how it would sit on one breadboard, and across two. */
+.selection-bar.bridge-bar {
+  gap: 0.5rem;
+  padding-left: 0.85rem;
+  font-size: 0.82rem;
+  color: var(--silk-dim);
+}
+
+.selection-bar.bridge-bar.is-hint {
+  padding: 0.5rem 0.85rem;
+  color: var(--silk);
+  pointer-events: none;
+}
+
+.bridge-bar-text strong {
+  color: var(--silk);
+}
+
+/* The bar stands where the slots for another breadboard are, and offers one itself. */
+.board-stage:has(.bridge-bar) .add-breadboard {
+  visibility: hidden;
+}
+
+.selection-bar.bridge-bar button.is-primary {
+  flex: none;
+  background: var(--copper-wash);
+}
+
 .selection-bar[hidden] {
   display: none;
 }
@@ -4942,6 +5181,21 @@ button.has-badge {
   font-weight: 600;
   color: var(--silk);
   border-right: 1px solid var(--line-strong);
+}
+
+.selection-bar-label .status-swatch {
+  display: inline-block;
+  margin: 0 0.5rem 0 0.2rem;
+}
+
+/* A row of its own on a phone only: here its buttons are the bar's. */
+.selection-bar-actions,
+.selection-bar-row {
+  display: contents;
+}
+
+.selection-bar button.selection-bar-more {
+  display: none;
 }
 
 .selection-bar button {
@@ -5083,6 +5337,15 @@ button.ask-chip:hover {
     font-size: 0.9rem;
   }
 
+  .breadboard-map {
+    --map-tile: 3rem;
+    --map-edge: 2.5rem;
+  }
+
+  .breadboard-tile button {
+    width: 2.3rem;
+  }
+
   .context-menu kbd {
     display: none;
   }
@@ -5152,15 +5415,6 @@ button.ask-chip:hover {
 @media (max-width: 768px), (pointer: coarse) and (max-width: 1024px), (pointer: coarse) and (max-height: 500px) {
   :root {
     --mobile-nav-height: calc(3.6rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* The tour's buttons need the footer's width; its "Step n of 6" shows where you are. */
-  .tour-dots {
-    display: none;
-  }
-
-  .tour-footer {
-    justify-content: flex-end;
   }
 
   body {
@@ -5315,18 +5569,21 @@ button.ask-chip:hover {
     display: none;
   }
 
+  /* One run of text, what's going on and then its hints, across the board's width: two lines at
+     most phones' widths. */
   .status-badge {
-    flex-wrap: wrap;
-    justify-content: center;
+    display: block;
     min-width: 0;
-    padding: 0.45rem 0.9rem;
+    padding: 0.4rem 0.75rem;
     background-color: rgba(16, 27, 23, 0.94);
     backdrop-filter: blur(8px);
     border: 1px solid var(--line-strong);
-    border-radius: 999px;
+    border-radius: 12px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-    font-size: 0.85rem;
+    font-size: 0.78rem;
+    line-height: 1.4;
     text-align: center;
+    text-wrap: balance;
     white-space: normal;
   }
 
@@ -5334,8 +5591,13 @@ button.ask-chip:hover {
     border-color: var(--copper-line);
   }
 
-  .status-hint::before {
-    display: none;
+  .status-badge .status-swatch {
+    display: inline-block;
+    margin-right: 0.45rem;
+  }
+
+  .status-badge .status-hint::before {
+    content: "· ";
   }
 
   .status-lead button.bar-btn {
@@ -5366,12 +5628,71 @@ button.ask-chip:hover {
     height: 20px;
   }
 
-  /* Keep short selections on one line. Longer ones get two rows of equal touch targets. */
-  #selectionBar button {
-    flex: 1 1 54px;
+  /* What's selected and its actions, all in one row. The actions scroll sideways when they don't
+     fit, fading out at the edge; Delete and the close button stay where they are. */
+  .item-bar:not([hidden]) {
+    display: grid;
+    grid-template-columns: fit-content(14rem) minmax(0, 1fr) auto auto;
+    grid-template-areas: "label actions delete close";
+    gap: 0;
+  }
+
+  .item-bar .selection-bar-label {
+    display: block;
+    grid-area: label;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .item-bar .selection-bar-actions {
+    position: relative;
+    display: block;
+    grid-area: actions;
+    min-width: 0;
+  }
+
+  .item-bar .selection-bar-row {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+
+  .item-bar .selection-bar-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Room for the arrow after the last action. */
+  .item-bar [data-more] .selection-bar-row {
+    padding-right: 34px;
+  }
+
+  .item-bar [data-more] button.selection-bar-more {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    min-width: 40px;
+    padding: 0 0 0 10px;
+    color: var(--copper-hi);
+    background: linear-gradient(to right, transparent, #101b17 45%);
+    border-radius: 0;
+  }
+
+  .item-bar button {
+    flex: 1 0 auto;
+    min-width: 58px;
     min-height: 48px;
-    padding-inline: 2px;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+  }
+
+  .item-bar > button.is-danger {
+    grid-area: delete;
+  }
+
+  .item-bar button.selection-bar-close {
+    grid-area: close;
+    min-width: 44px;
   }
 
   /* The 3D board's dock sits higher, clear of the selection bar, and its hint under the buttons
@@ -5401,6 +5722,11 @@ button.ask-chip:hover {
   #canvas-container {
     padding: 52px 0 0;
     background-size: 20px 20px;
+  }
+
+  /* And under the breadboards for the slots another goes in. */
+  #canvas-container:has(.add-breadboard.is-below) {
+    padding-bottom: 40px;
   }
 
   .stage-foot {
@@ -5723,25 +6049,31 @@ button.ask-chip:hover {
   }
 }
 
+/* On a narrow screen, what's selected goes above its actions. The bar is always the same size, so
+   Delete and the close button are always in the same place. */
 @media (max-width: 640px) {
-  #selectionBar:not([hidden]):has(button:nth-of-type(6)) {
-    display: grid;
+  .item-bar:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label close" "actions delete";
     width: min(100% - 12px, 30rem);
-    align-items: stretch;
   }
 
-  #selectionBar button {
-    min-width: 0;
+  .item-bar .selection-bar-label {
+    border-right: none;
   }
 
-  /* With an odd number of buttons the close control gets the last column to itself. */
-  #selectionBar:has(button:nth-of-type(6)) .selection-bar-close:nth-of-type(odd) {
-    grid-column: -2;
-    grid-row: 1 / 3;
+  .item-bar .selection-bar-actions:not(:has(+ .is-danger)) {
+    grid-column: 1 / -1;
   }
 
-  .board-stage:has(#selectionBar:not([hidden]) button:nth-of-type(6)) .board3d-dock {
-    bottom: 154px;
+  .item-bar button.selection-bar-close {
+    justify-self: end;
+    min-height: 36px;
+    padding-block: 0;
+  }
+
+  .board-stage:has(.item-bar:not([hidden])) .board3d-dock {
+    bottom: 110px;
   }
 }
 

@@ -1,3 +1,4 @@
+import {withPanelCuts} from "../../project-file/panels";
 import {DotState} from "../../state/DotState";
 import {LineState} from "../../state/LineState";
 import {PartState} from "../../state/PartState";
@@ -5,7 +6,7 @@ import {Canvas} from "../../state/Canvas";
 import {Ic} from "../ic";
 import type {PlacedStandardComponent} from "../standard-components/placed-standard-component";
 import type {PlacedAdvancedComponent} from "../advanced-components/placed-advanced-component";
-import {fileVersionFor, ProjectFile, SavedBoard, SavedBreadboardLayout, SavedPad, SavedWire} from "../../project-file/project-file";
+import {fileVersionFor, ProjectFile, projectIcEntries, SavedBoard, SavedBreadboardLayout, SavedPad, SavedWire} from "../../project-file/project-file";
 import {holesAlong, toGridPos} from "../../project-file/grid";
 import {BoardState} from "../../state/BoardState";
 import {LayoutContents, LayoutState} from "../../state/LayoutState";
@@ -45,10 +46,14 @@ export function saveProjectToFile() {
 // stripboard stay on the dots, but they mean nothing on a perfboard, so they aren't saved. A
 // breadboard's size says its grid.
 function savedBoard(layout: LayoutContents): SavedBoard {
-  if (layout.setup.type === "breadboard") return breadboardBoard(layout.breadboardSize, layout.offBoardSpace);
+  if (layout.setup.type === "breadboard") return breadboardBoard(layout.breadboard, layout.offBoardSpace);
   const cols = holesAlong(layout.gridWidth);
   const rows = holesAlong(layout.gridHeight);
   const space = layout.offBoardSpace ? {offBoardSpace: layout.offBoardSpace} : {};
+  if (layout.setup.panels) {
+    const cuts = layout.dots.filter(dot => dot.cut).map(toGridPos);
+    return {type: "perfboard", cols, rows, ...space, panels: withPanelCuts(layout.setup.panels, cuts)};
+  }
   const appearance = layout.setup.appearances[layout.setup.type];
   const details = {
     ...(layout.holeNames ? {holeNames: {...layout.holeNames}} : {}),
@@ -81,7 +86,7 @@ export function savedWire(line: ILine): SavedWire {
 // The layout being edited, as the editor's state holds it.
 export function activeLayout(): LayoutContents {
   return {
-    setup: BoardState.setup, breadboardSize: BoardState.breadboardSize, offBoardSpace: BoardState.offBoardSpace,
+    setup: BoardState.setup, breadboard: BoardState.breadboard, offBoardSpace: BoardState.offBoardSpace,
     ...(BoardState.holeNames ? {holeNames: BoardState.holeNames} : {}),
     gridWidth: Canvas.gridWidth, gridHeight: Canvas.gridHeight,
     dots: DotState.dots, lines: LineState.lines, parts: PartState.parts,
@@ -117,17 +122,21 @@ function circuit() {
   };
 }
 
-// The project's board as a file has it, from a layout (its build order with it).
-function asProject(entries: LayoutEntries, withBuild: boolean): ProjectFile {
+// Use only the layouts and circuit going into this file when checking the catalog's links.
+function asProject(entries: LayoutEntries, withBuild: boolean, breadboard?: SavedBreadboardLayout): ProjectFile {
   const build = withBuild ? BuildState.plan : undefined;
   const enclosure = withBuild ? ProjectState.enclosure : undefined;
-  return {
-    version: fileVersionFor({...entries, requirements: RequirementsState.current}),
+  const project = {
     ...circuit(),
     ...(build ? {build} : {}),
     ...(enclosure ? {enclosure} : {}),
     ...entries,
-    customIcs: Ic.customIcEntries(),
+    ...(breadboard ? {breadboard} : {}),
+  };
+  return {
+    version: fileVersionFor(project),
+    ...project,
+    customIcs: projectIcEntries(Ic.customIcEntries(), project),
   };
 }
 
@@ -135,7 +144,7 @@ function asProject(entries: LayoutEntries, withBuild: boolean): ProjectFile {
 // than a new one's.
 function keepsBreadboard(entries: LayoutEntries): boolean {
   const board = entries.board;
-  return hasLayoutItems(entries) || (board.type === "breadboard" && (board.size !== DEFAULT_BREADBOARD_SIZE || !!board.offBoardSpace));
+  return hasLayoutItems(entries) || (board.type === "breadboard" && (!!board.arrangement || board.size !== DEFAULT_BREADBOARD_SIZE || !!board.offBoardSpace));
 }
 
 // The open project as its file: the board (the layout open, or the one waiting while the
@@ -146,11 +155,8 @@ export function getSaveJson(): ProjectFile {
   const held = LayoutState.held && savedLayout(LayoutState.held);
   const board = LayoutState.active === "board" || !held ? active : held;
   const breadboard = LayoutState.active === "breadboard" ? active : held;
-  const project = asProject(board, true);
-  if (!breadboard || breadboard === board || breadboard.board.type !== "breadboard" || !keepsBreadboard(breadboard)) return project;
-  const {board: bb, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = breadboard;
-  const saved: SavedBreadboardLayout = {board: bb, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents};
-  return {...project, breadboard: saved};
+  if (!breadboard || breadboard === board || breadboard.board.type !== "breadboard" || !keepsBreadboard(breadboard)) return asProject(board, true);
+  return asProject(board, true, {...breadboard, board: breadboard.board});
 }
 
 // The layout open as a project file of its own (layouts.ts's layoutProject()): the board or the

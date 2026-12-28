@@ -9,9 +9,9 @@ import {Mounting, SavedCustomIc, SavedIc} from "../project-file/project-file";
 import {gridToPx, toGridPos} from "../project-file/grid";
 import {readCustomIcs} from "../project-file/read-project-file";
 import {isModuleCategory} from "../parts/ic-package";
-import {DIP_OVERHANG, MODULE_EDGE, MODULE_END} from "../board-render";
+import {chipBody} from "../board-render";
 import {icPins} from "../parts/part-geometry";
-import {IC_DEFINITIONS} from "../parts/ic-definitions";
+import {CATALOG_ICS} from "../parts/ic-definitions";
 import {CategoryId, isCategoryId} from "../parts/catalog-categories";
 import {notifyCatalogChanged} from "./catalog/catalog-events";
 
@@ -29,8 +29,10 @@ export class Ic implements PlacedPart {
   public isCustom?: boolean = false;
   // Where a catalog template is listed in the Components panel tree.
   public category: CategoryId = "ics.custom";
-  // The IC_DEFINITIONS entry a built-in template came from; undefined for custom parts.
+  // The CATALOG_ICS entry a built-in template came from; undefined for custom parts.
   public definitionId?: string;
+  // A custom part's link to its datasheet (src/parts/datasheets.ts), which each placed one carries.
+  public datasheet?: string;
   // Set on the armed copy of a catalog template (see selectIc); undefined everywhere else.
   public armedFrom?: Ic;
   public rotationAngle = 0; // 0, 90, 180, 270
@@ -70,6 +72,7 @@ export class Ic implements PlacedPart {
       heightPin: ic.heightPin,
       pinDescription: ic.pinDescription,
       category: ic.category,
+      ...(ic.datasheet ? {datasheet: ic.datasheet} : {}),
     }));
   }
 
@@ -90,6 +93,7 @@ export class Ic implements PlacedPart {
       if (data.id !== undefined) newIc.id = data.id;
       // Entries saved before categories existed have none, and land in ICs > Custom.
       newIc.category = isCategoryId(data.category) ? data.category : "ics.custom";
+      newIc.datasheet = data.datasheet;
       Ic.IC_CONTAINER.push(newIc);
       added++;
     }
@@ -109,16 +113,6 @@ export class Ic implements PlacedPart {
 
   updatePosition(x: number, y: number){
     this.topLeftDot = findNearestDot(x, y) ?? null;
-  }
-
-  // Pin rows run along y at 0°/180° and along x at 90°/270°; the body sticks out past the end pins.
-  private get overhang(): number {
-    return this.isModule ? MODULE_END : DIP_OVERHANG;
-  }
-
-  // A module's board also runs past the pin rows on the outside; a DIP's body stays inside them.
-  private get sideOverhang(): number {
-    return this.isModule ? MODULE_EDGE : 0;
   }
 
   // Each pin's number and hole, in drawing px, numbered as everywhere else (icPins).
@@ -167,23 +161,15 @@ export class Ic implements PlacedPart {
       pinDescription: this.pinDescription || {},
       at: toGridPos(this.topLeftDot ?? {x: 0, y: 0}),
       category: this.category,
+      ...(this.datasheet ? {datasheet: this.datasheet} : {}),
     };
   }
 
+  // Within its body as it's drawn (chipBody()): past the ends of its pin rows, and all round them for a board.
   containsPoint(x: number, y: number): boolean {
     if (!this.topLeftDot) return false;
-    const w = 50 * (this.widthPin - 1);
-    const h = 50 * (this.heightPin - 1);
-    // The body runs past the end pins, along the pin rows (and a board past the rows too).
-    const sideways = this.rotationAngle === 90 || this.rotationAngle === 270;
-    const padX = sideways ? this.overhang : this.sideOverhang;
-    const padY = sideways ? this.sideOverhang : this.overhang;
-    return (
-      x >= this.topLeftDot.x - padX &&
-      x <= this.topLeftDot.x + w + padX &&
-      y >= this.topLeftDot.y - padY &&
-      y <= this.topLeftDot.y + h + padY
-    );
+    const body = chipBody(this.serialize());
+    return x >= body.x && x <= body.x + body.w && y >= body.y && y <= body.y + body.h;
   }
 
   clone(): Ic {
@@ -192,6 +178,7 @@ export class Ic implements PlacedPart {
     copy.category = this.category;
     copy.mounting = this.mounting;
     copy.definitionId = this.definitionId;
+    copy.datasheet = this.datasheet;
     return copy;
   }
 
@@ -204,7 +191,7 @@ export class Ic implements PlacedPart {
 }
 
 // Built-in catalog templates, then the user's custom ones from localStorage
-for (const def of IC_DEFINITIONS) {
+for (const def of CATALOG_ICS) {
   const ic = new Ic(def.widthPin, def.heightPin, {...def.pinDescription}, def.name);
   ic.category = def.category;
   ic.definitionId = def.id;
@@ -232,14 +219,17 @@ export interface CustomIcSpec {
   heightPin: number;
   pinDescription: Record<number, string>;
   category: CategoryId;
+  datasheet?: string;
 }
 
 // Saves a custom chip from the IC editor: a new catalog entry, or `editing`'s new shape. Chips
-// already placed on the board keep their own copy.
+// already placed on the board keep their own copy; a new link to its datasheet is given to those by
+// updateCustomIc() (edit-custom-part.ts), which an edit goes through.
 export function saveCustomIc(spec: CustomIcSpec, editing?: Ic) {
   if (!editing) {
     const ic = new Ic(spec.widthPin, spec.heightPin, spec.pinDescription, spec.name, true);
     ic.category = spec.category;
+    ic.datasheet = spec.datasheet;
     Ic.add(ic, true);
     return ic;
   }
@@ -248,6 +238,7 @@ export function saveCustomIc(spec: CustomIcSpec, editing?: Ic) {
   editing.heightPin = spec.heightPin;
   editing.pinDescription = spec.pinDescription;
   editing.category = spec.category;
+  editing.datasheet = spec.datasheet;
   Ic.saveCustomIcsToLocalStorage();
   notifyCatalogChanged();
 }

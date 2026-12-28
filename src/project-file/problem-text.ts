@@ -1,7 +1,9 @@
+import {footprintCorrection} from "../parts/custom-parts";
 import {BoardProblem} from "./board-checks";
 import {GridPos} from "./grid";
 import {pinId} from "./nets";
 import {placeName} from "./off-board";
+import {stripsAt} from "./panels";
 import {ProjectFile} from "./project-file";
 import {isSolderPath} from "./wire-path";
 
@@ -30,6 +32,21 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
   };
   const Wire = (i: number) => sentence(wire(i)).slice(0, -1);
   switch (problem.kind) {
+  case "esp32-header-width":
+    return {
+      title: `Check ${problem.ref}'s ESP32 DevKit V1 width`,
+      detail: "This older footprint spans 10 columns. Measure between opposite pin centres. The standard DOIT board needs 11 columns (25.40 mm). Keep 10 only for 22.86 mm.",
+      refs: [problem.ref],
+    };
+  case "footprint-outdated": {
+    const part = project.placedAdvancedComponents.find(entry => entry.ref === problem.ref);
+    const correction = part && footprintCorrection(part);
+    return {
+      title: problem.pins ? `${problem.ref}'s pins are in the wrong holes` : `${problem.ref}'s body is drawn wrong`,
+      detail: `${correction?.problem ?? ""} ${problem.pins ? "Updating it moves its pins and their wires" : "Updating it moves no pins"}.`.trim(),
+      refs: [problem.ref],
+    };
+  }
   case "custom-without-spec":
     return {title: `${problem.ref} is a custom part without its spec`, detail: "It can't be drawn or checked: place it again from the catalog.", refs: [problem.ref]};
   case "unknown-part":
@@ -95,7 +112,7 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     const pin = `${problem.ref} pin ${problem.pin}`;
     if (problem.bottomHeader) return {
       title: `${pin} blocks a wire at ${hole(problem.at)}`,
-      detail: project.board.type === "stripboard" ? "Use a free hole on the same uncut strip."
+      detail: stripsAt(project.board, problem.at) ? "Use a free hole on the same uncut strip."
         : "The header covers the solder side. Use an adjacent hole and bridge the pads.",
       refs: [problem.ref],
     };
@@ -103,7 +120,7 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
       title: problem.level === "note" ? `A wire shares ${hole(problem.at)} with ${pin}` : `${pin} blocks a top wire at ${hole(problem.at)}`,
       detail: problem.level === "note"
         ? "Check that the bare wire and the lead fit through the same hole."
-        : project.board.type === "stripboard"
+        : stripsAt(project.board, problem.at)
           ? "Move the wire end to a free hole on the same uncut strip."
           : "Use a free hole next to the pin and bridge the pads, or solder the wire to the pin from underneath.",
       refs: [problem.ref],
@@ -170,7 +187,7 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
   }
   case "rail-marked-other":
     return {
-      title: `${problem.supply} is on the ${problem.rail}`,
+      title: `${problem.supply} is on ${problem.rail}`,
       detail: `The ${problem.rail.includes("+") ? "red line marks that rail +" : "blue line marks that rail −"}, but it carries ${problem.side === "positive" ? "the positive supply" : problem.side === "ground" ? "ground" : "the negative supply"}. It works, but it's easy to misread: swap the supply wires to match the lines.`,
       refs: [],
     };

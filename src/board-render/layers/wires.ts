@@ -1,4 +1,4 @@
-import {GridPos, gridToPx} from "../../project-file/grid";
+import {GridPos, gridToPx, GRID_PITCH_PX, HOLE_PITCH_MM} from "../../project-file/grid";
 import {SavedWire} from "../../project-file/project-file";
 import {WireHop} from "../../project-file/wire-crossings";
 import {WireEndFittings, WireFitting} from "../../project-file/wire-fittings";
@@ -6,7 +6,7 @@ import {holesAlong, isBottomWire, isSolderPath, solderPathHoles, wireLegs, wireP
 import {BoardView, isHovered, isSameItem, isSelected, soleSelected} from "../board-view";
 import {Painter, Point} from "../painter/painter";
 import {
-  DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, HOLE_RADIUS, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS,
+  DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, HOLE_RADIUS, OVER_EDGE_COLOR, PAD_RADIUS, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_JOINT_RADIUS,
   SOLDER_PATH_WIDTH,
 } from "../palette";
 
@@ -19,7 +19,11 @@ import {
 // the jumpers: a trail of solder with a bead on each of its holes, its corners left square.
 
 const HOVER_COLOR = "#94a3b8";
-const OVER_EDGE_COLOR = "#0b1120";
+// A white or nearly white wire's thin outline, without which it's lost on white paper, a white page
+// or a breadboard, and how light a colour is to need one (0 to 255).
+const PALE_WIRE_EDGE = "#7b8794";
+const PALE_WIRE_EDGE_WIDTH = 1.5;
+const PALE = 215;
 // A junction's blob of solder over the wire ends: the hole's own solder (layers/holes.ts), only
 // bigger, covering it whole so there's one outline, not two a pixel apart.
 const JUNCTION_RADIUS = HOLE_RADIUS + 2;
@@ -27,8 +31,11 @@ const BEND_HANDLE_FILL = "#ffffff";
 // A solder path's bead on each of its holes, covering the pad.
 const SOLDER_BEAD_RADIUS = PAD_RADIUS - 0.5;
 const SOLDER_SHINE = "#ffffff";
-// How strongly a wire shows through a part standing over it.
+// How strongly a wire shows through a part standing over it: enough to follow it by, and on the
+// realistic board, whose parts have pictures of their own to show, less; least a solder path, which is
+// wide and pale.
 const THROUGH_PART_OPACITY = 0.45;
+const THROUGH_PICTURE_OPACITY = {jumper: 0.35, solder: 0.2};
 // How tightly a wire bends at a corner (its centreline's radius, drawing px), and in how many
 // straight steps the bend is drawn.
 const BEND_RADIUS = 14;
@@ -74,6 +81,20 @@ export function roundedWireLine(points: Point[]): Point[] {
   return line;
 }
 
+// Whether a colour written "#fff" or "#ffffff", as the wire colours are, is that light.
+function isPale(paint: string): boolean {
+  const hex = /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(paint) ? paint.slice(1) : undefined;
+  if (!hex) return paint.toLowerCase() === "white";
+  const [r, g, b] = [0, 1, 2].map(i => parseInt(hex.length === 3 ? hex[i] + hex[i] : hex.slice(i * 2, i * 2 + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b >= PALE;
+}
+
+// A jumper's own line, with a pale one's outline.
+function drawInsulation(painter: Painter, line: Point[], paint: string, width: number) {
+  if (isPale(paint)) painter.line(line, {paint: PALE_WIRE_EDGE, width: width + PALE_WIRE_EDGE_WIDTH * 2, cap: "round", join: "round"});
+  painter.line(line, {paint, width, cap: "round", join: "round"});
+}
+
 // Which jumpers a drawWires() call draws: all, those on the top face, those on the solder side, or
 // the solder side's that aren't selected or hovered (the faded ones in the top view).
 export type WireFace = "all" | "top" | "bottom";
@@ -94,17 +115,20 @@ export function drawWires(painter: Painter, wires: SavedWire[], hops: WireHop[],
     const item = {kind: "wire", index} as const;
     // Selected with other things, it can't be bent there: the glow, but no handles.
     const handles = isSameItem(soleSelected(view), item);
-    if (isSelected(view, item)) {
-      // A glow along it, and a handle on each end.
-      painter.line(line, {paint: SELECTION_COLOR, width: width + 6, cap: "round", join: "round"});
-      if (handles) for (const end of ends) painter.circle(end.x, end.y, width + 3, {fill: SELECTION_COLOR});
-    } else if (isHovered(view, item)) {
-      painter.line(line, {paint: HOVER_COLOR, width: width + 3, cap: "round", join: "round"});
-    }
+    // A glow along it, and a handle on each end.
+    drawGlow(painter, line, width, view, index);
+    if (handles) for (const end of ends) painter.circle(end.x, end.y, width + 3, {fill: SELECTION_COLOR});
     drawOverEdges(painter, line, wire, wires, hopsByWire.get(index) ?? []);
-    painter.line(line, {paint: wire.color || DEFAULT_WIRE_COLOR, width, cap: "round", join: "round"});
+    drawInsulation(painter, line, wire.color || DEFAULT_WIRE_COLOR, width);
     if (handles) drawBendHandles(painter, wire);
   });
+}
+
+// The glow under a selected or hovered wire, `width` px wide itself.
+function drawGlow(painter: Painter, line: Point[], width: number, view: BoardView, index: number) {
+  const item = {kind: "wire", index} as const;
+  if (isSelected(view, item)) painter.line(line, {paint: SELECTION_COLOR, width: width + 6, cap: "round", join: "round"});
+  else if (isHovered(view, item)) painter.line(line, {paint: HOVER_COLOR, width: width + 3, cap: "round", join: "round"});
 }
 
 const holeKey = ([col, row]: GridPos) => `${col},${row}`;
@@ -113,11 +137,14 @@ const holeKey = ([col, row]: GridPos) => `${col},${row}`;
 // (`joints`) that would hide a dark edge: each wire is broken by a gap round every joint it only
 // passes over (a pin, a lead or another wire's end it doesn't join, or a solder path's hole), so it
 // stops short of that solder, while a wire ending in a joint runs into it. Where it crosses another
-// wire it gets its dark edges, as in the top view.
-export function drawWiresFromBelow(painter: Painter, wires: SavedWire[], hops: WireHop[], joints: GridPos[], face: "top" | "bottom") {
+// wire it gets its dark edges, as in the top view. A selected or hovered one glows (`view`); its
+// handles go over the joints (drawWireHandles). `only`: some of them, by index.
+export function drawWiresFromBelow(
+  painter: Painter, wires: SavedWire[], hops: WireHop[], joints: GridPos[], face: "top" | "bottom", view: BoardView = {}, only?: (index: number) => boolean,
+) {
   const isJoint = new Set(joints.map(holeKey));
   wires.forEach((wire, index) => {
-    if (isSolderPath(wire) || isBottomWire(wire) !== (face === "bottom")) return;
+    if (isSolderPath(wire) || isBottomWire(wire) !== (face === "bottom") || (only && !only(index))) return;
     const line = wireLine(wire);
     const width = widthOf(wire);
     drawOverEdges(painter, line, wire, wires, hops.filter(hop => hop.wire === index && hop.over === "wire"));
@@ -127,7 +154,8 @@ export function drawWiresFromBelow(painter: Painter, wires: SavedWire[], hops: W
     // Round caps reach half the wire's width past each piece's end.
     const half = SOLDER_JOINT_RADIUS + JOINT_GAP + width / 2;
     for (const piece of piecesBetweenGaps(line, gaps, half)) {
-      painter.line(piece, {paint: wire.color || DEFAULT_WIRE_COLOR, width, cap: "round", join: "round"});
+      drawGlow(painter, piece, width, view, index);
+      drawInsulation(painter, piece, wire.color || DEFAULT_WIRE_COLOR, width);
     }
   });
 }
@@ -159,23 +187,30 @@ export function drawSolderPaths(painter: Painter, wires: SavedWire[], view: Boar
     if (only && !only(index)) return;
     const line = wireLine(wire);
     const item = {kind: "wire", index} as const;
-    const selected = isSelected(view, item);
-    if (selected) {
-      painter.line(line, {paint: SELECTION_COLOR, width: SOLDER_PATH_WIDTH + 8, cap: "round", join: "round"});
-    } else if (isHovered(view, item)) {
-      painter.line(line, {paint: HOVER_COLOR, width: SOLDER_PATH_WIDTH + 6, cap: "round", join: "round"});
-    }
+    drawSolderPathGlow(painter, wire, view, index);
     if (netColors) drawNetTrail(painter, line, netColors[index]);
     else drawSolderPath(painter, wire);
-    if (isSameItem(soleSelected(view), item)) {
-      // Handles the size of a default jumper's, like its bend handles (drawBendHandles): a solder
-      // path has no width of its own, and handles as wide as the trail would hide its beads.
-      for (const end of [line[0], line[line.length - 1]]) {
-        painter.circle(end.x, end.y, widthOf(wire) + 3, {fill: SELECTION_COLOR, stroke: {paint: BEND_HANDLE_FILL, width: 1.5}});
-      }
-      drawBendHandles(painter, wire);
-    }
+    if (isSameItem(soleSelected(view), item)) drawWireHandles(painter, wire);
   });
+}
+
+// The glow under a selected or hovered solder path.
+export function drawSolderPathGlow(painter: Painter, wire: SavedWire, view: BoardView, index: number) {
+  const item = {kind: "wire", index} as const;
+  const selected = isSelected(view, item);
+  if (!selected && !isHovered(view, item)) return;
+  painter.line(wireLine(wire), {paint: selected ? SELECTION_COLOR : HOVER_COLOR, width: SOLDER_PATH_WIDTH + (selected ? 8 : 6), cap: "round", join: "round"});
+}
+
+// The one selected wire's handles, over the solder at its ends: a solder path's, and any wire's from
+// the solder side. The size of a default jumper's, like its bend handles (drawBendHandles): a solder
+// path has no width of its own, and handles as wide as the trail would hide its beads.
+export function drawWireHandles(painter: Painter, wire: SavedWire) {
+  const line = wireLine(wire);
+  for (const end of [line[0], line[line.length - 1]]) {
+    painter.circle(end.x, end.y, widthOf(wire) + 3, {fill: SELECTION_COLOR, stroke: {paint: BEND_HANDLE_FILL, width: 1.5}});
+  }
+  drawBendHandles(painter, wire);
 }
 
 // One solder path: an outlined trail along its route, a bead of solder on each hole it covers,
@@ -269,12 +304,15 @@ export function drawWiresThroughParts(
 ) {
   const isPicked = (index: number) => isSelected(view, {kind: "wire", index}) || isHovered(view, {kind: "wire", index});
   const shown = (index: number) => !only || only(index);
-  painter.group({opacity: THROUGH_PART_OPACITY}, () => {
+  const through = netColors ? {jumper: THROUGH_PART_OPACITY, solder: THROUGH_PART_OPACITY} : THROUGH_PICTURE_OPACITY;
+  painter.group({opacity: through.solder}, () => {
     wires.forEach((wire, index) => {
       if (!isSolderPath(wire) || isPicked(index)) return;
       const paint = netColors?.[index] ?? SOLDER_COLOR;
       painter.line(wireLine(wire), {paint, width: SOLDER_PATH_WIDTH, cap: "round", join: "round"});
     });
+  });
+  painter.group({opacity: through.jumper}, () => {
     wires.forEach((wire, index) => {
       if (isSolderPath(wire) || isBottomWire(wire) || isPicked(index) || !shown(index)) return;
       painter.line(wireLine(wire), {paint: wire.color || DEFAULT_WIRE_COLOR, width: widthOf(wire), cap: "round", join: "round"});
@@ -287,7 +325,7 @@ export function drawWiresThroughParts(
       drawWires(painter, wires, hops, view, "all", pickedHere);
     });
   }
-  if (junctions.length) painter.group({opacity: THROUGH_PART_OPACITY}, () => drawJunctions(painter, junctions));
+  if (junctions.length) painter.group({opacity: through.jumper}, () => drawJunctions(painter, junctions));
 }
 
 export function drawJunctions(painter: Painter, junctions: GridPos[]) {
@@ -321,7 +359,7 @@ const px = ([col, row]: readonly number[]): Point => ({x: gridToPx(col), y: grid
 
 // Where a lead's end is fastened: a screw terminal's opening, or the pin a plug is on.
 export function fittingPoint(fitting: WireFitting): Point {
-  if (fitting.kind !== "screw" || !fitting.facing || fitting.reach === undefined) return px(fitting.at);
+  if (!fitting.facing || fitting.reach === undefined) return px(fitting.at);
   return px([fitting.at[0] + fitting.facing[0] * fitting.reach, fitting.at[1] + fitting.facing[1] * fitting.reach]);
 }
 
@@ -339,12 +377,21 @@ export function leadLine(wire: SavedWire, fittings: WireEndFittings = {}): Point
     }
     return [{x: opening.x + fx * SCREW_APPROACH, y: opening.y + fy * SCREW_APPROACH}, opening];
   };
-  if (fittings.to?.kind === "screw") points.splice(points.length - 1, 1, ...into(fittings.to, points[points.length - 2]));
-  if (fittings.from?.kind === "screw") points.splice(0, 1, ...into(fittings.from, points[1]).reverse());
+  if (fittings.to?.facing) points.splice(points.length - 1, 1, ...into(fittings.to, points[points.length - 2]));
+  if (fittings.from?.facing) points.splice(0, 1, ...into(fittings.from, points[1]).reverse());
   return roundedWireLine(points.filter((p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y));
 }
 
 function drawPlug(painter: Painter, fitting: WireFitting) {
+  if (fitting.sidePlugLength && fitting.facing) {
+    const end = fittingPoint(fitting);
+    const length = fitting.sidePlugLength * GRID_PITCH_PX / HOLE_PITCH_MM;
+    const [dx, dy] = fitting.facing;
+    const start = {x: end.x - dx * length, y: end.y - dy * length};
+    painter.line([start, end], {paint: PLUG.edge, width: PLUG_SIZE, cap: "butt"});
+    painter.line([start, end], {paint: PLUG.fill, width: PLUG_SIZE - 4, cap: "butt"});
+    return;
+  }
   const {x, y} = px(fitting.at);
   const look = fitting.kind === "jst" ? JST_PLUG : PLUG;
   painter.rect(x - PLUG_SIZE / 2, y - PLUG_SIZE / 2, PLUG_SIZE, PLUG_SIZE, {fill: look.fill, stroke: {paint: look.edge, width: 1.5}}, 4);
@@ -391,7 +438,7 @@ export function drawLeads(
         paint: BARE_COPPER, width: Math.max(2, width * 0.6), cap: "round",
       });
     }
-    painter.line(line, {paint: colors?.[index] ?? (wire.color || DEFAULT_WIRE_COLOR), width, cap: "round", join: "round"});
+    drawInsulation(painter, line, colors?.[index] ?? (wire.color || DEFAULT_WIRE_COLOR), width);
     if (handles) drawBendHandles(painter, wire);
   });
 }

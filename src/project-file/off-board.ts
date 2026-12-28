@@ -93,22 +93,26 @@ export interface ResizedPlaces {
   wires: (GridPos[] | undefined)[];
 }
 
+// Translate a whole part only along edges that all its pins lie beyond.
+export function edgeShift(old: BoardSize, board: BoardSize, holes: GridPos[]): GridPos {
+  return [
+    holes.every(([col]) => col >= old.cols) ? board.cols - old.cols : 0,
+    holes.every(([, row]) => row >= old.rows) ? board.rows - old.rows : 0,
+  ];
+}
+
 export function resizedPlaces(
   project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents">,
   cols: number, rows: number, space: number,
 ): ResizedPlaces {
   const old = project.board;
   const board = {cols, rows, offBoardSpace: space};
-  const grown: GridPos = [cols - old.cols, rows - old.rows];
   const key = ([col, row]: GridPos) => `${col},${row}`;
   const plus = ([col, row]: GridPos, [dc, dr]: GridPos): GridPos => [col + dc, row + dr];
   const onOld = (at: GridPos) => isOnBoard(old, at);
   const onNew = (at: GridPos) => isOnBoard(board, at);
   const fitsOff = (at: GridPos) => isInWorkspace(board, at) && !onNew(at);
-  const shiftPast = (holes: GridPos[]): GridPos => [
-    holes.every(([col]) => col >= old.cols) ? grown[0] : 0,
-    holes.every(([, row]) => row >= old.rows) ? grown[1] : 0,
-  ];
+  const shiftPast = (holes: GridPos[]) => edgeShift(old, board, holes);
   // The places each part's entry gives: what moving it moves.
   const anchors = new Map<string, GridPos[]>();
   for (const entry of project.placedIcs) anchors.set(entry.ref, [entry.at]);
@@ -120,7 +124,7 @@ export function resizedPlaces(
   for (const part of partPins(project)) {
     if (part.cornerMount && part.mountingHole) {
       const [c, r] = part.mountingHole;
-      parts.set(part.ref, [c ? cornerIndex(cols) - c : 0, r ? cornerIndex(rows) - r : 0]);
+      parts.set(part.ref, old.panels ? [0, 0] : [c ? cornerIndex(cols) - c : 0, r ? cornerIndex(rows) - r : 0]);
       continue;
     }
     const pins = part.mountingHole ? [part.mountingHole] : part.pins.map(pin => pin.at);

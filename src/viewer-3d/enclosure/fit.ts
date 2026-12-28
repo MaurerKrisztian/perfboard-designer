@@ -9,7 +9,9 @@ import {offBoardRefs} from "../../project-file/off-board";
 import type {ProjectFile} from "../../project-file/project-file";
 import {BoardModel} from "../board-model";
 import {BOARD_THICKNESS, LEAD_TIP_Y, PITCH} from "../scene-kit";
+import {solidsOf} from "../merge-meshes";
 import {bodyBounds} from "../parts/part-geometry";
+import {potShaftHeight} from "../parts/potentiometer";
 import {edgeSupports, measureObstacles, Obstacles, PEG_RADIUS} from "./edge-supports";
 
 export type Point = {x: number; z: number};
@@ -31,10 +33,10 @@ function portsFor(project: ProjectFile, model: BoardModel): Port[] {
     if (!def || model.partIsUnder(part.ref)) continue;
     const id = modelIdFor(part);
     const body = bodyBounds(def);
-    const add = (direction: "right" | "front" | "lid", heightAbove: number, width: number, height = width) => {
+    const add = (direction: "right" | "front" | "left" | "lid", heightAbove: number, width: number, height = width) => {
       const centre = rotateOffset(id === "potentiometer" ? 2 * PITCH : body.centerX, body.centerZ, part.rotation);
       const sides: Face[] = ["right", "front", "left", "back"];
-      const face = direction === "lid" ? "lid" : sides[(part.rotation / 90 + Number(direction === "front")) % 4];
+      const face = direction === "lid" ? "lid" : sides[(part.rotation / 90 + ["right", "front", "left"].indexOf(direction)) % 4];
       ports.push({
         id: part.instanceId ?? part.ref, ref: part.ref, name: def.name, face, width, height,
         x: model.frame.x(gridToPx(part.at[0])) + centre.x, z: model.frame.z(gridToPx(part.at[1])) + centre.y,
@@ -44,8 +46,9 @@ function portsFor(project: ProjectFile, model: BoardModel): Port[] {
     if (id === "dc-barrel-jack") add("right", 6.5, 10);
     else if (id === "audio-jack-3-5mm") add("right", 2.5, 8);
     else if (id.startsWith("rca-jack-")) add("right", 6.9, 11);
-    else if (id.startsWith("phone-jack-")) add("right", 7.9, 12);
-    else if (id === "potentiometer") add("front", 6.6, 8);
+    // A corrected one opens the other way from one on an older board (footprint-corrections.ts).
+    else if (id.startsWith("phone-jack-")) add(def.front?.side === "left" ? "left" : "right", 7.9, 12);
+    else if (id === "potentiometer") add("front", potShaftHeight(def), 8);
     else if (id === "potentiometer-dual") add("right", 6, 8);
     else if (id.startsWith("screw-terminal-")) add("front", id.includes("254") ? 3.1 : 3.8, Math.ceil(body.width + 1), 6);
     else if (id.startsWith("toggle-")) add("lid", 0, 7);
@@ -64,8 +67,8 @@ function portsFor(project: ProjectFile, model: BoardModel): Port[] {
   return ports;
 }
 
-// A lens or shaft can stick out of a linked hole. Measure each mesh once, along its port axis
-// and radially around that axis. Keep the flange, nut and any other mesh that does not fully fit
+// A lens or shaft can stick out of a linked hole. Measure each solid once, along its port axis
+// and radially around that axis. Keep the flange, nut and any other solid that does not fully fit
 // through the hole inside the case, even if the opening is subsequently shrunk or moved.
 function portProfile(port: Port, model: BoardModel) {
   const meshSizes: {reach: number; radius: number}[] = [];
@@ -78,15 +81,18 @@ function portProfile(port: Port, model: BoardModel) {
   part?.traverse(child => {
     if (!(child instanceof Mesh)) return;
     const positions = child.geometry.getAttribute("position");
-    let reach = -Infinity, radius = 0;
-    for (let i = 0; i < positions.count; i++) {
-      point.fromBufferAttribute(positions, i).applyMatrix4(child.matrixWorld);
-      const u = isEnd(face) ? point.z - port.z : point.x - port.x;
-      const v = face === "lid" ? point.z - port.z : point.y - port.y;
-      radius = Math.max(radius, Math.hypot(u, v));
-      reach = Math.max(reach, sign * point[axis]);
+    // A part's solids of one material are one mesh: a shaft may be, with the body it stands in.
+    for (const [first, count] of solidsOf(child)) {
+      let reach = -Infinity, radius = 0;
+      for (let i = first; i < first + count; i++) {
+        point.fromBufferAttribute(positions, i).applyMatrix4(child.matrixWorld);
+        const u = isEnd(face) ? point.z - port.z : point.x - port.x;
+        const v = face === "lid" ? point.z - port.z : point.y - port.y;
+        radius = Math.max(radius, Math.hypot(u, v));
+        reach = Math.max(reach, sign * point[axis]);
+      }
+      meshSizes.push({reach, radius});
     }
-    meshSizes.push({reach, radius});
   });
   return {...port, axis, sign, meshSizes, bounds: model.partBounds(port.ref) ?? new Box3()} as const;
 }

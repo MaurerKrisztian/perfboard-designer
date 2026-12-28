@@ -1,7 +1,7 @@
 # Testing the editor with a coding agent
 
-Run `npm test` for the Auto-place and Autoroute regression tests. Check the editor in a
-real browser too. This page covers how to start the editor, put a known board
+Run `npm test` for the regression tests of the pure code (Auto-place, Autoroute, build posts). Check the
+editor in a real browser too. This page covers how to start the editor, put a known board
 on it, wait for it, drive it, and read back what it holds, without guessing from pixels.
 
 Keep temporary browser scripts outside the repo. No extra test dependencies are needed.
@@ -54,31 +54,11 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `perfboard-555-blinker.json` | perfboard 20×15 | 11 | 13 | 8 | 0 |
 | `perfboard-555-blinker.json` | half-size breadboard | 11 | 15 | 8 | 0 |
 | `stripboard-555-blinker.json` | stripboard 20×15 | 11 | 6 | 8 | 0 |
-| `3d-showcase.json` | perfboard 36×24 | 25 | 58 | 14 | 84 |
-| `component-gallery.json` | perfboard 60×46 | 70 | 36 | 1 | 294 |
-| `new-components-batteries.json` | perfboard 38×26 | 3 | 0 | 0 | 6 |
-| `new-components-connectors.json` | perfboard 30×21 | 12 | 4 | 0 | 40 |
-| `new-components-dip-chips.json` | perfboard 34×25 | 14 | 0 | 0 | 152 |
-| `new-components-displays-leds.json` | perfboard 37×23 | 9 | 0 | 0 | 76 |
-| `new-components-passives-sensors.json` | perfboard 33×18 | 13 | 0 | 0 | 40 |
-| `new-components-switches.json` | perfboard 30×19 | 11 | 0 | 0 | 61 |
-| `new-components-modules.json` | perfboard 96×67 | 33 | 0 | 0 | 224 |
-| `new-components-boards-chips.json` | perfboard 84×57 | 41 | 0 | 0 | 782 |
-| `new-components-audio.json` | perfboard 62×43 | 22 | 0 | 0 | 95 |
-| `new-components-case-parts.json` | perfboard 24×14, 16 holes round it | 9 | 14 | 14 | 3 |
-| `new-components-case-parts-2.json` | perfboard 24×14, 16 holes round it | 9 | 12 | 12 | 0 |
-| `new-components-case-parts-3.json` | perfboard 26×14, 40 holes round it | 8 | 16 | 16 | 10 |
-| `greenhouse-controller.json` | perfboard 60×38 | 20 | 75 | 25 | 14 |
-| `stereo-tda2030a-amplifier.json` | perfboard 62×27 | 43 | 59 | 23 | 2 |
-| `lm386-amp-off-board.json` | perfboard 24×13, 12 holes round it | 19 | 27 | 12 | 2 |
-| `555-metronome-off-board.json` | perfboard 26×17, 12 holes round it | 22 | 32 | 13 | 4 |
-| `board-checks-perfboard.json` | perfboard 36×26, 4 holes round it | 37 | 23 | 27 | 10 |
-| `board-checks-stripboard.json` | stripboard 24×14 | 7 | 1 | 8 | 2 |
 
-The two `board-checks-*.json` boards are made of deliberate mistakes, one of each kind the board
-checks find (`src/project-file/board-checks.ts`): opened, the Nets panel shows 13 problems (5 of
-them errors), 4 notes under Worth a look, 1 part in backwards, 10 pins not connected and 1 wire
-connecting no pins on the perfboard one, and 3 problems and 1 note on the stripboard one. The MCP
+The two `demo/fixtures/board-checks-*.json` boards are made of deliberate mistakes, one of each kind the board
+checks find (`src/project-file/board-checks.ts`): opened, the Nets panel shows 39 problems (6 of
+them errors), 10 notes under Worth a look, 1 part in backwards, 13 pins not connected and 1 wire
+connecting no pins on the perfboard one, and 4 problems and 1 note on the stripboard one. The MCP
 server's `validate_project` reports the same, worded for agents.
 
 The perfboard blinker's nets: GND (C1.- C2.2 C3.- C4.1 D1.K J1.2 U1.1), VCC (C3.+ C4.2 D2.K R1.1
@@ -204,6 +184,45 @@ loading it. The empty breadboard should offer to place all 11 parts. Place U1 wi
   the supply on the rails, no problems. Draw the schematic from it on an empty project's schematic
   card: its panel shows both builds' progress.
 
+### Several breadboards checks
+
+Open the 555 example and click **Breadboard**. A slot saying **Add breadboard** stands to the right of the
+board and one below it (`.add-breadboard.is-right`, `.is-below`, and `.is-free` for a place left among
+them). Click the one below: `project().breadboard.board` should have `arrangement: ["A", "B"]`, `gap: 2`
+and `rows: 38`, `project().version` should be 17, and all 8 nets still wired. `describe()` starts with
+"breadboard 2 half (A/B, 2 rows between)". Board B's rows start at 20 (18 + the gap). Undo and click the
+one to the right: `arrangement: ["AB"]`, no `gap`, `cols: 64`, B's columns starting at 32.
+
+- **Any way round.** Under **Setup**, the map has a tile per board and a **+** in every free place, each
+  saying where it goes ("Add a breadboard below B"). Pointing at one lights up its slot on the board. Make
+  two by two of them (`["AB", "CD"]`): no **+** is left. Take B away: A, C and D keep their letters,
+  places and parts, and B's place has a **+** again. Check the 3D board and the circuit view with a place
+  left empty, and a jumper drawn over it.
+- **Taking one away.** With two boards, click the ✕ on A's tile. It asks, naming 11 parts and 15 wires.
+  Esc keeps everything. **Remove board** takes them off and one Ctrl+Z brings them back. A second
+  Ctrl+Z takes board B away and the version back to 9.
+- **A wide dev board.** On the example's one breadboard press A, search for `ESP32 DevKitC` and press
+  Enter. The bar over the board says it's 1.0″ wide. **Span two boards** adds B below with `gap: 3` (on an
+  empty `["AB"]` it moves B below A instead). Point at
+  the gap (`holeToScreen(6, 19)`): the board shows across it with "A:a14 is taken" and that hole
+  ringed, and a click places nothing. Press Esc, select the jumper ending at `[14, 14]` and drag that
+  end to `[14, 13]`. Pick the dev board and click at the gap again: it goes in at `[6, 14]`,
+  rotation 270, its rows of pins in rows 14 (A's row a) and 24 (B's row j). Check the 3D board and a
+  phone, where a tap shows what's in the way.
+- **The gap.** With the dev board across it, set **Gap** to 5: it asks, as the dev board would go. Esc
+  puts 3 back. Change the size to Full: nothing goes, and it asks nothing.
+- **Auto-place adds boards.** On an empty project, click **Breadboard** and use a schematic or
+  required connections with an ESP32 DevKitC wired to a few LEDs and buttons. Auto-place should put up
+  two boards with the module across them, wire everything and say it added a breadboard. Starting from an
+  empty `["AB"]` it says it moved B below A. One Undo in its summary takes the wiring, the parts and the
+  added board away. The 555 example's parts stay on
+  one breadboard. With **Add breadboards** off in its settings, what doesn't fit is listed with
+  **Add a breadboard**.
+
+`npm test` checks the rest without a browser (`tests/breadboard.test.mjs`): hole names, strips and
+rails on several boards, resizing, where parts land, how many boards Auto-place takes and the wires
+that end up under a dev board.
+
 ### Cross-layout regression checks
 
 - Use the copy of the 555 example without a breadboard. Change R1 to 22k on the schematic and open
@@ -277,7 +296,8 @@ At W26 the two horizontal ends should meet at the same height while the green wi
 | `requirements()` | The required connections, or `null` without any: `status` (`"match"`, `"incomplete"`, `"mismatch"` or `"disabled"`), the `problems` listed above the nets, each net's `name`, `pins` (as the board names them, `"C1.+"`, `"U1.8 VCC"`) and whether it's `wired`, the parts still `toPlace` (by ref, in the To place list's order) and the one being `placing`. |
 | `workspace()` | Which side shows: `layout` (`"board"`, `"schematic"` or `"split"`, both side by side), `focus` (the side in front, which takes the keys) and `building`, the build the board's side shows (`"board"` or `"breadboard"`). `parts()`, `nets()`, `requirements()` and `describe()` read that build; `project()` is the whole file, its breadboard in `breadboard`. |
 | `schematic()` | The schematic, or `null` without one: its `symbols` (`id`, `ref`, `part`, `at`, `rotation`, `mirror`, `pins` with where each ends), `wires`, `labels`, `nets` (pins as `"R1.2"`), its `problems` as the panel lists them, the `tool` armed, what's `selected`, the symbol being `editing` and whether it's `outOfStep` with the requirements. |
-| `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole (on the 3D board, the hole on its face toward the camera). |
+| `panelHoleToScreen("B:A1")` | Page pixels `{x, y}` for the printed hole A1 on soldered board B, or `null` if unavailable. The same address follows the hole as you move or rotate B. |
+| `holeToScreen(col, row)` | `{x, y}` in page pixels: where to click or tap to hit that hole, mirrored in the solder side view (on the 3D board, the hole on its face toward the camera). |
 | `partToScreen(ref)` | `{x, y}` in page pixels: where to click or tap to hit that part's body (on the 3D board, its model's middle), or `null`. |
 | `schematicToScreen(x, y)` | `{x, y}` in page pixels: a point on the schematic's sheet (its grid, as `schematic()` gives points), while it shows. |
 | `symbolToScreen(ref)` | `{x, y}` in page pixels: the middle of that part's symbol on the schematic, or `null`. |
@@ -348,7 +368,47 @@ the middle button pans; the wheel zooms toward the pointer. It's remembered (loc
 `board_3d`), so a page reloaded with it on opens in 3D.
 
 Storage: `current-project` holds the open project's id, `project:<id>` its file,
-`project-meta:<id>` its name and `project-links:<id>` the snapshot links made for it.
+`project-meta:<id>` its name, `project-links:<id>` the snapshot links made for it and
+`project-post:<id>` the build published from it.
+
+## Check published builds
+
+The builds site, publishing and the moderation page ([build posts](build-posts.md)) need the Worker and an
+account. Run both as "On your own computer" there says; everything stays in `mcp/.wrangler`.
+
+Google's sign-in button can't be driven, and its token can't be made up. Outside the repo, wrap the Worker
+in a throwaway entry with a sign-in of its own, with `mcp/wrangler.toml` copied beside it and `main`
+pointed at it:
+
+```ts
+import worker from "<repo>/mcp/dist/worker.js";
+import {makeSessionToken, sessionCookie} from "<repo>/mcp/src/accounts/session.ts";
+export * from "<repo>/mcp/dist/worker.js";   // the Durable Objects
+
+export default {
+  async fetch(request, env, ctx) {
+    const {pathname, searchParams} = new URL(request.url);
+    if (pathname !== "/__test/sign-in") return worker.fetch(request, env, ctx);
+    const [sub, email, name] = ["sub", "email", "name"].map(key => searchParams.get(key));
+    await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(sub)).signIn({sub, email, name});
+    const token = await makeSessionToken(env.SESSION_SECRET, {sub, email});
+    return new Response(token, {headers: {"Set-Cookie": sessionCookie(request, token)}});
+  },
+};
+```
+
+Open `/__test/sign-in?sub=1&email=…&name=…` in the browser, then set localStorage `account_user` on the
+editor's page to `{"email": …, "name": …}`: the editor asks the server about nobody it doesn't remember.
+Worth checking after a change:
+
+- A guest, an author, another author and a maintainer each see and may do only what's theirs. Requests
+  without an allowed `Origin` are refused.
+- Publish with and without photos, without tags, with a title in letters an address can't spell, and with
+  markup in every field: it shows as text, and the page has one `<h1>`.
+- `noindex` on a waiting build and one by link only, 410 for one that's taken down or deleted, one canonical
+  address, valid JSON-LD, and the sitemap listing only what's live.
+- A build's page works without JavaScript, and its console has no Content-Security-Policy errors.
+- Pages are kept for 2 minutes, so a change made straight in the database shows only after that.
 
 ## Check a board with the MCP server
 

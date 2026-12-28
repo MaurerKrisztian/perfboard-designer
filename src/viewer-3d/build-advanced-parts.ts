@@ -11,7 +11,7 @@ import {buildPotentiometer} from "./parts/potentiometer";
 import {buildTo126, buildTo220} from "./parts/to220";
 import {buildTransistor} from "./parts/transistor";
 import {buildUnknown} from "./parts/unknown";
-import {buildModuleBoard} from "./parts/custom-module";
+import {buildCustomModule} from "./parts/custom-module";
 
 // Parts are modelled in a local frame where the anchor pin is the origin and the definition's
 // pin offsets (dx, dy) sit at (dx * PITCH, 0, dy * PITCH), then swung by the part's rotation -
@@ -36,25 +36,25 @@ export function buildAdvancedPart(kit: SceneKit, part: ViewerAdvancedPart): Obje
   let group: Group;
   switch (modelId) {
     case "transistor": group = buildTransistor(kit, part.value); break;
-    case "mosfet": group = buildTo220(kit, part.value); break;
-    case "power-transistor": group = buildTo220(kit, part.value); break;
-    case "regulator-7805": group = buildTo220(kit, part.value || "7805"); break;
-    case "regulator-lm317": group = buildTo220(kit, part.value || "LM317"); break;
-    case "regulator-ld1117": group = buildTo220(kit, part.value || "1117"); break;
+    case "mosfet": group = buildTo220(kit, part.value, def); break;
+    case "power-transistor": group = buildTo220(kit, part.value, def); break;
+    case "regulator-7805": group = buildTo220(kit, part.value || "7805", def); break;
+    case "regulator-lm317": group = buildTo220(kit, part.value || "LM317", def); break;
+    case "regulator-ld1117": group = buildTo220(kit, part.value || "1117", def); break;
     case "regulator-7809":
     case "regulator-7812":
     case "regulator-7815":
     case "regulator-7905":
     case "regulator-7912":
-    case "regulator-7915": group = buildTo220(kit, part.value || def?.fallbackLabel); break;
+    case "regulator-7915": group = buildTo220(kit, part.value || def?.fallbackLabel, def); break;
     case "transistor-to126": group = buildTo126(kit, part.value); break;
     case "regulator-78l05": group = buildTransistor(kit, part.value || "78L05"); break;
     case "ds18b20": group = buildTransistor(kit, part.value || "DS18B20"); break;
     case "lm35": group = buildTransistor(kit, part.value || "LM35"); break;
-    case "potentiometer": group = buildPotentiometer(kit, part.value); break;
+    case "potentiometer": group = buildPotentiometer(kit, part.value, def); break;
     case "header-pins": group = buildHeaderPins(kit, part.rows, part.cols); break;
     default: group = modelId === CUSTOM_PART_ID && def
-      ? buildModuleBoard(kit, def, def.name, part.mounting === "wire-legs").group
+      ? buildCustomModule(kit, def, part.mounting === "wire-legs")
       : buildCatalogPart(kit, {...part, definitionId: modelId}, def, offsets) ?? buildUnknown(kit, offsets);
   }
   if (part.mounting === "removable") {

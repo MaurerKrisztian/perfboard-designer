@@ -13,14 +13,14 @@ const MEND_PREVIEW_COLOR = "#4ade80";
 // there, and a click on a cut hole mends it. Off the board there's no strip to cut.
 export const cutTool: ToolBehavior<CutTool> = {
   onPointerDown(_tool, {hoverDot}) {
-    if (!hoverDot || !BoardState.isStripboard || hoverDot.offBoard) return true;
+    if (!hoverDot || !BoardState.stripAt(hoverDot) || hoverDot.offBoard) return true;
     hoverDot.cut = !hoverDot.cut;
     HistoryState.record({type: "set", kind: "cut", dot: hoverDot, cut: hoverDot.cut});
     return true;
   },
 
   drawPreview(_tool, hoverDot, painter) {
-    if (!BoardState.isStripboard || hoverDot.offBoard) return;
+    if (!BoardState.stripAt(hoverDot) || hoverDot.offBoard) return;
     const color = hoverDot.cut ? MEND_PREVIEW_COLOR : CUT_PREVIEW_COLOR;
     painter.circle(hoverDot.x, hoverDot.y, PREVIEW_RADIUS, {stroke: {paint: color, width: 2, dash: [4, 3]}});
     painter.text(hoverDot.cut ? "Mend strip" : "✂ Cut strip", hoverDot.x, hoverDot.y - PREVIEW_RADIUS - 6, {
@@ -28,7 +28,7 @@ export const cutTool: ToolBehavior<CutTool> = {
     });
   },
 
-  preview: (_tool, hoverDot) => BoardState.isStripboard && !hoverDot.offBoard
+  preview: (_tool, hoverDot) => BoardState.stripAt(hoverDot) && !hoverDot.offBoard
     ? {ring: {dot: hoverDot, color: hoverDot.cut ? MEND_PREVIEW_COLOR : CUT_PREVIEW_COLOR}} : undefined,
 
   statusText: () => "Cut [Click a hole to cut the strip there, again to mend it]",

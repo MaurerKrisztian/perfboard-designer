@@ -2,15 +2,19 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import type {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {CATALOG_CATEGORIES, getCategoryPath} from "../../parts/catalog-categories";
 import {CUSTOM_PART_SHAPES, customPartShape, CustomPartSpec, shapedPartSpec} from "../../parts/custom-parts";
+import {typedDatasheetLink} from "../../parts/datasheets";
 import {CustomParts} from "../../features/custom-parts";
+import {updateCustomPart} from "../../features/edit-custom-part";
 import {drawCustomPartPreview} from "../../features/custom-part-preview";
 import {placeNewPart} from "../catalog/catalog-items";
 import {reportUsage} from "../../features/analytics";
 import {Modal} from "../components/Modal";
+import {DATASHEET_LINK_ERROR, DatasheetField} from "./DatasheetField";
 
 // A custom part in a built-in part's package: a transistor missing from the catalog is a TO-92 (or
 // a TO-220) with its own name, ref letters and pin names. Saving a new one arms it for placing;
-// saving an edit changes the catalog entry only, never parts already placed.
+// saving an edit changes the catalog entry only, never parts already placed, but for its datasheet's
+// link (edit-custom-part.ts).
 
 const DEFAULT_SHAPE = "transistor";
 
@@ -41,14 +45,16 @@ export function CustomShapeDialog({editing, initialName, onBack, onClose}: {edit
   const [labels, setLabels] = useState(() => editing
     ? shape.pinOffsets.map((_, i) => editing.pins[i]?.label ?? "")
     : shapeLabels(shape));
+  const [link, setLink] = useState(editing?.datasheet ?? "");
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
+  const linkInput = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => nameInput.current?.focus(), []);
 
-  // The part as it is now, for the preview and for saving.
+  // The part as it is now, for the preview and, with its link, for saving.
   const spec = useMemo(
     () => shapedPartSpec(shape, {name: name.trim() || shape.name, refPrefix: refPrefix.trim().toUpperCase(), labels}),
     [shape, name, refPrefix, labels],
@@ -76,14 +82,21 @@ export function CustomShapeDialog({editing, initialName, onBack, onClose}: {edit
       refInput.current?.focus();
       return;
     }
+    const datasheet = typedDatasheetLink(link);
+    if (link.trim() && !datasheet) {
+      setError(DATASHEET_LINK_ERROR);
+      linkInput.current?.focus();
+      return;
+    }
+    const made = datasheet ? {...spec, datasheet} : spec;
     onClose();
     if (editing?.id) {
-      CustomParts.update(editing.id, spec);
+      updateCustomPart(editing.id, made);
       reportUsage({name: "edit_custom_part", part_kind: "package"});
       return;
     }
     // Ready to place straight away.
-    const part = CustomParts.add(spec);
+    const part = CustomParts.add(made);
     reportUsage({name: "create_custom_part", part_kind: "package"});
     placeNewPart(part);
   };
@@ -143,6 +156,11 @@ export function CustomShapeDialog({editing, initialName, onBack, onClose}: {edit
         <div className="custom-shape-preview">
           <canvas ref={preview} role="img" aria-label={`${spec.name} on the board`}/>
         </div>
+        <DatasheetField id="customShapeDatasheet" kind="advanced-component" name={name} value={link} inputRef={linkInput}
+          onChange={value => {
+            setLink(value);
+            setError("");
+          }}/>
         <p className="ask-error" aria-live="polite">{error}</p>
       </div>
 

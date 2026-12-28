@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {listSubscribers, listUsers, setUserBanned, Subscriber, UserEntry, UserList} from "../../features/account/account-api";
+import {listSubscribers, listUsers, setUserBanned, setUserModerator, Subscriber, UserEntry, UserList} from "../../features/account/account-api";
 import {askConfirm, tell} from "../../features/ask-dialog";
 import {AccountState} from "../../state/AccountState";
 import {Modal} from "../components/Modal";
@@ -76,6 +76,7 @@ function UsersView() {
   const [list, setList] = useState<UserList>();
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState<string>();
   const me = AccountState.user?.email;
 
   const load = useCallback(async (search: string, offset: number) => {
@@ -98,17 +99,34 @@ function UsersView() {
 
   const ban = async (user: UserEntry, banned: boolean) => {
     if (banned && !await askConfirm(`Ban ${user.email}?`,
-      "They're signed out everywhere, can't sign in again, and their live links stop working. Their projects are kept, and you can let them back in here.",
+      "They're signed out everywhere, their live links stop working and any moderator access is removed. Their projects are kept, and you can let them back in here.",
       "Ban", true)) return;
     try {
       await setUserBanned(user.sub, banned);
       setList(current => current && {
         ...current,
         banned: current.banned + (banned ? 1 : -1),
-        users: current.users.map(u => u.sub === user.sub ? {...u, banned} : u),
+        users: current.users.map(u => u.sub === user.sub ? {...u, banned, moderator: false} : u),
       });
     } catch (err) {
       void tell("Couldn't change it", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const changeRole = async (user: UserEntry) => {
+    const grant = !user.moderator;
+    if (!await askConfirm(grant ? `Make ${user.email} a moderator?` : `Remove moderator access for ${user.email}?`,
+      grant ? "They can review, feature and hide other people's builds and handle reports. A Moderator badge will appear beside their public name."
+        : "They'll lose access to moderation and their public Moderator badge. Their builds and past decisions will stay.",
+      grant ? "Make moderator" : "Remove access", !grant)) return;
+    setChanging(user.sub);
+    try {
+      const {moderator} = await setUserModerator(user.sub, grant);
+      setList(current => current && {...current, users: current.users.map(u => u.sub === user.sub ? {...u, moderator} : u)});
+    } catch (err) {
+      void tell("Couldn't change access", err instanceof Error ? err.message : String(err));
+    } finally {
+      setChanging(undefined);
     }
   };
 
@@ -125,12 +143,21 @@ function UsersView() {
         <div className="users-table-wrap">
           <table className="users-table">
             <thead>
-              <tr><th>Email</th><th>Name</th><th>Joined</th><th>Last seen</th><th>Projects</th><th>Emails</th><th/></tr>
+              <tr><th>Email</th>{list?.moderationEnabled && <th>Role</th>}<th>Name</th><th>Joined</th><th>Last seen</th><th>Projects</th><th>Emails</th><th/></tr>
             </thead>
             <tbody>
               {list?.users.map(user => (
                 <tr key={user.sub} className={cx(user.banned && "is-banned")}>
                   <td>{user.email}</td>
+                  {list?.moderationEnabled && (
+                    <td>{user.admin ? "Admin" : user.banned ? "Banned" : (
+                      <button className="btn" disabled={!!changing || user.email === me}
+                        aria-label={`${user.moderator ? "Remove moderator" : "Make moderator"} · ${user.email}`}
+                        onClick={() => void changeRole(user)}>
+                        {changing === user.sub ? "Saving…" : user.moderator ? "Remove moderator" : "Make moderator"}
+                      </button>
+                    )}</td>
+                  )}
                   <td>{user.name ?? ""}</td>
                   <td>{day(user.createdAt)}</td>
                   <td>{day(user.lastSeenAt)}</td>
@@ -139,7 +166,7 @@ function UsersView() {
                   <td>
                     {user.email !== me && (user.banned
                       ? <button className="btn" onClick={() => void ban(user, false)}>Let back in</button>
-                      : <button className="btn" onClick={() => void ban(user, true)}>Ban</button>)}
+                      : <button className="btn" disabled={changing === user.sub} onClick={() => void ban(user, true)}>Ban</button>)}
                   </td>
                 </tr>
               ))}

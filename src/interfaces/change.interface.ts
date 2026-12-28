@@ -1,4 +1,5 @@
 import type {Enclosure} from "../project-file/enclosure";
+import type {Ic} from "../features/ic";
 import type {LayoutContents} from "../state/LayoutState";
 import {ILine} from "./line.interface";
 import {IDot} from "./dot.interface";
@@ -26,15 +27,23 @@ export interface MountingSettings {
   upright?: true;
 }
 
+type IcFootprint = Pick<Ic, "name" | "widthPin" | "heightPin" | "topLeftDot" | "definitionId">;
+
 // A drag records the part's anchor dots before and after (see PlacedPart.getAnchorDots), so one
 // from/to shape covers every kind of part.
 export type IChange =
+  | {type: "set"; kind: "ic-footprint"; part: Ic; from: IcFootprint; to: IcFootprint}
+  // A placed fixed-pin part given its corrected footprint (SavedAdvancedComponent.footprint).
+  | {type: "set"; kind: "footprint"; part: PlacedAdvancedComponent; from: 2 | undefined; to: 2 | undefined}
   | {type: "set"; kind: "layout"; from: LayoutContents; to: LayoutContents}
   | {type: "set"; kind: "requirements"; from?: CircuitRequirements; to?: CircuitRequirements}
   | {type: "set"; kind: "enclosure"; from?: Enclosure; to?: Enclosure}
   | {type: "set"; kind: "description"; from?: string; to?: string}
   // The board's own build order (build-plan.ts); absent: the automatic order.
   | {type: "set"; kind: "build"; from?: SavedBuildPlan; to?: SavedBuildPlan}
+  // Every build guide tick's key where its thing was and is, once a board has moved with what's on it
+  // (movedBuildTicks() in build-order.ts), in the batch that moves the board.
+  | {type: "set"; kind: "build-ticks"; from: string[]; to: string[]}
   // The project's schematic (src/features/schematic/schematic-document.ts), recorded with the
   // requirements it makes in one batch; absent: none.
   | {type: "set"; kind: "schematic"; from?: SavedSchematic; to?: SavedSchematic}

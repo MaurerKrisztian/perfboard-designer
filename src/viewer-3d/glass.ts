@@ -1,11 +1,24 @@
-import {EdgesGeometry, LineBasicMaterial, LineSegments, Material, Mesh, Object3D} from "three";
+import {BufferGeometry, EdgesGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Material, Mesh, Object3D} from "three";
+import {outlinedPieces} from "./merge-meshes";
 
 // A part seen through, to look and work under it: its body turned to glass with its edges drawn,
 // its pins (`isPin`) left as they are. Its shapes stay, so it's still picked and lit by them.
 
 const GLASS_OPACITY = 0.13;
-// Edges only of what's at least this big across (mm): a module's board, not each of its solder dots.
-const EDGED_FROM = 5;
+
+// The edges of a merged mesh's big pieces, each on its own: two that touch keep their own edges.
+function edgesOf(mesh: Mesh): BufferGeometry | undefined {
+  const positions: number[] = [];
+  for (const piece of outlinedPieces(mesh)) {
+    const edges = new EdgesGeometry(piece, 30);
+    positions.push(...Array.from(edges.getAttribute("position").array));
+    edges.dispose();
+  }
+  if (!positions.length) return undefined;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  return geometry;
+}
 
 /** Turns `part` to glass. Returns a function that puts it back as it was. */
 export function turnToGlass(part: Object3D, isPin: (material: Material | Material[]) => boolean): () => void {
@@ -34,11 +47,9 @@ export function turnToGlass(part: Object3D, isPin: (material: Material | Materia
     mesh.castShadow = false;
     mesh.userData.glass = true;
     let edges: LineSegments | undefined;
-    mesh.geometry.computeBoundingSphere();
-    const scale = Math.max(mesh.scale.x, mesh.scale.y, mesh.scale.z);
-    const flat = !Array.isArray(material) && material.transparent;
-    if (!flat && (mesh.geometry.boundingSphere?.radius ?? 0) * 2 * scale >= EDGED_FROM) {
-      edges = new LineSegments(new EdgesGeometry(mesh.geometry, 30), edgePaint);
+    const outline = edgesOf(mesh);
+    if (outline) {
+      edges = new LineSegments(outline, edgePaint);
       edges.userData.mark = true;
       edges.raycast = () => undefined;
       mesh.add(edges);

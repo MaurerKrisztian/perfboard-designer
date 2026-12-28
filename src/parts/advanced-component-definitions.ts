@@ -1,3 +1,5 @@
+import {THROUGH_HOLE_PARTS} from "./through-hole";
+import {DISCRETES} from "./discretes";
 import {COMPONENT_ICON_DIR, ComponentUnit, getIconFile} from "./component-definitions";
 import {CategoryId} from "./catalog-categories";
 import {PartSymbol} from "./part-symbols";
@@ -32,9 +34,13 @@ export interface PartFront {
 // components, these pins are rigid: their spacing is fixed by the physical part, not
 // chosen by the user, so placement only needs an anchor point + rotation.
 export interface AdvancedComponentDefinition {
+  // Pins off the 2.54 mm grid or without a maker's drawing: these are the nearest holes. Check the physical
+  // part before building.
+  approximateFootprint?: true;
   id: string;
   // Where the part is listed in the Components panel tree (see catalog-categories.ts).
   category: CategoryId;
+  hiLink?: {volts: number; watts: number; height: number; rating: string; inline: boolean};
   name: string;
   // Extra search terms (abbreviations, part families) that don't appear in `name`.
   keywords?: string[];
@@ -67,10 +73,6 @@ export interface AdvancedComponentDefinition {
   // One spot per pin instead, for pins whose names have to read away from each other: a module's
   // two rows, each naming its pins inward.
   pinLabelOffsets?: PinOffset[];
-  // Where to center the value label on the part itself (grid units, unrotated, relative to
-  // pins[0]), for packages with a spot that reads like silkscreen (e.g. a MOSFET's black
-  // body). Parts without it get their value label next to the body instead.
-  valueLabelOffset?: PinOffset;
   unit?: ComponentUnit;
   // The value prompt still normalizes anything that parses as a `unit` quantity (so "10k"
   // becomes "10kΩ"), but keeps any other text as typed instead of rejecting it. For parts whose
@@ -125,23 +127,13 @@ export function getAdvancedIconPath(def: AdvancedComponentDefinition): string {
 }
 
 const INLINE_3_PINS: PinOffset[] = [{dx: 0, dy: 0}, {dx: 1, dy: 0}, {dx: 2, dy: 0}];
-// A TO-92's body sits over the middle pin only, with its outer legs splayed out to pins 1
-// and 3, so the box has to span the whole pin row (plus a tenth of a hole either side, for
-// the lead tips to land on the outer pin centers rather than stop short of them). The
-// resulting 2.2 x 0.88 aspect ratio matches transistor.svg's viewBox, so iconFillsBody
-// stretches the artwork without distorting it. The box is taller than the leads need so
-// the (much larger) package artwork fits inside it at the icon's own proportions.
-const TRANSISTOR_HALF_HEIGHT = 0.44;
-const TRANSISTOR_OVERHANG = 0.1;
-const TRANSISTOR_BODY_OUTLINE: PinOffset[] = [
-  {dx: 0 - TRANSISTOR_OVERHANG, dy: -TRANSISTOR_HALF_HEIGHT},
-  {dx: 2 + TRANSISTOR_OVERHANG, dy: -TRANSISTOR_HALF_HEIGHT},
-  {dx: 2 + TRANSISTOR_OVERHANG, dy: TRANSISTOR_HALF_HEIGHT},
-  {dx: 0 - TRANSISTOR_OVERHANG, dy: TRANSISTOR_HALF_HEIGHT},
-];
-// The package now reaches nearly the full half-height above the pin row, so the numbers
-// have to clear it to sit on the board rather than on the artwork.
-const TRANSISTOR_PIN_LABEL_OFFSET: PinOffset = {dx: 0, dy: -(TRANSISTOR_HALF_HEIGHT + 0.24)};
+// A TO-92's 4.6 mm body sits over the middle pin, with its outer legs splayed out to pins 1 and 3,
+// so the box spans the whole pin row. Its flat face is 1.75 mm in front of the pins and its round
+// back 2.48 mm behind them (KiCad's TO-92_Inline_Wide).
+const TO92 = {
+  ...moduleBoard(-0.1, -0.976, 2.1, 0.69),
+  pinLabelOffset: {dx: 0, dy: -1.22},
+};
 // Some parts (full-size potentiometers, MOSFETs) space their 3 legs one hole apart, so on
 // the perfboard grid they land on holes 1/3/5 - holes 2/4 sit under the body but aren't
 // connected to anything.
@@ -151,41 +143,22 @@ const WIDE_INLINE_3_SHADED: PinOffset[] = [{dx: 1, dy: 0}, {dx: 3, dy: 0}];
 // side-on open to the right.
 const SCREW_OPENINGS: PartFront = {side: "down", what: "wire openings"};
 const JACK_OPENING: PartFront = {side: "right", what: "plug opening"};
-// Body box centered on pins 1-3, stopping just shy of the holes either side of the outer
-// pins so those stay fully visible, and no taller than the pin row needs - real TO-220
-// MOSFETs read as long and thin, not square. The box's 3.9 x 0.92 aspect ratio matches
-// mosfet.svg's viewBox, so iconFillsBody stretches the artwork without distorting it.
-const MOSFET_HALF_HEIGHT = 0.46;
-const MOSFET_OVERHANG = 0.95;
-const MOSFET_BODY_OUTLINE: PinOffset[] = [
-  {dx: 0 - MOSFET_OVERHANG, dy: -MOSFET_HALF_HEIGHT},
-  {dx: 2 + MOSFET_OVERHANG, dy: -MOSFET_HALF_HEIGHT},
-  {dx: 2 + MOSFET_OVERHANG, dy: MOSFET_HALF_HEIGHT},
-  {dx: 0 - MOSFET_OVERHANG, dy: MOSFET_HALF_HEIGHT},
-];
-// The body reaches MOSFET_HALF_HEIGHT above the pin row, so the numbers have to clear that
-// (plus a little breathing room) to sit on the board rather than on the package artwork.
-const MOSFET_PIN_LABEL_OFFSET: PinOffset = {dx: 0, dy: -(MOSFET_HALF_HEIGHT + 0.24)};
-// Middle of mosfet.svg's black plastic, between the metal tab's edge (viewBox y=17) and the
-// bottom outline (y=40), out of a 46-tall viewBox mapped onto the body's height.
-const MOSFET_VALUE_LABEL_OFFSET: PinOffset = {dx: 1, dy: ((17 + 40) / 2 - 23) / 46 * (MOSFET_HALF_HEIGHT * 2)};
-// Physical footprint: a 5-hole-wide, 2-hole-tall flange (the pins sit on its bottom edge),
-// with a narrower 3-hole-wide, 3-hole-long bushing/shaft tab hanging off its middle.
-const POT_OUTLINE_PAD = 0.3;
+// Neutrik's guitar jacks open at their sleeve pins' end, the tip pins at the back.
+const PHONE_JACK_OPENING: PartFront = {side: "left", what: "plug opening"};
+// A TO-220 stands with its leads at the front of its 10 × 4.4 mm body: the face is 1.25 mm in front of
+// them and the tab's back 3.15 mm behind (KiCad's TO-220-3_Vertical).
+const TO220 = {
+  ...moduleBoard(-0.969, -1.24, 2.969, 0.492),
+  pinLabelOffset: {dx: 0, dy: -1.48},
+};
+// An upright panel pot with 5 mm between its pins, lying with its shaft along the board: Alps's RK163,
+// 17.9 mm wide, 6.7 mm behind its pins and 3.8 mm in front, then the M7 bushing to 8.8 mm. The shaft
+// goes on past that, cut to suit.
 const POT_BODY_OUTLINE: PinOffset[] = [
-  {dx: 0 - POT_OUTLINE_PAD, dy: -1 - POT_OUTLINE_PAD},
-  {dx: 4 + POT_OUTLINE_PAD, dy: -1 - POT_OUTLINE_PAD},
-  {dx: 4 + POT_OUTLINE_PAD, dy: 0 + POT_OUTLINE_PAD},
-  {dx: 3 + POT_OUTLINE_PAD, dy: 0 + POT_OUTLINE_PAD},
-  {dx: 3 + POT_OUTLINE_PAD, dy: 2 + POT_OUTLINE_PAD},
-  {dx: 1 - POT_OUTLINE_PAD, dy: 2 + POT_OUTLINE_PAD},
-  {dx: 1 - POT_OUTLINE_PAD, dy: 0 + POT_OUTLINE_PAD},
-  {dx: 0 - POT_OUTLINE_PAD, dy: 0 + POT_OUTLINE_PAD},
+  {dx: -1.524, dy: -2.638}, {dx: 5.524, dy: -2.638}, {dx: 5.524, dy: 1.496}, {dx: 3.378, dy: 1.496},
+  {dx: 3.378, dy: 3.465}, {dx: 0.622, dy: 3.465}, {dx: 0.622, dy: 1.496}, {dx: -1.524, dy: 1.496},
 ];
-
-// Center of POT_BODY_OUTLINE's bounding box (x -0.3..4.3, y -1.3..2.3), which iconFillsBody
-// stretches potentiometer.svg across. That box's 4.6 x 3.6 ratio matches the SVG's viewBox.
-const POT_ICON_CENTER: PinOffset = {dx: 2, dy: 0.5};
+const POT_ICON_CENTER: PinOffset = {dx: 2, dy: 0.4135};
 
 export function rectangularOutline(left: number, top: number, right: number, bottom: number): PinOffset[] {
   return [{dx: left, dy: top}, {dx: right, dy: top}, {dx: right, dy: bottom}, {dx: left, dy: bottom}];
@@ -246,7 +219,7 @@ function dualRowLabels(leftTopToBottom: string[], rightTopToBottom: string[]): s
 
 // A breakout module's board, as a box (grid units) round its first pin, which its artwork fills.
 // Its holes aren't covered: a module stands on its header pins, so wires can run below it.
-function moduleBoard(left: number, top: number, right: number, bottom: number): Pick<AdvancedComponentDefinition, "bodyOutline" | "iconOffset" | "iconFillsBody"> {
+export function moduleBoard(left: number, top: number, right: number, bottom: number): Pick<AdvancedComponentDefinition, "bodyOutline" | "iconOffset" | "iconFillsBody"> {
   return {
     bodyOutline: rectangularOutline(left, top, right, bottom),
     iconOffset: {dx: (left + right) / 2, dy: (top + bottom) / 2},
@@ -277,25 +250,55 @@ function padLabelSpots(left: number, right: number): PinOffset[] {
   ];
 }
 
+// Adafruit's Feather boards (learn.adafruit.com/adafruit-feather/feather-specification): 22.86 × 50.8 mm,
+// two rows 0.8" apart, 16 pins beside pin 1 and 12 opposite, level with the far end as the battery's socket
+// takes the room beside USB. Numbered like a DIP chip. The picture's box reaches past the board by as much as
+// the USB socket does.
+export const FEATHER_USB_PROUD_MM = 0.8;
+const FEATHER_ROWS = {across: 8, left: 16, right: 12};
+function featherBoard(id: string, name: string, keywords: string[], leftTopToBottom: string[], rightTopToBottom: string[]): AdvancedComponentDefinition {
+  const {across, left, right} = FEATHER_ROWS;
+  return {
+    id, breakout: true, refPrefix: "U", category: "modules.dev-boards", name, fallbackLabel: "FEATHER",
+    keywords: ["adafruit", "feather", "lipo", "module", ...keywords],
+    pinOffsets: [
+      ...Array.from({length: left}, (_, i) => ({dx: 0, dy: i})),
+      ...Array.from({length: right}, (_, i) => ({dx: across, dy: left - 1 - i})),
+    ],
+    pinLabels: dualRowLabels(leftTopToBottom, rightTopToBottom), bodyColor: "#17191c",
+    ...moduleBoard(-0.5, -2.5 - FEATHER_USB_PROUD_MM / 2.54, across + 0.5, 17.5),
+    pinLabelOffsets: Array.from({length: left + right}, (_, i) => ({dx: i < left ? 0.72 : -0.72, dy: 0})),
+    front: {side: "up", what: "USB socket"},
+  };
+}
+// What most of them have in common: their right row, and on the left all but AREF's place and the last pin.
+const FEATHER_RIGHT = ["VBAT", "EN", "VBUS", "D13", "D12", "D11", "D10", "D9", "D6", "D5", "SCL", "SDA"];
+const featherLeft = (third: string, last: string) =>
+  ["RST", "3V3", third, "GND", "A0", "A1", "A2", "A3", "A4", "A5", "SCK", "MOSI", "MISO", "RX", "TX", last];
+const FEATHER_ESP32_RIGHT = ["VBAT", "EN", "VBUS", "D13", "D12", "D27", "D33", "D15", "D32", "D14", "SCL", "SDA"];
+
 // A staggered TO-220 power amp names its front row's pins below them and its back row's above.
 function staggeredLabelSpots(pins: PinOffset[]): PinOffset[] {
   return pins.map(({dy}) => dy === 0 ? LABEL_BELOW_PINS : LABEL_ABOVE_PINS);
 }
 
 // 5-lead TO-220 (Pentawatt): leads 1.7 mm apart with the even ones bent back, spread to one hole
-// apart with the even ones a row behind. Its tab is usually tied to the negative supply.
+// apart with the even ones a row behind. The body stands behind both rows, 10 × 4.4 mm, its face 0.1 mm
+// behind the even one, and the box takes in the leads in front of it. Its tab is usually tied to the
+// negative supply.
 const PENTAWATT_PINS: PinOffset[] = [{dx: 0, dy: 0}, {dx: 1, dy: -1}, {dx: 2, dy: 0}, {dx: 3, dy: -1}, {dx: 4, dy: 0}];
 function pentawattAmp(id: string, name: string, keywords: string[], pinLabels: string[]): AdvancedComponentDefinition {
   return {
     id, refPrefix: "U", category: "ics.analog", name: `${name} (TO-220-5, formed)`, fallbackLabel: name.split(" ")[0],
     keywords: ["power amplifier", "audio", "pentawatt", "to-220-5", "speaker", ...keywords],
     pinOffsets: PENTAWATT_PINS, pinLabels, pinLabelOffsets: staggeredLabelSpots(PENTAWATT_PINS),
-    ...moduleBoard(-0.1, -1.39, 4.1, 0.39),
+    ...moduleBoard(-0.1, -2.772, 4.1, 0.2),
   };
 }
 
 // 15-lead Multiwatt: odd leads 2.54 mm apart as they come, even ones 1.27 mm along from them and two
-// rows behind, so bent half a hole sideways onto the grid.
+// rows behind, so bent half a hole sideways onto the grid. The 20.2 × 5 mm body stands over the even row and
+// behind it, and the box takes in the leads in front.
 const MULTIWATT_PINS: PinOffset[] = Array.from({length: 15}, (_, i) => i % 2 === 0 ? {dx: i / 2, dy: 0} : {dx: (i - 1) / 2, dy: -2});
 
 // A Lorlin-style rotary switch, one wafer of twelve positions 30° apart, seen from above: its 27.5 mm
@@ -374,20 +377,73 @@ function brassSpacer(height: number): AdvancedComponentDefinition {
   };
 }
 
+// RECOM's R-78E-0.5 (recom-power.com/pdf/Innoline/R-78E-0.5.pdf, page 3): a switching regulator with a
+// 7805's pins in its order, 11.6 × 8.5 mm and 10.4 mm high, its pins 2 mm behind the front.
+function recomR78e(model: string, id: string, volts: number): AdvancedComponentDefinition {
+  return {
+    id, refPrefix: "U", category: "modules.power", name: `Buck Regulator (R-78${model}-0.5, ${volts} V)`, fallbackLabel: `R-78${model}`,
+    keywords: ["recom", id, "r78e", `r-78${model}`.toLowerCase(), "buck", "step down", "dc-dc", "converter", "switching", "regulator", ...(volts === 3.3 ? ["3v3"] : [`78${String(volts).padStart(2, "0")}`]), `${volts}v`],
+    pinOffsets: INLINE_3_PINS, pinLabels: ["VIN", "GND", "VOUT"], bodyColor: "#26282c", buildStage: "medium",
+    ...moduleBoardMm(11.6, 8.5, 3.21, 6.5), pinLabelOffset: LABEL_ABOVE_PINS,
+  };
+}
+
+// B05_S-1WR3, top view. The isolated return is pin 3, separate from pin 1.
+function mornsun(volts: 5 | 12): AdvancedComponentDefinition {
+  const model = `B05${String(volts).padStart(2, "0")}S-1WR3`;
+  return {
+    id: model.toLowerCase(), refPrefix: "U", category: "modules.power", name: `Isolated DC-DC Converter (${model}, 5 V to ${volts} V, 1 W)`,
+    fallbackLabel: model, keywords: ["mornsun", "isolated", "unregulated", "dc-dc", "converter", "sip4", "1w", "5v", `${volts}v`],
+    pinOffsets: inlinePins(4), pinLabels: ["IN-", "IN+", "OUT-", "OUT+"], bodyColor: "#232732", buildStage: "medium",
+    ...moduleBoardMm(11.6, 6, 1.99, 5.1), pinLabelOffset: LABEL_ABOVE_PINS,
+  };
+}
+
+// Hi-Link 2M, PM and 5M, top views in docs/component-footprints.md. Centre each
+// case on the outermost snapped holes to share the pitch error between leads.
+function hiLinkModules(watts: 2 | 3 | 5): AdvancedComponentDefinition[] {
+  const inline = watts === 2;
+  const outputs: [string, number][] = watts === 3
+    ? [["PM01", 5], ["PM03", 3.3], ["PM12", 12]]
+    : [5, 3.3, 9, 12, 15, 24].map(volts => [`${watts}M${String(Math.floor(volts)).padStart(2, "0")}`, volts]);
+  const height = {2: 19, 3: 15, 5: 18}[watts];
+  return outputs.map(([suffix, volts]) => {
+    const model = `HLK-${suffix}`;
+    return {
+      id: model.toLowerCase(), refPrefix: "M", category: "modules.power",
+      name: `Hi-Link ${model} AC-DC Power Supply (${volts} V, ${watts} W, approximate)`, fallbackLabel: model, approximateFootprint: true,
+      keywords: ["hilink", "hi link", model.replace("-", ""), "acdc", "ac to dc", "mains", "converter", "module", `${volts}v`, `${watts}w`],
+      hiLink: {volts, watts, height, rating: `${volts} VDC / ${watts} W`, inline},
+      bodyColor: "#292a2d", pinLabels: ["AC", "AC", "-Vo", "+Vo"],
+      ...(inline ? {
+        pinOffsets: [0, 2, 8, 9].map(dx => ({dx, dy: 0})),
+        ...moduleBoardMm(30, 16, 15 - 4.5 * 2.54, 8),
+        pinLabelOffset: LABEL_BELOW_PINS,
+      } : watts === 3 ? {
+        pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 11, dy: -2}, {dx: 11, dy: 4}],
+        ...moduleBoardMm(34.8, 20.5, 17.4 - 5.5 * 2.54, 10.25 - 2.54),
+        pinLabelOffsets: padLabelSpots(2, 2),
+      } : {
+        pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 13, dy: -2}, {dx: 13, dy: 5}],
+        ...moduleBoardMm(38, 23, 19 - 6.5 * 2.54, 11.5 - 1.5 * 2.54),
+        pinLabelOffsets: padLabelSpots(2, 2),
+      }),
+    };
+  });
+}
+
 export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   {
     id: "transistor", refPrefix: "Q", category: "semiconductors.transistors", name: "Transistor (TO-92)", fallbackLabel: "Q",
     keywords: ["bjt", "npn", "pnp", "to-92", "2n2222", "bc547"],
     pinOffsets: INLINE_3_PINS,
-    bodyOutline: TRANSISTOR_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: TRANSISTOR_PIN_LABEL_OFFSET
+    ...TO92
   },
   {
     id: "mosfet", refPrefix: "Q", category: "semiconductors.transistors", buildStage: "medium", name: "MOSFET (TO-220)", fallbackLabel: "MOS",
     keywords: ["fet", "to-220", "irf"],
     pinOffsets: INLINE_3_PINS,
-    bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    ...TO220
   },
   {
     id: "potentiometer", refPrefix: "RV", category: "passives.resistors", buildStage: "tall", name: "Potentiometer", fallbackLabel: "POT", symbol: "potentiometer",
@@ -436,16 +492,14 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["lm7805", "lm340", "5v", "linear", "power supply"],
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["IN", "GND", "OUT"],
-    bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    ...TO220
   },
   {
     id: "regulator-lm317", refPrefix: "U", category: "ics.power", name: "LM317 Adjustable Regulator (TO-220)", fallbackLabel: "LM317",
     keywords: ["voltage regulator", "linear", "power supply", "adjustable"],
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["ADJ", "OUT", "IN"],
-    bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    ...TO220
   },
   {
     id: "trimmer", refPrefix: "RV", category: "passives.resistors", buildStage: "medium", name: "Trimmer Potentiometer (3296W)", fallbackLabel: "TRIM", symbol: "potentiometer",
@@ -561,12 +615,13 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // Schurter OGN 0031.8201: 22.5 mm pin distance, which lands within 0.2 mm of a hole at
-    // each end of a 9-hole (22.86 mm) span.
+    // each end of a 9-hole (22.86 mm) span. Its pins are at the ends of its housing, 9.6 mm wide
+    // (10.8 mm with the cover that clips over it).
     id: "fuse-holder", refPrefix: "F", category: "passives.protection", name: "Fuse Holder (5×20 mm, OGN, 9-hole span)", fallbackLabel: "FUSE", symbol: "fuse",
     keywords: ["fuse", "fuseholder", "5x20", "glass fuse", "schurter", "protection", "overcurrent"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 9, dy: 0}],
-    bodyOutline: rectangularOutline(-0.6, -0.95, 9.6, 0.95), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.25}, freeFormValue: true
+    bodyOutline: rectangularOutline(0, -1.89, 9, 1.89), iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: -2.15}, freeFormValue: true
   },
   {
     // Bourns PEC11R-4xxxF-S: A/C/B at 2.5 mm pitch and the push switch's two pins on the far
@@ -601,7 +656,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   },
   {
     // 5 × 5 mm body, 6 mm to the top of the plunger. Allow one unused hole between the leads.
-    id: "tactile-2pin-6mm", refPrefix: "SW", category: "switches", name: "Tactile Switch (2-pin, 6 mm tall)", fallbackLabel: "BTN",
+    id: "tactile-2pin-6mm", refPrefix: "SW", category: "switches", name: "Tactile Switch (2-pin, 6 mm tall, approximate)", approximateFootprint: true, fallbackLabel: "BTN",
     symbol: "push-button",
     keywords: ["push button", "pushbutton", "6mm button", "6 mm button", "2-pin button", "2 pin button", "two pin", "two lead", "momentary", "normally open", "spst", "5x5"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}],
@@ -612,7 +667,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     // Self-locking DPDT switch: two rows of three at 2.5 mm, 6 mm apart, formed to 2.54 mm and a
     // 2-hole row spacing. The middle pin of each row is that pole's common.
     id: "latching-switch", refPrefix: "SW", category: "switches", name: "Latching Push Switch (8 × 8 mm DPDT, formed)", fallbackLabel: "LATCH",
-    keywords: ["self locking", "push on push off", "power switch", "dpdt", "8x8"],
+    keywords: ["self locking", "push on push off", "power switch", "dpdt", "8x8", "482793"],
+    pinLabels: ["1", "COM1", "3", "4", "COM2", "6"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}, {dx: 2, dy: 0}, {dx: 0, dy: -2}, {dx: 1, dy: -2}, {dx: 2, dy: -2}],
     bodyOutline: rectangularOutline(-0.575, -2.575, 2.575, 0.575), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: 0}
@@ -703,8 +759,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["temperature", "1-wire", "onewire", "thermometer", "dallas", "maxim"],
     iconFile: "transistor.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["GND", "DQ", "VDD"],
-    bodyOutline: TRANSISTOR_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: TRANSISTOR_PIN_LABEL_OFFSET
+    ...TO92
   },
   {
     // Vishay TSOP38238 (and VS1838B clones): 5.0 × 4.8 mm body, lens facing the viewer.
@@ -720,8 +775,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "dht22", refPrefix: "U", category: "sensors", buildStage: "tall", name: "DHT22 Humidity Sensor (AM2302)", fallbackLabel: "DHT22",
     keywords: ["humidity", "temperature", "am2302", "dht", "hygrometer"],
     pinOffsets: inlinePins(4), pinLabels: ["VDD", "DATA", "NC", "GND"],
-    bodyOutline: rectangularOutline(-1.47, -1.52, 4.47, 1.52), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -1.8}
+    ...moduleBoard(-1.531, -0.984, 4.531, 2.087), pinLabelOffset: {dx: 0, dy: -1.25}
   },
   {
     // Aosong DHT11 bare sensor, 12 × 5.5 mm footprint, standing 15.5 mm tall. Same pinout as the DHT22.
@@ -732,11 +786,12 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -1.4}
   },
   {
-    // Same Sky CMA-4544PF-W: 9.7 mm capsule with two PC pins 2.54 mm apart under it.
+    // Same Sky CMA-4544PF-W: 9.7 mm capsule with two PC pins 2.54 mm apart under it, both 2 mm to one
+    // side of its middle: from above, with OUT on the left, the capsule stands behind them.
     id: "electret-mic", refPrefix: "MK", category: "sensors", buildStage: "medium", name: "Electret Microphone (9.7 mm, PC pins)", fallbackLabel: "MIC",
     keywords: ["microphone", "mic", "audio", "condenser", "sound", "cma-4544"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}], pinLabels: ["OUT", "GND"],
-    bodyOutline: rectangularOutline(-1.41, -1.91, 2.41, 1.91), iconFillsBody: true,
+    ...moduleBoard(-1.41, -2.697, 2.41, 1.123),
     pinLabelOffset: {dx: 0, dy: 0}
   },
   {
@@ -745,34 +800,32 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "audio-jack-3-5mm", refPrefix: "J", category: "connectors", name: "Audio Jack (3.5 mm stereo, formed)", fallbackLabel: "AUX",
     keywords: ["headphone", "trs", "aux", "line in", "line out", "3.5mm", "sj1-3523n"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: -2, dy: -2}, {dx: -2, dy: 2}], pinLabels: ["SLV", "TIP", "RNG"],
-    bodyOutline: rectangularOutline(-3.74, -2.36, 1.77, 2.36),
-    iconOffset: {dx: -0.985, dy: 0}, iconFillsBody: true, front: JACK_OPENING
+    ...moduleBoard(-2.953, -2.362, 2.677, 2.362), front: JACK_OPENING
   },
   // JST XH (B2B-XH-A family): 2.5 mm pitch formed to 2.54 mm, in a housing 4.9 mm longer than
-  // the pin row and 5.75 mm deep. The 5-pin one takes a 28BYJ-48 stepper's plug.
+  // the pin row and 5.75 mm deep: the slotted side 2.35 mm from the pins, the plain one 3.4 mm. The 5-pin one takes a 28BYJ-48 stepper's plug.
   ...[2, 3, 4, 5].map((count): AdvancedComponentDefinition => ({
     id: `jst-xh-${count}`, refPrefix: "J", category: "connectors", name: `JST XH Connector (${count}-pin, formed)`, fallbackLabel: `XH${count}`,
     keywords: ["jst", "xh", "battery connector", "wire to board", "2.5mm", "b2b-xh"],
     pinOffsets: inlinePins(count),
-    bodyOutline: rectangularOutline(-0.965, -1.38, count - 1 + 0.965, 0.88),
-    iconOffset: {dx: (count - 1) / 2, dy: -0.25}, iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: 1.15}, connector: "jst"
+    ...moduleBoard(-0.965, -0.925, count - 1 + 0.965, 1.339),
+    pinLabelOffset: {dx: 0, dy: 1.6}, connector: "jst"
   })),
   {
-    // Generic open CR2032 holder with PC pins about 20 mm apart, across the cell.
+    // MPD BS-7: a 22.35 mm round holder with its clip on a tab, 24.4 mm in all. Its pins are 20 mm apart,
+    // + under the clip 0.7 mm from that end, − under the cell 3.7 mm from the other.
     id: "coin-cell-holder", refPrefix: "BT", powerSource: true, category: "batteries", name: "Coin Cell Holder (CR2032, 8-hole span)", fallbackLabel: "2032", symbol: "battery",
     keywords: ["cr2032", "coin cell", "button cell", "rtc backup", "3v", "bs-7"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 8, dy: 0}], pinLabels: ["+", "−"],
-    bodyOutline: rectangularOutline(-0.6, -4.53, 8.6, 4.53), iconFillsBody: true,
+    ...moduleBoard(-0.21, -4.4, 9.4, 4.4),
     pinLabelOffset: {dx: 0, dy: 0}
   },
   {
-    // Keystone 2462: both terminals at one end, 12.7 mm (5 holes) apart.
+    // Keystone 2462: both terminals at one end, 15 mm apart, 0.24 mm off a 6-hole span.
     id: "battery-2xaa", refPrefix: "BT", powerSource: true, category: "batteries", name: "Battery Holder (2 × AA, Keystone 2462)", fallbackLabel: "2×AA", symbol: "battery",
     keywords: ["aa", "battery", "3v", "two cell", "keystone"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -5}], pinLabels: ["+", "−"],
-    bodyOutline: rectangularOutline(-22.13, -8.98, 1.3, 3.98),
-    iconOffset: {dx: -10.415, dy: -2.5}, iconFillsBody: true,
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -6}], pinLabels: ["+", "−"],
+    ...moduleBoard(-22.41, -9.481, 1.02, 3.481),
     pinLabelOffset: {dx: 0, dy: 0}
   },
   {
@@ -800,8 +853,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["ams1117", "3.3v", "3v3", "low dropout", "ldo", "voltage regulator", "linear", "power supply"],
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["GND", "OUT", "IN"],
-    bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    ...TO220
   },
   {
     // 100 mA regulator in TO-92, flat face toward the viewer.
@@ -809,8 +861,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["lm78l05", "mc78l05", "5v", "linear", "small", "power supply"],
     iconFile: "transistor.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["OUT", "GND", "IN"],
-    bodyOutline: TRANSISTOR_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: TRANSISTOR_PIN_LABEL_OFFSET
+    ...TO92
   },
   {
     // BJTs and Darlingtons in the usual TO-220 order, seen from the marked front.
@@ -818,8 +869,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["tip120", "tip122", "tip31", "tip41", "darlington", "npn", "pnp", "bjt", "to-220"],
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["B", "C", "E"],
-    bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    ...TO220
   },
   {
     // TI LM35 in TO-92, flat face toward the viewer.
@@ -827,8 +877,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["temperature", "thermometer", "analog", "lm35dz", "tmp36"],
     iconFile: "transistor.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["VS", "OUT", "GND"],
-    bodyOutline: TRANSISTOR_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: TRANSISTOR_PIN_LABEL_OFFSET
+    ...TO92
   },
   {
     // Worldsemi WS2812D-F5: 5 mm LED with leads 1.27 mm apart, spread to 2.54 mm. DOUT is beside the
@@ -858,18 +907,19 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -1.55}, connector: "screw", front: SCREW_OPENINGS
   })),
   {
-    // Micro-B breakout (SparkFun BOB-12035, Adafruit 1833), socket at the top, pins in the socket's own order.
+    // Micro-B breakout (SparkFun BOB-12035, Adafruit 1833), header at the top and socket at the bottom, pins in the
+    // socket's own order with its connector up.
     id: "micro-usb-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "Micro USB Breakout (5-pin)", fallbackLabel: "USB",
     uprightBody: {depthMm: 2.8, widthMm: 6.9, color: "#bbc3cd"},
     keywords: ["usb", "micro usb", "micro-b", "power input", "5v", "module"],
     pinOffsets: inlinePins(5), pinLabels: ["VCC", "D-", "D+", "ID", "GND"], bodyColor: "#4d2a7c",
-    ...moduleBoard(-1, -5.5, 5, 0.5), pinLabelOffset: LABEL_ABOVE_PINS,
-    front: {side: "up", what: "USB socket"}
+    ...moduleBoard(-1, -0.5, 5, 5.5), pinLabelOffset: LABEL_BELOW_PINS,
+    front: {side: "down", what: "USB socket"}
   },
   {
     // The little USB-C power board, about 11 × 13 mm: the receptacle at the top with 5.1 kΩ from CC1
     // and CC2 to ground, so a USB-C charger gives it 5 V, and two pads two holes apart. No data lines.
-    id: "usb-c-power-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin)", fallbackLabel: "USB-C",
+    id: "usb-c-power-breakout", breakout: true, refPrefix: "J", category: "connectors", name: "USB-C Power Breakout (5 V, 2-pin, approximate)", approximateFootprint: true, fallbackLabel: "USB-C",
     keywords: ["usb-c", "usb c", "type-c", "type c", "power input", "5v", "charger", "vbus", "module"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 2, dy: 0}], pinLabels: ["VBUS", "GND"], bodyColor: "#1c3f86",
     ...moduleBoard(-1.15, -4.4, 3.15, 0.6), pinLabelOffset: LABEL_ABOVE_PINS,
@@ -939,7 +989,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "pir-hc-sr501", breakout: true, refPrefix: "M", category: "modules.sensors", name: "PIR Motion Sensor (HC-SR501)", fallbackLabel: "PIR",
     keywords: ["pir", "motion", "hc-sr501", "passive infrared", "occupancy", "presence", "alarm", "module"],
     pinOffsets: inlinePins(3), pinLabels: ["VCC", "OUT", "GND"], bodyColor: "#1f7a3d",
-    ...moduleBoard(-5.36, -8.47, 7.36, 1.1), pinLabelOffset: LABEL_BELOW_PINS
+    ...moduleBoard(-5.36, -1.1, 7.36, 8.47), pinLabelOffset: LABEL_ABOVE_PINS
   },
   {
     // ADS1115 breakout, about 28 × 18 mm, header along a long edge.
@@ -969,12 +1019,13 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffsets: [0, 1, 2, 3].flatMap(() => [{dx: -0.72, dy: 0}, {dx: 0.8, dy: 0}])
   },
   {
-    // HC-05 on its usual carrier, about 15.5 × 37 mm, header on a short edge. RXD is 3.3 V logic.
+    // HC-05 on its usual carrier, about 15.5 × 37 mm, header on a short edge, at the top
+    // here with the radio up. RXD is 3.3 V logic.
     id: "hc-05", breakout: true, refPrefix: "M", category: "modules.wireless", name: "Bluetooth Serial (HC-05)", fallbackLabel: "HC-05",
     uprightBody: {depthMm: 1.7, widthMm: 12.7, color: "#307f61"},
     keywords: ["bluetooth", "hc-06", "serial", "uart", "wireless", "module"],
     pinOffsets: inlinePins(6), pinLabels: ["EN", "VCC", "GND", "TXD", "RXD", "STATE"], bodyColor: "#1a4fa0",
-    ...moduleBoard(-0.55, -14.2, 5.55, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-0.55, -0.5, 5.55, 14.2), pinLabelOffset: LABEL_BELOW_PINS
   },
   {
     // GY-NEO6MV2, about 25 × 35 mm. Its antenna hangs from a lead on the U.FL socket.
@@ -982,7 +1033,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     uprightBody: {depthMm: 2.5, widthMm: 12.6, color: "#bbc3cd"},
     keywords: ["gps", "gnss", "neo-6m", "ublox", "uart", "location", "module"],
     pinOffsets: inlinePins(4), pinLabels: ["VCC", "RX", "TX", "GND"], bodyColor: "#1a4fa0",
-    ...moduleBoard(-3.42, -13.28, 6.42, 0.5), pinLabelOffset: LABEL_ABOVE_PINS
+    ...moduleBoard(-3.42, -0.5, 6.42, 13.28), pinLabelOffset: LABEL_BELOW_PINS
   },
   {
     // Blue EVB V2.2. The SIM holder is underneath, the header on the right when looking down
@@ -1029,38 +1080,133 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     ...moduleBoardMm(18, 20, 2.65, 18.73), pinLabelOffset: LABEL_ABOVE_PINS,
     front: {side: "up", what: "card slot"}
   },
-  // Power modules have bare pads, not a header, and their spacing varies by maker: these spans are
-  // the nearest holes, for stiff wire legs or header pins bent to fit.
+  ...hiLinkModules(2),
+  ...hiLinkModules(3),
+  ...hiLinkModules(5),
+  // The power modules with four pads (IN and OUT at the corners) have no header, and their spacing varies by
+  // maker: their spans are the nearest holes, for stiff wire legs or header pins bent to fit.
   {
     // 43 × 21 mm step-down board: pads about 40 × 17.8 mm apart, input at one end, output at the other.
-    id: "lm2596-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck Converter (LM2596, 16 × 7 holes)", fallbackLabel: "LM2596",
+    id: "lm2596-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck Converter (LM2596, 16 × 7 holes, approximate)", fallbackLabel: "LM2596",
     keywords: ["lm2596", "buck", "step down", "dc-dc", "converter", "regulator", "module"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 7}, {dx: 16, dy: 0}, {dx: 16, dy: 7}],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 7}, {dx: 16, dy: 0}, {dx: 16, dy: 7}], approximateFootprint: true,
     pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1c4f9c",
     ...moduleBoard(-0.46, -0.63, 16.46, 7.63), pinLabelOffsets: padLabelSpots(2, 2)
   },
   {
-    // 22 × 17 mm miniature step-down board.
-    id: "mp1584-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Mini Buck Converter (MP1584, 8 × 5 holes)", fallbackLabel: "MP1584",
+    // 22 × 17 mm miniature step-down board, parts up with IN on the left: + along the bottom, − along the
+    // top. Two holes a terminal, 18.8 mm from end to end, so its wire legs go to the nearest holes.
+    id: "mp1584-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Mini Buck Converter (MP1584, 7 × 5 holes, approximate)", fallbackLabel: "MP1584",
     keywords: ["mp1584", "mp1584en", "buck", "step down", "dc-dc", "converter", "regulator", "module"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 5}, {dx: 8, dy: 0}, {dx: 8, dy: 5}],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -5}, {dx: 7, dy: 0}, {dx: 7, dy: -5}], approximateFootprint: true,
     pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1f6a4f",
-    ...moduleBoard(-0.33, -0.85, 8.33, 5.85), pinLabelOffsets: padLabelSpots(2, 2)
+    ...moduleBoard(-0.83, -5.85, 7.83, 0.85), pinLabelOffsets: padLabelSpots(2, 2)
   },
   {
-    // 36 × 17 mm step-up board.
-    id: "mt3608-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Boost Converter (MT3608, 13 × 5 holes)", fallbackLabel: "MT3608",
+    // 37 × 17 mm step-up board, parts up with IN on the left: + along the bottom, − along the top. Its pads
+    // are 31.3 × 7.9 mm apart, so its wire legs go to the nearest holes.
+    id: "mt3608-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Boost Converter (MT3608, 12 × 3 holes, approximate)", fallbackLabel: "MT3608",
     keywords: ["mt3608", "boost", "step up", "dc-dc", "converter", "regulator", "module"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 5}, {dx: 13, dy: 0}, {dx: 13, dy: 5}],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -3}, {dx: 12, dy: 0}, {dx: 12, dy: -3}], approximateFootprint: true,
     pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1c4f9c",
-    ...moduleBoard(-0.586, -0.85, 13.586, 5.85), pinLabelOffsets: padLabelSpots(2, 2)
+    ...moduleBoard(-1.323, -4.9, 13.323, 1.9), pinLabelOffsets: padLabelSpots(2, 2)
   },
+  {
+    // 17 × 11 mm, parts up with IN on the left: − along the top, + along the bottom, as on the MP1584
+    // board. Its pads are about 14.9 × 8.9 mm apart, so its wire legs go to the nearest holes.
+    id: "mini360-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Mini Buck Converter (Mini-360 / MP2307, 6 × 3 holes, approximate)", fallbackLabel: "Mini-360",
+    keywords: ["mini360", "mini 360", "mp2307", "buck", "step down", "dc-dc", "converter", "regulator", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -3}, {dx: 6, dy: 0}, {dx: 6, dy: -3}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#14795c",
+    // Beside each pad along its end, as the parts come close to it on the other side.
+    ...moduleBoardMm(17, 11, 0.88, 9.31), pinLabelOffsets: [LABEL_ABOVE_PINS, LABEL_BELOW_PINS, LABEL_ABOVE_PINS, LABEL_BELOW_PINS]
+  },
+  {
+    // 54 × 23 mm, 5 A step-down board: pads about 49.9 × 19.4 mm apart, + along the top.
+    id: "xl4015-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck Converter 5 A (XL4015, 20 × 8 holes, approximate)", fallbackLabel: "XL4015",
+    keywords: ["xl4015", "xl4005", "5a", "buck", "step down", "dc-dc", "converter", "regulator", "high current", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 8}, {dx: 20, dy: 0}, {dx: 20, dy: 8}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1b5590",
+    ...moduleBoardMm(54, 23, 1.6, 1.34), pinLabelOffsets: padLabelSpots(2, 2)
+  },
+  {
+    // 11 × 20 mm with a 2.54 mm header along one end, so it plugs into a breadboard.
+    id: "mp2315-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Mini Buck Converter (MP2315, 4-pin header)", fallbackLabel: "MP2315",
+    uprightBody: {depthMm: 3.2, widthMm: 6.6, color: "#a3a6a8"},
+    keywords: ["mp2315", "buck", "step down", "dc-dc", "converter", "regulator", "breadboard", "module"],
+    pinOffsets: inlinePins(4), pinLabels: ["EN", "IN+", "GND", "VO+"], bodyColor: "#2c8a45",
+    ...moduleBoardMm(11, 20, 1.69, 18.72), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // Pololu 2858 (its dimension drawing 0J1031). A second GND pad by the left edge, off the 2.54 mm
+    // grid from the header, isn't a pin here.
+    id: "pololu-d24v22f5", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck Regulator (Pololu D24V22F5, 5 V 2.5 A)", fallbackLabel: "D24V22F5",
+    uprightBody: {depthMm: 6, widthMm: 14.8, color: "#bbc3cd"},
+    keywords: ["d24v22f5", "pololu-d24v22f5", "d24v22fx", "2858", "pololu", "buck", "step down", "dc-dc", "converter", "regulator", "5v", "module"],
+    pinOffsets: inlinePins(5), pinLabels: ["PG", "EN", "VIN", "GND", "VOUT"], bodyColor: "#1c7a4c",
+    ...moduleBoardMm(17.8, 17.8, 1.27, 16.53), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // 45 × 20 mm step-up board: pads about 41.3 × 16.9 mm apart, + along the top.
+    id: "xl6009-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Boost Converter (XL6009, 16 × 7 holes, approximate)", fallbackLabel: "XL6009",
+    keywords: ["xl6009", "boost", "step up", "dc-dc", "converter", "regulator", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 7}, {dx: 16, dy: 0}, {dx: 16, dy: 7}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1c4f9c",
+    ...moduleBoardMm(45, 20, 2.18, 1.11), pinLabelOffsets: padLabelSpots(2, 2)
+  },
+  {
+    // Pololu 4941 (its dimension drawing 0J1921).
+    id: "pololu-u3v16f5", breakout: true, refPrefix: "M", category: "modules.power", name: "Boost Regulator (Pololu U3V16F5, 5 V)", fallbackLabel: "U3V16F5",
+    uprightBody: {depthMm: 1.8, widthMm: 4},
+    keywords: ["u3v16f5", "pololu-u3v16f5", "u3v16fx", "4941", "pololu", "boost", "step up", "dc-dc", "converter", "regulator", "battery", "5v", "module"],
+    pinOffsets: inlinePins(3), pinLabels: ["VOUT", "GND", "VIN"], bodyColor: "#1c7a4c",
+    ...moduleBoardMm(8.1, 13.1, 1.51, 11.83), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // Pololu 2123 (its dimension drawing 0J1442).
+    id: "pololu-s7v8f5", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck-Boost Regulator (Pololu S7V8F5, 5 V 1 A)", fallbackLabel: "S7V8F5",
+    uprightBody: {depthMm: 1.8, widthMm: 4},
+    keywords: ["s7v8f5", "pololu-s7v8f5", "s7v8", "2123", "tps63060", "pololu", "buck", "boost", "buck-boost", "buck boost", "step up", "step down", "step-up/step-down", "dc-dc", "converter", "regulator", "battery", "5v", "module"],
+    pinOffsets: inlinePins(4), pinLabels: ["VOUT", "GND", "VIN", "SHDN"], bodyColor: "#1c7a4c",
+    ...moduleBoardMm(11.4, 16.5, 1.89, 15.23), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  // Screw terminals and cable connectors use wire tails. These holes are connection points on the perfboard.
+  {
+    id: "ltc3780-module", breakout: true, refPrefix: "M", category: "modules.power",
+    name: "Adjustable Buck-Boost Converter (LTC3780, wire leads, approximate)", fallbackLabel: "LTC3780",
+    keywords: ["ltc3780", "buck", "boost", "buck-boost", "buck boost", "step up", "step down", "dc-dc", "converter", "automatic", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 29, dy: 0}, {dx: 29, dy: 2}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#145389",
+    ...moduleBoardMm(81, 45, 3.67, 31.6), pinLabelOffsets: padLabelSpots(2, 2)
+  },
+  mornsun(5),
+  mornsun(12),
+  {
+    id: "sen0262-module", breakout: true, refPrefix: "M", category: "modules.sensors",
+    name: "4–20 mA Current to Voltage Receiver (DFRobot SEN0262, wire leads, approximate)", fallbackLabel: "SEN0262",
+    keywords: ["4-20ma", "4-20 ma", "420ma", "0-25ma", "current loop", "analog", "industrial", "gravity", "adc", "converter", "sensor"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 8, dy: 0}, {dx: 8, dy: 1}, {dx: 8, dy: 2}], approximateFootprint: true,
+    pinLabels: ["I+", "I-", "GND", "VCC", "SIGNAL"], bodyColor: "#25272b",
+    ...moduleBoardMm(30, 22, 4.84, 8.46), pinLabelOffsets: padLabelSpots(2, 3)
+  },
+  {
+    id: "ctvib01-module", breakout: true, refPrefix: "M", category: "modules.sensors",
+    name: "0–5 V to 4–20 mA Current Loop Transmitter (CTVIB01, wire leads, approximate)", fallbackLabel: "CTVIB01",
+    keywords: ["4-20ma", "4-20 ma", "420ma", "0-5v", "voltage to current", "analog", "industrial", "eletechsup", "converter", "sensor"],
+    // The right-hand block shares its middle terminal between the supply and output.
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: -14, dy: 1}, {dx: -14, dy: 3}, {dx: 0, dy: 4}],
+    approximateFootprint: true, pinLabels: ["VCC", "GND", "VI+", "VI-", "OUT"], bodyColor: "#186a58",
+    ...moduleBoardMm(42, 21, 38.78, 5.42), pinLabelOffsets: [...padLabelSpots(0, 2), ...padLabelSpots(2, 1)]
+  },
+  recomR78e("E3.3", "r-78e3v3", 3.3),
+  recomR78e("E5.0", "r-78e5v0", 5),
+  recomR78e("E12", "r-78e12", 12),
   {
     // 03962A board, 26 × 17 mm, with cell protection: supply pads beside the USB socket, the cell
     // (B+, B-) and the protected output (OUT+, OUT-) at the far end.
-    id: "tp4056-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Li-ion Charger (TP4056, with protection)", fallbackLabel: "TP4056",
+    id: "tp4056-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Li-ion Charger (TP4056, with protection, approximate)", fallbackLabel: "TP4056",
     keywords: ["tp4056", "03962a", "lithium", "li-ion", "18650", "battery charger", "usb", "module"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 5}, {dx: 9, dy: 0}, {dx: 9, dy: 1}, {dx: 9, dy: 4}, {dx: 9, dy: 5}],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 5}, {dx: 9, dy: 0}, {dx: 9, dy: 1}, {dx: 9, dy: 4}, {dx: 9, dy: 5}], approximateFootprint: true,
     pinLabels: ["IN+", "IN-", "OUT+", "B+", "B-", "OUT-"], bodyColor: "#1c4f9c",
     ...moduleBoard(-0.62, -0.85, 9.62, 5.85), pinLabelOffsets: padLabelSpots(2, 4),
     front: {side: "left", what: "USB socket"}
@@ -1109,6 +1255,26 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabels: dualRowLabels(["TXO", "RXI", "RST", "GND", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9"], ["RAW", "GND", "RST", "VCC", "A3", "A2", "A1", "A0", "D13", "D12", "D11", "D10"]), bodyColor: "#b5302a",
     ...moduleBoard(-0.5, -1.5, 6.5, 11.5), pinLabelOffsets: dualRowLabelSpots(12)
   },
+  // VBAT and VBUS are printed BAT and USB on the boards: named here so the nets know them for rails. An
+  // RP2040 Feather has D24 and D25 where the others have A4 and A5.
+  featherBoard("feather-rp2040", "Adafruit Feather RP2040", ["rp2040", "raspberry pi", "circuitpython", "stemma qt", "usb-c", "4884"],
+    ["RST", "3V3", "3V3", "GND", "A0", "A1", "A2", "A3", "D24", "D25", "SCK", "MOSI", "MISO", "RX", "TX", "D4"], FEATHER_RIGHT),
+  // Its last pin, DB, is the serial port its messages come out of.
+  featherBoard("feather-esp32-s3", "Adafruit Feather ESP32-S3", ["esp32-s3", "esp32", "esp", "wifi", "bluetooth", "circuitpython", "stemma qt", "usb-c", "5323", "5477"],
+    featherLeft("3V3", "DB"), FEATHER_RIGHT),
+  featherBoard("feather-esp32-v2", "Adafruit Feather ESP32 V2", ["esp32", "esp", "huzzah", "pico-mini", "wifi", "bluetooth", "stemma qt", "usb-c", "5400"],
+    featherLeft("NC", "D37"), FEATHER_ESP32_RIGHT),
+  featherBoard("feather-huzzah32", "Adafruit Feather HUZZAH32 (ESP32)", ["huzzah32", "esp32", "esp", "wroom", "wifi", "bluetooth", "3405", "3591"],
+    featherLeft("NC", "D21"), FEATHER_ESP32_RIGHT),
+  featherBoard("feather-m0-express", "Adafruit Feather M0 Express", ["samd21", "atsamd21", "arm", "cortex-m0", "circuitpython", "3403"],
+    featherLeft("AREF", "GND"), FEATHER_RIGHT),
+  featherBoard("feather-m4-express", "Adafruit Feather M4 Express", ["samd51", "atsamd51", "arm", "cortex-m4", "circuitpython", "3857"],
+    featherLeft("AREF", "D4"), FEATHER_RIGHT),
+  featherBoard("feather-nrf52840", "Adafruit Feather nRF52840 Express", ["nrf52840", "nordic", "bluefruit", "bluetooth", "ble", "arm", "cortex-m4", "circuitpython", "4062"],
+    featherLeft("AREF", "D2"), FEATHER_RIGHT),
+  featherBoard("feather-32u4-basic", "Adafruit Feather 32u4 Basic Proto", ["32u4", "atmega32u4", "avr", "arduino", "usb hid", "2771"],
+    featherLeft("AREF", "GND").map(name => ({RX: "D0/RX", TX: "D1/TX"})[name] ?? name),
+    ["VBAT", "EN", "VBUS", "D13", "D12", "D11", "D10", "D9", "D6", "D5", "D3/SCL", "D2/SDA"]),
   pentawattAmp("tda2030a", "TDA2030A Power Amplifier", ["tda2030", "14w", "18w", "hi-fi"], ["IN+", "IN-", "V-", "OUT", "V+"]),
   pentawattAmp("tda2050", "TDA2050 Power Amplifier", ["32w", "hi-fi"], ["IN+", "IN-", "V-", "OUT", "V+"]),
   pentawattAmp("lm1875", "LM1875 Power Amplifier", ["lm1875t", "20w", "30w", "hi-fi", "gainclone"], ["IN+", "IN-", "V-", "OUT", "V+"]),
@@ -1121,7 +1287,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinOffsets: MULTIWATT_PINS,
     pinLabels: ["OUT1A", "OUT1B", "V+", "IN1", "NC", "MUTE", "STBY", "PGND", "SGND", "NC", "NC", "IN2", "V+", "OUT2B", "OUT2A"],
     pinLabelOffsets: staggeredLabelSpots(MULTIWATT_PINS),
-    ...moduleBoard(-0.36, -1.95, 7.36, -0.05)
+    ...moduleBoard(-0.476, -3.772, 7.476, 0.2)
   },
   {
     // BD135-BD140 and the like, driver transistors for an amp's output stage: 2.28 mm pitch formed to
@@ -1130,7 +1296,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: ["bd139", "bd140", "bd135", "bd136", "mje340", "to-126", "npn", "pnp", "driver", "audio"],
     pinOffsets: INLINE_3_PINS, pinLabels: ["E", "C", "B"],
     bodyOutline: rectangularOutline(-0.575, -0.63, 2.575, 0.63), iconFillsBody: true,
-    pinLabelOffset: {dx: 0, dy: -0.95}, valueLabelOffset: {dx: 1, dy: 0.15}
+    pinLabelOffset: {dx: 0, dy: -0.95}
   },
   // Fixed regulators in TO-220, for a board's main rail and for op amps' split supplies. The
   // negative ones have their own pin order, not the 78xx's.
@@ -1139,16 +1305,14 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     keywords: [`lm${part}`, `${Number(part.slice(2))}v`, "linear", "power supply", "split supply"],
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["IN", "GND", "OUT"],
-    bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    ...TO220
   })),
   ...["7905", "7912", "7915"].map((part): AdvancedComponentDefinition => ({
     id: `regulator-${part}`, refPrefix: "U", category: "ics.power", name: `${part} Negative Regulator (TO-220)`, fallbackLabel: part,
     keywords: [`lm${part}`, `-${Number(part.slice(2))}v`, "negative", "linear", "power supply", "split supply", "dual supply"],
     iconFile: "mosfet.svg",
     pinOffsets: INLINE_3_PINS, pinLabels: ["GND", "IN", "OUT"],
-    bodyOutline: MOSFET_BODY_OUTLINE, iconFillsBody: true,
-    pinLabelOffset: MOSFET_PIN_LABEL_OFFSET, valueLabelOffset: MOSFET_VALUE_LABEL_OFFSET
+    ...TO220
   })),
   // Small speakers have solder tabs on their frame, not PC pins, and those tabs' spacing varies, so
   // these are reached with stiff wire legs. The frame fills the holes it's drawn over.
@@ -1172,7 +1336,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     // the switch contacts, closed to T and S until a plug goes in.
     id: "phone-jack-mono", refPrefix: "J", category: "connectors", name: "Guitar Jack (6.35 mm mono, switched, formed)", fallbackLabel: "6.35",
     keywords: ["6.35mm", "1/4 inch", "quarter inch", "guitar", "ts", "phone jack", "neutrik", "nmj4hcd2", "instrument"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: -5, dy: 0}, {dx: 0, dy: -6}, {dx: -5, dy: -6}], pinLabels: ["T", "S", "TN", "SN"], front: JACK_OPENING,
+    pinOffsets: [{dx: 0, dy: 0}, {dx: -5, dy: 0}, {dx: 0, dy: -6}, {dx: -5, dy: -6}], pinLabels: ["T", "S", "TN", "SN"], front: PHONE_JACK_OPENING,
     ...moduleBoard(-7.76, -6.39, 2.69, 0.39),
     pinLabelOffsets: [LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS]
   },
@@ -1182,7 +1346,7 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     id: "phone-jack-stereo", refPrefix: "J", category: "connectors", name: "Guitar Jack (6.35 mm stereo, switched, formed)", fallbackLabel: "6.35",
     keywords: ["6.35mm", "1/4 inch", "quarter inch", "headphones", "trs", "phone jack", "neutrik", "nmj6hcd2", "balanced"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: -3, dy: 0}, {dx: -5, dy: 0}, {dx: 0, dy: -6}, {dx: -3, dy: -6}, {dx: -5, dy: -6}],
-    pinLabels: ["T", "R", "S", "TN", "RN", "SN"], front: JACK_OPENING,
+    pinLabels: ["T", "R", "S", "TN", "RN", "SN"], front: PHONE_JACK_OPENING,
     ...moduleBoard(-7.76, -6.39, 2.69, 0.39),
     pinLabelOffsets: [LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_ABOVE_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS, LABEL_BELOW_PINS]
   },
@@ -1262,6 +1426,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     iconOffset: {dx: 2, dy: -6.725}, iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: -0.62}
   },
+  ...DISCRETES,
+  ...THROUGH_HOLE_PARTS,
   ...[5, 6, 10, 14, 15, 20, 25, 30, 40, 50].map(brassSpacer),
 ];
 

@@ -1,18 +1,22 @@
 import {cssFont} from "../../board-render";
 import type {Font, GroupOptions, IconSize, Paint, Painter, PathData, Point, ShapeStyle, Stamp, Stroke, TextStyle} from "../../board-render";
 import {browserIcons} from "./browser-icons";
+import {PictureCache} from "./picture-cache";
 
 // The board renderer's Painter for a 2D canvas: the editor's board, PNG export and thumbnails.
-// Two things here are only about how a canvas shows pixels:
+// Three things here are only about how a canvas shows pixels:
 // - stamps are rendered once into a small sprite at exactly the size they end up on screen (one
 //   per zoom level), then copied. A board has thousands of holes and the editor redraws on every
 //   mouse move; and scaling one big sprite down instead breaks thin copper rings into blotches.
+// - the parts' pictures are kept as pixels too, once one is drawn again (picture-cache.ts): each is
+//   an SVG of a few hundred shapes, too many to draw afresh at every mouse move.
 // - unrotated text lands on whole device pixels, since glyphs on a fractional pixel look soft.
 
 const MAX_CACHED_SPRITES = 8;
 
 export class CanvasPainter implements Painter {
   private readonly sprites = new Map<string, HTMLCanvasElement>();
+  private readonly pictures = new PictureCache();
   // What an isolated group is drawn on before it's faded onto the canvas, kept between redraws.
   private layer?: HTMLCanvasElement;
 
@@ -112,7 +116,7 @@ export class CanvasPainter implements Painter {
   image(icon: string, x: number, y: number, w: number, h: number): boolean {
     const img = browserIcons.image(icon);
     if (!img) return false;
-    this.ctx.drawImage(img, x, y, w, h);
+    this.pictures.draw(this.ctx, icon, img, x, y, w, h);
     return true;
   }
 
@@ -204,7 +208,8 @@ export class CanvasPainter implements Painter {
 
   private toCanvasPaint(paint: Paint): string | CanvasGradient {
     if (typeof paint === "string") return paint;
-    const gradient = this.ctx.createLinearGradient(paint.x1, paint.y1, paint.x2, paint.y2);
+    const gradient = paint.kind === "radial" ? this.ctx.createRadialGradient(paint.cx, paint.cy, 0, paint.cx, paint.cy, paint.r)
+      : this.ctx.createLinearGradient(paint.x1, paint.y1, paint.x2, paint.y2);
     for (const stop of paint.stops) gradient.addColorStop(stop.offset, stop.color);
     return gradient;
   }

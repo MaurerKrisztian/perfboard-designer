@@ -38,6 +38,9 @@ export interface LayoutOptions {
   connections?: "auto" | "prefer-wires" | "labels";
   // Rewire an existing sheet in place, keeping all symbol positions.
   preservePositions?: boolean;
+  // Simultaneous symbol moves use the original sheet for connectivity, even
+  // when moving a single symbol first would temporarily short two pins.
+  positions?: ReadonlyMap<string, Pick<LayoutPart, "at" | "rotation" | "mirror">>;
 }
 
 const MAX_NAME = 40;
@@ -160,7 +163,10 @@ export function relayoutSchematic(sheet: SavedSchematic, options: LayoutOptions 
     || connections.nets.some(net => !net.pins.length || net.names.length > 1)) return sheet;
   const unused = connections.noConnects.flatMap(mark => mark.pin ? [layoutPin(mark.pin)] : []);
   const parts = sheet.symbols.map(symbol => {
-    if (symbol.locked || options.preservePositions) return symbol;
+    if (symbol.locked) return symbol;
+    const move = options.positions?.get(symbol.id);
+    if (move) return {...symbol, ...move};
+    if (options.preservePositions) return symbol;
     const {id, ref, part, variant} = symbol;
     return {id, ref, part, ...(variant ? {variant} : {})};
   });

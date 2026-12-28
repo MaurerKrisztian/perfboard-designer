@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 60" width="160" height="60" role="img" aria-label="Three-pin ceramic resonator, top view">
-  <path d="M12 3h136l9 12v30l-9 12H12L3 45V15Z" fill="#d87b28" stroke="#f7b66e" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M17 11h126" stroke="#f6a04e" stroke-width="5" stroke-linecap="round"/>
-  <path d="M17 49h126" stroke="#965017" stroke-width="4" stroke-linecap="round"/>
-  <text x="80" y="38" text-anchor="middle" fill="#382717" font-family="Arial,sans-serif" font-size="23" font-weight="bold">RES</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 157.5 59.1" width="157.5" height="59.1"><defs><linearGradient id="g0" x1=".21" y1="0" x2=".79" y2="1"><stop offset="0" stop-color="#e7a65d"/><stop offset=".5" stop-color="#e08a2a"/><stop offset="1" stop-color="#8b561a"/></linearGradient><linearGradient id="g1" x1=".21" y1="0" x2=".79" y2="1"><stop offset="0" stop-color="#e9ad6a"/><stop offset=".5" stop-color="#e3953d"/><stop offset="1" stop-color="#ca7c26"/></linearGradient><linearGradient id="g2" x1=".5" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><g transform="scale(19.685) translate(4.0005 1.5011)"><rect x="-3.97" y="-1.47" width="7.94" height="2.94" rx=".75" fill="url(#g0)" stroke="#653e13" stroke-width=".1"/><rect x="-3.59" y="-1.09" width="7.18" height="2.18" rx=".52" fill="url(#g1)"/><path d="M-3.4 -1.15h6.4v.5h-6.8z" fill="url(#g2)"/></g></svg>

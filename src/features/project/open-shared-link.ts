@@ -2,7 +2,8 @@ import {askConfirm, tell} from "../ask-dialog";
 import {ProjectFileError} from "../../project-file/read-project-file";
 import {decodeEmbeddedProject, linkedProjectName, readShareFragment, ShareLink} from "../../project-file/share-link";
 import {importSharedProject} from "./current-project";
-import {downloadHostedProject, hostedProjectAddress} from "./hosted-project";
+import {downloadHostedProject, hostedProjectAddress, isPublishedBoard} from "./hosted-project";
+import {loadExampleProjects, openExample, runExample} from "./open-example";
 import {fetchLiveProject, fetchStoredProject} from "./project-storage";
 import {fitToScreen} from "../zoom";
 import {reportUsage} from "../analytics";
@@ -12,17 +13,18 @@ import {reportUsage} from "../analytics";
 // (src/ui/dialogs/ShareDialog.tsx).
 
 // A link's `src` project, after the user agrees to it being downloaded: fetching it tells that
-// site about the visit. Undefined when they decline.
+// site about the visit. Undefined when they decline. A board published on the builds site is
+// Perfboard Designer's own, so it's fetched without asking.
 async function fetchHostedProject(link: Extract<ShareLink, {kind: "hosted"}>): Promise<unknown> {
   const url = hostedProjectAddress(link);
-  if (!await askConfirm("Open a project from another site?", `This link opens a project file from ${url.host}: ${url.href}. Download and open it?`, "Download and open")) return undefined;
+  if (!isPublishedBoard(url) && !await askConfirm("Open a project from another site?", `This link opens a project file from ${url.host}: ${url.href}. Download and open it?`, "Download and open")) return undefined;
   return downloadHostedProject(url);
 }
 
 // The project a link carries or points at, parsed but not yet checked; undefined when the user
 // declines downloading a hosted one. A stored project, or one shared by a live link, comes from
 // Perfboard Designer's own storage, so it's fetched without asking.
-function linkedProject(link: ShareLink): Promise<unknown> {
+export function linkedProject(link: ShareLink): Promise<unknown> {
   if (link.kind === 'hosted') return fetchHostedProject(link);
   if (link.kind === 'stored') return fetchStoredProject(link.id);
   if (link.kind === 'live') return fetchLiveProject(link.key);
@@ -30,11 +32,39 @@ function linkedProject(link: ShareLink): Promise<unknown> {
 }
 
 // The link's kind as its fragment says it, for counting (analytics.ts).
-const linkType = (link: ShareLink) =>
-  link.kind === 'embedded' ? link.format : link.kind === 'hosted' ? 'src' : link.kind === 'live' ? 'live' : 'p';
+function linkType(link: ShareLink) {
+  if (link.kind === 'embedded') return link.format;
+  if (link.kind === 'live') return 'live';
+  if (link.kind === 'stored') return 'p';
+  return isPublishedBoard(hostedProjectAddress(link)) ? 'build' : 'src';
+}
 
-// Opens the project in the address bar's fragment, if it holds a share link.
+// `#example=music-box` opens one of the examples (examples/, whose page on the site links here), and
+// `#example=music-box&run=1` opens it running in the simulator.
+async function openLinkedExample(id: string, run: boolean) {
+  try {
+    const {exampleId, exampleProjects} = await loadExampleProjects();
+    const example = exampleProjects.find(example => exampleId(example) === id);
+    if (!example) {
+      void tell("Couldn't find that example", "It may have been renamed. File › Open Example Project lists them all.");
+      return;
+    }
+    reportUsage({name: "open_shared_link", link_type: "example"});
+    (run ? runExample : openExample)(example);
+  } catch (err) {
+    console.error(err);
+    void tell("Couldn't open the example", "Check your connection and open the link again.");
+  }
+}
+
+// Opens the project in the address bar's fragment, if it holds a share link or names an example.
 async function openLinkedProject() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const example = params.get("example");
+  if (example) {
+    history.replaceState(null, '', location.pathname + location.search);
+    return openLinkedExample(example, params.get("run") === "1");
+  }
   const link = readShareFragment(location.hash);
   if (!link) return;
   // Off the address bar first, so reloading the page doesn't add the project again.

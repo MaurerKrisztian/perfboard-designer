@@ -8,6 +8,8 @@ export interface AccountUser {
   picture?: string;
   // May see the users list and ban (the Worker's ADMIN_EMAILS).
   admin?: boolean;
+  // Can review other people's builds. The Worker checks this grant on every request.
+  moderator?: boolean;
   // Whether they agreed to be emailed news (features, tips, articles) and deals on parts, and when:
   // absent until they've answered (src/features/account/email-consent.ts).
   emails?: {news: boolean; deals: boolean; at: number};

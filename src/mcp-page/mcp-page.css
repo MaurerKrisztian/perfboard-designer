@@ -187,6 +187,8 @@ summary code {
 }
 
 .setup {
+  /* As narrow as the page, whatever long command is in it: that scrolls by itself. */
+  min-width: 0;
   padding: 1.4rem 1.5rem;
   background: var(--surface);
   border: 1px solid var(--border);

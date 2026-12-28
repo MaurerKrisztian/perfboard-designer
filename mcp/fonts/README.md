@@ -1,4 +1,6 @@
-# Fonts for board pictures
+# Fonts
+
+## For board pictures
 
 The PNG pictures of a board (`render_board` with `format: "png"`, drawn by resvg in
 `src/board-png.ts`) can't use the system's fonts, so `build.mjs` bakes these in: Noto Sans for
@@ -15,3 +17,13 @@ done
 ```
 
 Licensed under the SIL Open Font License 1.1 (`OFL.txt`).
+
+## For the builds site
+
+`site/` is Barlow, the editor's typeface, which the builds site (`src/build-posts/site/`) serves itself, so no
+other server hears of a visit. `barlow-<weight>.woff2` has western Europe's letters and
+`barlow-ext-<weight>.woff2` the rest of the Latin ones, which a browser fetches only for a page that has them:
+the ranges are in `src/build-posts/site/layout.ts`. They're the `latin` and `latin-ext` files
+of the npm package `@fontsource/barlow` (5.3.1), unchanged.
+
+Also under the SIL Open Font License 1.1 (`site/OFL.txt`).

@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {AutoplaceOptions, DEFAULT_AUTOPLACE_OPTIONS, PlaceEffort, PlaceSpacing} from "../../project-file/autoplace/options";
+import {MAX_BREADBOARDS} from "../../project-file/breadboard";
 import {autoplaceParts, canUndoAutoplace, placeAgain, setAutoplaceSettings} from "../../features/autoplace";
 import {requiredPartsToPlace} from "../../features/parts-to-place";
 import {AutoplaceState} from "../../state/AutoplaceState";
@@ -86,6 +87,10 @@ export function AutoplaceDialog({onClose}: {onClose: () => void}) {
           )}
           <Toggle checked={settings.decouplingNearChips} onChange={decouplingNearChips => set({decouplingNearChips})} title="Decoupling capacitors by their chips"
             text="A capacitor between a chip's supply pins goes right beside them."/>
+          {breadboard && (
+            <Toggle checked={settings.addBreadboards} onChange={addBreadboards => set({addBreadboards})} title="Add breadboards"
+              text={`When the parts don't all fit, or can't all be wired: another below those there are, up to ${MAX_BREADBOARDS}, as far apart as a wide dev board needs to reach across.`}/>
+          )}
           <Toggle checked={thenRoute} onChange={setThenRoute} title="Wire it too"
             text="Once the parts are placed, the autorouter wires the board with its own settings: a step of its own to undo."/>
         </div>

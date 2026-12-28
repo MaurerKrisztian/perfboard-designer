@@ -13,10 +13,13 @@ import {Modal} from "../components/Modal";
 import {SegmentedControl} from "../components/SegmentedControl";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
+import {copyText} from "../lib/copy-text";
 import {openDialog} from "./dialog-store";
 import {ACCOUNTS, OwnedSnapshot} from "../../features/account/account-api";
 import {createSnapshot, deleteSnapshot, inAccount, listSnapshots, liveLinkOf, shareProject} from "../../features/account/account";
 import {GoogleButton} from "./SignInDialog";
+import {boardMovedOn, postOf, PUBLISHING} from "../../features/build-posts/build-posts";
+import {openPublishDialog} from "../posts/PublishDialog";
 import {AccountState} from "../../state/AccountState";
 
 // The Share dialog. Up to three kinds of link, one tab each, each a link with a Copy button:
@@ -106,27 +109,6 @@ function selectLink(input: HTMLInputElement | null) {
   input.scrollLeft = 0;
 }
 
-// Copies `text`. Resolves with whether it worked: the clipboard API needs a secure context, so
-// copying it from a hidden box is the fallback.
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const box = document.createElement("textarea");
-    box.value = text;
-    box.style.position = "fixed";
-    box.style.opacity = "0";
-    document.body.appendChild(box);
-    box.select();
-    try {
-      return document.execCommand("copy");
-    } finally {
-      box.remove();
-    }
-  }
-}
-
 export function ShareDialog({onClose}: {onClose: () => void}) {
   const hasDescription = useEditor(() => !!DescriptionState.current);
   const status = useEditor(() => AccountState.status);
@@ -167,6 +149,7 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
         {kind === "full" && <FullLink target={target}/>}
         {kind === "short" && <ShortLinks target={target} canCreate={canCreate}/>}
         {kind === "live" && canCreate && <LiveLink target={target}/>}
+        {PUBLISHING && <PublishCard/>}
         <div className="share-extras">
         <p className="share-note share-description">
           <Icon name="note"/>
@@ -186,6 +169,25 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+// Beyond a link: a page of the board's own that people and search engines can find.
+function PublishCard() {
+  const published = useEditor(() => (ProjectState.current ? postOf(ProjectState.current.id) : undefined));
+  // The board can't change while the dialog is open.
+  const [changed] = useState(() => (ProjectState.current ? boardMovedOn(ProjectState.current.id) : false));
+  return (
+    <button type="button" className="share-publish" onClick={() => openPublishDialog("share")}>
+      <span className="share-publish-leds" aria-hidden="true"><i/><i/><i/><i/></span>
+      <span>
+        <strong>{published ? "You've published this build" : "Built it? Give it a page of its own"}</strong>
+        <span>{published
+          ? changed ? "The board has changed since. Update it, or add photos." : "Add photos or change its story."
+          : "Add photos and its story. Others can find it, react to it and build it too."}</span>
+      </span>
+      <Icon name="chevron-right"/>
+    </button>
   );
 }
 

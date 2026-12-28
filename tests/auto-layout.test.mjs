@@ -4,7 +4,7 @@ import {after, test} from "node:test";
 import {createServer} from "vite";
 
 // Use the editor's existing TypeScript loader without opening a port or building the UI.
-const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false}, optimizeDeps: {disabled: true}});
+const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
 after(() => vite.close());
 const load = name => vite.ssrLoadModule(`/src/project-file/${name}.ts`);
 const {autoplace, withPlacement} = await load("autoplace/autoplace");

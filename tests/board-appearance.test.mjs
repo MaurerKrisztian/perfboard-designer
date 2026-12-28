@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {after, test} from "node:test";
 import {createServer} from "vite";
 
-const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false}, optimizeDeps: {disabled: true}});
+const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
 after(() => vite.close());
 const {DEFAULT_PERFBOARD_GRID, boardSizeMm} = await vite.ssrLoadModule("/src/project-file/board-size.ts");
 const {DEFAULT_APPEARANCES, BOARD_PRESETS} = await vite.ssrLoadModule("/src/project-file/board-appearance.ts");

@@ -1,7 +1,7 @@
 import {renderSchematicSvg} from "../../board-render";
 import {showWorkspace} from "../../features/schematic/workspace";
 import {WorkspaceState} from "../../state/WorkspaceState";
-import {breadboardShape} from "../../project-file/breadboard";
+import {breadboardSummary} from "../../project-file/breadboard";
 import {hasLayoutItems, initialLayout, LayoutEntries, layoutProject} from "../../project-file/layouts";
 import {useEffect, useRef} from "react";
 import {ProjectFile} from "../../project-file/project-file";
@@ -46,7 +46,7 @@ function readStoredFile(id: string): ProjectFile | undefined {
 // it's edited.
 const readFiles = new Map<string, {updatedAt: number; file?: ProjectFile}>();
 
-function storedFile(project: StoredProject): ProjectFile | undefined {
+export function storedFile(project: StoredProject): ProjectFile | undefined {
   const cached = readFiles.get(project.id);
   if (cached?.updatedAt === project.updatedAt) return cached.file;
   const file = readStoredFile(project.id);
@@ -56,13 +56,13 @@ function storedFile(project: StoredProject): ProjectFile | undefined {
 
 function describe(file: LayoutEntries): string {
   const parts = file.placedIcs.length + file.placedStandardComponents.length + file.placedAdvancedComponents.length;
-  const board = file.board.type === "breadboard" ? breadboardShape(file.board.size).name + " breadboard"
+  const board = file.board.type === "breadboard" ? breadboardSummary(file.board).name + " breadboard"
     : `${file.board.cols}×${file.board.rows} ${file.board.type}`;
   return `${board} · ${plural(parts, "part")} · ${plural(file.wires.length, "wire")}`;
 }
 
 function schematicOnly(file: ProjectFile) {
-  return file.schematic && !hasLayoutItems(file) && !file.breadboard && !(file.board.type === "stripboard" && file.board.cuts.length);
+  return file.schematic && !hasLayoutItems(file) && !file.breadboard && !file.board.panels && !(file.board.type === "stripboard" && file.board.cuts.length);
 }
 
 function ProjectSummary({file}: {file?: ProjectFile}) {
@@ -189,7 +189,7 @@ function CardMenuItem({icon, label, className, muted, onClick}: {icon: string; l
   );
 }
 
-function ProjectThumbnail({file}: {file: ProjectFile}) {
+export function ProjectThumbnail({file}: {file: ProjectFile}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvas.current) drawProjectThumbnail(canvas.current, layoutProject(file, initialLayout(file)));

@@ -5,54 +5,129 @@ import {LayoutState} from "../state/LayoutState";
 import {ViewState} from "../state/ViewState";
 import {RequirementsState} from "../state/RequirementsState";
 import {SchematicState} from "../state/SchematicState";
-import {BreadboardSize, breadboardShape} from "../project-file/breadboard";
+import {ToolState} from "../state/ToolState";
+import {
+  anyStacked, breadboardBoard, breadboardCount, BreadboardSetup, BreadboardSize, breadboardShape, BreadboardSpot, bridgeGap, MAX_BREADBOARDS,
+  sameBreadboards, withBreadboardAt, withoutBreadboard,
+} from "../project-file/breadboard";
+import {headerPitch, suitedGap, withLastBelowFirst} from "../project-file/breadboard-modules";
 import {resizedBreadboard} from "../project-file/breadboard-size";
 import {boardProgress, circuitFromBoard} from "../project-file/circuit";
 import {computeNets} from "../project-file/nets";
 import {checkBoard} from "../project-file/board-checks";
 import {fileVersionFor} from "../project-file/project-file";
 import {activeLayout, boardSnapshot, savedLayout} from "./project/save-project";
-import {layoutFromEntries, layoutName, replaceLayout} from "./layouts";
+import {isBoardEmpty, layoutFromEntries, layoutName, replaceLayout} from "./layouts";
 import {redrawCanvas} from "./draw-canvas";
 import {fitToScreen} from "./zoom";
 import {askConfirm} from "./ask-dialog";
-import {reportUsage} from "./analytics";
+import {BreadboardAction, reportUsage} from "./analytics";
 import {replaceRequirements} from "./required-nets";
 import {toggleRatsnest} from "./ratsnest-view";
 import {placeRequiredParts, requiredPartsToPlace} from "./parts-to-place";
 
 // The breadboard in the editor (src/features/layouts.ts has it as one of the project's two layouts):
-// its size, and what goes between it and the project's board: the circuit built on one brought onto
-// the other, as the project's required connections, so the other lists its parts to place and the
-// ratsnest shows what's left to wire.
+// its size, how many of them there are and where each stands, and what goes between it and the project's
+// board: the circuit built on one brought onto the other, as the project's required connections, so the
+// other lists its parts to place and the ratsnest shows what's left to wire.
 
-// The breadboard's size changed, keeping what still fits where it was (resizedBreadboard()), after
-// asking when anything doesn't. Resolves whether it changed.
-export async function setBreadboardSize(size: BreadboardSize): Promise<boolean> {
-  if (!BoardState.isBreadboard || size === BoardState.breadboardSize) return false;
-  const {entries, dropped} = resizedBreadboard(savedLayout(activeLayout()), size);
-  const lost = [
-    dropped.parts ? `${dropped.parts} part${dropped.parts === 1 ? "" : "s"}` : "",
-    dropped.wires ? `${dropped.wires} wire${dropped.wires === 1 ? "" : "s"}` : "",
-    dropped.notes ? `${dropped.notes} note${dropped.notes === 1 ? "" : "s"}` : "",
-  ].filter(Boolean);
+// The breadboards' size changed, keeping what still fits where it was, after asking when anything
+// doesn't. Resolves whether they changed, as the rest here do.
+export function setBreadboardSize(size: BreadboardSize) {
+  const board = BoardState.breadboard;
+  return setBreadboardSetup({...board, size, ...(board.gap === undefined ? {} : {gap: suitedGap(boardSnapshot(), size)})}, {action: "size"});
+}
+
+// Another breadboard at `spot` (one of breadboard.ts's freeSpots()): to the right of one there is, or below
+// it. The first one below another comes with a gap that lets a dev board go across the two; the ones after
+// it keep the gap there is.
+export function addBreadboard(spot: BreadboardSpot) {
+  const board = BoardState.breadboard;
+  return setBreadboardSetup({...withBreadboardAt(board, spot), gap: board.gap ?? gapToLeave(board.size)}, {action: "add"});
+}
+
+// Takes one of several breadboards away, by its letter, with what's on it and the wires to it.
+export function removeBreadboard(letter: string) {
+  const board = BoardState.breadboard;
+  if (!board.arrangement) return Promise.resolve(false);
+  return setBreadboardSetup(withoutBreadboard(board, letter), {action: "remove", removed: letter});
+}
+
+export function setBreadboardGap(gap: number) {
+  return setBreadboardSetup({...BoardState.breadboard, gap}, {action: "gap"});
+}
+
+// How two breadboards can be had for a dev board to go across: by the gap between those there are, where
+// one is below another; else, while nothing's on them, by moving the last of them there, or by adding one.
+// Undefined with no way left.
+export function wayToSpan(): "gap" | "move" | "add" | undefined {
+  const board = BoardState.breadboard;
+  if (anyStacked(board)) return "gap";
+  if (board.arrangement && isBoardEmpty()) return "move";
+  return breadboardCount(board) < MAX_BREADBOARDS ? "add" : undefined;
+}
+
+// Two breadboards, one `gap` rows below the other, for a dev board to go across.
+export function spanTwoBreadboards(gap: number) {
+  const way = wayToSpan();
+  if (!way) return Promise.resolve(false);
+  const board = BoardState.breadboard;
+  const setup = way === "add" ? withBreadboardAt(board) : way === "move" ? withLastBelowFirst(board) ?? board : board;
+  return setBreadboardSetup({...setup, gap}, {action: way});
+}
+
+// How far apart, in holes, the header rows of the dev board in hand are; undefined with none, or with
+// one longer than the breadboard.
+export function armedPitch(): number | undefined {
+  const tool = ToolState.active;
+  if (tool.kind !== "ic") return undefined;
+  const {name, category, widthPin, heightPin, rotationAngle: rotation} = tool.template;
+  return headerPitch({name, category, widthPin, heightPin, rotation}, BoardState.breadboard.size);
+}
+
+// Boards far enough apart for the dev board in hand, else for the widest the project has or waits to
+// place.
+function gapToLeave(size: BreadboardSize): number {
+  const armed = armedPitch();
+  return (armed === undefined ? undefined : bridgeGap(size, armed)) ?? suitedGap(boardSnapshot(), size);
+}
+
+interface BreadboardChange {
+  action: BreadboardAction;
+  // The letter of the one taken away.
+  removed?: string;
+}
+
+// The breadboards made `setup`, as one undoable step.
+export async function setBreadboardSetup(setup: BreadboardSetup, {action, removed}: BreadboardChange): Promise<boolean> {
+  const next = breadboardBoard(setup);
+  if (!BoardState.isBreadboard || sameBreadboards(next, BoardState.breadboard)) return false;
+  // As it's given, since the letters left in it say which of the boards stay.
+  const {entries, dropped} = resizedBreadboard(savedLayout(activeLayout()), setup);
+  const lost = Object.entries({part: dropped.parts, wire: dropped.wires, note: dropped.notes})
+    .flatMap(([what, n]) => n ? [`${n} ${what}${n === 1 ? "" : "s"}`] : []);
   if (lost.length) {
     const what = lost.length > 1 ? `${lost.slice(0, -1).join(", ")} and ${lost[lost.length - 1]}` : lost[0];
-    const shape = breadboardShape(size);
-    if (!await askConfirm(
-      `Change to a ${shape.name.toLowerCase()} breadboard?`,
-      `${sentence(what)} won't fit on it and will be removed. Undo restores the previous size and its contents.`,
-      "Change size", true,
-    )) return false;
+    const {title, why, confirm} = questionFor(action, next.size, removed);
+    if (!await askConfirm(title, `This removes ${what} ${why}. Undo brings everything back.`, confirm, true)) return false;
   }
+  const tool = ToolState.active;
   replaceLayout(layoutFromEntries(entries));
+  // Keep the module in hand after fitting the boards to it.
+  if (tool.kind === "ic") ToolState.active = tool;
   redrawCanvas();
   fitToScreen(true);
-  reportUsage({name: "breadboard", breadboard_action: "size"});
+  reportUsage({name: "breadboard", breadboard_action: action});
   return true;
 }
 
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// What's asked before a change that takes things off the board: "This removes 2 parts … ." The board added
+// for a dev board in hand may move the others further apart.
+function questionFor(action: BreadboardAction, size: BreadboardSize, removed?: string): {title: string; why: string; confirm: string} {
+  if (removed) return {title: `Remove breadboard ${removed}?`, why: "on it or wired to it", confirm: "Remove board"};
+  if (action === "size") return {title: `Change to ${breadboardShape(size).name.toLowerCase()}?`, why: "that won't fit", confirm: "Change size"};
+  return {title: "Change the gap?", why: "that reached across it", confirm: "Change gap"};
+}
 
 // The layout not being edited as a project file of its own (layouts.ts's layoutProject()), with
 // the project's circuit; undefined for a breadboard never opened.

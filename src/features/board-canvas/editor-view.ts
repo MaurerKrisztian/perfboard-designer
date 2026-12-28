@@ -31,7 +31,8 @@ function selectedItems(): BoardItem[] {
 
 function hoveredItems(): BoardItem[] {
   const items: BoardItem[] = [];
-  if (DotState.hoverDot) items.push({kind: "hole", at: toGridPos(DotState.hoverDot)});
+  // Only a real hole: not the gap between boards, nor where a breadboard has none.
+  if (DotState.hoverHole) items.push({kind: "hole", at: toGridPos(DotState.hoverHole)});
   const line = LineState.hoverLine ? LineState.lines.indexOf(LineState.hoverLine) : -1;
   if (line >= 0) items.push({kind: "wire", index: line});
   const glass = SeeThroughState.hovered;
@@ -46,7 +47,6 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
       ? {solderSide: true, holeLabels: true, build: building.build}
       : {style: ViewState.boardStyle, partLabels: ViewState.showPartLabels, holeLabels: true, build: building.build};
   }
-  if (ViewState.solderSide) return {solderSide: true, holeLabels: true};
   const start = ToolState.pendingStart;
   const tool = ToolState.active;
   // While a required net's pins are being picked, they're what's lit.
@@ -56,6 +56,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
   const ratsnest = ratsnestView(project);
   const seeThrough = PartState.parts.filter(isSeeThrough).map(part => part.ref);
   return {
+    ...(ViewState.solderSide ? {solderSide: true} : {}),
     zoom: ViewState.zoom, style: ViewState.boardStyle,
     partLabels: ViewState.showPartLabels,
     holeLabels: true,

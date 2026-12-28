@@ -13,7 +13,7 @@ export class ViewState {
   // Shift is held down: a click of the wire or solder path tool bends it even on a hole it would
   // connect to, which its preview shows (see select.ts, wire-tool.ts).
   static shiftHeld = false;
-  // The board shown from below for soldering (solder-view.ts): read-only while it's on.
+  // The board shown from below, mirrored (solder-view.ts): wired and edited there on that side.
   static solderSide = false;
   // The board shown in 3D (src/features/board-3d/), edited there as on the flat board.
   static board3d = false;

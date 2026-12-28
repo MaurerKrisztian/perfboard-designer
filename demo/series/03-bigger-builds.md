@@ -2,10 +2,10 @@
 
 **About 14 minutes** · intermediate · Hole by Hole, part 3 of 4.
 **Project:** the metronome from part 2 gets its knob, speaker, switches and power jack on the case (it
-ends as `examples/555-metronome-off-board.json`'s board); an HX711 module the library doesn't have,
-for a kitchen scale; the stereo TDA2030A amplifier (`examples/stereo-tda2030a-amplifier.json`), its
+ends as `demo/fixtures/555-metronome-off-board.json`'s board); an HX711 module the library doesn't have,
+for a kitchen scale; the stereo TDA2030A amplifier (`demo/fixtures/stereo-tda2030a-amplifier.json`), its
 second channel made by duplicating the first; the greenhouse controller
-(`examples/greenhouse-controller.json`) with a dev board on female headers.
+(`demo/fixtures/greenhouse-controller.json`) with a dev board on female headers.
 **Covers:** parts off the board (the room round it, placing on the case, the five ways a lead meets
 the board, leads in 3D), custom parts (a module drawn pin by pin, a chip, a part in a known package),
 pin names on a placed part, the custom parts file, getting round a big board, selecting several,
@@ -156,8 +156,8 @@ Chapters
 Keys from this video: Shift-click add to the selection, Shift-drag select a box, Ctrl+A select all, Ctrl+C / Ctrl+X / Ctrl+V copy, cut, paste, Ctrl+D duplicate, arrow keys move one hole, N note, F focus, 0 fit
 
 Open the editor: https://perfboarddesigner.com/app/
-The metronome with its case parts: {{board: examples/555-metronome-off-board.json}}
-The stereo amplifier: {{board: examples/stereo-tda2030a-amplifier.json}}
+The metronome with its case parts: {{board: demo/fixtures/555-metronome-off-board.json}}
+The stereo amplifier: {{board: demo/fixtures/stereo-tda2030a-amplifier.json}}
 User guide, parts off the board: https://perfboarddesigner.com/guide/#off-board
 User guide, custom parts: https://perfboarddesigner.com/guide/#custom-ics
 

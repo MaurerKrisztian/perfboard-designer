@@ -281,8 +281,10 @@ export class BoardMarksLayer {
         const textures = new Set<Texture>();
         const originals = new Set<Material>();
         const see = (material: Material) => {
-          texturesOf(material).forEach(texture => textures.add(texture));
-          if (!kit.isShared(material)) originals.add(material);
+          if (!kit.isShared(material)) {
+            texturesOf(material).forEach(texture => textures.add(texture));
+            originals.add(material);
+          }
           const copy = material.clone();
           copy.transparent = true;
           copy.opacity = Math.min(copy.opacity, 1) * 0.5;

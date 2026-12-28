@@ -57,6 +57,26 @@ const SHAPES: Record<TwoTerminalSymbol, Shape> = {
       painter.line([{x: 11, y: -11}, {x: 11, y: 11}], stroke(paint, 3));
     },
   },
+  photodiode: {
+    length: 22,
+    draw(painter, paint) {
+      SHAPES.diode.draw(painter, paint);
+      for (const x of [-5, 4]) drawArrow(painter, {x: x + 8, y: -23}, {x, y: -13}, paint.line, 1.8, 4.5);
+    },
+  },
+  tvs: {
+    length: 22,
+    draw(painter, paint) {
+      SHAPES.diode.draw(painter, paint);
+      painter.path("M 5 -14 L 11 -11 M 11 11 L 17 14", {stroke: stroke(paint, 3)});
+    },
+  },
+  ferrite: {
+    length: 32,
+    draw(painter, paint) {
+      painter.path("M -16 0 H 16 M -4 -10 L 12 -10 L 4 10 L -12 10 Z", {stroke: stroke(paint, 2)});
+    },
+  },
   // Filled with the LED's own colour, its light going out above it.
   led: {
     length: 22,

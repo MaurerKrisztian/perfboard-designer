@@ -6,7 +6,7 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/watch/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.8</priority>
     <video:video>
       <video:thumbnail_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.jpg</video:thumbnail_loc>
@@ -15,6 +15,58 @@
       <video:content_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.mp4</video:content_loc>
       <video:duration>554</video:duration>
       <video:publication_date>2026-12-06T20:00:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/watch/circuit-simulator/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/circuit-simulator.jpg</video:thumbnail_loc>
+      <video:title>Simulate a 555 LED blinker before you solder</video:title>
+      <video:description>Change the supply voltage, measure the blink rate on the oscilloscope and see why a flashing LED can still draw too much current. Then fix it by changing one resistor.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/circuit-simulator.mp4</video:content_loc>
+      <video:duration>64</video:duration>
+      <video:publication_date>2026-12-25T20:59:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/watch/simulator-tour/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/circuit-simulator-tour.jpg</video:thumbnail_loc>
+      <video:title>Power up your circuit before you solder it</video:title>
+      <video:description>A tour of the circuit simulator: run an LED chaser, slow time down, start a motor through a relay, give it too much voltage, find a missing wire and play a guitar through two diodes.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/circuit-simulator-tour.mp4</video:content_loc>
+      <video:duration>209</video:duration>
+      <video:publication_date>2026-12-26T21:30:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/watch/multi-board/</loc>
+    <lastmod>2026-12-28</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/multi-board.jpg</video:thumbnail_loc>
+      <video:title>Connect multiple boards in one project</video:title>
+      <video:description>Add a stripboard beside a perfboard, connect them with jumpers, then rotate the boards and inspect the wiring in 3D.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/multi-board.mp4</video:content_loc>
+      <video:duration>57</video:duration>
+      <video:publication_date>2026-12-28T12:00:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/watch/breadboards/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/breadboards.jpg</video:thumbnail_loc>
+      <video:title>One circuit across two breadboards</video:title>
+      <video:description>Fit an ESP32 across two breadboards, then watch Perfboard Designer place 11 parts for an LED chaser, wire all 11 nets and show the result in 3D.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/breadboards.mp4</video:content_loc>
+      <video:duration>25</video:duration>
+      <video:publication_date>2026-12-25T11:20:00+01:00</video:publication_date>
     </video:video>
   </url>
   <url>
@@ -44,17 +96,40 @@
     </video:video>
   </url>
   <url>
+    <loc>https://perfboarddesigner.com/watch/community-builds/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/community-builds.jpg</video:thumbnail_loc>
+      <video:title>How to publish your perfboard build</video:title>
+      <video:description>See how to give your perfboard or stripboard project a page of its own, with a 3D view, the layout, its parts list and your story, and how others can open a copy and build it.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/community-builds.mp4</video:content_loc>
+      <video:duration>38</video:duration>
+      <video:publication_date>2026-12-23T16:00:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
     <loc>https://perfboarddesigner.com/app/</loc>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://perfboarddesigner.com/guide/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://perfboarddesigner.com/guide/audio-processing/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/examples/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://perfboarddesigner.com/learn/</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
@@ -89,12 +164,12 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/learn/testing-your-board/</loc>
-    <lastmod>2026-11-09</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://perfboarddesigner.com/learn/555-led-blinker/</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
@@ -117,7 +192,7 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/privacy/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <priority>0.3</priority>
   </url>
 </urlset>

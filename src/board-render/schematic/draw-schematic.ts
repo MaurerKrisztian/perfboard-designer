@@ -18,6 +18,7 @@ const G = SCHEMATIC_GRID_PX;
 
 export interface SchematicView {
   theme?: SchematicTheme;
+  switchPosition?: (id: string) => number;
   // Items by itemKey() ("symbol:<id>", "wire:3"), drawn selected or under the pointer.
   selected?: ReadonlySet<string>;
   hovered?: string;
@@ -77,7 +78,7 @@ export function drawSchematic(
   for (const symbol of schematic.symbols) {
     const key = itemKey({kind: "symbol", id: symbol.id});
     const state = selected.has(key) ? "selected" : view.hovered === key ? "hovered" : litSymbols.has(symbol.id) ? "lit" : "plain";
-    drawSymbolArt(painter, symbol, symbolStyle(palette, state), view.pinNumbers ?? true);
+    drawSymbolArt(painter, symbol, symbolStyle(palette, state), view.pinNumbers ?? true, view.switchPosition?.(symbol.id));
   }
 
   schematic.labels.forEach((label, i) => {

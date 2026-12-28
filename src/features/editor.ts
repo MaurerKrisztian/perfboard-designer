@@ -18,6 +18,7 @@ import {trackSolderSide} from "./solder-view";
 import {restoreBoard3d, trackBoard3d} from "./board-3d/board-3d";
 import {trackBoardNets} from "./board-nets";
 import {trackBuildMode} from "./build-mode";
+import {trackSimulation} from "./simulation/simulate-mode";
 import {trackSeeThrough} from "./see-through";
 import {listenForPlannedPlacements} from "./parts-to-place";
 import {DEFAULT_PERFBOARD_GRID} from "../project-file/board-size";
@@ -27,6 +28,7 @@ import {startOpeningSharedLinks} from "./project/open-shared-link";
 import {startAccount} from "./account/account";
 import {startSchematicEditor} from "./schematic/schematic-editor";
 import {trackLayouts} from "./layouts";
+import {trackBuildPosts} from "./build-posts/build-posts";
 
 // The editor core's two entry points for the UI (src/ui/). Everything else the UI does goes through
 // the functions of the feature modules, and it hears about changes through editor-events.ts.
@@ -70,10 +72,12 @@ export function startEditor() {
   trackBoardNets();
   trackLayouts();
   trackBuildMode();
+  trackSimulation();
   trackSeeThrough();
   listenForPlannedPlacements();
   // Before the projects, so a first project made then is kept in the signed-in account too.
   startAccount();
+  trackBuildPosts();
   startProjects();
   requestAnimationFrame(() => fitToScreen(true));
   startOpeningSharedLinks();

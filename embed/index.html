@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <!-- Google Analytics, only where the visitor has accepted it on the site itself: in a frame, consent.js doesn't ask. -->
+    <script src="../consent.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- One board in 3D, for a frame on another page (a published build's). What it shows is in its link's fragment. -->
+    <meta name="robots" content="noindex" />
+    <title>A board in 3D | Perfboard Designer</title>
+    <meta name="theme-color" content="#0b1411" />
+    <link rel="icon" type="image/png" href="../favicon.png" />
+    <link rel="stylesheet" href="/src/embed-page/embed-page.css" />
+</head>
+
+<body>
+  <main id="embed">
+    <p class="embed-note" id="embedNote" role="status">Loading the board…</p>
+    <noscript><p class="embed-note">The 3D view needs JavaScript.</p></noscript>
+  </main>
+  <script type="module" src="/src/embed-page/embed-page.ts"></script>
+</body>
+</html>

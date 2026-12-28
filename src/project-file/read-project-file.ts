@@ -1,3 +1,6 @@
+import {assembly, MAX_BOARD_SIDE, MAX_PANELS} from "./panels";
+import {panelProblem} from "./edit-panels";
+import type {Panel} from "./project-file";
 import {cornerHole} from "./mounting-holes";
 import {readMounting} from "./mounting";
 import {GRID_PITCH_PX, GridPos, holesAlong, pxToGrid} from "./grid";
@@ -7,10 +10,12 @@ import {
 } from "./project-file";
 import {BoardRefs, refPrefixFor} from "./part-refs";
 import {
-  catalogDefinitionFor, CUSTOM_PART_ID, CustomPartPin, CustomPartSpec, customPartShape, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
+  newFootprint, plannedCatalogDefinitionFor, CUSTOM_PART_ID, CustomPartPin, CustomPartSpec, customPartShape, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
 } from "../parts/custom-parts";
+import {CORRECTED_FOOTPRINT} from "../parts/footprint-corrections";
 import {AdvancedComponentDefinition} from "../parts/advanced-component-definitions";
 import {advancedPinCount} from "../parts/part-geometry";
+import {keptDatasheetLink} from "../parts/datasheets";
 import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
 import {readRequirements, RequiredPart} from "./requirements";
@@ -22,7 +27,7 @@ import {MAX_OFF_BOARD_SPACE} from "./off-board";
 import {readAppearance} from "./board-appearance";
 import {keptHoleNames} from "./hole-names";
 import {readSchematic} from "./schematic/read-schematic";
-import {breadboardBoard, breadboardShape, isBreadboardSize} from "./breadboard";
+import {breadboardBoard, BreadboardSize, isBreadboardSize, readArrangement} from "./breadboard";
 import {placedEntries} from "./part-plans";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
@@ -40,7 +45,7 @@ export interface ReadProjectResult {
 const NOT_A_PROJECT = "This file isn't a Perfboard Designer project.";
 // A bigger board almost certainly means a corrupt or hostile file, and building it would hang the
 // tab. Far beyond any real perfboard (the largest preset is 29 x 43).
-export const MAX_BOARD_SIDE = 500;
+export {MAX_BOARD_SIDE};
 
 type Entry = Record<string, unknown>;
 
@@ -98,6 +103,7 @@ function readCustomIc(entry: Entry): SavedCustomIc | undefined {
     heightPin,
     pinDescription: pinLabels(entry.pinDescription),
     ...(typeof entry.category === "string" ? {category: entry.category} : {}),
+    ...optional("datasheet", keptDatasheetLink(entry.datasheet)),
   };
 }
 
@@ -113,12 +119,13 @@ export function readCustomPart(value: unknown): CustomPartSpec | undefined {
   const refPrefix = typeof entry.refPrefix === "string" && REF_PREFIX.test(entry.refPrefix) ? entry.refPrefix.toUpperCase() : undefined;
   const id = text(entry.id)?.slice(0, 64);
   const name = text(entry.name)?.trim().slice(0, 60);
+  const datasheet = optional("datasheet", keptDatasheetLink(entry.datasheet));
   // A known package decides the size and the pins' holes; only the pins' names are read.
   const shapeId = text(entry.shape)?.trim().slice(0, 64);
   const shape = customPartShape(shapeId);
   if (shape) {
     const labels = Array.isArray(entry.pins) ? entry.pins.map(item => text(asEntry(item)?.label)?.trim().slice(0, MAX_LABEL_LENGTH) ?? "") : [];
-    return shapedPartSpec(shape, {...(id ? {id} : {}), name: name || shape.name, ...(refPrefix ? {refPrefix} : {}), labels});
+    return shapedPartSpec(shape, {...(id ? {id} : {}), name: name || shape.name, ...(refPrefix ? {refPrefix} : {}), labels, ...datasheet});
   }
   const cols = wholeCount(entry.cols);
   const rows = wholeCount(entry.rows);
@@ -141,7 +148,7 @@ export function readCustomPart(value: unknown): CustomPartSpec | undefined {
     ...(id ? {id} : {}), name: name || "Custom Module",
     ...(refPrefix ? {refPrefix} : {}), cols, rows, pins, ...(color ? {color} : {}),
     // A package this build doesn't have: drawn as a plain module, and kept for one that has it.
-    ...(shapeId ? {shape: shapeId} : {}),
+    ...(shapeId ? {shape: shapeId} : {}), ...datasheet,
   };
 }
 
@@ -164,7 +171,7 @@ export function readRequiredPart(value: unknown): RequiredPart | undefined {
     const isCustom = entry.custom !== undefined || definitionId === CUSTOM_PART_ID;
     const custom = isCustom ? readCustomPart(entry.custom) : undefined;
     if (isCustom && !custom) return undefined;
-    const def = catalogDefinitionFor({definitionId, custom});
+    const def = plannedCatalogDefinitionFor({definitionId, custom});
     if (!def?.pinOffsets.length) return undefined;
     const rows = wholeCount(entry.rows) ?? 1;
     const cols = wholeCount(entry.cols) ?? 1;
@@ -186,6 +193,7 @@ export function readRequiredPart(value: unknown): RequiredPart | undefined {
     return {
       kind: "ic", name, widthPin, heightPin, pinDescription: pinLabels(entry.pinDescription),
       ...(typeof entry.category === "string" ? {category: entry.category} : {}),
+      ...optional("datasheet", keptDatasheetLink(entry.datasheet)),
     };
   }
   return undefined;
@@ -278,7 +286,7 @@ class Reader {
   // version doesn't say.
   board(entry: Entry): SavedBoard {
     const space = this.space ? {offBoardSpace: this.space} : {};
-    if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return breadboardBoard(entry.size, this.space);
+    if (entry.type === "breadboard" && isBreadboardSize(entry.size)) return readBreadboardBoard(entry.size, entry, this.space);
     const holeNames = keptHoleNames(entry.holeNames);
     const details = {...space, ...(holeNames ? {holeNames} : {})};
     if (entry.type !== "stripboard") return {...this.perfboard(entry.appearance), ...details};
@@ -356,17 +364,39 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 17: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard and version 17 the enclosure. A version 2 board
+// Versions 2 to 20: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards, version 20 the enclosure. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
 
 function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
   if (!boardEntry) throw new ProjectFileError(NOT_A_PROJECT);
   const r = readerFor(boardEntry, version);
   if (!r) throw new ProjectFileError(NOT_A_PROJECT);
-  const board = version >= 3 ? r.board(boardEntry) : r.perfboard();
+  let board = version >= 3 ? r.board(boardEntry) : r.perfboard();
+  if (boardEntry.panels !== undefined) {
+    if (boardEntry.type !== "perfboard" || !Array.isArray(boardEntry.panels) || boardEntry.panels.length > MAX_PANELS)
+      throw new ProjectFileError("Invalid board assembly.");
+    const panels = boardEntry.panels.map((raw): Panel => {
+      const p = asEntry(raw);
+      if (!p || p.panels !== undefined || p.offBoardSpace !== undefined
+        || typeof p.id !== "string" || typeof p.x !== "number" || typeof p.y !== "number"
+        || typeof p.cols !== "number" || typeof p.rows !== "number" || (p.type !== "perfboard" && p.type !== "stripboard"))
+        throw new ProjectFileError("Invalid board in assembly.");
+      const local = new Reader(p.cols, p.rows);
+      const single = local.board(p);
+      if (single.type === "breadboard" || local.skipped) throw new ProjectFileError("Invalid panel or cut.");
+      const name = text(p.name)?.trim().slice(0, 32);
+      return {...single, id: p.id, x: p.x, y: p.y, ...(name ? {name} : {})};
+    });
+    try {
+      board = assembly(panels, r.space);
+    } catch (error) {
+      throw new ProjectFileError((error as Error).message);
+    }
+    if (board.cols !== r.cols || board.rows !== r.rows) throw new ProjectFileError("Assembly dimensions do not match its boards.");
+  }
   const {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = readLayout(r, data, version, board);
 
   const customIcs = r.list(data.customIcs, readCustomIc);
@@ -391,8 +421,24 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   });
   // Any version may have one as well (version 16), older readers skipping it.
   const breadboard = readBreadboard(data.breadboard, result.project);
-  if (breadboard.layout) result.project.breadboard = breadboard.layout;
+  if (breadboard.layout) {
+    result.project.breadboard = breadboard.layout;
+    result.project.version = fileVersionFor(result.project);
+  }
+  if (board.panels) {
+    const problem = panelProblem(result.project);
+    if (problem) throw new ProjectFileError(problem);
+  }
   return {...result, skipped: result.skipped + schematicSkipped + breadboard.skipped};
+}
+
+function readBreadboardBoard(size: BreadboardSize, entry: Entry, space: number) {
+  // A `count` alone, from before breadboards could stand beside each other: so many, one below another.
+  const {count} = entry;
+  const stack = count === 2 || count === 3 || count === 4 ? ["A", "B", "C", "D"].slice(0, count) : undefined;
+  const arrangement = readArrangement(entry.arrangement) ?? stack;
+  const gap = typeof entry.gap === "number" ? entry.gap : undefined;
+  return breadboardBoard({size, arrangement, gap}, space);
 }
 
 // A reader for a board entry's grid: its size (a breadboard's from what size it is), and the space
@@ -400,7 +446,7 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
 function readerFor(boardEntry: Entry, version: GridVersion): Reader | undefined {
   const space = version >= 3 ? offBoardSpaceOf(boardEntry) : 0;
   if (version >= 3 && boardEntry.type === "breadboard" && isBreadboardSize(boardEntry.size)) {
-    const shape = breadboardShape(boardEntry.size);
+    const shape = readBreadboardBoard(boardEntry.size, boardEntry, space);
     return new Reader(shape.cols, shape.rows, space);
   }
   const cols = wholeCount(boardEntry.cols);
@@ -447,6 +493,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
       rotation: rotation(entry.rotation), pinDescription: pinLabels(entry.pinDescription), at,
       ...optional("mounting", readMounting({name: text(entry.name) ?? "Component", category: text(entry.category)}, entry.mounting)),
       ...(typeof entry.category === "string" ? {category: entry.category} : {}),
+      ...optional("datasheet", keptDatasheetLink(entry.datasheet)),
     };
   });
 
@@ -467,9 +514,9 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
     if (isCustom && !custom) return undefined;
     const rows = wholeCount(entry.rows) ?? 1;
     const cols = wholeCount(entry.cols) ?? 1;
-    const def = catalogDefinitionFor({definitionId, custom});
+    const def = plannedCatalogDefinitionFor({definitionId, custom});
     const drill = entry.cornerMount === true && !custom && def?.spacerHeightMm && board.type !== "breadboard"
-      && board.appearance?.mounting && Array.isArray(entry.at) && entry.at.length === 2
+      && (board.panels || board.appearance?.mounting) && Array.isArray(entry.at) && entry.at.length === 2
       && cornerHole(board, [entry.at[0], entry.at[1]]);
     const at = drill ? drill.corner : place(entry.at);
     if (!at) return undefined;
@@ -479,6 +526,8 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
       ...(drill ? {cornerMount: true as const} : {}),
       ...optional("mounting", readMounting({definitionId, custom}, board.type === "breadboard" && def?.gridSizable ? undefined : entry.mounting)),
       ...(entry.upright === true && def?.uprightBody ? {upright: true as const} : {}),
+      // Only this says it's not the footprint from before a correction, which it otherwise keeps.
+      ...(entry.footprint === CORRECTED_FOOTPRINT ? newFootprint({definitionId, custom}) : {}),
       ...optional("value", text(entry.value)), ...(custom ? {custom} : {}),
       ...optional("pinDescription", pinNames(entry.pinDescription, def, rows, cols)),
     };
@@ -497,7 +546,7 @@ function readBreadboard(value: unknown, project: ProjectFile): {layout?: SavedBr
   const boardEntry = data && asEntry(data.board);
   if (!data || !boardEntry || boardEntry.type !== "breadboard" || !isBreadboardSize(boardEntry.size)) return {skipped: data ? 1 : 0};
   const r = readerFor(boardEntry, PROJECT_FILE_VERSION) as Reader;
-  const board = breadboardBoard(boardEntry.size, r.space);
+  const board = readBreadboardBoard(boardEntry.size, boardEntry, r.space);
   const read = readLayout(r, data, PROJECT_FILE_VERSION, board);
   // Nothing on a breadboard is soldered, and it has no underside to wire: a solder path is left
   // out, a jumper said to be underneath lies on top.
@@ -524,6 +573,7 @@ function matchBoardParts(layout: SavedBreadboardLayout, project: ProjectFile) {
     const twin = sameAs(entry.instanceId);
     if (twin?.kind === "ic" && twin.entry.name === entry.name && twin.entry.heightPin * twin.entry.widthPin === entry.heightPin * entry.widthPin) {
       Object.assign(entry, {ref: twin.entry.ref, pinDescription: {...twin.entry.pinDescription}});
+      if (twin.entry.datasheet) entry.datasheet = twin.entry.datasheet; else delete entry.datasheet;
     } else if (entry.instanceId && ids.has(entry.instanceId)) entry.instanceId = undefined;
   }
   for (const entry of layout.placedStandardComponents) {

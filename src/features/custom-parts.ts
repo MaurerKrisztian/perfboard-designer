@@ -9,7 +9,7 @@ import {setActiveTool} from "./active-tool";
 // listed beside it and made in CustomShapeDialog.tsx. Kept in this browser's localStorage, and
 // merged in from boards that use them and from parts library files.
 // A placed part keeps the spec it was placed with, so editing or deleting an entry here never
-// changes a board.
+// changes a board, but for a new link to its datasheet (edit-custom-part.ts).
 
 const STORAGE_KEY = "custom_parts";
 
@@ -87,9 +87,9 @@ export class CustomParts {
   }
 }
 
-// The same part apart from its id.
+// The same part apart from its id and where its datasheet is.
 function sameShape(a: CustomPartSpec, b: CustomPartSpec): boolean {
-  const shape = (spec: CustomPartSpec) => JSON.stringify({...spec, id: undefined});
+  const shape = (spec: CustomPartSpec) => JSON.stringify({...spec, id: undefined, datasheet: undefined});
   return shape(a) === shape(b);
 }
 

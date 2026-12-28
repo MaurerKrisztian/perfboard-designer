@@ -34,6 +34,7 @@ export function partFromEntry(saved: PartEntry, dotAt: (at: GridPos) => IDot): P
     if (entry.instanceId) ic.instanceId = entry.instanceId;
     ic.category = isCategoryId(entry.category) ? entry.category : isModuleName(entry.name) ? "modules.custom" : "ics.custom";
     ic.rotationAngle = entry.rotation;
+    ic.datasheet = entry.datasheet;
     ic.topLeftDot = dotAt(entry.at);
     return ic;
   }
@@ -50,6 +51,7 @@ export function partFromEntry(saved: PartEntry, dotAt: (at: GridPos) => IDot): P
   const component = new PlacedAdvancedComponent(entry.definitionId, dotAt(entry.at), entry.rotation);
   component.mounting = entry.mounting;
   component.upright = entry.upright;
+  component.footprint = entry.footprint;
   if (entry.custom) component.custom = entry.custom;
   if (entry.pinDescription) component.pinDescription = entry.pinDescription;
   component.ref = entry.ref;

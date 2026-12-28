@@ -2,7 +2,7 @@ import type {RequiredPart} from "../../project-file/requirements";
 import type {CustomPartSpec} from "../../parts/custom-parts";
 import {getAdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {getComponentDefinition} from "../../parts/component-definitions";
-import {catalogDefinitionFor} from "../../parts/custom-parts";
+import {plannedCatalogDefinitionFor} from "../../parts/custom-parts";
 import {advancedPinCount} from "../../parts/part-geometry";
 import {keptPinNames} from "../../parts/pin-names";
 import {SchematicState} from "../../state/SchematicState";
@@ -42,6 +42,7 @@ export function icPlan(ic: Ic): RequiredPart {
   return {
     kind: "ic", name: ic.name, widthPin: ic.widthPin, heightPin: ic.heightPin,
     pinDescription: {...ic.pinDescription}, ...(ic.category ? {category: ic.category} : {}),
+    ...(ic.datasheet ? {datasheet: ic.datasheet} : {}),
   };
 }
 
@@ -62,7 +63,7 @@ export function planName(part: RequiredPart): string {
 // or else its definition's.
 export function planPinNames(part: RequiredPart): string[] | undefined {
   if (part.kind !== "advanced-component") return undefined;
-  const def = catalogDefinitionFor(part);
+  const def = plannedCatalogDefinitionFor(part);
   if (!def) return undefined;
   return Array.from({length: advancedPinCount(def, part.rows ?? 1, part.cols ?? 1)}, (_, i) => part.pinDescription?.[i + 1] ?? def.pinLabels?.[i] ?? "");
 }
@@ -71,7 +72,7 @@ export function planPinNames(part: RequiredPart): string[] | undefined {
 // Pin names keeps them).
 export function withPlanPinNames(part: RequiredPart, names: readonly string[]): RequiredPart {
   if (part.kind !== "advanced-component") return part;
-  const def = catalogDefinitionFor(part);
+  const def = plannedCatalogDefinitionFor(part);
   if (!def) return part;
   const kept = keptPinNames(Object.fromEntries(names.map((name, i) => [i + 1, name])), def, advancedPinCount(def, part.rows ?? 1, part.cols ?? 1));
   const {pinDescription, ...rest} = part;

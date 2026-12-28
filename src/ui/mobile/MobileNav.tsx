@@ -10,6 +10,7 @@ import {BuildState} from "../../state/BuildState";
 import {WorkspaceState} from "../../state/WorkspaceState";
 import {BoardState} from "../../state/BoardState";
 import {armedPick, pickSchematic, SchematicPick} from "../schematic/schematic-tool-picks";
+import {useSimulating} from "../simulation/SimulationLazy";
 
 // The phone layout's toolbar along the bottom (hidden on wider screens): Select, Wire and Solder
 // pick a tool (on the schematic: Select, Wire and Label); Add, Nets and More slide up a sheet over
@@ -19,6 +20,8 @@ export function MobileNav() {
   const sheet = useStore(layoutStore, layout => layout.sheet);
   // In build mode the Nets sheet is the build guide.
   const building = useEditor(() => BuildState.on);
+  // While the circuit runs it's the simulation's scope and readings.
+  const simulating = useSimulating();
   const schematic = useEditor(() => WorkspaceState.focus === "schematic");
   const schematicTool = useEditor(armedPick);
   const breadboard = useEditor(() => BoardState.isBreadboard);
@@ -68,7 +71,8 @@ export function MobileNav() {
           <span className="nav-add-disc"><Icon name="plus" className="nav-icon"/></span><span>Add</span>
         </button>
         <button {...sheetButton("nets")}>
-          <Icon name={building && !schematic ? "list-check" : "nets"} className="nav-icon"/><span>{building && !schematic ? "Steps" : "Nets"}</span>
+          <Icon name={simulating ? "wave" : building && !schematic ? "list-check" : "nets"} className="nav-icon"/>
+          <span>{simulating ? "Scope" : building && !schematic ? "Steps" : "Nets"}</span>
         </button>
         <button {...sheetButton("more")}><Icon name="more" className="nav-icon"/><span>More</span></button>
       </nav>

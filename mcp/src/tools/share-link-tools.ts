@@ -5,7 +5,7 @@ import {
 } from "../editor";
 import {holdProject, previewLink, saveHeldProject} from "../project-handles";
 import {expectNetsFor, expectNetsInput, keepExpectNets, projectIdInput, projectInput, projectSource, withExpectedNets} from "../project-source";
-import {validateProject} from "../validate";
+import {validateLayout} from "../validate";
 import {failure, reply} from "../reply";
 import {errorMessage} from "../text";
 import {boardImageUrl} from "../board-image";
@@ -54,7 +54,8 @@ export function registerShareLinkTools(server: McpServer, DEFAULT_EDITOR_URL: st
     const revision = from.held?.revision;
     const nets = from.held ? keepExpectNets(from.held, expectNets) : expectNetsFor(expectNets).expectNets;
     if (from.held && (expectNets || from.held.revision !== revision)) await saveHeldProject(from.held);
-    const {ok, project: validated, problems} = validateProject(from.held?.project ?? from.raw, nets);
+    // The build it opens on: a circuit only on breadboards is checked there.
+    const {ok, project: validated, problems} = validateLayout(from.held?.project ?? from.raw, undefined, nets);
     // The link carries expectNets as the project's required connections, as a kept project has them.
     const read = validated && !from.held ? withExpectedNets(validated, nets) : validated;
     if (!read || (!ok && !allowErrors)) {

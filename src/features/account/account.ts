@@ -204,7 +204,7 @@ export async function deleteAccount() {
   const email = AccountState.user?.email;
   if (!email) return;
   if (!await askConfirm("Delete your account?",
-    "Your account, synced projects and live links will be deleted. Local projects stay in this browser. Public snapshots stay online and you’ll lose access to delete them. Remove any you want to take down in My shared links first.",
+    "Your account, synced projects, live links and published builds will be deleted. Local projects stay in this browser. Public snapshots stay online and you’ll lose access to delete them. Remove any you want to take down in My shared links first.",
     "Delete my account", true)) return;
   try {
     await deleteAccountOnServer();
@@ -217,9 +217,11 @@ export async function deleteAccount() {
   void tell("Your account is deleted", "Its projects are still in this browser, saved here only.");
 }
 
-async function snapshotRequest<T>(action: () => Promise<T>): Promise<T> {
+// Asks the account for something as whoever is signed in. If it turns the session away, they're signed out here too.
+// Signed out already, throws `signInFirst`.
+export async function accountRequest<T>(action: () => Promise<T>, signInFirst: string): Promise<T> {
   const account = AccountState.user;
-  if (!account || AccountState.status !== "signed-in") throw new Error("Sign in to manage snapshot links.");
+  if (!account || AccountState.status !== "signed-in") throw new Error(signInFirst);
   try {
     return await action();
   } catch (err) {
@@ -228,6 +230,7 @@ async function snapshotRequest<T>(action: () => Promise<T>): Promise<T> {
   }
 }
 
+const snapshotRequest = <T>(action: () => Promise<T>) => accountRequest(action, "Sign in to manage snapshot links.");
 export const createSnapshot = (...args: Parameters<typeof storeSnapshot>) => snapshotRequest(() => storeSnapshot(...args));
 export const listSnapshots = (cursor?: string) => snapshotRequest(() => fetchSnapshots(cursor));
 

@@ -1,3 +1,4 @@
+import {panelCuts} from "./panels";
 import {GridPos} from "./grid";
 import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
@@ -79,7 +80,7 @@ export function comparePins(a: NetPin, b: NetPin): number {
 }
 
 // A pin as people and programs name it: "D1.K" for a polarized lead, else "U1.8".
-export function pinId(pin: NetPin): string {
+export function pinId(pin: Pick<NetPin, "ref" | "kind" | "label" | "pin">): string {
   return pin.kind === "standard-component" && pin.label ? `${pin.ref}.${pin.label}` : `${pin.ref}.${pin.pin}`;
 }
 
@@ -114,12 +115,12 @@ export function boardPins(project: ProjectFile): NetPin[] {
 
 export function computeNets(project: ProjectFile): Netlist {
   const board = project.board;
-  const cuts = new Set(board.type === "stripboard" ? board.cuts.map(key) : []);
+  const cuts = new Set(panelCuts(board).map(key));
   // A breadboard's places with no hole (its channel, its margins…) hold nothing: as a cut hole,
   // what's put there joins nothing.
   if (board.type === "breadboard") {
     for (let col = 0; col < board.cols; col++) {
-      for (let row = 0; row < board.rows; row++) if (!breadboardHole(board.size, [col, row])) cuts.add(key([col, row]));
+      for (let row = 0; row < board.rows; row++) if (!breadboardHole(board, [col, row])) cuts.add(key([col, row]));
     }
   }
 
@@ -139,14 +140,15 @@ export function computeNets(project: ProjectFile): Netlist {
   let isolated = 0;
   const nodeAt = (at: GridPos) => cuts.has(key(at)) ? `cut#${isolated++}` : key(at);
 
-  if (board.type === "stripboard") {
-    const horizontal = board.strips === "horizontal";
-    const along = horizontal ? board.cols : board.rows;
-    const across = horizontal ? board.rows : board.cols;
+  for (const p of board.panels ?? [{...board, x: 0, y: 0}]) {
+    if (p.type !== "stripboard") continue;
+    const horizontal = p.strips === "horizontal";
+    const along = horizontal ? p.cols : p.rows;
+    const across = horizontal ? p.rows : p.cols;
     for (let line = 0; line < across; line++) {
       for (let i = 1; i < along; i++) {
-        const prev: GridPos = horizontal ? [i - 1, line] : [line, i - 1];
-        const here: GridPos = horizontal ? [i, line] : [line, i];
+        const prev: GridPos = horizontal ? [p.x + i - 1, p.y + line] : [p.x + line, p.y + i - 1];
+        const here: GridPos = horizontal ? [p.x + i, p.y + line] : [p.x + line, p.y + i];
         if (!cuts.has(key(prev)) && !cuts.has(key(here))) union(key(prev), key(here));
       }
     }
@@ -154,7 +156,7 @@ export function computeNets(project: ProjectFile): Netlist {
 
   // A breadboard's contacts: each column's two strips of five holes, and each rail.
   if (board.type === "breadboard") {
-    for (const strip of breadboardStrips(board.size)) {
+    for (const strip of breadboardStrips(board)) {
       for (let i = 1; i < strip.length; i++) union(key(strip[i - 1]), key(strip[i]));
     }
   }

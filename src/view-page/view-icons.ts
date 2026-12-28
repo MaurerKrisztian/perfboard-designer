@@ -23,11 +23,20 @@ const ICONS = {
   // A soldering iron, its tip dripping: the build guide.
   "iron": `<path d="M4 20l5-5" stroke-width="4"/><path d="M9 15l6.5-6.5L20 4"/><path d="m13.8 6.8 3.4 3.4"/><path d="M20.5 8.5v2.5"/>`,
   "check": `<path d="M4 12.5l5 5L20 6.5"/>`,
+  // An open book: a part's datasheet.
+  "datasheet": `<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2z"/><path d="M12 6.5v14"/>`,
   "cut": `<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>`,
   "solder-path": `<path d="M5 5v14h14" stroke-width="4" opacity=".5"/><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>`,
   "chevron-left": `<path d="m15 18-6-6 6-6"/>`,
   "chevron-right": `<path d="m9 18 6-6-6-6"/>`,
   "undo": `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
+  "play": `<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>`,
+  "pause": `<path d="M8.5 5v14M15.5 5v14" stroke-width="3.4"/>`,
+  "restart": `<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 3.5v5h5"/>`,
+  // A trace on a scope, and its probe.
+  "wave": `<path d="M2 12c2-8 5-8 7 0s5 8 7 0c1-4 2.5-6 4-6"/>`,
+  "probe": `<path d="m3 21 4.5-4.5"/><path d="m7 13.5 3.5 3.5 8.8-8.8a2.5 2.5 0 0 0-3.5-3.5z"/><path d="m13 7.5 3.5 3.5"/>`,
+  "to-bottom": `<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16" stroke-width="3.5" opacity=".5"/>`,
   "sparkle": `<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>`,
 } as const;
 

@@ -1,3 +1,4 @@
+import {panelCuts, stripsAt, withPanelCuts} from "./panels";
 import {boardMountings, topPinAccess} from "./mounting";
 import {GridPos} from "./grid";
 import {holeName, NamedBoard} from "./hole-names";
@@ -12,7 +13,7 @@ import {advancedDefinitionFor} from "../parts/custom-parts";
 import {CATALOG_CATEGORIES} from "../parts/catalog-categories";
 import {BUILD_STAGES, BuildStage, buildStageFor, buildStageInfo, buildStageRank} from "../parts/build-stages";
 import {isOnBoard, offBoardRefs} from "./off-board";
-import {fittingText, wireFittings} from "./wire-fittings";
+import {betweenBoards, isLead, fittingText, wireFittings} from "./wire-fittings";
 import {pluggedParts} from "./plugged-parts";
 import {WireLength, wireLengths, wireLengthText} from "./wire-lengths";
 
@@ -87,7 +88,8 @@ function wireEnds(wire: SavedWire): string {
   return `${a}-${b}`;
 }
 
-function wireStage(wire: SavedWire): BuildStage {
+function wireStage(wire: SavedWire, project: Pick<ProjectFile, "board">): BuildStage {
+  if (runsOffBoard(wire, project)) return betweenBoards(wire, project.board) ? "boards" : "offboard";
   if (isSolderPath(wire)) return solderPathHoles(wire).length <= 2 ? "bridges" : "wiring";
   return isBottomWire(wire) ? "wiring" : "links";
 }
@@ -107,12 +109,14 @@ function isCopperSide(item: BuildItem, project: ProjectFile): boolean {
 // A dev board is placed as a chip, but it's soldered in, not plugged into a socket.
 const isModuleRow = (row: PartListRow | undefined) => !!row?.category?.startsWith("modules");
 
-// A wire running off the board, to a part there (off-board.ts): wired once that part's on the case.
+// A wire running off its board: to a part on the case (off-board.ts), wired once that part's there, or
+// to another board (panels.ts), wired once both are done.
 const runsOffBoard = (wire: SavedWire, project: Pick<ProjectFile, "board">) =>
-  [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(project.board, at));
+  isLead(wire, project.board);
 
-// Everything to do to build the board, each in its automatic stage, in the automatic order. Parts
-// off the board, and the wires to them, go last, before the test: the board is done by then. A part
+// Everything to do to build the board, each in its automatic stage, in the automatic order. The
+// wires between boards, then the parts off the board and the wires to them, go last, before the
+// test: the board is done by then. A part
 // plugged into female headers goes in after the test, as a chip does, and isn't soldered.
 export function boardBuildItems(project: ProjectFile): BuildItem[] {
   const rows = new Map(partList(project).map(row => [row.ref, row]));
@@ -121,8 +125,8 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
   const plugged = pluggedParts(project);
   const mounts = boardMountings(project, plugged);
 
-  if (project.board.type === "stripboard") {
-    for (const at of [...project.board.cuts].sort(byPosition)) items.push({kind: "cut", key: `cut:${holeKey(at)}`, at, stage: "cuts"});
+  if (project.board.type === "stripboard" || project.board.panels) {
+    for (const at of panelCuts(project.board).sort(byPosition)) items.push({kind: "cut", key: `cut:${holeKey(at)}`, at, stage: "cuts"});
   }
 
   const seenEnds = new Map<string, number>();
@@ -130,7 +134,7 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
     const ends = wireEnds(wire);
     const repeat = seenEnds.get(ends) ?? 0;
     seenEnds.set(ends, repeat + 1);
-    items.push({kind: "wire", key: `wire:${ends}${repeat ? `#${repeat}` : ""}`, index, stage: runsOffBoard(wire, project) ? "offboard" : wireStage(wire)});
+    items.push({kind: "wire", key: `wire:${ends}${repeat ? `#${repeat}` : ""}`, index, stage: wireStage(wire, project)});
   });
 
   const id = (entry: PartEntry) => entry.instanceId ?? entry.ref;
@@ -206,12 +210,13 @@ function andList(names: string[]): string {
 // The parts that sit over a link on the component side, which has to be on the board before they go
 // in: a chip or fixed-pin part over the holes its body covers (a chip's middle), a two-lead part over
 // the line between its leads. A link passing over one of a part's pins, or bending there, goes over
-// that part instead; one ending at a pin goes in with it (tieLinksToParts()). A surface-mount part is
-// on the other side, the copper side.
+// that part instead, unless it ends under it; one ending at a pin goes in with it (tieLinksToParts()).
+// A surface-mount part is on the other side, the copper side.
 function partsOver(wire: SavedWire, allParts: PartPins[]): string[] {
   const parts = allParts.filter(part => part.side !== "bottom");
   const route = new Set(solderPathHoles(wire).map(holeKey));
-  const passed = new Set([...route].filter(key => key !== holeKey(wire.from) && key !== holeKey(wire.to)));
+  const ends = [holeKey(wire.from), holeKey(wire.to)];
+  const passed = new Set([...route].filter(key => !ends.includes(key)));
   const legs = wireLegs(wire);
   const crossesLeads = (lead: WireLeg) => holesAlong(lead).some(hole => route.has(holeKey(hole.at)))
     || legs.some(leg => {
@@ -219,6 +224,7 @@ function partsOver(wire: SavedWire, allParts: PartPins[]): string[] {
       return !!meet && meet.u > 0 && meet.u < 1;
     });
   return parts.filter(part => {
+    if (part.coveredHoles.some(at => ends.includes(holeKey(at)))) return true;
     if (part.pins.some(pin => passed.has(holeKey(pin.at)))) return false;
     if (part.coveredHoles.some(at => route.has(holeKey(at)))) return true;
     return part.kind === "standard-component" && part.pins.length === 2 && crossesLeads({from: part.pins[0].at, to: part.pins[1].at});
@@ -499,6 +505,25 @@ export function buildTickKey(item: BuildItem, project: ProjectFile): string {
   return item.key;
 }
 
+// Every tick's key before and after the boards were moved, turned or resized (edit-panels.ts), in the
+// same order: what's on a board goes with it, so what's been built stays built.
+export function movedBuildTicks(before: ProjectFile, after: ProjectFile): {from: string[]; to: string[]} {
+  // That edit keeps parts' identities and the order of wires and cuts, but not where they are.
+  const ticksOf = (project: ProjectFile) => {
+    const cuts = panelCuts(project.board).map(holeKey);
+    return new Map(boardBuildItems(project).map(item => [
+      item.kind === "wire" ? `wire:${item.index}` : item.kind === "cut" ? `cut:${cuts.indexOf(holeKey(item.at))}` : item.key,
+      buildTickKey(item, project),
+    ]));
+  };
+  const now = ticksOf(after);
+  const moved = [...ticksOf(before)].flatMap(([thing, from]) => {
+    const to = now.get(thing);
+    return to === undefined || to === from ? [] : [{from, to}];
+  });
+  return {from: moved.map(tick => tick.from), to: moved.map(tick => tick.to)};
+}
+
 // The holes an item is soldered into: a part's pins, a jumper's ends, every hole of a solder path,
 // a cut's hole. A chip plugged in and the test solder nothing.
 export function buildItemHoles(item: BuildItem, project: ProjectFile): GridPos[] {
@@ -544,7 +569,8 @@ export function buildStepView(project: ProjectFile, steps: BuildStep[], index: n
   wireIndexes.sort((a, b) => a - b);
   const newIndex = new Map(wireIndexes.map((index, i) => [index, i]));
   const keep = <T extends {ref: string}>(entries: T[]) => entries.filter(entry => partRefs.has(entry.ref));
-  const board = project.board.type === "stripboard" ? {...project.board, cuts} : project.board;
+  const board = project.board.panels ? {...project.board, panels: withPanelCuts(project.board.panels, cuts)}
+    : project.board.type === "stripboard" ? {...project.board, cuts} : project.board;
   const built: ProjectFile = {
     version: project.version,
     board,
@@ -621,6 +647,7 @@ function testedWithout(project: ProjectFile): string {
 
 // What a wire is, as its line in the build guide and the wire lengths call it.
 export function wireWhat(wire: SavedWire, project: Pick<ProjectFile, "board">): string {
+  if (betweenBoards(wire, project.board)) return "Jumper between boards";
   if (runsOffBoard(wire, project)) return "Wire off the board";
   if (isBottomWire(wire)) return "Wire link on the copper side";
   return !isSolderPath(wire) ? "Wire link" : solderPathHoles(wire).length <= 2 ? "Solder bridge" : "Bare wire";
@@ -772,7 +799,7 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
         if (!pin || there === undefined) continue;
         const hole = holeName(project.board, at);
         if (access.get(holeKey(at))?.bottomHeader && (topLink || isBottomWire(wire))) {
-          const fix = project.board.type === "stripboard" ? "use a free hole on the same strip" : "bridge from a free adjacent hole";
+          const fix = stripsAt(project.board, at) ? "use a free hole on the same strip" : "bridge from a free adjacent hole";
           add(item.key, `${pinName(pin)} blocks ${hole} on both sides. Before building, ${fix}`);
           continue;
         }
@@ -781,7 +808,7 @@ function wireTips(steps: BuildStep[], project: ProjectFile): Map<string, string>
           continue;
         }
         if (!access.get(holeKey(at))?.thin) {
-          const fix = project.board.type === "stripboard" ? "use a free hole on the same uncut strip"
+          const fix = stripsAt(project.board, at) ? "use a free hole on the same uncut strip"
             : "bridge from a free adjacent hole or run the jumper underneath";
           add(item.key, `${pinName(pin)} blocks ${hole}. Before building, ${fix}`);
           continue;

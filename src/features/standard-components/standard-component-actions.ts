@@ -5,6 +5,7 @@ import type {Part} from "../../interfaces/placed-part.interface";
 import {redrawCanvas} from "../draw-canvas";
 import {ComponentUnit, isLed, LedColor, ledColorLabel} from "../../parts/component-definitions";
 import {formatComponentValue, parseComponentValue} from "../../parts/component-value";
+import {commonNumbers} from "../../parts/datasheets";
 import {SelectionState} from "../../state/SelectionState";
 import {askText} from "../ask-dialog";
 
@@ -21,6 +22,8 @@ export const COMMON_VALUES: Record<ComponentUnit, string[]> = {
   "H": ["10µH", "100µH", "1mH", "10mH"],
 };
 
+// What to type for a part that's sold under many numbers.
+export const numberExample = (numbers: string[]): string => `e.g. ${numbers.slice(0, 2).join(", ")}`;
 
 function recordEdit(part: Part, from: ReturnType<typeof partFacts>) {
   const to = partFacts(part);
@@ -39,7 +42,8 @@ export function setSelectedLedColor(color: LedColor | undefined) {
 }
 
 // Asks for the selected part's value; an empty answer clears it. A part with a unit only takes a
-// value that reads as one (stored formatted, e.g. "4.7kΩ"), unless its definition allows free text.
+// value that reads as one (stored formatted, e.g. "4.7kΩ"), unless its definition allows free text. A
+// part sold under many numbers (a transistor) offers the usual ones, each with a datasheet.
 export async function setSelectedComponentValue() {
   const selected = SelectionState.part;
   const component = selected?.kind === "ic" ? undefined : selected;
@@ -51,7 +55,12 @@ export async function setSelectedComponentValue() {
   const name = definition?.name ?? "part";
   const title = `${component.ref} ${name} value`;
   if (!unit) {
-    const value = await askText({title, value: component.value || "", placeholder: "e.g. 220Ω, 10µF, 5V"});
+    const numbers = commonNumbers(component.definitionId);
+    const value = await askText({
+      title, value: component.value || "",
+      placeholder: numbers.length ? numberExample(numbers) : "e.g. 220Ω, 10µF, 5V",
+      ...(numbers.length ? {message: "Give its part number, and its datasheet is a click away.", suggestions: numbers} : {}),
+    });
     if (value !== null) {
       component.value = value.trim() ? value.trim() : undefined;
       recordEdit(component, from);

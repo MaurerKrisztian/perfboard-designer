@@ -3,7 +3,7 @@
 **About 16 minutes** · beginners · Hole by Hole, part 1 of 4.
 **Project:** the 555 LED blinker on a 20 × 15 perfboard, built on camera from an empty board (it ends
 as `examples/perfboard-555-blinker.json`'s board), then the same circuit on stripboard
-(`examples/stripboard-555-blinker.json`); `examples/board-checks-perfboard.json` for the mistakes.
+(`examples/stripboard-555-blinker.json`); `demo/fixtures/board-checks-perfboard.json` for the mistakes.
 **Covers:** the editor, the tour, board size and the hole names round the edge, the parts library,
 placing each kind of part, values and colour bands, LED colours, wires by dragging and with the wire
 tool, colours and widths, solder paths, what joins and what doesn't, Connect to Wire, a jumper on the
@@ -171,7 +171,7 @@ This board, and how to solder and test it: https://perfboarddesigner.com/learn/5
 How to plan a perfboard layout: https://perfboarddesigner.com/learn/perfboard-layout/
 How to wire a perfboard: https://perfboarddesigner.com/learn/perfboard-wiring/
 Stripboard layout: https://perfboarddesigner.com/learn/stripboard-layout/
-The board of seventeen mistakes: {{board: examples/board-checks-perfboard.json}}
+The board of seventeen mistakes: {{board: demo/fixtures/board-checks-perfboard.json}}
 User guide: https://perfboarddesigner.com/guide/
 
 Hole by Hole
@@ -195,10 +195,7 @@ thumbnail). Text: "Your first board". Badge: 1.
 ## Making it
 
 - **Reused:** `lib/blinker.cjs` builds this exact board part by part and stops if it ends anywhere
-  else; here it runs at a teaching pace. The tour's clips (`tour/parts.cjs`, `values-colors.cjs`,
-  `wires.cjs`, `wires-join.cjs`, `reshape-wire.cjs`, `solder-paths.cjs`, `nets.cjs`, `polarity.cjs`,
-  `circuit-view.cjs`, `solder-side.cjs`, `strips-cuts.cjs`) do most of these moves already, and
-  `demo/scenes/05-stripboard.cjs` the stripboard's.
+  else. Here it runs at a teaching pace. Use `demo/scenes/05-stripboard.cjs` for the stripboard.
 - **New:** the split-screen opening; the "Connected?" card and the challenge's clock
   (`lib/overlays.cjs`); the stripboard built from the example with its links and cuts taken off; for
   the challenge, a copy of the checks board without its hole notes, which name each mistake. The

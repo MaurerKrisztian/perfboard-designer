@@ -113,6 +113,8 @@ export interface RouteCosts {
   bend: number;
   // Crossing another wire (Infinity: never).
   crossing: number;
+  // Breadboard: going over a hole with a lead or another wire's end in it (Infinity: never).
+  arch: number;
   // Starting a wire: cutting, stripping and soldering one more piece. Per kind of wire.
   jumperStart: number;
   solderStart: number;
@@ -125,10 +127,14 @@ export interface RouteCosts {
   joint: number;
   // The joint at the free end of a bridge next to a pin.
   bridgeJoint: number;
-  // Each step a top jumper runs under a part's body (Infinity: never), and under the body of a part
-  // it goes to a pin of (a standing capacitor's, a screw terminal's). DIP_BODY overrides both.
+  // Each step a top jumper runs under a part's body (Infinity: never; on a breadboard, whose jumpers
+  // are loose, only where there's no other way), and under the body of a part it goes to a pin of (a
+  // standing capacitor's, a screw terminal's). DIP_BODY overrides both.
   underPart: number;
   underOwn: number;
+  // Breadboard: ending a jumper in a hole a part stands over, to be plugged in before it: only where
+  // there's no other.
+  hiddenEnd: number;
   // Stripboard: each hole of strip a net takes, and each cut made.
   copperStep: number;
   cut: number;
@@ -136,15 +142,16 @@ export interface RouteCosts {
   linkBend: number;
 }
 
-export function routeCosts(options: AutorouteOptions): RouteCosts {
+export function routeCosts(options: AutorouteOptions, boardType: BoardType = "perfboard"): RouteCosts {
   const look = {
-    straight: {bend: 5, crossing: 30, start: 3},
-    balanced: {bend: 2, crossing: 16, start: 2},
-    short: {bend: 0.6, crossing: 8, start: 1.5},
+    straight: {bend: 5, crossing: 30, arch: 24, start: 3},
+    balanced: {bend: 2, crossing: 16, arch: 12, start: 2},
+    short: {bend: 0.6, crossing: 8, arch: 6, start: 1.5},
   }[options.look];
   return {
     bend: look.bend,
     crossing: options.crossings === "never" ? Infinity : look.crossing,
+    arch: options.crossings === "never" ? Infinity : look.arch,
     jumperStart: look.start,
     solderStart: 0.5,
     solderStep: options.wires === "both" ? 1.85 : 1,
@@ -152,8 +159,9 @@ export function routeCosts(options: AutorouteOptions): RouteCosts {
     diagonal: Math.SQRT2 * 1.1,
     joint: 3,
     bridgeJoint: 0.25,
-    underPart: options.underParts ? 4 : Infinity,
+    underPart: options.underParts ? 4 : boardType === "breadboard" ? 9 : Infinity,
     underOwn: 2,
+    hiddenEnd: 40,
     copperStep: 0.2,
     cut: 2,
     linkBend: 2.5,

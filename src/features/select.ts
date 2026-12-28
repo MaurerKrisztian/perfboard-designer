@@ -48,6 +48,18 @@ let pendingBox: {clientX: number; clientY: number; from: Point} | undefined;
 // A box's redraw waits for the next frame, so a fast pointer doesn't redraw the board per pixel.
 let boxFrame = 0;
 
+// A press waiting for the drag threshold still belongs to the old view.
+export function cancelMouseGesture() {
+  pendingPan = undefined;
+  pendingWire = undefined;
+  pendingReshape = undefined;
+  pendingBox = undefined;
+  if (boxFrame) cancelAnimationFrame(boxFrame);
+  boxFrame = 0;
+  stopPan();
+  hideBoardMenus();
+}
+
 function redrawBoxSoon() {
   if (boxFrame) return;
   boxFrame = requestAnimationFrame(() => {
@@ -133,9 +145,8 @@ export function clickBoard(e: MouseEvent) {
 // A mouse or pen pressed on the board (the flat one, or the 3D one's left and middle buttons).
 export function boardMouseDown(e: PointerEvent) {
   if (e.pointerType === 'touch') return;
-  // Middle button, or left button while Space is held, always pans; so does any left drag while
-  // the solder side shows, which is only for looking at.
-  if (e.button === 1 || (e.button === 0 && (ViewState.spacePanHeld || (ViewState.solderSide && !buildModeHasBoard())))) {
+  // Middle button, or left button while Space is held, always pans.
+  if (e.button === 1 || (e.button === 0 && ViewState.spacePanHeld)) {
     e.preventDefault();
     startPan(e.clientX, e.clientY);
     return;
@@ -326,7 +337,7 @@ function onKeyUp(e: KeyboardEvent) {
 // browser's own long-press contextmenu is ignored.
 function onContextMenu(e: MouseEvent) {
   e.preventDefault();
-  if ((e as PointerEvent).pointerType === 'touch' || ViewState.solderSide || buildModeHasBoard()) return;
+  if ((e as PointerEvent).pointerType === 'touch' || buildModeHasBoard()) return;
   openContextMenuAt(e);
 }
 
@@ -435,11 +446,21 @@ function listenOnWindow(): () => void {
 
 // Mouse and pen on the board's canvas. Returns a function that detaches it again.
 export function attachMouseInput(canvas: HTMLCanvasElement): () => void {
+  // A selection box can start on the empty background beyond the canvas.
+  const viewport = Canvas.viewport;
+  function onBackgroundDown(e: PointerEvent) {
+    if (e.target !== viewport || e.pointerType === 'touch' || e.button !== 0) return;
+    if (ViewState.spacePanHeld || buildModeHasBoard() || !addsToSelection(e)) return;
+    e.preventDefault();
+    boardMouseDown(e);
+  }
+  viewport.addEventListener('pointerdown', onBackgroundDown);
   canvas.addEventListener('pointerdown', boardMouseDown);
   canvas.addEventListener('dblclick', boardDoubleClick);
   canvas.addEventListener('contextmenu', onContextMenu);
   const stopListening = listenOnWindow();
   return () => {
+    viewport.removeEventListener('pointerdown', onBackgroundDown);
     canvas.removeEventListener('pointerdown', boardMouseDown);
     canvas.removeEventListener('dblclick', boardDoubleClick);
     canvas.removeEventListener('contextmenu', onContextMenu);
