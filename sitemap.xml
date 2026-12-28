@@ -6,7 +6,7 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/watch/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.8</priority>
     <video:video>
       <video:thumbnail_loc>https://perfboarddesigner.com/video/perfboard-designer-demo.jpg</video:thumbnail_loc>
@@ -41,6 +41,19 @@
       <video:content_loc>https://perfboarddesigner.com/video/circuit-simulator-tour.mp4</video:content_loc>
       <video:duration>209</video:duration>
       <video:publication_date>2026-12-26T21:30:00+01:00</video:publication_date>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://perfboarddesigner.com/watch/multi-board/</loc>
+    <lastmod>2026-12-28</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/multi-board.jpg</video:thumbnail_loc>
+      <video:title>Connect multiple boards in one project</video:title>
+      <video:description>Add a stripboard beside a perfboard, connect them with jumpers, then rotate the boards and inspect the wiring in 3D.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/multi-board.mp4</video:content_loc>
+      <video:duration>57</video:duration>
+      <video:publication_date>2026-12-28T12:00:00+01:00</video:publication_date>
     </video:video>
   </url>
   <url>
