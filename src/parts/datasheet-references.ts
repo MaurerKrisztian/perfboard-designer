@@ -110,6 +110,10 @@ reference("test-loop", "5000 series", "Keystone",
 drawing("spacer-brass-m3-5mm spacer-brass-m3-6mm spacer-brass-m3-10mm spacer-brass-m3-14mm spacer-brass-m3-15mm spacer-brass-m3-20mm spacer-brass-m3-25mm spacer-brass-m3-30mm spacer-brass-m3-40mm spacer-brass-m3-50mm", "M3 male-female dimensional drawing", "Multicomp Pro",
   "https://www.farnell.com/datasheets/3456964.pdf");
 
+drawing("pololu-d24v22f5", "D24V22Fx dimension drawing", "Pololu",
+  "https://www.pololu.com/file/0J1031/d24v22fx-step-down-voltage-regulator-dimension-diagram.pdf");
+drawing("pololu-u3v16f5", "U3V16Fx dimension drawing", "Pololu",
+  "https://www.pololu.com/file/0J1921/step-up-voltage-regulator-u3v16fx-dimensions.pdf");
 drawing("dip-14-logic", "N14A package drawing", "Texas Instruments",
   "https://www.ti.com/lit/ml/mpdi093/mpdi093.pdf");
 drawing("dip-16-logic", "N16E package drawing", "Texas Instruments",

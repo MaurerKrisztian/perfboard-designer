@@ -42,6 +42,7 @@ test("every link is for a part there is, and could be kept as one", () => {
   // Only a part whose footprint is approximate may go without: one that has a link has its electrical facts there.
   const approximate = ADVANCED_COMPONENT_DEFINITIONS.filter(def => def.approximateFootprint && !getDatasheet(def.id));
   assert.deepEqual(new Set(approximate.map(def => def.id)), new Set([
+    "ctvib01-module", // The manufacturer publishes its specifications as HTML only.
     "tactile-2pin-6mm", "usb-c-power-breakout", "toroidal-inductor", "toroidal-inductor-upright", "air-core-inductor",
   ]));
   const ids = [...datasheetEntries().map(([id]) => id), ...approximate.map(def => def.id)];

@@ -1,3 +1,4 @@
+import {DISCRETE_ART, standingRing} from "./discretes.mjs";
 import {circlePath, darker, dice, EPOXY, lighter, METALS, mix, PRINT, roundRect, SILK} from "./kit.mjs";
 
 // The small parts that stand on modules and dev boards, seen from above. It answers to the same calls as
@@ -291,6 +292,33 @@ export class BoardArt {
       art.circle(0, 0, size * 0.36, {fill: art.linear(["#686e76", "#40454b", "#2a2d32"], 55), stroke: "#17191c", w: 0.08});
     });
     if (mark) this.mark(mark, x, z, height, size * 0.54, size * 0.29, {color: "#d6dade"});
+  }
+
+  mouldedCoil(x, z, size, height, {mark, turn = 0} = {}) {
+    const {art} = this;
+    art.group({x, y: z, turn}, () => {
+      for (const side of [-1, 1]) art.rect(0, side * (size / 2 + 0.1), size * 0.45, 0.4, {fill: art.metal("tin", 90), stroke: "#565e66", w: 0.05}, 0.08);
+      art.block(0, 0, size, size, "#9b9ea1", {r: 0.4, bevel: 0.24, height, gloss: 0.12});
+    });
+    if (mark) this.mark(mark, x, z, height, size * 0.62, size * 0.32, {turn, color: "#5d6165"});
+  }
+
+  flatCoil(x, z, diameter) {
+    this.art.group({x, y: z, scale: diameter / 15.8}, () => DISCRETE_ART["toroidal-inductor"].draw(this.art));
+  }
+
+  heatSink(x, z) {
+    this.art.block(x, z, 14, 20, "#131419", {height: 10, r: 0.2});
+    for (let i = -3; i <= 3; i++) this.art.block(x + i * 2, z, 1, 20, "#37383c", {bevel: 0.2, r: 0.1});
+  }
+
+  ringCoil(x, z, diameter, turn = 0) {
+    const {art} = this;
+    art.group({x, y: z, turn}, () => {
+      for (const side of [-1, 1]) art.rect(0, side * diameter * 0.25, 2.6, 2, {fill: art.metal("tin", 90), stroke: "#565e66", w: 0.05}, 0.1);
+      art.shade(0, 0, diameter, diameter * 0.38, diameter * 0.4, 1);
+      art.group({scale: diameter / 15.8}, () => standingRing(art));
+    });
   }
 
   capacitorCan(x, z, diameter, height, mark, turn = 0) {

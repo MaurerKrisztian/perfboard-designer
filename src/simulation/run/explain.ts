@@ -63,7 +63,7 @@ function supplyNotices(circuit: SimulationCircuit, frame: SimulationFrame): Simu
   });
 }
 
-const UNITS = {current: "A", power: "W", voltage: "V", reverse: "V", input: "V", blown: "A"};
+const UNITS = {current: "A", power: "W", "output-power": "W", voltage: "V", reverse: "V", input: "V", blown: "A"};
 // Where a coil's kick lands on a transistor.
 const KICKED = /collector|drain/;
 // What nobody puts a heat sink on.
@@ -100,6 +100,7 @@ function limitNotices(circuit: SimulationCircuit, frame: SimulationFrame): Simul
     if (kind === "input") return say(`${ref}'s ${where} is ${amount} above its own supply.`, "Run the two from the same voltage, or put a divider in between");
     if (led) return say(`${ref}${at} gets ${amount}: over ${allowed} it burns out.`, ledAdvice(circuit, frame, part));
     if (kind === "current") return say(`${ref} carries ${amount}${where ? ` in ${where}` : ""}, more than the ${allowed} it's made for.`);
+    if (kind === "output-power") return say(`${ref} delivers ${amount}, above its continuous output rating of ${allowed}.`);
     if (kind === "power") {
       return /resistor/.test(definitionId) ? say(`${ref} turns ${amount} into heat, more than its ${allowed}: it would scorch.`, `Use one made for ${frame.strain[i] * most > 0.9 ? "more heat" : "1 W"}, or a higher value than ${value ?? "1 kΩ"}`)
         : say(`${ref} gets too hot: it turns ${amount} into heat${at}, and about ${allowed} is what it takes${NO_SINK.test(definitionId) ? "" : " without a heat sink"}.`);

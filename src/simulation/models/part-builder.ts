@@ -62,7 +62,7 @@ export interface SimAction {
 export interface SimLimit {
   // "reverse": a voltage the wrong way round. "input": how far a chip's input is above its supply.
   // "blown": what a fuse blew at.
-  kind: "current" | "power" | "voltage" | "reverse" | "input" | "blown";
+  kind: "current" | "power" | "output-power" | "voltage" | "reverse" | "input" | "blown";
   most: number;
   // What it's measured across or through, when that isn't the whole part: "its output", "pin 3".
   where?: string;

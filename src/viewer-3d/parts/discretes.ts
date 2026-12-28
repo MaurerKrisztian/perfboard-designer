@@ -7,6 +7,8 @@ import {addLeads, addTopLabel, bodyBounds} from "./part-geometry";
 import {buildElectrolyticCapacitor, radialLeads} from "./radial";
 
 const tau = 2 * Math.PI;
+// How far across a wound ring is, with its wire.
+const RING_DIAMETER_MM = 15.8;
 
 // A continuous winding, sampled in turns so a long solenoid and a small ring have the same finish.
 function winding(kit: SceneKit, turns: number, radius: number, point: (turn: number) => Vector3) {
@@ -15,7 +17,8 @@ function winding(kit: SceneKit, turns: number, radius: number, point: (turn: num
   return kit.solid(tubeGeometry([path], radius), enamel);
 }
 
-function toroid(kit: SceneKit, cx: number, upright = false) {
+// A wound ring, standing on its rim or lying down, its middle at `cx`, and where each turn of its wire goes.
+function woundRing(kit: SceneKit, cx: number, upright: boolean) {
   const g = new Group();
   const core = pipe(7.25, 3.45, 4.8, {chamfer: 0.75, segments: 64});
   const centerY = upright ? 8.9 : 3.85;
@@ -32,6 +35,18 @@ function toroid(kit: SceneKit, cx: number, upright = false) {
     return upright ? new Vector3(x, centerY + radial, axial) : new Vector3(x, centerY + axial, radial);
   };
   g.add(winding(kit, 31, 0.3, point));
+  return {g, point};
+}
+
+/** A module coil without leads, scaled to its outside diameter. */
+export function buildModuleRing(kit: SceneKit, diameter: number, upright: boolean): Group {
+  const {g} = woundRing(kit, 0, upright);
+  g.scale.setScalar(diameter / RING_DIAMETER_MM);
+  return g;
+}
+
+function toroid(kit: SceneKit, cx: number, upright = false) {
+  const {g, point} = woundRing(kit, cx, upright);
   if (upright) {
     for (const [turn, x] of [[31, 0], [0, 2 * cx]]) {
       const end = point(turn);

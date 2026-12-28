@@ -400,24 +400,27 @@ export interface ConverterSpec {
   efficiency: number;
 }
 
-/** A switching converter as seen from outside: it holds its output at `aim`'s voltage above the
- *  reference (which its model raises and lowers slowly), below its input's or, a `boost` one, above
- *  it, and takes as much power as it gives, and a bit more. */
+/** Buck, boost or buck-boost operation. */
+export type ConverterWay = "down" | "up" | "either";
+
+/** Average switching model. The output follows the soft-start target within the
+ *  topology's voltage bounds. Input power includes conversion losses. */
 export class Converter extends Device {
 
   constructor(
-    inPlus: Terminal, inMinus: Terminal, outPlus: Terminal, outMinus: Terminal, aim: Terminal, private readonly spec: ConverterSpec, private readonly boost = false,
+    inPlus: Terminal, inMinus: Terminal, outPlus: Terminal, outMinus: Terminal, aim: Terminal, private readonly spec: ConverterSpec, private readonly way: ConverterWay = "down",
   ) {
     super([inPlus, inMinus, outPlus, outMinus, aim]);
   }
 
   protected evaluate(volts: Float64Array): boolean {
-    const {amps, slopes, boost} = this;
+    const {amps, slopes, way} = this;
+    const boost = way === "up";
     const {ohms, limit, efficiency} = this.spec;
     const input = volts[0] - volts[1], aim = volts[4];
     // A buck converter's output stays below its input; a boost one's coil and diode let its input
-    // through whatever it aims at.
-    const room = soft((boost ? input - 0.4 - aim : aim - 0.95 * input + 0.5) / 0.05);
+    // through whatever it aims at. One that goes either way has no such bound.
+    const room = way === "either" ? {value: 0, slope: 0} : soft((boost ? input - 0.4 - aim : aim - 0.95 * input + 0.5) / 0.05);
     const target = boost ? aim + 0.05 * room.value : aim - 0.05 * room.value;
     const targetByInput = boost ? room.slope : 0.95 * room.slope;
     let short = target - (volts[2] - volts[3]);

@@ -1,6 +1,7 @@
 import {BufferGeometry, Float32BufferAttribute, Group, Material, Vector3} from "three";
 import {fitFont, ink, PITCH, SceneKit} from "../scene-kit";
 import {arc, block, circle, drum, lathe, loft, Outline, outline, pipe, prism, rectangle, roundCorners, shrink, strip} from "../shapes";
+import {buildModuleRing} from "./discretes";
 import {headerPin, headerPlastic, PinSpot} from "./header-pins";
 import {buildPcb} from "./pcb";
 
@@ -314,6 +315,33 @@ export class BoardParts {
     part.add(kit.solid(drum(size * 0.43, height - 0.5, {chamfer: 0, segments: 28}), kit.metal("copper", 0.4)));
     part.add(kit.solid(drum(core, height, {chamfer: 0.15, base: 0, segments: 28}), ferrite));
     if (mark) this.mark(mark, x, z, height, core * 1.5, core * 0.8, {color: "#d6dade"});
+  }
+
+  /** A coil moulded into a grey block, its ends folded up two of its sides. */
+  mouldedCoil(x: number, z: number, size: number, height: number, {mark, turn = 0}: {mark?: string; turn?: number} = {}) {
+    const {kit} = this;
+    const part = this.at(x, z, turn);
+    part.add(kit.solid(prism(rectangle(size, size, 0.35), height, {chamfer: 0.22}), kit.paint("#9b9ea1", 0.62)));
+    for (const side of [-1, 1]) part.add(kit.box(size * 0.45, height * 0.35, 0.24, kit.metal("tin"), new Vector3(0, height * 0.175, side * (size / 2 + 0.06)), 0.05));
+    if (mark) this.mark(mark, x, z, height, size * 0.62, size * 0.32, {turn, color: "#5d6165"});
+  }
+
+  flatCoil(x: number, z: number, diameter: number) {
+    this.at(x, z).add(buildModuleRing(this.kit, diameter, false));
+  }
+
+  heatSink(x: number, z: number) {
+    const part = this.at(x, z), black = this.kit.paint("#24262a", 0.4);
+    part.add(this.kit.box(14, 2, 20, black, new Vector3(0, 1, 0), 0.2));
+    for (let i = -3; i <= 3; i++) part.add(this.kit.box(1, 8, 20, black, new Vector3(i * 2, 6, 0), 0.1));
+  }
+
+  /** A coil wound on a ring standing on its rim, `diameter` mm across, soldered to a pad at each side. */
+  ringCoil(x: number, z: number, diameter: number, turn = 0) {
+    const {kit} = this;
+    const part = this.at(x, z, turn);
+    part.add(buildModuleRing(kit, diameter, true));
+    for (const side of [-1, 1]) part.add(kit.box(2.6, 0.35, 2, kit.metal("tin"), new Vector3(0, 0.17, side * diameter * 0.25), 0.1));
   }
 
   /** An aluminium can on its square foot, its minus side marked black. */

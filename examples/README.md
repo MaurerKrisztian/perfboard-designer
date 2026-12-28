@@ -58,6 +58,7 @@ Choose **File → Open Example Project** and click **Run** on one, or open **Sim
 | [Electronic dice](electronic-dice.json) | Press SW1 and let go. The die rolls for about four seconds, slowing down as C1 empties, and stops on a face. |
 | [Music box](music-box.json) | Enable **Sound** for the start of Ode to Joy. RV1 sets the tempo, and which diode goes to which note line is the tune. |
 | [Music box: full song](music-box-full.json) | Enable **Sound**: all 15 notes of the first line of Ode to Joy, then a beat of rest. Watch U2 hand over to U3 after the ninth note. |
+| [DC-DC converter lab](converter-lab.json) | With J1 at 18 V, turn M1 from 12 V to 22 V to switch from step-down to step-up. Sweep RV1 through the 4–20 mA range and watch M5’s SIGNAL pin rise from 0.48 V to 2.40 V. |
 | [Code lock](code-lock.json) | Press SW1, SW2, SW3 and SW4 in that order. The relay pulls in and the green LED lights for about five seconds. SW5 and SW6 are wrong buttons, which start you over. |
 
 ## Audio processing (Experimental)

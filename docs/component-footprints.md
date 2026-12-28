@@ -65,7 +65,7 @@ Differences left as they are, being within the 1 mm above or on the safe side:
 
 The converter spans are for wire leads on a 2.54 mm grid. The [MP1584 reference layout](https://github.com/kotakomputer/MP1584EN/blob/master/SRT_MPT1584EN_Module.kicad_mod) has two holes per terminal. Its outer holes span about 18.9 × 13.4 mm, compared with 17.78 × 12.70 mm on the grid. The [MT3608 drawing](https://components101.com/sites/default/files/inline-images/MT3608-Step-Up-Power-Module-Dimensions.png) shows a 7.87 mm row spacing and an estimated 31.3 mm between ends, compared with 7.62 × 30.48 mm on the grid. Check your module’s markings and measure the holes before using rigid headers.
 
-Now named approximate, because their pins don't fall on the grid: every Hi-Link supply (up to 1.2 mm off), the LM2596, MP1584, MT3608 and TP4056 modules, and the Songle relay.
+Now named approximate, because their pins don't fall on the grid: every Hi-Link supply (up to 1.2 mm off), the LM2596, MP1584, Mini-360, XL4015, MT3608, XL6009 and TP4056 modules, and the Songle relay.
 
 ## Named DIP presets
 
@@ -252,14 +252,38 @@ The 2 W and 5 W families each include 3.3, 5, 9, 12, 15 and 24 V outputs. The 3 
 
 ### Power modules
 
-These have bare pads rather than a header, and the pads' spacing varies, so their footprints are the nearest holes, reached with stiff wire legs or bent header pins. Set a buck or boost module's output with its trimmer before connecting anything to it.
+This group includes buck, boost and buck-boost converters and a lithium cell charger. The first group have bare pads at their corners rather than a header, and the pads' spacing varies, so their footprints are the nearest holes, reached with stiff wire legs or bent header pins. Set an adjustable module's output with its trimmer before connecting anything to it.
 
 | Catalog part | Pads, in holes | Board | Notes |
 | --- | --- | --- | --- |
 | LM2596 buck | `IN+`, `IN-`; `OUT+`, `OUT-`, 16 × 7 | 43 × 21 mm | Approximate: its pads aren't on a 2.54 mm grid ([ProtoSupplies](https://protosupplies.com/product/lm2596s-adjustable-dc-dc-step-down-module/)). One measured board has them 40 × 17.8 mm apart, so use wire legs. |
 | MP1584 mini buck | `IN-`, `IN+`; `OUT-`, `OUT+` from the top, 7 × 5 | 23 × 17 mm | Approximate. The `+` pads are along the bottom edge with the input at the left ([ProtoSupplies](https://protosupplies.com/product/mp1584-mini-adjustable-dc-dc-step-down-module/)). Boards differ, so go by the names on yours. |
 | MT3608 boost | `IN-`, `IN+`; `OUT-`, `OUT+` from the top, 12 × 3 | 37 × 17 mm | Approximate. The `+` pads are along the bottom edge with the input at the left ([Components101](https://components101.com/modules/mt3608-2a-dc-dc-step-up-power-module)). |
+| Mini-360 (MP2307) buck | `IN-`, `IN+`; `OUT-`, `OUT+` from the top, 6 × 3 | 17 × 11 mm | Approximate. The `+` pads are along the bottom edge with the input at the left ([Components101](https://components101.com/modules/mini360-dc-dc-buck-converter-module)). Its pads measure about 14.9 × 8.9 mm apart in the seller's photo, so the rows are bent in by about 0.6 mm at each side. |
+| XL4015 5 A buck | `IN+`, `IN-`; `OUT+`, `OUT-`, 20 × 8 | 54 × 23 mm | Approximate: its pads measure about 49.9 × 19.4 mm apart on [Components101](https://components101.com/modules/xl4015-dc-dc-converter-module)'s photo. The board with a current limit and more trimmers is another size. |
+| XL6009 boost | `IN+`, `IN-`; `OUT+`, `OUT-`, 16 × 7 | 45 × 20 mm | Approximate: its pads measure about 41.3 × 16.9 mm apart on [Components101](https://components101.com/modules/xl6009-dc-dc-step-down-voltage-regulator-module)'s photo. This is the common board, which only steps up. |
 | TP4056 charger | `IN+`, `IN-` by the USB socket; `OUT+`, `B+`, `B-`, `OUT-` at the far end | 26 × 17 mm | The 03962A board with cell protection. Approximate: no maker's drawing was found, so use wire legs. The USB-C version is another size. |
+
+The others have a 2.54 mm header or legs, so they go straight into a board. Pins are left to right with the header along the bottom, seen from above.
+
+| Catalog part | Pins | Size | Notes |
+| --- | --- | --- | --- |
+| MP2315 mini buck | `EN`, `IN+`, `GND`, `VO+` | 11 × 20 mm | [ProtoSupplies](https://protosupplies.com/product/mp2315-mini-adjustable-dc-dc-step-down-module/). On until `EN` is pulled low. |
+| Pololu D24V22F5 buck | `PG`, `EN`, `VIN`, `GND`, `VOUT` | 17.8 × 17.8 mm | [Pololu's drawing](https://www.pololu.com/file/0J1031/d24v22fx-step-down-voltage-regulator-dimension-diagram.pdf). Its second `GND` pad, by the left edge, isn't on the header's grid and isn't a pin here. |
+| Pololu U3V16F5 boost | `VOUT`, `GND`, `VIN` | 8.1 × 13.1 mm | [Pololu's drawing](https://www.pololu.com/file/0J1921/step-up-voltage-regulator-u3v16fx-dimensions.pdf). |
+| Pololu S7V8F5 buck-boost | `VOUT`, `GND`, `VIN`, `SHDN` | 11.4 × 16.5 mm | [Pololu's drawing](https://www.pololu.com/file/0J1442/s7v8x-step-up-step-down-voltage-regulator-dimensions.pdf). On until `SHDN` is pulled low. |
+| RECOM R-78E3.3, R-78E5.0, R-78E12 buck | `VIN`, `GND`, `VOUT` | 11.6 × 8.5 × 10.4 mm | [RECOM's drawing](https://recom-power.com/pdf/Innoline/R-78E-0.5.pdf#page=3) and KiCad's `Converter_DCDC_RECOM_R-78E-0.5_THT`. A 7805's pins in the same order. Its body reaches 6.5 mm behind the pins and 2 mm in front. |
+
+### Isolated supplies and industrial interfaces
+
+| Catalog part | Connections | Body | Simulation |
+| --- | --- | --- | --- |
+| [LTC3780 buck-boost](https://www.jamtronic.com/wp-content/uploads/2022/07/LTC3780.pdf#page=3) | `IN+`, `IN-` left, `OUT+`, `OUT-` right | 81 × 45 mm | Adjust the output from 1 to 30 V. The model warns above 7 A or 80 W continuous. It omits the adjustable current limit and low-voltage cutoff trimmers. |
+| [MORNSUN B0505S and B0512S-1WR3](https://www.radiomag.com.de/datasheets/B05_S-1WR3.pdf#page=4) | `IN-`, `IN+`, `OUT-`, `OUT+` left to right with the marked face toward you | 11.6 × 6 mm, SIP-4 | 5 V in, nominal 5 or 12 V out with separate returns. These are unregulated. The model approximates nominal output and omits load regulation, isolation breakdown and leakage. |
+| [DFRobot SEN0262](https://wiki.dfrobot.com/sen0262/) receiver | `I+`, `I-` left, `GND`, `VCC`, `SIGNAL` right | 30 × 22 mm | Power from 3.3–5.5 V. A 120 Ω shunt and differential amplifier give 0.48, 1.44 and 2.40 V at 4, 12 and 20 mA. |
+| [Eletechsup CTVIB01](https://www.485io.com/analog-io-module-c-1_31/ctvib01-5v-05v-to-420ma020ma-voltage-to-current-analog-io-module-transmitter-vi-linear-converter-for-plc-rs485-sensor-p-171.html) transmitter | `VI+`, `VI-` left, `VCC`, shared `GND`, `OUT` right | 42 × 21 mm | The 0–5 V version calibrated for 4–20 mA. Supply 7–30 V. Output current falls when the supply cannot drive the load. |
+
+Only the SIP-4 parts plug straight into perfboard. The other three footprints reserve space for the module and show **approximate wire landing points**. Follow the markings on your board when connecting its cables or screw terminals. For a test loop, connect transmitter OUT to receiver I+ and I− to the transmitter’s shared GND. Read SIGNAL relative to the receiver’s GND.
 
 ## Other additions
 

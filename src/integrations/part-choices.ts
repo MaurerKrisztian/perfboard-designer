@@ -254,6 +254,10 @@ const REGULATORS: [RegExp, string][] = [
   [/(?:^|[^0-9a-z])(?:lm|l|mc|ua|ka)?7915/, "regulator-7915"],
   [/lm317|lm338|lm350/, "regulator-lm317"],
   [/1117/, "regulator-ld1117"],
+  // RECOM's switching ones with a 7805's pins: "R-78E5.0-0.5".
+  [/r-?78e3\.3/, "r-78e3v3"],
+  [/r-?78e5/, "r-78e5v0"],
+  [/r-?78e12/, "r-78e12"],
 ];
 
 // The catalog regulator the schematic names, by its part number.

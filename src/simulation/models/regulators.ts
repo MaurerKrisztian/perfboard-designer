@@ -1,4 +1,4 @@
-import {Converter, Device, Diode, Pull, Regulator} from "../engine/devices";
+import {Converter, type ConverterWay, Device, Diode, Pull, Regulator} from "../engine/devices";
 import type {SimPart} from "../netlist/netlist";
 import {junction} from "./diodes";
 import {type PartBuilder, type PartModel, type PowerRole, pinNamed} from "./part-builder";
@@ -135,51 +135,138 @@ const regulator = (usual: Linear): PartModel => ({
 
 // --- Switching modules ---
 
-const four = (part: SimPart) => (["IN+", "IN-", "OUT+", "OUT-"] as const).map((name, i) => pinNamed(part, name) ?? i + 1);
+interface Switching {
+  way: ConverterWay;
+  // The most its input takes, and what it gives for long.
+  most: number;
+  amps: number;
+  // The most it draws from its input, where that's what its switch limits.
+  draws?: number;
+  watts?: number;
+  isolated?: boolean;
+  efficiency?: number;
+  // What its input needs for it to start, and to go on once it runs.
+  starts: number;
+  stops: number;
+  // What a trimmer sets its output between, or else what it's made for.
+  trimmer?: [min: number, max: number];
+  volts: number;
+  // What its input usually comes from, and the least it's meant for.
+  input: number;
+  least?: number;
+  // What it takes on its enable pin to turn it on and off, and the resistor there that turns it on by itself.
+  enable?: {on: number; off: number; ohms: number};
+  reverseProtected?: boolean;
+}
 
-const converter = (most: number, amps: number, boost: boolean): PartModel => ({
+// A shared GND header or separate input and output pads. Resolve by name because
+// converters with the same number of pins can have opposite orders.
+function terminalsOf(part: SimPart) {
+  const ground = pinNamed(part, "GND");
+  return {
+    inPlus: pinNamed(part, "IN+", "VIN") ?? 1,
+    inMinus: ground ?? pinNamed(part, "IN-") ?? 2,
+    outPlus: pinNamed(part, "OUT+", "VOUT", "VO+") ?? 3,
+    outMinus: ground ?? pinNamed(part, "OUT-") ?? 4,
+    enable: pinNamed(part, "EN", "SHDN"),
+    good: pinNamed(part, "PG"),
+  };
+}
+
+// A value can describe the supply or a part number. Only adjustable boards accept a setpoint.
+function outputSetting(type: Switching, part: SimPart) {
+  if (!type.trimmer) return type.volts;
+  const [min, max] = type.trimmer;
+  return Math.max(min, Math.min(max, voltsOf(part.value) ?? type.volts));
+}
+
+const converter = (type: Switching): PartModel => ({
   build(b) {
-    const [inPlus, inMinus, outPlus, outMinus] = four(b.part).map(pin => b.pin(pin));
-    // Their two − pins are one piece of copper.
-    b.contact(inMinus, outMinus, true, 0.01);
-    const start = voltsOf(b.part.value) ?? (boost ? 12 : 5);
-    if (!voltsOf(b.part.value)) b.assume(`is taken as set to ${start} V to begin with: its trimmer sets it`);
-    const least = boost ? 2 : 4;
+    const {way, trimmer, amps, draws, starts, stops, most} = type;
+    const at = terminalsOf(b.part);
+    const [inPlus, inMinus, outPlus, outMinus] = [at.inPlus, at.inMinus, at.outPlus, at.outMinus].map(pin => b.pin(pin));
+    if (!type.isolated && at.inMinus !== at.outMinus) b.contact(inMinus, outMinus, true, 0.01);
+    const start = outputSetting(type, b.part);
+    if (type.isolated) b.assume("uses nominal output voltage, ignoring line and load variation");
+    if (trimmer && voltsOf(b.part.value) === undefined) b.assume(`is taken as set to ${start} V to begin with: its trimmer sets it`);
     // It aims at nothing until it has enough at its input, then at its voltage, a little at a time:
     // starting all at once it would ask its supply for more than it has.
     const aim = b.inside();
     b.capacitor(aim, b.reference, 1e-6);
     const rise = b.source(aim, b.reference, 0, 200);
-    let running = false;
+    let fed = false, enabled = !type.enable;
     let wanted = start;
-    const show = () => rise.set(1 / (running ? 2000 : 200), running ? wanted : 0);
-    const set = (volts: number) => {
-      wanted = volts;
-      show();
+    const show = () => {
+      const running = fed && enabled;
+      rise.set(1 / (running ? 2000 : 200), running ? wanted : 0);
     };
-    wanted = b.control({id: "volts", kind: "slider", label: "Output (its trimmer)", value: start, min: boost ? 5 : 1.2, max: boost ? 28 : 24, unit: "V"}, set);
-    const item = b.device(new Converter(inPlus, inMinus, outPlus, outMinus, aim, {ohms: 0.05, limit: amps * 1.3, efficiency: 0.88}, boost));
+    if (trimmer) {
+      wanted = b.control({id: "volts", kind: "slider", label: "Output (its trimmer)", value: start, min: trimmer[0], max: trimmer[1], unit: "V"}, volts => {
+        wanted = volts;
+        show();
+      });
+    }
+    const item = b.device(new Converter(inPlus, inMinus, outPlus, outMinus, aim, {ohms: 0.05 / Math.max(1, amps), limit: amps * 1.3, efficiency: type.efficiency ?? 0.88}, way));
     b.capacitor(inPlus, inMinus, 100e-6, 0.1);
     b.capacitor(outPlus, outMinus, 100e-6, 0.1);
     const input = (now: Float64Array) => now[inPlus.node] - now[inMinus.node];
-    b.watch(now => input(now) - (running ? 0.8 * least : least), on => {
-      running = on;
+    const output = (now: Float64Array) => now[outPlus.node] - now[outMinus.node];
+    b.watch(now => input(now) - (fed ? stops : starts), on => {
+      fed = on;
       show();
     }, 0.02);
+    if (type.enable && at.enable !== undefined) {
+      const {on, off, ohms} = type.enable, enable = b.pin(at.enable);
+      b.resistor(enable, inPlus, ohms);
+      b.watch(now => now[enable.node] - now[inMinus.node] - (enabled ? off : on), high => {
+        enabled = high;
+        show();
+      }, 0.01);
+    }
+    if (at.good !== undefined && b.used(at.good)) {
+      // Open drain: low until the output is 90% of the way up, and again once it's down to 85%.
+      const pull = b.device(new Pull(b.pin(at.good), outMinus, 45, 0.018, 0, true));
+      b.watch(now => output(now) - (pull.on ? 0.9 : 0.85) * wanted, good => {
+        pull.on = !good;
+        b.circuit.jumped = true;
+      }, 0.01);
+    }
     b.limit("voltage", most, input, {where: "its input"});
-    b.limit("reverse", 0.5, now => -input(now), {over: 0.01, where: "its input"});
+    if (!type.reverseProtected) b.limit("reverse", 0.5, now => -input(now), {over: 0.01, where: "its input"});
     b.limit("current", amps, now => -item.current(2, now), {over: 1, where: "its output"});
-    b.status(now => running ? `giving ${quantity(now[outPlus.node] - now[outMinus.node], "V")}` : input(now) < 0.5 ? "no input" : "its input is too low");
+    if (type.watts) b.limit("output-power", type.watts, now => -item.current(2, now) * output(now), {over: 1});
+    if (draws) b.limit("current", draws, now => item.current(0, now), {over: 1, where: "its input"});
+    b.status(now => {
+      if (fed && enabled) return `giving ${quantity(output(now), "V")}`;
+      if (input(now) < 0.5) return "no input";
+      return fed ? "turned off" : "its input is too low";
+    });
   },
   power: part => {
-    const [inPlus, inMinus, outPlus, outMinus] = four(part);
+    const {inPlus, inMinus, outPlus, outMinus} = terminalsOf(part);
+    const passes: PowerRole["passes"] = [[inPlus, outPlus, "one-way"]];
+    if (!type.isolated && inMinus !== outMinus) passes.push([inMinus, outMinus]);
     return {
-      passes: [[inPlus, outPlus, "one-way"], [inMinus, outMinus]],
-      gives: [{pin: outPlus, volts: voltsOf(part.value) ?? (boost ? 12 : 5)}],
-      takes: [{plus: inPlus, minus: inMinus, volts: boost ? 5 : 12, most}],
+      passes,
+      gives: [{pin: outPlus, volts: outputSetting(type, part)}],
+      takes: [{plus: inPlus, minus: inMinus, volts: type.input, most: type.most, ...(type.least ? {least: type.least} : {})}],
     };
   },
 });
+
+// Leave a little room below nominal input for source resistance at startup.
+// Boost boards still pass the input through their diode below that threshold.
+const buckModule = (most: number, amps: number, least = 4, trimmer: [number, number] = [1.2, 24]) =>
+  converter({way: "down", most, amps, least, starts: least - 0.1, stops: 0.8 * least, trimmer, volts: 5, input: 12});
+const boostModule = (most: number, amps: number, {least = 2, max = 28, draws}: {least?: number; max?: number; draws?: number} = {}) =>
+  converter({way: "up", most, amps, draws, least, starts: least - 0.1, stops: 0.8 * least, trimmer: [5, max], volts: 12, input: 5});
+
+// RECOM R-78E input range depends on the fixed output voltage.
+const r78e = (volts: number, least: number) =>
+  converter({way: "down", most: 28, amps: 0.5, starts: least - 0.1, stops: 0.9 * least, volts, input: Math.max(least, usualInput(volts)), least});
+
+const isolatedSupply = (volts: number, amps: number, efficiency: number) =>
+  converter({way: "either", isolated: true, input: 5, least: 4.5, most: 5.5, starts: 4.4, stops: 4, volts, amps, efficiency});
 
 // Charges the cell on B+ and B−, and feeds OUT from it.
 const charger: PartModel = {
@@ -248,8 +335,30 @@ export const REGULATORS: Record<string, PartModel> = {
   // Made for several voltages.
   "regulator-ld1117": regulator(ld1117(0)),
   "regulator-lm317": regulator(adjustable(1.5)),
-  "lm2596-module": converter(40, 2, false),
-  "mp1584-module": converter(28, 1.8, false),
-  "mt3608-module": converter(24, 0.8, true),
+  "lm2596-module": buckModule(40, 2),
+  "mp1584-module": buckModule(28, 1.8),
+  "mini360-module": buckModule(23, 1.8, 4.75, [1, 17]),
+  "xl4015-module": buckModule(36, 5, 8, [1.25, 32]),
+  // It turns on by itself: its EN pin has a resistor up to IN+, taken as 100 kΩ.
+  "mp2315-module": converter({
+    way: "down", most: 24, amps: 1.5, starts: 4.5, stops: 4, trimmer: [0.8, 22], volts: 5, input: 12, enable: {on: 1.4, off: 1.25, ohms: 100e3},
+  }),
+  "mt3608-module": boostModule(24, 0.8),
+  "ltc3780-module": converter({way: "either", most: 32, amps: 7, watts: 80, least: 5, starts: 4.9, stops: 4.5, trimmer: [1, 30], volts: 12, input: 12}),
+  "b0505s-1wr3": isolatedSupply(5, 0.2, 0.82),
+  "b0512s-1wr3": isolatedSupply(12, 0.084, 0.83),
+  "xl6009-module": boostModule(32, 2.5, {least: 5, max: 35, draws: 4}),
+  "r-78e3v3": r78e(3.3, 6),
+  "r-78e5v0": r78e(5, 7),
+  "r-78e12": r78e(12, 15),
+  // Pololu's, by its product pages.
+  "pololu-d24v22f5": converter({
+    way: "down", most: 36, amps: 2.5, starts: 4, stops: 3.5, volts: 5, input: 12, least: 5.3, enable: {on: 1.2, off: 1, ohms: 270e3}, reverseProtected: true,
+  }),
+  // It starts from 2.7 V, and then runs down to 1.3.
+  "pololu-u3v16f5": converter({way: "up", most: 16, amps: 1.5, draws: 1.6, starts: 2.7, stops: 1.3, volts: 5, input: 3.7}),
+  "pololu-s7v8f5": converter({
+    way: "either", most: 11.8, amps: 1, draws: 1.2, starts: 2.7, stops: 2.5, volts: 5, input: 3.7, enable: {on: 1.2, off: 0.4, ohms: 100e3},
+  }),
   "tp4056-module": charger,
 };

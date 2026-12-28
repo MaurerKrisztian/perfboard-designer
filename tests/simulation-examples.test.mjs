@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {between, example, explain, isWiredAlike, load, Simulation} from "./simulation-bench.mjs";
+import {between, example, explain, isWiredAlike, load, near, Simulation} from "./simulation-bench.mjs";
 
 function demo(name, side = "schematic") {
   const sim = new Simulation(example(name), side);
@@ -312,4 +312,41 @@ test("The code lock opens for its code alone, and locks itself again", () => {
   assert.deepEqual(lock.lit(enter([1, 2, 3, 4])), GREEN);
   assert.deepEqual(lock.lit(lock.after(3)), GREEN);
   assert.deepEqual(lock.lit(lock.after(5)), RED);
+});
+
+test("The converter lab drives all 13 indicators and sends a 4–20 mA signal to the receiver", async () => {
+  const project = example("converter-lab");
+  const {checkBoard} = await load("project-file/board-checks");
+  assert.deepEqual(checkBoard(project).filter(issue => issue.level !== "note"), []);
+  const sim = new Simulation(project, "board");
+  const {parts, controls, supplies} = sim.circuit;
+  const part = ref => parts.find(item => item.ref === ref);
+  const voltage = (ref, pin) => sim.voltsAt(part(ref).pins[pin - 1].net);
+  const set = (ref, value) => sim.setControl(controls.findIndex(control => parts[control.part].ref === ref), value);
+  const settle = () => {
+    assert.ok(sim.advance(0.25));
+    sim.frame();
+    sim.advance(0.05);
+    const frame = sim.frame();
+    assert.deepEqual(explain(sim.circuit, frame).filter(issue => issue.level !== "note"), []);
+    return frame;
+  };
+  assert.deepEqual(supplies.map(s => s.volts), [18]);
+  const {lights} = settle();
+  assert.equal(lights.length, 13);
+  assert.ok(lights.every(level => level > 0.1));
+  for (const [ref, plus, minus, target] of [
+    ["M1", 3, 4, 12], ["M2", 3, 4, 5], ["M3", 3, 4, 3.3], ["M6", 3, 4, 24],
+    ["M7", 4, 3, 5], ["M8", 5, 4, 5], ["M9", 1, 2, 5], ["M10", 1, 2, 5],
+    ["U1", 3, 2, 5], ["U2", 3, 2, 3.3], ["U3", 3, 2, 12], ["U4", 4, 3, 5], ["U5", 4, 3, 12],
+  ]) near(voltage(ref, plus) - voltage(ref, minus), target, 0.01, ref);
+
+  set("M1", 22);
+  for (const [turn, mA] of [[0, 4], [0.5, 12], [1, 20]]) {
+    set("RV1", turn);
+    const frame = settle();
+    near(voltage("M1", 3) - voltage("M1", 4), 22);
+    near(-frame.amps[part("M4").amps[4]] * 1000, mA, 0.01);
+    near(voltage("M5", 5) - voltage("M5", 3), mA * 0.12, 0.01);
+  }
 });

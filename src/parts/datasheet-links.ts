@@ -43,6 +43,8 @@ const ESP32_WROOM: Datasheet = {...espressif("esp32-wroom-32", 8), about: "ESP32
 const SSD1306: Datasheet = {url: "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf", from: "Solomon Systech", page: 13, about: "SSD1306"};
 const adafruit = maker("Adafruit", file => `https://cdn-learn.adafruit.com/downloads/pdf/${file}.pdf`);
 const JST_XH: Datasheet = {url: "https://www.jst-mfg.com/product/pdf/eng/eXH.pdf", from: "JST"};
+const MORNSUN_B05: Datasheet = {url: "https://www.radiomag.com.de/datasheets/B05_S-1WR3.pdf", from: "MORNSUN", page: 4};
+const RECOM_R78E: Datasheet = {url: "https://recom-power.com/pdf/Innoline/R-78E-0.5.pdf", from: "RECOM", page: 3};
 // Match the drawings used in docs/component-footprints.md. Other PM revisions have different pin spacing.
 const HLK_2M: Datasheet = {url: "https://evelta.com/content/datasheets/098-HLK-2MX.pdf", from: "Hi-Link", page: 15};
 const HLK_PM: Datasheet = {url: "https://hilinkpower.com/Uploads/ProductClass/rj1rtkksoadx5.pdf", from: "Hi-Link", page: 12};
@@ -181,6 +183,18 @@ const DATASHEETS = new Map<string, Datasheet>(Object.entries({
   "lm2596-module": {...ti("lm2596", 4), about: "LM2596"},
   "mp1584-module": {url: "https://docs.rs-online.com/b924/A700000013716646.pdf", from: "Monolithic Power Systems", page: 4, about: "MP1584"},
   "mt3608-module": {url: "https://www.olimex.com/Products/Breadboarding/BB-PWR-3608/resources/MT3608.pdf", from: "Aerosemi", page: 2, about: "MT3608"},
+  "mini360-module": {url: "https://cdn-shop.adafruit.com/datasheets/MP2307_r1.9.pdf", from: "Monolithic Power Systems", page: 5, about: "MP2307"},
+  "mp2315-module": {url: "https://www.monolithicpower.cn/cn/documentview/productdocument/index/version/2/document_type/Datasheet/lang/EN/sku/MP2315", from: "Monolithic Power Systems", page: 8, about: "MP2315"},
+  "xl4015-module": {url: "https://www.xlsemi.com/datasheet/XL4015-EN.pdf", from: "XLSEMI", page: 2, about: "XL4015"},
+  "ltc3780-module": {url: "https://www.jamtronic.com/wp-content/uploads/2022/07/LTC3780.pdf", from: "Delta", page: 3},
+  "sen0262-module": {url: "https://raw.githubusercontent.com/DFRobot/Wiki/master/SEN0262/res/%5BSEN0262%5D(V1.0)%20Schematic.pdf", from: "DFRobot", about: "SEN0262 schematic"},
+  "b0505s-1wr3": MORNSUN_B05,
+  "b0512s-1wr3": MORNSUN_B05,
+  "xl6009-module": {url: "https://components101.com/sites/default/files/component_datasheet/XL6009-Datasheet_0.pdf", from: "XLSEMI", page: 2, about: "XL6009"},
+  "r-78e3v3": RECOM_R78E,
+  "r-78e5v0": RECOM_R78E,
+  "r-78e12": RECOM_R78E,
+  "pololu-s7v8f5": {...ti("tps63060", 4), about: "TPS63060"},
   "tp4056-module": {url: "https://dlnmh9ip6v2uc.cloudfront.net/datasheets/Prototyping/TP4056.pdf", from: "NanJing Top Power", about: "TP4056"},
   "a4988": {url: "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf", from: "Allegro", page: 18, about: "A4988"},
   "drv8825": {...ti("drv8825", 3), about: "DRV8825"},

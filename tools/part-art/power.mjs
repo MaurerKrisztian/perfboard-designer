@@ -84,7 +84,28 @@ export function hiLink({hiLink: {height, rating, inline}, fallbackLabel, bodyCol
   }};
 }
 
+// RECOM's little potted box: its name is on its front, and only the maker's stands out of its top.
+const recomR78e = {height: 10.4, draw(art, {width: w, height: h, label}) {
+  art.block(0, 0, w, h, "#26282c", {r: 0.35, bevel: 0.32, gloss: 0.1});
+  art.rect(0, -2.65, 8.2, 1.8, {stroke: "#4c5057", w: 0.14}, 0.1);
+  art.text("RECOM", 0, -2.65, 1.35, {color: "#5a5f67", width: 7.4});
+  art.text(label, 0, -0.75, 1.45, {color: "#e2e6ea", width: w - 1.4});
+  return roundRect(0, 0, w, h, 0.35);
+}};
+
+const mornsun = {height: 10.16, draw(art, {width: w, height: h, label}) {
+  art.block(0, 0, w, h, "#232732", {r: 0.3, bevel: 0.3});
+  art.text("MORNSUN", 0, -1.65, 1.3, {color: "#bec5ce", width: 8});
+  art.text(label, 0, -0.05, 1.2, {color: "#f4f4eb", width: w - 1.2});
+  return roundRect(0, 0, w, h, 0.3);
+}};
+
 export const POWER = {
+  "b0505s-1wr3": mornsun,
+  "b0512s-1wr3": mornsun,
+  "r-78e3v3": recomR78e,
+  "r-78e5v0": recomR78e,
+  "r-78e12": recomR78e,
   "seven-segment": sevenSegment(["abcdefg."]),
   "seven-segment-4": sevenSegment(["bc", "abged.", "abcdg", "bcfg"]),
   "led-bargraph-10": {height: 8, draw(art, {width: w, height: h}) {

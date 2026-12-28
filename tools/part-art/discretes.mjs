@@ -29,6 +29,23 @@ function dipped(height, color, mark, ink) {
   }};
 }
 
+/** A coil wound on a ring standing on its rim, seen from above: 15.8 mm across. */
+export function standingRing(a) {
+  a.block(0, 0, 14.5, 4.8, "#d9af32", {r: 0.75, bevel: 0.68});
+  // A half-circle of turns seen from above, foreshortened at both ends.
+  const wire = a.linear(["#6a2a0a", "#da762f", "#ffcb81", "#bf551a", "#652406"], 0);
+  const sheen = a.linear([[0, "#552008", 0.6], [0.21, "#fff3c1", 0.72], [0.5, "#ffc673", 0.12], [1, "#552008", 0.65]]);
+  for (let i = 0; i < 16; i++) {
+    const angle = (i + 0.5) * Math.PI / 16;
+    const x = 7.59 * Math.cos(angle), inset = 1.48 * Math.cos(angle), twist = 0.35 * Math.sin(angle);
+    const path = `M${x - inset + twist} -2.73 Q${x + twist} -2.73 ${x + twist / 2} -1.65 L${x - twist / 2} 1.65 Q${x - twist} 2.73 ${x - inset - twist} 2.73`;
+    for (const [stroke, w] of [["#6f310e", 0.66], [wire, 0.59], [sheen, 0.57]]) {
+      a.path(path, {stroke, w, cap: "round"});
+    }
+  }
+  return "M-6 -3.05H6Q7.94 -3.05 7.94 -1.6V1.6Q7.94 3.05 6 3.05H-6Q-7.94 3.05 -7.94 1.6V-1.6Q-7.94 -3.05 -6 -3.05Z";
+}
+
 export const DISCRETE_ART = {
   "ir-led": {height: 10.8, draw(a) {
     const rim = "M-2.5 -1.47A2.9 2.9 0 1 1 -2.5 1.47Z";
@@ -83,21 +100,7 @@ export const DISCRETE_ART = {
     for (const turn of [60, 180, 300]) a.group({turn}, () => a.line([[0, 0], [0, 4.5]], "#757a81", 0.18));
     return circlePath(0, 0, 6.25);
   }},
-  "toroidal-inductor-upright": {height: 16.8, draw(a) {
-    a.block(0, 0, 14.5, 4.8, "#d9af32", {r: 0.75, bevel: 0.68});
-    // A half-circle of turns seen from above, foreshortened at both ends.
-    const wire = a.linear(["#6a2a0a", "#da762f", "#ffcb81", "#bf551a", "#652406"], 0);
-    const sheen = a.linear([[0, "#552008", 0.6], [0.21, "#fff3c1", 0.72], [0.5, "#ffc673", 0.12], [1, "#552008", 0.65]]);
-    for (let i = 0; i < 16; i++) {
-      const angle = (i + 0.5) * Math.PI / 16;
-      const x = 7.59 * Math.cos(angle), inset = 1.48 * Math.cos(angle), twist = 0.35 * Math.sin(angle);
-      const path = `M${x - inset + twist} -2.73 Q${x + twist} -2.73 ${x + twist / 2} -1.65 L${x - twist / 2} 1.65 Q${x - twist} 2.73 ${x - inset - twist} 2.73`;
-      for (const [stroke, w] of [["#6f310e", 0.66], [wire, 0.59], [sheen, 0.57]]) {
-        a.path(path, {stroke, w, cap: "round"});
-      }
-    }
-    return "M-6 -3.05H6Q7.94 -3.05 7.94 -1.6V1.6Q7.94 3.05 6 3.05H-6Q-7.94 3.05 -7.94 1.6V-1.6Q-7.94 -3.05 -6 -3.05Z";
-  }},
+  "toroidal-inductor-upright": {height: 16.8, draw: standingRing},
   "toroidal-inductor": {height: 7, draw(a) {
     a.circle(0, 0, 5.35, {stroke: "#d8af35", w: 3.8});
     const enamel = a.linear(["#612508", "#e3893b", "#ffdfaa", "#c86123", "#703215"], 0);

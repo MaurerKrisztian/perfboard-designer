@@ -240,13 +240,143 @@ test("An LM317's two resistors set its voltage, and a 7905 gives a negative one"
 });
 
 test("A buck and a boost module give what their trimmer is set to, for the power they take", () => {
-  for (const [id, volts, wanted, load] of [["lm2596-module", 12, 5, 10], ["mt3608-module", 5, 12, 100]]) {
+  for (const [id, volts, wanted, load] of [
+    ["lm2596-module", 12, 5, 10], ["mini360-module", 12, 3.3, 10], ["xl4015-module", 24, 12, 4], ["mt3608-module", 5, 12, 100], ["xl6009-module", 12, 24, 48],
+  ]) {
     const b = on(volts, {U1: id, R1: `resistor ${load} 10W`}, {P: "J1.1 U1.IN+", OUT: "U1.OUT+ R1.1", GND: "J1.2 U1.IN- U1.OUT- R1.2"}, {controls: {"id-U1": {volts: wanted}}}).run(1);
     near(b.volts("OUT"), wanted, 0.01, id);
     b.sim.frame();
     const given = wanted ** 2 / load / (b.run(0.1).amps("U1", 1) * volts);
     between(given, 0.8, 0.96, `the share of its power ${id} gives on`);
   }
+});
+
+// A regulator with one GND and a voltage of its own, loaded, and what it makes of its input.
+function converted(id, volts, load, {plus = "VIN", out = "VOUT", settings = {}, nets = {}, parts = {}} = {}) {
+  return on(volts, {U1: id, R1: `resistor ${load} 30W`, ...parts}, {P: `J1.1 U1.${plus}`, OUT: `U1.${out} R1.1`, GND: "J1.2 U1.GND R1.2", ...nets}, {controls: {"id-U1": settings}}).run(1);
+}
+
+test("A switching regulator holds its own voltage, whichever way it has to go", () => {
+  for (const [id, volts, wanted, load] of [
+    ["r-78e3v3", 12, 3.3, 10], ["r-78e5v0", 12, 5, 12], ["r-78e12", 24, 12, 30], ["pololu-d24v22f5", 24, 5, 3],
+    ["pololu-u3v16f5", 3.3, 5, 10], ["pololu-s7v8f5", 9, 5, 6], ["pololu-s7v8f5", 5, 5, 8], ["pololu-s7v8f5", 3, 5, 12],
+  ]) {
+    const b = converted(id, volts, load), what = `${id} from ${volts} V`;
+    near(b.volts("OUT"), wanted, 0.015, what);
+    assert.deepEqual(b.kinds().filter(kind => kind.startsWith("error") || kind.startsWith("warning")), [], what);
+  }
+  // A 7805 in its place gets as hot as what's left over: this one takes less from its supply than it gives.
+  const cool = converted("r-78e5v0", 24, 10);
+  between(Math.abs(cool.amps("U1", 1)), 0.1, 0.13, "taken for 0.5 A out");
+  const trimmed = converted("mp2315-module", 12, 5, {plus: "IN+", out: "VO+", settings: {volts: 3.3}});
+  near(trimmed.volts("OUT"), 3.3, 0.015);
+});
+
+test("A buck converter can't step up, and a boost one lets a higher input through", () => {
+  const low = converted("pololu-d24v22f5", 4.5, 10);
+  between(low.volts("OUT"), 3.4, 4.4, "a buck one from 4.5 V");
+  between(converted("pololu-u3v16f5", 9, 100).volts("OUT"), 8, 9, "a 5 V boost one from 9 V");
+  assert.equal(converted("pololu-u3v16f5", 2, 1000).status("U1"), "its input is too low", "it needs 2.7 V to start");
+});
+
+test("Pulling a converter's enable pin low turns it off, and its power-good pin says when it's up", () => {
+  for (const [id, volts, pin, names] of [["mp2315-module", 12, "EN", {plus: "IN+", out: "VO+"}], ["pololu-d24v22f5", 12, "EN", {}], ["pololu-s7v8f5", 9, "SHDN", {}]]) {
+    const b = converted(id, volts, 20, {...names, parts: {SW1: "push-button"}, nets: {EN: `U1.${pin} SW1.1`, GND: "J1.2 U1.GND R1.2 SW1.3"}});
+    near(b.volts("OUT"), 5, 0.015, id);
+    b.set("SW1", "press", 1).run(1);
+    between(b.volts("OUT"), -0.01, 0.1, `${id}, turned off`);
+    assert.equal(b.status("U1"), "turned off");
+    near(b.set("SW1", "press", 0).run(1).volts("OUT"), 5, 0.015, `${id}, back on`);
+  }
+  const good = load => converted("pololu-d24v22f5", 12, load, {parts: {R2: "resistor 100k"}, nets: {OUT: "U1.VOUT R1.1 R2.1", PG: "U1.PG R2.2"}});
+  near(good(10).volts("PG"), 5, 0.02);
+  between(good(0.5).volts("PG"), -0.01, 0.1, "overloaded");
+});
+
+test("Fixed converter outputs ignore voltage annotations, and trimmers stay within range", () => {
+  near(converted("r-78e5v0 9V", 12, 20).volts("OUT"), 5);
+  near(converted("mp2315-module 0.1V", 12, 20, {plus: "IN+", out: "VO+"}).volts("OUT"), 0.8);
+});
+
+test("An LTC3780 holds the same setting above and below its input voltage", () => {
+  for (const volts of [9, 18]) {
+    const b = on(volts, {U1: "ltc3780-module 12V", R1: "resistor 48 5W"}, {
+      P: "J1.1 U1.IN+", OUT: "U1.OUT+ R1.1", GND: "J1.2 U1.IN- U1.OUT- R1.2",
+    }).run(0.2);
+    near(b.volts("OUT"), 12);
+    near(b.set("U1", "volts", 6).run(0.2).volts("OUT"), 6);
+  }
+});
+
+test("XL converters need sufficient input voltage to start regulating", () => {
+  for (const [id, input, target] of [["xl4015-module", 6, 3.3], ["xl6009-module", 3.7, 12]]) {
+    const b = on(input, {U1: id, R1: "resistor 100"}, {
+      P: "J1.1 U1.IN+", OUT: "U1.OUT+ R1.1", GND: "J1.2 U1.IN- U1.OUT- R1.2",
+    }, {controls: {"id-U1": {volts: target}}}).run(0.2);
+    assert.equal(b.status("U1"), "its input is too low");
+    assert.ok(b.volts("OUT") < target - 1);
+  }
+});
+
+test("An LTC3780 reports excess output power below its current limit", () => {
+  const b = on(30, {U1: "ltc3780-module 24V", R1: "resistor 6 150W"}, {
+    P: "J1.1 U1.IN+", OUT: "U1.OUT+ R1.1", GND: "J1.2 U1.IN- U1.OUT- R1.2",
+  }).run(3);
+  assert.ok(b.notices().some(({text}) => /U1 delivers .*80 W/.test(text)));
+});
+
+test("Unconnected converter inputs leave their loaded outputs unpowered", () => {
+  for (const id of ["mini360-module", "xl4015-module", "xl6009-module", "ltc3780-module", "b0505s-1wr3", "b0512s-1wr3",
+    "mp2315-module", "pololu-d24v22f5", "pololu-u3v16f5", "pololu-s7v8f5", "r-78e3v3", "r-78e5v0", "r-78e12"]) {
+    const header = id.startsWith("pololu-") || id.startsWith("r-78") || id === "mp2315-module";
+    const output = header ? (id === "mp2315-module" ? "VO+" : "VOUT") : "OUT+";
+    // Give the bench an explicit supply elsewhere so it does not infer one at the idle input.
+    const b = on(5, {U1: id, R1: "resistor 220"}, {
+      P: "J1.1", OUT: `U1.${output} R1.1`, GND: header ? "J1.2 U1.GND R1.2" : "J1.2 U1.IN- U1.OUT- R1.2",
+    }).run(0.1);
+    between(b.volts("OUT"), -0.01, 0.01, id);
+    assert.equal(b.status("U1"), "no input", id);
+  }
+});
+
+test("A sustained overload on an isolated converter is reported at its output", () => {
+  const b = on(5, {U1: "b0505s-1wr3", R1: "resistor 10 5W"}, {
+    P: "J1.1 U1.IN+", GND: "J1.2 U1.IN- U1.OUT- R1.2", OUT: "U1.OUT+ R1.1",
+  }).run(3);
+  assert.ok(b.notices().some(({kind, text}) => kind === "overload" && text.includes("U1") && text.includes("output")));
+});
+
+test("An isolated SIP converter can float its output return at the input supply", () => {
+  for (const [id, volts] of [["b0505s-1wr3", 5], ["b0512s-1wr3", 12]]) {
+    const b = on(5, {U1: id, R1: "resistor 220 1W"}, {
+      GND: "J1.2 U1.IN-", P: "J1.1 U1.IN+ U1.OUT- R1.2", HIGH: "U1.OUT+ R1.1",
+    }).run(0.2);
+    near(b.volts("P"), 5);
+    near(b.volts("HIGH") - b.volts("P"), volts);
+    between(b.amps("U1", 2), 0.02, 0.2);
+  }
+});
+
+test("A 4–20 mA transmitter drives the receiver shunt and ADC output across the calibrated range", () => {
+  for (const [input, amps] of [[0, 0.004], [2.5, 0.012], [5, 0.020]]) {
+    const b = on(12, {U1: "ctvib01-module", U2: "sen0262-module", U3: "r-78e5v0", RV1: "potentiometer 10k", R1: "resistor 100k"}, {
+      P: "J1.1 U1.VCC U3.VIN", GND: "J1.2 U1.GND U1.VI- U2.I- U2.GND U3.GND RV1.1 R1.2",
+      FIVE: "U3.VOUT U2.VCC RV1.3", IN: "RV1.2 U1.VI+", LOOP: "U1.OUT U2.I+", ADC: "U2.SIGNAL R1.1",
+    }, {controls: {"id-RV1": {turn: input / 5}}}).run(0.2);
+    b.sim.frame();
+    b.run(0.05);
+    near(-b.amps("U1", 5), amps);
+    near(b.volts("LOOP") - b.volts("GND"), amps * 120);
+    near(b.volts("ADC"), amps * 120);
+  }
+});
+
+test("The loop transmitter needs power and cannot drive a load beyond its supply", () => {
+  const output = volts => on(volts, {U1: "ctvib01-module", R1: "resistor 10k"}, {
+    P: "J1.1 U1.VCC", GND: "J1.2 U1.GND U1.VI+ U1.VI- R1.2", OUT: "U1.OUT R1.1",
+  }).run(0.05).volts("OUT");
+  between(output(3), -0.01, 0.01);
+  between(output(12), 11, 12);
 });
 
 // --- Amplifiers and comparators ---

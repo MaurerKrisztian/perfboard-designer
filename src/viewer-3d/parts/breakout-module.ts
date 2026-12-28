@@ -379,6 +379,137 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
       on.small("rr", 0, [7, -4.6], [10, -4.6]);
     },
   },
+  "mini360-module": {
+    parts(on) {
+      on.mouldedCoil(3.1, 1.6, 6.5, 2.4);
+      on.chip(-2.8, 1.4, {size: [3.9, 4.9], legs: 4, pitch: 1.27, turn: 90, mark: "MP2307"});
+      on.smallTrimmer(2.9, -3.75, 2.9, 1.4);
+      for (const x of [-7.35, 7.35]) on.capacitor(x, 0, 90, 2.6);
+      on.small("crcr", 90, [-5.6, -3.6], [-4.1, -3.6], [-2.6, -3.6], [-1.1, -3.6]);
+      on.small("rc", 90, [-5.95, -0.6], [-5.95, 3.3]);
+    },
+  },
+  "xl4015-module": {
+    drills: holes(1.6, [-17.7, -8.9], [16.9, 8.9]),
+    print: print => print.text("XL4015", 1.4, 9.4, 7.4, 1.5, {weight: "700"}),
+    parts(on) {
+      on.capacitorCan(-21.4, 0, 10, 10, "220", 90);
+      on.capacitorCan(21.4, 0, 10, 10, "220", 90);
+      on.regulator(-8, 2.4, -90, {mark: "XL4015E1", size: [8.6, 10, 4.4], legs: 5});
+      on.trimmer(-2.6, -8.75);
+      on.ringCoil(7.6, 0.4, 13.4);
+      on.diode(8.4, 8.5, 0, [5.4, 3.4, 2.3]);
+      on.small("cr", 0, [-11.2, -9.6], [-11.2, -7.6]);
+      on.capacitor(-14.4, -3.4, 90);
+      on.resistor(7.6, -9.3, 0, 2);
+      on.led(12.6, -9.3, RED);
+    },
+  },
+  "mp2315-module": {
+    parts(on) {
+      on.mouldedCoil(-1.9, 1, 6.3, 3.1, {mark: "4R7", turn: 90});
+      for (const x of [-2.8, 2.6]) on.capacitor(x, 5.75, 0, 3.2);
+      on.chip(-2.1, -4.45, {size: [1.6, 2.9], height: 0.9, legs: 4, pitch: 0.65, reach: 0.6, legWidth: 0.3, mark: "IAGCN"});
+      on.smallTrimmer(3.3, -7.3, 2.9, 1.4);
+      for (let i = 0; i < 6; i++) on.resistor(3.8, 3.7 - i * 1.55);
+      on.small("r", 90, [-4.45, -4.2], [-4.3, -8.2], [-2.75, -8.2], [-1.2, -8.2]);
+      on.small("c", 90, [0.1, -4.2], [0.35, -8.2]);
+      on.resistor(1.65, -4.2, 90);
+    },
+  },
+  "pololu-d24v22f5": {
+    // The two for screws, and its second GND.
+    drills: [...holes(1.09, [-6.6, -6.6], [6.6, 6.6]), ...holes(0.51, [-7.63, -3.06])],
+    parts(on) {
+      on.capacitorCan(-4.6, 1.6, 6.3, 5.9, "47", 90);
+      on.capacitorCan(3.1, 1.7, 6.3, 5.9, "180", 90);
+      on.coil(5.2, -5.7, 5.8, 4.5, "100");
+      on.capacitor(-1.9, -7.6, 0, 3.2);
+      on.capacitor(-2.7, -4.6, 90, 3.2);
+      on.small("c", 90, [0.9, -7.2]);
+      on.small("c", 0, [0.6, -4.8], [0.6, -3.4]);
+    },
+  },
+  "ltc3780-module": {
+    drills: [...pair(1.6, 37, -19.5), ...pair(1.6, 37, 19.5)],
+    print: print => print.text("LTC3780", 22, 10, 11, 2, {weight: "700"}),
+    parts(on) {
+      for (const side of [-1, 1]) {
+        on.heatSink(side * 18, -11);
+        for (const z of [-11, 0.5]) on.capacitorCan(side * 33, z, 10, 11, "470");
+        on.small("rccr", 90, [side * 8, 2], [side * 8, 5], [side * 8, 8], [side * 8, 11]);
+        on.diode(side * 20, 4);
+      }
+      on.flatCoil(0, -11, 19);
+      on.chip(-16, 10, {size: [5.3, 8.2], legs: 12, pitch: 0.65, turn: 90, mark: "LTC3780"});
+      for (const x of [-11, 0, 11]) on.trimmer(x, 19);
+      on.chip(0, 7, {size: [3.9, 4.9], legs: 4, pitch: 1.27});
+      on.small("crcr", 0, [23, 15], [23, 18], [-26, 15], [-26, 18]);
+    },
+  },
+  "sen0262-module": {
+    corner: 3, drills: holes(1.6, [4.1, -7.5], [4.1, 7.5]),
+    print: print => print.text("SEN0262", -6, 8, 10, 1.65),
+    parts(on) {
+      on.chip(1.2, 0, {size: [2, 3], legs: 3, pitch: 0.95, turn: 90});
+      on.resistor(-4.4, 0, 90, 3.2);
+      for (const side of [-1, 1]) {
+        on.diode(-5, side * 5.6);
+        on.small("rrc", 0, [-1.4, side * 1.2], [-1.4, side * 3.1], [1.4, side * 3.7]);
+      }
+    },
+  },
+  "ctvib01-module": {
+    print: print => print.text("CTVIB01", 0, -6, 10, 1.7),
+    parts(on) {
+      for (const side of [-1, 1]) {
+        on.trimmer(-15, side * 7.6);
+        on.small("rccr", 90, [-6, side * 8], [-3, side * 8], [0, side * 8], [3, side * 8]);
+      }
+      on.chip(0, 0, {size: [3.9, 4.9], legs: 4, pitch: 1.27, turn: 90});
+      on.small("rcrr", 90, [5, 0], [7, 0], [9, 0], [11, 0]);
+      on.small("rccr", 0, [-8, -3], [-8, -1], [-8, 1], [-8, 3]);
+      on.diode(9, 7);
+    },
+  },
+  "xl6009-module": {
+    drills: holes(1.6, [-15.1, -7.7], [16.3, 7.6]),
+    print: print => print.text("XL6009", 5.4, 8.9, 8, 1.4, {weight: "700"}),
+    parts(on) {
+      on.capacitorCan(-17.9, 0, 8, 10, "100", 90);
+      on.capacitorCan(17.9, 0, 8, 10, "220", 90);
+      on.regulator(-6.7, -1.2, 90, {size: [8.6, 10, 4.4], legs: 5});
+      on.mark("XL6009E1", -6.7, -1.2, 4.4, 8, 1.7);
+      on.coil(6.8, 1.7, 11.8, 7, "470");
+      on.trimmer(9.4, -7.2);
+      on.diode(-7.4, 8.3);
+      on.capacitor(-13, 7, 90, 2);
+      on.small("rc", 90, [1.6, -8.3], [1.6, -5.9]);
+      on.small("cr", 0, [16.2, -8.6], [16.2, -6.9]);
+    },
+  },
+  "pololu-u3v16f5": {
+    parts(on) {
+      on.coil(1.5, -4.1, 4, 1.8);
+      on.chip(-0.35, 0.45, {size: [1.3, 2.1], height: 0.6, legs: 4, pitch: 0.5, reach: 0.35, legWidth: 0.25});
+      on.small("r", 90, [1.6, -0.75], [-2.9, -2.6]);
+      on.resistor(-2.4, -5);
+      on.small("c", 0, [-1, -1.6]);
+      on.small("c", 90, [-2.3, 0.3]);
+      for (const [x, z] of [[2.2, 1.05], [2.2, 2.45], [-2.2, 2.45]]) on.capacitor(x, z, 0, 2);
+    },
+  },
+  "pololu-s7v8f5": {
+    print: print => print.text("S7V8F5", 0, -7.3, 7, 1.1, {weight: "700"}),
+    parts(on) {
+      on.flatChip(-0.6, -1.7, 3, {pads: 5, height: 0.9, mark: "63060"});
+      on.coil(0.4, 2.7, 4, 1.8);
+      for (let i = 0; i < 7; i++) on.capacitor(-4.2, 4.2 - i * 1.4, 0, 2);
+      on.small("rc", 90, [-2, -4.9], [-0.4, -4.9]);
+      on.small("rcrr", 0, [4.2, -5.6], [4.2, -4.1], [4.2, -2.6], [4.2, -1.1]);
+      for (const z of [1.6, 3.2]) on.capacitor(4.2, z, 0, 2);
+    },
+  },
   "tp4056-module": {
     print: print => print.text("TP4056", 1, 6.7, 7, 1.4, {weight: "700"}),
     parts(on) {

@@ -377,6 +377,28 @@ function brassSpacer(height: number): AdvancedComponentDefinition {
   };
 }
 
+// RECOM's R-78E-0.5 (recom-power.com/pdf/Innoline/R-78E-0.5.pdf, page 3): a switching regulator with a
+// 7805's pins in its order, 11.6 × 8.5 mm and 10.4 mm high, its pins 2 mm behind the front.
+function recomR78e(model: string, id: string, volts: number): AdvancedComponentDefinition {
+  return {
+    id, refPrefix: "U", category: "modules.power", name: `Buck Regulator (R-78${model}-0.5, ${volts} V)`, fallbackLabel: `R-78${model}`,
+    keywords: ["recom", id, "r78e", `r-78${model}`.toLowerCase(), "buck", "step down", "dc-dc", "converter", "switching", "regulator", ...(volts === 3.3 ? ["3v3"] : [`78${String(volts).padStart(2, "0")}`]), `${volts}v`],
+    pinOffsets: INLINE_3_PINS, pinLabels: ["VIN", "GND", "VOUT"], bodyColor: "#26282c", buildStage: "medium",
+    ...moduleBoardMm(11.6, 8.5, 3.21, 6.5), pinLabelOffset: LABEL_ABOVE_PINS,
+  };
+}
+
+// B05_S-1WR3, top view. The isolated return is pin 3, separate from pin 1.
+function mornsun(volts: 5 | 12): AdvancedComponentDefinition {
+  const model = `B05${String(volts).padStart(2, "0")}S-1WR3`;
+  return {
+    id: model.toLowerCase(), refPrefix: "U", category: "modules.power", name: `Isolated DC-DC Converter (${model}, 5 V to ${volts} V, 1 W)`,
+    fallbackLabel: model, keywords: ["mornsun", "isolated", "unregulated", "dc-dc", "converter", "sip4", "1w", "5v", `${volts}v`],
+    pinOffsets: inlinePins(4), pinLabels: ["IN-", "IN+", "OUT-", "OUT+"], bodyColor: "#232732", buildStage: "medium",
+    ...moduleBoardMm(11.6, 6, 1.99, 5.1), pinLabelOffset: LABEL_ABOVE_PINS,
+  };
+}
+
 // Hi-Link 2M, PM and 5M, top views in docs/component-footprints.md. Centre each
 // case on the outermost snapped holes to share the pitch error between leads.
 function hiLinkModules(watts: 2 | 3 | 5): AdvancedComponentDefinition[] {
@@ -1061,8 +1083,8 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
   ...hiLinkModules(2),
   ...hiLinkModules(3),
   ...hiLinkModules(5),
-  // These power modules have bare pads, not a header, and their spacing varies by maker: these spans are
-  // the nearest holes, for stiff wire legs or header pins bent to fit.
+  // The power modules with four pads (IN and OUT at the corners) have no header, and their spacing varies by
+  // maker: their spans are the nearest holes, for stiff wire legs or header pins bent to fit.
   {
     // 43 × 21 mm step-down board: pads about 40 × 17.8 mm apart, input at one end, output at the other.
     id: "lm2596-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck Converter (LM2596, 16 × 7 holes, approximate)", fallbackLabel: "LM2596",
@@ -1089,6 +1111,96 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1c4f9c",
     ...moduleBoard(-1.323, -4.9, 13.323, 1.9), pinLabelOffsets: padLabelSpots(2, 2)
   },
+  {
+    // 17 × 11 mm, parts up with IN on the left: − along the top, + along the bottom, as on the MP1584
+    // board. Its pads are about 14.9 × 8.9 mm apart, so its wire legs go to the nearest holes.
+    id: "mini360-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Mini Buck Converter (Mini-360 / MP2307, 6 × 3 holes, approximate)", fallbackLabel: "Mini-360",
+    keywords: ["mini360", "mini 360", "mp2307", "buck", "step down", "dc-dc", "converter", "regulator", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: -3}, {dx: 6, dy: 0}, {dx: 6, dy: -3}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#14795c",
+    // Beside each pad along its end, as the parts come close to it on the other side.
+    ...moduleBoardMm(17, 11, 0.88, 9.31), pinLabelOffsets: [LABEL_ABOVE_PINS, LABEL_BELOW_PINS, LABEL_ABOVE_PINS, LABEL_BELOW_PINS]
+  },
+  {
+    // 54 × 23 mm, 5 A step-down board: pads about 49.9 × 19.4 mm apart, + along the top.
+    id: "xl4015-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck Converter 5 A (XL4015, 20 × 8 holes, approximate)", fallbackLabel: "XL4015",
+    keywords: ["xl4015", "xl4005", "5a", "buck", "step down", "dc-dc", "converter", "regulator", "high current", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 8}, {dx: 20, dy: 0}, {dx: 20, dy: 8}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1b5590",
+    ...moduleBoardMm(54, 23, 1.6, 1.34), pinLabelOffsets: padLabelSpots(2, 2)
+  },
+  {
+    // 11 × 20 mm with a 2.54 mm header along one end, so it plugs into a breadboard.
+    id: "mp2315-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Mini Buck Converter (MP2315, 4-pin header)", fallbackLabel: "MP2315",
+    uprightBody: {depthMm: 3.2, widthMm: 6.6, color: "#a3a6a8"},
+    keywords: ["mp2315", "buck", "step down", "dc-dc", "converter", "regulator", "breadboard", "module"],
+    pinOffsets: inlinePins(4), pinLabels: ["EN", "IN+", "GND", "VO+"], bodyColor: "#2c8a45",
+    ...moduleBoardMm(11, 20, 1.69, 18.72), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // Pololu 2858 (its dimension drawing 0J1031). A second GND pad by the left edge, off the 2.54 mm
+    // grid from the header, isn't a pin here.
+    id: "pololu-d24v22f5", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck Regulator (Pololu D24V22F5, 5 V 2.5 A)", fallbackLabel: "D24V22F5",
+    uprightBody: {depthMm: 6, widthMm: 14.8, color: "#bbc3cd"},
+    keywords: ["d24v22f5", "pololu-d24v22f5", "d24v22fx", "2858", "pololu", "buck", "step down", "dc-dc", "converter", "regulator", "5v", "module"],
+    pinOffsets: inlinePins(5), pinLabels: ["PG", "EN", "VIN", "GND", "VOUT"], bodyColor: "#1c7a4c",
+    ...moduleBoardMm(17.8, 17.8, 1.27, 16.53), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // 45 × 20 mm step-up board: pads about 41.3 × 16.9 mm apart, + along the top.
+    id: "xl6009-module", breakout: true, refPrefix: "M", category: "modules.power", name: "Boost Converter (XL6009, 16 × 7 holes, approximate)", fallbackLabel: "XL6009",
+    keywords: ["xl6009", "boost", "step up", "dc-dc", "converter", "regulator", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 7}, {dx: 16, dy: 0}, {dx: 16, dy: 7}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#1c4f9c",
+    ...moduleBoardMm(45, 20, 2.18, 1.11), pinLabelOffsets: padLabelSpots(2, 2)
+  },
+  {
+    // Pololu 4941 (its dimension drawing 0J1921).
+    id: "pololu-u3v16f5", breakout: true, refPrefix: "M", category: "modules.power", name: "Boost Regulator (Pololu U3V16F5, 5 V)", fallbackLabel: "U3V16F5",
+    uprightBody: {depthMm: 1.8, widthMm: 4},
+    keywords: ["u3v16f5", "pololu-u3v16f5", "u3v16fx", "4941", "pololu", "boost", "step up", "dc-dc", "converter", "regulator", "battery", "5v", "module"],
+    pinOffsets: inlinePins(3), pinLabels: ["VOUT", "GND", "VIN"], bodyColor: "#1c7a4c",
+    ...moduleBoardMm(8.1, 13.1, 1.51, 11.83), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // Pololu 2123 (its dimension drawing 0J1442).
+    id: "pololu-s7v8f5", breakout: true, refPrefix: "M", category: "modules.power", name: "Buck-Boost Regulator (Pololu S7V8F5, 5 V 1 A)", fallbackLabel: "S7V8F5",
+    uprightBody: {depthMm: 1.8, widthMm: 4},
+    keywords: ["s7v8f5", "pololu-s7v8f5", "s7v8", "2123", "tps63060", "pololu", "buck", "boost", "buck-boost", "buck boost", "step up", "step down", "step-up/step-down", "dc-dc", "converter", "regulator", "battery", "5v", "module"],
+    pinOffsets: inlinePins(4), pinLabels: ["VOUT", "GND", "VIN", "SHDN"], bodyColor: "#1c7a4c",
+    ...moduleBoardMm(11.4, 16.5, 1.89, 15.23), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  // Screw terminals and cable connectors use wire tails. These holes are connection points on the perfboard.
+  {
+    id: "ltc3780-module", breakout: true, refPrefix: "M", category: "modules.power",
+    name: "Adjustable Buck-Boost Converter (LTC3780, wire leads, approximate)", fallbackLabel: "LTC3780",
+    keywords: ["ltc3780", "buck", "boost", "buck-boost", "buck boost", "step up", "step down", "dc-dc", "converter", "automatic", "module"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 29, dy: 0}, {dx: 29, dy: 2}], approximateFootprint: true,
+    pinLabels: ["IN+", "IN-", "OUT+", "OUT-"], bodyColor: "#145389",
+    ...moduleBoardMm(81, 45, 3.67, 31.6), pinLabelOffsets: padLabelSpots(2, 2)
+  },
+  mornsun(5),
+  mornsun(12),
+  {
+    id: "sen0262-module", breakout: true, refPrefix: "M", category: "modules.sensors",
+    name: "4–20 mA Current to Voltage Receiver (DFRobot SEN0262, wire leads, approximate)", fallbackLabel: "SEN0262",
+    keywords: ["4-20ma", "4-20 ma", "420ma", "0-25ma", "current loop", "analog", "industrial", "gravity", "adc", "converter", "sensor"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: 8, dy: 0}, {dx: 8, dy: 1}, {dx: 8, dy: 2}], approximateFootprint: true,
+    pinLabels: ["I+", "I-", "GND", "VCC", "SIGNAL"], bodyColor: "#25272b",
+    ...moduleBoardMm(30, 22, 4.84, 8.46), pinLabelOffsets: padLabelSpots(2, 3)
+  },
+  {
+    id: "ctvib01-module", breakout: true, refPrefix: "M", category: "modules.sensors",
+    name: "0–5 V to 4–20 mA Current Loop Transmitter (CTVIB01, wire leads, approximate)", fallbackLabel: "CTVIB01",
+    keywords: ["4-20ma", "4-20 ma", "420ma", "0-5v", "voltage to current", "analog", "industrial", "eletechsup", "converter", "sensor"],
+    // The right-hand block shares its middle terminal between the supply and output.
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 0, dy: 2}, {dx: -14, dy: 1}, {dx: -14, dy: 3}, {dx: 0, dy: 4}],
+    approximateFootprint: true, pinLabels: ["VCC", "GND", "VI+", "VI-", "OUT"], bodyColor: "#186a58",
+    ...moduleBoardMm(42, 21, 38.78, 5.42), pinLabelOffsets: [...padLabelSpots(0, 2), ...padLabelSpots(2, 1)]
+  },
+  recomR78e("E3.3", "r-78e3v3", 3.3),
+  recomR78e("E5.0", "r-78e5v0", 5),
+  recomR78e("E12", "r-78e12", 12),
   {
     // 03962A board, 26 × 17 mm, with cell protection: supply pads beside the USB socket, the cell
     // (B+, B-) and the protected output (OUT+, OUT-) at the far end.

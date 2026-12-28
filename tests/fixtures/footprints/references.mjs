@@ -78,6 +78,7 @@ export const KICAD = [
     {id: `hlk-2m${volts}`, footprint: "Converter_ACDC.pretty/Converter_ACDC_Hi-Link_HLK-2Mxx", turns: 0, formed: 1.2, approximate: true},
     {id: `hlk-5m${volts}`, footprint: "Converter_ACDC.pretty/Converter_ACDC_Hi-Link_HLK-5Mxx", turns: 0, formed: 1.2, approximate: true},
   ]),
+  ...["r-78e3v3", "r-78e5v0", "r-78e12"].map(id => ({id, footprint: "Converter_DCDC.pretty/Converter_DCDC_RECOM_R-78E-0.5_THT", turns: 0})),
   ...["01", "03", "12"].map(id => ({id: `hlk-pm${id}`, footprint: "Converter_ACDC.pretty/Converter_ACDC_Hi-Link_HLK-PMxx", turns: 0, formed: 1.2, approximate: true})),
 ];
 
@@ -110,6 +111,11 @@ export const DRAWINGS = [
   {id: "transformer-ei30", source: "http://www.eratransformers.com/downloads/030-7585.0.pdf", pins: [[0, 0], [0, -20], [20, -15], [20, -5]], size: [27.6, 32.6], formed: 0.5},
   {id: "dfplayer-mini", source: "https://wiki.dfrobot.com/dfr0299", pins: [...column(8), ...column(8, 18.03).reverse()], order: "any", body: [-1.145, -1.27, 19.175, 19.05], formed: 0.3},
   {id: "arduino-pro-mini", source: "https://cdn.sparkfun.com/datasheets/Dev/Arduino/Boards/ProMini16MHzv1.pdf", pins: [...column(12), ...column(12, 15.24)], order: "any", size: [18, 33]},
+  // Pololu's drawings: the header's holes from the board's edges.
+  ...["b0505s-1wr3", "b0512s-1wr3"].map(id => ({id, source: "https://www.radiomag.com.de/datasheets/B05_S-1WR3.pdf#page=4", pins: row(4), body: [-1.99, -5.1, 9.61, 0.9]})),
+  {id: "pololu-d24v22f5", source: "https://www.pololu.com/file/0J1031/d24v22fx-step-down-voltage-regulator-dimension-diagram.pdf", pins: row(5), body: [-1.27, -16.53, 16.53, 1.27]},
+  {id: "pololu-u3v16f5", source: "https://www.pololu.com/file/0J1921/step-up-voltage-regulator-u3v16fx-dimensions.pdf", pins: row(3), body: [-1.52, -11.83, 6.58, 1.27]},
+  {id: "pololu-s7v8f5", source: "https://www.pololu.com/file/0J1442/s7v8x-step-up-step-down-voltage-regulator-dimensions.pdf", pins: row(4), body: [-1.91, -15.23, 9.49, 1.27]},
 ];
 
 // Breakout modules: a 2.54 mm header (or pads) on a board measured by a seller, `size` [across, along] as
@@ -131,11 +137,19 @@ export const MODULES = [
   {id: "micro-usb-breakout", source: PROTO + "usb-micro-b-to-2-54mm-header-breakout/", labels: ["VCC", "D-", "D+", "ID", "GND"], size: [16, 13], header: "top", loose: 2.3},
   {id: "w5500-lite", source: PROTO + "ethernet-module-w5500/", size: [23, 28], across: 20.32},
   {id: "pam8403-module", source: PROTO + "pam8403-mini-stereo-audio-amp/", labels: ["R-", "R+", "L+", "L-", "GND", "VCC", "IN L", "IN G", "IN R"], size: [20, 29]},
+  {id: "mp2315-module", source: PROTO + "mp2315-mini-adjustable-dc-dc-step-down-module/", labels: ["EN", "IN+", "GND", "VO+"], size: [11, 20], loose: 0.5},
   // Bare pads off the 2.54 mm grid, so only the board is held to its source, and which
   // edge IN+ and OUT+ are along with IN at the left (`plus`): the other way round is the supply in backwards.
   {id: "lm2596-module", source: PROTO + "lm2596s-adjustable-dc-dc-step-down-module/", labels: ["IN+", "IN-", "OUT+", "OUT-"], size: [43, 21], plus: "top", approximate: true},
   {id: "mp1584-module", source: PROTO + "mp1584-mini-adjustable-dc-dc-step-down-module/", labels: ["IN+", "IN-", "OUT+", "OUT-"], size: [23, 17], plus: "bottom", approximate: true},
   {id: "mt3608-module", source: "https://components101.com/modules/mt3608-2a-dc-dc-step-up-power-module", labels: ["IN+", "IN-", "OUT+", "OUT-"], size: [37, 17], plus: "bottom", approximate: true},
+  {id: "mini360-module", source: "https://components101.com/modules/mini360-dc-dc-buck-converter-module", labels: ["IN+", "IN-", "OUT+", "OUT-"], size: [17, 11], plus: "bottom", approximate: true},
+  {id: "xl4015-module", source: "https://components101.com/modules/xl4015-dc-dc-converter-module", labels: ["IN+", "IN-", "OUT+", "OUT-"], size: [54, 23], plus: "top", approximate: true},
+  {id: "ltc3780-module", source: "https://www.jamtronic.com/wp-content/uploads/2022/07/LTC3780.pdf#page=3", labels: ["IN+", "IN-", "OUT+", "OUT-"], size: [81, 45], plus: "top", approximate: true},
+  {id: "sen0262-module", source: "https://wiki.dfrobot.com/sen0262/", labels: ["I+", "I-", "GND", "VCC", "SIGNAL"], size: [30, 22], approximate: true},
+  // Supplier wiring photo: https://ae01.alicdn.com/kf/S6146b483cbcb460dabdd027f02e77d09Q.jpg
+  {id: "ctvib01-module", source: "https://www.485io.com/analog-io-module-c-1_31/ctvib01-5v-05v-to-420ma020ma-voltage-to-current-analog-io-module-transmitter-vi-linear-converter-for-plc-rs485-sensor-p-171.html", labels: ["VCC", "GND", "VI+", "VI-", "OUT"], size: [42, 21], approximate: true},
+  {id: "xl6009-module", source: "https://components101.com/modules/xl6009-dc-dc-step-down-voltage-regulator-module", labels: ["IN+", "IN-", "OUT+", "OUT-"], size: [45, 20], plus: "top", approximate: true},
 ];
 
 // Nothing measured to hold these to: made to a common pattern rather than one maker's drawing, or drawn as

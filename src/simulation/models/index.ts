@@ -1,6 +1,7 @@
 import type {SimPart} from "../netlist/netlist";
 import {LM339, LM386, LM393, OP_AMP, POWER_AMPLIFIERS} from "./amplifiers";
 import {BOARD_CHIPS, BOARDS} from "./boards";
+import {CURRENT_LOOP} from "./current-loop";
 import {DIODES} from "./diodes";
 import {DRIVER_CHIPS, DRIVERS} from "./drivers";
 import {LOGIC_CHIPS} from "./logic-chips";
@@ -20,7 +21,7 @@ import {TRANSISTORS} from "./transistors";
 // here: by its id in the catalog, or, for a chip, which has none, by its type's name.
 
 const BY_ID: Record<string, PartModel> = {
-  ...PASSIVES, ...DIODES, ...TRANSISTORS, ...SWITCHES, ...SOURCES, ...REGULATORS, ...POWER_AMPLIFIERS, ...OUTPUTS, ...DRIVERS, ...SENSORS, ...MODULES,
+  ...PASSIVES, ...DIODES, ...TRANSISTORS, ...SWITCHES, ...SOURCES, ...REGULATORS, ...POWER_AMPLIFIERS, ...OUTPUTS, ...DRIVERS, ...SENSORS, ...CURRENT_LOOP, ...MODULES,
   ...BOARDS,
 };
 

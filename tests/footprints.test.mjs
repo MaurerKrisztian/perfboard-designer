@@ -160,12 +160,45 @@ test("Modules have their boards' real size and their headers' order in all four 
   }
 });
 
+test("Converter headers have consecutive 2.54 mm holes and the correct top-view pin order", () => {
+  for (const [ids, labels] of [
+    [["r-78e3v3", "r-78e5v0", "r-78e12"], ["VIN", "GND", "VOUT"]],
+    [["b0505s-1wr3", "b0512s-1wr3"], ["IN-", "IN+", "OUT-", "OUT+"]],
+    [["pololu-d24v22f5"], ["PG", "EN", "VIN", "GND", "VOUT"]],
+    [["pololu-s7v8f5"], ["VOUT", "GND", "VIN", "SHDN"]],
+    [["pololu-u3v16f5"], ["VOUT", "GND", "VIN"]],
+    [["mp2315-module"], ["EN", "IN+", "GND", "VO+"]],
+  ]) {
+    for (const id of ids) {
+      assert.deepEqual(definitions.get(id).pinLabels, labels, id);
+      check(id, {pins: labels.map((_, i) => [i * 2.54, 0])}, {formed: 0.001});
+    }
+  }
+});
+
+test("Current loop terminals follow the wiring drawings, top to bottom on each side", () => {
+  for (const [id, left, right] of [
+    ["ctvib01-module", ["VI+", "VI-"], ["VCC", "GND", "OUT"]],
+    ["sen0262-module", ["I+", "I-"], ["GND", "VCC", "SIGNAL"]],
+  ]) {
+    const {pinLabels} = definitions.get(id);
+    const {pins} = placed(id, 0);
+    const columns = [...new Set(pins.map(([x]) => x))].sort((a, b) => a - b);
+    assert.deepEqual(columns.map(x => pins.map(([col, y], i) => ({col, y, label: pinLabels[i]}))
+      .filter(pin => pin.col === x).sort((a, b) => a.y - b.y).map(pin => pin.label)), [left, right], id);
+  }
+});
+
 test("Converter wire legs use the nearest grid spans in all four rotations", () => {
   // Outer holes, one per terminal, from https://github.com/kotakomputer/MP1584EN/blob/master/SRT_MPT1584EN_Module.kicad_mod
   // MT3608 pad centres estimated from https://components101.com/sites/default/files/inline-images/MT3608-Step-Up-Power-Module-Dimensions.png
-  for (const [id, width, depth] of [["mp1584-module", 18.9, 13.4], ["mt3608-module", 31.3, 7.87417]]) {
+  // The others' the same way, off the photos beside each one's dimensions on its Components101 page (references.mjs).
+  for (const [id, width, depth, plus = "bottom"] of [
+    ["mp1584-module", 18.9, 13.4], ["mt3608-module", 31.3, 7.87417], ["mini360-module", 14.9, 8.87], ["xl4015-module", 49.9, 19.4, "top"], ["xl6009-module", 41.3, 16.9, "top"],
+  ]) {
     const [x, y] = [width, depth].map(span => mm(Math.round(span / HOLE_PITCH_MM)));
-    check(id, {pins: [[0, 0], [0, -y], [x, 0], [x, -y]]}, {formed: 0.01});
+    const minus = plus === "top" ? y : -y;
+    check(id, {pins: [[0, 0], [0, minus], [x, 0], [x, minus]]}, {formed: 0.01});
   }
 });
 

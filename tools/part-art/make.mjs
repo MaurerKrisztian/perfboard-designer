@@ -51,7 +51,7 @@ for (const def of [...ADVANCED_COMPONENT_DEFINITIONS, ...uncorrectedDefinitions(
     shapes[file] = {height: 9, pins: true, shape};
   } else if (drawing) {
     const art = new Art(width, height, {size: box});
-    const shape = drawing.draw(art, {id, width, height, pins: spots});
+    const shape = drawing.draw(art, {id, width, height, pins: spots, label: def.fallbackLabel});
     pictures.set(file, art);
     shapes[file] = {height: drawing.height, pins: drawing.pins, shape};
   } else missing.push(def.id);

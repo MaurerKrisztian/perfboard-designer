@@ -14,5 +14,6 @@
   {"file": "electronic-dice.json", "group": "Hard", "name": "Electronic dice", "about": "Press the button: the die rolls, slows down and stops on a face."},
   {"file": "music-box.json", "group": "Hard", "name": "Music box", "about": "Ten notes of Ode to Joy, written in diodes. Turn the sound on and set the tempo with RV1."},
   {"file": "music-box-full.json", "group": "Hard", "name": "Music box: full song", "about": "All 15 notes of the first line of Ode to Joy, from two counter chips in turn. Turn the sound on."},
+  {"file": "converter-lab.json", "group": "Hard", "name": "DC-DC converter lab", "about": "Try 15 modules on one board. Adjust five converters and turn RV1 to send a 4–20 mA signal to a voltage receiver."},
   {"file": "code-lock.json", "group": "Hard", "name": "Code lock", "about": "Press four buttons in the right order and the relay pulls in. Two others start you over."}
 ]

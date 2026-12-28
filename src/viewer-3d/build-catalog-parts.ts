@@ -38,6 +38,7 @@ import {buildPhoneJack} from "./parts/phone-jack";
 import {buildPushButton, buildTactileSwitch} from "./parts/push-button";
 import {buildRcaJack} from "./parts/rca-jack";
 import {buildHiLink} from "./parts/hi-link";
+import {buildSipConverter} from "./parts/sip-converter";
 import {buildRelay} from "./parts/relay";
 import {buildRgbLed} from "./parts/rgb-led";
 import {buildRockerSwitch} from "./parts/rocker-switch";
@@ -63,6 +64,11 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
   if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs", part.upright);
   switch (part.definitionId) {
     case "hc-sr04": return buildUltrasonicSensor(kit, definition, part.mounting === "wire-legs");
+    case "r-78e3v3":
+    case "r-78e5v0":
+    case "r-78e12":
+    case "b0505s-1wr3":
+    case "b0512s-1wr3": return buildSipConverter(kit, definition);
     case "bridge-rectifier": return buildBridgeRectifier(kit, definition);
     case "tda2030a":
     case "tda2050":
