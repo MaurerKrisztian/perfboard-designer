@@ -96,8 +96,8 @@ export function landingDot(dot: IDot, pins: GridPos[], kind: Part["kind"], movin
 // its strip when something's in it already (undefined when the strip's full), and nowhere where
 // there's no hole.
 export function wireEndHole(dot: IDot, ignore?: ILine): IDot | undefined {
-  if (!BoardState.isBreadboard || dot.offBoard) return dot;
   if (dot.noHole) return undefined;
+  if (!BoardState.isBreadboard || dot.offBoard) return dot;
   if (!holeTaken(dot, ignore)) return dot;
   const strip = breadboardStripAt(BoardState.breadboard, toGridPos(dot)) ?? [];
   const free = strip
@@ -112,7 +112,7 @@ export const NO_HOLE_HERE = "No hole here";
 export const STRIP_FULL = "This strip's holes are all taken";
 
 export function wireEndRefusal(dot: IDot): string | undefined {
-  if (!BoardState.isBreadboard || dot.offBoard) return undefined;
   if (dot.noHole) return NO_HOLE_HERE;
+  if (!BoardState.isBreadboard || dot.offBoard) return undefined;
   return wireEndHole(dot) ? undefined : STRIP_FULL;
 }

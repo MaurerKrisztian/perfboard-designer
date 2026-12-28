@@ -16,6 +16,7 @@ import {BuildItem, buildSteps, buildStepView, describeBuildSteps} from "../../pr
 import {wireList, wireListSum, wireTotalLength} from "../../project-file/wire-list";
 import {BOARD_PRINT_STYLE, boardPicture, checkBar, mm, CIRCUIT_VIEW, PrintInk, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
 import {cuttingGuide, CUTTING_GUIDE_STYLE} from "./print-cutting-guide";
+import {panelTitle} from "../../project-file/panels";
 import {escapeHtml, printInFrame} from "./print-frame";
 import {componentTable, IconFor, shoppingTable, wireLengthsHtml} from "./print-part-list";
 import {facts, iconTile, Paper, PAPERS, plural, PRINT_STYLE, tag, today} from "./print-style";
@@ -262,7 +263,8 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   const solderPaths = project.wires.length - jumpers;
   const board = project.board;
   const size = boardSizeMm(board);
-  const boardLine = board.type === "breadboard"
+  const boardLine = board.panels ? board.panels.map(p => `${escapeHtml(panelTitle(p))}, ${p.cols} × ${p.rows} ${p.type}`).join(" / ")
+    : board.type === "breadboard"
     ? `${breadboardSummary(board).name} breadboard · ${breadboardSummary(board).tiePoints} holes`
     : `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm${size.nominal ? "" : " (approx.)"}`;
 

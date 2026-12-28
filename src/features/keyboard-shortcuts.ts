@@ -55,7 +55,7 @@ export function registerEditorShortcuts() {
   add("s", "Toggle the solder path tool.", () => toggleRouteTool("solder"), {when: soldered});
   add("e", "Pick the eraser tool.", () => setActiveTool({kind: "eraser"}));
   add("n", "Pick the note tool.", () => setActiveTool({kind: "note"}));
-  add("k", "Pick the cut tool (stripboard only).", () => setActiveTool({kind: "cut"}), {when: () => BoardState.isStripboard});
+  add("k", "Pick the cut tool (stripboard only).", () => setActiveTool({kind: "cut"}), {when: () => BoardState.hasStrips});
   add("+", "Zoom in.", zoomIn);
   add("-", "Zoom out.", zoomOut);
   add("0", "Fit the whole board on screen.", () => fitBoard(true));

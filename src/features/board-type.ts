@@ -14,7 +14,7 @@ import {reportUsage} from "./analytics";
 export function setBoardSetup(setup: BoardSetup) {
   BoardState.setup = {...setup};
   // The Cut tool exists only on a stripboard.
-  if (!BoardState.isStripboard && ToolState.active.kind === "cut") ToolState.active = {kind: "select"};
+  if (!BoardState.hasStrips && ToolState.active.kind === "cut") ToolState.active = {kind: "select"};
 }
 
 export function mountsInUse() {
@@ -23,6 +23,7 @@ export function mountsInUse() {
 
 // The Board section's switches: one undoable step.
 export function switchBoard(change: Partial<BoardSetup>) {
+  if (BoardState.setup.panels) return;
   const from = BoardState.setup;
   const to = {...from, ...change};
   // Keep the drills under fitted hardware when switching board types.

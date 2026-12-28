@@ -1,3 +1,4 @@
+import {panelGrid} from "../panels";
 import {topPinAccess} from "../mounting";
 import {GRID_PITCH_PX, GridPos} from "../grid";
 import {ProjectFile, SavedBreadboard} from "../project-file";
@@ -77,6 +78,7 @@ export interface RouteModel {
   cols: number;
   rows: number;
   n: number;
+  panelRuns?: number[][];
   strips?: "horizontal" | "vertical";
   // A breadboard's strips: fixed, never cut, and only its terminal strips' holes carry copper a
   // route may run along (its rails join their holes too, but sideways, so they're only ever a net's
@@ -238,6 +240,13 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     }
   }
   const cut = new Uint8Array(n);
+  // A jumper may pass over a gap, but an end, junction or solder path needs
+  // a pad. Existing copper is fixed, including where two boards face each other.
+  const grid = board.panels && panelGrid(board.panels, cols, rows);
+  if (grid) {
+    for (let h = 0; h < n; h++) if (!grid.boardAt[h]) cut[h] = 1;
+    for (const h of grid.cuts) cut[h] = 1;
+  }
   if (board.type === "stripboard") for (const at of board.cuts) if (holeAt(at) >= 0) cut[holeAt(at)] = 1;
   // A breadboard: where it has no hole nothing joins (as a cut hole); its terminal strips run down
   // its columns, five holes each.
@@ -634,6 +643,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     ] as Layer[];
 
   return {
+    ...(grid ? {panelRuns: grid.runs} : {}),
     cols, rows, n, ...(board.type === "stripboard" ? {strips: board.strips} : breadboard ? {strips: "vertical" as const, fixedStrips: true, oneEach: true} : {}),
     ...(board.type === "breadboard" && board.arrangement ? {block: blockNumbers(board)} : {}),
     topBlocked, bottomBlocked, hardware, bridgesOnly: options.wires === "jumpers" && !stripboard && !breadboard,

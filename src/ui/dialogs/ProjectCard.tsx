@@ -62,7 +62,7 @@ function describe(file: LayoutEntries): string {
 }
 
 function schematicOnly(file: ProjectFile) {
-  return file.schematic && !hasLayoutItems(file) && !file.breadboard && !(file.board.type === "stripboard" && file.board.cuts.length);
+  return file.schematic && !hasLayoutItems(file) && !file.breadboard && !file.board.panels && !(file.board.type === "stripboard" && file.board.cuts.length);
 }
 
 function ProjectSummary({file}: {file?: ProjectFile}) {

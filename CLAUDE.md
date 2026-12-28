@@ -1028,7 +1028,7 @@ lower than its category's, else its category's): the parts first, lowest first, 
 on the parts being soldered when it's turned over (cuts, resistors and diodes, sockets and headers,
 small capacitors and transistors, LEDs/electrolytics/regulators, tall parts, modules), then the wires
 (the component side's links, then from the copper side its surface-mount parts, then its bridges
-and wiring, soldered onto the parts' joints), then the parts off the board and the wires to them, then a test before a DIP chip, whose socket went in with the sockets, plugs in (and a part plugged into female headers, which went in there too). Within a
+and wiring, soldered onto the parts' joints), then the wires from one soldered board to another (`boards`), then the parts off the board and the wires to them, then a test before a DIP chip, whose socket went in with the sockets, plugs in (and a part plugged into female headers, which went in there too). Within a
 stage the same part and value go together. A link goes in with a part only when it must
 (`tieLinksToParts()`): one sharing a hole with a part's pin (or with such a link) goes in with that
 part, the first of them, as the two go through the hole together and are soldered as one joint, and
@@ -1041,7 +1041,7 @@ all of its stage, else a step of its own in stage order. `buildStepView()` is th
 at a step (a cut-down project file) with what the step still has to do as `BoardView.build` marks;
 `describeBuildItem()` says each thing in words (a diode's band, a chip's pin 1, by hole name);
 `buildTickKey()` is what a tick is kept by, the item as placed, so a part changed after it's ticked
-comes back to do. **Build mode** (the board bar's Build, G; `src/features/build-mode.ts`, state in
+comes back to do (but not one that moved with its whole board: `movedBuildTicks()`, `build-ticks.ts`). **Build mode** (the board bar's Build, G; `src/features/build-mode.ts`, state in
 `BuildState`): the editor's board drawn at the step showing (`build-guide.ts`'s `buildModeDrawing()`,
 which `draw-canvas.ts` draws instead of the board, the canvas keeping the whole board's margins; the
 3D board shows the same, `buildMarks3d()`), read-only but a click or tap ticks
@@ -1090,7 +1090,7 @@ a corner), adds `HUMP_MM` for each rise over what it crosses (`layoutProjectWire
 those close together once) and what each end takes by how it's fastened (`END_ALLOWANCES`: down
 through the board to solder below, tacked onto a joint on the copper side, bare wire onto its joint,
 a part's pin on the case, a screw terminal, a plug, a breadboard's contact): a solder bridge is only
-solder, and a lead off the board is as drawn (`asDrawn`: cut longer, to reach the case). The build
+solder, and a lead off the board is as drawn (`asDrawn`: cut longer, to reach the case, or for slack between two boards, `betweenBoards`). The build
 guide's line for a wire says it (`describeWire()` in `build-order.ts`, `BuildItemText.length`), so
 build mode, the `view/` page, the project PDF's Build steps and the MCP server's `get_build_steps`
 all give it; `wireList()` is the cut list (each reel, a kind of wire in one colour, together, in

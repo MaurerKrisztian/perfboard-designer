@@ -52,6 +52,7 @@ const EFFORTS: {value: RouteEffort; label: string}[] = [
 
 export function AutorouteDialog({onClose}: {onClose: () => void}) {
   const [settings, setSettings] = useState<AutorouteOptions>(() => AutorouteState.settings);
+  const assembly = useEditor(() => !!BoardState.setup.panels);
   const stripboard = useEditor(() => BoardState.isStripboard);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   const hasNets = useEditor(() => !!RequirementsState.current?.nets.length);
@@ -74,6 +75,9 @@ export function AutorouteDialog({onClose}: {onClose: () => void}) {
         <p className="share-note">
           How the autorouter wires the required connections. Wires are as wide as the Wire section says.
         </p>
+        {assembly && <p className="autoroute-note">
+          Jumpers connect boards. Existing strip cuts stay in place. Use Cut to separate strips before routing.
+        </p>}
         {breadboard ? (
           <p className="autoroute-note">
             On breadboards it plugs jumper wires in from strip to strip, and from board to board: each

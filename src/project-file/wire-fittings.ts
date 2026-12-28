@@ -1,3 +1,4 @@
+import {panelAt} from "./panels";
 import {GridPos, HOLE_PITCH_MM} from "./grid";
 import type {ProjectFile, SavedBoard, SavedWire} from "./project-file";
 import {isOnBoard} from "./off-board";
@@ -46,8 +47,18 @@ type Connectable = Pick<ProjectFile, "board" | "wires" | "placedAdvancedComponen
 const key = ([col, row]: readonly number[]) => `${col},${row}`;
 
 // Whether a wire runs off the board: an end or a corner of it off the board. A solder path never does.
-export function isLead(wire: SavedWire, board: Pick<SavedBoard, "cols" | "rows">): boolean {
-  return !isSolderPath(wire) && [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(board, at));
+type WireBoard = Pick<SavedBoard, "cols" | "rows" | "panels">;
+
+export function betweenBoards(wire: SavedWire, board: WireBoard): boolean {
+  if (!board.panels) return false;
+  const from = panelAt(board.panels, wire.from);
+  const to = panelAt(board.panels, wire.to);
+  return !!from && !!to && from !== to;
+}
+
+export function isLead(wire: SavedWire, board: WireBoard): boolean {
+  return !isSolderPath(wire) && ((wire.side !== "bottom" && betweenBoards(wire, board))
+    || [wire.from, wire.to, ...(wire.via ?? [])].some(at => !isOnBoard(board, at)));
 }
 
 // Every connector pin a lead can be fastened to, by its hole.

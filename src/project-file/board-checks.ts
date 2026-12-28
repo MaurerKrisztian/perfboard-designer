@@ -1,3 +1,4 @@
+import {panelAt} from "./panels";
 import {topPinAccess} from "./mounting";
 import {GridPos} from "./grid";
 import {comparePins, computeNets, Net, Netlist, NetPin} from "./nets";
@@ -130,7 +131,7 @@ export function checkBoard(project: ProjectFile, netlist: Netlist = computeNets(
   checkWireEnds(board);
   if (project.board.type !== "breadboard") checkDipClearance(board);
   checkPlugs(board);
-  if (project.board.type === "stripboard") checkStrips(board);
+  if (project.board.type === "stripboard" || project.board.panels?.some(p => p.type === "stripboard")) checkStrips(board);
   if (project.board.type === "breadboard") checkBreadboard(board);
   checkWiresOverHoles(board);
   // A part with both leads in one hole is shorted out by it, said already.
@@ -390,7 +391,8 @@ function checkWireEnds({project, parts, plugged, problems, badEnds}: Board) {
         }
         continue;
       }
-      if ((project.board.type === "perfboard" || !isOnBoard(project.board, end)) && !pinHoles.has(holeKey(end)) && (wireConnections.get(holeKey(end)) ?? 0) < 2) {
+      const surface = project.board.panels ? panelAt(project.board.panels, end)?.type : project.board.type;
+      if ((surface === "perfboard" || !isOnBoard(project.board, end)) && !pinHoles.has(holeKey(end)) && (wireConnections.get(holeKey(end)) ?? 0) < 2) {
         problems.push({level: "warning", kind: "wire-end-loose", wire: i, at: end, offBoard: !isOnBoard(project.board, end)});
         badEnds.add(i);
       }

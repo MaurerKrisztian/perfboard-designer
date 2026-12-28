@@ -21,9 +21,9 @@ const exportView = (): BoardView => ({
   style: ViewState.boardStyle, partLabels: ViewState.showPartLabels, holeLabels: true, solderSide: ViewState.solderSide,
 });
 
-function download(href: string, extension: string) {
+function download(href: string, extension: string, suffix = "") {
   const link = document.createElement('a');
-  link.download = downloadFileName(extension);
+  link.download = downloadFileName(suffix + extension);
   link.href = href;
   link.click();
 }
@@ -45,11 +45,11 @@ export async function downloadAsImage() {
   reportUsage({name: "export", export_format: "png"});
 }
 
-export async function downloadAsSvg() {
+export async function downloadAsSvg(panelId?: string) {
   const project = boardSnapshot();
-  const svg = renderBoardSvg(project, {icons: await embeddedIcons(project), view: exportView()});
+  const svg = renderBoardSvg(project, {icons: await embeddedIcons(project), view: exportView(), panelId});
   const url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
-  download(url, "svg");
+  download(url, "svg", panelId ? `board-${panelId}.` : "");
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   reportUsage({name: "export", export_format: "svg"});
 }

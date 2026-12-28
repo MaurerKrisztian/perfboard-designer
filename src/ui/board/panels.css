@@ -1,0 +1,18 @@
+.panel-card { width: min(28rem, 95vw); }
+.panel-card .modal-body { display: grid; gap: 1rem; }
+.panel-card [role=alert] { color: #fb9589; font-size: .88rem; }
+#controls .panel-add, #controls .panel-row { display: flex; align-items: center; gap: .55rem; width: 100%; }
+#controls .panel-add { justify-content: center; color: var(--copper-hi); }
+#controls .panel-row { text-align: left; }
+.panel-row b { display: grid; place-items: center; border-radius: .3rem; width: 1.7rem; height: 1.7rem; color: white; text-shadow: 0 1px 3px #000; }
+.panel-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-row small { display: block; font-weight: 400; color: var(--silk-dim); }
+.panel-outline { position: absolute; pointer-events: none; display: flex; align-items: flex-end; gap: 3px; z-index: 2; }
+.panel-outline.is-moving { z-index: 3; outline: 2px dashed var(--copper-hi); background: var(--copper-wash); }
+.panel-outline button { position: relative; bottom: calc(100% + 3px); pointer-events: auto; height: 25px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--ink-2); color: var(--silk); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.panel-outline button:hover, .panel-outline.is-moving button { border-color: var(--copper); color: var(--copper-hi); }
+.panel-outline.is-invalid { outline-color: #fb9589; background: #fa666625; }
+.panel-outline.is-invalid button { border-color: #fb9589; color: #fb9589; }
+.panel-outline .panel-handle { cursor: grab; min-width: 36px; overflow: hidden; text-overflow: ellipsis; touch-action: none; }
+.panel-outline .panel-handle:active { cursor: grabbing; }
+.panel-outline .panel-turn { font-size: 17px; cursor: pointer; }

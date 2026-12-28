@@ -4,6 +4,35 @@ How Perfboard Designer is put together, and how to extend it. This is the guide 
 on the code; `CLAUDE.md` is the shorter brief for AI agents and links here. When a change makes a
 section wrong, fix the section in the same change.
 
+## Multiple soldered boards
+
+Version 19 keeps one soldered layout, schematic, set of part IDs and requirements. A
+`board.panels` array describes the physical boards on a shared grid. The outer perfboard
+records only the grid bounds and optional off-board space. Parts, pads, wire paths and build
+steps use workspace coordinates. Each panel keeps local cuts, appearance and printed labels.
+`src/project-file/panels.ts` owns coordinate conversion, bounds and clearance checks.
+`board-holes.ts` excludes gaps. `nets.ts` stops strips at board edges and cuts. Only jumpers
+can connect boards. The placer and router use `panelGrid` for hole ownership and unbroken
+strips. Make cuts explicitly on assemblies before routing.
+
+The editor and MCP's `set_panel` both call `editPanels` in `src/project-file/edit-panels.ts`.
+Moving and turning a board remaps attached items and build steps in one transaction.
+The reader and edits share `panelProblem` to catch stranded pins and solder crossing gaps.
+`src/features/panels.ts` puts a whole edit in one undo step. Removing an empty board
+when two remain restores the single-board format, dropping the remaining board's letter
+and optional name and shifting its top-left hole to the origin. A single board still saves
+at the oldest version its contents need. Release browser and MCP reader support together
+before sharing version 19 files with older clients.
+
+For agent edits, prefer hole addresses like `B:A1`. The letter identifies the board and
+the rest follows its printing, including after a turn. `panelPlaceNamed` in `hole-names.ts`
+is the inverse of `holeName` for these addresses. See `mcp/src/guide.ts` for the workflow
+and `docs/share-links.md` for a file example.
+
+`panelTitle()` is a board's name wherever it's shown ("A · Timer", or "Board A" without one).
+Wires from one board to another (`betweenBoards()` in `wire-fittings.ts`) hang in the air as
+leads to the case do, but have a build stage (`boards`), a reel and words of their own.
+
 ## Requirements
 
 Version 7 adds an optional `instanceId` to each placed part
@@ -1265,7 +1294,7 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 18 (a corrected footprint, `footprint`: section 6, Part geometry;
+- `project-file.ts` defines version 19 (multiple soldered boards, above, version 18 a corrected footprint, `footprint`: section 6, Part geometry;
   version 17 several breadboards; version 16 added the
   breadboard, version 15 the schematic, both under Requirements above, and the board's own hole
   names, `holeNames`: section 6;
@@ -1908,7 +1937,8 @@ step per stage, as learn/how-to-solder/ teaches: the parts first, lowest first, 
 and value together, then the wires, once every part is in: the component side's links, then the
 copper side: its surface-mount parts (`smd`, section 5), then its wiring onto the parts' joints,
 the supply rails' runs first; and last, once the board is
-done, the parts off it (on the case) and the wires to them (`offboard`, section 6). Two kinds of link can't wait
+done, the wires from one soldered board to another (`boards`, Multiple soldered boards), then the parts
+off it (on the case) and the wires to them (`offboard`, section 6). Two kinds of link can't wait
 for the parts. A top jumper goes through a hole at each end, so one sharing a hole with a part's pin
 goes in with that part: the two go through the hole together and are soldered as one joint, as a hole
 already full of solder takes no second lead. And one a part sits over (`partsOver()`: through a
@@ -1927,7 +1957,9 @@ board during a step, a cut-down project file with what the steps so far put on, 
 things still to do as `BoardView.build` marks; `describeBuildItem()` says each in words, which way
 round included (a diode's band at E8, a chip's pin 1), and for a wire the piece to cut
 (`describeWire()`, Wire lengths above); `buildTickKey()` keys a tick by the item as
-placed, so a part moved or changed after it's ticked comes back to do.
+placed, so a part moved or changed after it's ticked comes back to do. Moving, turning or resizing one
+of several boards builds nothing again: `movedBuildTicks()` pairs each tick's key before and after, and
+the editor changes them in the same undo step (`build-ticks.ts`).
 
 **Build mode** (`src/features/build-mode.ts`, `build-guide.ts`, `build-plan.ts`; `BuildState`): the
 board bar's Build or <kbd>G</kbd>. `buildModeDrawing()` gives `draw-canvas.ts` the board to draw at

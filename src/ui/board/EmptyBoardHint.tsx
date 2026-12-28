@@ -38,6 +38,8 @@ export function EmptyBoardHint() {
   const project = useEditor(() => ProjectState.current?.id);
   const choice = useEditor(() => requiredPartsToPlace().length ? "place" : canBuildOtherCircuit() ? "build" : "empty");
   const dismissed = useStore(layoutStore, state => state.dismissed);
+  const assembly = useEditor(() => !!BoardState.setup.panels);
+  if (assembly) return null;
   if (dismissed?.project === project && dismissed?.layouts[layout] === choice) return null;
   const dismiss = () => dismissStartCard(choice);
   return layout === "breadboard" ? <EmptyBreadboardHint dismiss={dismiss}/> : <EmptySolderedBoardHint dismiss={dismiss}/>;

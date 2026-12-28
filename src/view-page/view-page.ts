@@ -122,7 +122,9 @@ function statsList(project: ProjectFile, rows: PartListRow[], nets: Net[]): HTML
   const solderPaths = project.wires.length - jumpers;
   const list = element("ul", "view-stats");
   list.append(
-    ...(board.type === "breadboard"
+    ...(board.panels ? [stat("board", String(board.panels.length), "boards"),
+      stat("ruler", String(board.panels.reduce((total, p) => total + p.cols * p.rows, 0)), "holes")]
+      : board.type === "breadboard"
       ? [stat("board", breadboardSummary(board).name, "breadboard"), stat("ruler", String(breadboardSummary(board).tiePoints), "holes")]
       : [stat("board", `${board.cols} × ${board.rows}`, `holes · ${board.type}`), stat("ruler", `${mm(size.width)} × ${mm(size.height)}`, size.nominal ? "mm" : "mm (approx.)")]),
     stat("chip", String(rows.length), rows.length === 1 ? "part" : "parts"),

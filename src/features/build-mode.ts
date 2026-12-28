@@ -19,7 +19,8 @@ import {reportUsage} from "./analytics";
 import {askConfirm} from "./ask-dialog";
 import {buildChanged, BuildGuide, currentBuildGuide, isStepDone} from "./build-guide";
 import {moveBuildItem} from "./build-plan";
-import {readBuildProgress, writeBuildProgress} from "./project/project-store";
+import {saveBuildProgress} from "./build-ticks";
+import {readBuildProgress} from "./project/project-store";
 import {setSolderSide} from "./solder-view";
 
 // Build mode (the board bar's Build, G): the board shown a step at a time while it's built, with its
@@ -38,20 +39,10 @@ const MAX_TICKS = 3000;
 // The project whose progress BuildState holds.
 let progressOf: string | undefined;
 
-function saveProgress() {
-  const id = ProjectState.current?.id;
-  if (!id) return;
-  try {
-    writeBuildProgress(id, {on: BuildState.on, step: BuildState.step, done: [...BuildState.done], showNext: BuildState.showNext});
-  } catch (e) {
-    console.error("Can't keep the build's progress in local storage.", e);
-  }
-}
-
 // After any change to build mode's state: kept, and shown.
 function changed() {
   buildChanged();
-  saveProgress();
+  saveBuildProgress();
   redrawCanvas();
 }
 

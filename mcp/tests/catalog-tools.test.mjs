@@ -8,7 +8,7 @@ import {createServer} from "vite";
 
 const vite = await createServer({
   root: fileURLToPath(new URL("../..", import.meta.url)), configFile: false, logLevel: "error",
-  server: {middlewareMode: true, hmr: false, watch: null}, optimizeDeps: {disabled: true},
+  server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true},
   ssr: {external: ["zod", "@modelcontextprotocol/sdk/server/mcp.js"]},
 });
 const {registerCatalogTools} = await vite.ssrLoadModule("/mcp/src/tools/catalog-tools.ts");

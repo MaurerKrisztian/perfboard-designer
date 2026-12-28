@@ -3,6 +3,7 @@ import {BoardProblem} from "./board-checks";
 import {GridPos} from "./grid";
 import {pinId} from "./nets";
 import {placeName} from "./off-board";
+import {stripsAt} from "./panels";
 import {ProjectFile} from "./project-file";
 import {isSolderPath} from "./wire-path";
 
@@ -111,7 +112,7 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
     const pin = `${problem.ref} pin ${problem.pin}`;
     if (problem.bottomHeader) return {
       title: `${pin} blocks a wire at ${hole(problem.at)}`,
-      detail: project.board.type === "stripboard" ? "Use a free hole on the same uncut strip."
+      detail: stripsAt(project.board, problem.at) ? "Use a free hole on the same uncut strip."
         : "The header covers the solder side. Use an adjacent hole and bridge the pads.",
       refs: [problem.ref],
     };
@@ -119,7 +120,7 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
       title: problem.level === "note" ? `A wire shares ${hole(problem.at)} with ${pin}` : `${pin} blocks a top wire at ${hole(problem.at)}`,
       detail: problem.level === "note"
         ? "Check that the bare wire and the lead fit through the same hole."
-        : project.board.type === "stripboard"
+        : stripsAt(project.board, problem.at)
           ? "Move the wire end to a free hole on the same uncut strip."
           : "Use a free hole next to the pin and bridge the pads, or solder the wire to the pin from underneath.",
       refs: [problem.ref],

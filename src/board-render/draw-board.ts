@@ -1,3 +1,4 @@
+import {panelCuts} from "../project-file/panels";
 import {getIconFile} from "../parts/component-definitions";
 import {GRID_PITCH_PX, GridPos} from "../project-file/grid";
 import {partPins} from "../project-file/pin-positions";
@@ -89,6 +90,21 @@ export function drawBoard(painter: Painter, project: ProjectFile, view: BoardVie
   else drawBoardIn(painter, project, view, false);
 }
 
+// Paint just the substrates in local coordinates. Parts, wires and overlays
+// stay on the common grid, including a jumper that crosses a gap.
+function substrates(painter: Painter, board: SavedBoard, ink: boolean, below: boolean, zoom?: number) {
+  function surface(b: SavedBoard) {
+    const {width, height} = boardSizePx(b);
+    const look = ink ? inkLook(b) : boardLookFor(b, below);
+    look.paintBoard(painter, b, width, height, zoom);
+    if (below) stampHoles(painter, b, look);
+  }
+  if (!board.panels) return surface(board);
+  for (const p of board.panels) {
+    painter.group({translate: [p.x * GRID_PITCH_PX, p.y * GRID_PITCH_PX]}, () => surface(p));
+  }
+}
+
 function drawBoardIn(painter: Painter, project: ProjectFile, view: BoardView, ink: boolean) {
   // A breadboard has no solder side: it's never turned over.
   if (view.solderSide && project.board.type !== "breadboard") {
@@ -125,10 +141,10 @@ function drawBoardIn(painter: Painter, project: ProjectFile, view: BoardView, in
   // 0. The space round the board for parts off it, where the editor shows it.
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   // 1. The bare board, with a stripboard's strips and cuts, and what's printed round its edge.
-  look.paintBoard(painter, project.board, width, height, view.zoom);
+  substrates(painter, project.board, ink, false, view.zoom);
   if (view.offBoardSpace) drawOffBoardPoints(painter, project.board);
   // A breadboard prints its own, on its plastic.
-  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height);
+  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height, "top", !view.zoom);
   // 2. Chips, lying flat under the holes.
   drawLayer("under-board");
   // 3. Holes, except those a chip's body covers.
@@ -194,7 +210,6 @@ const GHOST_BOTTOM_WIRES = 0.35;
 function drawSolderSide(painter: Painter, project: ProjectFile, view: BoardView, ink: boolean) {
   const {holeLabels, highlight, build, ratsnest} = view;
   const {width, height} = boardSizePx(project.board);
-  const look = ink ? inkLook(project.board) : boardLookFor(project.board, true);
   const parts = boardParts(project);
   const headers = emptyHeaders(project, build);
   const plainLook: PartLook = {selected: false, showRef: false};
@@ -213,8 +228,7 @@ function drawSolderSide(painter: Painter, project: ProjectFile, view: BoardView,
   const selectedBehind = parts.filter(part => !onCopperSide(part) && isPartSelected(part));
 
   painter.group({flipX: width}, () => {
-    look.paintBoard(painter, project.board, width, height);
-    stampHoles(painter, project.board, look);
+    substrates(painter, project.board, ink, true);
     painter.group({opacity: GHOST_PARTS, isolate: true}, () => drawLayer("under-board"));
     if (ink) drawWiresFromBelow(farWirePainter(painter), project.wires, hops, joints, "top");
     else painter.group({opacity: GHOST_WIRES}, () => drawWiresFromBelow(painter, project.wires, hops, joints, "top", PLAIN_VIEW, index => !isPicked(index)));
@@ -250,8 +264,8 @@ function drawSolderSide(painter: Painter, project: ProjectFile, view: BoardView,
     if (focus !== undefined && project.wires[focus]) drawBuildWire(painter, project.wires[focus], true);
   });
   // Outside the mirrored group, so the print reads the right way round.
-  if (holeLabels) drawHoleLabels(painter, project.board, width, height, "bottom");
-  if (project.board.type === "stripboard") drawCutMarks(painter, project.board.cuts, width);
+  if (holeLabels) drawHoleLabels(painter, project.board, width, height, "bottom", !view.zoom);
+  if (project.board.type === "stripboard" || project.board.panels) drawCutMarks(painter, panelCuts(project.board), width);
   drawSolderJoints(painter, project, width, build);
   drawSolderRefs(painter, project, width, ink ? INK_REF_SIZE : undefined);
   // The editor's marks, over the joints.
@@ -311,7 +325,7 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
   if (view.offBoardSpace) drawOffBoardSpace(painter, project.board);
   paintCircuitBoard(painter, project, coloring, width, height, view.zoom);
   if (view.offBoardSpace) drawOffBoardPoints(painter, project.board);
-  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height, "circuit");
+  if (view.holeLabels && project.board.type !== "breadboard") drawHoleLabels(painter, project.board, width, height, "circuit", !view.zoom);
   // 2. Chips' boxes, flat under the wires.
   drawLayer("under-board");
   // 3. Solder paths, then jumpers, those on the solder side fainter unless selected or hovered, with

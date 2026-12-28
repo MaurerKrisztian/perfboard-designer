@@ -181,7 +181,12 @@ export class Placer {
     const shape = part.info.shapes[s];
     let off = 0;
     for (const pin of shape.pins) if (this.hole(c + pin.dx, r + pin.dy) < 0) off++;
-    if (off) return off === shape.pins.length && this.fitsOffBoard(p, shape, c, r);
+    if (off) return !(m.panelAt && part.block !== undefined) && off === shape.pins.length && this.fitsOffBoard(p, shape, c, r);
+    if (m.panelAt && shape.pins.length) {
+      const first = shape.pins[0];
+      const panel = this.blockOf(c + first.dx, r + first.dy);
+      if (panel < 0 || shape.pins.some(pin => this.blockOf(c + pin.dx, r + pin.dy) !== panel)) return false;
+    }
     // Several breadboards: a part goes on one of them, but for a module that reaches the one below.
     if (m.blocks) {
       const {cols, rows} = m.blocks;
@@ -257,7 +262,7 @@ export class Placer {
   // with no cuts allowed, never share a run).
   private stripsAllow(p: number, shape: PartShape, c: number, r: number): boolean {
     const m = this.model;
-    if (m.type === "perfboard") return true;
+    if (m.type === "perfboard" && !m.panelAt) return true;
     const part = m.parts[p];
     const holes: number[] = [];
     const owners: number[] = [];
@@ -348,6 +353,7 @@ export class Placer {
 
   // The board a place is on, of several breadboards (its index); 0 where there's one, or none there.
   blockOf(c: number, r: number): number {
+    if (this.model.panelAt) return this.model.panelAt[this.hole(c, r)] - 1;
     const {blocks} = this.model;
     return blocks ? Math.max(0, blocks.at[Math.floor(r / blocks.rows) * blocks.across + Math.floor(c / blocks.cols)] ?? 0) : 0;
   }
@@ -528,7 +534,7 @@ export class Placer {
     this.grow(net.fixed.length + net.pins.length);
     let count = 0;
     const cols = m.cols;
-    const strips = m.type === "stripboard";
+    const strips = m.type === "stripboard" || !!m.panelAt;
     // Adds a place to the node of its key, or a node of its own.
     const add = (c: number, r: number, key: number) => {
       for (let k = 0; k < count; k++) {

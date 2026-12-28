@@ -1,3 +1,6 @@
+import {assembly, MAX_BOARD_SIDE, MAX_PANELS} from "./panels";
+import {panelProblem} from "./edit-panels";
+import type {Panel} from "./project-file";
 import {cornerHole} from "./mounting-holes";
 import {readMounting} from "./mounting";
 import {GRID_PITCH_PX, GridPos, holesAlong, pxToGrid} from "./grid";
@@ -41,7 +44,7 @@ export interface ReadProjectResult {
 const NOT_A_PROJECT = "This file isn't a Perfboard Designer project.";
 // A bigger board almost certainly means a corrupt or hostile file, and building it would hang the
 // tab. Far beyond any real perfboard (the largest preset is 29 x 43).
-export const MAX_BOARD_SIDE = 500;
+export {MAX_BOARD_SIDE};
 
 type Entry = Record<string, unknown>;
 
@@ -360,17 +363,39 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 18: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints. A version 2 board
+// Versions 2 to 19: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
 
 function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
   if (!boardEntry) throw new ProjectFileError(NOT_A_PROJECT);
   const r = readerFor(boardEntry, version);
   if (!r) throw new ProjectFileError(NOT_A_PROJECT);
-  const board = version >= 3 ? r.board(boardEntry) : r.perfboard();
+  let board = version >= 3 ? r.board(boardEntry) : r.perfboard();
+  if (boardEntry.panels !== undefined) {
+    if (boardEntry.type !== "perfboard" || !Array.isArray(boardEntry.panels) || boardEntry.panels.length > MAX_PANELS)
+      throw new ProjectFileError("Invalid board assembly.");
+    const panels = boardEntry.panels.map((raw): Panel => {
+      const p = asEntry(raw);
+      if (!p || p.panels !== undefined || p.offBoardSpace !== undefined
+        || typeof p.id !== "string" || typeof p.x !== "number" || typeof p.y !== "number"
+        || typeof p.cols !== "number" || typeof p.rows !== "number" || (p.type !== "perfboard" && p.type !== "stripboard"))
+        throw new ProjectFileError("Invalid board in assembly.");
+      const local = new Reader(p.cols, p.rows);
+      const single = local.board(p);
+      if (single.type === "breadboard" || local.skipped) throw new ProjectFileError("Invalid panel or cut.");
+      const name = text(p.name)?.trim().slice(0, 32);
+      return {...single, id: p.id, x: p.x, y: p.y, ...(name ? {name} : {})};
+    });
+    try {
+      board = assembly(panels, r.space);
+    } catch (error) {
+      throw new ProjectFileError((error as Error).message);
+    }
+    if (board.cols !== r.cols || board.rows !== r.rows) throw new ProjectFileError("Assembly dimensions do not match its boards.");
+  }
   const {pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = readLayout(r, data, version, board);
 
   const customIcs = r.list(data.customIcs, readCustomIc);
@@ -396,6 +421,10 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   if (breadboard.layout) {
     result.project.breadboard = breadboard.layout;
     result.project.version = fileVersionFor(result.project);
+  }
+  if (board.panels) {
+    const problem = panelProblem(result.project);
+    if (problem) throw new ProjectFileError(problem);
   }
   return {...result, skipped: result.skipped + schematicSkipped + breadboard.skipped};
 }
@@ -484,7 +513,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
     const cols = wholeCount(entry.cols) ?? 1;
     const def = plannedCatalogDefinitionFor({definitionId, custom});
     const drill = entry.cornerMount === true && !custom && def?.spacerHeightMm && board.type !== "breadboard"
-      && board.appearance?.mounting && Array.isArray(entry.at) && entry.at.length === 2
+      && (board.panels || board.appearance?.mounting) && Array.isArray(entry.at) && entry.at.length === 2
       && cornerHole(board, [entry.at[0], entry.at[1]]);
     const at = drill ? drill.corner : place(entry.at);
     if (!at) return undefined;

@@ -445,6 +445,17 @@ svg.reqs-mark {
   border-radius: var(--radius-s);
 }
 
+.reqs-place-board {
+  width: 4.7rem;
+  padding: .2rem .3rem;
+  font-size: .8rem;
+  color: var(--silk);
+  background: var(--ink-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  text-overflow: ellipsis;
+}
+
 .reqs-to-place-item:hover {
   background-color: var(--ink-2);
 }

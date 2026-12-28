@@ -1,10 +1,10 @@
-import {WireListRow, wireListTotals} from "../../project-file/wire-list";
+import {extraWireFor, WireListRow, wireListTotals} from "../../project-file/wire-list";
 import type {WireLength} from "../../project-file/wire-lengths";
 import {checkBar} from "./print-board";
 import {escapeHtml} from "./print-frame";
 import {wireSwatch} from "./print-part-list";
 
-// One template per cut and stripping pattern. A lead to the case is only a minimum,
+// One template per cut and stripping pattern. A lead to the case or another board is only a minimum,
 // so keep its endpoints and instructions together and never draw a cut mark for it.
 function cuttingGroups(rows: WireListRow[]): WireListRow[][] {
   const groups = new Map<string, WireListRow[]>();
@@ -59,8 +59,8 @@ function cuttingRow(group: WireListRow[], width: number, scale: number): string 
 
 // Repeat the instructions and the scale check on every sheet, even when printed separately.
 export function cuttingGuide(rows: WireListRow[], width: number, heading: string, scale = 1): string {
-  const leads = rows.some(row => row.length.asDrawn)
-    ? '<p class="lead-note">Lengths marked ≥ are minimums. Allow extra wire to reach the part on the case.</p>' : "";
+  const extra = extraWireFor(rows);
+  const leads = extra ? `<p class="lead-note">Lengths marked ≥ are minimums. Allow extra wire ${extra}.</p>` : "";
   return `<section class="page">
     <table class="cut-guide">
       <thead><tr><td>${heading}${leads}${checkBar(scale)}</td></tr></thead>

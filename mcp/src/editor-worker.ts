@@ -98,10 +98,14 @@ async function execute({project, steps, breadboard, link, name, expectNets}: {
       if (Object.keys(args).length) throw new Error("get_project takes no arguments.");
       const active = layoutView(held.project, breadboard ? "breadboard" : "board");
       const {type, cols, rows} = active.board;
+      const panels = active.board.panels?.map(p => ({
+        id: p.id, name: p.name, type: p.type, x: p.x, y: p.y, cols: p.cols, rows: p.rows, holeNames: p.holeNames,
+        ...(p.type === "stripboard" ? {strips: p.strips, cuts: p.cuts} : {}),
+      }));
       const parts = partList(active).filter(p => !p.hardwareIcon).map(({ref, part, value, at}) => ({ref, part, value, at}));
       const sheet = await handlers.get("get_schematic")!({projectId: held.id, format: "spec"});
       const schematic = sheet.isError ? undefined : JSON.parse(sheet.content[0].text!);
-      reports.push({tool, text: JSON.stringify({board: {type, cols, rows}, schematic, parts, wires: active.wires.length})});
+      reports.push({tool, text: JSON.stringify({board: {type, cols, rows, panels}, schematic, parts, wires: active.wires.length})});
       continue;
     }
     // Replacing a drawing here only affects the scratch copy. The editor asks

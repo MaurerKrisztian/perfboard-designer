@@ -26,7 +26,7 @@ export function shortedParts(project: ProjectFile, netlist: Netlist): ShortedPar
   let copper: Netlist | undefined;
   // What the strips join with no wires (nor solder paths) at all.
   const stripJoins = (pins: NetPin[]) => {
-    if (project.board.type !== "stripboard" && project.board.type !== "breadboard") return false;
+    if (project.board.type === "perfboard" && !project.board.panels) return false;
     copper ??= computeNets({...project, wires: []});
     const nets = pins.map(pin => copper?.netAt(pin.at));
     return !!nets[0] && nets.every(net => net === nets[0]);

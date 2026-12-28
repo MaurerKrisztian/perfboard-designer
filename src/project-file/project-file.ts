@@ -8,9 +8,10 @@ import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
 import type {BreadboardSetup} from "./breadboard";
 
-// The project file format, version 18. Positions are grid [column, row] pairs counted from the
+// The project file format, version 19. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
+// - version 18: one soldered board.
 // - version 17: the same as 18, minus parts with a corrected footprint (a placed part's `footprint`).
 // - version 16: one breadboard only.
 // - version 15: the same, minus the breadboard (`breadboard`), the circuit built a second way.
@@ -31,9 +32,10 @@ import type {BreadboardSetup} from "./breadboard";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 18;
+export const PROJECT_FILE_VERSION = 19;
 
-// A file says the oldest version that holds everything in it: 18 with a part whose corrected footprint
+// A file says the oldest version that holds everything in it: 19 with several soldered boards,
+// else 18 with a part whose corrected footprint
 // has its pins in other holes than before (`footprint`), else 17 with several breadboards, else 13
 // with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
 // custom part, else 5 with a solder path, else 4 if a wire bends, else 3. So a board without them
@@ -53,11 +55,12 @@ export const PROJECT_FILE_VERSION = 18;
 // (version 17) do raise it: an older reader would keep only the first one's circuit. A corrected footprint
 // (version 18) raises it only when its pins moved: an older reader would connect the wrong holes. One
 // whose body alone changed connects the same there, so it doesn't.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18;
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18 | 19;
 
 export function fileVersionFor(
   project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements" | "breadboard">,
 ): FileVersion {
+  if (project.board.panels) return 19;
   if ([project, project.breadboard].some(layout => layout?.placedAdvancedComponents.some(hasMovedPins))) return 18;
   if (project.breadboard?.board.arrangement || (project.board.type === "breadboard" && project.board.arrangement)) return 17;
   if (project.board.type === "breadboard") return 16;
@@ -89,7 +92,13 @@ export type SolderedBoardType = Exclude<BoardType, "breadboard">;
 // "vertical": every hole in the same column is.
 export type StripDirection = "horizontal" | "vertical";
 
+// An assembly uses one grid for placements and jumpers. Only the panels have copper.
+// Each panel's cuts and printing are local to its top-left hole.
+export type Panel = {id: string; name?: string; x: number; y: number} &
+  (Omit<SavedPerfboard, "panels" | "offBoardSpace"> | Omit<SavedStripboard, "panels" | "offBoardSpace">);
+
 export interface SavedPerfboard {
+  panels?: Panel[];
   type: "perfboard";
   cols: number;
   rows: number;
@@ -99,6 +108,7 @@ export interface SavedPerfboard {
 }
 
 export interface SavedStripboard {
+  panels?: never;
   type: "stripboard";
   cols: number;
   rows: number;
@@ -124,6 +134,7 @@ export interface SavedStripboard {
 // board's as far from its own corner. It may keep space round it for parts off it, as any board may (a
 // battery holder, a pot on its leads).
 export interface SavedBreadboard extends BreadboardSetup {
+  panels?: never;
   type: "breadboard";
   cols: number;
   rows: number;

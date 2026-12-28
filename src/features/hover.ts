@@ -86,7 +86,7 @@ export function hoverReadout(): string {
     return text ? [text.name, text.what, text.where].filter(Boolean).join(" · ") : "";
   }
   const mount = DotState.hoverTarget?.mount;
-  if (mount && placingSpacer()) return cornerName(mount.corner);
+  if (mount && placingSpacer()) return cornerName(mount.corner, BoardState.setup.panels);
   const dot = DotState.hoverDot;
   const detail = dot?.description || ViewState.hoverValue;
   if (!dot) return detail ?? "";

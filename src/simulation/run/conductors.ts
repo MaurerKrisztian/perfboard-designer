@@ -1,5 +1,6 @@
 import {breadboardStripAt} from "../../project-file/breadboard";
 import {layoutProject} from "../../project-file/layouts";
+import {panelCuts} from "../../project-file/panels";
 import type {ProjectFile} from "../../project-file/project-file";
 import {onWireInside} from "../../project-file/schematic/schematic-nets";
 import {holesAlong, isSolderPath, legsMeet, wireLegs, wirePoints} from "../../project-file/wire-path";
@@ -302,7 +303,7 @@ function solveWith(matrix: Float64Array[], values: Float64Array) {
 
 function meshOfLayout(mesh: Mesh, project: ProjectFile) {
   const {board, wires} = project;
-  const cuts = new Set(board.type === "stripboard" ? board.cuts.map(at => keyOf([at[0], at[1]])) : []);
+  const cuts = new Set(panelCuts(board).map(at => keyOf(place(at))));
   // What's in a cut hole, or on a breadboard where there's no hole, joins nothing there: a place of
   // its own, which nothing else can be at.
   const nowhere = (at: SimPlace) => cuts.has(keyOf(at)) || (board.type === "breadboard" && !breadboardStripAt(board, at));
@@ -336,12 +337,13 @@ function meshOfLayout(mesh: Mesh, project: ProjectFile) {
     }
   }
 
-  // Strips: from one place in use to the next.
-  if (board.type === "stripboard") {
-    const horizontal = board.strips === "horizontal";
+  // Strips, each board's its own: from one place in use to the next.
+  for (const own of board.panels ?? [{...board, x: 0, y: 0}]) {
+    if (own.type !== "stripboard") continue;
+    const horizontal = own.strips === "horizontal";
     const [line, along] = horizontal ? [1, 0] : [0, 1];
     const used = new Map<number, SimPlace[]>();
-    for (const at of mesh.placesWhere(at => onHole(at, board) && !cuts.has(keyOf(at)))) used.set(at[line], [...(used.get(at[line]) ?? []), at]);
+    for (const at of mesh.placesWhere(at => onHole(at, own) && !cuts.has(keyOf(at)))) used.set(at[line], [...(used.get(at[line]) ?? []), at]);
     for (const [strip, places] of used) {
       places.sort((a, b) => a[along] - b[along]);
       for (let k = 1; k < places.length; k++) {
@@ -366,8 +368,8 @@ function meshOfLayout(mesh: Mesh, project: ProjectFile) {
 }
 
 const place = (at: readonly number[]): SimPlace => [at[0], at[1]];
-const onHole = ([col, row]: SimPlace, board: {cols: number; rows: number}) =>
-  Number.isInteger(col) && Number.isInteger(row) && col >= 0 && row >= 0 && col < board.cols && row < board.rows;
+const onHole = ([col, row]: SimPlace, {x, y, cols, rows}: {x: number; y: number; cols: number; rows: number}) =>
+  Number.isInteger(col) && Number.isInteger(row) && col >= x && row >= y && col < x + cols && row < y + rows;
 
 function meshOfSchematic(mesh: Mesh, {schematic}: ProjectFile) {
   if (!schematic) return;

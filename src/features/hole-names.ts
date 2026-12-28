@@ -16,6 +16,7 @@ import type {SavedHoleNames} from "../project-file/project-file";
 // The open board as hole names need it.
 export function namedBoard(): NamedBoard {
   if (BoardState.isBreadboard) return {...BoardState.breadboard, ...boardSize(), type: "breadboard"};
+  if (BoardState.setup.panels) return {...boardSize(), panels: BoardState.setup.panels};
   return {...boardSize(), ...(BoardState.holeNames ? {holeNames: BoardState.holeNames} : {})};
 }
 

@@ -20,6 +20,7 @@ import {setActiveTool} from "./active-tool";
 import {redrawCanvas} from "./draw-canvas";
 import {tell} from "./ask-dialog";
 import {BoardState} from "../state/BoardState";
+import {panelAt} from "../project-file/panels";
 import {isInWorkspace, isOnBoard, straddlesEdge} from "../project-file/off-board";
 import {partPins} from "../project-file/pin-positions";
 
@@ -112,7 +113,7 @@ function copyOf(parts: Part[], lines: ILine[]): Copy | undefined {
     rows: bottom - top + 1,
     from: [left, top],
     cells: [...boxes.flatMap(([a, b]) => holesBetween(a, b)), ...wireHoles].map(([col, row]) => [col - left, row - top]),
-    pins: pins.map(part => part.pins.map(pin => pin.at)),
+    pins: pins.map(part => part.mountingHole ? [part.mountingHole] : part.pins.map(pin => pin.at)),
     pads: pins.flatMap(part => part.side === "bottom" ? [part.pins.map(pin => pin.at)] : []),
   };
 }
@@ -130,6 +131,13 @@ function fits(copy: Copy, [col, row]: GridPos, check?: ReturnType<typeof contact
   const inside = (at: GridPos) => isInWorkspace(board, at);
   if (!inside([col, row]) || !inside([col + copy.cols - 1, row + copy.rows - 1])) return false;
   const shift = ([c, r]: GridPos): GridPos => [c + col, r + row];
+  const panels = BoardState.setup.panels;
+  if (panels) {
+    const owner = (at: GridPos) => panelAt(panels, shift(at)) ?? (!isOnBoard(board, shift(at)) ? "off" : undefined);
+    if (copy.pins.some(pins => pins.some(at => !owner(at) || owner(at) !== owner(pins[0])))) return false;
+    if (copy.wires.some(w => !owner(w.from) || !owner(w.to) || (w.kind === "solder" &&
+      [w.to, ...w.via ?? []].some(at => owner(at) !== owner(w.from) || owner(at) === "off")))) return false;
+  }
   if (space && copy.pins.some(pins => straddlesEdge(board, pins.map(shift)))) return false;
   if (copy.pads.some(pads => pads.some(at => !isOnBoard(board, shift(at))))) return false;
   return !check || check([...copy.pins.flat(), ...copy.wires.flatMap(wire => [wire.from, wire.to])].map(shift));

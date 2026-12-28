@@ -1,3 +1,4 @@
+import {globalHole} from "../../project-file/panels";
 import {boardAppearance} from "../../project-file/board-appearance";
 import {mountingHoles, MOUNT_MM} from "../../project-file/mounting-holes";
 import {boardMarginPx} from "../../project-file/board-size";
@@ -50,6 +51,14 @@ const px = ([col, row]: GridPos): Point => ({x: gridToPx(col), y: gridToPx(row)}
 const key = ([col, row]: GridPos) => `${col},${row}`;
 
 export function paintCircuitBoard(painter: Painter, project: ProjectFile, coloring: NetColoring, width: number, height: number, zoom?: number) {
+  if (project.board.panels) {
+    for (const p of project.board.panels) {
+      const local: NetColoring = {...coloring, netlist: {...coloring.netlist, netAt: at => coloring.netlist.netAt(globalHole(p, at))}};
+      painter.group({translate: [p.x * GRID_PITCH_PX, p.y * GRID_PITCH_PX]}, () =>
+        paintCircuitBoard(painter, {...project, board: p}, local, p.cols * GRID_PITCH_PX, p.rows * GRID_PITCH_PX, zoom));
+    }
+    return;
+  }
   const margin = boardMarginPx(project.board);
   const background = {fill: CIRCUIT_BOARD_COLOR, stroke: {paint: BOARD_EDGE, width: 1}};
   if (project.board.type === "breadboard") {

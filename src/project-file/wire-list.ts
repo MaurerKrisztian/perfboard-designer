@@ -17,7 +17,8 @@ export interface WireListRow {
   index: number;
   // As the build guide names it: "E10 to C10".
   name: string;
-  // "Wire link", "Wire link on the copper side", "Bare wire", "Wire off the board".
+  // "Wire link", "Wire link on the copper side", "Bare wire", "Wire off the board",
+  // "Jumper between boards".
   what: string;
   // The pins it joins: "joins U1.4 and R1.1".
   where?: string;
@@ -44,6 +45,8 @@ export interface WireListTotal {
   // Their cut lengths added up (mm). At least that, with a lead among them (`atLeast`).
   length: number;
   atLeast?: true;
+  // Leads from one soldered board to another, not to a part on the case.
+  betweenBoards?: true;
 }
 
 const hexColor = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -78,7 +81,7 @@ export function wireColorName(color: string | undefined): string | undefined {
 }
 
 // Which reel a piece comes from.
-const reelOf = (row: WireListRow) => `${row.length.kind}|${row.colorName ?? ""}|${row.length.awg ?? ""}`;
+const reelOf = (row: WireListRow) => `${row.length.kind}${row.length.betweenBoards ? " between" : ""}|${row.colorName ?? ""}|${row.length.awg ?? ""}`;
 
 // Every wire to cut: the pieces from one reel together, the reels in the order their first piece goes
 // on the board, and each reel's pieces in the build guide's order.
@@ -123,6 +126,7 @@ export function wireListTotals(rows: WireListRow[]): WireListTotal[] {
     totals.set(reel, {
       kind: row.length.kind, awg: row.length.awg, ...(row.color ? {color: row.color} : {}), ...(row.colorName ? {colorName: row.colorName} : {}),
       count: 1, length: row.length.cut, ...(row.length.asDrawn ? {atLeast: true} : {}),
+      ...(row.length.betweenBoards ? {betweenBoards: true} : {}),
     });
   }
   return [...totals.values()];
@@ -138,7 +142,7 @@ export function wireTotalName(total: WireListTotal): string {
     case "link": return plural(total.count, `${wire} link`);
     case "copper-link": return `${plural(total.count, `${wire} link`)} on the copper side`;
     case "bare": return plural(total.count, "piece", "pieces") + " of bare wire";
-    case "lead": return `${plural(total.count, wire)} off the board`;
+    case "lead": return `${plural(total.count, wire)} ${total.betweenBoards ? "between boards" : "off the board"}`;
   }
 }
 
@@ -188,8 +192,21 @@ export function wireListNote(rows: WireListRow[], board: Pick<SavedBoard, "type"
   if (kinds.has("copper-link")) sentences.push(`A link on the copper side is tacked onto the joints: strip ${joint.strip} mm at each end.`);
   if (kinds.has("bare")) sentences.push(`Bare wire runs ${bare.extra} mm on past each end hole, across its joint.`);
   if (rows.some(row => row.length.humps)) sentences.push(`A link takes about ${HUMP_MM} mm more for each wire or pin it rises over.`);
-  if (kinds.has("lead")) {
+  if (rows.some(row => row.length.betweenBoards)) {
+    sentences.push(`A wire between boards is measured as drawn: cut it longer, for some slack. Strip ${hole.strip} mm for a hole, ${screw.strip} mm for a screw terminal and ${plug.strip} mm to crimp into a plug.`);
+  }
+  if (rows.some(row => row.length.kind === "lead" && !row.length.betweenBoards)) {
     sentences.push(`A wire off the board is measured as drawn: cut it longer, to reach its part on the case. Strip ${pin.strip} mm for a part's pin, ${screw.strip} mm for a screw terminal and ${plug.strip} mm to crimp into a plug.`);
   }
   return sentences.join(" ");
+}
+
+// What a length given as a minimum leaves for whoever cuts it, for the wires in `rows`: "to reach the
+// part on the case", "for slack between the boards", or both. Empty with no such wire.
+export function extraWireFor(rows: Pick<WireListRow, "length">[]): string {
+  const leads = rows.filter(row => row.length.asDrawn);
+  return [
+    leads.some(row => !row.length.betweenBoards) ? "to reach the part on the case" : "",
+    leads.some(row => row.length.betweenBoards) ? "for slack between the boards" : "",
+  ].filter(Boolean).join(" and ");
 }

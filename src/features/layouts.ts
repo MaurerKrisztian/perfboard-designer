@@ -1,3 +1,4 @@
+import {panelAt, panelCuts} from "../project-file/panels";
 import {cornerHole} from "../project-file/mounting-holes";
 import {mountDot} from "./spacer-mounts";
 import {DEFAULT_APPEARANCES} from "../project-file/board-appearance";
@@ -18,7 +19,7 @@ import {AutoplaceState} from "../state/AutoplaceState";
 import {GridConfig} from "../state/GridConfig";
 import {HeldLayout, LayoutContents, LayoutState} from "../state/LayoutState";
 import type {LayoutEntries, LayoutKind} from "../project-file/layouts";
-import {GridPos, gridToPx} from "../project-file/grid";
+import {GridPos, gridToPx, toGridPos} from "../project-file/grid";
 import {offBoardSpace} from "../project-file/off-board";
 import {breadboardBoard, BreadboardSize, DEFAULT_BREADBOARD_SIZE} from "../project-file/breadboard";
 import {makeDotGrid} from "./project/resize-grid";
@@ -78,7 +79,8 @@ export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
   for (const dot of dots) index.set(dotPositionKey(dot.x, dot.y), dot);
   const dotAt = ([col, row]: GridPos): IDot => index.get(dotPositionKey(gridToPx(col), gridToPx(row))) as IDot;
   for (const pad of entries.pads) dotAt(pad.at).description = pad.note;
-  if (board.type === "stripboard") for (const at of board.cuts) dotAt(at).cut = true;
+  if (board.panels) for (const dot of dots) if (!dot.offBoard && !panelAt(board.panels, toGridPos(dot))) dot.noHole = true;
+  for (const at of panelCuts(board)) dotAt(at).cut = true;
   const parts: Part[] = [
     ...entries.placedIcs.map(entry => partFromEntry({kind: "ic", entry}, dotAt)),
     ...entries.placedStandardComponents.map(entry => partFromEntry({kind: "standard-component", entry}, dotAt)),
@@ -89,6 +91,7 @@ export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
   ];
   return {
     setup: {
+      ...(board.panels ? {panels: board.panels} : {}),
       type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal",
       appearances: board.type !== "breadboard" && board.appearance
         ? {...DEFAULT_APPEARANCES, [board.type]: board.appearance} : DEFAULT_APPEARANCES,
@@ -133,6 +136,10 @@ export function replaceLayout(layout: LayoutContents, record = true) {
   const change = {type: "set", kind: "layout", from: activeLayout(), to: layout} as const;
   if (record) HistoryState.record(change);
   putLayout(layout);
+  if (layout.setup.type !== "breadboard" && AutoplaceState.destinations.size) {
+    const letters = new Set(layout.setup.panels?.map(p => p.id));
+    AutoplaceState.destinations = new Map([...AutoplaceState.destinations].filter(([, id]) => letters.has(id)));
+  }
   NetHighlightState.current = undefined;
   AutorouteState.last = undefined;
   AutoplaceState.last = undefined;

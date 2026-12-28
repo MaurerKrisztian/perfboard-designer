@@ -66,7 +66,7 @@ function fitMarginToParts(project: ProjectFile, view: BoardView): boolean {
   const parts = boardOverhang(project, view);
   const space = offBoardSpace(project.board) * GRID_PITCH_PX;
   const overhang = {
-    left: Math.max(parts.left, space), top: Math.max(parts.top, space),
+    left: Math.max(parts.left, space), top: Math.max(parts.top, space, project.board.panels ? 205 : 0),
     right: Math.max(parts.right, space), bottom: Math.max(parts.bottom, space),
   };
   const {left, top, right, bottom} = Canvas.margin;

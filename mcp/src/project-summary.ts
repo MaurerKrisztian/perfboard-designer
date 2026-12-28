@@ -1,10 +1,15 @@
-import {breadboardAt, breadboardBlocks, breadboardShape, breadboardSummary, isOnBoard, partPins, ProjectFile, railColumnsText, widthAcross} from "./editor";
+import {holeName, breadboardAt, breadboardBlocks, breadboardShape, breadboardSummary, isOnBoard, partPins, ProjectFile, railColumnsText, widthAcross} from "./editor";
 import {plural} from "./text";
 
 // A project in a few words, for the top of replies.
 
 export const boardSummary = (board: ProjectFile["board"]) =>
-  `${board.type === "breadboard" ? breadboardName(board) : `${board.cols}×${board.rows} ${board.type}`}${board.offBoardSpace ? `, with ${board.offBoardSpace} holes of space round it for parts off it` : ""}`;
+  (board.panels ? board.panels.map(p => {
+    const strips = p.type === "stripboard" ? " " + p.strips : "";
+    const corner = holeName(p, [0, 0]);
+    return `${p.id}${p.name ? " (" + p.name + ")" : ""} ${p.cols}×${p.rows} ${p.type}${strips}, ${p.id}:${corner} at [${p.x},${p.y}]`;
+  }).join(" / ") : board.type === "breadboard" ? breadboardName(board) : `${board.cols}×${board.rows} ${board.type}`)
+  + (board.offBoardSpace ? `, with ${board.offBoardSpace} holes of space round it for parts off it` : "");
 
 type Breadboard = Extract<ProjectFile["board"], {type: "breadboard"}>;
 

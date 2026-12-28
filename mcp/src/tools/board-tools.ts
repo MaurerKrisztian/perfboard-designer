@@ -142,7 +142,7 @@ export function registerBoardTools(server: McpServer) {
       project: projectInput,
       projectId: projectIdInput,
       area: z.union([z.object({from: holeInput, to: holeInput}), z.string()]).optional()
-        .describe('Only this part of the board: two opposite corner holes, or one of several breadboards by its letter, "B". The whole board when left out.'),
+        .describe('Only this part of the board: two opposite corner holes, or a soldered board or breadboard by its letter, "B". The whole board when left out.'),
       format: z.enum(["text", "png"]).optional()
         .describe('"text" (default): the board as text. "png": a picture of it, 50 px per hole, scaled down to fit 1000 px.'),
       view: viewInput.describe('What to draw: "board" or "breadboard", as `layout` says too, or "schematic": the project\'s schematic as a PNG picture, as the editor draws it on paper (`area` and `format` don\'t apply).'),
@@ -184,6 +184,11 @@ type Area = {from: GridPos; to: GridPos; breadboard?: string};
 function areaGiven(project: ProjectFile, area: string | {from: readonly number[] | string; to: readonly number[] | string}): Area {
   if (typeof area !== "string") return {from: holeGiven(project, area.from, "`area.from`"), to: holeGiven(project, area.to, "`area.to`")};
   const {board} = project;
+  if (board.panels) {
+    const p = board.panels.find(p => p.id === area.trim().toUpperCase());
+    if (!p) throw new OpError("Choose a board letter from " + board.panels.map(p => p.id).join(", "));
+    return {from: [p.x, p.y], to: [p.x + p.cols - 1, p.y + p.rows - 1]};
+  }
   const blocks = board.type === "breadboard" ? breadboardBlocks(board) : [];
   const block = blocks.find(({label}) => (label || "A") === area.trim().toUpperCase());
   if (board.type !== "breadboard" || !block) {

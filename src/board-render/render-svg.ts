@@ -16,6 +16,8 @@ export interface SvgRenderOptions {
   // Display size per drawing px: 1 is 50px per hole pitch.
   scale?: number;
   idPrefix?: string;
+  // One board at its physical outline, keeping the wiring visible up to its edges.
+  panelId?: string;
   // Crop at the physical outline for 1:1 printing, or to some of its holes: from the top-left one to the
   // bottom-right one. `room`: so many holes of canvas more at either side, and above and below, for the
   // caller to cut off (what's drawn there isn't the board).
@@ -36,6 +38,13 @@ export function renderBoardSvg(project: ProjectFile, options: SvgRenderOptions =
     return painter.toSvg(window.w + 2 * x, window.h + 2 * y, options.scale ?? 1, window.x - x, window.y - y);
   }
   const {width, height} = boardSizePx(project.board);
+  const panel = options.panelId && project.board.panels?.find(p => p.id === options.panelId);
+  if (panel) {
+    const {x, y} = boardMarginPx(panel);
+    const left = view.solderSide ? project.board.cols - panel.x - panel.cols : panel.x;
+    return painter.toSvg(panel.cols * GRID_PITCH_PX + 2 * x, panel.rows * GRID_PITCH_PX + 2 * y,
+      options.scale ?? 1, left * GRID_PITCH_PX - x, panel.y * GRID_PITCH_PX - y);
+  }
   if (options.crop === "board") {
     const {x, y} = boardMarginPx(project.board);
     return painter.toSvg(width + 2 * x, height + 2 * y, options.scale ?? 1, -x, -y);

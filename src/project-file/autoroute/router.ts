@@ -207,6 +207,12 @@ export class Router {
       }
       return mates;
     });
+    // All pads in a fixed run must belong to one net. Share the run array
+    // between its holes instead of allocating every pair on a long strip.
+    if (model.panelRuns) {
+      this.mates = new Array(n).fill([]);
+      for (const run of model.panelRuns) for (const h of run) this.mates[h] = run;
+    }
     this.netParts = model.nets.map(net => new Set(net.parts));
     this.hasLayer = [TOP, BOTTOM, SOLDER, COPPER].map(layer => model.layers.includes(layer as Layer));
     const straight = [0, 2, 4, 6], all = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -238,7 +244,7 @@ export class Router {
     if (m.cut[h] || m.hardware[h]) return false;
     if (m.owner[h] >= 0 && m.owner[h] !== net) return false;
     if (m.solderCorner[h] !== -1 && m.solderCorner[h] !== net) return false;
-    if (this.stripboard) for (const s of this.mates[h]) if (m.owner[s] >= 0 && m.owner[s] !== net) return false;
+    if (this.mates.length) for (const s of this.mates[h]) if (m.owner[s] >= 0 && m.owner[s] !== net) return false;
     return true;
   }
 
@@ -247,8 +253,9 @@ export class Router {
   private elecAround(h: number, net: number): number {
     const m = this.model;
     let cost = 0;
-    if (this.stripboard) {
+    if (this.mates.length) {
       for (const s of this.mates[h]) {
+        if (s === h) continue;
         for (const use of this.uses[s]) if (use.net !== net && (use.kind & ELEC)) cost += this.conflict(this.holeHistory[s]);
       }
     }
@@ -757,9 +764,9 @@ export class Router {
           if (record) this.holeHistory[h] += 1;
         }
         if (!(mine.kind & ELEC)) continue;
-        if (this.stripboard) {
+        if (this.mates.length) {
           for (const s of this.mates[h]) {
-            if (s < h) continue;
+            if (s <= h) continue;
             for (const use of this.uses[s]) {
               if (use.net === net || !(use.kind & ELEC)) continue;
               count(net, use.net);

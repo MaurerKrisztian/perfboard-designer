@@ -7,7 +7,7 @@ globalThis.matchMedia = () => ({matches: false});
 Object.defineProperty(globalThis, "localStorage", {value: {getItem: () => null}, configurable: true});
 globalThis.window = Object.assign(new EventTarget(), {setTimeout, clearTimeout});
 const vite = await createServer({
-  configFile: false, server: {middlewareMode: true, hmr: false, watch: null}, optimizeDeps: {disabled: true},
+  configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true},
   plugins: [{name: "no-paint", load(id) {
     if (id.endsWith("/features/draw-canvas.ts")) return "export function redrawCanvas() {} export function onRedraw() {}";
   }}],

@@ -1,3 +1,5 @@
+import {boardLookFor} from "../board-looks";
+import {inkLook} from "../board-looks/ink-look";
 import {SURFACE_PAD_RADIUS} from "../board-looks/surface-look";
 import {squarePad} from "../board-surface";
 import {GridPos, gridToPx} from "../../project-file/grid";
@@ -36,20 +38,22 @@ const SOLDER_FILL: Stamp = {
   },
 };
 
-export function stampHoles(painter: Painter, board: SavedBoard, look: BoardLook, hidden?: Set<string>) {
+export function stampHoles(painter: Painter, board: SavedBoard, look: BoardLook, hidden?: Set<string>, x = 0, y = 0) {
   const holes: Point[] = [], markers: Point[] = [];
   for (const at of boardHoles(board)) {
-    if (hidden?.has(key(at))) continue;
+    if (hidden?.has(key([at[0] + x, at[1] + y]))) continue;
     const [col, row] = at;
     const points = look.locator && squarePad("locator", col, row) ? markers : holes;
-    points.push({x: gridToPx(col), y: gridToPx(row)});
+    points.push({x: gridToPx(col + x), y: gridToPx(row + y)});
   }
   painter.stamp(look.hole, holes);
   if (look.locator) painter.stamp(look.locator, markers);
 }
 
 export function drawHoles(painter: Painter, project: ProjectFile, look: BoardLook, hidden: Set<string>, view: BoardView) {
-  stampHoles(painter, project.board, look, hidden);
+  if (project.board.panels) {
+    for (const p of project.board.panels) stampHoles(painter, p, isInk(project, view) ? inkLook(p) : boardLookFor(p), hidden, p.x, p.y);
+  } else stampHoles(painter, project.board, look, hidden);
   // A breadboard's holes are held, not soldered; its strips light up under the pointer.
   if (project.board.type === "breadboard") {
     drawBreadboardHover(painter, project, view);

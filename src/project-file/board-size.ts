@@ -1,5 +1,5 @@
 import {GRID_PITCH_PX, HOLE_PITCH_MM} from "./grid";
-import type {SavedBoard} from "./project-file";
+import type {Panel, SavedBoard} from "./project-file";
 
 export const DEFAULT_PERFBOARD_GRID = {cols: 24, rows: 18} as const;
 export const DEFAULT_PERFBOARD_BORDER = {mounting: true} as const;
@@ -24,6 +24,7 @@ export const GRID_PRESETS: readonly GridPreset[] = [
 ];
 
 export type BoardGrid = Pick<SavedBoard, "type" | "cols" | "rows"> & {
+  panels?: Panel[];
   appearance?: {mounting?: boolean; edgePads?: boolean};
 };
 
@@ -39,7 +40,20 @@ const SIDE_MARGIN = 1.4;
 // The grid never moves relative to its parts. Only the surrounding substrate grows.
 // Current stock sizes already fit both options. Older grids with an extra row
 // and custom sizes need a border when the corresponding feature is enabled.
-export function boardSizeMm({type, cols, rows, appearance}: BoardGrid) {
+export function boardSizeMm({type, cols, rows, appearance, panels}: BoardGrid): {
+  width: number; height: number; nominal: boolean; expanded: boolean; bordered: boolean;
+} {
+  if (panels) {
+    // A symmetrical frame keeps the 3D origin and the 1:1 print on the
+    // common grid centre, even for differently sized stock borders.
+    let width = cols * HOLE_PITCH_MM, height = rows * HOLE_PITCH_MM;
+    for (const p of panels) {
+      const size = boardSizeMm(p);
+      width = Math.max(width, size.width + Math.abs(2 * p.x + p.cols - cols) * HOLE_PITCH_MM);
+      height = Math.max(height, size.height + Math.abs(2 * p.y + p.rows - rows) * HOLE_PITCH_MM);
+    }
+    return {width, height, nominal: false, expanded: false, bordered: true};
+  }
   const turned = cols > rows;
   const across = turned ? rows : cols, down = turned ? cols : rows;
   const preset = type === "breadboard" ? undefined :

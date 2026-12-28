@@ -31,7 +31,7 @@ export function hasLayoutItems(layout: Omit<LayoutEntries, "board">): boolean {
 
 // Prefer the populated layout. For two builds the editor can restore its last view.
 export function initialLayout(project: ProjectFile, preferred: LayoutKind = "board"): LayoutKind {
-  const board = hasLayoutItems(project) || (project.board.type === "stripboard" && project.board.cuts.length > 0);
+  const board = !!project.board.panels || hasLayoutItems(project) || (project.board.type === "stripboard" && project.board.cuts.length > 0);
   const breadboard = project.breadboard && hasLayoutItems(project.breadboard);
   if (board && breadboard) return preferred;
   if (breadboard || (!board && project.breadboard)) return "breadboard";

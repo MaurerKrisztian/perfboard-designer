@@ -1,4 +1,4 @@
-import {BoardProblem, breadboardHoleName, footprintCorrection, GridPos, pinName, PROJECT_FILE_VERSION, ProjectFile} from "./editor";
+import {BoardProblem, breadboardHoleName, footprintCorrection, GridPos, pinName, PROJECT_FILE_VERSION, ProjectFile, stripsAt} from "./editor";
 import {partsLike} from "./parts";
 import {WireIndex} from "./nets-report";
 import {joinList, offBoard, outsideSpace, plural, showHole, showPlace, wireName} from "./text";
@@ -13,6 +13,8 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
   const hole = (at: readonly number[]) => showPlace(project.board, at);
   const noHole = (at: GridPos) => `${showHole(at)}${project.board.type === "breadboard" ? ` (${breadboardHoleName(project.board, at)})` : ""}`;
   const {cols, rows} = project.board;
+  // Several boards each keep cuts of their own, in their own holes: the op takes the names printed on them.
+  const cutsWith = project.board.panels ? "add_cuts" : "board.cuts";
   switch (problem.kind) {
   case "esp32-header-width":
     return `${problem.ref} uses the old 10-column ESP32 DevKit V1 footprint. Verify the header spacing before changing wiring. In the editor’s Nets panel, choose Fix to 11 columns for 25.40 mm or Keep 10 columns for 22.86 mm.`;
@@ -66,9 +68,9 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
     return `${wire(problem.wire)} runs between the same holes as ${wire(problem.first)}, ${hole(problem.from)} and ${hole(problem.to)}: remove one.`;
   case "wire-end-on-pin": {
     const at = `${wire(problem.wire)} shares ${hole(problem.at)} with ${problem.ref} pin ${problem.pin}.`;
-    if (problem.bottomHeader) return `${at} The header covers the solder side. Use a free hole ${project.board.type === "stripboard" ? "on the same strip" : "with a solder bridge to the pin"}.`;
+    if (problem.bottomHeader) return `${at} The header covers the solder side. Use a free hole ${stripsAt(project.board, problem.at) ? "on the same strip" : "with a solder bridge to the pin"}.`;
     if (problem.level === "note") return `${at} Check that the bare wire fits beside this lead.`;
-    return project.board.type === "stripboard"
+    return stripsAt(project.board, problem.at)
       ? `${at} The pin blocks top access. Use a free hole on the same uncut strip.`
       : `${at} The pin blocks top access. End the wire in a free adjacent hole with a solder bridge to the pin, or use side "bottom".`;
   }
@@ -94,9 +96,14 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
       const groups = problem.groups.map(pins => `pins ${pins.map(pin => pin.pin).join(" & ")} (${pins.map(pin => hole(pin.at)).join(", ")})`);
       return `${problem.ref}: ${groups.join(", ")} are in one strip of five, so the breadboard joins them. Turn or move the part so each pin has a column of its own: a chip straddles the channel, its pins in the rows either side of it.`;
     }
-    const strip = ([c, r]: GridPos) => board.type === "stripboard" && board.strips === "vertical" ? `column ${c}` : `row ${r}`;
-    const groups = problem.groups.map(pins => `pins ${pins.map(pin => pin.pin).join(" & ")} (${strip(pins[0].at)})`);
-    return `${problem.ref}: ${groups.join(", ")} share a strip with no cut between, so they're joined. Unless that's meant, add cuts between them (board.cuts) or turn the part across the strips.`;
+    // With several boards a row or column isn't one strip: the pins' own holes say which it is.
+    const strip = (pins: {at: GridPos}[]) => {
+      if (board.panels) return pins.map(pin => hole(pin.at)).join(", ");
+      const [c, r] = pins[0].at;
+      return stripsAt(board, pins[0].at) === "vertical" ? `column ${c}` : `row ${r}`;
+    };
+    const groups = problem.groups.map(pins => `pins ${pins.map(pin => pin.pin).join(" & ")} (${strip(pins)})`);
+    return `${problem.ref}: ${groups.join(", ")} share a strip with no cut between, so they're joined. Unless that's meant, add cuts between them (${cutsWith}) or turn the part across the strips.`;
   }
   case "wires-cross": {
     const at = problem.at.map(n => Math.round(n * 100) / 100);
@@ -114,7 +121,7 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
       return `${problem.ref}: both leads (${leads}) are in one strip of five, so ${problem.ref} is shorted out and does nothing in the circuit. Put its leads in different columns (or either side of the channel).`;
     }
     return problem.byStrip
-      ? `${problem.ref}: both leads (${leads}) are on one strip with no cut between, so ${problem.ref} is shorted out and does nothing in the circuit. Add a cut between them (board.cuts) or turn it across the strips.`
+      ? `${problem.ref}: both leads (${leads}) are on one strip with no cut between, so ${problem.ref} is shorted out and does nothing in the circuit. Add a cut between them (${cutsWith}) or turn it across the strips.`
       : `${problem.ref}: both leads (${leads}) are on one net, so ${problem.ref} is shorted out and does nothing in the circuit. A wire likely ends in the wrong hole: check the wires on that net.`;
   }
   case "loose-pins": {

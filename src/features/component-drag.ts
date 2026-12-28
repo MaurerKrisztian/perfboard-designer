@@ -132,6 +132,7 @@ export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY
     // A surface-mount part stays on the board's pads.
     if (isSmdPart(part) && pins.every(isOnBoardPoint) && !pins.map(moved).every(isOnBoardPoint)) return false;
   }
+
   if (BoardState.isBreadboard) {
     const contacts = [...parts.flatMap(part => part.getPinPositions()), ...lines.flatMap(line => [line.start, line.end])];
     if (!contactCheck(parts, lines)(contacts.map(point => toGridPos(moved(point))))) return false;
@@ -146,6 +147,12 @@ export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY
   const partMoves = parts.map(part => shifted(part.getAnchorDots()));
   const lineMoves = lines.map(line => shifted(linePoints(line)));
   if (partMoves.some(dots => !dots) || lineMoves.some(dots => !dots)) return false;
+  if (BoardState.setup.panels) {
+    if (partMoves.some(dots => dots?.some(dot => dot.noHole))) return false;
+    if (lineMoves.some((dots, i) => dots && (lines[i].kind === "solder"
+      ? dots.some(dot => dot.offBoard) || pinsStraddleEdge(dots)
+      : dots[0].noHole || dots[dots.length - 1].noHole))) return false;
+  }
 
   parts.forEach((part, i) => part.setAnchorDots(partMoves[i] as IDot[]));
   lines.forEach((line, i) => setLinePoints(line, lineMoves[i] as IDot[]));

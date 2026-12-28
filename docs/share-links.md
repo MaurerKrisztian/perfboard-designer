@@ -265,7 +265,7 @@ doesn't need a newer version on its own. A top-level `schematic` of another shap
 older editors, is ignored.
 
 A share link carries the same project file as **File → Save Project to File**. Every version
-opens, but write the oldest one that holds your board: version 18 with a part
+opens. Write the oldest version that holds your board. Use version 19 with several soldered boards, else 18 with a part
 whose corrected footprint has other holes than before (`footprint` below), else 17 with several breadboards, else
 version 13 with a part or wire off the board, else version 9 with a wire on the solder side, else version 8 with requirements, else version 6 with a custom module, else 5
 with a solder path, else 4 if a wire bends, else 3 (the same without any of them), which older
@@ -276,6 +276,20 @@ editors open too. It's documented field by field in
   Neighbouring holes are 2.54 mm (0.1 in) apart.
 - `board`: `{"type": "perfboard", "cols": 12, "rows": 8}`, or a stripboard with
   `"strips": "horizontal" | "vertical"` and `"cuts": [[col, row], ...]`.
+- For several soldered boards (version 19), use a `"type":"perfboard"` workspace with a
+  `panels` array of 2 to 26 perfboards or stripboards. Give each a unique uppercase `id`
+  (A–Z), optional `name` (up to 32 characters) and zero-based `x` and `y` for its top-left
+  hole. Set the workspace `cols` to the largest `x + cols` and `rows` to the largest
+  `y + rows`, each at most 500. Leave a gap between the physical edges, including any
+  mounting margins. Each board has its own appearance, hole labels and local strip cuts.
+  Use workspace coordinates for parts, notes and wires. Only jumper bends can be in gaps.
+  For example, this places a perfboard and stripboard side by side.
+  ```json
+  {"version":19,"board":{"type":"perfboard","cols":30,"rows":10,"panels":[
+    {"id":"A","x":0,"y":0,"type":"perfboard","cols":12,"rows":10},
+    {"id":"B","x":20,"y":0,"type":"stripboard","cols":10,"rows":8,"strips":"horizontal","cuts":[[4,2]]}
+  ]},"wires":[{"from":[11,0],"to":[20,0]}]}
+  ```
 - `pads`: holes with a `note` (like `+9V` or `GND`), as `{"at": [c, r], "note": "+9V"}`. Purely
   a label: it doesn't connect anything.
 - `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`.

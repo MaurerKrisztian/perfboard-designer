@@ -52,6 +52,7 @@ export interface AutoplaceJob {
   options: AutoplaceOptions;
   route: AutorouteOptions;
   ids?: string[];
+  boards?: Record<string, string>;
   seed: number;
 }
 
@@ -102,7 +103,7 @@ function placeInWorker(job: AutoplaceJob, onProgress: (done: number, breadboards
       // the promise has settled already, so what it finds is dropped.
       waiting = {reject};
       import("../project-file/autoplace/autoplace").then(({autoplace}) => {
-        resolve(autoplace(job.project, job.options, {ids: job.ids, seed: job.seed, route: job.route, onProgress}));
+        resolve(autoplace(job.project, job.options, {ids: job.ids, boards: job.boards, seed: job.seed, route: job.route, onProgress}));
       }).catch((err: unknown) => reject(err instanceof Error ? err : new Error(String(err))));
     };
     let current: Worker;
@@ -169,6 +170,14 @@ export async function redoWholeLayout() {
   await runAutoplace("whole", (AutoplaceState.last?.seed ?? 1) + 1);
 }
 
+export function setPlacementBoard(partId: string, board: string) {
+  const next = new Map(AutoplaceState.destinations);
+  if (board) next.set(partId, board);
+  else next.delete(partId);
+  AutoplaceState.destinations = next;
+  notifyEditorChanged();
+}
+
 // Places the required parts `ids` (every part waiting, when absent) on the board for you, laid out
 // with `seed` (another seed, another layout), then wires the board if Wire it too is on.
 export function autoplaceParts(ids?: string[], seed = 1) {
@@ -194,9 +203,10 @@ async function runAutoplace(scope: string[] | "whole" | undefined, seed: number)
   AutoplaceState.last = undefined;
   notifyEditorChanged();
 
+  const boards = project.board.panels ? Object.fromEntries(AutoplaceState.destinations) : undefined;
   let result: AutoplaceResult | undefined;
   try {
-    result = await placeInWorker({project, options: AutoplaceState.settings, route: AutorouteState.settings, ...(ids ? {ids} : {}), seed}, (done, breadboards) => {
+    result = await placeInWorker({project, boards, options: AutoplaceState.settings, route: AutorouteState.settings, ...(ids ? {ids} : {}), seed}, (done, breadboards) => {
       if (!AutoplaceState.running) return;
       AutoplaceState.running = {...AutoplaceState.running, progress: done, breadboards};
       notifyEditorChanged();

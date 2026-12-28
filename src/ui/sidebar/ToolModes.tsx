@@ -22,7 +22,7 @@ const MODES: {mode: ToolMode; icon: IconName; label: string; title: string}[] = 
 
 export function ToolModes() {
   const active = useEditor(() => ToolState.active.kind);
-  const stripboard = useEditor(() => BoardState.isStripboard);
+  const stripboard = useEditor(() => BoardState.hasStrips);
   const seeThrough = useEditor(() => SeeThroughState.all);
   const locked = useEditor(() => ViewState.solderSide || BuildState.on);
   return (

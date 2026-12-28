@@ -1,5 +1,6 @@
 import {GridPos} from "./grid";
-import type {BoardType, SavedBoard, SavedHoleNames} from "./project-file";
+import {panelAt, localHole} from "./panels";
+import type {Panel, BoardType, SavedBoard, SavedHoleNames} from "./project-file";
 import {breadboardColumnLabel, breadboardHoleName, breadboardRowLabel, BreadboardSetup} from "./breadboard";
 
 // A hole's name as printed round a real board's edge, for people: "A1" for the top-left hole of a
@@ -13,7 +14,7 @@ import {breadboardColumnLabel, breadboardHoleName, breadboardRowLabel, Breadboar
 // What naming a hole needs: the board's size (a count from the far edge runs back from it) and its
 // own names, if any; or a breadboard's setup, as a breadboard prints its holes' names
 // (breadboard.ts: "a12", "top +3").
-export type NamedBoard = Pick<SavedBoard, "cols" | "rows" | "holeNames"> & {type?: BoardType} & Partial<BreadboardSetup>;
+export type NamedBoard = Pick<SavedBoard, "cols" | "rows" | "holeNames"> & {type?: BoardType; panels?: Panel[]} & Partial<BreadboardSetup>;
 
 const breadboardOf = ({type, size, arrangement, gap}: NamedBoard): BreadboardSetup | undefined =>
   type === "breadboard" && size ? {size, arrangement, gap} : undefined;
@@ -106,9 +107,28 @@ export function rowLabel(board: NamedBoard, row: number): string {
 
 // A hole's name: its lettered line's label, then its numbered line's; a breadboard's as it prints it.
 export function holeName(board: NamedBoard, [col, row]: GridPos): string {
+  if (board.panels) {
+    const p = panelAt(board.panels, [col, row]);
+    return p ? p.id + ":" + holeName(p, localHole(p, [col, row])) : "Between boards";
+  }
   const breadboard = breadboardOf(board);
   if (breadboard) return breadboardHoleName(breadboard, [col, row]);
   const column = columnLabel(board, col);
   const line = rowLabel(board, row);
   return board.holeNames?.letters === "columns" ? `${column}${line}` : `${line}${column}`;
+}
+
+// Inverse of holeName for agents. The board letter is stable when it moves,
+// and rotating a board rotates its printing along with the component pins.
+export function panelPlaceNamed(board: NamedBoard, name: string): GridPos | undefined {
+  const match = /^([A-Z]):([A-Z]{1,3})([1-9]\d{0,4})$/.exec(name.trim().toUpperCase());
+  const p = match && board.panels?.find(p => p.id === match[1]);
+  if (!p || !match) return;
+  const n = fullHoleNames(p.holeNames);
+  const a = lettersValue(match[2]), b = Number(match[3]);
+  if (a === undefined) return;
+  const c = (n.letters === "columns" ? a : b) - n.firstCol;
+  const r = (n.letters === "rows" ? a : b) - n.firstRow;
+  if (c < 0 || c >= p.cols || r < 0 || r >= p.rows) return;
+  return [p.x + (n.colsFrom === "left" ? c : p.cols - 1 - c), p.y + (n.rowsFrom === "top" ? r : p.rows - 1 - r)];
 }

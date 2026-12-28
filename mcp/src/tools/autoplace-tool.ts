@@ -45,6 +45,9 @@ function why(reason: UnplacedReason, board: ProjectFile["board"], addBreadboards
         const more = !addBreadboards && breadboardCount(board) < MAX_BREADBOARDS;
         return `no room for it on the breadboard${board.arrangement ? "s" : ""}: ${more ? "allow another (settings.addBreadboards)" : "use a bigger size (set_breadboard)"}, or place it yourself with add_part`;
       }
+      if (board.panels) return told
+        ? `No room on board ${told}. Use set_panel to enlarge it or assign this part to another board.`
+        : "Use set_panel to add or enlarge a board, or place the part manually with add_part.";
       return board.offBoardSpace
         ? "no room for it on the board or in the space round it: make the board, or that space (offBoardSpace), bigger with set_board, or place it yourself with add_part"
         : "no room for it on the board as it is: make the board bigger (set_board), give it space round the board for parts off it (offBoardSpace), or place it yourself with add_part";
@@ -76,14 +79,16 @@ function partIds(waiting: RequiredComponent[], refs: readonly string[]): {ids: s
 // `boards`, by the identity of each part it names, or what's wrong with it.
 function boardsGiven(given: Record<string, string[]>, waiting: RequiredComponent[], project: ProjectFile, addBreadboards: boolean): Record<string, string> | {error: string} {
   const {board} = project;
-  if (board.type !== "breadboard") return {error: `\`boards\` says which of several breadboards a part goes on, and this is the ${board.type}: pass layout "breadboard".`};
+  if (!board.panels && board.type !== "breadboard") return {error: `\`boards\` says which of several breadboards a part goes on, and this is the ${board.type}: pass layout "breadboard".`};
   // The largest setup includes all existing letters and every board the placer can add.
-  const setups = addBreadboards ? breadboardsToTry(project) : [board];
-  const available = boardsIn(setups[setups.length - 1].arrangement).map(({letter}) => letter);
+  const setups = board.type === "breadboard" && addBreadboards ? breadboardsToTry(project) : [];
+  const available = board.type === "breadboard" ? boardsIn((setups[setups.length - 1] ?? board).arrangement).map(({letter}) => letter)
+    : board.panels?.map(p => p.id) ?? [];
   const on: Record<string, string> = {};
   for (const [key, refs] of Object.entries(given)) {
     const letter = key.trim().toUpperCase();
     if (!available.includes(letter)) {
+      if (board.panels) return {error: `No board ${letter}. Choose from ${joinList(available)} or add one with set_panel.`};
       return {error: `No breadboard ${letter} is available. Choose from ${joinList(available)} or set the arrangement with set_breadboard.`};
     }
     const {ids, unknown} = partIds(waiting, refs);
@@ -111,7 +116,7 @@ export function registerAutoplaceTool(server: McpServer, effort: PlaceEffort = d
       settings: settingsInput(effort),
       refs: z.array(z.string()).min(1).optional().describe('Place only these planned parts, by ref, e.g. ["R5", "C3"]; the rest stay to place. Left out: every part still to place.'),
       boards: z.record(z.string(), z.array(z.string())).optional()
-        .describe('Which breadboards parts go on, e.g. {"A": ["U1", "R1"], "B": ["U2"]}. Use letters from the arrangement. New boards get the first unused letters starting at A. A dev board across two counts on either. Other parts go where they fit best.'),
+        .describe('Which soldered boards or breadboards parts go on, e.g. {"A": ["U1", "R1"], "B": ["U2"]}. Use letters from the arrangement. New boards get the first unused letters starting at A. A dev board across two counts on either. Other parts go where they fit best.'),
       fromScratch: z.boolean().optional().describe("Lay the whole build out again: every wire comes off, and the parts there are placed again with those still to place (parts the circuit doesn't have stay). Changes nothing if they don't all fit. The same settings give the same layout: change `settings`, `boards` or `seed`."),
       seed: z.number().int().min(1).optional().describe("Another number usually gives another layout. Default 1."),
       dryRun: z.boolean().optional().describe("Change nothing: only report where it would place them."),
@@ -172,7 +177,7 @@ export function registerAutoplaceTool(server: McpServer, effort: PlaceEffort = d
       ...(refused.length ? {refused} : {}),
       next: placedRefs.length
         ? "Wire it with autoroute, then look at it with render_board (format \"png\")."
-        : `Make room (${layout === "breadboard" ? "set_breadboard for more or bigger breadboards" : "set_board for a bigger board"}), then call autoplace again.`,
+        : `Make room (${layout === "breadboard" ? "set_breadboard for more or bigger breadboards" : now.board.panels ? "set_panel to enlarge or add boards" : "set_board for a bigger board"}), then call autoplace again.`,
       ...checkedProject(held, layout, placedRefs.length > 0),
     });
   });

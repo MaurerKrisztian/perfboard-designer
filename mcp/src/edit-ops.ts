@@ -9,7 +9,7 @@ import {MAX_BREADBOARDS, MAX_BREADBOARD_GAP, WIRE_GAUGES} from "./editor";
 const offset = z.array(z.number().int()).length(2);
 // A wire end: a hole, or a pin by name, which stands for the hole it's in.
 const wireEnd = z.union([z.array(z.number().int()).length(2), z.string()])
-  .describe('A hole [column, row], or a pin by name: "U1.7", "U1.DISCH", "D1.K", "R2.1" (the hole that pin is in; on a breadboard, the nearest empty hole of its strip). A breadboard\'s hole also by name, "A:e5", or a whole rail, "A:top +", for its empty hole nearest the other end.');
+  .describe('A hole [column, row], a local hole like "B:A1" on a multi-board layout, or a pin by name: "U1.7", "U1.DISCH", "D1.K", "R2.1" (the hole that pin is in; on a breadboard, the nearest empty hole of its strip). A breadboard\'s hole also by name, "A:e5", or a whole rail, "A:top +", for its empty hole nearest the other end.');
 const wireWidth = z.number().positive().optional()
   .describe(`Drawing width in px. Presets: ${WIRE_GAUGES.map(g => `${g.width} for ${g.awg} AWG`).join(", ")}.`);
 const wireSide = z.enum(["top", "bottom"]).optional()
@@ -182,6 +182,27 @@ export const editOp = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("remove_wires"),
     wires: z.array(wireSelector).min(1).describe("Indexes are as they stand before this op, so list several in one op."),
+  }),
+  z.strictObject({
+    op: z.literal("set_panel"),
+    action: z.enum(["add", "update", "remove"]).describe("Add a soldered board to the right by default, change one, or remove an empty one. The original board becomes A. Address local printed holes as A:A1, B:C5, or use global [column,row]. Use jumpers between boards."),
+    id: z.string().regex(/^[A-Z]$/).optional().describe("Stable board letter. Required except when adding (first free letter)."),
+    name: z.string().max(32).optional(),
+    type: z.enum(["perfboard", "stripboard"]).optional(),
+    strips: z.enum(["horizontal", "vertical"]).optional(),
+    cols: z.number().int().positive().optional(),
+    rows: z.number().int().positive().optional(),
+    x: z.number().int().nonnegative().optional().describe("Global column of the top-left hole, from 0. Allow 8 holes between boards."),
+    y: z.number().int().nonnegative().optional().describe("Global row of the top-left hole, from 0."),
+    holeNames: z.object({
+      letters: z.enum(["columns", "rows"]).optional(),
+      colsFrom: z.enum(["left", "right"]).optional(),
+      rowsFrom: z.enum(["top", "bottom"]).optional(),
+      firstCol: z.number().int().min(1).max(9999).optional(),
+      firstRow: z.number().int().min(1).max(9999).optional(),
+    }).optional().describe("Replace printed labels before any rotation. First labels count from 1, with A = 1. Use {} to reset."),
+    rotate: z.boolean().optional().describe("Turn clockwise 90 degrees, carrying parts, copper, printing and wire ends. Resize separately."),
+    appearance: appearanceInput,
   }),
   z.object({
     op: z.literal("set_board"),

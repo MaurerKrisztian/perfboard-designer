@@ -7,6 +7,7 @@ import {SelectionState} from "../state/SelectionState";
 import {ToolState} from "../state/ToolState";
 import {ViewState} from "../state/ViewState";
 import {breadboardCount} from "../project-file/breadboard";
+import {panelPlaceNamed} from "../project-file/hole-names";
 import {GridPos, gridToPx, toGridPos} from "../project-file/grid";
 import {computeNets, pinId, pinName} from "../project-file/nets";
 import {PartPins, partPins} from "../project-file/pin-positions";
@@ -77,6 +78,7 @@ export interface TestHandle {
   // Where to click or tap to hit hole [col, row], in page (client) pixels, mirrored as the board is
   // in the solder side view. On the 3D board, the hole on
   // the face toward the camera (a part in front of it would take the click).
+  panelHoleToScreen(name: string): {x: number; y: number} | null;
   holeToScreen(col: number, row: number): {x: number; y: number};
   // Where to click or tap to hit a part's body, in page pixels: on the 3D board its model's
   // middle, on the flat board the middle of its holes (aim between a two-lead part's leads).
@@ -185,8 +187,10 @@ function describe(): string {
   const connected = netList.filter(net => net.pins.length > 1);
   const unconnected = netList.filter(net => net.pins.length === 1).map(net => net.pins[0]);
   return [
-    `"${ProjectState.current?.name ?? "(not saved)"}": ${board.type} ${board.type === "breadboard" ? `${breadboards(board)} ` : ""}${board.cols}×${board.rows}` +
+    `"${ProjectState.current?.name ?? "(not saved)"}": ${board.panels ? "assembly" : board.type} ${board.type === "breadboard" ? `${breadboards(board)} ` : ""}${board.cols}×${board.rows}` +
       (board.type === "stripboard" ? `, ${board.strips} strips, cuts at ${board.cuts.map(hole).join(" ") || "none"}` : ""),
+    ...(board.panels ?? []).map(p => `  ${p.id} ${p.name ?? ""} ${p.type} ${p.cols}×${p.rows} at [${p.x},${p.y}]` +
+      (p.type === "stripboard" ? `, ${p.strips} strips, local cuts ${p.cuts.map(hole).join(" ") || "none"}` : "")),
     `Parts (${parts.length}):`,
     ...parts.map(partLine),
     `Wires (${project.wires.length}):`,
@@ -296,6 +300,10 @@ export function installTestHandle() {
         toPlace: toPlace.map(part => part.ref),
         ...(placing ? {placing} : {}),
       };
+    },
+    panelHoleToScreen: name => {
+      const at = panelPlaceNamed(boardSnapshot().board, name);
+      return at ? holeToScreen(...at) : null;
     },
     holeToScreen,
     partToScreen,

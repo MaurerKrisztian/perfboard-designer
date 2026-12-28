@@ -1,3 +1,5 @@
+import {isInWorkspace} from "../project-file/off-board";
+import {panelAt} from "../project-file/panels";
 import {mountOccupied} from "./spacer-mounts";
 import {takenRefusal} from "./breadboard-holes";
 import type {Part} from "../interfaces/placed-part.interface";
@@ -5,7 +7,7 @@ import {Point} from "../interfaces/point.interface";
 import {BoardState} from "../state/BoardState";
 import {Canvas} from "../state/Canvas";
 import {breadboardHole} from "../project-file/breadboard";
-import {toGridPos} from "../project-file/grid";
+import {holesAlong, toGridPos} from "../project-file/grid";
 
 // Parts off the board (src/project-file/off-board.ts) as the editor places them: once the board keeps
 // space round it (BoardState.offBoardSpace, the Board section's Off-board parts), its grid reaches
@@ -21,6 +23,13 @@ export function isOnBoardPoint(point: Point): boolean {
 
 // Whether these pins would sit across the board's edge, some on it and some off it.
 export function pinsStraddleEdge(pins: Point[]): boolean {
+  const panels = BoardState.setup.panels;
+  if (panels && pins.length) {
+    const first = panelAt(panels, toGridPos(pins[0]));
+    const grid = {cols: holesAlong(Canvas.gridWidth), rows: holesAlong(Canvas.gridHeight), offBoardSpace: BoardState.offBoardSpace};
+    return pins.some(pin => panelAt(panels, toGridPos(pin)) !== first ||
+      (!first && (isOnBoardPoint(pin) || !isInWorkspace(grid, toGridPos(pin)))));
+  }
   if (!BoardState.offBoardSpace) return false;
   let on = false, off = false;
   for (const pin of pins) {
@@ -67,7 +76,7 @@ export const SMD_ON_BREADBOARD = "SMD parts can't go on a breadboard";
 // Why pins can't go there, if they can't: across the board's edge, or where there's no hole (or,
 // for a surface-mount part's, `smd`, no pad).
 export function pinsRefusal(pins: Point[], moving?: Part, smd = !!moving && isSmdPart(moving)): string | undefined {
-  if (pinsStraddleEdge(pins)) return ACROSS_EDGE;
+  if (pinsStraddleEdge(pins)) return BoardState.setup.panels ? "Keep all pins on one board" : ACROSS_EDGE;
   if (smd && BoardState.isBreadboard) return SMD_ON_BREADBOARD;
   if (smd && pins.some(pin => !isOnBoardPoint(pin))) return SMD_OFF_BOARD;
   if (pinsOutsideHoles(pins)) return NO_HOLE;
@@ -76,5 +85,7 @@ export function pinsRefusal(pins: Point[], moving?: Part, smd = !!moving && isSm
 
 export function partRefusal(part: Part): string | undefined {
   if (part.kind === "advanced-component" && mountOccupied(part.anchorDot, part)) return "Mounting hole already in use";
-  return pinsRefusal(part.getPinPositions(), part);
+  const pins = part.getPinPositions();
+  if (BoardState.setup.panels && !pins.length && part.getAnchorDots().some(dot => dot.noHole)) return NO_HOLE;
+  return pinsRefusal(pins, part);
 }

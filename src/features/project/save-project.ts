@@ -1,3 +1,4 @@
+import {withPanelCuts} from "../../project-file/panels";
 import {DotState} from "../../state/DotState";
 import {LineState} from "../../state/LineState";
 import {PartState} from "../../state/PartState";
@@ -49,6 +50,10 @@ function savedBoard(layout: LayoutContents): SavedBoard {
   const cols = holesAlong(layout.gridWidth);
   const rows = holesAlong(layout.gridHeight);
   const space = layout.offBoardSpace ? {offBoardSpace: layout.offBoardSpace} : {};
+  if (layout.setup.panels) {
+    const cuts = layout.dots.filter(dot => dot.cut).map(toGridPos);
+    return {type: "perfboard", cols, rows, ...space, panels: withPanelCuts(layout.setup.panels, cuts)};
+  }
   const appearance = layout.setup.appearances[layout.setup.type];
   const details = {
     ...(layout.holeNames ? {holeNames: {...layout.holeNames}} : {}),

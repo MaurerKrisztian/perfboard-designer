@@ -1,3 +1,4 @@
+import {editPanels, panelAt, panelCuts, withPanelCuts, panelProblem} from "./editor";
 import {
   cornerHole, cornerName, mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, newFootprint, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, icPins, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
@@ -20,7 +21,7 @@ import {
   boardsIn, breadboardAt, breadboardHole, breadboardHoleName, breadboardSpan, bridgeGap, hasHole, headerPitch, isBreadboardSize, MAX_BREADBOARDS, onOwnStrips,
   type PlacedPin, readArrangement, placedEntries, type PlacedEntry, NEW_WIRE_WIDTH, resizedBreadboard, suitedGap,
 } from "./editor";
-import {aBreadboard, breadboardPlacesText} from "./project-summary";
+import {boardSummary, aBreadboard, breadboardPlacesText} from "./project-summary";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
 // cut a strip) so an agent never rewrites the whole file to change one thing. They only edit the
@@ -57,6 +58,10 @@ export function applyEdits(project: ProjectFile, ops: GivenOp[], other?: OtherLa
     ops.forEach((op, i) => {
       try {
         changes.push(applyOne(draft, withHolesRead(draft, op), placed));
+        if (draft.board.panels) {
+          const problem = panelProblem(draft);
+          if (problem) throw new OpError(problem);
+        }
       } catch (err) {
         if (err instanceof OpError) throw new OpError(`ops[${i}] (${op.op}): ${err.message} No change was made.`, err.message);
         throw err;
@@ -109,7 +114,23 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
     case "add_wire": return addWire(project, op);
     case "update_wire": return updateWire(project, op);
     case "remove_wires": return removeWires(project, op);
-    case "set_board": return setBoard(project, op);
+    case "set_panel": {
+      const {action, id, appearance, ...settings} = op;
+      if (action !== "add" && !id) throw new OpError("Give the board letter as id.");
+      if (action !== "update" && op.rotate) throw new OpError("Rotate a board with action update.");
+      const prior = project.board.panels?.find(p => p.id === id);
+      const type = op.type ?? prior?.type ?? "perfboard";
+      if (op.strips && type !== "stripboard") throw new OpError("Only a stripboard has strips.");
+      try {
+        Object.assign(project, editPanels(project, {...settings, action, id,
+          appearance: resolveAppearance(type, appearance, prior?.type === type ? prior.appearance : undefined)}));
+      } catch (error) {
+        throw new OpError((error as Error).message);
+      }
+      return boardSummary(project.board);
+    }
+    case "set_board":
+      return setBoard(project, op);
     case "set_breadboard": return setBreadboard(project, op);
     case "add_cuts": return addCuts(project, op);
     case "remove_cuts": return removeCuts(project, op);
@@ -203,11 +224,11 @@ function setMounting(project: ProjectFile, ref: string, mounting: Op<"add_part">
 function checkCornerMount(project: ProjectFile, entry: SavedAdvancedComponent) {
   const {board} = project;
   if (entry.custom || !catalogDefinitionFor(entry)?.spacerHeightMm) throw new OpError("Only M3 spacers can use corner mounts.");
-  if (board.type === "breadboard" || !board.appearance?.mounting || !cornerHole(board, entry.at)) {
+  if (board.type === "breadboard" || (!board.panels && !board.appearance?.mounting) || !cornerHole(board, entry.at)) {
     throw new OpError("Choose a corner of a perfboard or stripboard with mounting holes enabled.");
   }
   if (project.placedAdvancedComponents.some(p => p !== entry && p.cornerMount && sameHole(p.at, entry.at))) {
-    throw new OpError(`${cornerName(entry.at)} is already in use.`);
+    throw new OpError(`${cornerName(entry.at, board.panels)} is already in use.`);
   }
 }
 
@@ -341,7 +362,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
     project.placedAdvancedComponents.push(entry);
     setMounting(project, ref, op.mounting);
     placed.add(ref);
-    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${entry.cornerMount ? cornerName(at) : showPlace(project.board, at)}${turnSaid(entry.rotation)}${whereItIs(project, ref)}.`;
+    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${entry.cornerMount ? cornerName(at, project.board.panels) : showPlace(project.board, at)}${turnSaid(entry.rotation)}${whereItIs(project, ref)}.`;
   }
 
   notFor("a chip", op, ["rows", "cols", "value"]);
@@ -626,7 +647,7 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     if (found.kind === "advanced-component" && op.cornerMount) {
       checkCornerMount(project, found.entry);
       found.entry.cornerMount = true;
-      said.push(cornerName(e.at));
+      said.push(cornerName(e.at, project.board.panels));
     } else if (movedAnchor || (found.kind === "advanced-component" && found.entry.cornerMount && op.cornerMount === false)) {
       if (found.kind === "advanced-component") delete found.entry.cornerMount;
       if (found.kind !== "ic") said.push(`now at ${showPlace(project.board, at)}`);
@@ -922,11 +943,13 @@ function checkBreadboardEnd(project: ProjectFile, at: GridPos, what: string) {
 function setBoard(project: ProjectFile, op: Op<"set_board">): string {
   const {board} = project;
   if (board.type === "breadboard") throw new OpError("This is the breadboard: change its size with set_breadboard.");
+  if (board.panels && (op.offBoardSpace === undefined || op.cols || op.rows || op.type || op.strips || op.appearance))
+    throw new OpError("Use set_panel with action update and the board letter as id. Only offBoardSpace applies to the whole assembly.");
   const cols = op.cols ?? board.cols;
   const rows = op.rows ?? board.rows;
   const type = op.type ?? board.type;
   const appearance = resolveAppearance(type, op.appearance, board.appearance);
-  if (!appearance?.mounting && project.placedAdvancedComponents.some(part => part.cornerMount)) {
+  if (!board.panels && !appearance?.mounting && project.placedAdvancedComponents.some(part => part.cornerMount)) {
     throw new OpError("Move or remove the corner spacers before disabling mounting holes.");
   }
   const space = op.offBoardSpace ?? offBoardSpace(board);
@@ -949,6 +972,11 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
     throw new OpError(`These wouldn't fit on ${where}: ${what.join("; ")}. Move or remove them first.`);
   }
 
+  if (board.panels) {
+    if (space) board.offBoardSpace = space;
+    else delete board.offBoardSpace;
+    return boardSummary(board);
+  }
   const moved: string[] = [];
   for (const part of allParts(project)) {
     const [dc, dr] = places.parts.get(part.ref) as GridPos;
@@ -1036,8 +1064,13 @@ function setBreadboard(project: ProjectFile, op: Op<"set_breadboard">): string {
 }
 
 // The board, for an op on its strip cuts.
-function stripboard(project: ProjectFile, at: number[][]): Extract<ProjectFile["board"], {type: "stripboard"}> {
+function stripboard(project: ProjectFile, at: number[][]): {cuts: GridPos[]} {
   const board = project.board;
+  if (board.panels) {
+    for (const hole of at) if (panelAt(board.panels, toGridPos(hole))?.type !== "stripboard")
+      throw new OpError(`Only a stripboard can be cut at ${showHole(hole)}.`);
+    return {cuts: panelCuts(board)};
+  }
   if (board.type !== "stripboard") throw new OpError("Only a stripboard has cuts: change it with set_board first.");
   at.forEach((hole, i) => checkOnBoard(project, hole, `at[${i}]`));
   return board;
@@ -1047,6 +1080,7 @@ function addCuts(project: ProjectFile, op: Op<"add_cuts">): string {
   const board = stripboard(project, op.at);
   const added = op.at.filter((at, i) => !board.cuts.some(cut => sameHole(cut, at)) && !op.at.slice(0, i).some(prev => sameHole(prev, at)));
   board.cuts.push(...added.map(toGridPos));
+  if (project.board.panels) project.board.panels = withPanelCuts(project.board.panels, board.cuts);
   return `Cut the strip${added.length === 1 ? "" : "s"} at ${added.map(showHole).join(", ") || "nothing new (already cut)"}.`;
 }
 
@@ -1054,6 +1088,7 @@ function removeCuts(project: ProjectFile, op: Op<"remove_cuts">): string {
   const board = stripboard(project, op.at);
   const before = board.cuts.length;
   board.cuts = board.cuts.filter(cut => !op.at.some(at => sameHole(at, cut)));
+  if (project.board.panels) project.board.panels = withPanelCuts(project.board.panels, board.cuts);
   return `Removed ${plural(before - board.cuts.length, "cut")}.`;
 }
 
@@ -1139,7 +1174,7 @@ function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, mo
   }
   checkOnBoard(project, item.cut, `${where}'s cut`);
   const {board} = project;
-  if (board.type !== "stripboard" || !board.cuts.some(at => sameHole(at, item.cut))) {
+  if (!panelCuts(board).some(at => sameHole(at, item.cut))) {
     throw new OpError(`${where}: there's no cut at ${showHole(item.cut)}.`);
   }
   return {cut: toGridPos(item.cut)};

@@ -1,3 +1,4 @@
+import {panelGrid} from "../panels";
 import type {GridPos} from "../grid";
 import type {ProjectFile, SavedBreadboard} from "../project-file";
 import {computeNets} from "../nets";
@@ -65,6 +66,7 @@ export interface ModelRail {
 }
 
 export interface PlaceModel {
+  panelAt?: Uint8Array;
   cols: number;
   rows: number;
   n: number;
@@ -145,11 +147,16 @@ export function preparePlacement(
   const stripboard = board.type === "stripboard";
   const horizontal = board.type === "stripboard" && board.strips === "horizontal";
 
+  const grid = board.panels && panelGrid(board.panels, cols, rows);
   const blockedPin = new Uint8Array(n), blockedTop = new Uint8Array(n), blockedBottom = new Uint8Array(n);
   const fixedOwner = new Int32Array(n).fill(-1);
 
   // Where nothing may go: a stripboard's cuts, a breadboard's places with no hole and its rails (the
   // autorouter brings the supply to them with jumpers).
+  if (grid) {
+    for (let i = 0; i < n; i++) if (!grid.boardAt[i]) blockedPin[i] = 1;
+    for (const h of grid.cuts) blockedPin[h] = 1;
+  }
   if (board.type === "stripboard") for (const [c, r] of board.cuts) if (at(c, r) >= 0) blockedPin[at(c, r)] = 1;
   if (board.type === "breadboard") {
     for (let r = 0; r < rows; r++) {
@@ -259,7 +266,8 @@ export function preparePlacement(
 
   // The strips: a stripboard's runs between its cuts, a breadboard's terminal strips of five.
   const group = new Int32Array(n).fill(-1), along = new Int32Array(n).fill(-1);
-  const groupHoles: number[][] = [];
+  const groupHoles: number[][] = grid?.runs ?? [];
+  groupHoles.forEach((run, g) => run.forEach((h, i) => { group[h] = g; along[h] = i; }));
   if (board.type === "stripboard") {
     const cuts = new Set(board.cuts.map(([c, r]) => at(c, r)));
     const lines = horizontal ? rows : cols, length = horizontal ? cols : rows;
@@ -309,7 +317,8 @@ export function preparePlacement(
   const all = partsToPlace(requirements, placedIds(project));
   const wanted = ids ? all.filter(part => ids.includes(part.id)) : all;
   const blocks = board.type === "breadboard" ? breadboardBlocks(board) : [];
-  const blockFor = (id: string) => blocks.length && boards?.[id] ? {block: blocks.findIndex(({label}) => (label || "A") === boards[id])} : {};
+  const blockLabels = board.panels?.map(p => p.id) ?? blocks.map(block => block.label || "A");
+  const blockFor = (id: string) => blockLabels.length && boards?.[id] ? {block: blockLabels.indexOf(boards[id])} : {};
   const parts: MovablePart[] = [];
   const unknown: RequiredComponent[] = [];
   for (const component of wanted) {
@@ -383,6 +392,7 @@ export function preparePlacement(
   });
 
   return {
+    ...(grid ? {panelAt: grid.boardAt} : {}),
     cols, rows, n, type: board.type, space: offBoardSpace(board), horizontal, cuttable: stripboard && options.cuts,
     ...(board.type === "breadboard" && board.arrangement ? {blocks: modelBlocks(board)} : {}),
     blockedPin, blockedTop, blockedBottom, fixedBoxes, group, along, groupHoles, fixedOwner, protectedCopper, netIndex, groupUsed,

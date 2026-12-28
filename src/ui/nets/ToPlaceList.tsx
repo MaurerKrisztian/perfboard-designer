@@ -8,7 +8,7 @@ import {getComponentDefinition} from "../../parts/component-definitions";
 import {newFootprint, plannedDefinitionFor} from "../../parts/custom-parts";
 import {placeRequiredParts, placingRequiredPart} from "../../features/parts-to-place";
 import {forgetRequiredPart} from "../../features/required-nets";
-import {autoplaceParts, redoWholeLayout, shownAutoplaceOutcome} from "../../features/autoplace";
+import {autoplaceParts, redoWholeLayout, setPlacementBoard, shownAutoplaceOutcome} from "../../features/autoplace";
 import {AutoplaceState} from "../../state/AutoplaceState";
 import {AutorouteState} from "../../state/AutorouteState";
 import {Icon} from "../components/Icon";
@@ -58,6 +58,8 @@ function planIcon(ref: string, plan: RequiredPart): string | undefined {
 export function ToPlaceList({project}: {project: ProjectFile}) {
   const parts = useMemo(() => partsToPlace(project.requirements, placedIds(project)), [project]);
   const placing = useEditor(placingRequiredPart);
+  const destinations = useEditor(() => AutoplaceState.destinations);
+  const panels = project.board.panels;
   const fromSchematic = useEditor(() => !!SchematicState.current);
   const running = useEditor(() => !!AutoplaceState.running);
   const routing = useEditor(() => !!AutorouteState.running);
@@ -127,6 +129,14 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
                     <span className="reqs-to-place-ref">{part.ref}</span>
                     <span className="reqs-to-place-name">{planName(plan)}</span>
                   </button>
+                  {panels && (
+                    <select className="reqs-place-board" disabled={running || routing}
+                      title={`Board for ${part.ref} during Auto-place`} aria-label={`Auto-place ${part.ref} on board`}
+                      value={destinations.get(part.id) ?? ""} onChange={e => setPlacementBoard(part.id, e.target.value)}>
+                      <option value="">Any</option>
+                      {panels.map(p => <option key={p.id} value={p.id}>{p.name ? p.id + " · " + p.name : p.id}</option>)}
+                    </select>
+                  )}
                   {!fromSchematic && (
                     <button className="reqs-to-place-drop" aria-label={`Leave ${part.ref} out`} disabled={running}
                       title="Leave it out: don't place it, and stop requiring its connections"
@@ -139,6 +149,7 @@ export function ToPlaceList({project}: {project: ProjectFile}) {
             })}
           </ul>
           <p className="reqs-muted">
+            {panels && "Choose a board per part or leave Any for Auto-place. "}
             Auto-place adds the waiting parts and keeps existing parts in place. By hand lets you click where
             each part goes (Esc stops).
           </p>

@@ -19,7 +19,7 @@ export const layoutFor = (project: ProjectFile, given?: LayoutKind): LayoutKind 
 
 // The build a list of ops is for, where some of them only go on one of the two: undefined where none
 // says, "both" where they say both.
-const BOARD_OPS: readonly GivenOp["op"][] = ["set_board", "add_cuts", "remove_cuts", "set_build_order"];
+const BOARD_OPS: readonly GivenOp["op"][] = ["set_board", "set_panel", "add_cuts", "remove_cuts", "set_build_order"];
 export function layoutOfOps(ops: readonly GivenOp[]): LayoutKind | "both" | undefined {
   const breadboard = ops.some(op => op.op === "set_breadboard");
   const board = ops.some(op => BOARD_OPS.includes(op.op) || (op.op === "add_wire" && op.solder));

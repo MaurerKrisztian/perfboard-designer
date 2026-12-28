@@ -1,4 +1,4 @@
-import {breadboardHole, breadboardHoleName, type GridPos, type ProjectFile} from "./editor";
+import {panelAt, holeName, breadboardHole, breadboardHoleName, type GridPos, type ProjectFile} from "./editor";
 
 // Small helpers for the words and positions in replies, so every tool writes them the same way.
 
@@ -12,6 +12,7 @@ export const showHole = ([c, r]: readonly number[]) => `[${c}, ${r}]`;
 // on it, "A:e5", any other as [column, row].
 export function placeOf(board: ProjectFile["board"], at: readonly number[]): GridPos | string {
   const hole = toGridPos(at);
+  if (board.panels && hole.every(Number.isInteger) && panelAt(board.panels, hole)) return holeName(board, hole);
   return board.type === "breadboard" && hole.every(Number.isInteger) && breadboardHole(board, hole) ? breadboardHoleName(board, hole) : hole;
 }
 

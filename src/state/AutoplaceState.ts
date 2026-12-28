@@ -38,6 +38,8 @@ export class AutoplaceState {
   static settings: AutoplaceOptions = DEFAULT_AUTOPLACE_OPTIONS;
   // Wire the board with the autorouter once its parts are placed, as its own undoable step.
   static thenRoute = true;
+  // Session choices in To place, shared by the schematic and the soldered layout.
+  static destinations: ReadonlyMap<string, string> = new Map();
   static running?: AutoplaceRun;
   static last?: AutoplaceOutcome;
 }

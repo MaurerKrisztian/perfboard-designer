@@ -4,7 +4,7 @@ import {after, test} from "node:test";
 import {Box3, Vector3} from "three";
 import {createServer} from "vite";
 
-const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: ["**/demo/**"]}}, optimizeDeps: {disabled: true}});
+const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
 after(() => vite.close());
 const load = name => vite.ssrLoadModule(`/src/${name}.ts`);
 const {DISCRETES} = await load("parts/discretes");

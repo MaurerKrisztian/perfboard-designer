@@ -70,6 +70,7 @@ export async function resizeBoard(cols: number, rows: number, space = BoardState
   if (!(cols > 0 && rows > 0 && space >= 0)) return false;
   space = Math.min(Math.round(space), MAX_OFF_BOARD_SPACE);
   const old = boardSize();
+  if (BoardState.setup.panels && (cols !== old.cols || rows !== old.rows)) return false;
   const oldSpace = BoardState.offBoardSpace;
   if (cols === old.cols && rows === old.rows && space === oldSpace) return true;
   const project = boardSnapshot();

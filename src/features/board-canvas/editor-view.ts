@@ -31,7 +31,8 @@ function selectedItems(): BoardItem[] {
 
 function hoveredItems(): BoardItem[] {
   const items: BoardItem[] = [];
-  if (DotState.hoverDot) items.push({kind: "hole", at: toGridPos(DotState.hoverDot)});
+  // Only a real hole: not the gap between boards, nor where a breadboard has none.
+  if (DotState.hoverHole) items.push({kind: "hole", at: toGridPos(DotState.hoverHole)});
   const line = LineState.hoverLine ? LineState.lines.indexOf(LineState.hoverLine) : -1;
   if (line >= 0) items.push({kind: "wire", index: line});
   const glass = SeeThroughState.hovered;

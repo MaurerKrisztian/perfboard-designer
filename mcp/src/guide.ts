@@ -2,28 +2,44 @@
 // the full guide, served as the resource perfboard://docs/guide. Keep the two in step.
 
 // Kept short: clients cut instructions off at about 2 KB. The rest is in the guide below.
-export const instructions = (simulation: boolean) => `Perfboard Designer (https://perfboarddesigner.com) edits schematics, breadboards, perfboards and stripboards. Share previewUrl before continuing so the user can watch. Keep the same projectId.
+export const instructions = (simulation: boolean) => `Perfboard Designer (https://perfboarddesigner.com) edits schematics, breadboards, perfboards and stripboards. Share previewUrl before continuing. Reuse projectId.
 
 1. Use list_parts, then get_part for pins, polarity, size and datasheets. Check each link type.
-2. Start a schematic with create_circuit, e.g. {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. To start with a board, use new_project. Reuse its projectId.
+2. Use create_circuit for schematics, e.g. {"components":{"R1":"resistor 1k","D1":"red LED","J1":"screw-terminal-2"},"nets":{"VCC":["J1.1","R1.1"],"OUT":["R1.2","D1.A"],"GND":["D1.K","J1.2"]}}. Or start with new_project.
 3. Read get_schematic (format "spec" for reusable pins, "drawing" for geometry) and render_board view "schematic". Preserve manual work. edit_project has update_part, add_symbol, connect, disconnect, rename_net and auto_layout. set_schematic needs replace: true to replace a drawing.
 4. ${simulation ? "Run simulate and fix reported problems. Repeat on the finished board." : "Check the board with validate_project and fix reported problems."}
-5. For a board, edit_project with set_board, then autoplace (or add_part by ref: related parts together, connectors at edges), then autoroute. Without a schematic or saved nets, supply expectNets (e.g. [["U1.8","R1.1"],...]). Inspect errors, warnings and render_board format "png". Move parts and autoroute fromScratch, or add_wire from/to with via for bends. Check again.
-6. Give the user make_share_link's result; store: true adds a public snapshot where offered. show_board shows it in chat (MCP Apps).
+5. Use edit_project with set_board. For more boards use set_panel action "add" and holes like "B:A1". Use autoplace or add_part by ref (group related parts, connectors at edges), then autoroute. Without a schematic or saved nets, supply expectNets (e.g. [["U1.8","R1.1"],...]). Inspect errors, warnings and render_board format "png". Move parts and autoroute fromScratch, or add_wire from/to with via for bends. Check again.
+6. Share make_share_link's result. store: true adds a public snapshot where offered. show_board displays it in chat.
 
 Breadboards: autoplace with layout "breadboard" (adds up to 4 boards as needed), then autoroute. Use printed hole names: "a12", "top +3", with several "B:a12".
 
-Holes are [column,row] from 0 at top left, 2.54 mm apart. Give each top wire end its own hole. Connect to pins with short solder bridges, uncut strips or solder-side wires. A jumper joins only its ends, even at bends or crossings. Solder paths join every hole they touch. A strip joins its holes up to a cut (add_cuts).
+Holes are [column,row] from 0 at top left, 2.54 mm apart. Give each top wire end its own hole. Connect to pins with short solder bridges, uncut strips or solder-side wires. Jumpers connect only their ends. Solder paths join every hole they touch. A strip joins its holes up to a cut (add_cuts).
 
 Details: perfboard://docs/guide. Existing work: read_share_link.`;
 
 export const guide = (simulation: boolean) => `# Designing a board with Perfboard Designer
 
-Perfboard Designer (https://perfboarddesigner.com) edits schematics and physical breadboard, perfboard and stripboard layouts. A link opens the project file in the user's browser. Preserve the existing parts, IDs, circuit and drawing when editing. The reader accepts JSON through version 18. Optional fields such as the schematic can appear with an earlier version number so older editors can still load the physical layout.
+Perfboard Designer (https://perfboarddesigner.com) edits schematics and physical breadboard, perfboard and stripboard layouts. A link opens the project file in the user's browser. Preserve the existing parts, IDs, circuit and drawing when editing. The reader accepts JSON through version 19. Optional fields such as the schematic can appear with an earlier version number so older editors can still load the physical layout.
 
 A project with a schematic uses its connections as the intended circuit. On a project without one, expectNets replaces the saved required connections and treats every other pin as intentionally unused. A part whose two leads are alike (a resistor, a ceramic capacitor) may be in either way round, whichever lead expectNets names. An empty list clears expectNets. With no expectNets, the board check compares the wiring against saved requirements if requirements.validate is true. It reports missing components and pins, missing or unexpected connections and incomplete pin coverage. Pins absent from saved requirements remain unchecked. Board edits never redefine the intended circuit from the wiring alone.
 
 On the hosted server, new_project, create_circuit, read_share_link and get_project return previewUrl. Give this read-only link to the user early. It follows saved edits to the same projectId. Anyone with the link can see future changes. Finish with make_share_link for an editable copy.
+
+## Multiple soldered boards
+
+Start with new_project or create_circuit. In edit_project add a board with
+\`{"op":"set_panel","action":"add","id":"B","name":"Display","type":"stripboard","cols":14,"rows":20}\`.
+The first board becomes A. New boards start to the right. To put one below, set x to 0 and y to the previous height plus 8.
+Customize printing with set_panel holeNames or reset it with {}. Use set_board offBoardSpace for the space around all the boards.
+Use \`{"op":"set_panel","action":"update","id":"B","rotate":true}\` to turn a board clockwise or set x and y to move it. Parts, local printing, copper, cuts and attached wire ends follow.
+Remove an empty board with action "remove". One board left returns to single-board coordinates.
+
+Address holes by board and printed name ("A:C5", "B:B2") or global zero-based [column,row].
+Place all pins of a component on one board. Use a jumper between boards, e.g.
+\`{"op":"add_wire","from":"A:C5","to":"B:B2"}\`. Only bends can go in the gap.
+For automatic placement pass \`"boards":{"A":["U1"],"B":["R1","D1"]}\` to autoplace.
+Cut strips as needed with add_cuts before autoroute. The router respects existing cuts on assemblies.
+Check one board with render_board and \`"area":"B"\`, then validate_project for the entire circuit.
 
 ## Workflow
 

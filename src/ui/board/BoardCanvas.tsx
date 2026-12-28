@@ -1,7 +1,9 @@
+import {PanelHandles, PanelDialog} from "./Panels";
 import {BoardState} from "../../state/BoardState";
 import {DotState} from "../../state/DotState";
 import {SelectionState} from "../../state/SelectionState";
-import {breadboardBlocks, breadboardHoleName} from "../../project-file/breadboard";
+import {openHoleName} from "../../features/hole-names";
+import {breadboardBlocks} from "../../project-file/breadboard";
 import {toGridPos} from "../../project-file/grid";
 import {useEffect, useRef} from "react";
 import {attachBoard} from "../../features/editor";
@@ -36,6 +38,8 @@ export function BoardCanvas({hidden = false}: {hidden?: boolean}) {
       <div id="canvasZoomWrapper">
         {shadows.map((shadow, i) => <div key={i} className="board-shadow" style={{inset: shadow}}/>)}
         <canvas id="myCanvas" ref={canvas}/>
+        <PanelHandles/>
+        <PanelDialog/>
         <PointedBreadboard/>
         <AddBreadboardSlots/>
         {label && <span className="hole-coordinate" aria-hidden="true"
@@ -57,6 +61,7 @@ function PointedBreadboard() {
 }
 
 function shadowInsets(): string[] {
+  if (BoardState.setup.panels) return [];
   if (!BoardState.isBreadboard) return [inset(boardSides())];
   return breadboardBlocks(BoardState.breadboard).map(board => inset(breadboardSides(BoardState.breadboard, board)));
 }
@@ -64,10 +69,10 @@ function shadowInsets(): string[] {
 // Keep the coordinate readable even when the board is fitted to a phone.
 function holeMarker(): string[] {
   const dot = DotState.hoverDot ?? SelectionState.dot;
-  if (!BoardState.isBreadboard || !dot || dot.noHole || dot.offBoard) return [];
-  const x = (dot.x + Canvas.margin.left) / Canvas.drawingWidth;
+  if ((!BoardState.isBreadboard && !BoardState.setup.panels) || !dot || dot.noHole || dot.offBoard) return [];
+  const x = (Canvas.mirrorX(dot.x) + Canvas.margin.left) / Canvas.drawingWidth;
   const y = (dot.y + Canvas.margin.top) / Canvas.drawingHeight;
   const dx = x < 0.25 ? "0" : x > 0.75 ? "-100%" : "-50%";
   const dy = y < 0.35 ? "16px" : "calc(-100% - 16px)";
-  return [breadboardHoleName(BoardState.breadboard, toGridPos(dot)), `${100 * x}%`, `${100 * y}%`, `translate(${dx}, ${dy})`];
+  return [openHoleName(toGridPos(dot)), `${100 * x}%`, `${100 * y}%`, `translate(${dx}, ${dy})`];
 }

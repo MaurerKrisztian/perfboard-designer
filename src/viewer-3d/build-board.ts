@@ -8,6 +8,7 @@ import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../project-file/stripboard-geome
 import {BREADBOARD_INK, BreadboardLetter, breadboardLetters, channelBox, CORNER_MM, FINISHES, railLines} from "../board-render";
 import {SavedBreadboard, SavedStripboard} from "../project-file/project-file";
 import {boardAppearance} from "../project-file/board-appearance";
+import {boardHoles} from "../project-file/board-holes";
 import {buildStock} from "./board-stock";
 import {HOLE_RADIUS, instanced, PAD_RADIUS, roundedRect, SURFACE_LIFT} from "./board-geometry";
 import {ViewerBoardLayout, ViewerDot, ViewerSolderPath} from "./project-data";
@@ -68,6 +69,19 @@ function buildStrips(frame: BoardFrame, board: SavedStripboard, dots: ViewerDot[
 export function buildBoard(kit: SceneKit, {board, dots}: ViewerBoardLayout): Group {
   const {frame} = kit;
   if (board.type === "breadboard") return buildBreadboards(frame, board);
+  if (board.panels) {
+    const assembly = new Group();
+    for (const p of board.panels) {
+      const local = new BoardFrame(p);
+      const holes = boardHoles(p).map(([x, y]) => ({x: gridToPx(x), y: gridToPx(y)}));
+      const slab = buildStock(local, p, holes);
+      if (p.type === "stripboard") slab.add(buildStrips(local, p, holes));
+      slab.name = p.name ?? "Board " + p.id;
+      slab.position.set(frame.x(p.x * GRID_PITCH_PX) + local.gridWidth / 2, 0, frame.z(p.y * GRID_PITCH_PX) + local.gridDepth / 2);
+      assembly.add(slab);
+    }
+    return assembly;
+  }
   const group = buildStock(frame, board, dots);
   if (board.type === "stripboard") group.add(buildStrips(frame, board, dots));
   return group;

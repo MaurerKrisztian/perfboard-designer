@@ -1,4 +1,4 @@
-import {boardPins, breadboardPlaceNamed, breadboardStripAt, type GridPos, isOnBoard, type NamedPlace, pinName, type ProjectFile} from "./editor";
+import {panelPlaceNamed, boardPins, breadboardPlaceNamed, breadboardStripAt, type GridPos, isOnBoard, type NamedPlace, pinName, type ProjectFile} from "./editor";
 import {OpError} from "./edit-error";
 import type {EditOp, GivenOp, WireSelector} from "./edit-ops";
 import {findPin, pinsByRef} from "./expected-nets";
@@ -21,6 +21,11 @@ const isPin = (name: string) => name.includes(".");
 function placeNamed(project: ProjectFile, name: string, what: string, orPin = false): Exclude<NamedPlace, {problem: string}> {
   const {board} = project;
   const pin = orPin ? 'a pin (REF.pin, like "U1.8") or ' : "";
+  if (board.panels) {
+    const at = panelPlaceNamed(board, name);
+    if (!at) throw new OpError(`${what} "${name}" is not a hole. Use a board letter (${board.panels.map(p => p.id).join(", ")}) and printed hole, e.g. B:A1, or global [column,row].`);
+    return {at};
+  }
   if (board.type !== "breadboard") {
     throw new OpError(`${what} "${name}" isn't ${pin}a hole: on the ${board.type} give a hole as [column, row]. Only a breadboard's holes have names (layout "breadboard").`);
   }

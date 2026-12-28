@@ -122,6 +122,14 @@ one too: the same circuit and the same parts, checked against the same schematic
 
 ### Lay out the board
 
+- **Use several boards for one circuit.** Choose **Setup → Board → Add board** to put another
+  perfboard or stripboard beside or below the first. Drag its name to move it, click the name
+  to edit it or download its SVG, and use ↻ to turn it clockwise. Connect boards with the
+  **Wire** tool. The jumper ends follow their holes when you move or turn either board.
+  All boards share one schematic and one set of wiring checks. In **To place**, pick a board
+  for each part or leave **Any** to let Auto-place choose. For stripboards, add cuts before
+  routing. The autorouter keeps those cuts when wiring several boards.
+
 - 📐 **Perfboard or stripboard, any size**: start from a common size (2×8 cm up to 8×12 cm) or
   enter your own hole count, and switch the board type at any time. Columns and rows are numbered
   round the edge like a real board, so every hole has a name such as `C4`. If your board prints

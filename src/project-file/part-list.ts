@@ -115,7 +115,7 @@ export function partList(project: ProjectFile): PartListRow[] {
   for (const entry of project.placedAdvancedComponents) {
     const def = advancedDefinitionFor(entry);
     const location = place(entry.ref);
-    if (entry.cornerMount) location.position = cornerName(entry.at);
+    if (entry.cornerMount) location.position = cornerName(entry.at, project.board.panels);
     if (entry.upright) location.position += " (upright)";
     if (entry.mounting === "bottom" && !location.offBoard && project.board.type !== "breadboard") location.position += " (solder side)";
     const size = def?.gridSizable ? ` (${entry.rows} × ${entry.cols})` : "";

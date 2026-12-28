@@ -176,7 +176,7 @@ export function construct(placer: Placer): number[] {
   // Several breadboards take more parts, each with more places to try.
   const budget = {probes: m.blocks ? Math.min(2_000_000, Math.max(500_000, order.length * 25_000)) : 500_000};
   for (const [k, p] of order.entries()) {
-    const shape = m.type === "perfboard" ? m.parts[p].shape : undefined;
+    const shape = m.type === "perfboard" && !m.panelAt ? m.parts[p].shape : undefined;
     if (shape !== undefined && noRoom.has(shape)) {
       unplaced.push(p);
       continue;

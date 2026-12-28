@@ -19,7 +19,7 @@ export const projectIdInput = z.string().optional()
 const holeNameInput = z.string().brand<"hole">();
 export type HoleName = z.infer<typeof holeNameInput>;
 export const holeInput = z.union([z.array(z.number().int()).length(2), holeNameInput])
-  .describe('A hole: [column, row], or a breadboard\'s by name, "A:e5".');
+  .describe('A hole: global [column, row], a board and local hole like "B:A1" on a multi-board layout, or a breadboard\'s by name, "A:e5".');
 
 export const expectNetsInput = z.array(z.array(z.string())).optional().describe('The nets the board should make: each a list of pins written REF.pin, e.g. [["U1.8", "U1.4", "R1.1", "J1.1"], ["U1.2", "U1.6", "C1.+"]]. A pin can also be named by its label ("U1.VCC", "D1.K") or as get_nets writes it ("U1.8 VCC"). List every net of two or more pins: a pin in none of them should connect to nothing. With a projectId it\'s remembered for that project, so later checks use it too, and saved in it as its required connections, which the editor shows the user (replacing any saved before; not in a project with a schematic, whose connections are its required ones); [] forgets it and takes them out.');
 

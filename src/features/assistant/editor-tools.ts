@@ -63,7 +63,7 @@ export function draftView(output: EditorOutput, steps: EditorStep[], schematic: 
       if (op === "set_description" || op === "set_build_order") continue;
       // Ops only one of the builds has are made on it, whichever is in front.
       if (op === "set_breadboard") return "breadboard";
-      if (op === "set_board" || op === "add_cuts" || op === "remove_cuts" || (op === "add_wire" && solder)) return "board";
+      if (op === "set_board" || op === "set_panel" || op === "add_cuts" || op === "remove_cuts" || (op === "add_wire" && solder)) return "board";
       if (output.project.schematic && (["set_schematic", "add_symbol", "update_symbol", "remove_symbols",
         "connect", "disconnect", "rename_net", "set_unused", "set_schematic_text", "auto_layout"].includes(op)
         || (op === "update_part" && (schematic || !hasLayoutItems(layoutProject(output.project, board)))))) {

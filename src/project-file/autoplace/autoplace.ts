@@ -44,7 +44,7 @@ export {withParts, withPlacement} from "./placement";
 export interface AutoplaceRequest {
   // The required parts to place, by identity; absent: every part still to place.
   ids?: readonly string[];
-  // Breadboards: which one some of them are to go on, by identity, as its letter (a dev board across two
+  // Soldered panels or breadboards: which one some of them are to go on, by identity, as its letter (a dev board across two
   // is on either). One there isn't yet is added with the others (addBreadboards), or else they find no
   // room.
   boards?: Readonly<Record<string, string>>;

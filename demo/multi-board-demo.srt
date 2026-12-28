@@ -1,0 +1,71 @@
+1
+00:00:00,050 --> 00:00:02,950
+Let's connect two boards in Perfboard Designer.
+
+2
+00:00:03,050 --> 00:00:05,200
+Open Setup, then click Add Board.
+
+3
+00:00:05,300 --> 00:00:08,408
+Choose stripboard, pick a size, and confirm.
+
+4
+00:00:08,508 --> 00:00:12,408
+Drag from a hole on board A to
+a hole on B to add a jumper.
+
+5
+00:00:12,508 --> 00:00:14,408
+Drag the label to move the board.
+
+6
+00:00:14,508 --> 00:00:18,242
+Click the arrow to rotate it.
+The wire stays connected.
+
+7
+00:00:18,342 --> 00:00:22,242
+Here's a 555 timer driving
+an LED on a separate board.
+
+8
+00:00:22,342 --> 00:00:25,992
+When talking to an AI agent,
+give the board letter first.
+
+9
+00:00:26,092 --> 00:00:30,033
+This wire connects A:K5 to B:G10.
+
+10
+00:00:30,133 --> 00:00:33,450
+The Nets panel confirms all eight connections.
+
+11
+00:00:33,550 --> 00:00:36,992
+On the solder side, look for the cut under R3.
+
+12
+00:00:37,092 --> 00:00:41,992
+Now open the 3D view. Drag to see how
+the wires run between the boards.
+
+13
+00:00:42,092 --> 00:00:45,658
+Click Bottom to inspect the
+copper strips and solder joints.
+
+14
+00:00:45,758 --> 00:00:49,450
+You can also join the boards with
+connectors, like screw terminals.
+
+15
+00:00:49,550 --> 00:00:55,117
+In 3D, you can see each wire
+clamped in its terminal.
+
+16
+00:00:55,217 --> 00:00:57,158
+Try it with your own circuit.

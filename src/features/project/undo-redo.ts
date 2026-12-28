@@ -9,6 +9,7 @@ import {BoardState} from "../../state/BoardState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {buildChanged} from "../build-guide";
+import {moveBuildTicks} from "../build-ticks";
 import {RequirementsState} from "../../state/RequirementsState";
 import {SelectionState} from "../../state/SelectionState";
 import {PartState} from "../../state/PartState";
@@ -81,6 +82,11 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
   if (change.kind === "build") {
     BuildState.plan = direction === "apply" ? change.to : change.from;
     buildChanged();
+    return;
+  }
+  if (change.kind === "build-ticks") {
+    if (direction === "apply") moveBuildTicks(change.from, change.to);
+    else moveBuildTicks(change.to, change.from);
     return;
   }
   if (change.kind === "mounting") {

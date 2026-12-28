@@ -30,4 +30,5 @@ export function resetForNewBoard() {
   HistoryState.clear();
   AutorouteState.last = undefined;
   AutoplaceState.last = undefined;
+  AutoplaceState.destinations = new Map();
 }

@@ -133,3 +133,6 @@ export {wireColorText, wireList, wireListNote, wireListSum, wireTotalLength} fro
 export {supplyRails} from "../../src/project-file/rails";
 export {boardSizeMm} from "../../src/project-file/board-size";
 export {boardSizePx, type BoardView, makerMark, partIcons, solderJoints} from "../../src/board-render";
+export {editPanels, panelProblem} from "../../src/project-file/edit-panels";
+export {panelAt, panelCuts, stripsAt, withPanelCuts} from "../../src/project-file/panels";
+export {holeName, panelPlaceNamed} from "../../src/project-file/hole-names";

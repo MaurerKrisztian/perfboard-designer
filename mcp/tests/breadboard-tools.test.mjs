@@ -283,3 +283,74 @@ test("Autoroute reports the same layout name and routing statistics for preview 
   assert.deepEqual(applied.routeStats, preview.routeStats);
   assert.equal(applied.ok, true);
 });
+
+test("Soldered assembly ops use local names, preserve endpoint identity and fail atomically", async () => {
+  const {data: {projectId}} = await call("new_project", {cols: 12, rows: 10});
+  const read = async () => (await call("get_project", {projectId})).data.project;
+  await call("edit_project", {projectId, ops: [
+    {op: "set_panel", action: "add", type: "stripboard", name: "Display", cols: 10, rows: 8},
+    {op: "add_part", ref: "R1", part: "resistor", from: "A:A1", to: "A:A5"},
+    {op: "add_part", ref: "R2", part: "resistor", from: "B:B2", to: "B:F2"},
+    {op: "add_cuts", at: ["B:B5"]},
+    {op: "add_wire", from: "R1.2", to: "B:B3"},
+    {op: "set_panel", action: "update", id: "B", x: 24, rotate: true},
+  ]});
+  const saved = await read();
+  assert.equal(saved.version, 19);
+  assert.deepEqual(saved.wires[0].to, [30, 2]);
+  assert.deepEqual(saved.board.panels[1].cuts, [[6, 4]]);
+  const {text} = await call("render_board", {projectId, format: "text"});
+  assert.match(text, /Display/);
+  assert.match(text, /B:B3/);
+  const {image} = await call("render_board", {projectId, format: "png", area: "B"});
+  assert.equal(image.mimeType, "image/png");
+  assert.ok(image.data.length > 100);
+  await refused("edit_project", {projectId, ops: [
+    {op: "remove_cuts", at: ["B:B5"]},
+    {op: "add_wire", solder: true, from: "A:B2", to: "B:A1"},
+  ]});
+  assert.deepEqual(await read(), saved);
+  await refused("edit_project", {projectId, ops: [{op: "set_board", cols: 22}]});
+  await call("edit_project", {projectId, ops: [{op: "set_board", offBoardSpace: 6}]});
+  assert.deepEqual((await read()).board, {...saved.board, offBoardSpace: 6});
+});
+
+test("An agent can assign parts to soldered boards and route the schematic between them", async () => {
+  const {data: {projectId}} = await call("create_circuit", {components: {R1: "resistor 1k", D1: "red LED"}, nets: {OUT: ["R1.2", "D1.A"]}});
+  await call("edit_project", {projectId, ops: [{op: "set_panel", action: "add", cols: 10, rows: 10}]});
+  await call("autoplace", {projectId, boards: {A: ["R1"], B: ["D1"]}});
+  await call("autoroute", {projectId});
+  const {data: {project}} = await call("get_project", {projectId});
+  assert.ok(project.schematic);
+  const b = project.board.panels[1];
+  assert.ok(project.wires.some(w => w.kind !== "solder" && Math.max(w.from[0], w.to[0]) >= b.x && Math.min(w.from[0], w.to[0]) < b.x));
+});
+
+test("Advice for a stripboard among several boards names its own holes and the op that cuts it", async () => {
+  const {data: {projectId}} = await call("new_project", {cols: 12, rows: 10});
+  const {data} = await call("edit_project", {projectId, ops: [
+    {op: "set_panel", action: "add", type: "stripboard", strips: "vertical", cols: 12, rows: 10},
+    {op: "add_part", ref: "J1", part: "header-pins", at: "B:C3", rows: 3},
+    {op: "add_part", ref: "R1", part: "resistor", from: "B:B6", to: "B:G6"},
+    {op: "add_wire", from: "B:C3", to: "B:H9"},
+  ]});
+  const said = JSON.stringify([data, (await call("validate_project", {projectId})).data]);
+  assert.match(said, /B:C3[^"]*B:D3[^"]*share a strip[^"]*\(add_cuts\)/);
+  assert.match(said, /R1: both leads[^"]*\(add_cuts\)/);
+  assert.match(said, /same uncut strip/);
+  assert.doesNotMatch(said, /board\.cuts|solder bridge to the pin/);
+});
+
+test("Panel edits keep off-board resistor leads and their attached jumpers together", async () => {
+  const {data: {projectId}} = await call("new_project", {cols: 12, rows: 10});
+  await call("edit_project", {projectId, ops: [
+    {op: "set_board", offBoardSpace: 8},
+    {op: "set_panel", action: "add", cols: 10, rows: 10},
+    {op: "add_part", ref: "R1", part: "resistor", from: [26, 11], to: [30, 11]},
+    {op: "add_wire", from: "A:A1", to: "R1.2"},
+    {op: "set_panel", action: "update", id: "B", cols: 6},
+  ]});
+  const {data: {project}} = await call("get_project", {projectId});
+  assert.deepEqual(project.placedStandardComponents[0].to, [30, 11]);
+  assert.deepEqual(project.wires[0].to, [30, 11]);
+});

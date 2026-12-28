@@ -51,7 +51,7 @@ function BoardToolRail() {
   const active = useEditor(() => ToolState.active.kind);
   const pinned = useStore(layoutStore, layout => layout.sidebars.tools);
   const sheet = useStore(layoutStore, layout => layout.sheet);
-  const stripboard = useEditor(() => BoardState.isStripboard);
+  const stripboard = useEditor(() => BoardState.hasStrips);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   // Nothing's soldered on a breadboard: no solder paths, no strips to cut.
   const hidden = (tool: RailTool) => (tool === "cut" && !stripboard) || (tool === "solder" && breadboard);

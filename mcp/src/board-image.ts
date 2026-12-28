@@ -10,7 +10,7 @@ export const PUBLIC_IMAGE_URL = "https://mcp.perfboarddesigner.com/render.svg";
 // `area`: only these holes, from the top-left one to the bottom-right one, with `room` holes of canvas
 // left round them, across and down.
 export function boardSvg(project: ProjectFile, area?: {from: GridPos; to: GridPos; room?: readonly [number, number]}): string {
-  const holeLabels = project.board.type !== "breadboard" && !!project.board.appearance;
+  const holeLabels = project.board.type !== "breadboard" && !!(project.board.appearance || project.board.panels);
   return renderBoardSvg(project, {icons: icon => COMPONENT_ICONS[icon], view: {partLabels: true, holeLabels}, crop: area});
 }
 

@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {after, test} from "node:test";
 import {createServer} from "vite";
 
-const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false}, optimizeDeps: {disabled: true}});
+const vite = await createServer({configFile: false, server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true}});
 after(() => vite.close());
 const {renderBoardSvg, SvgPainter} = await vite.ssrLoadModule("/src/board-render/index.ts");
 const {readProjectFile} = await vite.ssrLoadModule("/src/project-file/read-project-file.ts");

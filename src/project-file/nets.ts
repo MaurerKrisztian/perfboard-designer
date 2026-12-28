@@ -1,3 +1,4 @@
+import {panelCuts} from "./panels";
 import {GridPos} from "./grid";
 import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
@@ -114,7 +115,7 @@ export function boardPins(project: ProjectFile): NetPin[] {
 
 export function computeNets(project: ProjectFile): Netlist {
   const board = project.board;
-  const cuts = new Set(board.type === "stripboard" ? board.cuts.map(key) : []);
+  const cuts = new Set(panelCuts(board).map(key));
   // A breadboard's places with no hole (its channel, its margins…) hold nothing: as a cut hole,
   // what's put there joins nothing.
   if (board.type === "breadboard") {
@@ -139,14 +140,15 @@ export function computeNets(project: ProjectFile): Netlist {
   let isolated = 0;
   const nodeAt = (at: GridPos) => cuts.has(key(at)) ? `cut#${isolated++}` : key(at);
 
-  if (board.type === "stripboard") {
-    const horizontal = board.strips === "horizontal";
-    const along = horizontal ? board.cols : board.rows;
-    const across = horizontal ? board.rows : board.cols;
+  for (const p of board.panels ?? [{...board, x: 0, y: 0}]) {
+    if (p.type !== "stripboard") continue;
+    const horizontal = p.strips === "horizontal";
+    const along = horizontal ? p.cols : p.rows;
+    const across = horizontal ? p.rows : p.cols;
     for (let line = 0; line < across; line++) {
       for (let i = 1; i < along; i++) {
-        const prev: GridPos = horizontal ? [i - 1, line] : [line, i - 1];
-        const here: GridPos = horizontal ? [i, line] : [line, i];
+        const prev: GridPos = horizontal ? [p.x + i - 1, p.y + line] : [p.x + line, p.y + i - 1];
+        const here: GridPos = horizontal ? [p.x + i, p.y + line] : [p.x + line, p.y + i];
         if (!cuts.has(key(prev)) && !cuts.has(key(here))) union(key(prev), key(here));
       }
     }

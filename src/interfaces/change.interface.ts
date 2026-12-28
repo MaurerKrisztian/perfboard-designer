@@ -39,6 +39,9 @@ export type IChange =
   | {type: "set"; kind: "description"; from?: string; to?: string}
   // The board's own build order (build-plan.ts); absent: the automatic order.
   | {type: "set"; kind: "build"; from?: SavedBuildPlan; to?: SavedBuildPlan}
+  // Every build guide tick's key where its thing was and is, once a board has moved with what's on it
+  // (movedBuildTicks() in build-order.ts), in the batch that moves the board.
+  | {type: "set"; kind: "build-ticks"; from: string[]; to: string[]}
   // The project's schematic (src/features/schematic/schematic-document.ts), recorded with the
   // requirements it makes in one batch; absent: none.
   | {type: "set"; kind: "schematic"; from?: SavedSchematic; to?: SavedSchematic}

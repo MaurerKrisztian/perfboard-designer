@@ -1,3 +1,4 @@
+import {BoardList} from "../board/Panels";
 import {useEffect, useState} from "react";
 import {BoardState} from "../../state/BoardState";
 import {mountsInUse, switchBoard} from "../../features/board-type";
@@ -24,7 +25,6 @@ import {Icon} from "../components/Icon";
 
 export function BoardSection() {
   const setup = useEditor(() => BoardState.setup);
-  const space = useEditor(() => BoardState.offBoardSpace);
   const mounted = useEditor(mountsInUse);
   const holeNames = useEditor(() => BoardState.holeNames);
   const topLeft = useEditor(() => openHoleName([0, 0]));
@@ -51,6 +51,13 @@ export function BoardSection() {
     <span className="board-dimensions" title="Board width × height">
       {setup.type !== "breadboard" && boardSpan({...setup, type: setup.type, cols, rows})}
     </span>
+  );
+
+  if (setup.panels) return (
+    <SidebarSection id="board" bodyId="gridSection" icon="board" title="Boards" extra={setup.panels.length} remember>
+      <BoardList/>
+      <OffBoardSpace/>
+    </SidebarSection>
   );
 
   return (
@@ -86,21 +93,7 @@ export function BoardSection() {
         <BoardAppearanceButton board={{...setup, type: setup.type, cols, rows}} holeNames={holeNames} mounted={mounted}
           onChange={appearances => switchBoard({appearances})}/>
       )}
-      <div className="board-off">
-        <label className={cx("board-off-switch", space > 0 && "is-on")}
-          title="Room round the board for pots, jacks and switches on the case, wired to it">
-          <input id="offBoardSwitch" type="checkbox" checked={space > 0}
-            onChange={e => void setOffBoardSpace(e.target.checked ? DEFAULT_OFF_BOARD_SPACE : 0)}/>
-          <span>Off-board parts</span>
-        </label>
-        {space > 0 && (
-          <label className="board-off-space" title="Room round the board, in holes">
-            <NumberField id="offBoardSpace" aria-label="Room round the board, in holes" value={space} min={1} max={MAX_OFF_BOARD_SPACE}
-              onCommit={value => setOffBoardSpace(value)}/>
-            <span>holes</span>
-          </label>
-        )}
-      </div>
+      <OffBoardSpace/>
       <div className="board-holes">
         <span>Hole names</span>
         <button id="holeNamesBtn" type="button" className="preset-btn" title="Name the holes as your board prints them"
@@ -108,6 +101,28 @@ export function BoardSection() {
           <Icon name="pencil"/>{topLeft} at top left
         </button>
       </div>
+      <BoardList/>
     </SidebarSection>
+  );
+}
+
+function OffBoardSpace() {
+  const space = useEditor(() => BoardState.offBoardSpace);
+  return (
+    <div className="board-off">
+      <label className={cx("board-off-switch", space > 0 && "is-on")}
+        title="Room round the board for pots, jacks and switches on the case, wired to it">
+        <input id="offBoardSwitch" type="checkbox" checked={space > 0}
+          onChange={e => void setOffBoardSpace(e.target.checked ? DEFAULT_OFF_BOARD_SPACE : 0)}/>
+        <span>Off-board parts</span>
+      </label>
+      {space > 0 && (
+        <label className="board-off-space" title="Room round the board, in holes">
+          <NumberField id="offBoardSpace" aria-label="Room round the board, in holes" value={space} min={1} max={MAX_OFF_BOARD_SPACE}
+            onCommit={value => setOffBoardSpace(value)}/>
+          <span>holes</span>
+        </label>
+      )}
+    </div>
   );
 }

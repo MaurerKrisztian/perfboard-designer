@@ -1,5 +1,5 @@
 import {
-  breadboardBlocks, breadboardColumnLabel, breadboardHoleName, breadboardShape, computeNets, cornerName, fittingText, GridPos, hasHole, holesAlong, isOnBoard,
+  panelCuts, breadboardBlocks, breadboardColumnLabel, breadboardHoleName, breadboardShape, computeNets, cornerName, fittingText, GridPos, hasHole, holesAlong, isOnBoard,
   isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts, ProjectFile, solderPathHoles, wireFittings, wireLegs, wirePoints,
 } from "./editor";
 import {holeKey, joinList, showPlace} from "./text";
@@ -102,7 +102,7 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   for (const part of parts) part.coveredHoles.forEach(at => set(at, "#"));
   // On the copper side, under any body, and joined to every hole it covers.
   for (const wire of project.wires) if (isSolderPath(wire)) solderPathHoles(wire).forEach(at => set(at, "="));
-  if (board.type === "stripboard") board.cuts.forEach(at => set(at, "x"));
+  panelCuts(board).forEach(at => set(at, "x"));
   for (const wire of project.wires) if (!isSolderPath(wire)) [wire.from, wire.to].forEach(at => set(at, "o"));
   layout.junctions.forEach(at => set(at, "*"));
   // A part plugged into female headers stands on them, its pins over theirs; a surface-mount part's
@@ -131,7 +131,7 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   const out = board.type === "breadboard"
     ? [`${board.arrangement ? "" : "A "}${boardSummary(board)}. ${breadboardLayoutText(board)}`, `Key: ${KEYS.join(", ")}.`, "", ...lines]
     : [
-      `${board.cols}×${board.rows} ${board.type}${strips}${offSpace}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
+      `${board.panels ? boardSummary(board) : board.cols + "×" + board.rows + " " + board.type}${strips}${offSpace}. Holes are [column, row] from 0${whole ? "" : `; showing columns ${left}-${right}, rows ${top}-${bottom}`}.`,
       `Key: ${[...KEYS, ...SOLDERED_KEYS].join(", ")}${reachesOff ? OFF_BOARD_KEY : ""}.`,
       "",
       ...lines,
@@ -150,7 +150,7 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
     for (const {part, i} of shownParts) {
       const value = values.get(part.ref);
       if (part.mountingHole) {
-        const where = part.cornerMount ? cornerName(part.mountingHole) : `${showPlace(board, part.mountingHole)} (mounting hole)`;
+        const where = part.cornerMount ? cornerName(part.mountingHole, board.panels) : `${showPlace(board, part.mountingHole)} (mounting hole)`;
         out.push(`${partKey(i)} ${part.ref} ${part.part} at ${where}`);
         continue;
       }
