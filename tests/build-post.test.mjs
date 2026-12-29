@@ -155,6 +155,13 @@ test("first submission links to its author only when they have a gallery page", 
   assert.equal(graph(live)[0]["@type"], "BlogPosting");
 });
 
+test("readers can skip the parts list whenever the build has a comments section", () => {
+  const view = {post: published, related: [], authorPosts: 1};
+  const page = postPage(site, {...view, comments: {total: 0, comments: []}});
+  assert.match(page, /<h3 id="parts-heading">Parts .*href="#comments">Jump to comments<\/a>.*<table class="parts">.*id="comments"/s);
+  assert.doesNotMatch(postPage(site, view), /href="#comments"/);
+});
+
 test("only opening a copy counts towards a build's copy total", () => {
   const live = postPage(site, {post: published, related: [], authorPosts: 1});
   assert.match(live, /href="\/app\/" data-opened/);

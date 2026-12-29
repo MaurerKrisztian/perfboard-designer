@@ -66,7 +66,7 @@ export function postPage(site: Site, {post, related, authorPosts, comments}: Pos
       ${authorPosts > 0 && html`<a class="author-card" href="${site.author(post.authorHandle)}">${avatar(post.authorHandle)}<span><b>${post.authorName}</b><span>${authorPosts > 1 ? `See all ${authorPosts} builds` : "View profile"}</span></span>${icon("right")}</a>`}
     </aside>
   </div>
-  ${boardSection(site, post)}
+  ${boardSection(site, post, !!comments)}
   ${comments && commentsSection(site, post, comments)}
   <footer class="post-foot">
     <p>Is something wrong with this build? <button type="button" class="text-button" data-report hidden>${icon("flag")}Report it</button></p>
@@ -167,7 +167,7 @@ const VIEW_ALTS: Record<PictureKind, string> = {
   schematic: "the schematic", breadboard: "the breadboard layout",
 };
 
-function boardSection(site: Site, post: Post): Html {
+function boardSection(site: Site, post: Post, hasCommentsSection: boolean): Html {
   const {details} = post;
   const {pictures} = post.files;
   return html`<section class="board" id="board">
@@ -183,7 +183,10 @@ function boardSection(site: Site, post: Post): Html {
             <figcaption>${VIEW_NAMES[kind]}</figcaption></figure>`)}
         </div>
         <div class="board-parts">
-          <h3>Parts <span>${details.counts.parts}</span></h3>
+          <div class="parts-heading">
+            <h3 id="parts-heading">Parts <span>${details.counts.parts}</span></h3>
+            ${hasCommentsSection && html`<a class="text-button" href="#comments">Jump to comments</a>`}
+          </div>
           ${partsTable(details)}
         </div>
       </div>
@@ -199,7 +202,7 @@ function boardSection(site: Site, post: Post): Html {
 const rest = (count: number | undefined, what: string) => count ? html`<p class="more">and ${plural(count, `more ${what}`)} in the project itself.</p>` : "";
 
 function partsTable(details: BoardDetails): Html {
-  return html`<div class="scroller"><table class="parts">
+  return html`<div class="scroller" role="region" aria-labelledby="parts-heading" tabindex="0"><table class="parts">
     <thead><tr><th scope="col">Part</th><th scope="col">Value</th><th scope="col">Qty</th><th scope="col">Name</th></tr></thead>
     <tbody>${details.parts.map(part => html`<tr>
       <td><span class="part-name">${part.icon ? html`<img src="${part.icon}" width="24" height="24" alt="" loading="lazy" decoding="async">` : html`<span class="part-blank"></span>`}<span>${part.name}</span></span></td>
