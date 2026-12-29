@@ -14,6 +14,9 @@ const LASTS = 400;
 // Asking a clock costs something too: it's looked at every so many steps.
 const STEPS_BETWEEN = 8;
 
+/** What a clock where you are says, in seconds since 1970 as read off it. */
+const onTheWall = () => Date.now() / 1000 - new Date().getTimezoneOffset() * 60;
+
 export class SimulationHost {
   private simulation?: Simulation;
   private build = 0;
@@ -43,8 +46,13 @@ export class SimulationHost {
       case "build": {
         this.build = request.build;
         const before = request.fresh ? undefined : simulation?.memory() ?? request.before;
+        for (const part of request.restart ?? []) {
+          // Taken for another program, it begins again, with its chip's EEPROM as it was.
+          const program = before?.parts[part]?.program;
+          if (program) program.of = "";
+        }
         this.simulation = undefined;
-        const next = new Simulation(request.project, request.source, request.settings, before);
+        const next = new Simulation(request.project, request.source, {began: onTheWall(), ...request.settings}, before);
         this.simulation = next;
         this.seen.clear();
         this.record();
@@ -60,6 +68,7 @@ export class SimulationHost {
         this.strain = this.strain?.map((most, i) => Math.max(most, frame.strain[i])) ?? frame.strain.slice();
         return {
           type: "ran", build: this.build, frame, recordings: this.recorded(),
+          serial: simulation.takeSerial().map(({part, sent}) => ({part: simulation.circuit.parts[part].id, sent})),
           ...(told ? {told: this.tell(simulation, {...frame, strain: this.strain})} : {}),
         };
       }
@@ -74,6 +83,9 @@ export class SimulationHost {
         if (index >= 0) simulation?.setSupply(index, request);
         return undefined;
       }
+      case "type":
+        simulation?.type(simulation.circuit.parts.findIndex(({id}) => id === request.part), request.bytes);
+        return undefined;
       case "probes":
         this.probes = request.probes;
         this.record();

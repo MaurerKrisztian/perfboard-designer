@@ -104,6 +104,12 @@ const ICONS = {
   "sound-off": <><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z"/><path d="m17 9.5 5 5M22 9.5l-5 5"/></>,
   "wave": <path d="M2 12c2-8 5-8 7 0s5 8 7 0c1-4 2.5-6 4-6"/>,
   "gauge": <><path d="M4.5 18.5a9.5 9.5 0 1 1 15 0"/><path d="m12 13.5 4-5"/><circle cx="12" cy="13.5" r="1.5"/></>,
+  // The program editor: a microcontroller's sketch, its lines lined up, what the compiler says of it.
+  "code": <path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.8 4.5l-3.6 15"/>,
+  "tidy": <path d="M4 5h16M9 10h11M9 15h11M4 20h16"/>,
+  "dots": <><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></>,
+  "error": <><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/></>,
+  "warning": <><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17v.3"/></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

@@ -46,7 +46,8 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
   optimizeDeps: {
     include: [...(assistantUrl({command, mode}) ? ["zod", "@resvg/resvg-wasm"] : []),
       "three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js",
-      "three/examples/jsm/exporters/GLTFExporter.js"],
+      "three/examples/jsm/exporters/GLTFExporter.js",
+      ...["autocomplete", "commands", "lang-cpp", "language", "lint", "search", "state", "view"].map(name => `@codemirror/${name}`), "@lezer/highlight"],
   },
   define: {
     // Optional HTTP client only. Normal builds and dev servers have no assistant.
@@ -102,6 +103,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         terms: "terms/index.html",
         watch: "watch/index.html",
         circuitSimulatorVideo: "watch/circuit-simulator/index.html",
+        microcontrollersVideo: "watch/microcontrollers/index.html",
         simulatorTourVideo: "watch/simulator-tour/index.html",
         multiBoardVideo: "watch/multi-board/index.html",
         breadboardsVideo: "watch/breadboards/index.html",

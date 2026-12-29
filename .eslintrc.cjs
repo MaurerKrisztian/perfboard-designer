@@ -5,13 +5,21 @@
 //   src/board-render/  draws a board from a project file: imports both of the above
 //   src/integrations/  schematics from other programs, as requirements: imports src/parts and
 //                      src/project-file, and only the editor's integration folders import it
-//   src/simulation/    runs a circuit from a project file: imports src/parts and src/project-file,
-//                      and only its own folders in the editor, src/simulation-view/ and mcp/ import it
+//   src/emulator/      runs a microcontroller's program: imports nothing outside itself
+//   src/arduino/       compiles Arduino sketches: imports src/parts, src/project-file and what the
+//                      emulator runs
+//   src/simulation/    runs a circuit from a project file: imports src/parts, src/project-file and
+//                      src/emulator, and only its own folders in the editor, src/simulation-view/ and
+//                      mcp/ import it
 //   src/simulation-view/  draws a running circuit over a picture of it: imports the simulator
-//   src/simulation-player/  runs one on a page (its worker, scope, sound): imports the two above
+//   src/sketches/      writes sketches for a circuit, and has ready-made ones: imports src/parts and
+//                      what the simulator reads of a circuit
+//   src/sketch-worker/  compiles sketches on a page, in a worker: imports src/arduino
+//   src/simulation-player/  runs a circuit on a page (its worker, scope, sound, programs): imports all
+//                      of the above
 //   the editor core (src/features, src/state…), src/viewer-3d/ and mcp/ on top
 //   src/ui/            the editor's React UI: the only layer above the editor core
-// All but the last three are pure (no DOM, no editor state; src/simulation-view/ is handed the canvas
+// All but the last five are pure (no DOM, no editor state; src/simulation-view/ is handed the canvas
 // it draws on), since the MCP server and its Worker run them too. The rules below keep it that way.
 
 const MCP = {group: ["**/mcp", "**/mcp/**"], message: "The editor must not depend on the MCP server (mcp/)."};
@@ -74,11 +82,11 @@ const INTEGRATION_ZONES = [
 // electrically), run/ (all of it together).
 const SIMULATION_RULE = "See ARCHITECTURE.md, Simulation.";
 const SIMULATION_ZONES = [
-  ...["./src/!(simulation|simulation-view|simulation-player|features|ui|view-page)/**", "./src/{features,ui}/*", "./src/{features,ui}/!(simulation)/**"].map(target => ({
+  ...["./src/!(simulation|simulation-view|simulation-player|sketches|features|ui|view-page)/**", "./src/{features,ui}/*", "./src/{features,ui}/!(simulation)/**"].map(target => ({
     target, from: "./src/{simulation,simulation-view,simulation-player}/**",
     message: `The editor and the layers under it never depend on the simulator: they reach it only through src/features/simulation/ and src/ui/simulation/. ${SIMULATION_RULE}`,
   })),
-  ...["./src/{simulation-view,simulation-player}/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
+  ...["./src/{simulation-view,simulation-player,sketches}/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
     target, from: "./src/simulation", except: ["./index.ts"],
     message: `Import the simulator from src/simulation (its index.ts), not its files. ${SIMULATION_RULE}`,
   })),
@@ -101,6 +109,27 @@ const SIMULATION_ZONES = [
     message: `The circuit is read from a project file alone, whatever is made of it. ${SIMULATION_RULE}`,
   },
   {target: "./src/simulation/models/**", from: "./src/simulation/run/**", message: `A model knows its own part, not the circuit it's in. ${SIMULATION_RULE}`},
+];
+
+// Programs in microcontrollers (src/parts/microcontrollers.ts says which, src/project-file/programs.ts how
+// they're kept): src/emulator/ runs them, for the simulator; src/arduino/ compiles them, for the page
+// (src/sketch-worker/), the tests and the MCP server; src/sketches/ writes them. The editor reaches the
+// compiler from its program editor (src/ui/program/) and what runs a circuit. Each through its index.ts.
+const PROGRAM_RULE = "See ARCHITECTURE.md, Programs.";
+const PROGRAM_ZONES = [
+  {target: "./src/emulator/**", from: "./src/!(emulator)/**", message: `The emulator knows only programs, pins and time. ${PROGRAM_RULE}`},
+  {target: "./src/arduino/**", from: "./src/!(arduino|emulator|parts|project-file)/**", message: `The compiler knows nothing of circuits, pages or the editor. ${PROGRAM_RULE}`},
+  {target: "./src/sketch-worker/**", from: "./src/!(sketch-worker|arduino)/**", message: `The page's compiler knows nothing of the page it's on. ${PROGRAM_RULE}`},
+  {target: "./src/sketches/**", from: "./src/!(sketches|parts|simulation)/**", message: `Sketches are written from a circuit alone. ${PROGRAM_RULE}`},
+  {target: "./src/!(sketches|ui)/**", from: "./src/sketches/**", message: `Only the program editor offers sketches. ${PROGRAM_RULE}`},
+  {target: "./src/ui/!(program)/**", from: "./src/sketches/**", message: `Only the program editor offers sketches. ${PROGRAM_RULE}`},
+  ...["emulator", "arduino", "sketch-worker", "sketches"].map(folder => ({
+    target: `./src/!(${folder})/**`, from: `./src/${folder}`, except: ["./index.ts"], message: `Import src/${folder} through its index.ts, not its files. ${PROGRAM_RULE}`,
+  })),
+  {target: "./src/!(emulator|arduino|simulation)/**", from: "./src/emulator/**", message: `Only the simulator runs programs. ${PROGRAM_RULE}`},
+  ...["./src/!(arduino|sketch-worker|simulation-player|view-page|features|ui)/**", "./src/{features,ui}/*", "./src/features/!(simulation)/**", "./src/ui/!(simulation|program)/**"].map(target => ({
+    target, from: "./src/{arduino,sketch-worker}/**", message: `The editor reaches the compiler only from src/ui/program/ and what runs a circuit, so nothing else brings it along. ${PROGRAM_RULE}`,
+  })),
 ];
 
 // The browser, which pure code can't count on (the MCP server runs it on Node and Workers).
@@ -128,13 +157,18 @@ module.exports = {
   },
   rules: {
     "no-restricted-imports": imports(),
-    "import/no-restricted-paths": ["error", {basePath: __dirname, zones: [...INTEGRATION_ZONES, ...SIMULATION_ZONES]}],
+    "import/no-restricted-paths": ["error", {basePath: __dirname, zones: [...INTEGRATION_ZONES, ...SIMULATION_ZONES, ...PROGRAM_ZONES]}],
   },
   overrides: [
     {files: ["src/parts/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER, PROJECT_FILE), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
     {files: ["src/project-file/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
     // Integrations are pure too: the MCP server could import a schematic as the editor does.
     {files: ["src/integrations/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
+    // Programs are compiled and run in workers and in the MCP server.
+    {files: ["src/emulator/**", "src/arduino/**", "src/sketches/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
+    {files: ["src/sketch-worker/**"], rules: {"no-restricted-imports": imports({
+      group: [...EDITOR.group, "**/view-page/**"], message: "The page's compiler knows nothing of the editor or the page it's on.",
+    })}},
     // The simulator runs in a worker and in the MCP server; its drawing is handed the canvas it draws on.
     {files: ["src/simulation/**"], rules: {"no-restricted-imports": imports(EDITOR, RENDERER), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
     {files: ["src/simulation-view/**"], rules: {"no-restricted-imports": imports(EDITOR), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},

@@ -67,8 +67,11 @@ function stepper(b: PartBuilder) {
   b.status(() => `at ${Math.round(memory.at * 360 / 4096)}°`);
 }
 
-// A servo turns to where the length of its pulses says: half a millisecond is one end, two and a half
-// the other, one and a half the middle.
+/** SG90 calibration in seconds, shared with the manual pin control. A sketch's servo library
+ *  may use a different pulse range. The motor always follows the signal reaching its pin. */
+export const SERVO_PULSES = {from: 0.5e-3, to: 2.5e-3};
+
+// A servo turns to where the length of its pulses says.
 function servo(b: PartBuilder) {
   const pin = (name: string, usual: number) => b.pin(pinNamed(b.part, name) ?? usual);
   const gnd = pin("GND", 1), vcc = pin("VCC", 2), signal = b.input(pinNamed(b.part, "PWM") ?? 3);
@@ -96,7 +99,7 @@ function servo(b: PartBuilder) {
     const pulse = time - rose;
     if (!(pulse > 0.3e-3 && pulse < 3e-3)) return;
     move();
-    memory.wanted = Math.max(0, Math.min(180, (pulse - 0.5e-3) / 2e-3 * 180));
+    memory.wanted = Math.max(0, Math.min(180, (pulse - SERVO_PULSES.from) / (SERVO_PULSES.to - SERVO_PULSES.from) * 180));
     const left = Math.abs(memory.wanted - memory.angle);
     if (left < 2) return;
     const count = ++moves;

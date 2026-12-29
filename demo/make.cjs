@@ -50,8 +50,9 @@ const videos = {
 // watch/ and the editor's welcome): the series' complete tour. The first demo (no flags) is made as
 // before, but stays off the site. `web` is the name the site's copy goes by.
 const SITE_DEMO = "00-complete-tour";
+const microcontrollers = SERIES === "06-microcontrollers";
 const video = SERIES
-  ? { file: SERIES, title: seriesTitle(SERIES), web: SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
+  ? { file: SERIES, title: seriesTitle(SERIES), web: microcontrollers ? "microcontrollers" : SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
   : videos[opts.schematic] ?? { file: "perfboard-designer-demo", title: "Perfboard Designer demo" };
 if (showcase) video.web = video.file;
 const OUT = SERIES ? path.join(DEMO, "series", SERIES) : path.join(DEMO, video.file);
@@ -499,7 +500,7 @@ function cut(opts) {
 // ---- Web copy ----------------------------------------------------------------------------------
 
 const SITE = "https://perfboarddesigner.com";
-const watchRoute = showcase ? "/watch/schematic-editor/" : "/watch/";
+const watchRoute = microcontrollers ? "/watch/microcontrollers/" : showcase ? "/watch/schematic-editor/" : "/watch/";
 const WATCH_PAGE = path.join(REPO, watchRoute, "index.html");
 const LANDING_PAGE = path.join(REPO, "index.html");
 const SITEMAP = path.join(REPO, "assets", "sitemap.xml");
@@ -529,13 +530,13 @@ function web() {
   fs.writeFileSync(`${base}.vtt`, "WEBVTT\n\n" + srt.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, "$1.$2"));
   const intro = path.join(BUILD, "timeline", "00-intro.json");
   const tags = fs.existsSync(intro) && JSON.parse(fs.readFileSync(intro, "utf8")).lines.find((l) => l.id === "intro_3");
-  const at = showcase ? 1.8 : tags ? tags.at / 1000 + 1.6 : 10;
+  const at = microcontrollers ? 10 : showcase ? 1.8 : tags ? tags.at / 1000 + 1.6 : 10;
   for (const [ext, codec] of [["webp", ["-c:v", "libwebp", "-quality", "80"]], ["jpg", ["-q:v", "3"]]])
     execFileSync("ffmpeg", [
       ...["-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", `${OUT}.mp4`, "-frames:v", "1"],
       ...["-vf", "scale=1280:-2", ...codec, `${base}.${ext}`],
     ]);
-  const plan = videoPlan();
+  const plan = microcontrollers ? publishedPlan(srt) : videoPlan();
   if (showcase) {
     const trace = plan.scenes.find((scene) => scene.name === "04-trace");
     const preview = trace.start + trace.duration - 1.6;
@@ -546,7 +547,7 @@ function web() {
   }
   const size = `${Math.round(fs.statSync(`${base}.mp4`).size / 1e6)} MB`;
   pages(plan, size);
-  console.log(`Wrote ${path.relative(REPO, base)}.mp4 (${size}), its posters and captions, and brought the watch page, landing page and sitemap up to date`);
+  console.log(`Wrote ${path.relative(REPO, base)}.mp4 (${size}), its posters and captions, and updated ${watchRoute} and the sitemap`);
 }
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -573,6 +574,21 @@ function writeBetween(file, name, content) {
   const [, indent, open, close] = match;
   const body = Array.isArray(content) ? `\n${content.map((l) => (l ? indent + l : l)).join("\n")}\n${indent}` : content;
   fs.writeFileSync(file, text.replace(re, () => `${indent}${open}${body}${close}`));
+}
+
+// The finished series video includes chapter times. Together with its SRT this lets a
+// checkout refresh the watch page without the recordings and voice tracks in demo/build.
+function publishedPlan(srt) {
+  const info = JSON.parse(execFileSync("ffprobe", [
+    "-v", "error", "-show_chapters", "-show_entries", "format=duration", "-of", "json", `${OUT}.mp4`,
+  ], { encoding: "utf8" }));
+  const chapters = info.chapters.map((chapter) => ({ at: Number(chapter.start_time), title: chapter.tags.title }));
+  const lines = srt.trim().split(/\r?\n\r?\n/).map((cue) => {
+    const [, time, ...text] = cue.split(/\r?\n/);
+    const [, h, m, s, ms] = time.match(/^(\d+):(\d+):(\d+),(\d+) -->/);
+    return { start: h * 3600 + m * 60 + Number(s) + ms / 1000, text: text.join(" ") };
+  });
+  return { total: Number(info.format.duration), chapters, lines };
 }
 
 function pages({ total, lines, chapters }, size) {
@@ -629,10 +645,12 @@ function pages({ total, lines, chapters }, size) {
   const json = JSON.stringify(schema, null, 2).replace(/<\//g, "<\\/");
   writeBetween(WATCH_PAGE, "jsonld", [`<script type="application/ld+json">`, ...json.split("\n"), `</script>`]);
 
-  for (const file of showcase ? [WATCH_PAGE] : [WATCH_PAGE, LANDING_PAGE]) {
+  for (const file of watchRoute === "/watch/" ? [WATCH_PAGE, LANDING_PAGE] : [WATCH_PAGE]) {
     writeBetween(file, "length", mmss(length));
     writeBetween(file, "size", size);
   }
+
+  if (microcontrollers) writeBetween(path.join(REPO, "watch/index.html"), "microcontrollers-length", mmss(length));
 
   // The sitemap's entry for the watch page: the video's title, description and length as the page has
   // them, and the page's date, today's if this changed it.
@@ -658,7 +676,7 @@ try {
   if (cmd === "web" && !video.web)
     throw new Error(
       SERIES
-        ? "Only the complete tour (--series 00) is on the site."
+        ? "No web export configured for this series video."
         : "The site's demo is the complete tour now: make.cjs web --series 00 (the first demo stays off the site)."
     );
   if (cmd === "voice") voice(names);

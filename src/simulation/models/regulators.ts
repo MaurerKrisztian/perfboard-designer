@@ -209,25 +209,24 @@ const converter = (type: Switching): PartModel => ({
         show();
       });
     }
-    const spec = {ohms: 0.05 / Math.max(1, amps), limit: amps * 1.3, efficiency: type.efficiency ?? 0.88};
+    let limit = amps * 1.3;
     let cutoff = stops;
     if (protectionTrimmers) {
-      spec.limit = b.control({
+      limit = b.control({
         id: "amps", kind: "slider", label: "Current limit", unit: "A",
-        min: 0.1, max: protectionTrimmers.peak, log: true, value: spec.limit,
+        min: 0.1, max: protectionTrimmers.peak, log: true, value: limit,
       }, value => {
-        spec.limit = value;
-        b.circuit.jumped = true;
+        limit = value;
+        item.set({limit});
       });
       cutoff = b.control({
         id: "cutoff", kind: "slider", label: "Input cutoff", unit: "V",
         min: stops, max: most - (starts - stops), value: stops,
       }, value => {
-        cutoff = value;
-        b.circuit.jumped = true;
+        b.circuit.alter(() => { cutoff = value; });
       });
     }
-    const item = b.device(new Converter(inPlus, inMinus, outPlus, outMinus, aim, spec, way));
+    const item = b.device(new Converter(inPlus, inMinus, outPlus, outMinus, aim, {ohms: 0.05 / Math.max(1, amps), limit, efficiency: type.efficiency ?? 0.88}, way));
     b.capacitor(inPlus, inMinus, 100e-6, 0.1);
     b.capacitor(outPlus, outMinus, 100e-6, 0.1);
     const input = (now: Float64Array) => now[inPlus.node] - now[inMinus.node];
@@ -249,8 +248,7 @@ const converter = (type: Switching): PartModel => ({
       // Open drain: low until the output is 90% of the way up, and again once it's down to 85%.
       const pull = b.device(new Pull(b.pin(at.good), outMinus, 45, 0.018, 0, true));
       b.watch(now => output(now) - (pull.on ? 0.9 : 0.85) * wanted, good => {
-        pull.on = !good;
-        b.circuit.jumped = true;
+        pull.turn(!good);
       }, 0.01);
     }
     b.limit("voltage", most, input, {where: "its input"});
@@ -260,7 +258,7 @@ const converter = (type: Switching): PartModel => ({
     if (draws) b.limit("current", draws, now => item.current(0, now), {over: 1, where: "its input"});
     b.status(now => {
       if (fed && enabled) {
-        if (protectionTrimmers && -item.current(2, now) >= 0.999 * spec.limit) return `limiting to ${quantity(spec.limit, "A")}`;
+        if (protectionTrimmers && -item.current(2, now) >= 0.999 * limit) return `limiting to ${quantity(limit, "A")}`;
         return `giving ${quantity(output(now), "V")}`;
       }
       if (input(now) < 0.5) return "no input";

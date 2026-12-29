@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <!-- Google Analytics, only once the visitor accepts it: consent.js -->
+    <script src="../../consent.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Run an Arduino sketch in your browser | Perfboard Designer</title>
+    <meta name="description" content="Start with Blink on an Arduino Nano, then build a parking sensor, a radio remote and a greenhouse alarm. See how the simulator runs your sketch on the circuit you wired." />
+    <link rel="canonical" href="https://perfboarddesigner.com/watch/microcontrollers/" />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="icon" type="image/png" href="../../favicon.png" />
+
+    <!-- Link previews (Facebook, LinkedIn, Discord, Slack, X...) -->
+    <meta property="og:type" content="video.other" />
+    <meta property="og:site_name" content="Perfboard Designer" />
+    <meta property="og:title" content="Run an Arduino sketch in your browser" />
+    <meta property="og:description" content="Start with Blink on an Arduino Nano, then build a parking sensor, a radio remote and a greenhouse alarm. See how the simulator runs your sketch on the circuit you wired." />
+    <meta property="og:url" content="https://perfboarddesigner.com/watch/microcontrollers/" />
+    <meta property="og:image" content="https://perfboarddesigner.com/video/microcontrollers.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta property="og:image:alt" content="An Arduino Nano controlling a display, a servo and six colourful LEDs on a simulated perfboard" />
+    <meta property="og:video" content="https://perfboarddesigner.com/video/microcontrollers.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="1920" />
+    <meta property="og:video:height" content="1080" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    <link rel="stylesheet" href="/src/watch/watch.css" />
+    <!-- demo:jsonld -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      "name": "Run an Arduino sketch in your browser",
+      "description": "Start with Blink on an Arduino Nano, then build a parking sensor, a radio remote and a greenhouse alarm. See how the simulator runs your sketch on the circuit you wired.",
+      "thumbnailUrl": [
+        "https://perfboarddesigner.com/video/microcontrollers.jpg",
+        "https://perfboarddesigner.com/video/microcontrollers.webp"
+      ],
+      "contentUrl": "https://perfboarddesigner.com/video/microcontrollers.mp4",
+      "uploadDate": "2026-12-29T16:21:06+00:00",
+      "duration": "PT3M28S",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "name": "Krisztian Maurer",
+        "url": "https://github.com/MaurerKrisztian"
+      },
+      "transcript": "This is a real Arduino sketch, running in a simulated circuit. The board, the display, the servo and the lights: none of them exist outside the browser. Perfboard Designer can now simulate microcontrollers. You write the code, and it runs inside your circuit. Let's start small. Here's an Arduino Nano, with nothing connected to it. Open Code, and pick Blink. Press Run. The sketch is compiled right here in the browser, and the light on the board starts to blink. Too slow? Change the delays, and run it again. No cable, and no guessing which port it's on this time. Now add a button, a knob, an LED and a servo. The editor can see which pin each one is on, so it can write a first sketch for you. Run that. Turn the knob, and the servo follows. Press the button, and the LED lights up. Your usual libraries work too. This is a weather sensor and a small display, both using the ones from Adafruit. And here, you control the weather. Make it warmer, and the display keeps up. Or freeze it. It's a cheap way to test for winter. This one is a parking sensor. It measures the distance with ultrasound, and warns you with lights and a buzzer. So let's drive towards the wall. The plotter draws everything the sketch prints, so you can see exactly how close that was. This is my favourite. Two boards, each with its own sketch, and no wire between them. Just two small radios. Turn the knob on the left, and the servo on the right moves with it. Displays and keypads work too. This is a code lock, so let's take a guess. No. But we do have the source code, so let's just read it. 2580. And we're in. This one watches over a greenhouse. If it gets too hot in there, it sends you a text. So let's turn up the heat. And there's the message, on the phone. And when you make a mistake, it tells you what's wrong, in plain words. Here, it's a missing semicolon. It's always a semicolon. One click, and it's fixed. There's also GPS, Bluetooth, memory cards, infrared remotes, and plenty more to try. It's in beta. For now it runs the Nano, the Micro and their relatives, but not the ESP32 or the Pico yet. So check the real board, too. It's free, and it runs in your browser. Place a Nano, press U, and see what it does.",
+      "hasPart": [
+        {
+          "@type": "Clip",
+          "name": "A real sketch",
+          "startOffset": 0,
+          "endOffset": 19,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=0"
+        },
+        {
+          "@type": "Clip",
+          "name": "Blink",
+          "startOffset": 19,
+          "endOffset": 44,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=19"
+        },
+        {
+          "@type": "Clip",
+          "name": "It reads your wiring",
+          "startOffset": 44,
+          "endOffset": 69,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=44"
+        },
+        {
+          "@type": "Clip",
+          "name": "Real libraries",
+          "startOffset": 69,
+          "endOffset": 88,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=69"
+        },
+        {
+          "@type": "Clip",
+          "name": "Hear it",
+          "startOffset": 88,
+          "endOffset": 117,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=88"
+        },
+        {
+          "@type": "Clip",
+          "name": "No wires",
+          "startOffset": 117,
+          "endOffset": 131,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=117"
+        },
+        {
+          "@type": "Clip",
+          "name": "Guess the code",
+          "startOffset": 131,
+          "endOffset": 154,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=131"
+        },
+        {
+          "@type": "Clip",
+          "name": "It sends texts",
+          "startOffset": 154,
+          "endOffset": 167,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=154"
+        },
+        {
+          "@type": "Clip",
+          "name": "Plain words",
+          "startOffset": 167,
+          "endOffset": 179,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=167"
+        },
+        {
+          "@type": "Clip",
+          "name": "What else",
+          "startOffset": 179,
+          "endOffset": 208,
+          "url": "https://perfboarddesigner.com/watch/microcontrollers/?t=179"
+        }
+      ]
+    }
+    </script>
+    <!-- /demo:jsonld -->
+</head>
+
+<body>
+  <header class="site-header">
+    <a class="brand" href="../../" aria-label="Perfboard Designer home">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+          <circle cx="6" cy="6" r="2" />
+          <circle cx="18" cy="6" r="2" />
+          <circle cx="6" cy="18" r="2" />
+          <circle cx="18" cy="18" r="2" />
+          <path d="M8 6h8M6 8v8M18 8v8M8 18h8" />
+        </svg>
+      </span>
+      <span class="brand-title">Perfboard Designer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="#chapters">Chapters</a>
+      <a href="#transcript">Transcript</a>
+      <a href="../../guide/">Guide</a>
+      <a href="../../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+    </nav>
+    <a class="button button-small" href="../../app/">Open the designer</a>
+  </header>
+
+  <main>
+    <section class="watch-hero">
+      <p class="eyebrow">Arduino simulation · <!-- demo:length -->3:28<!-- /demo:length --></p>
+      <h1>Run an Arduino sketch in your browser</h1>
+      <p class="lead">Start with Blink on an Arduino Nano, then build a parking sensor, a radio remote and a greenhouse alarm. See how the simulator runs your sketch on the circuit you wired.</p>
+    </section>
+
+    <figure class="hero-shot watch-video">
+      <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Arduino simulation</span></div>
+      <video id="demoVideo" controls preload="metadata" playsinline width="1920" height="1080" poster="../../video/microcontrollers.webp"
+             aria-label="Arduino simulation in Perfboard Designer, with English captions">
+        <source src="../../video/microcontrollers.mp4" type="video/mp4" />
+        <track kind="captions" src="../../video/microcontrollers.vtt" srclang="en" label="English" />
+        <a href="../../video/microcontrollers.mp4">Download the demo video (MP4, <!-- demo:size -->43 MB<!-- /demo:size -->)</a>
+      </video>
+    </figure>
+
+    <div class="watch-actions">
+      <a class="button" href="../../app/">Open the designer →</a>
+      <a class="button button-ghost" href="../../guide/#simulate">Read the simulation guide</a>
+      <a class="button button-ghost" href="../simulator-tour/">Watch the circuit simulator tour</a>
+      <a class="button button-ghost" href="../">All videos</a>
+    </div>
+
+    <section id="chapters" class="section watch-section">
+      <h2>Chapters</h2>
+      <!-- demo:chapters -->
+      <ol class="watch-chapters">
+        <li><a href="?t=0" data-seek><span class="chapter-time">0:00</span> A real sketch</a></li>
+        <li><a href="?t=19" data-seek><span class="chapter-time">0:19</span> Blink</a></li>
+        <li><a href="?t=44" data-seek><span class="chapter-time">0:44</span> It reads your wiring</a></li>
+        <li><a href="?t=69" data-seek><span class="chapter-time">1:09</span> Real libraries</a></li>
+        <li><a href="?t=88" data-seek><span class="chapter-time">1:28</span> Hear it</a></li>
+        <li><a href="?t=117" data-seek><span class="chapter-time">1:57</span> No wires</a></li>
+        <li><a href="?t=131" data-seek><span class="chapter-time">2:11</span> Guess the code</a></li>
+        <li><a href="?t=154" data-seek><span class="chapter-time">2:34</span> It sends texts</a></li>
+        <li><a href="?t=167" data-seek><span class="chapter-time">2:47</span> Plain words</a></li>
+        <li><a href="?t=179" data-seek><span class="chapter-time">2:59</span> What else</a></li>
+      </ol>
+      <!-- /demo:chapters -->
+    </section>
+
+    <section id="transcript" class="section watch-section">
+      <h2>Transcript</h2>
+      <!-- demo:transcript -->
+      <div class="watch-transcript">
+        <h3 id="a-real-sketch"><a href="?t=0" data-seek>0:00</a> A real sketch</h3>
+        <p>This is a real Arduino sketch, running in a simulated circuit. The board, the display, the servo and the lights: none of them exist outside the browser. Perfboard Designer can now simulate microcontrollers. You write the code, and it runs inside your circuit.</p>
+        <h3 id="blink"><a href="?t=19" data-seek>0:19</a> Blink</h3>
+        <p>Let's start small. Here's an Arduino Nano, with nothing connected to it. Open Code, and pick Blink. Press Run. The sketch is compiled right here in the browser, and the light on the board starts to blink. Too slow? Change the delays, and run it again. No cable, and no guessing which port it's on this time.</p>
+        <h3 id="it-reads-your-wiring"><a href="?t=44" data-seek>0:44</a> It reads your wiring</h3>
+        <p>Now add a button, a knob, an LED and a servo. The editor can see which pin each one is on, so it can write a first sketch for you. Run that. Turn the knob, and the servo follows. Press the button, and the LED lights up.</p>
+        <h3 id="real-libraries"><a href="?t=69" data-seek>1:09</a> Real libraries</h3>
+        <p>Your usual libraries work too. This is a weather sensor and a small display, both using the ones from Adafruit. And here, you control the weather. Make it warmer, and the display keeps up. Or freeze it. It's a cheap way to test for winter.</p>
+        <h3 id="hear-it"><a href="?t=88" data-seek>1:28</a> Hear it</h3>
+        <p>This one is a parking sensor. It measures the distance with ultrasound, and warns you with lights and a buzzer. So let's drive towards the wall. The plotter draws everything the sketch prints, so you can see exactly how close that was.</p>
+        <h3 id="no-wires"><a href="?t=117" data-seek>1:57</a> No wires</h3>
+        <p>This is my favourite. Two boards, each with its own sketch, and no wire between them. Just two small radios. Turn the knob on the left, and the servo on the right moves with it.</p>
+        <h3 id="guess-the-code"><a href="?t=131" data-seek>2:11</a> Guess the code</h3>
+        <p>Displays and keypads work too. This is a code lock, so let's take a guess. No. But we do have the source code, so let's just read it. 2580. And we're in.</p>
+        <h3 id="it-sends-texts"><a href="?t=154" data-seek>2:34</a> It sends texts</h3>
+        <p>This one watches over a greenhouse. If it gets too hot in there, it sends you a text. So let's turn up the heat. And there's the message, on the phone.</p>
+        <h3 id="plain-words"><a href="?t=167" data-seek>2:47</a> Plain words</h3>
+        <p>And when you make a mistake, it tells you what's wrong, in plain words. Here, it's a missing semicolon. It's always a semicolon. One click, and it's fixed.</p>
+        <h3 id="what-else"><a href="?t=179" data-seek>2:59</a> What else</h3>
+        <p>There's also GPS, Bluetooth, memory cards, infrared remotes, and plenty more to try. It's in beta. For now it runs the Nano, the Micro and their relatives, but not the ESP32 or the Pico yet. So check the real board, too. It's free, and it runs in your browser. Place a Nano, press U, and see what it does.</p>
+      </div>
+      <!-- /demo:transcript -->
+    </section>
+
+    <section class="cta">
+      <h2>Try Blink on a Nano</h2>
+      <p>Place an Arduino Nano, press U to open Code, choose Blink from the examples and press Run.</p>
+      <a class="button" href="../../app/">Open the designer →</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Perfboard Designer is open source, made by
+      <a href="https://github.com/MaurerKrisztian" target="_blank" rel="noopener">@MaurerKrisztian</a>
+      and <a href="../../contributors/">contributors</a>.
+    </p>
+    <nav aria-label="Footer">
+      <a href="../../">Home</a>
+      <a href="../">Full demo</a>
+      <a href="../../app/">Designer</a>
+      <a href="../../guide/">Guide</a>
+      <a href="../../examples/">Examples</a>
+      <a href="../../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
+      <a href="../../mcp-server/">MCP server</a>
+      <a href="../../contributors/">Contributors</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">Report a bug</a>
+      <a href="../../privacy/">Privacy</a>
+      <a href="#cookie-settings" data-consent-settings>Cookie settings</a>
+    </nav>
+  </footer>
+
+  <script type="module" src="/src/watch/watch.ts"></script>
+</body>
+</html>

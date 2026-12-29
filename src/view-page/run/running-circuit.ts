@@ -1,9 +1,11 @@
 import type {ProjectFile} from "../../project-file/project-file";
 import {type SimulationSettings, type SimulationSource, simulationSources} from "../../simulation";
 import {
-  circuitTime, PlayedCircuit, type ProbePlace, Scope, type ScopeChannel, SimulationSound, type SpeedAdvice, speedAdvice, withChannel, withoutChannel,
+  circuitTime, type LoadedProgram, PlayedCircuit, type ProbePlace, Scope, type ScopeChannel, type SerialLog, SimulationSound, type SpeedAdvice, speedAdvice,
+  withChannel, withoutChannel,
 } from "../../simulation-player";
 import type {VoltageScale} from "../../simulation-view";
+import {sketchBuilder} from "../../sketch-worker";
 import type {BoardPicture, PictureView} from "../board-picture";
 import type {RunStage} from "./run-stage";
 
@@ -43,13 +45,15 @@ export class RunningCircuit {
   private readonly settings: SimulationSettings = {};
   private readonly sound = new SimulationSound();
   private readonly stages = new Set<RunStage>();
+  // What else is drawn at each of the screen's frames.
+  private readonly drawn = new Set<() => void>();
   private readonly letGo: (() => void)[] = [];
   private frameAsked = 0;
   private lastFrame = performance.now();
   private toldAt = 0;
   private news = false;
 
-  constructor(private readonly project: ProjectFile, readonly picture: BoardPicture, private readonly on: RunListener) {
+  constructor(readonly project: ProjectFile, readonly name: string, readonly picture: BoardPicture, private readonly on: RunListener) {
     this.scope = new Scope(() => on.told());
     this.played = new PlayedCircuit({
       built: (circuit, built) => {
@@ -65,7 +69,10 @@ export class RunningCircuit {
         this.news = true;
       },
       failed: () => on.built(),
+      loaded: () => on.told(),
     });
+    // What the compiler still has to get.
+    this.letGo.push(sketchBuilder.subscribe(() => on.told()));
     // A picture with nothing on it makes way for one with a circuit.
     const sources = simulationSources(project);
     this.source = sourceOf(picture.view);
@@ -88,7 +95,7 @@ export class RunningCircuit {
   // Runs the picture that shows, from where the one before it had got to.
   private build(fresh = false) {
     this.source = sourceOf(this.picture.view);
-    this.played.runner.build(this.project, this.source, this.settings, fresh ? {fresh} : {});
+    this.played.build(this.project, this.source, this.settings, fresh ? {fresh} : {});
   }
 
   stop() {
@@ -106,6 +113,14 @@ export class RunningCircuit {
     if (circuit && project) stage.show(circuit, project);
     return () => {
       this.stages.delete(stage);
+    };
+  }
+
+  /** Has something drawn at each of the screen's frames. Returns what stops that. */
+  eachFrame(draw: () => void): () => void {
+    this.drawn.add(draw);
+    return () => {
+      this.drawn.delete(draw);
     };
   }
 
@@ -129,6 +144,7 @@ export class RunningCircuit {
       if (next) this.setChannels(next);
     }
     for (const stage of this.stages) stage.paint(paused ? 0 : seconds);
+    for (const draw of this.drawn) draw();
     const {circuit, frame} = played.runner;
     this.scope.paint(frame && {channels: this.channels, traces: played.traces, now: frame.time, speed, paused}, now);
     if (circuit && frame) this.sound.play(circuit, frame, paused || !this.show.sound);
@@ -191,6 +207,23 @@ export class RunningCircuit {
     this.on.told();
   }
 
+  /** Types a line into the serial monitor of a part's program. */
+  type(part: string, text: string) {
+    this.played.runner.type(part, Array.from(new TextEncoder().encode(`${text}\n`)));
+  }
+
+  /** Writes a line as whoever is at a part's other end. */
+  say(part: string, text: string) {
+    this.played.say(part, text);
+    this.on.told();
+  }
+
+  /** Has a part's program compiled once more, should that have failed for want of a connection. */
+  retry(part: string) {
+    this.played.load(part, this.project, this.source, this.settings);
+    this.on.told();
+  }
+
   setChannels(channels: ScopeChannel[]) {
     this.channels = channels;
     this.played.record(channels);
@@ -226,6 +259,16 @@ export class RunningCircuit {
 
   get time(): string {
     return circuitTime(this.played.runner.frame?.time ?? 0, this.speed);
+  }
+
+  /** What's loaded in a part, and how that went. */
+  loadedIn(part: string): LoadedProgram | undefined {
+    return this.played.loadedIn(part);
+  }
+
+  /** What a part's program printed, or what was said with whoever is at its other end. */
+  serialOf(part: string): SerialLog {
+    return this.played.serialOf(part);
   }
 
   /** The voltages its wires' colours run between. */

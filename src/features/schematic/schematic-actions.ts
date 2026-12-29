@@ -1,5 +1,6 @@
 import {projectRefsBesides} from "../layouts";
 import type {RequiredPart} from "../../project-file/requirements";
+import type {Program} from "../../project-file/programs";
 import {
   labelKey, SavedSchematic, SchematicLabel, SchematicPoint, SchematicSymbol, SchematicText, SymbolVariant,
 } from "../../project-file/schematic/schematic-file";
@@ -18,6 +19,7 @@ import {SelectionState} from "../../state/SelectionState";
 import {requestRedraw} from "../redraw-request";
 import {askConfirm, askText} from "../ask-dialog";
 import {removePart} from "../placed-parts";
+import {programOf, setProgram} from "../programs";
 import {boardSnapshot} from "../project/save-project";
 import {placeRequiredParts} from "../parts-to-place";
 import {changeSchematic, tryLayout} from "./schematic-document";
@@ -134,6 +136,8 @@ interface Copied {
   texts: SchematicText[];
   // Their top-left corner, which a paste puts at the pointer.
   at: SchematicPoint;
+  // Each symbol's program, by its id, for a microcontroller that has one.
+  programs: ReadonlyMap<string, Program>;
 }
 
 let copied: Copied | undefined;
@@ -158,7 +162,11 @@ function copyOf(schematic: SavedSchematic, items: SchematicItem[]): Copied | und
   };
   const bounds = schematicBounds(part);
   if (!bounds) return undefined;
-  return {...part, at: [Math.floor(bounds.x), Math.floor(bounds.y)]};
+  const programs = new Map(part.symbols.flatMap(({id}): [string, Program][] => {
+    const program = programOf(id);
+    return program ? [[id, program]] : [];
+  }));
+  return {...part, at: [Math.floor(bounds.x), Math.floor(bounds.y)], programs};
 }
 
 export function copySchematic() {
@@ -181,10 +189,13 @@ function pasteAt(what: Copied, at: SchematicPoint) {
   const boardRefs = projectRefsBesides();
   let next = schematic;
   const added: SchematicItem[] = [];
+  const loaded: [string, Program][] = [];
   for (const symbol of what.symbols) {
     const ref = nextSymbolRef(next, boardRefs, refPrefixOf(symbol.part));
     const copy: SchematicSymbol = {...symbol, id: componentId(), ref, at: shift(symbol.at)};
     delete copy.locked;
+    const program = what.programs.get(symbol.id);
+    if (program) loaded.push([copy.id, program]);
     next = {...next, symbols: [...next.symbols, copy]};
     added.push({kind: "symbol", id: copy.id});
   }
@@ -208,11 +219,12 @@ function pasteAt(what: Copied, at: SchematicPoint) {
   // Merged wires renumber the list: only the symbols and the rest stay selected then.
   const tidy = tidyWires(next);
   changeSchematic(tidy, tidy === next ? added : added.filter(item => item.kind !== "wire"));
+  for (const [id, program] of loaded) setProgram(id, program);
 }
 
 // The preview and the eventual placement use the same anchor. Esc simply discards the tool.
 function previewCopy(what: Copied) {
-  setSchematicTool({kind: "paste", drawing: what, at: what.at});
+  setSchematicTool({kind: "paste", drawing: what, at: what.at, programs: what.programs});
 }
 
 export function pasteSchematic() {
@@ -228,7 +240,7 @@ export function duplicateSchematic() {
 export function commitPaste(at: SchematicPoint) {
   const tool = SchematicState.tool;
   if (tool.kind !== "paste") return;
-  pasteAt({...tool.drawing, at: tool.at}, at);
+  pasteAt({...tool.drawing, at: tool.at, programs: tool.programs}, at);
 }
 
 // Asks for a symbol to be edited: the UI's symbol dialog opens for SchematicState.editing.

@@ -2,7 +2,7 @@ import type {Point} from "../board-render";
 import type {SimulationCircuit, SimulationFrame} from "../simulation";
 import {quantity} from "../simulation";
 import {css, type Rgb, type VoltageScale, voltageColor} from "./colors";
-import {shortVolts} from "./readings";
+import {voltageLabel} from "./readings";
 import {pointAlong, type SimulationScene} from "./scene";
 import type {Surface} from "./surface";
 
@@ -10,6 +10,7 @@ import type {Surface} from "./surface";
 // the scope is on. They keep their size on the screen however far it's zoomed, and keep off each other.
 
 const FONT = "600 11px Barlow, system-ui, sans-serif";
+const VOLTAGE_FONT = "600 11px ui-monospace, monospace";
 const HEIGHT = 17;
 const INK: Rgb = [8, 14, 12];
 const PALE: Rgb = [241, 245, 249];
@@ -21,8 +22,8 @@ export interface PictureLabel {
   color: Rgb;
   // Filled with its colour, not only edged with it.
   solid?: boolean;
-  // How wide to keep room for, so one whose number changes stays put.
-  room?: number;
+  // A fixed width keeps a changing number from moving neighbouring labels.
+  width?: number;
 }
 
 /** Where each net's voltage is written: on the middle of its longest wire that shows, else on a pin. */
@@ -50,9 +51,20 @@ export class LabelSheet {
     marks.textAlign = "center";
   }
 
+  putVoltages(places: Point[][], circuit: SimulationCircuit, frame: SimulationFrame, scale: VoltageScale) {
+    const {marks} = this.surface.canvases;
+    marks.font = VOLTAGE_FONT;
+    circuit.nets.forEach((net, i) => {
+      // A pin on its own says nothing of the circuit.
+      if (net.pins.length < 2) return;
+      this.put({text: voltageLabel(circuit, frame, i), color: voltageColor(frame.volts[i], scale), width: 50}, places[i]);
+    });
+    marks.font = FONT;
+  }
+
   put(label: Omit<PictureLabel, "at">, places: Point[], always = false): boolean {
     const {marks} = this.surface.canvases;
-    const w = Math.max(label.room ?? 0, marks.measureText(label.text).width + 12);
+    const w = label.width ?? marks.measureText(label.text).width + 12;
     let first: Point | undefined;
     for (const place of places) {
       const at = this.surface.toScreen(place);
@@ -81,16 +93,8 @@ export class LabelSheet {
     marks.lineWidth = 1.4;
     marks.stroke();
     marks.fillStyle = css(solid ? INK : PALE);
-    marks.fillText(text, x, y + 0.5);
+    marks.fillText(text, x, y + 0.5, w - 8);
   }
-}
-
-export function putVoltages(sheet: LabelSheet, places: Point[][], circuit: SimulationCircuit, frame: SimulationFrame, scale: VoltageScale) {
-  circuit.nets.forEach((net, i) => {
-    // A pin on its own says nothing of the circuit.
-    if (net.pins.length < 2) return;
-    sheet.put({text: shortVolts(frame.volts[i]), color: voltageColor(frame.volts[i], scale), room: 50}, places[i]);
-  });
 }
 
 export function putSupplies(sheet: LabelSheet, scene: SimulationScene, circuit: SimulationCircuit) {

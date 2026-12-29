@@ -1,9 +1,16 @@
+import type {MachineNotice} from "../../emulator";
 import type {ProjectFile} from "../../project-file/project-file";
-import {Circuit, type Conductance, type Terminal} from "../engine/circuit";
+import {Circuit, type Terminal} from "../engine/circuit";
+import type {QuickGroup, QuickGroups} from "../engine/quick";
 import {Transient} from "../engine/transient";
 import {modelFor} from "../models";
-import {type BuiltPart, PartBuilder, type PartMemory, type SimAction, type SimControl, type SimLight, type SimLimit} from "../models/part-builder";
+import {
+  type BarePin, type BuiltPart, PartBuilder, type PartMemory, type ScreenPicture, type SimAction, type SimControl, type SimLight, type SimLimit, type SimScreen, type SimTalk,
+} from "../models/part-builder";
+import type {NoFirmware, SimulationPrograms} from "../models/programs";
+import type {SerialOutput} from "../models/serial-text";
 import {type SimNet, simulationNetlist, type SimPart, type SimulationSource} from "../netlist/netlist";
+import {BRIEF, Meter, type Read} from "./meter";
 import {type AddedSupply, addedSupplies, type Feed, feedFrom} from "./sources";
 import {type CircuitPower, findPower, type SimSupply} from "./supplies";
 
@@ -26,6 +33,10 @@ export interface SimulationSettings {
   controls?: Record<string, Record<string, number>>;
   // Other values to try, by the part's id, the project's own staying as they are.
   values?: Record<string, string>;
+  // What was made of the programs in its parts (programs.ts says which have one), for them to run.
+  programs?: SimulationPrograms;
+  // What a clock on the wall says as it begins, in seconds since 1970 as read off it, for its clock chips.
+  began?: number;
 }
 
 /** What's the same all the time a circuit runs. Lists are in the order the frames' numbers are. */
@@ -35,11 +46,17 @@ export interface SimulationCircuit {
   parts: (SimPart & {
     // Its pins' places in a frame's `amps`.
     amps: number[];
+    // The numbers of its pins with nothing on them, wired or its own: there's no voltage to say.
+    blank: number[];
     // False for one there's no model of: it's left out, its pins joined to nothing.
     simulated: boolean;
     assumptions: string[];
     // What its controls are for, where it does nothing until they're set: one of the assumptions.
     byHand?: string;
+    // It has a program: whether that runs, or why it doesn't.
+    program?: "runs" | NoFirmware;
+    // Someone is at its other end, to be written to and to read what comes (takeSerial()).
+    talks?: SimTalk;
   })[];
   // The net everything is measured from.
   ground?: number;
@@ -51,6 +68,7 @@ export interface SimulationCircuit {
   controls: (SimControl & {part: number})[];
   lights: (SimLight & {part: number})[];
   actions: (SimAction & {part: number})[];
+  screens: (SimScreen & {part: number})[];
   // Of a part, or of a supply.
   limits: (SimLimit & {part?: number; supply?: number})[];
   // Chips' supplies: the least each works with and the most it takes, the pins it comes in at, whether
@@ -81,18 +99,23 @@ export interface SimulationFrame {
   actions: Float64Array;
   // The pitch of each sound, in Hz, nothing for one that can't be heard.
   pitches: Float64Array;
+  // What each display shows as it ends.
+  screens: ScreenPicture[];
   // How much of each limit is used: over 1 is too much. Heat and currents by what they add up to.
   strain: Float64Array;
   // The voltage across each chip's supply pins, and whether it's enough.
   supplied: Float64Array;
   powered: boolean[];
   controls: Float64Array;
+  // What went wrong in the programs since they started, by their part's place in the circuit's list.
+  faults: {part: number; kind: MachineNotice}[];
 }
 
 /** What a circuit remembers, to carry on in one a little different: its capacitors' charge, its
  *  counters' counts, how far it had run. By part. */
 export interface SimulationMemory {
   time: number;
+  began?: number;
   parts: Record<string, PartMemory>;
   strain: Record<string, number>;
 }
@@ -101,22 +124,16 @@ export interface SimulationMemory {
  *  the current into a pin of a part. */
 export type Probe = {net: number; from?: number} | {part: number; pin: number};
 
-// How bright a light looks beside what it's made for: an eye sees a tenth of the light as about a
-// third of it.
-export const seenBrightness = (share: number) => share <= 0 ? 0 : share ** 0.45;
-
-// The lowest pitch that's heard as one, in Hz.
-const HEARD_FROM = 20;
-// How many of its waves a sound misses before it's another one that starts.
-const SILENCE = 4;
-// Less than this and it's a pin's own capacitance settling after an edge: nothing to read or show.
-const BRIEF = 1e-8;
+// What time it is for the clocks in a circuit nobody told the time.
+const BEGAN = Date.UTC(2026, 0, 1, 12) / 1000;
 
 export class Simulation {
   readonly circuit: SimulationCircuit;
   private readonly wiring = new Circuit();
   private readonly solver: Transient;
   private readonly nodes: number[];
+  // What's on the pins nothing is wired to, by their nets.
+  private readonly bare = new Map<number, BarePin>();
   private readonly built: BuiltPart[] = [];
   private readonly sources: Feed[] = [];
   private readonly meter: Meter;
@@ -130,7 +147,8 @@ export class Simulation {
       const value = settings.values?.[part.id];
       if (value !== undefined) part.value = value;
     }
-    const power = findPower({source, nets, parts, loose}, addedSupplies(parts, settings.added));
+    const programs = settings.programs && new Map(Object.entries(settings.programs));
+    const power = findPower({source, nets, parts, loose}, addedSupplies(parts, settings.added), programs);
     const supplies = power.supplies.map(supply => {
       const {volts = supply.volts, on = supply.on} = settings.supplies?.[supply.id] ?? {};
       return {...supply, volts, on, assumed: supply.assumed && volts === supply.volts};
@@ -138,30 +156,36 @@ export class Simulation {
     const ground = power.ground ?? supplies[0]?.minus.net;
     this.nodes = nets.map((_, i) => i === ground ? 0 : wiring.addNode());
     if (before) wiring.time = before.time;
+    wiring.began = before?.began ?? settings.began ?? BEGAN;
 
     this.circuit = {
-      source, nets, parts: parts.map(part => ({...part, amps: [], simulated: false, assumptions: []})),
-      ...(ground !== undefined ? {ground} : {}), supplies, supplyAmps: [], ampsCount: 0, controls: [], lights: [], actions: [], limits: [], needs: [], floating: [],
+      source, nets, parts: parts.map(part => ({...part, amps: [], blank: [], simulated: false, assumptions: []})),
+      ...(ground !== undefined ? {ground} : {}), supplies, supplyAmps: [], ampsCount: 0, controls: [], lights: [], actions: [], screens: [], limits: [], needs: [], floating: [],
     };
     const strain: number[] = [];
     const limitReads: Read[] = [];
     this.circuit.parts.forEach((part, index) => {
       const joined = new Set(part.pins.filter(pin => nets[pin.net].pins.length > 1).map(pin => pin.pin));
-      const builder = new PartBuilder(part, wiring, part.pins.map(pin => this.nodes[pin.net]), joined, settings.controls?.[part.id], before?.parts[part.id]);
+      const firmware = programs?.get(part.id);
+      const builder = new PartBuilder(part, wiring, part.pins.map(pin => this.nodes[pin.net]), joined, settings.controls?.[part.id], before?.parts[part.id], firmware);
       const model = modelFor(part);
       model?.build(builder);
       const {built} = builder;
       // One nothing is wired to has no supply to miss, nor inputs left open.
       if (!joined.size) built.supplies.length = built.inputs.length = 0;
       this.built.push(built);
+      for (const item of built.bare) this.bare.set(part.pins.find(({pin}) => pin === item.pin)?.net ?? -1, item);
       part.amps = built.pins;
       // A connector or a battery has nothing to work out, and nothing is missing without it.
       part.simulated = !!model || part.pins.length === 0;
       part.assumptions = built.assumptions;
       part.byHand = built.byHand;
+      if (firmware) part.program = built.program ? "runs" : typeof firmware === "string" ? firmware : "failed";
+      if (built.talk) part.talks = built.talk.spec;
       for (const {spec} of built.controls) this.circuit.controls.push({...spec, part: index});
       for (const {spec} of built.lights) this.circuit.lights.push({...spec, part: index});
       for (const {spec} of built.actions) this.circuit.actions.push({...spec, part: index});
+      for (const {spec} of built.screens) this.circuit.screens.push({...spec, part: index});
       built.limits.forEach(({spec, read}, i) => {
         this.circuit.limits.push({...spec, part: index});
         strain.push(before?.strain[`${part.id}:${i}`] ?? 0);
@@ -184,10 +208,15 @@ export class Simulation {
       strain.push(before?.strain[supply.id] ?? 0);
       limitReads.push(item.given);
     });
+    const wired = new Set([
+      ...[...wiring.conductances, ...wiring.capacitors, ...wiring.inductors].flatMap(({a, b}) => [a.node, b.node]), ...wiring.devices.flatMap(({terminals}) => terminals.map(({node}) => node)),
+    ]);
+    for (const part of this.circuit.parts) part.blank = part.pins.filter(({net}) => !wired.has(this.nodes[net]) && !this.bare.has(net)).map(({pin}) => pin);
     this.circuit.ampsCount = wiring.pins;
     this.controlValues = Float64Array.from(this.circuit.controls, control => control.value);
     this.solver = new Transient(wiring);
-    this.meter = new Meter(this.circuit, wiring, this.nodes, this.built, limitReads, strain, before?.time ?? 0);
+    this.meter = new Meter(this.circuit, wiring, this.nodes, this.bare, this.built, limitReads, strain, before?.time ?? 0);
+    this.listen();
     this.solver.onStep = seconds => {
       this.meter.add(this.solver.volts, seconds);
       if (seconds >= BRIEF) for (const recorder of this.recorders) recorder.add(this.solver.volts, wiring.time);
@@ -198,6 +227,32 @@ export class Simulation {
     };
     // Its voltages are there to read before it has run at all.
     this.solver.catchUp();
+  }
+
+  // What programs change at once is told apart from the solver's steps (engine/quick.ts), and so is what's
+  // on the pins nothing is wired to.
+  private listen() {
+    const {solver: {quick}, meter, recorders} = this;
+    for (const [net, item] of this.bare) item.changed = time => {
+      meter.bared(net, item, this.solver.volts, time);
+      for (const recorder of recorders) recorder.bared(item, this.solver.volts, time);
+    };
+    if (!quick) return;
+    for (const node of meter.heard(this.solver.volts)) quick.followed.add(node);
+    quick.listener = {
+      regrouping: () => meter.fold(),
+      regrouped: groups => {
+        meter.divide(groups, quick, this.solver.volts);
+        for (const recorder of recorders) recorder.find(quick, this.solver.volts);
+      },
+      found: (group, state, volts) => meter.found(group, state, volts),
+      changed: (group, volts, time) => {
+        meter.changed(group, volts, time);
+        for (const recorder of recorders) recorder.changed(group, volts, time);
+      },
+      follows: group => recorders.some(recorder => recorder.follows(group)),
+      passed: (group, states, times, count) => meter.passed(group, states, times, count),
+    };
   }
 
   // The supply's end: through its pin's own metal if it's on one, so that pin's current is counted.
@@ -234,7 +289,7 @@ export class Simulation {
 
   /** A net's voltage above the ground net, now. */
   voltsAt(net: number): number {
-    return this.solver.volts[this.nodes[net]];
+    return this.voltage(net)(this.solver.volts);
   }
 
   // --- Working it ---
@@ -256,25 +311,50 @@ export class Simulation {
     this.sources[index].set(supply.volts, supply.on);
   }
 
+  // --- Programs ---
+
+  /** What the programs sent to their serial monitors since this was last asked, and what came to whoever is
+   *  at a part's other end (a phone), by the part's place in `circuit.parts`. */
+  takeSerial(): {part: number; sent: SerialOutput[]}[] {
+    return this.built.flatMap(({program, talk}, part) => {
+      const sent = program?.takeSerial() ?? talk?.text.take() ?? [];
+      return sent.length ? [{part, sent}] : [];
+    });
+  }
+
+  /** Types something into the serial monitor of a part's program, or writes it as whoever is at its other
+   *  end. */
+  type(part: number, bytes: Iterable<number>) {
+    const {program, talk} = this.built[part] ?? {};
+    (program ?? talk)?.type(bytes);
+  }
+
   // --- Recording ---
 
   /** Records something as it runs: [time, value] after each step. */
   record(probe: Probe): Recorder {
     const read: Read = "net" in probe ? this.voltage(probe.net, probe.from) : this.current(probe.part, probe.pin);
-    const recorder = new Recorder(read);
+    const recorder = new Recorder(read, "net" in probe ? [probe.net, probe.from ?? -1].flatMap(net => this.bare.get(net) ?? []) : []);
+    if (this.solver.quick) recorder.find(this.solver.quick, this.solver.volts);
     recorder.add(this.solver.volts, this.time);
     this.recorders.push(recorder);
+    this.solver.quick?.refollowed();
     return recorder;
   }
 
   stopRecording(recorder: Recorder) {
     const at = this.recorders.indexOf(recorder);
     if (at >= 0) this.recorders.splice(at, 1);
+    this.solver.quick?.refollowed();
   }
 
   private voltage(net: number, from?: number): Read {
-    const a = this.nodes[net], b = from === undefined ? 0 : this.nodes[from];
-    return volts => volts[a] - volts[b];
+    const {nodes, bare} = this;
+    const at = (net: number): Read => bare.get(net)?.read ?? (volts => volts[nodes[net]]);
+    const one = at(net);
+    if (from === undefined) return one;
+    const other = at(from);
+    return volts => one(volts) - other(volts);
   }
 
   private current(part: number, pin: number): Read {
@@ -300,10 +380,10 @@ export class Simulation {
   memory(): SimulationMemory {
     const parts: Record<string, PartMemory> = {};
     const strain: Record<string, number> = {};
-    this.built.forEach(({part, capacitors, inductors, memory}) => {
+    this.built.forEach(({part, capacitors, inductors, memory, program}) => {
       parts[part.id] = {
         capacitors: capacitors.map(item => item.volts), inductors: inductors.map(item => item.amps),
-        memory: memory === undefined ? undefined : JSON.parse(JSON.stringify(memory)),
+        memory: memory === undefined ? undefined : JSON.parse(JSON.stringify(memory)), ...(program ? {program: program.save()} : {}),
       };
     });
     const counts = new Map<number, number>();
@@ -314,7 +394,7 @@ export class Simulation {
       counts.set(part, count + 1);
       strain[`${this.circuit.parts[part].id}:${count}`] = this.meter.strain[i];
     });
-    return {time: this.time, parts, strain};
+    return {time: this.time, began: this.wiring.began, parts, strain};
   }
 
   /** Every control's value, as settings to start another from. */
@@ -324,8 +404,6 @@ export class Simulation {
     return settings;
   }
 }
-
-type Read = (volts: Float64Array) => number;
 
 // How a chip's supply pins are joined to the circuit's supplies.
 function supplyPins(power: CircuitPower, ground: number | undefined, part: SimPart, takes?: {plus: number; minus: number}) {
@@ -342,12 +420,43 @@ function supplyPins(power: CircuitPower, ground: number | undefined, part: SimPa
 export class Recorder {
   private times: number[] = [];
   private values: number[] = [];
+  private last = 0;
+  // The groups of the circuit it's of that programs change at once.
+  private groups?: ReadonlySet<QuickGroup>;
 
-  constructor(private readonly read: Read) {}
+  // `bare`: the pins it's of that nothing is wired to.
+  constructor(private readonly read: Read, private readonly bare: readonly BarePin[] = []) {}
 
   add(volts: Float64Array, time: number) {
+    this.put(time, this.read(volts));
+  }
+
+  private put(time: number, value: number) {
     this.times.push(time);
-    this.values.push(this.read(volts));
+    this.values.push(value);
+    this.last = value;
+  }
+
+  find(quick: QuickGroups, volts: Float64Array) {
+    this.groups = quick.groupsRead(this.read, volts).groups;
+  }
+
+  follows(group: QuickGroup): boolean {
+    return this.groups?.has(group) ?? false;
+  }
+
+  changed(group: QuickGroup, volts: Float64Array, time: number) {
+    if (!this.follows(group)) return;
+    this.put(time, this.last);
+    for (const device of group.devices) device.follow(volts);
+    this.add(volts, time);
+  }
+
+  /** The same for a pin nothing is wired to. */
+  bared(item: BarePin, volts: Float64Array, time: number) {
+    if (!this.bare.includes(item)) return;
+    this.put(time, this.last);
+    this.add(volts, time);
   }
 
   /** What was recorded since it was last taken. */
@@ -358,8 +467,6 @@ export class Recorder {
     return {times, values};
   }
 }
-
-// --- What a frame is made of ---
 
 // The currents into a pin, one for each element that ends on it.
 function currentsInto(wiring: Circuit, pin: number): Read[] {
@@ -383,292 +490,4 @@ function currentsInto(wiring: Circuit, pin: number): Read[] {
     });
   }
   return reads;
-}
-
-// Adds up, step by step, what everything does between one frame and the next.
-class Meter {
-  // How much of each limit is used, carried on from frame to frame.
-  readonly strain: Float64Array;
-  private readonly netSum: Float64Array;
-  private readonly low: Float64Array;
-  private readonly high: Float64Array;
-  private readonly amps: Float64Array;
-  private readonly before: Float64Array;
-  private readonly now: Float64Array;
-  private readonly lightSum: Float64Array;
-  private readonly peak: Float64Array;
-  private readonly sounds: Sound[];
-  private readonly rhythms: Rhythm[];
-  private readonly lightReads: Read[];
-  private readonly wires: Conductance[];
-  private seconds = 0;
-  private started: number;
-
-  constructor(
-    private readonly circuit: SimulationCircuit, private readonly wiring: Circuit, private readonly nodes: number[],
-    private readonly built: BuiltPart[], private readonly limitReads: Read[], strain: number[], time: number,
-  ) {
-    const {nets, lights, limits, ampsCount} = circuit;
-    this.strain = Float64Array.from(strain);
-    this.netSum = new Float64Array(nets.length);
-    this.low = new Float64Array(nets.length).fill(Infinity);
-    this.high = new Float64Array(nets.length).fill(-Infinity);
-    this.amps = new Float64Array(ampsCount);
-    this.before = new Float64Array(ampsCount);
-    this.now = new Float64Array(ampsCount);
-    this.lightSum = new Float64Array(lights.length);
-    this.peak = new Float64Array(limits.length);
-    this.lightReads = built.flatMap(part => part.lights.map(light => light.amps));
-    this.sounds = built.flatMap(part => part.actions.filter(({spec}) => spec.kind === "sound").map(({read, spec}) => new Sound(read, spec.full ?? 1, spec.tone)));
-    this.rhythms = nets.map(() => new Rhythm());
-    this.wires = wiring.conductances.filter(item => item.a.pin >= 0 || item.b.pin >= 0);
-    this.started = time;
-  }
-
-  // What goes into each pin right now, into `now`; a stray capacitance's is left out.
-  private measure(volts: Float64Array) {
-    const {now, wiring, wires} = this;
-    now.fill(0);
-    const put = (pin: number, amps: number) => {
-      if (pin >= 0) now[pin] += amps;
-    };
-    for (const item of wires) {
-      const amps = item.current(volts);
-      put(item.a.pin, amps);
-      put(item.b.pin, -amps);
-    }
-    for (const item of wiring.capacitors) {
-      if (item.care === "minor") continue;
-      put(item.a.pin, item.current);
-      put(item.b.pin, -item.current);
-    }
-    for (const item of wiring.inductors) {
-      put(item.a.pin, item.amps);
-      put(item.b.pin, -item.amps);
-    }
-    for (const device of wiring.devices) {
-      const {terminals} = device;
-      for (let k = 0; k < terminals.length; k++) if (terminals[k].pin >= 0) now[terminals[k].pin] += device.current(k, volts);
-    }
-  }
-
-  // After a step: everything went on from where it was to where it is, more or less in a line.
-  add(volts: Float64Array, seconds: number) {
-    const {nodes, netSum, low, high, amps, before, now, lightSum, strain, peak, limitReads} = this;
-    this.seconds += seconds;
-    const brief = seconds < BRIEF;
-    for (let i = 0; i < nodes.length; i++) {
-      const value = volts[nodes[i]];
-      netSum[i] += value * seconds;
-      if (brief) continue;
-      if (value < low[i]) low[i] = value;
-      if (value > high[i]) high[i] = value;
-      this.rhythms[i].add(value, this.wiring.time);
-    }
-    this.measure(volts);
-    const half = seconds / 2;
-    for (let i = 0; i < now.length; i++) {
-      amps[i] += (before[i] + now[i]) * half;
-      before[i] = now[i];
-    }
-    this.lightReads.forEach((read, i) => { lightSum[i] += read(volts) * seconds; });
-    const {limits} = this.circuit;
-    for (let i = 0; i < limits.length; i++) {
-      const {most, over} = limits[i];
-      const share = Math.max(0, limitReads[i](volts)) / most;
-      if (over <= 0) {
-        if (share > peak[i] && !brief) peak[i] = share;
-      } else {
-        strain[i] += (share - strain[i]) * (seconds < over / 20 ? seconds / over : 1 - Math.exp(-seconds / over));
-      }
-    }
-    for (const sound of this.sounds) sound.add(volts, this.wiring.time);
-  }
-
-  // Right after a jump: what comes next starts from here.
-  restart(volts: Float64Array) {
-    this.measure(volts);
-    this.before.set(this.now);
-  }
-
-  take(volts: Float64Array, time: number, controls: Float64Array): SimulationFrame {
-    const {circuit, nodes, seconds, strain, peak} = this;
-    const still = seconds <= 0;
-    const share = still ? 0 : 1 / seconds;
-    circuit.limits.forEach(({over}, i) => {
-      if (over <= 0 && !still) strain[i] = peak[i];
-    });
-    const now = (i: number) => volts[nodes[i]];
-    let sound = 0;
-    const heard = circuit.actions.map(({kind}) => kind === "sound" ? this.sounds[sound++].take(time) : undefined);
-    const reads = this.built.flatMap(part => part.actions.map(action => action.read));
-    const frame: SimulationFrame = {
-      time, seconds: time - this.started,
-      volts: this.netSum.map((sum, i) => still ? now(i) : sum * share),
-      low: this.low.map((value, i) => Number.isFinite(value) ? value : now(i)),
-      high: this.high.map((value, i) => Number.isFinite(value) ? value : now(i)),
-      amps: this.amps.map((sum, i) => still ? this.before[i] : sum * share),
-      lights: this.lightSum.map((sum, i) => seenBrightness((still ? this.lightReads[i](volts) : sum * share) / circuit.lights[i].nominal)),
-      actions: Float64Array.from(heard, (item, i) => item ? item.loud : reads[i](volts)),
-      pitches: Float64Array.from(heard, item => item?.pitch ?? 0),
-      strain: strain.slice(),
-      hertz: Float64Array.from(this.rhythms, rhythm => rhythm.hertz(time)),
-      duty: Float64Array.from(this.rhythms, rhythm => rhythm.duty),
-      supplied: Float64Array.from(this.built.flatMap(part => part.supplies.map(supply => supply.read(volts)))),
-      powered: this.built.flatMap(part => part.supplies.map(supply => supply.powered)),
-      controls: controls.slice(),
-    };
-    this.seconds = 0;
-    this.started = time;
-    for (const list of [this.netSum, this.amps, this.lightSum, this.peak]) list.fill(0);
-    this.low.fill(Infinity);
-    this.high.fill(-Infinity);
-    return frame;
-  }
-}
-
-// How often a voltage goes up and down, and for how much of the time it's up: from one rise through
-// the middle of its last peak and dip to the next, so whatever its swing and however that changes.
-class Rhythm {
-  duty = 0;
-  // Its last peak and dip, and as far as it has gone since the last of them.
-  private peak = NaN;
-  private dip = NaN;
-  private furthest = NaN;
-  private rising = true;
-  private swing = 0;
-  private middle = NaN;
-  private isUp = false;
-  // When it last rose through its middle, some of the last times, in turn.
-  private readonly rises = new Float64Array(12);
-  private count = 0;
-  private upFor = 0;
-  private last = 0;
-  private lastTime = 0;
-
-  add(value: number, time: number) {
-    if (Number.isNaN(this.furthest)) this.furthest = value;
-    if (this.rising ? value > this.furthest : value < this.furthest) {
-      this.furthest = value;
-    } else if (Math.abs(value - this.furthest) > Math.max(0.02, 0.25 * this.swing)) {
-      // It has turned.
-      if (this.rising) this.peak = this.furthest;
-      else this.dip = this.furthest;
-      this.rising = !this.rising;
-      this.furthest = value;
-      this.swing = Math.max(0, this.peak - this.dip) || 0;
-      this.middle = (this.peak + this.dip) / 2;
-    } else {
-      // Little by little, a smaller swing than its last will do.
-      this.swing *= 0.99;
-    }
-    const isUp = value > this.middle;
-    if (isUp !== this.isUp && !Number.isNaN(this.middle)) {
-      this.isUp = isUp;
-      const at = this.when(value, time);
-      const rose = this.count ? this.rises[(this.count - 1) % this.rises.length] : NaN;
-      if (isUp) {
-        if (at > rose) this.duty = this.upFor / (at - rose);
-        this.rises[this.count++ % this.rises.length] = at;
-      } else {
-        this.upFor = at - rose;
-      }
-    }
-    this.last = value;
-    this.lastTime = time;
-  }
-
-  // When it was at its middle, between the step before and this one.
-  private when(value: number, time: number): number {
-    const share = (this.middle - this.last) / (value - this.last);
-    return share > 0 && share < 1 ? this.lastTime + share * (time - this.lastTime) : time;
-  }
-
-  /** How many times a second, over its last few; nothing once it has kept still for much longer than
-   *  it used to. */
-  hertz(time: number): number {
-    const {rises, count} = this;
-    const kept = Math.min(count, rises.length);
-    if (kept < 2) return 0;
-    const last = rises[(count - 1) % rises.length];
-    const one = last - rises[(count - 2) % rises.length];
-    if (time - last > 3 * one + 0.05) return 0;
-    // As far back as they were about as long.
-    let first = count - 2;
-    while (first > count - kept && Math.abs(rises[first % rises.length] - rises[(first - 1) % rises.length] - one) < 0.1 * one) first--;
-    return (count - 1 - first) / (last - rises[first % rises.length]);
-  }
-}
-
-// How loud something is and at what pitch, from how it swings about its middle.
-class Sound {
-  private low = Infinity;
-  private high = -Infinity;
-  private middle = 0;
-  private above = false;
-  private sum = 0;
-  private count = 0;
-  // When it last rose through its middle, some of the last times.
-  private readonly rises: number[] = [];
-  private starting = true;
-  private rising = false;
-  private last = 0;
-
-  constructor(private readonly read: Read, private readonly full: number, private readonly tone?: number) {}
-
-  add(volts: Float64Array, time: number) {
-    const value = this.read(volts);
-    if (value < this.low) this.low = value;
-    if (value > this.high) this.high = value;
-    this.sum += value;
-    this.count++;
-    const above = value > this.middle;
-    if (above && !this.above) {
-      const {rises} = this, last = rises[rises.length - 1];
-      // After a silence it's another note, whose pitch the one before says nothing of.
-      if (rises.length > 1 && time - last > SILENCE * (last - rises[rises.length - 2])) {
-        rises.length = 0;
-        this.starting = true;
-      }
-      rises.push(time);
-      // Its first wave starts from rest, and so isn't as long as the rest of them.
-      if (this.starting && rises.length === 3) {
-        const one = rises[2] - rises[1];
-        if (Math.abs(rises[1] - rises[0] - one) > 0.1 * one) rises.shift();
-        this.starting = false;
-      }
-      if (rises.length > 64) rises.shift();
-    }
-    this.above = above;
-    if (value !== this.last) this.rising = value > this.last;
-    this.last = value;
-  }
-
-  take(time: number): {loud: number; pitch: number} {
-    const {low, high, tone, full, rises} = this;
-    const swing = high > low ? high - low : 0;
-    // Its own pitch, for as much of the time as it's on.
-    const mean = this.count ? this.sum / this.count : this.last;
-    const middle = swing > full * 0.01 ? (low + high) / 2 : this.middle;
-    // What rose through another middle says nothing of its pitch: as it starts, that's not known yet.
-    if (Math.abs(middle - this.middle) > 0.2 * swing) {
-      rises.length = 0;
-      this.starting = true;
-    }
-    this.middle = middle;
-    // The middle may have moved past where the wave is, on its way up: its rise is just now, or is still to come.
-    const above = this.last > middle;
-    if (above !== this.above && this.rising) {
-      if (above) rises.push(time);
-      else rises.pop();
-    }
-    this.above = above;
-    while (rises.length && rises[0] < time - 0.25) rises.shift();
-    const pitch = rises.length > 2 ? (rises.length - 1) / (rises[rises.length - 1] - rises[0]) : 0;
-    this.low = Infinity;
-    this.high = -Infinity;
-    this.sum = this.count = 0;
-    if (tone && !(pitch >= HEARD_FROM)) return {loud: Math.min(1, Math.max(0, mean) / full), pitch: tone};
-    return {loud: Math.min(1, swing / (2 * full)), pitch: pitch >= HEARD_FROM ? pitch : 0};
-  }
 }

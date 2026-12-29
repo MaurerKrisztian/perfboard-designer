@@ -1,0 +1,2445 @@
+{
+ "version": 8,
+ "board": {
+  "type": "perfboard",
+  "cols": 28,
+  "rows": 25,
+  "appearance": {
+   "autoMargins": true,
+   "color": "#126346",
+   "finish": "tin",
+   "sides": "double",
+   "pads": "round",
+   "silk": "white",
+   "mounting": true,
+   "rounded": true
+  }
+ },
+ "pads": [],
+ "wires": [
+  {
+   "from": [
+    5,
+    22
+   ],
+   "to": [
+    5,
+    20
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    9,
+    20
+   ],
+   "to": [
+    9,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    9,
+    21
+   ],
+   "to": [
+    9,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    9,
+    21
+   ],
+   "to": [
+    13,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    21
+   ],
+   "to": [
+    13,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    21
+   ],
+   "to": [
+    13,
+    16
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    17,
+    20
+   ],
+   "to": [
+    17,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    17,
+    21
+   ],
+   "to": [
+    17,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    17,
+    21
+   ],
+   "to": [
+    21,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    21,
+    21
+   ],
+   "to": [
+    21,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    21,
+    21
+   ],
+   "to": [
+    21,
+    20
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    15,
+    15
+   ],
+   "to": [
+    15,
+    16
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    25,
+    20
+   ],
+   "to": [
+    25,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    15,
+    6
+   ],
+   "to": [
+    15,
+    7
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    5,
+    20
+   ],
+   "to": [
+    9,
+    20
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    13,
+    20
+   ],
+   "to": [
+    17,
+    20
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    13,
+    16
+   ],
+   "to": [
+    15,
+    16
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    21,
+    20
+   ],
+   "to": [
+    25,
+    20
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    19,
+    21
+   ],
+   "to": [
+    15,
+    7
+   ],
+   "via": [
+    [
+     19,
+     7
+    ]
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    4,
+    22
+   ],
+   "to": [
+    4,
+    24
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    8,
+    23
+   ],
+   "to": [
+    8,
+    24
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    8,
+    23
+   ],
+   "to": [
+    8,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    8,
+    23
+   ],
+   "to": [
+    12,
+    23
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    12,
+    23
+   ],
+   "to": [
+    12,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    12,
+    23
+   ],
+   "to": [
+    16,
+    23
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    16,
+    23
+   ],
+   "to": [
+    16,
+    16
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    16,
+    23
+   ],
+   "to": [
+    20,
+    23
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    20,
+    23
+   ],
+   "to": [
+    20,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    20,
+    23
+   ],
+   "to": [
+    24,
+    12
+   ],
+   "via": [
+    [
+     24,
+     23
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    17,
+    15
+   ],
+   "to": [
+    17,
+    16
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    24,
+    12
+   ],
+   "to": [
+    25,
+    12
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    24,
+    12
+   ],
+   "to": [
+    12,
+    6
+   ],
+   "via": [
+    [
+     24,
+     5
+    ],
+    [
+     12,
+     5
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    4,
+    24
+   ],
+   "to": [
+    8,
+    24
+   ],
+   "color": "#1e293b",
+   "width": 4
+  },
+  {
+   "from": [
+    16,
+    16
+   ],
+   "to": [
+    17,
+    16
+   ],
+   "color": "#1e293b",
+   "width": 4
+  },
+  {
+   "from": [
+    13,
+    6
+   ],
+   "to": [
+    13,
+    8
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    8,
+    8
+   ],
+   "to": [
+    8,
+    9
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    8
+   ],
+   "to": [
+    8,
+    8
+   ],
+   "color": "#10b981",
+   "width": 4
+  },
+  {
+   "from": [
+    14,
+    6
+   ],
+   "to": [
+    14,
+    7
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    9,
+    7
+   ],
+   "to": [
+    9,
+    9
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    14,
+    7
+   ],
+   "to": [
+    9,
+    7
+   ],
+   "color": "#eab308",
+   "width": 4
+  },
+  {
+   "from": [
+    1,
+    18
+   ],
+   "to": [
+    2,
+    18
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    2,
+    10
+   ],
+   "to": [
+    10,
+    9
+   ],
+   "via": [
+    [
+     10,
+     10
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    2,
+    18
+   ],
+   "to": [
+    2,
+    10
+   ],
+   "color": "#3b82f6",
+   "width": 4
+  },
+  {
+   "from": [
+    21,
+    16
+   ],
+   "to": [
+    22,
+    16
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    21,
+    10
+   ],
+   "to": [
+    13,
+    9
+   ],
+   "via": [
+    [
+     13,
+     10
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    21,
+    16
+   ],
+   "to": [
+    21,
+    10
+   ],
+   "color": "#f97316",
+   "width": 4
+  },
+  {
+   "from": [
+    23,
+    12
+   ],
+   "to": [
+    23,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    26,
+    15
+   ],
+   "to": [
+    26,
+    16
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    23,
+    15
+   ],
+   "to": [
+    26,
+    15
+   ],
+   "color": "#a855f7",
+   "width": 4
+  },
+  {
+   "from": [
+    6,
+    22
+   ],
+   "to": [
+    7,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    3,
+    22
+   ],
+   "to": [
+    1,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    10,
+    22
+   ],
+   "to": [
+    11,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    14,
+    22
+   ],
+   "to": [
+    15,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    18,
+    22
+   ],
+   "to": [
+    19,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    22,
+    22
+   ],
+   "to": [
+    23,
+    22
+   ],
+   "kind": "solder"
+  }
+ ],
+ "placedIcs": [
+  {
+   "instanceId": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+   "ref": "U1",
+   "name": "Arduino Nano",
+   "widthPin": 15,
+   "heightPin": 7,
+   "rotation": 270,
+   "pinDescription": {
+    "1": "D13",
+    "2": "3V3",
+    "3": "REF",
+    "4": "A0",
+    "5": "A1",
+    "6": "A2",
+    "7": "A3",
+    "8": "A4",
+    "9": "A5",
+    "10": "A6",
+    "11": "A7",
+    "12": "5V",
+    "13": "RST",
+    "14": "GND",
+    "15": "VIN",
+    "16": "TX1",
+    "17": "RX0",
+    "18": "RST",
+    "19": "GND",
+    "20": "D2",
+    "21": "D3",
+    "22": "D4",
+    "23": "D5",
+    "24": "D6",
+    "25": "D7",
+    "26": "D8",
+    "27": "D9",
+    "28": "D10",
+    "29": "D11",
+    "30": "D12"
+   },
+   "at": [
+    4,
+    9
+   ],
+   "category": "modules.dev-boards"
+  }
+ ],
+ "placedStandardComponents": [
+  {
+   "instanceId": "1ff2e851-9e95-4c74-93df-3f886ab37307",
+   "ref": "R1",
+   "definitionId": "resistor",
+   "from": [
+    22,
+    16
+   ],
+   "to": [
+    26,
+    16
+   ],
+   "value": "100"
+  },
+  {
+   "instanceId": "c2bacc20-9404-4591-a402-3a673b8e91d8",
+   "ref": "R2",
+   "definitionId": "resistor",
+   "from": [
+    1,
+    18
+   ],
+   "to": [
+    1,
+    22
+   ],
+   "value": "330"
+  }
+ ],
+ "placedAdvancedComponents": [
+  {
+   "instanceId": "ebf4a174-bb1d-47af-a2af-b4441ed25724",
+   "ref": "M1",
+   "definitionId": "hc-sr04",
+   "at": [
+    15,
+    6
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "9754c473-8073-4e21-87a8-1d857c19363d",
+   "ref": "BZ1",
+   "definitionId": "buzzer",
+   "at": [
+    23,
+    12
+   ],
+   "rotation": 0,
+   "rows": 1,
+   "cols": 1,
+   "value": "passive"
+  },
+  {
+   "instanceId": "3bbe7872-189e-461a-a04b-ec17c4e59a55",
+   "ref": "D1",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    6,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "f9f0f8bf-b7d1-4f66-87f9-f50b02ff77c6",
+   "ref": "D2",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    10,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "4c3ed1d5-5862-45b0-8632-e85b7882751d",
+   "ref": "D3",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    14,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "6097eef0-d8a0-4a4f-b392-99d6a5b46875",
+   "ref": "D4",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    18,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "6ccb2342-2e3f-4eb1-8b51-a8555c202c09",
+   "ref": "D5",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    22,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "e29ce827-fab2-43e9-b820-f83e90447995",
+   "ref": "D6",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    26,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  }
+ ],
+ "customIcs": [],
+ "requirements": {
+  "validate": true,
+  "components": [
+   {
+    "id": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+    "ref": "U1",
+    "name": "Arduino Nano",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "D13"
+     },
+     {
+      "pin": 2,
+      "label": "3V3"
+     },
+     {
+      "pin": 3,
+      "label": "REF"
+     },
+     {
+      "pin": 4,
+      "label": "A0"
+     },
+     {
+      "pin": 5,
+      "label": "A1"
+     },
+     {
+      "pin": 6,
+      "label": "A2"
+     },
+     {
+      "pin": 7,
+      "label": "A3"
+     },
+     {
+      "pin": 8,
+      "label": "A4"
+     },
+     {
+      "pin": 9,
+      "label": "A5"
+     },
+     {
+      "pin": 10,
+      "label": "A6"
+     },
+     {
+      "pin": 11,
+      "label": "A7"
+     },
+     {
+      "pin": 12,
+      "label": "5V"
+     },
+     {
+      "pin": 13,
+      "label": "RST"
+     },
+     {
+      "pin": 14,
+      "label": "GND"
+     },
+     {
+      "pin": 15,
+      "label": "VIN"
+     },
+     {
+      "pin": 16,
+      "label": "TX1"
+     },
+     {
+      "pin": 17,
+      "label": "RX0"
+     },
+     {
+      "pin": 18,
+      "label": "RST"
+     },
+     {
+      "pin": 19,
+      "label": "GND"
+     },
+     {
+      "pin": 20,
+      "label": "D2"
+     },
+     {
+      "pin": 21,
+      "label": "D3"
+     },
+     {
+      "pin": 22,
+      "label": "D4"
+     },
+     {
+      "pin": 23,
+      "label": "D5"
+     },
+     {
+      "pin": 24,
+      "label": "D6"
+     },
+     {
+      "pin": 25,
+      "label": "D7"
+     },
+     {
+      "pin": 26,
+      "label": "D8"
+     },
+     {
+      "pin": 27,
+      "label": "D9"
+     },
+     {
+      "pin": 28,
+      "label": "D10"
+     },
+     {
+      "pin": 29,
+      "label": "D11"
+     },
+     {
+      "pin": 30,
+      "label": "D12"
+     }
+    ],
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    }
+   },
+   {
+    "id": "ebf4a174-bb1d-47af-a2af-b4441ed25724",
+    "ref": "M1",
+    "name": "hc-sr04",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "VCC"
+     },
+     {
+      "pin": 2,
+      "label": "TRIG"
+     },
+     {
+      "pin": 3,
+      "label": "ECHO"
+     },
+     {
+      "pin": 4,
+      "label": "GND"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "hc-sr04"
+    }
+   },
+   {
+    "id": "9754c473-8073-4e21-87a8-1d857c19363d",
+    "ref": "BZ1",
+    "name": "buzzer",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "+"
+     },
+     {
+      "pin": 2,
+      "label": "−"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "buzzer"
+    }
+   },
+   {
+    "id": "1ff2e851-9e95-4c74-93df-3f886ab37307",
+    "ref": "R1",
+    "name": "resistor",
+    "pins": [
+     {
+      "pin": 1
+     },
+     {
+      "pin": 2
+     }
+    ],
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "100"
+    }
+   },
+   {
+    "id": "3bbe7872-189e-461a-a04b-ec17c4e59a55",
+    "ref": "D1",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "f9f0f8bf-b7d1-4f66-87f9-f50b02ff77c6",
+    "ref": "D2",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "4c3ed1d5-5862-45b0-8632-e85b7882751d",
+    "ref": "D3",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "6097eef0-d8a0-4a4f-b392-99d6a5b46875",
+    "ref": "D4",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "6ccb2342-2e3f-4eb1-8b51-a8555c202c09",
+    "ref": "D5",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "e29ce827-fab2-43e9-b820-f83e90447995",
+    "ref": "D6",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "c2bacc20-9404-4591-a402-3a673b8e91d8",
+    "ref": "R2",
+    "name": "resistor",
+    "pins": [
+     {
+      "pin": 1
+     },
+     {
+      "pin": 2
+     }
+    ],
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "330"
+    }
+   }
+  ],
+  "nets": [
+   {
+    "id": "net-1",
+    "name": "5V",
+    "pins": [
+     {
+      "componentId": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+      "pin": 12
+     },
+     {
+      "componentId": "ebf4a174-bb1d-47af-a2af-b4441ed25724",
+      "pin": 1
+     },
+     {
+      "componentId": "3bbe7872-189e-461a-a04b-ec17c4e59a55",
+      "pin": 2
+     },
+     {
+      "componentId": "f9f0f8bf-b7d1-4f66-87f9-f50b02ff77c6",
+      "pin": 2
+     },
+     {
+      "componentId": "4c3ed1d5-5862-45b0-8632-e85b7882751d",
+      "pin": 2
+     },
+     {
+      "componentId": "6097eef0-d8a0-4a4f-b392-99d6a5b46875",
+      "pin": 2
+     },
+     {
+      "componentId": "6ccb2342-2e3f-4eb1-8b51-a8555c202c09",
+      "pin": 2
+     },
+     {
+      "componentId": "e29ce827-fab2-43e9-b820-f83e90447995",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-2",
+    "name": "GND",
+    "pins": [
+     {
+      "componentId": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+      "pin": 14
+     },
+     {
+      "componentId": "ebf4a174-bb1d-47af-a2af-b4441ed25724",
+      "pin": 4
+     },
+     {
+      "componentId": "9754c473-8073-4e21-87a8-1d857c19363d",
+      "pin": 2
+     },
+     {
+      "componentId": "3bbe7872-189e-461a-a04b-ec17c4e59a55",
+      "pin": 3
+     },
+     {
+      "componentId": "f9f0f8bf-b7d1-4f66-87f9-f50b02ff77c6",
+      "pin": 3
+     },
+     {
+      "componentId": "4c3ed1d5-5862-45b0-8632-e85b7882751d",
+      "pin": 3
+     },
+     {
+      "componentId": "6097eef0-d8a0-4a4f-b392-99d6a5b46875",
+      "pin": 3
+     },
+     {
+      "componentId": "6ccb2342-2e3f-4eb1-8b51-a8555c202c09",
+      "pin": 3
+     },
+     {
+      "componentId": "e29ce827-fab2-43e9-b820-f83e90447995",
+      "pin": 3
+     }
+    ]
+   },
+   {
+    "id": "net-3",
+    "name": "ECHO",
+    "pins": [
+     {
+      "componentId": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+      "pin": 26
+     },
+     {
+      "componentId": "ebf4a174-bb1d-47af-a2af-b4441ed25724",
+      "pin": 3
+     }
+    ]
+   },
+   {
+    "id": "net-4",
+    "name": "TRIG",
+    "pins": [
+     {
+      "componentId": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+      "pin": 25
+     },
+     {
+      "componentId": "ebf4a174-bb1d-47af-a2af-b4441ed25724",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-5",
+    "name": "DATA",
+    "pins": [
+     {
+      "componentId": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+      "pin": 24
+     },
+     {
+      "componentId": "c2bacc20-9404-4591-a402-3a673b8e91d8",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-6",
+    "name": "BUZZ",
+    "pins": [
+     {
+      "componentId": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+      "pin": 21
+     },
+     {
+      "componentId": "1ff2e851-9e95-4c74-93df-3f886ab37307",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-7",
+    "name": "BZP",
+    "pins": [
+     {
+      "componentId": "9754c473-8073-4e21-87a8-1d857c19363d",
+      "pin": 1
+     },
+     {
+      "componentId": "1ff2e851-9e95-4c74-93df-3f886ab37307",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-8",
+    "name": "P2",
+    "pins": [
+     {
+      "componentId": "3bbe7872-189e-461a-a04b-ec17c4e59a55",
+      "pin": 1
+     },
+     {
+      "componentId": "f9f0f8bf-b7d1-4f66-87f9-f50b02ff77c6",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-9",
+    "name": "P1",
+    "pins": [
+     {
+      "componentId": "3bbe7872-189e-461a-a04b-ec17c4e59a55",
+      "pin": 4
+     },
+     {
+      "componentId": "c2bacc20-9404-4591-a402-3a673b8e91d8",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-10",
+    "name": "P3",
+    "pins": [
+     {
+      "componentId": "f9f0f8bf-b7d1-4f66-87f9-f50b02ff77c6",
+      "pin": 1
+     },
+     {
+      "componentId": "4c3ed1d5-5862-45b0-8632-e85b7882751d",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-11",
+    "name": "P4",
+    "pins": [
+     {
+      "componentId": "4c3ed1d5-5862-45b0-8632-e85b7882751d",
+      "pin": 1
+     },
+     {
+      "componentId": "6097eef0-d8a0-4a4f-b392-99d6a5b46875",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-12",
+    "name": "P5",
+    "pins": [
+     {
+      "componentId": "6097eef0-d8a0-4a4f-b392-99d6a5b46875",
+      "pin": 1
+     },
+     {
+      "componentId": "6ccb2342-2e3f-4eb1-8b51-a8555c202c09",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-13",
+    "name": "P6",
+    "pins": [
+     {
+      "componentId": "6ccb2342-2e3f-4eb1-8b51-a8555c202c09",
+      "pin": 1
+     },
+     {
+      "componentId": "e29ce827-fab2-43e9-b820-f83e90447995",
+      "pin": 4
+     }
+    ]
+   }
+  ],
+  "unused": []
+ },
+ "schematic": {
+  "symbols": [
+   {
+    "id": "ba8c699b-a8d9-4819-b1a9-80749c8968aa",
+    "ref": "U1",
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    },
+    "at": [
+     12,
+     14
+    ],
+    "rotation": 0
+   },
+   {
+    "id": "ebf4a174-bb1d-47af-a2af-b4441ed25724",
+    "ref": "M1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "hc-sr04"
+    },
+    "at": [
+     23,
+     12
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "9754c473-8073-4e21-87a8-1d857c19363d",
+    "ref": "BZ1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "buzzer"
+    },
+    "at": [
+     16,
+     44
+    ],
+    "rotation": 90
+   },
+   {
+    "id": "1ff2e851-9e95-4c74-93df-3f886ab37307",
+    "ref": "R1",
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "100"
+    },
+    "at": [
+     16,
+     31
+    ],
+    "rotation": 90
+   },
+   {
+    "id": "3bbe7872-189e-461a-a04b-ec17c4e59a55",
+    "ref": "D1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     26,
+     28
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "f9f0f8bf-b7d1-4f66-87f9-f50b02ff77c6",
+    "ref": "D2",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     37,
+     25
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "4c3ed1d5-5862-45b0-8632-e85b7882751d",
+    "ref": "D3",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     37,
+     16
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "6097eef0-d8a0-4a4f-b392-99d6a5b46875",
+    "ref": "D4",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     37,
+     7
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "6ccb2342-2e3f-4eb1-8b51-a8555c202c09",
+    "ref": "D5",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     6,
+     58
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "e29ce827-fab2-43e9-b820-f83e90447995",
+    "ref": "D6",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     6,
+     49
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "c2bacc20-9404-4591-a402-3a673b8e91d8",
+    "ref": "R2",
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "330"
+    },
+    "at": [
+     27,
+     22
+    ],
+    "rotation": 0
+   }
+  ],
+  "wires": [
+   {
+    "from": [
+     9,
+     18
+    ],
+    "to": [
+     8,
+     18
+    ]
+   },
+   {
+    "from": [
+     26,
+     11
+    ],
+    "to": [
+     27,
+     11
+    ]
+   },
+   {
+    "from": [
+     29,
+     28
+    ],
+    "to": [
+     30,
+     28
+    ]
+   },
+   {
+    "from": [
+     40,
+     25
+    ],
+    "to": [
+     41,
+     25
+    ]
+   },
+   {
+    "from": [
+     40,
+     16
+    ],
+    "to": [
+     41,
+     16
+    ]
+   },
+   {
+    "from": [
+     40,
+     7
+    ],
+    "to": [
+     41,
+     7
+    ]
+   },
+   {
+    "from": [
+     9,
+     58
+    ],
+    "to": [
+     10,
+     58
+    ]
+   },
+   {
+    "from": [
+     9,
+     49
+    ],
+    "to": [
+     10,
+     49
+    ]
+   },
+   {
+    "from": [
+     9,
+     20
+    ],
+    "to": [
+     8,
+     20
+    ]
+   },
+   {
+    "from": [
+     26,
+     14
+    ],
+    "to": [
+     27,
+     14
+    ]
+   },
+   {
+    "from": [
+     16,
+     46
+    ],
+    "to": [
+     16,
+     47
+    ]
+   },
+   {
+    "from": [
+     29,
+     29
+    ],
+    "to": [
+     30,
+     29
+    ]
+   },
+   {
+    "from": [
+     40,
+     26
+    ],
+    "to": [
+     41,
+     26
+    ]
+   },
+   {
+    "from": [
+     40,
+     17
+    ],
+    "to": [
+     41,
+     17
+    ]
+   },
+   {
+    "from": [
+     40,
+     8
+    ],
+    "to": [
+     41,
+     8
+    ]
+   },
+   {
+    "from": [
+     9,
+     59
+    ],
+    "to": [
+     10,
+     59
+    ]
+   },
+   {
+    "from": [
+     9,
+     50
+    ],
+    "to": [
+     10,
+     50
+    ]
+   },
+   {
+    "from": [
+     15,
+     12
+    ],
+    "to": [
+     16,
+     12
+    ]
+   },
+   {
+    "from": [
+     26,
+     12
+    ],
+    "to": [
+     27,
+     12
+    ]
+   },
+   {
+    "from": [
+     15,
+     11
+    ],
+    "to": [
+     16,
+     11
+    ]
+   },
+   {
+    "from": [
+     26,
+     13
+    ],
+    "to": [
+     27,
+     13
+    ]
+   },
+   {
+    "from": [
+     15,
+     16
+    ],
+    "to": [
+     16,
+     16
+    ]
+   },
+   {
+    "from": [
+     16,
+     29
+    ],
+    "to": [
+     16,
+     28
+    ]
+   },
+   {
+    "from": [
+     16,
+     42
+    ],
+    "to": [
+     16,
+     41
+    ]
+   },
+   {
+    "from": [
+     25,
+     22
+    ],
+    "to": [
+     24,
+     22
+    ]
+   },
+   {
+    "from": [
+     29,
+     22
+    ],
+    "to": [
+     30,
+     22
+    ]
+   },
+   {
+    "from": [
+     29,
+     30
+    ],
+    "to": [
+     30,
+     30
+    ]
+   },
+   {
+    "from": [
+     29,
+     27
+    ],
+    "to": [
+     30,
+     27
+    ]
+   },
+   {
+    "from": [
+     40,
+     27
+    ],
+    "to": [
+     41,
+     27
+    ]
+   },
+   {
+    "from": [
+     40,
+     24
+    ],
+    "to": [
+     41,
+     24
+    ]
+   },
+   {
+    "from": [
+     40,
+     18
+    ],
+    "to": [
+     41,
+     18
+    ]
+   },
+   {
+    "from": [
+     40,
+     15
+    ],
+    "to": [
+     41,
+     15
+    ]
+   },
+   {
+    "from": [
+     40,
+     9
+    ],
+    "to": [
+     41,
+     9
+    ]
+   },
+   {
+    "from": [
+     40,
+     6
+    ],
+    "to": [
+     41,
+     6
+    ]
+   },
+   {
+    "from": [
+     9,
+     60
+    ],
+    "to": [
+     10,
+     60
+    ]
+   },
+   {
+    "from": [
+     9,
+     57
+    ],
+    "to": [
+     10,
+     57
+    ]
+   },
+   {
+    "from": [
+     9,
+     51
+    ],
+    "to": [
+     10,
+     51
+    ]
+   },
+   {
+    "from": [
+     16,
+     28
+    ],
+    "to": [
+     16,
+     16
+    ]
+   },
+   {
+    "from": [
+     24,
+     22
+    ],
+    "to": [
+     20,
+     22
+    ]
+   },
+   {
+    "from": [
+     20,
+     22
+    ],
+    "to": [
+     20,
+     13
+    ]
+   },
+   {
+    "from": [
+     41,
+     18
+    ],
+    "to": [
+     41,
+     24
+    ]
+   },
+   {
+    "from": [
+     41,
+     9
+    ],
+    "to": [
+     41,
+     15
+    ]
+   },
+   {
+    "from": [
+     10,
+     51
+    ],
+    "to": [
+     10,
+     57
+    ]
+   },
+   {
+    "from": [
+     16,
+     33
+    ],
+    "to": [
+     16,
+     41
+    ]
+   },
+   {
+    "from": [
+     15,
+     13
+    ],
+    "to": [
+     20,
+     13
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     8,
+     18
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     27,
+     11
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     30,
+     28
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     41,
+     25
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     41,
+     16
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     41,
+     7
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     10,
+     58
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     10,
+     49
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     8,
+     20
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     27,
+     14
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     16,
+     47
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     30,
+     29
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     41,
+     26
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     41,
+     17
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     41,
+     8
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     10,
+     59
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     10,
+     50
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "TRIG",
+    "at": [
+     16,
+     12
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "TRIG",
+    "at": [
+     27,
+     12
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "ECHO",
+    "at": [
+     16,
+     11
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "ECHO",
+    "at": [
+     27,
+     13
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "BUZZ",
+    "at": [
+     16,
+     28
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "BZP",
+    "at": [
+     16,
+     41
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "DATA",
+    "at": [
+     24,
+     22
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "P1",
+    "at": [
+     30,
+     22
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P1",
+    "at": [
+     30,
+     30
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P2",
+    "at": [
+     30,
+     27
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P2",
+    "at": [
+     41,
+     27
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P3",
+    "at": [
+     41,
+     18
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P4",
+    "at": [
+     41,
+     9
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P5",
+    "at": [
+     41,
+     6
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P5",
+    "at": [
+     10,
+     60
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P6",
+    "at": [
+     10,
+     51
+    ],
+    "rotation": 0
+   }
+  ],
+  "noConnects": [],
+  "texts": []
+ }
+}

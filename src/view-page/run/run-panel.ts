@@ -3,11 +3,13 @@ import {channelText, controlMatters, knobText, shareOf, spanText, SPEEDS, speedT
 import {css, partSummary, positionNames, roundUp, sentence, shortAmps, shortVolts, voltageColor} from "../../simulation-view";
 import {icon, type IconName} from "../view-icons";
 import {button, element, say} from "./elements";
+import {screenView, talkView} from "./run-parts";
+import {programmed, programView} from "./run-programs";
 import type {RunningCircuit, RunShow} from "./running-circuit";
 
-// Beside the running circuit: pausing it and how fast it goes, what's wrong with it, the scope, its
-// supplies, switches and knobs, what each part is doing and what was taken for granted. Its parts are made
-// once for a circuit, each with what brings it up to date (`live`) as the circuit runs.
+// Beside the running circuit: pausing it and how fast it goes, what's wrong with it, its programs, the
+// scope, its supplies, switches and knobs, what each part is doing and what was taken for granted. Its
+// parts are made once for a circuit, each with what brings it up to date (`live`) as the circuit runs.
 
 // How many places a slider has from one end to the other.
 const PLACES = 400;
@@ -30,18 +32,23 @@ export class RunPanel {
   private ofCircuit: (() => void)[] = [];
   private readonly circuitParts = element("div");
   private readonly letGoOfScope: () => void;
+  // The programs', which stay while the same parts have one: someone may be reading them.
+  private readonly programs = element("div");
+  private ofPrograms: {parts: string; updates: (() => void)[]} = {parts: "", updates: []};
+  private drawn: (() => void)[] = [];
 
   constructor(private readonly run: RunningCircuit, close: () => void) {
     const canvas = element("canvas", "view-run-screen");
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "Voltages over time");
     this.letGoOfScope = run.scope.attach(canvas);
-    this.element.append(this.player(close), this.problems(), this.scope(canvas), this.circuitParts);
+    this.element.append(this.player(close), this.problems(), this.programs, this.scope(canvas), this.circuitParts);
     this.built();
   }
 
   close() {
     this.letGoOfScope();
+    for (const stop of this.drawn) stop();
     this.element.remove();
   }
 
@@ -49,6 +56,8 @@ export class RunPanel {
   built() {
     const {circuit, error} = this.run.played.runner;
     this.ofCircuit = [];
+    for (const stop of this.drawn.splice(0)) stop();
+    if (circuit) this.showPrograms(circuit);
     if (!circuit?.parts.length) {
       const says = error ? "This circuit couldn't be worked out." : circuit ? "There's nothing on it to run." : "Starting the simulator…";
       this.circuitParts.replaceChildren(card(undefined, element("p", "view-note-line", says)));
@@ -61,7 +70,18 @@ export class RunPanel {
   /** Brings all it says up to date. */
   told() {
     for (const update of this.live) update();
+    for (const update of this.ofPrograms.updates) update();
     for (const update of this.ofCircuit) update();
+  }
+
+  private showPrograms(circuit: SimulationCircuit) {
+    const having = programmed(circuit), parts = having.map(({id, ref}) => `${id} ${ref}`).join("\n");
+    if (parts === this.ofPrograms.parts) return;
+    const made = having.map(({id, ref, name}) => programView(this.run, id, ref, name));
+    this.ofPrograms = {parts, updates: made.map(({update}) => update)};
+    const list = element("ul", "view-run-inputs");
+    list.append(...made.map(item => item.element));
+    this.programs.replaceChildren(...made.length ? [card(heading(made.length > 1 ? "Programs" : "Program", "code"), list)] : []);
   }
 
   // --- The player ---
@@ -210,7 +230,8 @@ export class RunPanel {
   private inputs(circuit: SimulationCircuit): HTMLElement {
     const list = element("ul", "view-run-inputs");
     list.append(...circuit.supplies.map((_, i) => this.supply(circuit, i)));
-    for (const part of new Set(circuit.controls.map(control => control.part))) {
+    const talking = circuit.parts.flatMap(({talks}, part) => talks ? [part] : []);
+    for (const part of [...new Set([...circuit.controls.map(control => control.part), ...talking])].sort((a, b) => a - b)) {
       const item = this.partControls(circuit, part);
       if (item) list.append(item);
     }
@@ -250,29 +271,31 @@ export class RunPanel {
   private partControls(circuit: SimulationCircuit, part: number): HTMLElement | undefined {
     const {ref, name, byHand} = circuit.parts[part];
     const own = circuit.controls.flatMap((control, index) => control.part === part && !control.fine ? [{control, index}] : []);
-    if (!own.length) return undefined;
+    const talk = talkView(this.run, circuit, part);
+    if (!own.length && !talk) return undefined;
     const item = element("li");
+    if (talk) this.ofCircuit.push(talk.update);
     const head = element("div", "view-run-input-head");
     head.append(element("strong", "", ref), element("span", "", name));
     const says = byHand ? [element("p", "view-note-line", `${sentence(byHand)}.`)] : [];
-    if (own.length === 1 && own[0].control.kind !== "slider") {
-      head.append(this.control(circuit, own[0].index));
-      item.append(head);
+    if (own.length <= 1 && own[0]?.control.kind !== "slider") {
+      if (own.length) head.append(this.control(circuit, own[0].index));
+      item.append(head, ...talk ? [talk.element] : []);
       return item;
     }
     const keys = own.length > MANY && own.every(({control}) => control.kind === "button");
-    const rows = keys ? element("div", `view-run-keys${own.length === 12 ? " is-phone" : ""}`) : element("div");
+    const rows = keys ? element("div", `view-run-keys${own.length % 3 === 0 ? " is-phone" : ""}`) : element("div");
     rows.append(...own.map(({control, index}) => keys ? this.key(control.label, index) : this.controlRow(circuit, index)));
     // One that only matters while another is set to something isn't one more thing to set.
     if (keys || own.filter(({control}) => !control.only).length <= MANY) {
-      item.append(head, ...says, rows);
+      item.append(head, ...says, rows, ...talk ? [talk.element] : []);
       return item;
     }
     const fold = element("details"), summary = element("summary");
     head.append(icon("chevron-right", "view-icon view-run-arrow"));
     summary.append(head, ...says);
     fold.append(summary, rows);
-    item.append(fold);
+    item.append(fold, ...talk ? [talk.element] : []);
     return item;
   }
 
@@ -288,7 +311,7 @@ export class RunPanel {
   private control(circuit: SimulationCircuit, index: number): HTMLElement {
     const {run} = this;
     const control = circuit.controls[index];
-    if (control.kind === "button") return this.key("Press", index);
+    if (control.kind === "button") return this.key(control.label, index);
     if (control.kind === "slider") {
       const holder = element("span", "view-run-knob"), text = element("output");
       const slider = range(control.label, PLACES, place => run.work(index, Number(valueAtShare(control, place / PLACES).toPrecision(3))));
@@ -360,6 +383,12 @@ export class RunPanel {
       const item = element("li");
       item.append(element("strong", "", ref), element("span", "", value ?? name), now);
       list.append(item);
+      circuit.screens.forEach(({part}, i) => {
+        const screen = part === index ? screenView(run, circuit, i) : undefined;
+        if (!screen) return;
+        item.append(screen.element);
+        this.drawn.push(run.eachFrame(screen.draw));
+      });
       this.ofCircuit.push(() => {
         const {frame, told: {statuses}} = run.played.runner;
         if (frame) say(now, partSummary(circuit, frame, index, statuses[index]));

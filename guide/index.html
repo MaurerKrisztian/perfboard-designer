@@ -1106,9 +1106,27 @@
           </ul>
           <p>
             Values are typical ones for each part, and what had to be assumed is listed under Taken for granted.
-            An Arduino or other dev board doesn't run its program here: set each of its wired pins by hand, to
-            high, low, blink or PWM. What displays show and data sent between modules aren't simulated either. Real
-            parts vary, so still power up the real board the careful way.
+            Real parts vary, so still power up the real board the careful way.
+          </p>
+          <p>
+            <strong>Run your first sketch.</strong> Place an Arduino Nano, select it and press <strong>Code</strong>
+            (<kbd>U</kbd>). Choose <strong>Blink</strong>, then <strong>Run</strong>. The simulator supplies USB
+            power, so you can watch the onboard LED blink before you add a single wire. Change the delay and press
+            <strong>Run</strong> again to try it. If the new sketch has mistakes, the previous one keeps running.
+          </p>
+          <p>
+            You can also paste your own code. Use <code>Serial.println()</code> to send readings to the serial
+            monitor or print numbers on separate lines to see them in the plotter. Your browser downloads the
+            compiler when needed and compiles the sketch locally. Most libraries download directly from Arduino
+            on first use. See <a href="../arduino/">compiler sources and licenses</a>.
+            The project includes the source files, so
+            remove passwords and other secrets before sharing it.
+          </p>
+          <p>
+            Sketches run on supported AVR boards, including the Nano, Micro, Pro Micro, Pro Mini and Feather 32u4,
+            and on bare ATmega328P and supported ATtiny chips. ATtiny simulation doesn't yet support I2C or SPI.
+            For 32-bit boards such as the ESP32 and Pico, you can edit and download code, and set wired pins
+            by hand to high, low, blink or PWM.
           </p>
           <p>
             The page a <a href="#saving">view link</a> opens has it too, as <strong>See it run</strong>, so anyone you

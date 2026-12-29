@@ -121,10 +121,7 @@ const comparator = (units: {plus: number; minus: number; out: number}[], usual: 
       if (!b.used(plus, minus, out)) return [];
       const [a, c, output] = [b.pin(plus), b.pin(minus), b.pin(out)];
       const pull = b.device(new Pull(output, gnd, 45, 0.018, 0, powered && memory.low[i]));
-      const show = () => {
-        pull.on = powered && memory.low[i];
-        b.circuit.jumped = true;
-      };
+      const show = () => pull.turn(powered && memory.low[i]);
       let higher = !memory.low[i], count = 0;
       const follow = () => {
         const change = ++count;

@@ -112,6 +112,17 @@ function fitZoom(): number | undefined {
   return Math.min(availableWidth / Canvas.drawingWidth, availableHeight / Canvas.drawingHeight) * 0.95;
 }
 
+// Does something that leaves the board more or less room on the page (a panel opened or dragged wider).
+// Once that has settled the board is fitted again if it was, or if all of it showed and no longer would.
+export function keepBoardInView(change: () => void) {
+  const shows = (room: number | undefined) => room !== undefined && ViewState.zoom * 0.95 <= room;
+  const whole = shows(fitZoom());
+  change();
+  setTimeout(() => {
+    if (ViewState.fitMode || (whole && !shows(fitZoom()))) fitToScreen(true);
+  }, 80);
+}
+
 // With Fit on, the board stays fitted when a part reaches past its edge and the canvas grows.
 export function keepFitAsMarginChanges() {
   onBoardMarginChange(() => {

@@ -1,0 +1,50 @@
+// A parking sensor: driven up to the wall and back, its beeps as the page plays them, then the plotter.
+const { narrator } = require("../../../lib/narrator.cjs");
+const { tapSound, collectSound } = require("../../../lib/sound-tap.cjs");
+const { options, projects, start, calm, cam, zoomable, control, dial, drag } = require("./code.cjs");
+
+module.exports = async (d) => {
+  const { page } = d;
+  await zoomable(d);
+  await tapSound(d);
+  await d.open("Parking sensor", projects.parking());
+  await start(d);
+  await calm(d);
+  const sound = page.locator(".sim-shows button", { hasText: "Sound" });
+  if ((await sound.getAttribute("aria-pressed")) !== "true") await sound.click();
+  await page.keyboard.press("u");
+  await d.wait(2500);
+  // Off to 130 cm, where it's quiet.
+  await dial(d, await control(d, "parking", "M1.distance"), 38, 500, { glide: 2 });
+  await d.glideTo(480, 750, 4);
+  await d.wait(1200);
+  d.rollCamera();
+  const n = narrator(d, "04-parking");
+  await n.chapter("Hear it", { num: 4, sub: "Ultrasound, smart LEDs and a buzzer", showFor: 3800 });
+  await d.wait(300);
+  await n.line("park_1");
+  await n.leaving(1800);
+  const { x, y } = await control(d, "parking", "M1.distance");
+  await d.glideTo(x, y, 20);
+  await n.done();
+  await n.line("park_2");
+  await cam(d, { x: 470, y: 420, scale: 1.4, ms: 900 });
+  const at = await control(d, "parking", "M1.distance");
+  await dial(d, at, -56, 5000, { glide: 4, keep: true });
+  await d.wait(1100);
+  await drag(d, at, 0, 1500, -56);
+  await page.mouse.up();
+  await cam(d, { ms: 700 });
+  await d.wait(300);
+  await d.glideToElement(page.locator(".lower-tabs button", { hasText: "Plotter" }), 16);
+  await page.locator(".lower-tabs button", { hasText: "Plotter" }).click();
+  await n.line("park_3");
+  await d.wait(400);
+  await cam(d, { x: 1180, y: 660, scale: 1.7, ms: 1100 });
+  await n.done(300);
+  const beeps = await collectSound(d, "04-parking");
+  if (!beeps.length) throw new Error("It didn't beep");
+  n.sounds(beeps, -29);
+  await n.finish(700);
+};
+module.exports.options = options;

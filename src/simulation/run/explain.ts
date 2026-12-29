@@ -1,3 +1,4 @@
+import type {MachineNotice} from "../../emulator";
 import {quantity} from "../models/values";
 import type {SimulationCircuit, SimulationFrame} from "./simulation";
 
@@ -8,7 +9,7 @@ import type {SimulationCircuit, SimulationFrame} from "./simulation";
 
 export interface SimulationNotice {
   // What kind it is, for a program: one kind keeps its name.
-  kind: "no-supply" | "short" | "overload" | "backwards" | "unpowered" | "low-supply" | "ground-apart" | "floating" | "not-simulated" | "assumed";
+  kind: "no-supply" | "short" | "overload" | "backwards" | "unpowered" | "low-supply" | "ground-apart" | "program" | "floating" | "not-simulated" | "assumed";
   // "error": it wouldn't work, or not for long. "warning": likely a mistake. "note": worth knowing.
   level: "error" | "warning" | "note";
   // What it's about: places in the circuit's lists.
@@ -31,7 +32,7 @@ const LEVELS = {error: 0, warning: 1, note: 2};
 
 /** What there is to say about a circuit as it was in a frame, the worst first. */
 export function explain(circuit: SimulationCircuit, frame: SimulationFrame): SimulationNotice[] {
-  const notices = [...supplyNotices(circuit, frame), ...limitNotices(circuit, frame), ...chipNotices(circuit, frame), ...restNotices(circuit)];
+  const notices = [...supplyNotices(circuit, frame), ...limitNotices(circuit, frame), ...chipNotices(circuit, frame), ...programNotices(circuit, frame), ...restNotices(circuit)];
   return notices.sort((a, b) => LEVELS[a.level] - LEVELS[b.level]);
 }
 
@@ -158,6 +159,25 @@ function chipNotices(circuit: SimulationCircuit, frame: SimulationFrame): Simula
     });
   }
   return notices;
+}
+
+// What a program did wrong as it ran: what its chip does then, and what's mostly behind it.
+const FAULTS: Record<MachineNotice, [level: SimulationNotice["level"], text: string, advice: string]> = {
+  stack: ["error", "program ran out of memory, so what it does from there on can't be trusted.", "Use fewer or smaller arrays and Strings, and keep texts out of memory with F(\"…\")"],
+  crash: ["error", "program ran off into nowhere.", "Look for something written past the end of an array, or a function that calls itself without end"],
+  watchdog: ["warning", "program was started again by its watchdog, as it didn't call wdt_reset() in time.", "Call wdt_reset() more often, or give it longer"],
+};
+
+function programNotices({parts}: SimulationCircuit, {faults}: SimulationFrame): SimulationNotice[] {
+  return [
+    ...parts.flatMap(({ref, program}, part): SimulationNotice[] => program === "mistakes" ? [{
+      kind: "program", level: "error", part, text: `${ref}'s program has mistakes, so it isn't running.`, advice: "Open its program to see them",
+    }] : program === "failed" ? [{kind: "program", level: "error", part, text: `${ref}'s program couldn't be compiled, so it isn't running.`}] : []),
+    ...faults.map(({part, kind}): SimulationNotice => {
+      const [level, text, advice] = FAULTS[kind];
+      return {kind: "program", level, part, text: `${parts[part].ref}'s ${text}`, advice};
+    }),
+  ];
 }
 
 function restNotices({parts, supplies}: SimulationCircuit): SimulationNotice[] {

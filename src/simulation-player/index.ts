@@ -7,6 +7,8 @@ export {type ProbePlace, probesOn, type ScopeChannel, withChannel, withoutChanne
 export {controlMatters, hintFor, knobText, shareOf, valueAtShare, workByHand} from "./controls";
 export {SimulationPicture} from "./picture";
 export {PlayedCircuit, type PlayedListener} from "./played";
+export {type LoadedProgram, ProgramTexts} from "./programs";
+export {plottedIn, type SerialLine, SerialLog} from "./serial";
 export {channelText, largest, Scope, type ScopeReading, type ScopeRow, type ScopeSettings, spanText} from "./scope";
 export {SimulationSound} from "./sound";
 export {circuitTime, type SpeedAdvice, speedAdvice, SPEEDS, speedText} from "./speed";

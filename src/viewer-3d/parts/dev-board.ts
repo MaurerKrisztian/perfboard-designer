@@ -1,5 +1,5 @@
 import {Group} from "three";
-import {catalogDevBoard, DEV_BOARD_EDGE, LED_LIGHTS, PIN_NAME_ROOM, PIN_NAMES_IN, plainBoard} from "../../parts/dev-boards";
+import {catalogBoardLeds, catalogDevBoard, DEV_BOARD_EDGE, type DevBoardLed, LED_LIGHTS, PIN_NAME_ROOM, PIN_NAMES_IN, plainBoard} from "../../parts/dev-boards";
 import {PITCH, SceneKit} from "../scene-kit";
 import {rectangle} from "../shapes";
 import {MODULE_BOARD_TOP, moduleJoints, modulePosts, printPads} from "./custom-module";
@@ -31,8 +31,6 @@ interface DevBoard {
 const padRow = (count: number, z: number, pitch = 2): Drill[] =>
   Array.from({length: count}, (_, i) => ({x: (i - (count - 1) / 2) * pitch, z, r: 0.45, ring: 0.36}));
 
-const {red: RED, green: GREEN, blue: BLUE, amber: AMBER} = LED_LIGHTS;
-
 // The radio modules the ESP boards carry, soldered on by their edges with the antenna toward pin 1's end.
 const esp8266 = (on: BoardParts, z: number, depth = 24) =>
   on.radio(0, z, [16, depth], {key: `esp12:${depth}`, mask: "#15304f", antenna: 6.4, can: [12.2, depth - 9.4], marks: ["ESP8266", "ESP-12", "2.4 GHz"], pads: 8});
@@ -45,14 +43,12 @@ const esp32V1 = (radioWidth: number): DevBoard => ({
     esp32(on, -end + 12.5, radioWidth, "ESP32", ["WROOM-32", "Wi-Fi  BT"]);
     on.regulator(-4.4, 11.2, 0, {size: [3, 5, 1.6]});
     on.flatChip(4.4, 10.8, 4.4, {pads: 7, mark: "CP2102"});
-    on.led(0.2, 10.2, RED, 90);
-    on.led(0.2, 12.7, BLUE, 90);
     for (const side of [-1, 1]) on.button(side * 5.9, 16.6, 90, {size: [4, 3], height: 1.8});
     on.usb("micro", 0, end + PROUD, 180);
   },
 });
 
-export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
+const LOOKS: Record<string, DevBoard> = {
   "arduino-nano": {
     mask: "#174f86", name: [11.4, 1.5],
     parts(on, end) {
@@ -63,7 +59,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
       on.crystal(-2.8, 0.9, 0, [3.2, 1.6]);
       on.capacitor(2.9, 0.9);
       on.button(0, 4.4, 0, {color: "#e9e7df"});
-      [AMBER, AMBER, RED, GREEN].forEach((color, i) => on.led((i - 1.5) * 2.1, 8.4, color, 90));
       on.header(0, 15.9, 3, 2);
     },
   },
@@ -71,8 +66,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
     mask: "#0d6079", name: [4.6, 1.5],
     parts(on, end) {
       on.usb("micro", 0, -end - PROUD);
-      on.led(-3.4, -13.6, GREEN, 90);
-      on.led(3.4, -13.6, AMBER, 90);
       on.button(0, -11.4, 0, {size: [4.4, 3], height: 1.8, color: "#e9e7df"});
       on.flatChip(0, -5, 6.6, {pads: 8, mark: "SAMD21"});
       on.small("rcrc", 90, [-3.2, 0.6], [-1.1, 0.6], [1.1, 0.6], [3.2, 0.6]);
@@ -85,7 +78,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
     mask: "#0d6f78", name: [8.6, 1.5],
     parts(on, end) {
       on.usb("micro", 0, -end - PROUD);
-      [AMBER, AMBER, GREEN].forEach((color, i) => on.led((i - 1) * 2.3, -15.4, color, 90));
       on.regulator(0, -10.6, 90);
       on.flatChip(0, -2.6, 6.8, {pads: 11, mark: "32U4"});
       on.small("crc", 90, [-3.4, 2.6], [0, 2.6], [3.4, 2.6]);
@@ -103,8 +95,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
       on.crystal(0, 4.4, 0, [3.2, 2.5]);
       on.small("cc", 90, [-3.2, 4.4], [3.2, 4.4]);
       on.sot(-2.6, 12.2, 90);
-      on.led(0.6, 12.2, GREEN, 90);
-      on.led(3, 12.2, RED, 90);
     },
   },
   "stm32-blue-pill": {
@@ -121,8 +111,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
       on.crystal(-2.4, 7.8, 0, [3.2, 1.5]);
       on.sot(2.4, 8, 90);
       on.small("rcr", 90, [-3, 11.4], [0, 11.4], [3, 11.4]);
-      on.led(-2.2, 15.6, RED);
-      on.led(2.2, 15.6, GREEN);
     },
   },
   "stm32-black-pill": {
@@ -137,7 +125,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
       on.crystal(2.4, 2.6, 0, [3.2, 1.5]);
       on.small("ccrc", 90, [-3.3, 6.6], [-1.1, 6.6], [1.1, 6.6], [3.3, 6.6]);
       on.sot(-2.4, 11, 90);
-      on.led(2.4, 11, BLUE);
     },
   },
   "teensy-40": {
@@ -145,9 +132,7 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
     drills: end => padRow(5, end - END, 1.75),
     parts(on, end) {
       on.usb("micro", 0, -end - PROUD);
-      on.led(-3.3, -12, AMBER, 90);
       on.small("cr", 90, [-1.1, -12], [1.1, -12]);
-      on.led(3.3, -12, RED, 90);
       on.flatChip(0, -4.8, 8.4, {pads: 0, height: 1.1, mark: "RT1062"});
       on.small("cccc", 90, [-3.3, 1.5], [-1.1, 1.5], [1.1, 1.5], [3.3, 1.5]);
       on.chip(-0.6, 5, {size: [3.4, 3.8], height: 1.3, legs: 4, pitch: 0.9, reach: 0.8, turn: 90});
@@ -159,8 +144,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
     mask: "#17191c", name: [8.6, 1.3], nameRoom: 1.9,
     parts(on, end) {
       on.usb("c", 0, -end - PROUD);
-      on.led(-2.4, -2.6, GREEN);
-      on.led(2.4, -2.6, BLUE);
       on.shield(0, 2.6, 7.6, 8.6, 1.5, ["XIAO", "Seeed"]);
     },
   },
@@ -172,7 +155,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
     print: print => print.frame(0, 1.2, 9.4, 9.4, 0, 0.12),
     parts(on, end) {
       on.usb("micro", 0, -end - PROUD);
-      on.led(-4.4, -18.4, GREEN, 90);
       on.button(-1.6, -15.2, 0, {size: [4.4, 3.4], height: 2, color: "#f0eee6"});
       on.flatChip(3.6, -13.4, 2.6, {pads: 5});
       on.coil(3.6, -17.4, 2.6, 1.3);
@@ -239,7 +221,6 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
       on.regulator(-5, 9);
       on.flatChip(4.6, 8.6, 5, {pads: 7, mark: "CP2102N"});
       on.small("rcrcrc", 90, [-0.2, 6.6], [-0.2, 9.6], [-6.6, 15], [-3, 15], [3, 15], [6.6, 15]);
-      on.led(0, 14.8, RED, 90);
       for (const side of [-1, 1]) on.button(side * 6.8, 19.6, 0, {size: [5, 3.4], height: 2});
       on.usb("micro", 0, end + PROUD, 180);
     },
@@ -258,10 +239,22 @@ export const DEV_BOARD_LOOKS: Record<string, DevBoard> = {
   },
 };
 
+// Its little lights, which src/parts/dev-boards.ts places, as they're lit there while it runs.
+const RADIO_LIFT = 0.8;
+const withLights = (look: DevBoard, lights: readonly DevBoardLed[]): DevBoard => ({
+  ...look,
+  parts(on, end) {
+    look.parts(on, end);
+    for (const {at: [x, z], color, along, radio} of lights) on.led(x, z, LED_LIGHTS[color], along ? 90 : 0, radio ? RADIO_LIFT : 0);
+  },
+});
+
+export const DEV_BOARD_LOOKS: Record<string, DevBoard> = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, withLights(look, catalogBoardLeds(id))]));
+
 // A board for any size (plainBoard() in src/parts/dev-boards.ts).
 function plainLook(width: number, length: number): DevBoard {
   const {mask, name, usb, chip, button, lights} = plainBoard(width, length);
-  return {
+  return withLights({
     mask, name,
     parts(on, end) {
       if (usb) on.usb("micro", 0, -end - PROUD);
@@ -270,9 +263,8 @@ function plainLook(width: number, length: number): DevBoard {
         on.chip(0, at, {size: [size * 0.8, size * 0.8], height: 1.1, legs: 8, pitch: size * 0.08, four: true, reach: size * 0.1, legWidth: size * 0.042, turn});
       }
       if (button !== undefined) on.button(0, button, 0, {size: [5, 3], height: 1.9});
-      if (lights !== undefined) [AMBER, RED, GREEN].forEach((color, i) => on.led((i - 1) * 2.3, lights, color, 90));
     },
-  };
+  }, lights);
 }
 
 // The catalog's own board of that name, if it's that size too.

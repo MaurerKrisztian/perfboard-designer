@@ -1,4 +1,5 @@
-import {seenBrightness, type SimulationCircuit, type SimulationFrame} from "./simulation";
+import {seenBrightness} from "./meter";
+import type {SimulationCircuit, SimulationFrame} from "./simulation";
 
 // What a circuit does, for someone looking at it, listening to it and feeling it: which lights are
 // on, how bright and how often they blink, what the digits show, what sounds and at what pitch, how

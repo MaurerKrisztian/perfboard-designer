@@ -247,6 +247,20 @@ that end up under a dev board.
   At 320, 360 and 390 CSS pixels, check Help, the project name and the three workspace labels.
   Fit a Full board, check column 63 is visible, then select a hole and use **Zoom**.
 
+### Microcontroller checks
+
+- Place a Nano without wires, open **Code** and run **Blink**. Change the delay and run again.
+  Then use a sketch that prints a line in setup and echoes the serial input in loop. Send a line,
+  check the reply and repeat on the shared board using **See it run**.
+- Save and reopen the project. Its version should be 20 with a sketch. Check the source and extra
+  tabs after an MCP board edit. Removing the last sketch should restore the circuit's minimum version.
+  An older reader should refuse the version 20 file before an edit can discard the source.
+- On a narrow touch screen, check the board reference, Run and Stop controls and the serial line-ending
+  menu. Try the on-screen keyboard in portrait and landscape. Include Safari on a real device when
+  available. WebKit device profiles exercise the engine and viewport but omit the native keyboard.
+- A local-only browser test needs to allow the site's URLs and local `blob:` modules for the compiler.
+  Run `node --test tests/simulation-load.mjs` separately to measure large circuits and multiple boards.
+
 ### Header mounting sides
 
 - Place a male and a female header on a perfboard. Name pin 1, connect it, then choose

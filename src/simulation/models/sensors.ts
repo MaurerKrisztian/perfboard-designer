@@ -1,18 +1,20 @@
 import type {Terminal} from "../engine/circuit";
 import {Diode, Pull, Regulator} from "../engine/devices";
 import type {SimPart} from "../netlist/netlist";
+import {DATA_SENSORS} from "./data-sensors";
 import {junction} from "./diodes";
+import {irReceiver} from "./infrared";
 import {HCT, LogicChip} from "./logic";
 import {type PartBuilder, type PartModel, pinsBy} from "./part-builder";
 import {quantity} from "./values";
 
-// What tells a circuit of the world round it: how warm it is, how near something is, a sound, a
-// remote's press. That world is a slider or a button here, and the sensor does with its pins what the
-// real one would: a voltage, a pulse as long as an echo takes, a remote's code. Those that only
-// answer a program asking them (a DS18B20, a DHT22) have nobody to ask here: they wait, and say what
-// they'd need to be read at all.
+// What tells a circuit of the world round it: how warm it is, how near something is, a sound. That world
+// is a slider or a button here, and the sensor does with its pins what the real one would: a voltage, a
+// pulse as long as an echo takes. Those that send a program numbers when it asks for them are in
+// data-sensors.ts, and what hears a remote in infrared.ts.
 
 type Volts = Float64Array;
+type Pins = Record<"vdd" | "data" | "gnd", [number, ...string[]]>;
 
 /** An output of a board that makes its own lower voltage, as those with a 3.3 V chip on them do: high
  *  is that voltage, not the board's supply. */
@@ -20,9 +22,8 @@ function ownOutput(b: PartBuilder, output: Terminal, plus: Terminal, minus: Term
   const up = b.device(new Regulator(plus, minus, output, {volts, dropout: 0.2, ohms, limit: 0.03}, false, false));
   const down = b.contact(output, minus, false, ohms);
   return (level: boolean | undefined) => {
-    up.on = level === true;
+    up.turn(level === true);
     down.set(level === false);
-    b.circuit.jumped = true;
   };
 }
 
@@ -43,15 +44,10 @@ const lm35: PartModel = {
     const supply = b.supply(vs, gnd, lm35Range(b.part));
     b.resistor(vs, gnd, 5 / 60e-6);
     // It gives up to 10 mA, and takes back next to none.
-    const spec = {volts: 0, dropout: 1.4, ohms: 0.5, limit: 0.01};
-    const output = b.device(new Regulator(vs, gnd, out, spec));
+    const output = b.device(new Regulator(vs, gnd, out, {volts: 0, dropout: 1.4, ohms: 0.5, limit: 0.01}));
     b.resistor(out, gnd, 50e3);
     b.stray(out, gnd, 50e-12);
-    const warm = (celsius: number) => {
-      spec.volts = Math.max(0, offset + celsius / 100);
-      output.changed();
-      b.circuit.jumped = true;
-    };
+    const warm = (celsius: number) => output.set({volts: Math.max(0, offset + celsius / 100)});
     let celsius = b.control({id: "temperature", kind: "slider", label: "Temperature", value: 25, min: offset ? -40 : 0, max: 100, unit: "°C"}, value => {
       celsius = value;
       warm(value);
@@ -65,50 +61,9 @@ const lm35: PartModel = {
   },
 };
 
-// One that sends numbers on one wire when it's asked: only what holds that wire up is to be seen.
-interface Asked {
-  pins: {vdd: [number, ...string[]]; data: [number, ...string[]]; gnd: [number, ...string[]]};
-  least: number;
-  most: number;
-  pullUp: string;
-  // It can live off its data wire, with its supply pin on ground.
-  parasite?: boolean;
-}
-
-const DS18B20: Asked = {pins: {vdd: [3, "VDD"], data: [2, "DQ"], gnd: [1, "GND"]}, least: 3, most: 5.5, pullUp: "4.7 kΩ", parasite: true};
-const DHT: Asked = {pins: {vdd: [1, "VDD"], data: [2, "DATA"], gnd: [4, "GND"]}, least: 3.3, most: 5.5, pullUp: "10 kΩ"};
-
-const asked = (type: Asked): PartModel => {
-  const starving = (part: SimPart) => {
-    const at = pinsBy(part, type.pins);
-    const netOf = (number: number) => part.pins.find(({pin}) => pin === number)?.net;
-    return !!type.parasite && netOf(at.vdd) === netOf(at.gnd);
-  };
-  return {
-    build(b) {
-      if (!b.wired) return b.status(() => "not wired to anything");
-      const at = pinsBy(b.part, type.pins);
-      const vdd = b.pin(at.vdd), data = b.pin(at.data), gnd = b.pin(at.gnd);
-      b.resistor(data, gnd, 5e6);
-      b.stray(data, gnd, 30e-12);
-      const supply = starving(b.part) ? undefined : b.supply(vdd, gnd, type);
-      if (supply) b.resistor(vdd, gnd, 5 / 50e-6);
-      b.status(volts => {
-        if (supply && !supply.powered) return "no supply";
-        const high = volts[data.node] - volts[gnd.node];
-        return b.used(at.data) && high < 1.5 ? `its ${type.pins.data[1]} pin is low: it needs a ${type.pullUp} resistor up to the supply` : "ready: waits for a program to ask it";
-      });
-    },
-    power: part => {
-      const at = pinsBy(part, type.pins);
-      return starving(part) ? {} : {takes: [{plus: at.vdd, minus: at.gnd, volts: 5, least: type.least, most: type.most}]};
-    },
-  };
-};
-
 // --- Distance and movement ---
 
-const SR04_PINS: Asked["pins"] & {trig: [number, string]} = {vdd: [1, "VCC"], trig: [2, "TRIG"], data: [3, "ECHO"], gnd: [4, "GND"]};
+const SR04_PINS: Pins & {trig: [number, string]} = {vdd: [1, "VCC"], trig: [2, "TRIG"], data: [3, "ECHO"], gnd: [4, "GND"]};
 // Sound goes a centimetre there and back in 58 µs. Past four metres it hears nothing, and gives up.
 const ECHO_PER_CM = 58e-6;
 const REACH_CM = 400;
@@ -118,7 +73,7 @@ const hcSr04: PartModel = {
   build(b) {
     if (!b.wired) return b.status(() => "not wired to anything");
     const at = pinsBy(b.part, SR04_PINS);
-    const chip = new LogicChip(b, at.vdd, at.gnd, {...HCT, limit: () => 0.03, outputAmps: 0.02}, 4e-3);
+    const chip = new LogicChip(b, at.vdd, at.gnd, {...HCT, limit: () => 0.03, outputAmps: 0.02}, {idleAmps: 4e-3});
     let cm = b.control({id: "distance", kind: "slider", label: "Distance", value: 20, min: 2, max: 500, unit: "cm"}, value => { cm = value; });
     const echo = chip.output(at.data, {ohms: 100, amps: 0.02});
     let rose = Infinity;
@@ -152,7 +107,7 @@ const hcSr04: PartModel = {
   },
 };
 
-const PIR_PINS: Asked["pins"] = {vdd: [1, "VCC"], data: [2, "OUT"], gnd: [3, "GND"]};
+const PIR_PINS: Pins = {vdd: [1, "VCC"], data: [2, "OUT"], gnd: [3, "GND"]};
 const PIR_VOLTS = {least: 4.5, most: 20};
 
 const pir: PartModel = {
@@ -191,60 +146,7 @@ const pir: PartModel = {
   },
 };
 
-// --- Light and sound ---
-
-const IR_PINS: Asked["pins"] = {vdd: [3, "VS"], data: [1, "OUT"], gnd: [2, "GND"]};
-
-// What most small remotes send (NEC's code), as the receiver gives it: low while it hears the remote's
-// 38 kHz, in s, low and high in turn. A long start, then 32 bits by how long it's high after each short
-// low: the remote's address and the key's number, each again the other way up. While the key is held,
-// a short frame every 108 ms says so.
-const BIT = 562.5e-6;
-const NEC_EVERY = 0.108;
-const nec = (address: number, key: number) => [
-  9e-3, 4.5e-3,
-  ...[address, ~address & 255, key, ~key & 255].flatMap(byte => Array.from({length: 8}, (_, i) => [BIT, (byte >> i) & 1 ? 3 * BIT : BIT]).flat()),
-  BIT,
-];
-const NEC_AGAIN = [9e-3, 2.25e-3, BIT];
-
-const irReceiver: PartModel = {
-  build(b) {
-    if (!b.wired) return b.status(() => "not wired to anything");
-    const at = pinsBy(b.part, IR_PINS);
-    const vs = b.pin(at.vdd), out = b.pin(at.data), gnd = b.pin(at.gnd);
-    const supply = b.supply(vs, gnd, {least: 2.7, most: 5.5});
-    b.resistor(vs, gnd, 5 / 0.4e-3);
-    b.resistor(out, vs, 30e3);
-    b.stray(out, gnd, 20e-12);
-    const low = b.device(new Pull(out, gnd, 200, 0.01, 0, false));
-    // Low and high in turn, for as long as a frame says.
-    const play = (frame: number[], i = 0) => {
-      low.on = i < frame.length && i % 2 === 0 && supply.powered;
-      b.circuit.jumped = true;
-      if (i < frame.length) b.circuit.after(frame[i], () => play(frame, i + 1));
-    };
-    let held = false, pressed = false, sending = false;
-    const send = () => {
-      sending = pressed || held;
-      if (!sending) return;
-      play(pressed ? nec(0, 0x45) : NEC_AGAIN);
-      pressed = false;
-      b.circuit.after(NEC_EVERY, send);
-    };
-    const press = (value: number) => {
-      held = value === 1;
-      pressed ||= held;
-      if (held && !sending) send();
-    };
-    press(b.control({id: "remote", kind: "button", label: "A remote's key", value: 0}, press));
-    b.status(() => !supply.powered ? "no supply" : sending ? "hears a remote" : "OUT rests high: hears nothing");
-  },
-  power: part => {
-    const at = pinsBy(part, IR_PINS);
-    return {takes: [{plus: at.vdd, minus: at.gnd, volts: 5, least: 2.7, most: 5.5}]};
-  },
-};
+// --- Sound ---
 
 // A small transistor in the microphone's can takes about a quarter of a milliamp whatever its voltage,
 // and a little more or less with the sound: 2.9 µA for one pascal (94 dB, a shout into it), which
@@ -277,33 +179,30 @@ function microphone(b: PartBuilder) {
     return MIC.voltsPerPascal * (clap + (loud ? loud * Math.sin(2 * Math.PI * turns(time)) : 0));
   };
   // While it sounds, time goes on in steps small enough to follow it.
-  let following = false;
   const follow = () => {
-    const clapping = circuit.time - clapped < CLAP.seconds;
-    following = live && (clapping || loud > 0);
-    if (following) circuit.after(1 / Math.max(clapping ? CLAP.hertz : 0, loud ? hertz : 0) / STEPS_A_CYCLE, follow);
-  };
-  const start = () => {
-    if (!following) follow();
+    const highest = Math.max(circuit.time - clapped < CLAP.seconds ? CLAP.hertz : 0, loud ? hertz : 0);
+    sound.follows = live && highest ? 1 / highest / STEPS_A_CYCLE : Infinity;
   };
   const louder = (decibels: number) => {
     loud = decibels > QUIET ? pascals(decibels) : 0;
-    start();
+    follow();
   };
   const tune = (value: number) => {
     from = {time: circuit.time, turns: turns(circuit.time) % 1};
     hertz = value;
+    follow();
   };
   b.control({id: "clap", kind: "button", label: "Clap", value: 0}, value => {
     if (!value) return;
     clapped = circuit.time;
-    start();
+    follow();
+    circuit.after(CLAP.seconds + 1e-6, follow);
   });
   louder(b.control({id: "loudness", kind: "slider", label: "Loudness of a tone", value: QUIET, min: QUIET, max: 110, unit: "dB"}, louder));
   tune(b.control({id: "tone", kind: "slider", label: "Its pitch", value: 440, min: 50, max: 10e3, unit: "Hz", log: true}, tune));
   b.watch(volts => volts[out.node] - volts[gnd.node] - 0.5, on => {
     live = on;
-    start();
+    follow();
   });
   b.limit("voltage", 10, volts => volts[out.node] - volts[gnd.node]);
   b.status((volts: Volts) => {
@@ -324,10 +223,8 @@ function optical(b: PartBuilder, transistor: boolean) {
   const illuminate = (lux: number) => {
     const amps = lux * sensitivity;
     if (collector) {
-      collector.on = amps > 0;
-      if (amps) collector.set(0.15 / amps, amps);
-      collector.changed();
-      b.circuit.jumped = true;
+      collector.turn(amps > 0);
+      if (amps) collector.set({ohms: 0.15 / amps, limit: amps});
     }
     light?.set(1e-9, -amps * 1e9);
   };
@@ -355,9 +252,7 @@ export const SENSORS: Record<string, PartModel> = {
   "phototransistor": {build: b => optical(b, true)},
   "a3144": {build: hallSwitch, power: () => ({takes: [{plus: 1, minus: 2, volts: 5, ...hallRange}]})},
   "lm35": lm35,
-  "ds18b20": asked(DS18B20),
-  "dht11": asked(DHT),
-  "dht22": asked(DHT),
+  ...DATA_SENSORS,
   "hc-sr04": hcSr04,
   "pir-hc-sr501": pir,
   "ir-receiver": irReceiver,

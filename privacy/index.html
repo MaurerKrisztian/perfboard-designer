@@ -120,6 +120,11 @@
             Clearing this site's data in your browser deletes them, so keep copies with
             <strong>File › Save Project to File</strong>.
           </p>
+          <p>
+            Arduino sketches are part of the project, including when you save it to your account or share it.
+            Your browser compiles the sketch locally and can cache the compiler, libraries and compiled library
+            files. Clearing this site's data also clears that cache.
+          </p>
         </section>
 
         <section id="account">
@@ -361,6 +366,7 @@
             <li><strong>GitHub Pages</strong> hosts the website, and the contributors page reads the list of contributors from GitHub. GitHub may log your IP address when pages are served.</li>
             <li><strong>Cloudflare</strong> runs Perfboard Designer's server (accounts, snapshot links, published builds, pictures of boards, the MCP server and the AI assistant's part of it) and stores what's described above. To stop floods of reactions and reports it counts requests by network address, a minute at a time. It also keeps a log of each request to that server for seven days, used only to find faults and slow requests: when it was made, the address asked for (without the part after its <code>?</code>, where a picture's address carries the board), how long it took, your IP address and rough location, and for the MCP server which of its tools were used. The legal basis for the log is the site's legitimate interest in keeping its server working.</li>
             <li><strong>OpenAI</strong> answers messages sent to the <a href="#assistant">AI assistant</a>, for those who use it.</li>
+            <li><strong>Arduino</strong> supplies most sketch libraries from <code>downloads.arduino.cc</code>. Adding a library or checking or running a sketch that uses it, including on a shared board, can send Arduino your IP address and the requested library name and version. The download request doesn't include your sketch.</li>
             <li><strong>Google</strong> provides sign-in, the web fonts the pages use (your browser fetches them from Google, which sees your IP address) and, only with your consent, Analytics.</li>
           </ul>
           <p>Each of them handles data under its own privacy policy.</p>

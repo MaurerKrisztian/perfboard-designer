@@ -63,11 +63,22 @@ export function roundUp(value: number): number {
   return (digit <= 1.0001 ? 1 : digit <= 2.0001 ? 2 : digit <= 5.0001 ? 5 : 10) * decade;
 }
 
-/** The last time before `before` that a trace rose past `level`, having been under it by `past`. */
-export function lastRise({times, values}: Trace, level: number, past: number, before: number): number | undefined {
+/** The last time before `before` that a trace rose past `level`, having been under it by `past`; or, with a
+ *  `calm`, that it did so first after that long without moving through it: where a burst starts. */
+export function lastRise({times, values}: Trace, level: number, past: number, before: number, calm = 0): number | undefined {
   let i = times.length - 1;
   while (i > 0 && times[i] > before) i--;
   let crossed: number | undefined;
+  if (calm) {
+    // The last time it moved through it, either way, going back.
+    let moved: number | undefined;
+    for (; i > 0; i--) {
+      if ((values[i] >= level) === (values[i - 1] >= level)) continue;
+      if (moved !== undefined && moved - times[i] > calm) return moved;
+      moved = times[i - 1];
+    }
+    return undefined;
+  }
   for (; i > 0; i--) {
     if (values[i] >= level && values[i - 1] < level) {
       const share = (level - values[i - 1]) / (values[i] - values[i - 1]);

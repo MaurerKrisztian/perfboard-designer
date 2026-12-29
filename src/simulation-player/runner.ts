@@ -1,6 +1,6 @@
 import type {ProjectFile} from "../project-file/project-file";
 import type {SimulationCircuit, SimulationFrame, SimulationMemory, SimulationSettings, SimulationSource} from "../simulation";
-import type {ProbeSpec, Recording, SimulationReply, SimulationRequest, SimulationTold} from "./messages";
+import type {ProbeSpec, Recording, SerialNews, SimulationReply, SimulationRequest, SimulationTold} from "./messages";
 import SimulationWorker from "./worker?worker";
 
 // The page's end of one running circuit. It's asked to run on at each of the screen's frames, one ask
@@ -10,7 +10,7 @@ import SimulationWorker from "./worker?worker";
 export interface RunnerListener {
   // A circuit's been built, and this is how it starts.
   built(circuit: SimulationCircuit, project: ProjectFile): void;
-  ran(frame: SimulationFrame, recordings: Recording[]): void;
+  ran(frame: SimulationFrame, recordings: Recording[], serial: SerialNews[]): void;
   failed(message: string): void;
 }
 
@@ -22,10 +22,19 @@ const MOST_AT_ONCE = 0.1;
 
 type Build = Extract<SimulationRequest, {type: "build"}>;
 
+/** Where a circuit goes on from: the one before it, or what's in `before`; the programs of the parts in
+ *  `restart` begin again, and with `fresh` all of it does. */
+export interface BuildOptions {
+  before?: SimulationMemory;
+  fresh?: boolean;
+  restart?: string[];
+}
+
 export class SimulationRunner {
   circuit?: SimulationCircuit;
   // What `circuit` was built from.
   project?: ProjectFile;
+  settings?: SimulationSettings;
   frame?: SimulationFrame;
   told: SimulationTold = {statuses: [], notices: []};
   // Why there's no circuit running, when building it or running it failed.
@@ -99,6 +108,7 @@ export class SimulationRunner {
         this.building = undefined;
         this.circuit = reply.circuit;
         this.project = build?.project ?? this.project;
+        this.settings = build?.settings ?? this.settings;
         this.frame = reply.frame;
         this.told = reply.told;
         this.error = undefined;
@@ -113,7 +123,7 @@ export class SimulationRunner {
         this.frame = reply.frame;
         if (reply.told) this.told = reply.told;
         if (asked > 0) this.pace += (Math.min(1, reply.frame.seconds / asked) - this.pace) * 0.12;
-        this.on.ran(reply.frame, reply.recordings);
+        this.on.ran(reply.frame, reply.recordings, reply.serial);
         return;
       }
       case "memory":
@@ -144,10 +154,11 @@ export class SimulationRunner {
   }
 
   /** Runs this from here on. While one's being built, only the last of those asked for meanwhile. */
-  build(project: ProjectFile, source: SimulationSource, settings: SimulationSettings, {before, fresh}: {before?: SimulationMemory; fresh?: boolean} = {}) {
+  build(project: ProjectFile, source: SimulationSource, settings: SimulationSettings, {before, fresh, restart = []}: BuildOptions = {}) {
+    const again = [...restart, ...this.next?.restart ?? []];
     const build: Build = {
       type: "build", build: ++this.builds, project, source, settings: JSON.parse(JSON.stringify(settings)) as SimulationSettings,
-      ...(before ? {before} : {}), ...(fresh || this.next?.fresh ? {fresh: true} : {}),
+      ...(before ? {before} : {}), ...(fresh || this.next?.fresh ? {fresh: true} : {}), ...(again.length ? {restart: again} : {}),
     };
     if (this.building) this.next = build;
     else this.ask(build);
@@ -183,6 +194,11 @@ export class SimulationRunner {
     const own = this.circuit?.supplies.find(({id}) => id === supply);
     if (own) Object.assign(own, change);
     this.send({type: "supply", supply, ...change});
+  }
+
+  /** Types something into the serial monitor of a part's program. */
+  type(part: string, bytes: number[]) {
+    this.send({type: "type", part, bytes});
   }
 
   record(probes: ProbeSpec[]) {

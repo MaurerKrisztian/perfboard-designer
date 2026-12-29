@@ -1,5 +1,6 @@
 import {initialLayout, projectParts} from "../../project-file/layouts";
 import {placedPartPlan} from "../../project-file/part-plans";
+import {programsByPart} from "../../project-file/programs";
 import {redrawCanvas} from "../draw-canvas";
 import {Ic} from "../ic";
 import {resetForNewBoard} from "../reset-interaction";
@@ -8,6 +9,7 @@ import {CustomParts} from "../custom-parts";
 import {layoutFromEntries, openLayouts, rememberedLayout} from "../layouts";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
+import {ProgramState} from "../../state/ProgramState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {schematicOpened} from "../schematic/schematic-document";
 
@@ -29,6 +31,7 @@ export function loadProject(raw: unknown): {skipped: number} {
   RequirementsState.current = project.requirements;
   DescriptionState.current = project.description;
   BuildState.plan = project.build;
+  ProgramState.programs = programsByPart(project);
   schematicOpened(project.schematic);
   // Prefer the populated layout when the project only has one build.
   const layout = initialLayout(project, rememberedLayout());

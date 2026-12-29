@@ -36,6 +36,9 @@ const ICONS = {
   // A trace on a scope, and its probe.
   "wave": `<path d="M2 12c2-8 5-8 7 0s5 8 7 0c1-4 2.5-6 4-6"/>`,
   "probe": `<path d="m3 21 4.5-4.5"/><path d="m7 13.5 3.5 3.5 8.8-8.8a2.5 2.5 0 0 0-3.5-3.5z"/><path d="m13 7.5 3.5 3.5"/>`,
+  "code": `<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>`,
+  "copy": `<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>`,
+  "download": `<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16"/>`,
   "to-bottom": `<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16" stroke-width="3.5" opacity=".5"/>`,
   "sparkle": `<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>`,
 } as const;

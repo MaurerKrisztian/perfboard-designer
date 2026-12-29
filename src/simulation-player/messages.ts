@@ -1,5 +1,5 @@
 import type {ProjectFile} from "../project-file/project-file";
-import type {SimulationCircuit, SimulationFrame, SimulationMemory, SimulationNotice, SimulationSettings, SimulationSource} from "../simulation";
+import type {SerialOutput, SimulationCircuit, SimulationFrame, SimulationMemory, SimulationNotice, SimulationSettings, SimulationSource} from "../simulation";
 
 // What the page asks of a running circuit and what it hears back: the circuit runs in a worker of its
 // own (worker.ts), so the page stays quick however hard it is to work out. Parts, controls,
@@ -18,12 +18,15 @@ export interface ProbeSpec {
 
 export type SimulationRequest =
   // Run this from here on. It carries on from the circuit before it, or from `before`: what each part
-  // was charged to or had counted to. `fresh`: from nothing.
-  | {type: "build"; build: number; project: ProjectFile; source: SimulationSource; settings: SimulationSettings; before?: SimulationMemory; fresh?: boolean}
+  // was charged to or had counted to. `fresh`: from nothing. `restart`: the parts whose programs start
+  // again.
+  | {type: "build"; build: number; project: ProjectFile; source: SimulationSource; settings: SimulationSettings; before?: SimulationMemory; fresh?: boolean; restart?: string[]}
   // Run on for so many seconds of the circuit's time, or as far as that gets in so many ms.
   | {type: "advance"; seconds: number; within: number}
   | {type: "control"; part: string; control: string; value: number}
   | {type: "supply"; supply: string; volts?: number; on?: boolean}
+  // Something typed into the serial monitor of a part's program, or written at a part's other end.
+  | {type: "type"; part: string; bytes: number[]}
   | {type: "probes"; probes: ProbeSpec[]}
   | {type: "memory"};
 
@@ -40,9 +43,15 @@ export interface Recording {
   values: Float64Array;
 }
 
+/** What a part's program sent to its serial monitor since the last frame, or a part to its other end. */
+export interface SerialNews {
+  part: string;
+  sent: SerialOutput[];
+}
+
 export type SimulationReply =
   | {type: "built"; build: number; circuit: SimulationCircuit; frame: SimulationFrame; told: SimulationTold}
-  | {type: "ran"; build: number; frame: SimulationFrame; recordings: Recording[]; told?: SimulationTold}
+  | {type: "ran"; build: number; frame: SimulationFrame; recordings: Recording[]; serial: SerialNews[]; told?: SimulationTold}
   | {type: "memory"; memory?: SimulationMemory}
   // It can't be built, or broke as it ran.
   | {type: "failed"; build: number; message: string};

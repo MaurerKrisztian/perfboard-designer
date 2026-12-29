@@ -5062,14 +5062,27 @@ svg.tool-icon {
   gap: 0.45rem;
 }
 
-/* Leave the menus and project name usable when the optional assistant is in the header.
-   The phone layout gives the workspace buttons a separate row. */
+/* Leave the menus and project name usable when the optional assistant, or a microcontroller's Code
+   button, is in the header. The phone layout gives the workspace buttons a separate row. */
 @media (min-width: 1201px) and (max-width: 1480px) {
-  .header-actions:has(#assistantButton) .workspace-switch .btn-label { display: none; }
+  .header-actions:has(#assistantButton, #programBtn) .workspace-switch .btn-label { display: none; }
 }
 
-@media (min-width: 769px) and (max-width: 1120px) {
-  .header-actions:has(#assistantButton) > button:not(#assistantButton) .btn-label { display: none; }
+@media (min-width: 769px) and (max-width: 1140px) {
+  .header-actions:has(#assistantButton, #programBtn) > button:not(#assistantButton) .btn-label { display: none; }
+}
+
+/* With both there it's sooner. */
+@media (min-width: 1481px) and (max-width: 1580px) {
+  .header-actions:has(#assistantButton):has(#programBtn) .workspace-switch .btn-label { display: none; }
+}
+
+@media (min-width: 769px) and (max-width: 1320px) {
+  .header-actions:has(#assistantButton):has(#programBtn) > button:not(#assistantButton) .btn-label { display: none; }
+}
+
+@media (min-width: 769px) and (max-width: 860px) {
+  .header-actions:has(#programBtn) #assistantButton .btn-label { display: none; }
 }
 
 /* A tag on a button's corner for a new feature people should spot ("New"):

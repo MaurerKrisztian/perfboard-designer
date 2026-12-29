@@ -14,7 +14,7 @@ import {ViewState} from "../../state/ViewState";
 import {Icon} from "../components/Icon";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {cx} from "../lib/class-names";
-import {saveText} from "./save-text";
+import {saveText} from "../lib/save-text";
 import {useSimulation, useSimulationTick} from "./use-simulation";
 
 // The scope: voltages and currents over time, on whatever was clicked for it, or until then on what's

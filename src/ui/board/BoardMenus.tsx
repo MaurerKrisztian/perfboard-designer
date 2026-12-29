@@ -18,7 +18,7 @@ export function BoardMenus() {
 
 // The context menu's order: Start Wire/Solder Path Here only when it was opened on a hole, then
 // Connect to Wire when a wire passes over that hole (or the selection's pad or pin) unjoined.
-const MENU_ORDER: SelectionAction[] = ["zoom", "rotate", "turn-round", "length", "color", "straighten", "to-bottom", "to-top", "note", "value", "pin-names", "mounting", "datasheet", "in-schematic", "to-schematic", "see-through", "make-solid", "duplicate", "delete"];
+const MENU_ORDER: SelectionAction[] = ["program", "zoom", "rotate", "turn-round", "length", "color", "straighten", "to-bottom", "to-top", "note", "value", "pin-names", "mounting", "datasheet", "in-schematic", "to-schematic", "see-through", "make-solid", "duplicate", "delete"];
 
 function ContextMenu({menu}: {menu: Extract<BoardMenu, {kind: "actions"}>}) {
   const sheet = useDatasheetWords(selectedDatasheet);

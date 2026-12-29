@@ -28,6 +28,7 @@ import {keptHoleNames} from "./hole-names";
 import {readSchematic} from "./schematic/read-schematic";
 import {breadboardBoard, BreadboardSize, isBreadboardSize, readArrangement} from "./breadboard";
 import {placedEntries} from "./part-plans";
+import {partRefs, readPrograms} from "./programs";
 
 // Reads any version of a project file into the current ProjectFile shape. Pure: no DOM and no
 // editor state, so the editor (file and localStorage loads) and the 3D viewer share it.
@@ -363,10 +364,10 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 19: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards. A version 2 board
+// Versions 2 to 20: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards, version 20 microcontroller sketches. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
 
 function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
@@ -418,15 +419,17 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   });
   // Any version may have one as well (version 16), older readers skipping it.
   const breadboard = readBreadboard(data.breadboard, result.project);
-  if (breadboard.layout) {
-    result.project.breadboard = breadboard.layout;
-    result.project.version = fileVersionFor(result.project);
-  }
+  if (breadboard.layout) result.project.breadboard = breadboard.layout;
   if (board.panels) {
     const problem = panelProblem(result.project);
     if (problem) throw new ProjectFileError(problem);
   }
-  return {...result, skipped: result.skipped + schematicSkipped + breadboard.skipped};
+  // Accept pre-release sketches in older files, then upgrade only if a sketch survived validation.
+  const {programs, skipped: programsSkipped} = Array.isArray(data.programs) && data.programs.length
+    ? readPrograms(data.programs, partRefs(result.project)) : {skipped: 0};
+  if (programs) result.project.programs = programs;
+  if (programs || breadboard.layout) result.project.version = fileVersionFor(result.project);
+  return {...result, skipped: result.skipped + schematicSkipped + breadboard.skipped + programsSkipped};
 }
 
 function readBreadboardBoard(size: BreadboardSize, entry: Entry, space: number) {

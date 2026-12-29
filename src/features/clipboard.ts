@@ -15,6 +15,7 @@ import {linePoints} from "./line-path";
 import {lineFromWire, PartEntry, partEntry, partFromEntry} from "./project/board-entries";
 import {savedWire} from "./project/save-project";
 import {placeItems} from "./placed-parts";
+import {programOf, setProgram} from "./programs";
 import {deleteItems} from "./delete-selection";
 import {setActiveTool} from "./active-tool";
 import {redrawCanvas} from "./draw-canvas";
@@ -22,16 +23,20 @@ import {tell} from "./ask-dialog";
 import {BoardState} from "../state/BoardState";
 import {panelAt} from "../project-file/panels";
 import {isInWorkspace, isOnBoard, straddlesEdge} from "../project-file/off-board";
+import type {Program} from "../project-file/programs";
 import {partPins} from "../project-file/pin-positions";
 
 // Copy, cut, paste and duplicate for the selected parts and wires (Ctrl+C, X, V and D, and the
 // selection bar's Duplicate). A copy is their project-file entries with every hole counted from
 // the copy's top-left corner, so it pastes onto any board, another project's too, and nothing
 // done to the board afterwards changes it. Pasted parts are new parts: new refs (the lowest free
-// for their kind) and new identities. Pasted wires don't join or split the wires they land on.
+// for their kind) and new identities, a microcontroller with the program it had. Pasted wires don't join
+// or split the wires they land on.
 
 interface Copy {
   parts: PartEntry[];
+  // Each part's program, for a microcontroller that has one.
+  programs: (Program | undefined)[];
   wires: SavedWire[];
   // Its size in holes.
   cols: number;
@@ -108,6 +113,7 @@ function copyOf(parts: Part[], lines: ILine[]): Copy | undefined {
   });
   return {
     parts: copied,
+    programs: parts.map(part => programOf(part.instanceId)),
     wires: lines.map(line => shiftedWire(savedWire(line), back)),
     cols: right - left + 1,
     rows: bottom - top + 1,
@@ -198,6 +204,7 @@ function putDown(copy: Copy, corner: GridPos) {
     for (const part of parts) if (part.kind === "advanced-component" && part.mounting === "bottom") part.mounting = undefined;
   }
   placeItems(parts, copy.wires.map(wire => lineFromWire(wire, dotAt)));
+  parts.forEach((part, i) => copy.programs[i] && setProgram(part.instanceId, copy.programs[i]));
   redrawCanvas();
 }
 

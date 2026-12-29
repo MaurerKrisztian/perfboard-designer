@@ -1,0 +1,1288 @@
+{
+ "version": 8,
+ "board": {
+  "type": "perfboard",
+  "cols": 28,
+  "rows": 24,
+  "appearance": {
+   "autoMargins": true,
+   "color": "#126346",
+   "finish": "tin",
+   "sides": "double",
+   "pads": "round",
+   "silk": "white",
+   "mounting": true,
+   "rounded": true
+  }
+ },
+ "pads": [],
+ "wires": [
+  {
+   "from": [
+    5,
+    19
+   ],
+   "to": [
+    5,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    9,
+    14
+   ],
+   "to": [
+    9,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    5,
+    15
+   ],
+   "to": [
+    9,
+    15
+   ],
+   "color": "#10b981",
+   "width": 4
+  },
+  {
+   "from": [
+    11,
+    19
+   ],
+   "to": [
+    12,
+    19
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    11,
+    19
+   ],
+   "to": [
+    7,
+    19
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    11,
+    19
+   ],
+   "to": [
+    11,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    17,
+    14
+   ],
+   "to": [
+    17,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    11,
+    15
+   ],
+   "to": [
+    17,
+    15
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    3,
+    19
+   ],
+   "to": [
+    19,
+    14
+   ],
+   "via": [
+    [
+     3,
+     20
+    ],
+    [
+     19,
+     20
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    21,
+    4
+   ],
+   "to": [
+    8,
+    5
+   ],
+   "via": [
+    [
+     20,
+     4
+    ],
+    [
+     20,
+     5
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    19,
+    15
+   ],
+   "to": [
+    21,
+    4
+   ],
+   "via": [
+    [
+     21,
+     15
+    ]
+   ],
+   "color": "#1e293b",
+   "width": 4
+  },
+  {
+   "from": [
+    12,
+    18
+   ],
+   "to": [
+    12,
+    16
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    9,
+    7
+   ],
+   "to": [
+    9,
+    8
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    12,
+    16
+   ],
+   "to": [
+    9,
+    7
+   ],
+   "via": [
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     7
+    ]
+   ],
+   "color": "#eab308",
+   "width": 4
+  },
+  {
+   "from": [
+    12,
+    4
+   ],
+   "to": [
+    13,
+    4
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    7
+   ],
+   "to": [
+    13,
+    8
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    4
+   ],
+   "to": [
+    13,
+    7
+   ],
+   "color": "#3b82f6",
+   "width": 4
+  },
+  {
+   "from": [
+    5,
+    2
+   ],
+   "to": [
+    5,
+    3
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    16,
+    7
+   ],
+   "to": [
+    16,
+    8
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    5,
+    2
+   ],
+   "to": [
+    16,
+    7
+   ],
+   "via": [
+    [
+     17,
+     2
+    ],
+    [
+     17,
+     7
+    ]
+   ],
+   "color": "#f97316",
+   "width": 4
+  },
+  {
+   "from": [
+    19,
+    4
+   ],
+   "to": [
+    16,
+    4
+   ],
+   "kind": "solder"
+  }
+ ],
+ "placedIcs": [
+  {
+   "instanceId": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+   "ref": "U1",
+   "name": "Arduino Nano",
+   "widthPin": 15,
+   "heightPin": 7,
+   "rotation": 270,
+   "pinDescription": {
+    "1": "D13",
+    "2": "3V3",
+    "3": "REF",
+    "4": "A0",
+    "5": "A1",
+    "6": "A2",
+    "7": "A3",
+    "8": "A4",
+    "9": "A5",
+    "10": "A6",
+    "11": "A7",
+    "12": "5V",
+    "13": "RST",
+    "14": "GND",
+    "15": "VIN",
+    "16": "TX1",
+    "17": "RX0",
+    "18": "RST",
+    "19": "GND",
+    "20": "D2",
+    "21": "D3",
+    "22": "D4",
+    "23": "D5",
+    "24": "D6",
+    "25": "D7",
+    "26": "D8",
+    "27": "D9",
+    "28": "D10",
+    "29": "D11",
+    "30": "D12"
+   },
+   "at": [
+    6,
+    8
+   ],
+   "category": "modules.dev-boards"
+  }
+ ],
+ "placedStandardComponents": [
+  {
+   "instanceId": "9cea5370-dc93-4b22-9184-1c4828884fef",
+   "ref": "R1",
+   "definitionId": "resistor",
+   "from": [
+    12,
+    4
+   ],
+   "to": [
+    16,
+    4
+   ],
+   "value": "220"
+  },
+  {
+   "instanceId": "7b3ac5ea-178d-4b11-b997-2fd18e5ca60a",
+   "ref": "D1",
+   "definitionId": "led",
+   "from": [
+    20,
+    4
+   ],
+   "to": [
+    19,
+    4
+   ],
+   "color": "#ef4444"
+  }
+ ],
+ "placedAdvancedComponents": [
+  {
+   "instanceId": "5865ef35-6fb8-4b67-ae2e-6ab8e5c4e2e6",
+   "ref": "RV1",
+   "definitionId": "potentiometer",
+   "at": [
+    3,
+    19
+   ],
+   "rotation": 0,
+   "rows": 1,
+   "cols": 1,
+   "footprint": 2,
+   "value": "10k"
+  },
+  {
+   "instanceId": "d87af503-1920-49e2-b1fb-42819caadc5c",
+   "ref": "M1",
+   "definitionId": "servo-sg90",
+   "at": [
+    12,
+    20
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "4d45b1d4-cc77-4275-a640-14cf7f0ddf4a",
+   "ref": "SW1",
+   "definitionId": "push-button",
+   "at": [
+    5,
+    3
+   ],
+   "rotation": 0,
+   "rows": 1,
+   "cols": 1
+  }
+ ],
+ "customIcs": [],
+ "requirements": {
+  "validate": true,
+  "components": [
+   {
+    "id": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+    "ref": "U1",
+    "name": "Arduino Nano",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "D13"
+     },
+     {
+      "pin": 2,
+      "label": "3V3"
+     },
+     {
+      "pin": 3,
+      "label": "REF"
+     },
+     {
+      "pin": 4,
+      "label": "A0"
+     },
+     {
+      "pin": 5,
+      "label": "A1"
+     },
+     {
+      "pin": 6,
+      "label": "A2"
+     },
+     {
+      "pin": 7,
+      "label": "A3"
+     },
+     {
+      "pin": 8,
+      "label": "A4"
+     },
+     {
+      "pin": 9,
+      "label": "A5"
+     },
+     {
+      "pin": 10,
+      "label": "A6"
+     },
+     {
+      "pin": 11,
+      "label": "A7"
+     },
+     {
+      "pin": 12,
+      "label": "5V"
+     },
+     {
+      "pin": 13,
+      "label": "RST"
+     },
+     {
+      "pin": 14,
+      "label": "GND"
+     },
+     {
+      "pin": 15,
+      "label": "VIN"
+     },
+     {
+      "pin": 16,
+      "label": "TX1"
+     },
+     {
+      "pin": 17,
+      "label": "RX0"
+     },
+     {
+      "pin": 18,
+      "label": "RST"
+     },
+     {
+      "pin": 19,
+      "label": "GND"
+     },
+     {
+      "pin": 20,
+      "label": "D2"
+     },
+     {
+      "pin": 21,
+      "label": "D3"
+     },
+     {
+      "pin": 22,
+      "label": "D4"
+     },
+     {
+      "pin": 23,
+      "label": "D5"
+     },
+     {
+      "pin": 24,
+      "label": "D6"
+     },
+     {
+      "pin": 25,
+      "label": "D7"
+     },
+     {
+      "pin": 26,
+      "label": "D8"
+     },
+     {
+      "pin": 27,
+      "label": "D9"
+     },
+     {
+      "pin": 28,
+      "label": "D10"
+     },
+     {
+      "pin": 29,
+      "label": "D11"
+     },
+     {
+      "pin": 30,
+      "label": "D12"
+     }
+    ],
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    }
+   },
+   {
+    "id": "5865ef35-6fb8-4b67-ae2e-6ab8e5c4e2e6",
+    "ref": "RV1",
+    "name": "potentiometer",
+    "pins": [
+     {
+      "pin": 1
+     },
+     {
+      "pin": 2
+     },
+     {
+      "pin": 3
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "potentiometer",
+     "value": "10k"
+    }
+   },
+   {
+    "id": "d87af503-1920-49e2-b1fb-42819caadc5c",
+    "ref": "M1",
+    "name": "servo-sg90",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "GND"
+     },
+     {
+      "pin": 2,
+      "label": "VCC"
+     },
+     {
+      "pin": 3,
+      "label": "PWM"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "servo-sg90"
+    }
+   },
+   {
+    "id": "4d45b1d4-cc77-4275-a640-14cf7f0ddf4a",
+    "ref": "SW1",
+    "name": "push-button",
+    "pins": [
+     {
+      "pin": 1
+     },
+     {
+      "pin": 2
+     },
+     {
+      "pin": 3
+     },
+     {
+      "pin": 4
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "push-button"
+    }
+   },
+   {
+    "id": "7b3ac5ea-178d-4b11-b997-2fd18e5ca60a",
+    "ref": "D1",
+    "name": "led",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "K"
+     },
+     {
+      "pin": 2,
+      "label": "A"
+     }
+    ],
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "led",
+     "color": "#ef4444"
+    }
+   },
+   {
+    "id": "9cea5370-dc93-4b22-9184-1c4828884fef",
+    "ref": "R1",
+    "name": "resistor",
+    "pins": [
+     {
+      "pin": 1
+     },
+     {
+      "pin": 2
+     }
+    ],
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "220"
+    }
+   }
+  ],
+  "nets": [
+   {
+    "id": "net-1",
+    "name": "KNOB",
+    "pins": [
+     {
+      "componentId": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+      "pin": 4
+     },
+     {
+      "componentId": "5865ef35-6fb8-4b67-ae2e-6ab8e5c4e2e6",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-2",
+    "name": "5V",
+    "pins": [
+     {
+      "componentId": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+      "pin": 12
+     },
+     {
+      "componentId": "5865ef35-6fb8-4b67-ae2e-6ab8e5c4e2e6",
+      "pin": 3
+     },
+     {
+      "componentId": "d87af503-1920-49e2-b1fb-42819caadc5c",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-3",
+    "name": "GND",
+    "pins": [
+     {
+      "componentId": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+      "pin": 14
+     },
+     {
+      "componentId": "5865ef35-6fb8-4b67-ae2e-6ab8e5c4e2e6",
+      "pin": 1
+     },
+     {
+      "componentId": "d87af503-1920-49e2-b1fb-42819caadc5c",
+      "pin": 1
+     },
+     {
+      "componentId": "4d45b1d4-cc77-4275-a640-14cf7f0ddf4a",
+      "pin": 3
+     },
+     {
+      "componentId": "7b3ac5ea-178d-4b11-b997-2fd18e5ca60a",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-4",
+    "name": "SERVO",
+    "pins": [
+     {
+      "componentId": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+      "pin": 27
+     },
+     {
+      "componentId": "d87af503-1920-49e2-b1fb-42819caadc5c",
+      "pin": 3
+     }
+    ]
+   },
+   {
+    "id": "net-5",
+    "name": "LED",
+    "pins": [
+     {
+      "componentId": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+      "pin": 23
+     },
+     {
+      "componentId": "9cea5370-dc93-4b22-9184-1c4828884fef",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-6",
+    "name": "BUTTON",
+    "pins": [
+     {
+      "componentId": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+      "pin": 20
+     },
+     {
+      "componentId": "4d45b1d4-cc77-4275-a640-14cf7f0ddf4a",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-7",
+    "name": "LEDA",
+    "pins": [
+     {
+      "componentId": "7b3ac5ea-178d-4b11-b997-2fd18e5ca60a",
+      "pin": 2
+     },
+     {
+      "componentId": "9cea5370-dc93-4b22-9184-1c4828884fef",
+      "pin": 2
+     }
+    ]
+   }
+  ],
+  "unused": []
+ },
+ "schematic": {
+  "symbols": [
+   {
+    "id": "bc21d75d-5a30-43d2-b83b-23f90825da7e",
+    "ref": "U1",
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    },
+    "at": [
+     15,
+     20
+    ],
+    "rotation": 0
+   },
+   {
+    "id": "5865ef35-6fb8-4b67-ae2e-6ab8e5c4e2e6",
+    "ref": "RV1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "potentiometer",
+     "value": "10k"
+    },
+    "at": [
+     11,
+     6
+    ],
+    "rotation": 0
+   },
+   {
+    "id": "d87af503-1920-49e2-b1fb-42819caadc5c",
+    "ref": "M1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "servo-sg90"
+    },
+    "at": [
+     23,
+     15
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "4d45b1d4-cc77-4275-a640-14cf7f0ddf4a",
+    "ref": "SW1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "push-button"
+    },
+    "at": [
+     26,
+     30
+    ],
+    "rotation": 0
+   },
+   {
+    "id": "7b3ac5ea-178d-4b11-b997-2fd18e5ca60a",
+    "ref": "D1",
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "led",
+     "color": "#ef4444"
+    },
+    "at": [
+     34,
+     23
+    ],
+    "rotation": 0
+   },
+   {
+    "id": "9cea5370-dc93-4b22-9184-1c4828884fef",
+    "ref": "R1",
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "220"
+    },
+    "at": [
+     25,
+     23
+    ],
+    "rotation": 0
+   }
+  ],
+  "wires": [
+   {
+    "from": [
+     12,
+     24
+    ],
+    "to": [
+     11,
+     24
+    ]
+   },
+   {
+    "from": [
+     13,
+     6
+    ],
+    "to": [
+     14,
+     6
+    ]
+   },
+   {
+    "from": [
+     26,
+     15
+    ],
+    "to": [
+     27,
+     15
+    ]
+   },
+   {
+    "from": [
+     12,
+     26
+    ],
+    "to": [
+     11,
+     26
+    ]
+   },
+   {
+    "from": [
+     9,
+     6
+    ],
+    "to": [
+     8,
+     6
+    ]
+   },
+   {
+    "from": [
+     26,
+     14
+    ],
+    "to": [
+     27,
+     14
+    ]
+   },
+   {
+    "from": [
+     29,
+     31
+    ],
+    "to": [
+     30,
+     31
+    ]
+   },
+   {
+    "from": [
+     36,
+     23
+    ],
+    "to": [
+     37,
+     23
+    ]
+   },
+   {
+    "from": [
+     12,
+     16
+    ],
+    "to": [
+     11,
+     16
+    ]
+   },
+   {
+    "from": [
+     11,
+     8
+    ],
+    "to": [
+     11,
+     9
+    ]
+   },
+   {
+    "from": [
+     18,
+     16
+    ],
+    "to": [
+     19,
+     16
+    ]
+   },
+   {
+    "from": [
+     26,
+     16
+    ],
+    "to": [
+     27,
+     16
+    ]
+   },
+   {
+    "from": [
+     18,
+     23
+    ],
+    "to": [
+     19,
+     23
+    ]
+   },
+   {
+    "from": [
+     23,
+     29
+    ],
+    "to": [
+     22,
+     29
+    ]
+   },
+   {
+    "from": [
+     23,
+     23
+    ],
+    "to": [
+     22,
+     23
+    ]
+   },
+   {
+    "from": [
+     32,
+     23
+    ],
+    "to": [
+     31,
+     23
+    ]
+   },
+   {
+    "from": [
+     11,
+     9
+    ],
+    "to": [
+     11,
+     16
+    ]
+   },
+   {
+    "from": [
+     22,
+     29
+    ],
+    "to": [
+     19,
+     29
+    ]
+   },
+   {
+    "from": [
+     19,
+     29
+    ],
+    "to": [
+     19,
+     23
+    ]
+   },
+   {
+    "from": [
+     22,
+     23
+    ],
+    "to": [
+     22,
+     20
+    ]
+   },
+   {
+    "from": [
+     18,
+     20
+    ],
+    "to": [
+     22,
+     20
+    ]
+   },
+   {
+    "from": [
+     27,
+     23
+    ],
+    "to": [
+     31,
+     23
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     11,
+     24
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     14,
+     6
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     27,
+     15
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     11,
+     26
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     8,
+     6
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     27,
+     14
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     30,
+     31
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     37,
+     23
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "KNOB",
+    "at": [
+     11,
+     9
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "SERVO",
+    "at": [
+     19,
+     16
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "SERVO",
+    "at": [
+     27,
+     16
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "BUTTON",
+    "at": [
+     22,
+     29
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "LED",
+    "at": [
+     22,
+     23
+    ],
+    "rotation": 180
+   },
+   {
+    "kind": "net",
+    "name": "LEDA",
+    "at": [
+     31,
+     23
+    ],
+    "rotation": 270
+   }
+  ],
+  "noConnects": [],
+  "texts": []
+ }
+}

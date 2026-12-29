@@ -44,6 +44,19 @@
     </video:video>
   </url>
   <url>
+    <loc>https://perfboarddesigner.com/watch/microcontrollers/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/microcontrollers.jpg</video:thumbnail_loc>
+      <video:title>Run an Arduino sketch in your browser</video:title>
+      <video:description>Start with Blink on an Arduino Nano, then build a parking sensor, a radio remote and a greenhouse alarm. See how the simulator runs your sketch on the circuit you wired.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/microcontrollers.mp4</video:content_loc>
+      <video:duration>208</video:duration>
+      <video:publication_date>2026-12-29</video:publication_date>
+    </video:video>
+  </url>
+  <url>
     <loc>https://perfboarddesigner.com/watch/multi-board/</loc>
     <lastmod>2026-12-28</lastmod>
     <priority>0.7</priority>

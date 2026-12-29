@@ -39,6 +39,9 @@ export interface Measurement {
   duty?: number;
   cycles: number;
   regular: boolean;
+  // For one that comes in bursts, as the bits on a data line do, and is calm most of the time: how long the
+  // longest of them takes, and what's longer than any wait within one.
+  bursts?: {seconds: number; calm: number};
   // How long it takes from a tenth of the way up to nine tenths, and down again.
   rise?: number;
   fall?: number;
@@ -61,6 +64,9 @@ const NEAR = 0.02;
 const STILL = 2e-5;
 // Smaller than this, it has to be as regular as a clock to be taken for a wave.
 const FAINT = 1e-3;
+// A wait of so many cycles is a calm between two bursts, if that's how it is for this much of the time.
+const CALM = 8;
+const MOSTLY = 0.6;
 // How many of its flips are worth listing, one by one.
 const FLIPS = 8;
 
@@ -93,7 +99,7 @@ export function measure(trace: Trace, from = -Infinity, to = Infinity): Measurem
     .sort((a, b) => a.at - b.at).slice(0, FLIPS);
   return {
     ...none, ...whole, low, high, flips,
-    ...(wave ? {hertz: 1 / wave.period, period: wave.period, duty: wave.duty, cycles: wave.cycles, regular: wave.regular} : {}),
+    ...(wave ? {hertz: 1 / wave.period, period: wave.period, duty: wave.duty, cycles: wave.cycles, regular: wave.regular, ...(wave.bursts ? {bursts: wave.bursts} : {})} : {}),
     ...(rise !== undefined ? {rise} : {}), ...(fall !== undefined ? {fall} : {}),
     ...(settled ? {settled} : {}),
     ...(once ? {pulse: {from: Math.min(rises[0], falls[0]), seconds: Math.abs(falls[0] - rises[0]), up: rises[0] < falls[0]}} : {}),
@@ -370,8 +376,25 @@ function rhythm(rises: number[], falls: number[]) {
   });
   return {
     period: time / count, duty: (byRise ? first : time - first) / time, cycles: count, regular: regular && periods.length > 1, longest,
-    from: starts[0], to: starts[starts.length - 1],
+    from: starts[0], to: starts[starts.length - 1], bursts: burstsOf(periods, typical),
   };
+}
+
+// The bursts its cycles come in, if they do.
+function burstsOf(periods: number[], typical: number): Measurement["bursts"] {
+  const calm = CALM * typical;
+  let seconds = 0, own = typical, calms = 0, all = 0;
+  for (const period of periods) {
+    all += period;
+    if (period > calm) {
+      calms += period;
+      own = typical;
+    } else {
+      own += period;
+    }
+    seconds = Math.max(seconds, own);
+  }
+  return calms > MOSTLY * all && periods.length > 3 ? {seconds, calm} : undefined;
 }
 
 // --- Coming to rest ---

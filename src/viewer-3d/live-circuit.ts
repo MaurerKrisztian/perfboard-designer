@@ -1,5 +1,5 @@
 import {
-  Box3, Color, DoubleSide, Group, InstancedMesh, IUniform, Material, Matrix4, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight, Raycaster,
+  Box3, CanvasTexture, Color, DoubleSide, Group, InstancedMesh, IUniform, Material, Matrix4, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight, Raycaster,
   RingGeometry, Sprite, SRGBColorSpace, Vector3,
 } from "three";
 import type {ProjectFile} from "../project-file/project-file";
@@ -8,6 +8,7 @@ import type {BoardStage} from "./board-stage";
 import {
   Dots, edgePaint, glowPaint, glowTexture, haloPaint, lensPaint, type LiveRgb, setColor, sharedColor, type SharedColor, spotPaint, tracePaint, viewScale,
 } from "./live-paint";
+import {SCREEN} from "./parts/display-module";
 import {BOARD_BOTTOM_Y, PITCH, PX_PER_PITCH, tubeGeometry} from "./scene-kit";
 import {stackWires} from "./wire-stack";
 
@@ -49,12 +50,20 @@ export interface LiveLamp {
   bar?: {from: LivePlace; to: LivePlace; width: number};
 }
 
+/** A display's glass, by what it's made of on its part's model: its size in mm. */
+export interface LiveScreen {
+  part: string;
+  width: number;
+  height: number;
+}
+
 export interface LiveCircuit {
   motors: readonly {ref: string; action: number}[];
   slides: readonly {ref: string; control: number}[];
   metal: readonly LiveMetal[];
   pins: readonly LivePlace[];
   lamps: readonly LiveLamp[];
+  screens: readonly LiveScreen[];
 }
 
 export interface LiveFrame {
@@ -70,6 +79,8 @@ export interface LiveFrame {
   spacing: number;
   // 1 is as bright as a lamp is made to be.
   lamps: readonly {color: LiveRgb; level: number}[];
+  // What each display shows: `draw` puts it on a canvas in mm, of which one takes `scale` px.
+  screens: readonly {dots: Uint8Array; light: number; draw(ctx: CanvasRenderingContext2D, scale: number): void}[];
 }
 
 const MM_PER_PX = PITCH / PX_PER_PITCH;
@@ -116,6 +127,15 @@ interface Lamp {
   under: boolean;
 }
 
+interface Screen {
+  texture: CanvasTexture;
+  ctx: CanvasRenderingContext2D;
+  scale: number;
+  // What's on it now.
+  dots?: Uint8Array;
+  light?: number;
+}
+
 const track = (points: Vector3[], lift: number): Track => {
   const lengths = [0];
   for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + points[i].distanceTo(points[i - 1]));
@@ -142,6 +162,7 @@ export class LiveCircuitLayer {
   private lamps: Lamp[] = [];
   private motors: {shaft: Object3D; action: number}[] = [];
   private slides: {handle: Object3D; control: number}[] = [];
+  private screens: (Screen | undefined)[] = [];
   private rings?: InstancedMesh;
   // What lies on the board's top face and on its bottom one.
   private faces = {above: asMark(new Group()), below: asMark(new Group())};
@@ -208,6 +229,7 @@ export class LiveCircuitLayer {
     this.stretches = this.layOut(circuit, project);
     this.rings = this.ringsRound(circuit.pins);
     this.lamps = circuit.lamps.map((lamp): Lamp => this.lampFor(lamp));
+    this.screens = circuit.screens.map(screen => this.screenFor(screen));
     // As many lights as long as it's on: another number of them has every surface worked out anew.
     if (this.lamps.length && !this.shining.length) {
       const count = matchMedia("(pointer: coarse)").matches ? SHINING_ON_PHONE : SHINING;
@@ -230,6 +252,7 @@ export class LiveCircuitLayer {
     }
     for (const {glow} of this.lamps) glow?.removeFromParent();
     for (const material of this.materials) material.dispose();
+    for (const screen of this.screens) screen?.texture.dispose();
     for (const light of this.shining) light.intensity = 0;
     this.rings?.removeFromParent();
     this.rings?.geometry.dispose();
@@ -239,6 +262,7 @@ export class LiveCircuitLayer {
     this.materials = [];
     this.stretches = [];
     this.lamps = [];
+    this.screens = [];
   }
 
   private own<T extends Material>(material: T): T {
@@ -386,6 +410,23 @@ export class LiveCircuitLayer {
     return {...base, spot};
   }
 
+  // Another picture over the one its model has on its glass, lit however dark the room is.
+  private screenFor({part, width, height}: LiveScreen): Screen | undefined {
+    const scale = Math.min(48, 1600 / width);
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.scale(scale, scale);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 8;
+    this.wear(this.model.partObject(part), this.own(new MeshBasicMaterial({map: texture, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4})), 5,
+      ({material}) => (material as Material).name === SCREEN);
+    return {texture, ctx, scale};
+  }
+
   private haloRound([from, to]: Vector3[], y: number, reach: number, color: SharedColor, level: IUniform<number>) {
     const half = from.distanceTo(to) / 2;
     const halo = asMark(new Mesh(new PlaneGeometry(2 * (half + reach), 2 * reach).rotateX(-Math.PI / 2), this.own(haloPaint(color, level, half, reach))));
@@ -429,7 +470,18 @@ export class LiveCircuitLayer {
     this.paintMetal(frame, fromBelow);
     this.paintRings(frame, fromBelow);
     this.paintLamps(frame, fromBelow);
+    this.paintScreens(frame);
     this.stage.requestRender();
+  }
+
+  private paintScreens({screens}: LiveFrame) {
+    this.screens.forEach((screen, i) => {
+      const {dots, light, draw} = screens[i];
+      if (!screen || (light === screen.light && screen.dots?.every((dot, at) => dot === dots[at]))) return;
+      draw(screen.ctx, screen.scale);
+      Object.assign(screen, {dots, light});
+      screen.texture.needsUpdate = true;
+    });
   }
 
   private paintMetal({metal, starts, strengths, spacing}: LiveFrame, fromBelow: boolean) {

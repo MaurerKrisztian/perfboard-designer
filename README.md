@@ -527,8 +527,12 @@ one step.
 
 Both. Press **Simulate** (O) and the circuit runs on the board, the breadboard or the schematic: LEDs
 light up, current flows along the wires, buttons and knobs work, and a scope draws the voltages. It
-says what would burn out or is missing. It doesn't run a microcontroller's program: you set its pins
-by hand.
+flags parts that could burn out and missing connections.
+
+To try a sketch, place an Arduino Nano, press **Code** (U), choose **Blink** and press **Run**.
+The browser compiles sketches for supported AVR boards and saves the source with the project.
+Sharing the project shares that source too. Boards without a sketch and 32-bit boards still let you
+set wired pins by hand.
 
 The wiring is checked as you draw. The **Nets** panel shows which pins are connected to which,
 and points out problems such as two parts' pins in one hole, shorted supply rails or a part shorted

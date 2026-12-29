@@ -64,10 +64,9 @@ function timer(b: PartBuilder, type: TimerType, pins: TimerPins, own: TimerMemor
   let ready = own.on;
   let powered = own.on, low = false, over = false, awake = own.on;
   const show = () => {
-    up.on = powered && own.high;
-    down.on = powered && !own.high;
-    dump.on = powered && !own.high;
-    b.circuit.jumped = true;
+    up.turn(powered && own.high);
+    down.turn(powered && !own.high);
+    dump.turn(powered && !own.high);
   };
   let changes = 0;
   const decide = () => {

@@ -31,6 +31,7 @@ import {BuildState} from "../../state/BuildState";
 import {importNetlistFromFile, importSources} from "../integrations/import-netlist";
 import {WorkspaceSwitch} from "./WorkspaceSwitch";
 import {SimulateButton} from "../simulation/SimulateButton";
+import {ProgramButton} from "../program/ProgramButton";
 import {toggleSimulation} from "../../features/simulation/simulate-mode";
 import {SimulationState} from "../../features/simulation/simulation-state";
 import {SchematicState} from "../../state/SchematicState";
@@ -118,6 +119,7 @@ export function AppHeader() {
       <div className="header-actions">
         <WorkspaceSwitch/>
         <SimulateButton/>
+        <ProgramButton/>
         {!!__PERFBOARD_AI_URL__ && <AssistantButton/>}
         <DescriptionButton/>
         <button className="btn btn-quiet" title="Share this board" onClick={() => openDialog({kind: "share"})}>

@@ -1295,7 +1295,7 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 19 (multiple soldered boards, above, version 18 a corrected footprint, `footprint`: section 6, Part geometry;
+- `project-file.ts` defines version 20 (microcontroller sketches, version 19 multiple soldered boards, above, version 18 a corrected footprint, `footprint`: section 6, Part geometry;
   version 17 several breadboards; version 16 added the
   breadboard, version 15 the schematic, both under Requirements above, and the board's own hole
   names, `holeNames`: section 6;
@@ -2039,12 +2039,77 @@ the dev server at each request. Its links, `app/#example=<file name>` with `&run
 > what it does and, if it's built on a board and a breadboard too, its name in `BUILT`, which holds the three
 > to the same connections and to no errors or warnings.
 
-Taken for granted: no program runs on a dev board (its wired pins are set by hand), modules send no data,
-and what displays show isn't worked out. Whatever a model assumes it says (`assumptions`), and it's listed.
+Dev boards without a sketch, including boards without compiler support, expose manual controls for their
+wired pins. Each model lists what it assumes in `assumptions`.
 
 > **Extend: add a part's model.** A function in the right file of `src/simulation/models/`, named in its
 > `index.ts` by the part's definition id, built with `part-builder.ts`, its figures from a datasheet, and a
 > test in `tests/simulation-parts.test.mjs`. A part without one is left out and reported.
+
+### Programs
+
+A dev board or bare microcontroller can hold an Arduino sketch. It's kept in the project file, compiled in the page
+with the compiler the Arduino software uses, and runs in an emulated chip inside the simulated circuit, so its pins
+really drive what's wired to them and read what's really there.
+
+| Folder | Role |
+| --- | --- |
+| `src/parts/microcontrollers.ts` | every part that takes a program: its clocks, its pins by the part's name, the chip's own and a sketch's, its buses, its LED. The one place that says so |
+| `src/project-file/programs.ts` | a program in the file: `programs`, optional, by the part's identity (code, more files, clock, libraries), with the limits the reader holds it to |
+| `src/arduino/` | the compiler (`compiler.ts`): `boards.ts` what each board's programs are made with, `avr.ts` what GCC is told, `library.ts` and `registry.ts` libraries, `problems.ts` its errors in plain words with a fix where there's one. Pure: a `CompilerHost` hands it its files |
+| `assets/arduino/`, `tools/arduino/` | what it downloads (about 10 MB, once), and how that's made: `tools/arduino/README.md` |
+| `src/sketch-worker/` | the compiler in a worker, for a page: `sketchBuilder`, with what was downloaded and compiled kept in the browser |
+| `src/simulation-player/programs.ts` | `ProgramTexts` holds the sketch selected for Run across layouts. Each circuit's `LoadedPrograms` selects the local clock, requests firmware and ignores obsolete replies |
+| `src/emulator/` | the chips, pure: `machine.ts` what one is to its circuit, `pin.ts` a pin between the two, `processor.ts` what the processors share, `avr/` and `rv32/` |
+| `src/simulation/models/programs.ts`, `boards.ts` | the chip in the circuit: its supply, reset, pins, lights |
+| `src/simulation/engine/quick.ts` | programs, chips and timers between two steps of the solver, each at its own exact time |
+| `src/simulation/models/` `buses`, `whole-bytes`, `displays`, `data-sensors`, `memories`, `sd-card`, `expanders`, `light-chips`, `radios`, `phones`, `gps`, `players`, `infrared` | what programs talk to |
+| `src/sketches/` | starters and examples, fitted to the pins that are really wired |
+| `src/features/programs.ts`, `src/features/simulation/simulation-programs.ts`, `src/ui/program/` | the editor's: which program a part has, running it, its serial log; the panel (Code, U), loaded when it's first opened |
+| `src/view-page/sketches.ts`, `src/view-page/run/` | a shared board's sketches: read, downloaded for the Arduino IDE, run, with their serial text |
+
+**Compatibility.** A nonempty `programs` requires file version 20. Older editors and MCP servers refuse it.
+The reader upgrades pre-release sketches on import. Removing the last sketch restores the minimum version
+required by the remaining circuit. Roll out the shared reader to the hosted service and MCP before the editor.
+
+**Editing and running.** The editor saves source by part identity in `getSaveJson()`. The smaller
+`boardSnapshot()` excludes it so typing leaves the wiring cache, router and assistant's board snapshot alone.
+Run loads a copy. Editing or switching layouts keeps the last successful firmware running until a new
+build succeeds. A circuit without programs skips compiler setup and the extra netlist pass.
+When adding a peripheral, include pending events as well as data in its saved state. The emulator's
+`plainFields` copies numbers, flags and arrays of those. Save other data explicitly and cover a
+restore halfway through an operation in the circuit tests.
+The simulation worker receives firmware through `SimulationSettings.programs`. Its measurements and
+display sampling live in `src/simulation/run/meter.ts`, separate from the compiler and processor models.
+
+**Testing.** `npm test` covers project files, compiler diagnostics and caching, and sketches in circuits.
+Run `node --test tests/sketch-matrix.mjs` after changing a target, example or library pack to compile
+all the bundled examples on each board that offers them and check every catalog library on the Uno.
+EEPROM, SPI, SoftwareSerial and Wire ship with the AVR core. Other default libraries use a pinned
+Arduino ZIP, checked against its SHA-256 before extraction, including on cache hits. The worker uses
+Cache Storage and the tests use an ignored Node cache. See `tools/arduino/README.md` for regeneration.
+Use `node --test tests/simulation-load.mjs` on an idle machine to compare throughput across circuit
+sizes. It measures setup and 30 frames separately, checking all serial bytes and a divider voltage.
+The reported speed excludes compilation and browser rendering.
+
+**How a program and its circuit keep time.** The solver takes steps; within one, `quick.ts` runs the programs ahead,
+with the digital chips and timers, until something changes the circuit itself. A pin that changes is worked out at
+its own time in a small group of nodes where that's exact, else it ends the step there. So a model must alter the
+circuit (`Pull.set`, `alter`) only when a value really changes, and in a `watch` read node voltages, not a diode's
+current. With several programs, the one furthest behind goes next. A byte on hardware SPI or I2C goes over as a whole
+when everything on the wires is known and nobody else listens (`ByteCarrier`), else edge by edge, which is much slower.
+
+**A new module that talks to programs** is a model that watches its lines and pulls them (`LogicChip` in `logic.ts`, the
+buses in `buses.ts`), with a test in `tests/simulation-modules.test.mjs`: `nano()` in `tests/sketch-bench.mjs` compiles a
+sketch and runs it on a Nano wired to it.
+
+**The 32-bit boards** (ESP32, ESP8266, RP2040, SAMD, nRF52, STM32, Teensy 4) don't run sketches yet. The plan is one
+virtual chip for them all, a RISC-V processor (`rv32/cpu.ts`, RV32IMFD) with each board's pins, speed and memory
+(`chips.ts`), which a sketch asks for everything through one instruction, by the numbers in `calls.ts`: there are no
+registers. `rv32-machine.ts` answers, with an engine for each thing that goes on by itself (`pwm`, `uart`, `two-wire`,
+`spi`, `wave`, `pulse`, `timers`). `tests/rv32.test.mjs` runs compiled programs on it. Missing: an Arduino core that makes
+those calls (`tools/arduino/rv32/`), the `rv32` step of `make-packs.mjs`, a maker beside `avr.ts` with the boards' targets,
+and `emulator/index.ts` starting the machine.
 
 ## 10. Rendering
 

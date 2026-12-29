@@ -1,4 +1,5 @@
-import type {Capacitor, Circuit, Inductor, Watch} from "./circuit";
+import type {Capacitor, Circuit, Conductance, Inductor, Watch} from "./circuit";
+import {type QuickGroup, QuickGroups} from "./quick";
 import {SparseSystem} from "./sparse-system";
 
 // Works a circuit out as time goes on: the voltage of every node, one step after another, each step
@@ -13,6 +14,10 @@ import {SparseSystem} from "./sparse-system";
 // What happens in between steps is found in time, not at the next step: when a watched value (a
 // timer chip's threshold, a gate's input) changes side within a step, the step is taken again to end
 // just where it does. So a blinker's rate doesn't depend on how long the steps are.
+//
+// With programs in the circuit there's a third thing within a step: they run up to its end once it's
+// worked out, together with what answers them at once (quick.ts). Where one changes something that takes
+// time, the step is taken again to end there.
 
 // The method's one number: each stage is a step of this share of the whole.
 const GAMMA = 1 - Math.SQRT1_2;
@@ -26,6 +31,8 @@ const MOMENT = 1e-9;
 const EDGE = 2e-6;
 const SHORTEST = 1e-13;
 const MOST_TRIES = 40;
+// How many times the voltages are tried for a step there's no other way for.
+const PATIENT = 60;
 // After a step that couldn't be settled, how many are taken warily: a circuit about to flip (two
 // transistors that each switch the other) goes faster and faster until it has.
 const WARY = 10;
@@ -35,6 +42,16 @@ const SPECK = 1e-12;
 // The step it takes roughly when it can't follow a circuit at any: from the first of these, longer
 // each time it happens in a row, up to the second. So time always goes on.
 const ROUGH = [1e-11, 1e-4];
+// How long a coil or a capacitor takes to have no say in what a supply gives, in s.
+const LASTING = 1e-2;
+// The longest step while programs run, in s.
+const WITH_PROGRAMS = 4e-3;
+// How far a node with nothing to hold it goes from one try to the next, in V.
+const STRIDE = 10;
+// How long a coil's most current counts for how closely it's followed, in s.
+const LATELY = 1e-2;
+// How many steps are taken with every little capacitance after one that had no answer without.
+const WHOLE = 8;
 
 export interface TransientOptions {
   // How far off a step may be: a share of the voltage, and this much on top, in V.
@@ -57,6 +74,8 @@ export class Transient {
   onStep?: (seconds: number) => void;
   // Runs once the moment right after a jump is worked out: the voltages may be quite other ones.
   onJump?: () => void;
+  // What programs change that's over at once, when there are any.
+  readonly quick?: QuickGroups;
 
   private readonly system: SparseSystem;
   private readonly linear: Float64Array;
@@ -87,6 +106,25 @@ export class Transient {
   private rough = ROUGH[0];
   private readonly relative: number;
   private readonly absolute: number;
+  // What each node is given to make up for groups that are worked out on their own, in A.
+  private readonly evened: Float64Array;
+  private readonly imagined: Float64Array;
+  // While programs run, the little capacitance of pins and wires is left out, as if it had long settled:
+  // they change something every moment, and what's over in a few nanoseconds isn't worth following each
+  // time. Unless a step has no answer that way: then so many are taken with it.
+  private still = false;
+  private whole = 0;
+  /** With programs: whether that has all settled in the voltages there are now. */
+  rested = false;
+  private readonly minor: readonly Capacitor[];
+  private readonly major: readonly Capacitor[];
+  // The sources that vary.
+  private readonly waves: readonly Conductance[];
+  // Every device was last worked out for voltages the circuit isn't at.
+  private astray = false;
+  // Where the step tried starts, and how long it is.
+  private triedFrom = 0;
+  private tried = 0;
 
   constructor(private readonly circuit: Circuit, options: TransientOptions = {}) {
     this.relative = options.relative ?? 1.5e-3;
@@ -107,6 +145,14 @@ export class Transient {
     const vector = () => new Float64Array(size + 1);
     [this.volts, this.half, this.trial, this.guess, this.spare] = [vector(), vector(), vector(), vector(), vector()];
     [this.trend, this.bend, this.bases] = [vector(), vector(), vector()];
+    [this.evened, this.imagined] = [vector(), vector()];
+    this.waves = circuit.conductances.filter(({wave}) => wave);
+    this.minor = circuit.capacitors.filter(({care}) => care === "minor");
+    this.major = circuit.capacitors.filter(({care}) => care !== "minor");
+    if (!circuit.processors.length) return;
+    this.quick = new QuickGroups(circuit, this);
+    this.longestStep = Math.min(this.longestStep, WITH_PROGRAMS);
+    circuit.look = (node, time) => this.voltsAt(node, time);
   }
 
   /** How far it has run. */
@@ -140,20 +186,31 @@ export class Transient {
 
   // One step, no further than `limit`.
   private take(limit: number) {
-    const {circuit} = this;
+    const {circuit, quick} = this;
     this.catchUp();
+    circuit.by = undefined;
+    quick?.refresh();
 
-    // As long as it can be, but no further than the next thing that's due.
-    const wanted = Math.min(this.step, this.longestStep, circuit.longestStep);
-    const due = Math.min(limit, circuit.nextTimer);
+    // As long as it can be, but no further than the next thing that's due: with programs, those run up to
+    // that and past it.
+    let wanted = Math.min(this.step, this.longestStep);
+    for (const {follows} of this.waves) if (follows < wanted) wanted = follows;
+    const due = quick ? limit : Math.min(limit, circuit.nextTimer);
     const left = due - this.time;
     let h = Math.max(SHORTEST, left > wanted && left < 1.5 * wanted ? left / 2 : Math.min(wanted, left));
     let cut = h < wanted;
     let lost = false;
     let error = 0;
     let crossings = 0;
+    this.still = !!quick && this.whole === 0;
     for (let tries = 0; ; tries++) {
       if (!this.tryStep(h)) {
+        if (this.still) {
+          this.still = false;
+          this.whole = WHOLE;
+          h = Math.min(h, EDGE);
+          continue;
+        }
         lost = true;
         if (h > this.rough && tries < MOST_TRIES) {
           h = Math.max(this.rough, h / 4);
@@ -182,7 +239,31 @@ export class Transient {
       break;
     }
 
+    let end = h >= left ? due : this.time + h;
+    if (quick) {
+      this.triedFrom = this.time;
+      this.tried = h;
+      const got = quick.run(end);
+      if (got < end) {
+        // Something has to change on the way: the same again, but only that far.
+        end = got;
+        h = got - this.time;
+        cut = true;
+        if (h <= SHORTEST) {
+          this.arrive();
+          circuit.makeChanges();
+          return;
+        }
+        // What changed meanwhile is looked for from where it is by now, and for longer if need be: there's
+        // no going back to a shorter step.
+        quick.ready();
+        if (!this.tryStep(h, true)) this.takeRoughly(h);
+      }
+      if (this.whole) this.whole--;
+    }
+
     // It's right: the circuit is there now.
+    this.rested = this.still;
     const {volts, trial, trend, bend, lastStep} = this;
     let faster = 1;
     for (let i = 1; i < volts.length; i++) {
@@ -201,11 +282,13 @@ export class Transient {
     for (const item of circuit.inductors) {
       item.amps = item.next;
       item.slope = item.slope2;
+      item.peak = Math.max(Math.abs(item.amps), item.peak * Math.max(0, 1 - h / LATELY));
     }
     for (const device of circuit.devices) device.keep();
     // There to the last digit, rather than a hair before it.
-    circuit.time = h >= left ? due : this.time + h;
+    circuit.time = end;
     this.steps++;
+    this.arrive();
     if (this.fresh) {
       this.stepAfterJump = Math.max(MOMENT, Math.min(1e-3, h));
       this.fresh = false;
@@ -216,21 +299,120 @@ export class Transient {
     this.step = this.wary ? Math.min(next, 1.5 * h / faster) : cut ? Math.max(next, Math.min(this.step, 8 * h)) : next;
     this.onStep?.(h);
     this.tellWatches(this.volts);
+    circuit.makeChanges();
+  }
+
+  // --- With programs ---
+
+  // What the groups changed while the programs ran ahead, in the voltages the circuit has got to.
+  private arrive() {
+    const {quick, circuit} = this;
+    if (!quick) return;
+    quick.arrived();
+    if (this.astray) for (const device of circuit.devices) device.follow(this.volts);
+    this.astray = false;
+  }
+
+  /** A group's nodes have other voltages than the last step gave them. */
+  put({nodes, strays, devices}: QuickGroup) {
+    const {volts, trend, bend} = this;
+    for (const node of nodes) trend[node] = bend[node] = 0;
+    for (const item of strays) {
+      item.volts = volts[item.a.node] - volts[item.b.node];
+      item.slope = 0;
+    }
+    for (const device of devices) device.follow(volts);
+  }
+
+  /** What a node's voltage is at a time within the step tried, for a program that has got there. */
+  private voltsAt(node: number, time: number): number {
+    const {volts, trial, circuit, quick, triedFrom, tried} = this;
+    if (!circuit.ahead || quick?.groupOf(node)) return volts[node];
+    const share = Math.max(0, Math.min(1, (time - triedFrom) / tried));
+    return volts[node] + (trial[node] - volts[node]) * share;
+  }
+
+  /** Where everything would come to rest right now, with every switch as it is: the capacitors' voltages
+   *  and the inductors' currents as they are, and what little capacitance pins have left out. */
+  imagine(): Float64Array | undefined {
+    const {circuit, imagined, guess} = this;
+    this.astray = true;
+    this.start();
+    guess.set(this.volts);
+    if (this.solveStage(this.time, MOMENT, guess, imagined, 50, {still: true})) return imagined;
+    for (const device of circuit.devices) device.changed();
+    return undefined;
+  }
+
+  /** What each node gives way for each amp taken from it, at once or in the long run, in ohms. */
+  ohms(): Float64Array {
+    const {circuit, system, spare} = this;
+    const ohms = new Float64Array(circuit.nodes);
+    for (const gh of [LASTING, MOMENT]) {
+      if (!this.refactor(gh)) return ohms.fill(Infinity, 1);
+      for (let node = 1; node < circuit.nodes; node++) {
+        system.rhs.fill(0);
+        system.rhs[node] = 1;
+        system.solve(spare);
+        ohms[node] = Math.max(ohms[node], Math.abs(spare[node]));
+      }
+    }
+    return ohms;
+  }
+
+  /** Has the equations ready for how the circuit is right now. */
+  refactor(gh = MOMENT): boolean {
+    const {circuit, system, volts} = this;
+    this.loadLinear(gh, true);
+    system.values.set(this.linear);
+    for (const device of circuit.devices) {
+      device.follow(volts);
+      device.stamp(volts, system.values, system.rhs);
+    }
+    return system.factor();
+  }
+
+  /** How much each of these nodes goes with each of these supplies when that moves, a row a node: from
+   *  the equations as they were last solved. */
+  sharesOf(nodes: number[], supplies: number[]): Float64Array {
+    const {system, spare} = this;
+    const count = supplies.length;
+    const shares = new Float64Array(nodes.length * count);
+    // Where the supplies, and the nodes, go for an amp let in at each supply.
+    const rows = supplies.map(supply => {
+      system.rhs.fill(0);
+      system.rhs[supply] = 1;
+      system.solve(spare);
+      return [...supplies, ...nodes].map(node => spare[node]);
+    });
+    if (!eliminate(rows, count)) return shares;
+    for (let i = 0; i < nodes.length; i++) for (let k = 0; k < count; k++) shares[i * count + k] = rows[k][count + i];
+    return shares;
+  }
+
+  /** Makes up for what groups take now by what they take on average. */
+  evenOut(groups: readonly QuickGroup[]) {
+    const {evened} = this;
+    evened.fill(0);
+    for (const {loads, state, average, supplies} of groups) {
+      if (loads && state) for (let i = 0; i < supplies.length; i++) evened[supplies[i]] += state.amps[i] - average[i];
+    }
   }
 
   // --- One step tried ---
 
   // The first step after a jump: a plain backward one, in which what's too fast to follow (a pin's
   // own capacitance) settles at once, where the two stages would have it overshoot a little.
-  private tryFirstStep(h: number, roughly = false): boolean {
+  private tryFirstStep(h: number, roughly = false, patient = false): boolean {
     const {circuit, volts, half, trial, guess} = this;
     this.start();
     guess.set(volts);
-    if (!this.solveStage(this.time + h, h, guess, trial, roughly ? 60 : 20, roughly)) return false;
-    for (const item of circuit.capacitors) {
+    if (!this.solveStage(this.time + h, h, guess, trial, roughly || patient ? PATIENT : 20, {roughly, still: this.still})) return false;
+    for (const item of this.followed) {
       item.slope2 = charging(item, trial, h);
       item.next = item.base + h * item.slope2;
     }
+    this.settleMinor(trial);
     for (const item of circuit.inductors) {
       item.slope2 = building(item, trial, h);
       item.next = item.base + h * item.slope2;
@@ -261,8 +443,9 @@ export class Transient {
     for (const item of this.circuit.inductors) [item.next, item.slope2] = [item.amps, 0];
   }
 
-  private tryStep(h: number): boolean {
-    if (this.fresh) return this.tryFirstStep(h);
+  // `patient`: it's worth many tries, as it can't be made any shorter.
+  private tryStep(h: number, patient = false): boolean {
+    if (this.fresh) return this.tryFirstStep(h, false, patient);
     const {circuit, volts, half, trial, guess, trend, bend, bases, lastStep} = this;
     const gh = GAMMA * h;
     this.start();
@@ -272,8 +455,10 @@ export class Transient {
       const going = Math.abs(trend[i]);
       guess[i] = volts[i] + (trend[i] + Math.max(-going, Math.min(going, bend[i] * ahead))) * gh;
     }
-    if (!this.solveStage(this.time + gh, gh, guess, half)) return false;
-    for (const item of circuit.capacitors) {
+    const {still, followed} = this;
+    const most = patient ? PATIENT : still ? 25 : 10;
+    if (!this.solveStage(this.time + gh, gh, guess, half, most, {still})) return false;
+    for (const item of followed) {
       item.slope1 = charging(item, half, gh);
       item.base = item.volts + CARRY * gh * item.slope1;
     }
@@ -287,11 +472,12 @@ export class Transient {
       const going = Math.abs(gone / GAMMA);
       guess[i] = volts[i] + gone / GAMMA + Math.max(-going, Math.min(going, bend[i] * h * h * (1 - GAMMA) / 2));
     }
-    if (!this.solveStage(this.time + h, gh, guess, trial)) return false;
-    for (const item of circuit.capacitors) {
+    if (!this.solveStage(this.time + h, gh, guess, trial, most, {still})) return false;
+    for (const item of followed) {
       item.slope2 = charging(item, trial, gh);
       item.next = item.base + gh * item.slope2;
     }
+    this.settleMinor(trial);
     for (const item of circuit.inductors) {
       item.slope2 = building(item, trial, gh);
       item.next = item.base + gh * item.slope2;
@@ -299,14 +485,27 @@ export class Transient {
     return true;
   }
 
+  // The capacitors a step works out: not those that have long settled at its end.
+  private get followed(): readonly Capacitor[] {
+    return this.still ? this.major : this.circuit.capacitors;
+  }
+
+  private settleMinor(volts: Float64Array) {
+    if (!this.still) return;
+    for (const item of this.minor) {
+      item.next = volts[item.a.node] - volts[item.b.node];
+      item.slope2 = 0;
+    }
+  }
+
   // How far off the step tried was, as a share of what's allowed.
   private stepError(h: number): number {
-    const {relative, absolute, fresh} = this;
+    const {relative, absolute, fresh, quick} = this;
     const first = 1 / GAMMA, middle = 1 / (GAMMA * (1 - GAMMA)), last = 1 / (1 - GAMMA);
     const scale = ERROR_SHARE * h;
     const edge = this.time + h <= this.jumpedAt + EDGE;
     let worst = 0;
-    for (const item of this.circuit.capacitors) {
+    for (const item of this.followed) {
       const {care} = item;
       if (edge && care === "minor") continue;
       const off = fresh ? h / 2 * Math.abs(item.slope2 - item.slope) : scale * Math.abs(item.slope * first - item.slope1 * middle + item.slope2 * last);
@@ -316,35 +515,53 @@ export class Transient {
     }
     for (const item of this.circuit.inductors) {
       const off = fresh ? h / 2 * Math.abs(item.slope2 - item.slope) : scale * Math.abs(item.slope * first - item.slope1 * middle + item.slope2 * last);
-      const allowed = 2 * relative * Math.max(Math.abs(item.amps), Math.abs(item.next)) + 1e-6;
+      // A motor's current that's switched by a program dies away through its diode each time: how it does
+      // in its last microamps is left out.
+      const size = quick ? item.peak : Math.max(Math.abs(item.amps), Math.abs(item.next));
+      const allowed = 2 * relative * size + 1e-6;
       if (off > worst * allowed) worst = off / allowed;
     }
     return worst;
   }
 
   // Solves the circuit at `time`, its capacitors and inductors `gh` on from their bases. `roughly`:
-  // with the middle of its tries for an answer, when they never come together.
-  private solveStage(time: number, gh: number, start: Float64Array, out: Float64Array, most = 10, roughly = false): boolean {
+  // with the middle of its tries for an answer, when they never come together. `still`: with the little
+  // capacitance of pins and wires left out, as if it had long settled.
+  private solveStage(
+    time: number, gh: number, start: Float64Array, out: Float64Array, most = 10, {roughly = false, still = false}: {roughly?: boolean; still?: boolean} = {},
+  ): boolean {
     const {circuit, system, linear, linearRhs} = this;
-    this.loadLinear(gh);
-    this.loadSources(time, gh);
+    this.loadLinear(gh, still);
+    this.loadSources(time, gh, still);
     const {values, rhs} = system;
     const from = this.spare;
     from.set(start);
     // Whether `from` is the last answer, rather than somewhere on the way to it.
     let answer = false;
+    // How far the last tries were from the ones before.
+    let gap = Infinity, nearing = 0;
     for (let round = 0; ; round++) {
       values.set(linear);
       rhs.set(linearRhs);
       let right = true;
-      for (const device of circuit.devices) if (!device.stamp(from, values, rhs)) right = false;
+      for (const device of circuit.devices) if (!device.stamp(from, values, rhs, round > 0)) right = false;
       if (right && answer) return this.finite(out);
       if (round === most) break;
       this.solves++;
       if (!system.factor()) return false;
       system.solve(out);
-      // Going back and forth between two answers: meet halfway, or ever nearer to their middle.
-      const share = roughly ? 4 / (4 + round) : round > 6 ? 0.5 : 1;
+      // With nothing to hold a node, a coil's current would have it a thousand volts up at the second
+      // try, and what should catch it there has let go by then: so it goes there in strides.
+      if (still && this.stride(from, out)) {
+        answer = false;
+        continue;
+      }
+      // Going back and forth between two answers, rather than ever nearer to one: meet halfway, or ever
+      // nearer to their middle.
+      const far = this.apart(from, out);
+      nearing = far < 0.6 * gap ? nearing + 1 : 0;
+      gap = far;
+      const share = roughly ? 4 / (4 + round) : round > 6 && nearing < 2 ? 0.5 : 1;
       answer = share === 1 || this.near(from, out);
       if (answer) from.set(out);
       else for (let i = 1; i < from.length; i++) from[i] += (out[i] - from[i]) * share;
@@ -352,6 +569,20 @@ export class Transient {
     }
     if (roughly) out.set(from);
     return roughly;
+  }
+
+  // Moves the voltages on, each no more than a stride. Returns whether any had further to go.
+  private stride(from: Float64Array, to: Float64Array): boolean {
+    let far = false;
+    for (let i = 1; i < from.length; i++) if (!(Math.abs(to[i] - from[i]) <= STRIDE)) far = true;
+    if (far) for (let i = 1; i < from.length; i++) from[i] += Math.max(-STRIDE, Math.min(STRIDE, to[i] - from[i]));
+    return far;
+  }
+
+  private apart(from: Float64Array, to: Float64Array): number {
+    let most = 0;
+    for (let i = 1; i < from.length; i++) most = Math.max(most, Math.abs(to[i] - from[i]));
+    return most;
   }
 
   private near(from: Float64Array, to: Float64Array): boolean {
@@ -366,23 +597,28 @@ export class Transient {
   }
 
   // The part of the equations that's in proportion, for steps of this length.
-  private loadLinear(gh: number) {
+  private loadLinear(gh: number, still = false) {
     const {circuit, linear, conductanceSlots, capacitorSlots, inductorSlots} = this;
-    if (gh === this.linearFor && !circuit.stale) return;
-    this.linearFor = gh;
+    const kind = still ? -gh : gh;
+    if (kind === this.linearFor && !circuit.stale) return;
+    this.linearFor = kind;
     circuit.stale = false;
     linear.fill(0);
-    const leak = 1e-12 + SPECK / gh;
+    const leak = 1e-12 + (still ? 0 : SPECK / gh);
     for (const slot of this.diagonal) linear[slot] += leak;
     const {conductances, capacitors, inductors} = circuit;
     for (let i = 0; i < conductances.length; i++) join(linear, conductanceSlots, 4 * i, conductances[i].siemens);
-    for (let i = 0; i < capacitors.length; i++) join(linear, capacitorSlots, 4 * i, 1 / (capacitors[i].ohms + gh / capacitors[i].farads));
+    for (let i = 0; i < capacitors.length; i++) {
+      const {care, ohms, farads} = capacitors[i];
+      if (!still || care !== "minor") join(linear, capacitorSlots, 4 * i, 1 / (ohms + gh / farads));
+    }
     for (let i = 0; i < inductors.length; i++) join(linear, inductorSlots, 4 * i, 1 / (inductors[i].ohms + inductors[i].henries / gh));
   }
 
-  private loadSources(time: number, gh: number) {
-    const {circuit, linearRhs: rhs, bases} = this;
-    for (let i = 1; i < rhs.length; i++) rhs[i] = SPECK / gh * bases[i];
+  private loadSources(time: number, gh: number, still = false) {
+    const {circuit, linearRhs: rhs, bases, evened} = this;
+    const speck = still ? 0 : SPECK / gh;
+    for (let i = 1; i < rhs.length; i++) rhs[i] = speck * bases[i] + evened[i];
     for (const item of circuit.conductances) {
       if (item.wave) item.volts = item.wave(time);
       if (item.volts === 0) continue;
@@ -391,6 +627,7 @@ export class Transient {
       rhs[item.b.node] -= amps;
     }
     for (const item of circuit.capacitors) {
+      if (still && item.care === "minor") continue;
       const amps = item.base / (item.ohms + gh / item.farads);
       rhs[item.a.node] += amps;
       rhs[item.b.node] -= amps;
@@ -407,19 +644,31 @@ export class Transient {
   // The voltages right after a jump: the capacitors' voltages and the inductors' currents are as
   // they were, and everything else is where they put it.
   private settle() {
-    const {circuit} = this;
+    const {circuit, quick} = this;
     this.start();
     for (const device of circuit.devices) device.changed();
     this.guess.set(this.volts);
-    if (!this.solveStage(this.time, MOMENT, this.guess, this.trial, 50) && !this.solveGently()) {
+    // With programs that change something every moment, what's over in a few nanoseconds isn't followed.
+    const still = !!quick && this.solveStage(this.time, MOMENT, this.guess, this.trial, 50, {still: true});
+    this.rested = still;
+    if (quick && !still) this.guess.set(this.volts);
+    if (!still && !this.solveStage(this.time, MOMENT, this.guess, this.trial, 50) && !this.solveGently()) {
       this.troubles++;
     } else {
       const settled = this.trial;
       this.trial = this.volts;
       this.volts = settled;
-      for (const item of circuit.capacitors) item.slope = charging(item, settled, MOMENT);
+      for (const item of circuit.capacitors) {
+        if (still && item.care === "minor") {
+          item.volts = settled[item.a.node] - settled[item.b.node];
+          item.slope = 0;
+        } else {
+          item.slope = charging(item, settled, MOMENT);
+        }
+      }
       for (const item of circuit.inductors) item.slope = building(item, settled, MOMENT);
       for (const device of circuit.devices) device.keep();
+      quick?.settled();
     }
     this.trend.fill(0);
     this.bend.fill(0);
@@ -510,6 +759,25 @@ function join(linear: Float64Array, slots: Int32Array, i: number, siemens: numbe
   linear[slots[i + 1]] += siemens;
   linear[slots[i + 2]] -= siemens;
   linear[slots[i + 3]] -= siemens;
+}
+
+// Solves for `count` unknowns at once, for as many right-hand sides as the rows go on with: they're what
+// the rows are left with. False when there's no answer.
+function eliminate(rows: number[][], count: number): boolean {
+  for (let k = 0; k < count; k++) {
+    let best = k;
+    for (let r = k + 1; r < count; r++) if (Math.abs(rows[r][k]) > Math.abs(rows[best][k])) best = r;
+    [rows[k], rows[best]] = [rows[best], rows[k]];
+    const pivot = rows[k][k];
+    if (!(Math.abs(pivot) > 1e-12)) return false;
+    rows[k] = rows[k].map(value => value / pivot);
+    for (let r = 0; r < count; r++) {
+      if (r === k) continue;
+      const factor = rows[r][k];
+      if (factor) rows[r] = rows[r].map((value, i) => value - factor * rows[k][i]);
+    }
+  }
+  return true;
 }
 
 // Where a curve through a watched value's start, its value a stage in and its end is just past

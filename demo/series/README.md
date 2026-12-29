@@ -15,7 +15,9 @@ and what making it needs.
 | 4   | [Finish it](04-finish-it.md)                   | ~17 min | The metronome built, in 3D and shared; one designed by an AI |
 
 Beside them, on its own: [Power it up before you solder it](05-circuit-simulator.md) (05, 3½ minutes,
-made), a demo of the circuit simulator.
+made), a demo of the circuit simulator, and
+[Your Arduino sketch, without the Arduino](06-microcontrollers.md) (06, 3½ minutes, made), a demo of the
+microcontrollers in it.
 
 About an hour and a quarter in all. The complete tour stands on its own as the editor's demo (it is
 the site's demo video: `watch/`, the landing page and the editor's first visit, published with
@@ -134,8 +136,8 @@ again after the editor changes.
   what the complete tour's scenes share), made with `make.cjs`'s `--series NN`:
   `node demo/make.cjs all --series 00`, or a step at a time (`voice`, `record 03`, `cut`) as for the
   demo. What's made along the way goes to `demo/build/series/NN/`, and the video, its subtitles and
-  chapters beside the plan, `demo/series/NN-name.mp4`. Only the complete tour (`00-complete-tour/`,
-  made this way) goes on the site, with `web --series 00`; `web` refuses the others.
+  chapters beside the plan, `demo/series/NN-name.mp4`. Use `web --series 00` for the main demo and
+  `web --series 06` for the Arduino simulation watch page.
 - **What's there to reuse**: the current demo's scenes (`demo/scenes/`: building the blinker, the
   autorouter, 3D and build mode, KiCad, stripboard, bigger boards, custom parts, sharing, AI), the
   schematic videos' (`demo/schematic/`: drawing, placing, tracing, editing, layout and paper, drawing

@@ -4,3 +4,9 @@ declare module "*?worker" {
   const WorkerConstructor: new (options?: {name?: string}) => Worker;
   export default WorkerConstructor;
 }
+
+// An Arduino sketch's text (src/sketches/examples/).
+declare module "*.ino?raw" {
+  const text: string;
+  export default text;
+}

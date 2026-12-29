@@ -3,10 +3,12 @@ import {Icon} from "../components/Icon";
 import {closeDialog} from "../dialogs/dialog-store";
 import {importProjectFiles} from "../../features/project/current-project";
 import {importExtensions, importNetlistFile, importSources, isNetlistFile} from "../integrations/import-netlist";
+import {isSketchFile} from "../../features/programs";
 
 // A project file dragged onto the page, anywhere on it, opens as a new project, as File › Import
-// Project from File does, and a schematic's netlist (KiCad's .net) opens in the netlist import, as
-// File › Import … Netlist does. Without this the browser would leave the editor to show the file. While a
+// Project from File does, a schematic's netlist (KiCad's .net) opens in the netlist import, as
+// File › Import … Netlist does, and an Arduino sketch goes into the project's microcontroller, as the
+// program editor's own Open does. Without this the browser would leave the editor to show the file. While a
 // file is over the page this says what dropping it will do; it takes no pointer events, so the drag
 // still reaches the page under it.
 export function ProjectFileDrop() {
@@ -18,7 +20,7 @@ export function ProjectFileDrop() {
         <Icon name="board" className="icon file-drop-icon"/>
         <strong>Drop a project file to open it</strong>
         <span>It opens as a new project. The one you have open stays saved.</span>
-        <span>Or drop a {importSources()} netlist ({importExtensions()}) to bring its parts and connections onto this board.</span>
+        <span>Or drop a {importSources()} netlist ({importExtensions()}) to bring its parts and connections onto this board, or an Arduino sketch (.ino) for its microcontroller.</span>
       </div>
     </div>
   );
@@ -100,11 +102,13 @@ function useProjectFileDrop(): boolean {
 }
 
 // Project files open as new projects; a netlist (the last one, if several) opens in the netlist
-// import, for the board that's open.
+// import, for the board that's open, and a sketch in its microcontroller.
 async function openDroppedFiles(files: File[]) {
   const netlists = files.filter(file => isNetlistFile(file.name));
-  const projects = files.filter(file => !netlists.includes(file));
+  const sketches = files.filter(file => isSketchFile(file.name));
+  const projects = files.filter(file => !netlists.includes(file) && !sketches.includes(file));
   if (projects.length) await importProjectFiles(projects);
   const netlist = netlists[netlists.length - 1];
   if (netlist) await importNetlistFile(netlist, "drop");
+  if (sketches.length) await (await import("../program/sketch-files")).takeSketchFiles(sketches);
 }

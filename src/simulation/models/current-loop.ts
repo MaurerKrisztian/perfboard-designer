@@ -1,16 +1,21 @@
-import {Amplifier, AMPLIFIER_FARADS, Device} from "../engine/devices";
+import type {Terminal} from "../engine/circuit";
+import {Amplifier, AMPLIFIER_FARADS, OnOffDevice} from "../engine/devices";
 import type {PartModel} from "./part-builder";
 import {quantity} from "./values";
 
 // Eletechsup CTVIB01, calibrated for 0–5 V. The loop current comes from VCC.
 // Approximate compliance with a 100 Ω output path near the supply rail.
-class LoopTransmitter extends Device {
-  on = false;
+class LoopTransmitter extends OnOffDevice {
   low = 0.004;
   high = 0.020;
 
-  protected get active() {
-    return this.on;
+  constructor(terminals: Terminal[]) {
+    super(terminals, false);
+  }
+
+  /** Moves one of its endpoints. */
+  set(id: "low" | "high", amps: number) {
+    this.alter(() => { this[id] = amps; });
   }
 
   protected evaluate(v: Float64Array) {
@@ -41,15 +46,9 @@ const transmitter: PartModel = {
       loop[id] = b.control({
         id, kind: "slider", label: low ? "LOW at 0 V" : "HIGH at 5 V", unit: "A",
         min: low ? 0 : 0.010, max: low ? 0.008 : 0.020, value: loop[id],
-      }, value => {
-        loop[id] = value;
-        b.circuit.jumped = true;
-      });
+      }, value => loop.set(id, value));
     }
-    b.supply(vcc, ground, {least: 7, most: 30}, powered => {
-      loop.on = powered;
-      b.circuit.jumped = true;
-    });
+    b.supply(vcc, ground, {least: 7, most: 30}, powered => loop.turn(powered));
     b.limit("voltage", 5, now => now[plus.node] - now[minus.node], {where: "its signal input"});
     b.status(now => loop.on ? `sending ${quantity(loop.current(0, now), "A")}` : "no supply");
   },

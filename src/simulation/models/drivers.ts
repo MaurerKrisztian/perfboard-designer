@@ -125,9 +125,8 @@ function l293d(b: PartBuilder) {
         const mine = ++count;
         b.circuit.after(0.7e-6, () => {
           if (mine !== count) return;
-          up.on = level === true;
-          down.on = level === false;
-          b.circuit.jumped = true;
+          up.turn(level === true);
+          down.turn(level === false);
         });
       });
       const given = (volts: Float64Array) => up.current(0, volts), taken = (volts: Float64Array) => -down.current(0, volts);
@@ -239,10 +238,9 @@ const stepperDriver = (type: StepperDriver): PartModel => ({
       const [from, to] = names.map(pin);
       if (!b.used(...names.map(name => number(part, name)))) return () => undefined;
       // It aims at all its supply has, and gives what its limit lets it.
-      const spec = {ohms: 0.5, limit: 1e-5, efficiency: 0.9};
       const upper = b.inside(), aim = b.inside();
       b.source(aim, b.reference, 100, 1);
-      const push = b.device(new Converter(motor, gnd, upper, gnd, aim, spec));
+      const push = b.device(new Converter(motor, gnd, upper, gnd, aim, {ohms: 0.5, limit: 1e-5, efficiency: 0.9}));
       const ways = [[upper, from], [to, gnd], [upper, to], [from, gnd]].map(([a, c]) => b.contact(a, c, false, 0.15));
       for (const end of [from, to]) {
         b.device(new Diode(end, motor, CLAMP));
@@ -252,9 +250,8 @@ const stepperDriver = (type: StepperDriver): PartModel => ({
       b.limit("current", type.amps, volts => -push.current(2, volts), {over: 2, where: `its coil ${i + 1}`});
       return (share: number) => {
         const on = awake() && !high("EN");
-        spec.limit = Math.max(1e-5, on ? Math.abs(share) * most : 0);
+        push.set({limit: Math.max(1e-5, on ? Math.abs(share) * most : 0)});
         ways.forEach((way, k) => way.set(on && (share >= 0) === (k < 2)));
-        b.circuit.jumped = true;
       };
     });
     show = () => {
@@ -316,10 +313,7 @@ function max232(b: PartBuilder) {
     b.stray(to, gnd, sends ? 500e-12 : 15e-12);
     b.limit("current", 0.01, volts => Math.abs(driver.current(0, volts)), {over: 0.1, where: `its ${name} pin`});
     let high = false;
-    const show = () => {
-      driver.level = supply.powered ? !high : undefined;
-      b.circuit.jumped = true;
-    };
+    const show = () => driver.drive(supply.powered ? !high : undefined);
     shows.push(show);
     b.watch(volts => volts[from.node] - volts[gnd.node] - (high ? 1.2 : 1.7), now => {
       high = now;

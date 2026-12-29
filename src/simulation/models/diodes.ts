@@ -2,6 +2,7 @@ import {ledColorLabel} from "../../parts/component-definitions";
 import {Diode, type JunctionSpec, THERMAL_VOLTAGE} from "../engine/devices";
 import type {Terminal} from "../engine/circuit";
 import type {SimPart} from "../netlist/netlist";
+import {shinesInfrared} from "./infrared";
 import type {PartBuilder, PartModel, PowerRole} from "./part-builder";
 import {pinNamed} from "./part-builder";
 import {ohmsOf, unread, voltsOf, wattsOf} from "./values";
@@ -149,8 +150,8 @@ const LED_WORDS: [RegExp, LedColor][] = [
   [/violet|purple|uv|pink|magenta/, "violet"], [/blue/, "blue"], [/red/, "red"],
 ];
 
-// An LED's kind from the colour it's given: a name, or any CSS colour by its hue.
-function ledColor(...said: (string | undefined)[]): LedColor | undefined {
+/** An LED's kind from the colour it's given: a name, or any CSS colour by its hue. */
+export function ledColorOf(...said: (string | undefined)[]): LedColor | undefined {
   for (const text of said) {
     if (!text) continue;
     const named = LED_WORDS.find(([word]) => word.test(ledColorLabel(text).toLowerCase()));
@@ -190,12 +191,13 @@ export function addLed(b: PartBuilder, anode: Terminal, cathode: Terminal, color
   b.light(id, glow ?? type.glow, volts => Math.max(0, item.current(0, volts)), LED_NOMINAL);
   b.limit("current", LED_MOST, volts => item.current(0, volts), {over: 0.05, where, led: true});
   b.limit("reverse", 5, volts => volts[cathode.node] - volts[anode.node], {over: 0.01, where});
+  if (color === "infrared") shinesInfrared(b, anode, cathode, type.junction.volts);
   return item;
 }
 
 function led(b: PartBuilder) {
   const {part} = b;
-  const color = ledColor(part.color, part.value);
+  const color = ledColorOf(part.color, part.value);
   if (!color) b.assume("is taken as a red LED, as it has no colour");
   // Pin 1 is its cathode. One coloured by hand glows in that colour.
   const own = /^#[\da-f]{6}$/i.exec(part.color ?? "")?.[0];
@@ -219,7 +221,7 @@ const SEGMENTS = ["A", "B", "C", "D", "E", "F", "G", "DP"];
 // A digit's segments, each an LED to the digit's common pins.
 function sevenSegment(b: PartBuilder, commons: number[], commonCathode: boolean) {
   const {part} = b;
-  const color = ledColor(part.color, part.value) ?? "red";
+  const color = ledColorOf(part.color, part.value) ?? "red";
   const several = commons.length > 1 && pinNamed(part, "DG1") !== undefined;
   // One digit's two common pins are joined inside.
   if (!several) for (const other of commons.slice(1)) b.contact(b.pin(commons[0]), b.pin(other), true);
@@ -237,7 +239,7 @@ const DIGITS = ["DG1", "DG2", "DG3", "DG4"];
 const digitPins = (b: PartBuilder) => DIGITS.map(name => pinNamed(b.part, name) ?? 1);
 
 function barGraph(b: PartBuilder) {
-  const color = ledColor(b.part.color, b.part.value) ?? "red";
+  const color = ledColorOf(b.part.color, b.part.value) ?? "red";
   for (let bar = 1; bar <= 10; bar++) {
     addLed(b, b.pin(pinNamed(b.part, `A${bar}`) ?? bar), b.pin(pinNamed(b.part, `K${bar}`) ?? 21 - bar), color, `${bar}`, {where: `bar ${bar}`});
   }

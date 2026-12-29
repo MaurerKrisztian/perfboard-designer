@@ -1,6 +1,7 @@
 import {useEffect, useRef} from "react";
 import {changePartValue, hasValue, selectedPartId, selectSimulatedPart} from "../../features/simulation/simulation-parts";
 import {addChannel, shownSide} from "../../features/simulation/simulation-sides";
+import {SCREENS} from "../../parts/screens";
 import type {SimulationCircuit, SimulationFrame} from "../../simulation";
 import {inwardPin, partReading, partSummary, shortAmps, voltsRead} from "../../simulation-view";
 import {Icon} from "../components/Icon";
@@ -8,6 +9,8 @@ import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {cx} from "../lib/class-names";
 import {ControlRow} from "./ControlRow";
+import {ProgramLink} from "./ProgramLink";
+import {ScreenView} from "./ScreenView";
 import {useSimulation, useSimulationTick} from "./use-simulation";
 
 // What each part is doing, a line each: "D1 lit, 10.9 mA". The one picked, here or on the picture, opens
@@ -30,7 +33,7 @@ export function SimulationParts() {
 }
 
 function PartRow({circuit, index, open, follow}: {circuit: SimulationCircuit; index: number; open: boolean; follow: boolean}) {
-  const {id, ref, name, value, simulated} = circuit.parts[index];
+  const {id, ref, name, value, simulated, definitionId = ""} = circuit.parts[index];
   const summary = useSimulation(() => summaryOf(circuit, index));
   const row = useRef<HTMLLIElement>(null);
   // Picked on the picture, it comes into sight here.
@@ -38,8 +41,9 @@ function PartRow({circuit, index, open, follow}: {circuit: SimulationCircuit; in
   return (
     <li ref={row} className={cx("sim-part", open && "is-open", !simulated && "is-out")}>
       <button type="button" className="sim-part-head" aria-expanded={open} onClick={() => selectSimulatedPart(id)}>
-        <strong>{ref}</strong><span className="sim-part-name">{value ?? name}</span><span className="sim-part-now">{summary}</span>
+        <strong>{ref}</strong><span className="sim-part-name">{value ?? name}</span><span className="sim-part-now" title={summary}>{summary}</span>
       </button>
+      {circuit.screens.map(({part}, i) => part === index && SCREENS[definitionId] && <ScreenView key={i} circuit={circuit} screen={i} look={SCREENS[definitionId]}/>)}
       {open && <PartDetail circuit={circuit} index={index}/>}
     </li>
   );
@@ -71,6 +75,7 @@ function PartDetail({circuit, index}: {circuit: SimulationCircuit; index: number
       {!two && simulated && <PinTable circuit={circuit} index={index} frame={frame}/>}
       {circuit.controls.map((control, i) => control.part === index && control.fine && <ControlRow key={control.id} circuit={circuit} index={i}/>)}
       <div className="sim-part-actions">
+        <ProgramLink part={id}/>
         {from !== undefined && to !== undefined && (
           <>
             <button type="button" title="The voltage from one end to the other, on the scope" onClick={() => addChannel({what: "volts", part: id, pin: from, from: {part: id, pin: to}})}><Icon name="probe"/>Voltage</button>
@@ -85,7 +90,7 @@ function PartDetail({circuit, index}: {circuit: SimulationCircuit; index: number
 
 // A chip's pins, each with its voltage and what goes in or comes out: a click puts the scope on it.
 function PinTable({circuit, index, frame}: {circuit: SimulationCircuit; index: number; frame: SimulationFrame}) {
-  const {id, pins, amps} = circuit.parts[index];
+  const {id, pins, amps, blank} = circuit.parts[index];
   return (
     <table className="sim-pins">
       <tbody>
@@ -94,7 +99,7 @@ function PinTable({circuit, index, frame}: {circuit: SimulationCircuit; index: n
           return (
             <tr key={pin} tabIndex={0} title="Put the scope on this pin" onClick={() => addChannel({what: "volts", part: id, pin})}
               onKeyDown={e => { if (e.key === "Enter") addChannel({what: "volts", part: id, pin}); }}>
-              <th scope="row">{pin}</th><td>{label ?? mark ?? ""}</td><td>{voltsRead(frame, net).main}</td>
+              <th scope="row">{pin}</th><td>{label ?? mark ?? ""}</td><td>{blank.includes(pin) ? "" : voltsRead(frame, net).main}</td>
               <td>{Math.abs(into) < 1e-8 ? "" : `${into > 0 ? "in" : "out"} ${shortAmps(into)}`}</td>
             </tr>
           );

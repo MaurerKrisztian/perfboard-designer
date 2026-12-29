@@ -1301,3 +1301,105 @@
     grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
   }
 }
+
+/* --- Its microcontrollers' sketches, in the program editor's colours (src/ui/program/program.css) --- */
+
+.view-sketches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-sketch {
+  position: relative;
+}
+
+.view-sketch-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.2rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+}
+
+.view-sketch-tools {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.5rem;
+}
+
+/* Beside whose it is, where there's a line that says so. */
+.view-sketch-head + .view-sketch > .view-sketch-tools {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .view-sketch-head + .view-sketch > .view-sketch-tools {
+    position: static;
+    margin-bottom: 0.6rem;
+  }
+}
+
+.view-sketch-file {
+  margin: 0.9rem 0 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.view-code {
+  max-height: 24rem;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0a100e;
+  color: #dbe5df;
+  overflow: auto;
+  font: 0.84rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 2;
+}
+
+.view-code code {
+  font: inherit;
+}
+
+.view-code .is-comment {
+  color: #7f9389;
+  font-style: italic;
+}
+
+.view-code .is-directive {
+  color: #d79a9a;
+}
+
+.view-code .is-text {
+  color: #b6cf83;
+}
+
+.view-code .is-number {
+  color: #d3a6e6;
+}
+
+.view-code .is-keyword {
+  color: #eaa96a;
+}
+
+.view-code .is-type {
+  color: #8fd0b4;
+}
+
+.view-code .is-function {
+  color: #8fc1ea;
+}
+
+.view-code:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}

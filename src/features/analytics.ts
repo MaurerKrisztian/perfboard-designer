@@ -80,6 +80,11 @@ export type UsageEvent =
   // Parts made see-through, to look under them: the selected ones, or every large one (the board
   // bar's switch).
   | {name: "see_through"; see_through_scope: "part" | "all"}
+  // A microcontroller's program begun (src/ui/program/): with the sketch written for its circuit ("circuit"),
+  // an empty one ("scratch"), one pasted in ("own") or a ready-made example, by its id. Never what it says.
+  | {name: "start_program"; started_with: string}
+  // One run in the circuit, by what it runs on ("nano") and what came of it.
+  | {name: "run_program"; part_id: string; run_outcome: "runs" | "mistakes" | "failed"}
   // A Board section switch to the other board type.
   | {name: "switch_board"; board_type: BoardType}
   // The Board section's Off-board parts turned on (space kept round the board for parts off it) or

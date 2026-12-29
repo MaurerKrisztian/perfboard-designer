@@ -1,21 +1,26 @@
+import {FLOATING, HIGH, LOW, PULLED_UP} from "../../emulator";
 import {icDefinitionByName} from "../../parts/ic-definitions";
+import {mcuPinName, type McuBoardId, type Microcontroller, microcontrollerOf} from "../../parts/microcontrollers";
 import type {Circuit, Terminal} from "../engine/circuit";
 import {Diode, Driver, Regulator} from "../engine/devices";
 import type {SimPart} from "../netlist/netlist";
 import {junction} from "./diodes";
 import {joinedPins, mainOf, type PartBuilder, type PartModel, type PowerRole} from "./part-builder";
+import type {NoFirmware, RunningProgram} from "./programs";
+import {SERVO_PULSES} from "./outputs";
 import {USB} from "./sources";
 import {voltsOf} from "./values";
 
-// Dev boards, and the microcontroller chips one's own board is built round. The program in one isn't
-// run. Instead each of its pins that's wired to anything is set by hand to what a program would set
-// it to: read it, hold it high or low, blink it, dim with it, turn a servo with it. It then does that
-// with the strength and the voltage the real one has, and the status says what its inputs read. So
+// Dev boards, and the microcontroller chips one's own board is built round. Its program works its pins
+// (programs.ts), with the strength and the voltages the real ones have. One without a program has its pins
+// set by hand instead, each that's wired to anything to what a program would set it to: read it, hold it
+// high or low, blink it, dim with it, turn a servo with it; the status says what its inputs read. So
 // what's round a board can be tried before there's a program: whether an LED's resistor is right,
 // whether a button reads high, whether a 5 V sensor is too much for a 3.3 V board.
 //
-// All of them work the same way (addPin()); what tells them apart is in the tables: how strong a
+// All of them work the same way (wirePin()); what tells them apart is in the tables: how strong a
 // chip's pins are, where a board's supply comes in and what it makes of it, and what each pin can do.
+// Which of its chip's pins each of a board's pins is, is in src/parts/microcontrollers.ts.
 
 // What a chip's pins are like, from its data sheet.
 interface Chip {
@@ -26,24 +31,31 @@ interface Chip {
   // The most a pin should give for long, and all of them together.
   amps: number;
   together?: number;
-  // The resistance of its pull-ups.
+  // The resistance of its pull-ups, and of its pull-downs if it has them.
   pullUp: number;
+  pullDown?: number;
   // An input is surely low below the first of these shares of the supply, and surely high above the other.
   low: number;
   high: number;
+  // Where one really turns: at the first as it falls, at the second as it rises.
+  turns: [number, number];
   // What an analog input reads at the top of its reach.
   counts: number;
 }
 
-const AVR: Chip = {ohms: 25, limit: 0.09, volts: 5, amps: 0.02, together: 0.2, pullUp: 35e3, low: 0.3, high: 0.6, counts: 1023};
-const SAMD21: Chip = {ohms: 55, limit: 0.035, volts: 3.3, amps: 0.007, pullUp: 40e3, low: 0.3, high: 0.55, counts: 1023};
-const STM32: Chip = {ohms: 30, limit: 0.07, volts: 3.3, amps: 0.02, together: 0.15, pullUp: 40e3, low: 0.35, high: 0.65, counts: 4095};
-const ESP8266: Chip = {ohms: 35, limit: 0.05, volts: 3.3, amps: 0.012, pullUp: 45e3, low: 0.25, high: 0.75, counts: 1023};
-const ESP32: Chip = {ohms: 30, limit: 0.07, volts: 3.3, amps: 0.02, pullUp: 45e3, low: 0.25, high: 0.75, counts: 4095};
-const RP2040: Chip = {ohms: 45, limit: 0.05, volts: 3.3, amps: 0.012, together: 0.05, pullUp: 55e3, low: 0.25, high: 0.6, counts: 4095};
+const AVR: Chip = {ohms: 25, limit: 0.09, volts: 5, amps: 0.02, together: 0.2, pullUp: 35e3, low: 0.3, high: 0.6, turns: [0.44, 0.53], counts: 1023};
+const SAMD21: Chip = {ohms: 55, limit: 0.035, volts: 3.3, amps: 0.007, pullUp: 40e3, pullDown: 40e3, low: 0.3, high: 0.55, turns: [0.4, 0.5], counts: 1023};
+const STM32: Chip = {ohms: 30, limit: 0.07, volts: 3.3, amps: 0.02, together: 0.15, pullUp: 40e3, pullDown: 40e3, low: 0.35, high: 0.65, turns: [0.44, 0.52], counts: 4095};
+const ESP8266: Chip = {ohms: 35, limit: 0.05, volts: 3.3, amps: 0.012, pullUp: 45e3, pullDown: 45e3, low: 0.25, high: 0.75, turns: [0.42, 0.54], counts: 1023};
+const ESP32: Chip = {ohms: 30, limit: 0.07, volts: 3.3, amps: 0.02, pullUp: 45e3, pullDown: 45e3, low: 0.25, high: 0.75, turns: [0.42, 0.52], counts: 4095};
+const RP2040: Chip = {
+  ohms: 45, limit: 0.05, volts: 3.3, amps: 0.012, together: 0.05, pullUp: 55e3, pullDown: 55e3, low: 0.25, high: 0.6, turns: [0.4, 0.48], counts: 4095,
+};
 // A pin left at its standard drive, which gives some 2 mA before it gives way much.
-const NRF52: Chip = {ohms: 200, limit: 0.015, volts: 3.3, amps: 0.005, together: 0.015, pullUp: 13e3, low: 0.3, high: 0.7, counts: 1023};
-const IMXRT: Chip = {ohms: 40, limit: 0.05, volts: 3.3, amps: 0.01, pullUp: 22e3, low: 0.3, high: 0.7, counts: 1023};
+const NRF52: Chip = {
+  ohms: 200, limit: 0.015, volts: 3.3, amps: 0.005, together: 0.015, pullUp: 13e3, pullDown: 13e3, low: 0.3, high: 0.7, turns: [0.43, 0.52], counts: 1023,
+};
+const IMXRT: Chip = {ohms: 40, limit: 0.05, volts: 3.3, amps: 0.01, pullUp: 22e3, pullDown: 100e3, low: 0.3, high: 0.7, turns: [0.43, 0.53], counts: 1023};
 
 // A way its supply gets on from one of a board's pins to another: a regulator, or with no `volts` a diode.
 interface Way {
@@ -88,11 +100,12 @@ interface Board {
   up?: string;
   down?: string;
   divided?: string;
-  // Pins a crystal may be on, which then floats as far as can be told here.
-  crystal?: string;
   // Its own LED: one between its pin and ground, or, a `low` one, its supply. And the one that says it's on.
   led?: {pin: string; color: string; low?: boolean};
   power?: string;
+  // Those that flicker as something goes out over its USB or comes in. A `pin` works one too, a program's
+  // to use: it's lit while that's low.
+  talks?: Record<"tx" | "rx", {color: string; pin?: string}>;
   // What an Arduino program calls a pin.
   also?: (name: string) => string | undefined;
   // Something to know when one of these pins is wired.
@@ -120,7 +133,7 @@ function namesOf({name, pins}: SimPart): Names {
   const def = icDefinitionByName(name);
   const known = def && def.heightPin * 2 === pins.length ? def.pinDescription : {};
   return new Map(pins.map(({pin, mark, label}) =>
-    [pin, (mark || label || known[pin] || "").trim().toUpperCase().split("/")[0].replace(/^~/, "").replace(/^(\d+)$/, "D$1")]));
+    [pin, mcuPinName(mark || label || known[pin] || "")]));
 }
 
 // The numbers of the pins of one or several names.
@@ -143,16 +156,19 @@ const UNO_PWM: [number, string][] = [[490, "D3 D9-11"], [980, "D5-6"]];
 const nano: Board = {
   ...FIVE, chip: AVR, rail: "5V", idle: 0.02, usb: "5V", resets: "RST RESET",
   ways: [{from: "VIN", to: "5V", volts: 5, dropout: 1.1, amps: 0.8, watts: 1, usual: 9, most: 20}, {from: "5V", to: "3V3", volts: 3.3, dropout: 0.2, amps: 0.05}],
-  analog: "A0-7", only: "A6-7", pwm: UNO_PWM, led: {pin: "D13", color: ORANGE}, power: GREEN,
+  analog: "A0-7", only: "A6-7", pwm: UNO_PWM, led: {pin: "D13", color: ORANGE}, power: GREEN, talks: {tx: {color: ORANGE}, rx: {color: ORANGE}},
 };
 
-const micro: Board = {...nano, idle: 0.03, only: "", pwm: [[490, "D5-6 D9-10 D13"], [980, "D3 D11"]]};
+// Its chip is its own USB, and works those lights itself.
+const micro: Board = {
+  ...nano, idle: 0.03, only: "", pwm: [[490, "D5-6 D9-10 D13"], [980, "D3 D11"]], talks: {tx: {color: ORANGE, pin: "PD5"}, rx: {color: ORANGE, pin: "PB0"}},
+};
 
 // Its USB comes in before its regulator, which passes it on a little lower.
 const proMicro: Board = {
   ...FIVE, chip: AVR, rail: "VCC", idle: 0.03, usb: "RAW", resets: "RST", power: RED,
   ways: [{from: "RAW", to: "VCC", volts: 5, dropout: 0.2, amps: 0.5, watts: 0.8, usual: 9, most: 12}],
-  analog: "A0-3", pwm: [[490, "D5-6 D9-10"], [980, "D3"]],
+  analog: "A0-3", pwm: [[490, "D5-6 D9-10"], [980, "D3"]], talks: {tx: {color: GREEN, pin: "PD5"}, rx: {color: ORANGE, pin: "PB0"}},
 };
 
 // Made in two kinds: 5 V at 16 MHz and 3.3 V at 8 MHz. It has no USB of its own.
@@ -254,11 +270,11 @@ const arduinoName = (name: string) => {
 };
 const chip = {...FIVE, least: 1.8, chip: AVR, rail: "VCC"};
 const atmega328: Board = {
-  ...chip, idle: 0.012, second: "AVCC", resets: "PC6 RESET", analog: "PC0-5", crystal: "PB6-7", pwm: [[490, "PD3 PB1-3"], [980, "PD5-6"]], also: arduinoName,
+  ...chip, idle: 0.012, second: "AVCC", resets: "PC6 RESET", analog: "PC0-5", pwm: [[490, "PD3 PB1-3"], [980, "PD5-6"]], also: arduinoName,
 };
-const attiny85: Board = {...chip, idle: 0.005, resets: "PB5", analog: "PB2-4", crystal: "PB3-4", pwm: [[490, "PB0-1 PB4"]]};
-const attiny84: Board = {...chip, idle: 0.005, resets: "PB3", analog: "PA0-7", crystal: "PB0-1", pwm: [[490, "PB2 PA5-7"]]};
-const attiny2313: Board = {...chip, idle: 0.005, resets: "PA2", crystal: "PA0-1", pwm: [[490, "PB2-4 PD5"]]};
+const attiny85: Board = {...chip, idle: 0.005, resets: "PB5", analog: "PB2-4", pwm: [[490, "PB0-1 PB4"]]};
+const attiny84: Board = {...chip, idle: 0.005, resets: "PB3", analog: "PA0-7", pwm: [[490, "PB2 PA5-7"]]};
+const attiny2313: Board = {...chip, idle: 0.005, resets: "PA2", pwm: [[490, "PB2-4 PD5"]]};
 
 // --- Its supply ---
 
@@ -324,7 +340,8 @@ function addWays(b: PartBuilder, board: Board, gnd: Terminal, at: (name: string)
 
 // --- Its pins ---
 
-// What a pin can be set to. "Servo" gives the pulses a servo goes by: 50 a second, of 0.5 to 2.5 ms.
+// What a pin can be set to. "Servo" gives the pulses a servo goes by: 50 a second, each as long as
+// SERVO_PULSES says.
 const MODES = ["Input", "Pull-up", "Low", "High", "Blink", "PWM", "Servo"] as const;
 type Mode = typeof MODES[number];
 
@@ -353,6 +370,22 @@ interface Rails {
   // What its pins give, to add up.
   given: ((volts: Float64Array) => number)[];
   readings: {name: string; read(volts: Float64Array): Reading | undefined}[];
+  // The program that works its pins, and which of the chip's pins each is.
+  program?: RunningProgram;
+  mcu?: Microcontroller;
+}
+
+// A pin as it is in the circuit, for whoever works it. One that only listens has no `driver`.
+interface BoardPin {
+  name: string;
+  terminal: Terminal;
+  // How far it's above ground, and how far the supply is.
+  at(volts: Float64Array): number;
+  high(volts: Float64Array): number;
+  // What it reads, set or not; and that nothing sets it.
+  // `measured`: as a voltage, rather than as high or low.
+  reading(volts: Float64Array, pulled: boolean, measured?: boolean): Reading | undefined;
+  driver?: Driver;
 }
 
 // What one or several inputs read: "read high", "float: nothing sets them".
@@ -366,7 +399,7 @@ const STRAY_AMPS = 5e-11;
 
 const inVolts = (volts: number) => `${Number(volts.toFixed(2))} V`;
 const NOTHING: Reading = {one: "floats: nothing sets it", several: "float: nothing sets them"};
-function addPin(b: PartBuilder, item: Rails, pin: Terminal, name: string, wired: boolean) {
+function wirePin(b: PartBuilder, item: Rails, pin: Terminal, name: string): BoardPin {
   const {board, rail, gnd} = item;
   const {chip} = board;
   const has = (names?: string) => list(names).has(name);
@@ -391,40 +424,79 @@ function addPin(b: PartBuilder, item: Rails, pin: Terminal, name: string, wired:
   const adrift = (volts: Float64Array) => !held && Math.abs(leaks[0].current(volts) + leaks[1].current(volts) + (clamp?.current(0, volts) ?? 0)) < STRAY_AMPS;
   b.limit("reverse", 0.5, volts => -at(volts), {over: 0.01, where});
 
-  let mode: Mode = "Input";
   const analog = has(board.analog);
-  if (wired) item.readings.push({
-    name,
-    read(volts) {
-      if (mode !== "Input" && mode !== "Pull-up") return undefined;
-      const now = at(volts), share = now / Math.max(0.1, high(volts));
-      if (mode === "Input" && adrift(volts)) return has(board.crystal) ? undefined : NOTHING;
-      if (analog) {
-        const text = `${inVolts(now)} (${Math.max(0, Math.min(chip.counts, Math.floor(share * (chip.counts + 1))))} of ${chip.counts})`;
-        return {one: `reads ${text}`, several: `read ${text}`};
-      }
-      const text = share < chip.low ? "low" : share > chip.high ? "high" : `${inVolts(now)}, neither high nor low`;
+  const reading = (volts: Float64Array, pulled: boolean, measured = analog): Reading | undefined => {
+    const now = at(volts), share = now / Math.max(0.1, high(volts));
+    // One with a crystal on it floats, as far as can be told here.
+    if (!pulled && adrift(volts)) return item.mcu?.crystal?.includes(name) ? undefined : NOTHING;
+    if (measured) {
+      const text = `${inVolts(now)} (${Math.max(0, Math.min(chip.counts, Math.floor(share * (chip.counts + 1))))} of ${chip.counts})`;
       return {one: `reads ${text}`, several: `read ${text}`};
-    },
-  });
-  if (has(board.only)) return;
+    }
+    const text = share < chip.low ? "low" : share > chip.high ? "high" : `${inVolts(now)}, neither high nor low`;
+    return {one: `reads ${text}`, several: `read ${text}`};
+  };
+  if (has(board.only)) return {name, terminal: pin, at, high, reading};
 
   // As an output.
   const strength = (supply: number) => {
     const part = Math.max(0.2, supply / chip.volts);
     return {ohms: chip.ohms / part, limit: chip.limit * part * part};
   };
-  const driver = b.device(new Driver(pin, rail, gnd, strength));
-  const pull = b.contact(pin, rail, false, chip.pullUp);
+  const driver = b.device(new Driver(pin, rail, gnd, strength, 0, {up: chip.pullUp, down: chip.pullDown}));
   const given = (volts: Float64Array) => Math.abs(driver.current(0, volts));
   item.given.push(given);
   b.limit("current", chip.amps, given, {over: 0.1, where});
-  const drive = (level: boolean | undefined) => {
-    if (driver.level === level) return;
-    driver.level = level;
-    b.circuit.jumped = true;
-  };
+  return {name, terminal: pin, at, high, reading, driver};
+}
 
+// --- Who works them ---
+
+// The program does.
+function givePin(b: PartBuilder, item: Rails, program: RunningProgram, {name, terminal, at, high, reading, driver}: BoardPin, wired: boolean) {
+  const {board: {chip}, mcu} = item;
+  const names = mcu?.pins.get(name);
+  if (!names) return;
+  const [falling, rising] = chip.turns;
+  const pin = program.join(names.chip, {
+    terminal, driver,
+    listen: (isHigh, hear) => b.watch(volts => at(volts) - (isHigh() ? falling : rising) * high(volts), hear),
+  });
+  const reads = () => pin?.drive !== LOW && pin?.drive !== HIGH && pin?.use !== "line";
+  if (pin && wired) item.readings.push({name, read: volts => reads() ? reading(volts, pin.drive !== FLOATING, pin.use === "voltage") : undefined});
+}
+
+// One nothing is wired to is only shown: what the program does there, what a regulator gives, that its reset
+// pin is held up.
+function showPin(b: PartBuilder, {board, rail, gnd, mcu, program}: Rails, number: number, name: string, powered: () => boolean) {
+  const way = board.ways?.find(({to, volts}) => to === name && volts);
+  if (way?.volts) {
+    const {volts: given} = way;
+    b.bare(number, volts => volts[gnd.node] + (powered() ? given : 0));
+    return;
+  }
+  if (list(board.resets).has(name) && !list(board.unheld).has(name)) {
+    b.bare(number, volts => volts[rail.node]);
+    return;
+  }
+  const names = mcu?.pins.get(name);
+  if (!names || !program?.has(names.chip)) return;
+  let up = false;
+  const item = b.bare(number, volts => volts[up ? rail.node : gnd.node]);
+  program.show(names.chip, (drive, time) => {
+    up = drive === HIGH || drive === PULLED_UP;
+    item.changed?.(time);
+  });
+}
+
+// A person does, by its controls.
+function workPin(b: PartBuilder, item: Rails, {name, reading, driver}: BoardPin, wired: boolean) {
+  const {board} = item;
+  let mode: Mode = "Input";
+  if (wired) item.readings.push({name, read: volts => mode === "Input" || mode === "Pull-up" ? reading(volts, mode === "Pull-up") : undefined});
+  if (!driver) return;
+  const drive = (level: boolean | undefined) => driver.drive(level);
+  const has = (names?: string) => list(names).has(name);
   const hertz = board.pwm?.find(([, names]) => names === "*" || has(names))?.[0];
   const modes = MODES.filter(one => one !== "PWM" || hertz);
   let share = 0.5;
@@ -432,11 +504,10 @@ function addPin(b: PartBuilder, item: Rails, pin: Terminal, name: string, wired:
   const show = () => {
     const mine = ++turn;
     const going = () => mine === turn;
-    pull.set(mode === "Pull-up");
-    if (!item.running || mode === "Input" || mode === "Pull-up") drive(undefined);
+    if (!item.running || mode === "Input" || mode === "Pull-up") driver.drive(undefined, mode === "Pull-up" ? true : undefined);
     else if (mode === "Low" || mode === "High") drive(mode === "High");
     else if (mode === "Blink") pulses(b.circuit, 1, 0.5, going, drive);
-    else if (mode === "Servo") pulses(b.circuit, 0.02, (0.5 + 2 * share) / 20, going, drive);
+    else if (mode === "Servo") pulses(b.circuit, 0.02, (SERVO_PULSES.from + (SERVO_PULSES.to - SERVO_PULSES.from) * share) / 0.02, going, drive);
     else pulses(b.circuit, 1 / (hertz ?? 1000), share, going, drive);
   };
   item.shows.push(show);
@@ -467,13 +538,34 @@ function addLed(b: PartBuilder, item: Rails, pin: Terminal) {
   b.light("led", led.color, now => Math.max(0, lamp.current(0, now)), 3e-3);
 }
 
+// How long one that shows what goes over its USB stays lit for a letter, in s.
+const FLICKER = 0.03;
+
+function addTalk(b: PartBuilder, {board: {talks}, program}: Rails) {
+  if (!talks || !program) return;
+  for (const way of ["tx", "rx"] as const) {
+    const {color, pin} = talks[way];
+    let low = false;
+    if (pin) program.show(pin, drive => {
+      low = drive === LOW;
+    });
+    b.light(way, color, () => program.running && (low || b.circuit.time - program.talked[way] < FLICKER) ? 3e-3 : 0, 3e-3);
+  }
+}
+
+const RESET_BUTTON = "reset button";
+// What one does whose program isn't running.
+const IDLE: Record<NoFirmware, string> = {
+  compiling: "its program is being compiled", mistakes: "its program has mistakes, so it isn't running", failed: "its program couldn't be compiled, so it isn't running",
+};
+
 function build(b: PartBuilder, board: Board) {
   const names = namesOf(b.part);
   if (!numbersOf(names, GROUNDS).length || !numbersOf(names, board.rail).length) {
     b.assume(`does nothing here, as it has no pins called GND and ${board.rail}`);
     return;
   }
-  if (!b.wired) {
+  if (!b.wired && !b.firmware) {
     b.status(() => "not wired to anything");
     return;
   }
@@ -489,11 +581,19 @@ function build(b: PartBuilder, board: Board) {
   };
   const used = (name: string) => b.used(...numbersOf(names, name));
   const gnd = at(GROUNDS), rail = at(board.rail);
-  const item: Rails = {board, rail, gnd, running: false, shows: [], given: [], readings: []};
+  const program = b.program(rail, gnd);
+  const item: Rails = {board, rail, gnd, running: false, shows: [], given: [], readings: [], program, mcu: microcontrollerOf(b.part)};
   const holds: {name: string; low: boolean}[] = [];
   const change = () => {
     item.running = supply.powered && !holds.some(hold => hold.low);
+    program?.turn(item.running, supply.powered);
     for (const show of item.shows) show();
+  };
+  // Worked by its program, by hand if it has none, and by nobody while that isn't running.
+  const addPin = (pin: Terminal, name: string, wired: boolean) => {
+    const wiredPin = wirePin(b, item, pin, name);
+    if (program) givePin(b, item, program, wiredPin, wired);
+    else if (!b.firmware) workPin(b, item, wiredPin, wired);
   };
 
   const supply = b.supply(rail, gnd, board, change);
@@ -501,6 +601,7 @@ function build(b: PartBuilder, board: Board) {
   b.resistor(rail, gnd, board.volts / board.idle);
   addWays(b, board, gnd, at, used);
   if (board.power) b.light("power", board.power, () => supply.powered ? 3e-3 : 0, 3e-3);
+  addTalk(b, item);
 
   const unheld = list(board.unheld);
   for (const name of list(board.resets)) {
@@ -515,6 +616,15 @@ function build(b: PartBuilder, board: Board) {
     });
   }
 
+  if (program && board.usb) {
+    const button = {name: RESET_BUTTON, low: false};
+    holds.push(button);
+    b.control({id: "reset", kind: "button", label: "Reset", value: 0}, pressed => {
+      button.low = !!pressed;
+      change();
+    });
+  }
+
   const {led, notes = []} = board;
   const resets = list(board.resets);
   const memory = new Set(notes.flatMap(([pins]) => [...list(pins)]));
@@ -522,17 +632,18 @@ function build(b: PartBuilder, board: Board) {
   for (const [number, name] of names) {
     if (NOT_WORKED.test(name) || resets.has(name) || memory.has(name) || done.has(name) || (!b.used(number) && name !== led?.pin)) continue;
     done.add(name);
-    addPin(b, item, b.pin(number), name, b.used(number));
+    addPin(b.pin(number), name, b.used(number));
     if (name === led?.pin) addLed(b, item, b.pin(number));
   }
   // An LED on a pin that isn't brought out.
   if (led && !done.has(led.pin)) {
     const pin = b.inside();
-    addPin(b, item, pin, led.pin, false);
+    addPin(pin, led.pin, false);
     addLed(b, item, pin);
   }
+  for (const [number, name] of names) if (!b.used(number) && !done.has(name) && !places.has(name)) showPin(b, item, number, name, () => supply.powered);
   for (const [pins, text] of notes) if (used(pins)) b.assume(text);
-  if (item.shows.length) b.assumeByHand("runs no program here: set its pins by hand to what one would do");
+  if (item.shows.length) b.assumeByHand("has no program: set its pins by hand to what one would do");
 
   const {together} = board.chip;
   if (together) {
@@ -545,8 +656,12 @@ function build(b: PartBuilder, board: Board) {
   b.status(volts => {
     if (!supply.powered) return "no supply";
     const low = holds.find(hold => hold.low);
-    if (low) return unheld.has(low.name) ? `waits: its ${low.name} pin has to be high` : `held in reset: its ${low.name} pin is low`;
-    return told(item, volts) || "on";
+    if (low === undefined) {
+      if (b.firmware && !program) return IDLE[typeof b.firmware === "string" ? b.firmware : "failed"];
+      return [program && (program.sleeping ? "asleep" : "running its program"), told(item, volts)].filter(Boolean).join("; ") || "on";
+    }
+    if (low.name === RESET_BUTTON) return "held in reset";
+    return unheld.has(low.name) ? `waits: its ${low.name} pin has to be high` : `held in reset: its ${low.name} pin is low`;
   });
 }
 
@@ -563,44 +678,22 @@ function told({readings}: Rails, volts: Float64Array): string {
   return [...groups.values()].map(({names, reading}) => `${names.join(", ")} ${names.length > 1 ? reading.several : reading.one}`).join("; ");
 }
 
-const model = (board: Board | ((part: SimPart) => Board)): PartModel => {
-  const of = (part: SimPart) => typeof board === "function" ? board(part) : board;
-  return {build: b => build(b, of(b.part)), power: part => powerOf(part, of(part))};
+// What each is like, whichever part it is.
+const BOARDS: Record<McuBoardId, Board | ((part: SimPart) => Board)> = {
+  uno: nano, nano, mega: nano, "pro-mini": proMini, micro, "pro-micro": proMicro, "feather-32u4": feather32u4,
+  atmega328p: atmega328, attiny85, attiny84, attiny2313,
+  "nano-33-iot": nano33, xiao, "feather-m0": featherM0, "feather-m4": featherM4, "feather-nrf52840": featherNrf52840, "teensy-40": teensy,
+  "blue-pill": bluePill, "black-pill": blackPill, pico, "feather-rp2040": featherRp2040,
+  nodemcu: part => /Lo?Lin/i.test(part.name) ? loLin : nodeMcu, "d1-mini": d1Mini, "esp-01": esp01,
+  esp32: esp32V1, "esp32-c": esp32C, "esp32-s3": esp32S3, "esp32-c3": esp32C3,
+  "feather-esp32-v2": featherEsp32, "feather-huzzah32": featherEsp32, "feather-esp32-s3": featherEsp32S3,
 };
 
-export const BOARDS: Record<string, PartModel> = {
-  "arduino-pro-mini": model(proMini),
-  "esp-01": model(esp01),
-  "feather-rp2040": model(featherRp2040),
-  "feather-esp32-s3": model(featherEsp32S3),
-  "feather-esp32-v2": model(featherEsp32),
-  "feather-huzzah32": model(featherEsp32),
-  "feather-m0-express": model(featherM0),
-  "feather-m4-express": model(featherM4),
-  "feather-nrf52840": model(featherNrf52840),
-  "feather-32u4-basic": model(feather32u4),
-};
-
-// Dev boards are placed as chips are, and known by their names. The first that fits.
-export const BOARD_CHIPS: [RegExp, PartModel][] = [
-  [/^Arduino Nano 33/i, model(nano33)],
-  [/^Arduino (Nano|Uno|Mega|Duemilanove)/i, model(nano)],
-  [/^(Arduino|SparkFun) Pro Micro|^Pro Micro/i, model(proMicro)],
-  [/^Arduino (Micro|Leonardo)/i, model(micro)],
-  [/^STM32.*Blue ?Pill/i, model(bluePill)],
-  [/^STM32.*Black ?Pill/i, model(blackPill)],
-  [/^Teensy 4/i, model(teensy)],
-  [/^Seeed XIAO/i, model(xiao)],
-  [/^NodeMCU.*Lo?Lin/i, model(loLin)],
-  [/^NodeMCU/i, model(nodeMcu)],
-  [/^Wemos D1/i, model(d1Mini)],
-  [/^ESP32-S3/i, model(esp32S3)],
-  [/^ESP32-C3/i, model(esp32C3)],
-  [/^ESP32 DevKit ?V1/i, model(esp32V1)],
-  [/^ESP32 DevKitC/i, model(esp32C)],
-  [/^Raspberry Pi Pico/i, model(pico)],
-  [/^ATmega(328|168|88|48)/i, model(atmega328)],
-  [/^ATtiny(85|45|25)/i, model(attiny85)],
-  [/^ATtiny(84|44|24)/i, model(attiny84)],
-  [/^ATtiny(2313|4313)/i, model(attiny2313)],
-];
+/** The model of a dev board or a microcontroller; undefined for a part that's neither. */
+export function boardModel(part: SimPart): PartModel | undefined {
+  const mcu = microcontrollerOf(part);
+  if (!mcu) return undefined;
+  const board = BOARDS[mcu.id];
+  const of = (one: SimPart) => typeof board === "function" ? board(one) : board;
+  return {build: b => build(b, of(b.part)), power: one => powerOf(one, of(one))};
+}

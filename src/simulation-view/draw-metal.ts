@@ -77,14 +77,14 @@ export function drawVoltages(surface: Surface, scene: SimulationScene, frame: Si
   marks.globalCompositeOperation = "source-over";
 }
 
-/** A ring in its voltage's colour round every pin. */
+/** A ring in its voltage's colour round every pin that's on a net (below 0: there's nothing on it). */
 export function drawPins(surface: Surface, scene: SimulationScene, nets: number[][], frame: SimulationFrame, scale: VoltageScale) {
   if (scene.source === "schematic") return;
   const {marks} = surface.canvases;
   const paths = new Map<number, {x: number; y: number}[]>();
   scene.parts.forEach(({pins}, i) => pins.forEach((pin, k) => {
-    if (!surface.shows({x: pin.x, y: pin.y, w: 0, h: 0}, 20)) return;
     const net = nets[i][k];
+    if (net < 0 || !surface.shows({x: pin.x, y: pin.y, w: 0, h: 0}, 20)) return;
     const list = paths.get(net);
     if (list) list.push(pin);
     else paths.set(net, [pin]);
