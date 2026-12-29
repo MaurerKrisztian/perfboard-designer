@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {askConfirm, tell} from "../../features/ask-dialog";
-import {deletePost, loadOwnPosts, seeReactions} from "../../features/build-posts/build-posts";
+import {deletePost, loadOwnPosts, seeNews} from "../../features/build-posts/build-posts";
 import {BUILDS_SITE} from "../../features/project/hosted-project";
 import {OwnPost, PostStatus, reactionTotal} from "../../project-file/build-post";
 import {AccountState} from "../../state/AccountState";
@@ -16,8 +16,8 @@ import {Leds} from "./PostCard";
 import {openPublishDialog} from "./PublishDialog";
 import "./posts.css";
 
-// The builds this account has published: the reactions they've had, how often they were read and copied, and the way
-// to change them or take them down.
+// The builds this account has published: the reactions and comments they've had, how often they were read and copied, and
+// the way to change them or take them down.
 
 const STATUS: Record<PostStatus, {label: string; about: string}> = {
   live: {label: "In the gallery", about: "Anyone can find it, in the gallery and in search engines."},
@@ -31,15 +31,15 @@ export function MyBuildsDialog({onClose}: {onClose: () => void}) {
   const own = useEditor(() => BuildPostState.own);
   const problem = useEditor(() => BuildPostState.problem);
   // What was new when it was opened stays marked while it's open.
-  const [news, setNews] = useState<Record<string, number>>();
+  const [news, setNews] = useState<Record<string, {reactions: number; comments: number}>>();
 
   useEffect(() => {
     if (status !== "signed-in") return;
     let current = true;
     loadOwnPosts().then(({posts}) => {
       if (!current) return;
-      setNews(Object.fromEntries(posts.map(post => [post.id, post.newReactions])));
-      return seeReactions();
+      setNews(Object.fromEntries(posts.map(post => [post.id, {reactions: post.newReactions, comments: post.newComments ?? 0}])));
+      return seeNews();
     }).catch((err: unknown) => console.error(err));
     return () => {
       current = false;
@@ -55,14 +55,14 @@ export function MyBuildsDialog({onClose}: {onClose: () => void}) {
           {status === "checking" ? <p>Checking your account…</p> : (
             <>
               <h2>See how your builds are doing</h2>
-              <p>Sign in to see the reactions they've had, change them or add photos.</p>
+              <p>Sign in to see the reactions and comments they've had, change them or add photos.</p>
               <GoogleButton source="publish"/>
             </>
           )}
         </div>
       ) : posts.length ? (
         <div className="modal-body">
-          <ul className="my-builds">{posts.map(post => <MyBuild key={post.id} post={post} news={news?.[post.id] ?? 0}/>)}</ul>
+          <ul className="my-builds">{posts.map(post => <MyBuild key={post.id} post={post} news={news?.[post.id]}/>)}</ul>
         </div>
       ) : (
         <div className="modal-body post-empty">
@@ -90,14 +90,14 @@ export function MyBuildsDialog({onClose}: {onClose: () => void}) {
   );
 }
 
-function MyBuild({post, news}: {post: OwnPost; news: number}) {
+function MyBuild({post, news}: {post: OwnPost; news?: {reactions: number; comments: number}}) {
   const [copied, setCopied] = useState(false);
   const {label, about} = STATUS[post.status];
   const total = reactionTotal(post.reactions);
   const gone = post.status === "removed";
 
   const remove = async () => {
-    if (!await askConfirm(`Delete "${post.title}"?`, "Its page, photos and reactions will be gone for good. Your project stays.", "Delete the build", true)) return;
+    if (!await askConfirm(`Delete "${post.title}"?`, "Its page, photos, reactions and comments will be gone for good. Your project stays.", "Delete the build", true)) return;
     try {
       await deletePost(post);
     } catch (err) {
@@ -113,7 +113,10 @@ function MyBuild({post, news}: {post: OwnPost; news: number}) {
         <span className={cx("my-build-status", `is-${post.status}`)} title={about}><i/>{label}</span>
         {post.note && <p className="my-build-note">{post.note}</p>}
         <div className="my-build-counts">
-          <span><Leds reactions={post.reactions}/>{!total && "No reactions yet"}{news > 0 && <em>{news} new</em>}</span>
+          <span><Leds reactions={post.reactions}/>{!total && "No reactions yet"}{!!news?.reactions && <em>{news.reactions} new</em>}</span>
+          {!!post.comments && !gone && (
+            <span><a href={`${post.url}#comments`} target="_blank" rel="noopener" title="What readers wrote under it"><Icon name="comment"/>{post.comments.toLocaleString()} {post.comments === 1 ? "comment" : "comments"}</a>{!!news?.comments && <em>{news.comments} new</em>}</span>
+          )}
           <span title="How often its page was opened"><Icon name="eye"/>{post.views.toLocaleString()}</span>
           <span title="How often somebody opened a copy in the editor"><Icon name="duplicate"/>{post.opened.toLocaleString()}</span>
         </div>

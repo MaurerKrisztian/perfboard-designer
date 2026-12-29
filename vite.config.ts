@@ -75,8 +75,8 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
       // Multi-page build: the landing page at the root, the designer at /app/ and the
       // standalone user guide (/guide/), learn articles (/learn/), example projects (/examples/, filled in by tools/examples-page.mjs), contributors
       // (/contributors/), MCP server (/mcp-server/), shared board (/view/), privacy (/privacy/) and demo
-      // video (/watch/) pages, the 3D board other pages show in a frame (/embed/) and the maintainers'
-      // page for the builds people publish (/moderate/).
+      // video (/watch/) pages, the 3D board other pages show in a frame (/embed/), the maintainers'
+      // page for the builds people publish (/moderate/) and where those builds' readers sign in (/sign-in/).
       input: {
         main: "index.html",
         app: "app/index.html",
@@ -99,6 +99,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         view: "view/index.html",
         embed: "embed/index.html",
         moderate: "moderate/index.html",
+        signIn: "sign-in/index.html",
         privacy: "privacy/index.html",
         terms: "terms/index.html",
         watch: "watch/index.html",

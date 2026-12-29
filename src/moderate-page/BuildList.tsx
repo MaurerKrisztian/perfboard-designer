@@ -87,7 +87,7 @@ export function BuildList({list}: {list: ModerationList}) {
   );
 }
 
-function Bar({text, children}: {text: string; children: ReactNode}) {
+export function Bar({text, children}: {text: string; children: ReactNode}) {
   return <div className="desk-bar"><strong>{text}</strong>{children}</div>;
 }
 

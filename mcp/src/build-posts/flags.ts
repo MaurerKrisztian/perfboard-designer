@@ -1,7 +1,7 @@
 import {type PostFlag, POST_LIMITS, type PostText, shouts, storyText} from "../editor";
 
-// What the server can tell about a post by itself (build-post-moderation.ts), so a moderator sees at a glance
-// what to look at. Suggestions only: nothing here refuses a post.
+// What the server can tell about a post, or a comment, by itself (build-post-moderation.ts), so a moderator sees at a
+// glance what to look at. Suggestions only: nothing here refuses either.
 
 // A backslash ends one too: in a board's file, a line break is written "\n".
 const LINK = /https?:\/\/([^\s/()<>"'\\]+)/gi;
@@ -31,18 +31,27 @@ export function outsideLinks(text: string): string[] {
   return unique([...text.matchAll(LINK)].map(([, host]) => host.toLowerCase().replace(/^www\./, "").replace(/[.,;:]+$/, ""))).filter(host => !isKnown(host));
 }
 
-// `board` is its file as text, whose links are for whoever opens a copy: to the datasheets of the author's own parts,
-// or in a note.
-export function postFlags(text: PostText, on: {captions: string[]; photos: number; firstPost: boolean; duplicateOf?: string; board?: string}): PostFlag[] {
-  const written = [text.title, text.summary, text.story, text.author, ...text.tags, ...on.captions].join("\n");
-  const links = unique([...outsideLinks(written), ...outsideLinks(on.board ?? "")]);
+// What anything written under a name may be flagged for. `board`: as for postFlags().
+function textFlags(written: string, name: string, board = ""): PostFlag[] {
+  const links = unique([...outsideLinks(written), ...outsideLinks(board)]);
   const words = unique([...written.matchAll(SPAM)].map(([word]) => word.toLowerCase()));
   const contact = EMAIL.exec(written)?.[0] ?? PHONE.exec(written)?.[0];
   const flags: PostFlag[] = [];
   if (links.length) flags.push({kind: "links", detail: links.slice(0, 5).join(", ")});
   if (words.length) flags.push({kind: "words", detail: words.slice(0, 5).join(", ")});
   if (contact) flags.push({kind: "contact", detail: contact.slice(0, 80)});
-  if (OFFICIAL.test(text.author)) flags.push({kind: "posing", detail: text.author});
+  if (OFFICIAL.test(name)) flags.push({kind: "posing", detail: name});
+  return flags;
+}
+
+export const commentFlags = (text: string, author: string): PostFlag[] =>
+  [...textFlags(`${text}\n${author}`, author), ...(shouts(text) ? [{kind: "shouting" as const}] : [])];
+
+// `board` is its file as text, whose links are for whoever opens a copy: to the datasheets of the author's own parts,
+// or in a note.
+export function postFlags(text: PostText, on: {captions: string[]; photos: number; firstPost: boolean; duplicateOf?: string; board?: string}): PostFlag[] {
+  const written = [text.title, text.summary, text.story, text.author, ...text.tags, ...on.captions].join("\n");
+  const flags = textFlags(written, text.author, on.board);
   if (on.duplicateOf) flags.push({kind: "duplicate", detail: on.duplicateOf});
   if (shouts(text.title)) flags.push({kind: "shouting"});
   if (!on.photos) flags.push({kind: "no-photo"});

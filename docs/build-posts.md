@@ -1,7 +1,7 @@
 # Build posts
 
 People can publish what they built: a page with photos, the story of the build and the board itself, for
-others to find, react to and open a copy of. The site calls them **community builds**; the code calls one a
+others to find, react to, comment on and open a copy of. The site calls them **community builds**; the code calls one a
 **build post**, so it isn't mistaken for the build guide (how to solder a board).
 
 - **The builds site**, `https://builds.perfboarddesigner.com`, shows them: a gallery, a page for each build,
@@ -29,7 +29,7 @@ storage bindings the Worker turns it off, and everything else works.
    whole domain (`perfboarddesigner.com`) already covers the subdomain.
 
 Optional:
-- **Hear of new builds and reports** in a Discord or Slack channel: `npx wrangler secret put
+- **Hear of new builds, comments and reports** in a Discord or Slack channel: `npx wrangler secret put
   BUILDS_WEBHOOK_URL` in `mcp/`, with the channel's webhook address.
 - **Analytics**: `publish_from`, `publish_action` and `publish_photos` need registering in GA4 as custom
   dimensions, like the editor's other event parameters.
@@ -62,8 +62,9 @@ is a separate claim made by the author.
 
 Admins can grant or remove the **Moderator** role under **Account › Users and stats › Users**.
 The role follows the signed-in account and adds a public badge beside its author name.
-Moderators can review, feature, unlist or take down other people's builds and handle reports.
-Their own posts are excluded from their lists, and the server rejects an entire batch if it contains one.
+Moderators can review, feature, unlist or take down other people's builds, approve or take down their
+comments, and handle reports of either.
+Their own posts and comments are excluded from their lists, and the server rejects an entire batch if it contains one.
 Only admins see account emails and the moderation log (**What was done**) or manage users,
 author trust, settings, undo and permanent deletion. Removing a role takes effect on the next
 request. Banning or deleting an account also revokes the role.
@@ -92,7 +93,23 @@ waits again only if it gained something suspicious. One that was taken down and 
 one leaves the gallery until you've looked. *Nothing wrong with it* closes the reports, and puts a build they
 took off back in the gallery; after that they can't take it off again unless it's changed.
 
-**Authors.** Trust one, or block one: a blocked author's builds disappear and they can't publish. Banning
+**Comments** have a view of their own on the moderation page, with a light and a number while there are some to
+look at: those that wait, the oldest first, and those readers reported. *Approve* puts one on its build's page,
+*Take down* takes it off (its writer still sees it there, and that it was taken down), and either can be turned
+round later. Admins can also delete one for good and block its writer. Four choices in **Settings**:
+
+- **Every comment shows at once** (the default): nothing waits. What looks suspicious about one is marked in the list.
+- **Only suspicious ones wait for me**: a comment shows at once, but for one with images, links to sites the
+  server doesn't know, contact details, words spam uses, a name that looks official, or all in capitals.
+- **I look at every comment first.**
+- **Nobody can comment**: the form is gone and what's there stays.
+
+An author you **trust** never waits, and you aren't told of their comments. The number of reports that takes a
+build out of the gallery takes a comment off its page too. Once a moderator has looked at one it stays until
+they take it down, however many report it: it can't be changed, so what they looked at is what's there.
+
+**Authors.** Trust one, or block one: a blocked author's builds and comments disappear, and they can't publish or
+comment. Whoever has only commented is in the list too. Banning
 the whole account (in the users list, or from the same page) does that too, and ends their sessions.
 
 **Settings** also pauses publishing altogether; what's published stays. *What was done* lists every decision,
@@ -116,10 +133,14 @@ is what the server takes. The server checks everything again.
 A build keeps **a copy of the board as it was published**. Changing the project changes nothing on the site
 until its author presses *Update*; the dialog says when the two differ.
 
+**A comment** is 2 to 2,000 characters, 30 a day for one account, by anyone signed in, whether they've published
+or not. It uses their public author name, chosen on their first build or comment. It takes the same Markdown as a story, a
+heading becoming a bold line, and a part's name in it (`R1`, `U1.8`) finds that part on the board's picture.
+
 ## The site
 
 Every page is complete HTML with nothing to load before it can be read; its one script adds the lightbox, the
-switch between board pictures, reactions, reports and the counts.
+switch between board pictures, reactions, comments, reports and the counts.
 
 | Address | What it is |
 |---|---|
@@ -135,6 +156,25 @@ switch between board pictures, reactions, reports and the counts.
 entries in the sitemap; and plain links between everything. Pages with nothing much to find are `noindex` and
 left out of the sitemap: builds that aren't live, searches, tags with fewer than 3 builds, authors with fewer
 than 2. A deleted build answers 410 for good, and its id is never used again.
+
+**Comment images.** A comment can include up to three images alongside its text. The browser resizes them to
+1,280 pixels on the longest side and compresses each to at most 400 KB. The server checks the files, strips
+camera metadata and counts them against the build storage limit. Images follow their comment through review,
+reports and deletion. The public image route checks visibility on each request. Moderators use the authenticated
+build file route.
+
+**Comments.** A build's page has them as everyone sees them (the latest 200), for search engines and readers without
+scripts. Once a reader comes near, the script asks for them again, as they are at that moment and for whoever is
+signed in: with their own that wait, and the form. The server makes both, with the same code
+(`site/comments-section.ts`). `/<title>-<id>/#comment-<id>` leads to one comment. There are no
+replies and no editing: a comment can be deleted and written again.
+
+**Reactions and signing in.** Each account can leave one of each reaction per build, including **Nice work**. Reactions sync across devices
+(`reactions.ts`). The page is the same for everyone, so its script asks which are the reader's own once it's open.
+Whoever clicks one, or *Sign in to comment*, without being signed in gets a small window with the main site's
+`sign-in/` page (`src/sign-in-page/`). It tells the build's page when they're in and closes, and the reaction they
+clicked is lit. Where the browser lets no window open, the page goes there and is sent back. *Sign in or out* in the
+footer opens the same page. Signing in there doesn't sign the designer in, which would sync their projects.
 
 **Opening the board.** *Open a copy* is a `src=` [share link](share-links.md) to `/boards/<id>.json`, whose
 description is the build's story and says whose it is. *Build it step by step* opens the same link on `view/`
@@ -152,10 +192,12 @@ with `&guide=1`, and *Spin it in 3D* loads `embed/` in a frame only when it's pr
   project (`project-post:<id>`), without its photos.
 - **The moderation page**: `moderate/index.html` and `src/moderate-page/`.
 - **The Worker**: `mcp/src/build-posts/`. `publish.ts`, `moderation.ts` and `readers.ts` are the three ways in
-  (authors, maintainers, readers), `posts.ts` reads posts, `database.ts` makes the tables, `files.ts` keeps the
+  (authors, maintainers, readers), with comments in `comment-requests.ts` (readers) and `comment-moderation.ts`
+  (maintainers), `posts.ts` reads posts and `comments.ts` comments, `database.ts` makes the tables, `files.ts` keeps the
   files, and `site/` makes the pages.
 
-**Where things are kept.** Posts, authors, reactions, reports, settings and the log are rows in D1. Photos,
+**Where things are kept.** Posts, authors (whoever has published or commented), comments, reactions, reports, settings
+and the log are rows in D1. Photos,
 the board file and its pictures are in R2, as `<post id>/<kind>-<random>.<type>`. A file never changes: a
 changed build gets files with new names, so a browser may keep one for good. Board pictures are drawn once, when
 the build is published. What a page says of its board (parts, wires, nets, build steps) is worked out then too,
@@ -171,18 +213,21 @@ that's taken down can linger for 10 minutes. Counts on a page are brought up to 
 
 **Safety.**
 - The site is an origin of its own, and the account cookie belongs to `projects.perfboarddesigner.com`, so a
-  page there can't act for anyone. Its Content-Security-Policy lets only its own script run, and Google
+  page there can't open or change anyone's account. It knows who's signed in by the identity cookie
+  ([accounts](accounts.md)), which is good there for that account's reactions and comments and nothing else. Its Content-Security-Policy lets only its own script run, and Google
   Analytics' once a visitor allows it.
 - What people write is a small part of Markdown (`description.ts`), escaped, with links marked
   `nofollow ugc noopener`. There's no HTML in it.
 - A photo is drawn again in the browser, and the server strips everything from the file but the picture
   (`photo-check.ts`), so where it was taken never gets there, whatever sent it.
-- A reaction is kept under a hash of a random key the browser made and the post, a report under a hash of the
-  post, the network and `SESSION_SECRET`: each counts once, and neither says who it was.
-- Reacting, reporting and being counted are limited to 40 a minute for one address.
+- A reaction is kept under the account's id, which no page or list shows, a report under a hash of the post, the
+  network and `SESSION_SECRET`, which doesn't say who it was. Reactions from before they took an account are under
+  a hash too, and still count.
+- Reacting, commenting, reporting and being counted are each limited to 40 a minute for one address.
 
-**Leaving.** An author can delete a build in My Builds. Deleting the account deletes all of its builds, with
-their files, reactions and reports, and what the moderation log says of them.
+**Leaving.** An author can delete a build in My Builds, with the comments under it, and anyone their own comments
+where they are. Deleting the account deletes all of its builds, with their files, reactions, comments and reports,
+its reactions and comments elsewhere, and what the moderation log says of either.
 
 ## The API
 
@@ -193,14 +238,14 @@ account API ([accounts](accounts.md), HTTP API): JSON, the session cookie, and o
 
 | Request | Body | Answer |
 |---|---|---|
-| `GET /account/builds` | | `{author?: {name, url}, posts}`: their own builds (`OwnPost`), with reactions and views |
+| `GET /account/builds` | | `{author?: {name, url}, posts}`: their own builds (`OwnPost`), with reactions, others' comments and views |
 | `POST /account/builds` | multipart: `post` (a `SentPost`), `board` (the project file), `preview` (the picture for links), and `photo-0`, `small-0`, `photo-1`… | `{post, author}`. A project published before changes its build |
-| `POST /account/builds/seen` | | they've looked at their new reactions |
+| `POST /account/builds/seen` | | they've looked at their new reactions and comments |
 | `GET /account/builds/<id>` | | `{post}`: everything it takes to change it (`EditablePost`) |
 | `PUT /account/builds/<id>` | as for `POST`; `board` and `preview` only when they're new | `{post, author}` |
 | `DELETE /account/builds/<id>` | | `{deleted: true}` |
 
-**Moderation** (see `build-post-moderation.ts`). Moderators can list and update builds and fetch their
+**Moderation** (see `build-post-moderation.ts`). Moderators can list and update builds and comments and fetch builds'
 files. Only admins can set `trust`, receive an undo record or use the other routes below.
 
 | Request | Body | Answer |
@@ -210,13 +255,19 @@ files. Only admins can set `trust`, receive an undo record or use the other rout
 | `POST /admin/builds/undo` | the `undo` a change was answered with | `{posts, counts}` |
 | `DELETE /admin/builds/<id>` | | deletes it for good |
 | `GET /admin/builds/<id>/files/<name>` | | a picture of it, also of one that's taken down |
+| `GET /admin/build-comments?list=&q=&offset=` | | `{comments, total, counts}`, 30 at a time. `list`: `queue`, `live`, `removed` or `all` |
+| `POST /admin/build-comments` | `{ids, status: "live" \| "removed"}`, up to 50 ids | `{comments, counts}`. Closes their reports |
+| `DELETE /admin/build-comments/<id>` | | deletes it for good; admins only |
 | `GET /admin/build-authors?q=&offset=` | | `{authors}`, 50 at a time |
 | `POST /admin/build-authors/<id>` | `{trusted?, blocked?}` | `{author}` |
-| `GET`, `PUT /admin/build-settings` | `{open, approval: "all" \| "flagged", reportLimit}` | `{settings, webhook, storage: {used, limit}}`, the last two for `GET` |
+| `GET`, `PUT /admin/build-settings` | `{open, approval: "all" \| "flagged", reportLimit, comments: "none" \| "flagged" \| "all" \| "off"}` | `{settings, webhook, storage: {used, limit}}`, the last two for `GET` |
 | `GET /admin/build-log?offset=` | | `{entries}`, 100 at a time |
 
 **Readers**, on the builds site itself, only from its own pages: `POST /api/seen`, `/api/opened`,
-`/api/react` and `/api/report` (`mcp/src/build-posts/readers.ts`).
+`/api/reactions`, `/api/react` and `/api/report` (`mcp/src/build-posts/readers.ts`), and for comments `/api/comments`, `/api/comment`,
+`/api/comment-delete` and `/api/comment-report` (`comment-requests.ts`). Reacting, and writing and deleting a
+comment, take the identity cookie, or on a local Worker the session's. The optional `images` field on
+`POST /api/comment` holds an array of base64 strings without data URL prefixes.
 
 ## Costs
 

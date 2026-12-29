@@ -862,7 +862,7 @@ a.by:hover span {
 
 /* ---- A build's page ---- */
 
-.post-head, .stage, .post-body, .post-foot, .notice {
+.post-head, .stage, .post-body, .comments, .post-foot, .notice {
   width: min(var(--wide), 100% - 2.5rem);
   margin-inline: auto;
 }
@@ -1803,6 +1803,200 @@ button.ref:hover, button.ref.is-lit {
   gap: 0.35rem;
 }
 
+/* The comments. */
+
+.comments {
+  padding: 3.25rem 0 2.5rem;
+}
+
+.comments > * {
+  max-width: 46rem;
+}
+
+.comments h2 {
+  margin-bottom: 1.35rem;
+  font-size: 2rem;
+}
+
+.comments h2 span {
+  color: var(--silk-faint);
+  font-weight: 500;
+}
+
+.comments-none {
+  margin-bottom: 1.35rem;
+  color: var(--silk-dim);
+}
+
+.comment-list {
+  display: grid;
+  gap: 1.75rem;
+  margin: 0 0 2.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.comment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.9rem;
+  scroll-margin-top: 6rem;
+}
+
+.comment .avatar {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+
+/* The one a link leads to. */
+.comment:target, .comment.is-aimed {
+  border-radius: 6px;
+  background: var(--ink-1);
+  box-shadow: 0 0 0 0.75rem var(--ink-1), 0 0 0 calc(0.75rem + 1px) var(--copper);
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.comment-head > a:first-child {
+  color: var(--silk);
+  text-decoration: none;
+}
+
+.comment-head > a:first-child:hover {
+  text-decoration: underline;
+}
+
+.builder-badge {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  background: rgb(208 140 76 / 0.2);
+  color: var(--copper-hi);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.comment-date {
+  color: var(--silk-faint);
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
+.comment-date:hover {
+  text-decoration: underline;
+}
+
+.comment-standing {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.2rem;
+  color: var(--warn);
+  font-size: 0.95rem;
+}
+
+.comment-text {
+  margin-top: 0.3rem;
+}
+
+.is-unseen .comment-text {
+  color: var(--silk-dim);
+}
+
+.comment-text > * {
+  margin: 0 0 0.6em;
+}
+
+.comment-text > :last-child {
+  margin-bottom: 0;
+}
+
+.comment-text ul, .comment-text ol {
+  padding-left: 1.4em;
+}
+
+.comment-actions {
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+}
+
+.comment-actions .text-button {
+  color: var(--silk-faint);
+}
+
+.comment-actions .text-button:hover {
+  color: var(--copper-hi);
+}
+
+.comment-actions .is-sure {
+  color: var(--warn);
+}
+
+.comment-form {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: start;
+  padding: 1.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--ink-1);
+}
+
+.comment-form label {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+  font-weight: 600;
+}
+
+.comment-form input, .comment-form textarea {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--ink-0);
+  font-weight: 400;
+}
+
+.comment-form input {
+  max-width: 20rem;
+}
+
+.comment-form textarea {
+  min-height: 7rem;
+  field-sizing: content;
+  resize: vertical;
+}
+
+.comment-help, .comment-as {
+  color: var(--silk-dim);
+  font-size: 0.95rem;
+}
+
+.comment-as b {
+  color: var(--silk);
+}
+
+.comment-problem {
+  color: var(--warn);
+}
+
+.comment-problem:empty {
+  display: none;
+}
+
+.comment-sign-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.1rem;
+  align-items: center;
+  color: var(--silk-dim);
+}
+
 .post-foot {
   display: flex;
   flex-wrap: wrap;
@@ -2139,4 +2333,48 @@ dialog::backdrop {
     background: rgb(var(--glow));
     box-shadow: 0 0 8px rgb(var(--glow) / 0.95), 0 0 30px 6px rgb(var(--glow) / 0.35);
   }
+}
+
+.comment-attachments, .comment-images {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.comment-images {
+  margin-top: 0.75rem;
+}
+
+.comment-attachments .comment-images {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.comment-images:empty {
+  display: none;
+}
+
+.comment-images img {
+  display: block;
+  width: clamp(72px, 18vw, 144px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+.comment-images a {
+  cursor: zoom-in;
+}
+
+.comment-images > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+
+.comment-form[data-sending] .comment-attachments {
+  pointer-events: none;
+  opacity: 0.6;
 }

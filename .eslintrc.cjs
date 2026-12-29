@@ -209,6 +209,22 @@ module.exports = {
       ],
       message: "The embedded 3D board must not import the editor: move what it needs to a module without editor state.",
     })}},
+    // Signing in for the builds site: the account server's API and Google's button.
+    {files: ["src/sign-in-page/**"], rules: {"no-restricted-imports": imports({
+      group: [
+        ...EDITOR.group,
+        "!**/features/account",
+        "**/features/account/*",
+        "!**/features/account/account-api",
+        "!**/features/project",
+        "**/features/project/*",
+        "!**/features/project/hosted-project",
+        "!**/ui/lib",
+        "**/ui/lib/*",
+        "!**/ui/lib/google-sign-in",
+      ],
+      message: "The sign-in page must not import the editor: move what it needs to a module without editor state.",
+    })}},
     // The moderation page borrows the editor's account and its plain components, nothing that knows a board.
     {files: ["src/moderate-page/**"], rules: {"no-restricted-imports": imports({
       group: [

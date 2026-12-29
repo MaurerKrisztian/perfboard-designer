@@ -1,4 +1,5 @@
-import type {ReactionCounts, ReactionId} from "../../../../../src/project-file/build-post";
+import {attachImages} from "./comment-images";
+import type {BuildStanding, CommentStatus, ReactionId} from "../../../../../src/project-file/build-post";
 
 // What the builds site's pages do in the browser, bundled into the site by build.mjs. A page works without it: it
 // only brings to life what's there already, found by data- attributes (post-page.ts).
@@ -7,41 +8,21 @@ const site = document.body.dataset.site ?? location.origin;
 const all = <T extends Element = HTMLElement>(selector: string, within: ParentNode = document) => [...within.querySelectorAll<T>(selector)];
 const one = <T extends Element = HTMLElement>(selector: string, within: ParentNode = document) => within.querySelector<T>(selector);
 
-// ---- This browser's key and what it reacted to
-
-function stored(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
+// What the server wouldn't do, in its own words.
+class Refused extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
   }
 }
 
-function store(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage blocked: it holds until the page is closed.
-  }
-}
-
-let visitor: string | undefined;
-// A random key, made the first time this browser reacts. The server keeps only a hash of it.
-function visitorKey(): string {
-  visitor ??= stored("visitor") ?? undefined;
-  if (!visitor) {
-    visitor = crypto.randomUUID();
-    store("visitor", visitor);
-  }
-  return visitor;
-}
-
-async function tell(action: string, body: object): Promise<{reactions?: ReactionCounts; error?: string}> {
-  const response = await fetch(`${site}/api/${action}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), keepalive: true});
-  const answer = await response.json().catch(() => ({})) as {reactions?: ReactionCounts; error?: string};
-  if (!response.ok) throw new Error(answer.error ?? "It couldn't be sent. Try again in a minute.");
+async function tell<Answer>(action: string, body: object): Promise<Answer> {
+  const response = await fetch(`${site}/api/${action}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), keepalive: action !== "comment"});
+  const answer = await response.json().catch(() => ({})) as Answer & {error?: string};
+  if (!response.ok) throw new Refused(answer.error ?? "It couldn't be sent. Try again in a minute.", response.status);
   return answer;
 }
+
+const words = (err: unknown) => err instanceof Error ? err.message : "It couldn't be sent.";
 
 // A line at the foot of the page for a moment.
 let toastTimer: number | undefined;
@@ -60,46 +41,119 @@ function toast(text: string) {
   toastTimer = window.setTimeout(() => element.classList.remove("is-shown"), 3200);
 }
 
+// ---- Signing in: on a small page of the main site (sign-in/), in a window of its own
+
+const signInPage = document.body.dataset.signInPage ?? "";
+// What to do here once they may have signed in there.
+const onBack: (() => void)[] = [];
+let signInWindow: Window | null = null;
+
+// Only at a click, or no browser lets a window open. One that doesn't anyway goes to the page in this one, which leads
+// back `to` here.
+function signIn(to = location.href) {
+  signInWindow = window.open(signInPage, "sign-in", "popup,width=460,height=620");
+  if (signInWindow) signInWindow.focus();
+  else location.assign(`${signInPage}#return=${encodeURIComponent(to)}`);
+}
+
+function back() {
+  signInWindow = null;
+  for (const then of onBack) then();
+}
+window.addEventListener("message", event => {
+  if (signInWindow && event.source === signInWindow && event.origin === new URL(signInPage).origin && event.data === "signed-in") back();
+});
+// Closed without a word: they may have signed in all the same.
+window.addEventListener("focus", () => {
+  if (signInWindow?.closed) back();
+});
+
 // ---- The LEDs
+
+// The one somebody clicked before signing in, to light once they have: "<post> <kind>". Kept by the tab, as signing in may
+// take it to another page and back.
+const WANTED = "wanted-reaction";
+
+function wantReaction(wanted: string) {
+  try {
+    sessionStorage.setItem(WANTED, wanted);
+  } catch {
+    // Storage blocked: they click it again.
+  }
+}
+
+function takeWanted(post: string): string | undefined {
+  try {
+    const [of, kind] = (sessionStorage.getItem(WANTED) ?? "").split(" ");
+    sessionStorage.removeItem(WANTED);
+    return of === post ? kind : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function startReactions(post: string, panel: HTMLElement) {
   const buttons = all<HTMLButtonElement>("[data-react]", panel);
-  const mine = new Set((stored(`reacted:${post}`) ?? "").split(",").filter(Boolean));
-  const show = (counts?: ReactionCounts) => {
-    for (const button of buttons) {
-      const kind = button.dataset.react as ReactionId;
-      button.setAttribute("aria-pressed", String(mine.has(kind)));
-      const count = one("[data-count]", button);
-      if (counts && count) count.textContent = (counts[kind] ?? 0).toLocaleString("en");
-    }
+  const kindOf = (button: HTMLButtonElement) => button.dataset.react as ReactionId;
+  const countIn = (button: HTMLButtonElement) => one("[data-count]", button)!;
+  const shownCount = (button: HTMLButtonElement) => Number(countIn(button).textContent?.replace(/\D/g, ""));
+  const show = (button: HTMLButtonElement, lit: boolean, count: number) => {
+    button.setAttribute("aria-pressed", String(lit));
+    countIn(button).textContent = count.toLocaleString("en");
   };
-  show();
-  for (const button of buttons) {
-    button.addEventListener("click", async () => {
-      const kind = button.dataset.react as ReactionId;
-      const on = !mine.has(kind);
-      const count = one("[data-count]", button);
-      const before = Number(count?.textContent?.replace(/\D/g, "") ?? 0);
-      const change = (lit: boolean) => {
-        if (lit) mine.add(kind);
-        else mine.delete(kind);
-        store(`reacted:${post}`, [...mine].join(","));
-        button.setAttribute("aria-pressed", String(lit));
-      };
-      // Lit at once: the server hears of it meanwhile.
-      change(on);
-      if (count) count.textContent = Math.max(0, before + (on ? 1 : -1)).toLocaleString("en");
-      button.classList.toggle("is-new", on);
+  // As the server last said. Until it has, as the page was made, for nobody in particular: a click before then is sent, to
+  // hear whether they're signed in.
+  let now: BuildStanding = {reactions: Object.fromEntries(buttons.map(button => [kindOf(button), shownCount(button)])), mine: [], signedIn: true};
+
+  const askToSignIn = (kind: ReactionId) => {
+    wantReaction(`${post} ${kind}`);
+    signIn();
+  };
+
+  // One after another, so what was clicked last is what stays.
+  let sent = Promise.resolve(), left = 0;
+  const ask = (kind?: ReactionId, on?: boolean) => {
+    left++;
+    sent = sent.then(async () => {
       try {
-        show((await tell("react", {post, kind, on, visitor: visitorKey()})).reactions);
+        now = await tell<BuildStanding>(kind ? "react" : "reactions", {post, kind, on});
       } catch (err) {
-        change(!on);
-        if (count) count.textContent = before.toLocaleString("en");
-        toast(err instanceof Error ? err.message : "It couldn't be sent.");
+        if (kind && err instanceof Refused && err.status === 401) {
+          now = {...now, mine: [], signedIn: false};
+          askToSignIn(kind);
+        } else if (kind) {
+          toast(words(err));
+        }
       }
+      // While there's more to send, what they clicked meanwhile stays on show.
+      if (--left) return;
+      for (const button of buttons) show(button, now.mine.includes(kindOf(button)), now.reactions[kindOf(button)] ?? 0);
+    });
+    return sent;
+  };
+
+  // Lit, or put out, at once: the server hears of it meanwhile.
+  const change = (button: HTMLButtonElement, on: boolean) => {
+    show(button, on, Math.max(0, shownCount(button) + (on ? 1 : -1)));
+    button.classList.toggle("is-new", on);
+    return ask(kindOf(button), on);
+  };
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      if (now.signedIn) void change(button, button.getAttribute("aria-pressed") !== "true");
+      else askToSignIn(kindOf(button));
     });
   }
-  return show;
+
+  // As they stand now, for whoever is here: the page may have been made a few minutes ago.
+  const refresh = async () => {
+    const wanted = takeWanted(post);
+    await ask();
+    const button = buttons.find(button => kindOf(button) === wanted);
+    if (button && now.signedIn && !now.mine.includes(kindOf(button))) await change(button, true);
+  };
+  onBack.push(() => void refresh());
+  void refresh();
 }
 
 // ---- The pictures at the top
@@ -302,29 +356,176 @@ function startShare(title: string, text: string) {
   }
 }
 
-function startReport(post: string) {
-  const dialog = one<HTMLDialogElement>("[data-report-dialog]");
+// A dialog that asks what's wrong with something and sends it with `report`. Answers with what opens it.
+function reportDialog(selector: string, report: (what: {reason: unknown; note: unknown}) => Promise<unknown>): (() => void) | undefined {
+  const dialog = one<HTMLDialogElement>(selector);
   const send = one<HTMLButtonElement>("[data-send-report]", dialog ?? document);
-  if (!dialog || !send) return;
+  if (!dialog || !send) return undefined;
   const result = one(".report-result", dialog)!;
-  for (const button of all<HTMLButtonElement>("[data-report]")) {
-    button.hidden = false;
-    button.addEventListener("click", () => {
-      result.textContent = "";
-      send.disabled = false;
-      dialog.showModal();
-    });
-  }
+  const form = one<HTMLFormElement>("form", dialog)!;
   send.addEventListener("click", async () => {
-    const form = new FormData(one<HTMLFormElement>("form", dialog)!);
+    const answers = new FormData(form);
     send.disabled = true;
     try {
-      await tell("report", {post, reason: form.get("reason"), note: form.get("note")});
+      await report({reason: answers.get("reason"), note: answers.get("note")});
       dialog.close();
-      toast("Thank you. A maintainer will look at it.");
+      toast("Thank you. A moderator will look at it.");
     } catch (err) {
-      result.textContent = err instanceof Error ? err.message : "It couldn't be sent.";
+      result.textContent = words(err);
       send.disabled = false;
+    }
+  });
+  return () => {
+    form.reset();
+    result.textContent = "";
+    send.disabled = false;
+    dialog.showModal();
+  };
+}
+
+function startReport(post: string) {
+  const open = reportDialog("[data-report-dialog]", what => tell("report", {post, ...what}));
+  for (const button of open ? all<HTMLButtonElement>("[data-report]") : []) {
+    button.hidden = false;
+    button.addEventListener("click", open!);
+  }
+}
+
+// ---- Comments
+
+// The list and the form, made by the server as they are for whoever is signed in (../comments-section.ts).
+interface CommentParts {
+  list: string;
+  count: number;
+  form: string;
+  // What became of the comment just written.
+  status?: CommentStatus;
+}
+
+function startComments(post: string) {
+  const section = one("[data-comments]");
+  if (!section) return;
+  const list = one("[data-comment-list]", section)!;
+  const room = one("[data-comment-form]", section)!;
+  const count = one("[data-comment-count]", section)!;
+  let reported: string | undefined;
+  const openReport = reportDialog("[data-comment-report-dialog]", what => tell("comment-report", {post, comment: reported, ...what}));
+
+  const showReport = () => {
+    for (const button of all<HTMLButtonElement>("[data-report-comment]", list)) button.hidden = !openReport;
+  };
+  showReport();
+  // The server's own HTML, in which all that people wrote is escaped, as in the page itself.
+  let images = (): string[] => [];
+  const show = (parts: CommentParts, form = true) => {
+    list.innerHTML = parts.list;
+    if (form) {
+      room.innerHTML = parts.form;
+      const editor = one<HTMLFormElement>("form", room);
+      if (editor) images = attachImages(editor);
+    }
+    count.textContent = parts.count ? parts.count.toLocaleString("en") : "";
+    const link = one("[data-comment-link]");
+    if (link) link.textContent = parts.count ? `${count.textContent} ${parts.count === 1 ? "comment" : "comments"}` : "Add a comment";
+    showReport();
+  };
+
+  // Come for one comment, which may not be in the page yet.
+  let aimed = /^#comment-[a-z0-9]+$/.test(location.hash) ? location.hash : undefined;
+
+  // The page has the comments of a few minutes ago, for nobody in particular: brought up to date once they're near.
+  const load = async () => {
+    try {
+      show(await tell<CommentParts>("comments", {post}));
+    } catch {
+      const again = document.createElement("button");
+      again.type = "button";
+      again.className = "text-button";
+      again.textContent = "The comments couldn't be loaded. Try again";
+      again.addEventListener("click", () => void load());
+      room.replaceChildren(again);
+      return;
+    }
+    const found = aimed ? one(aimed, list) : null;
+    found?.classList.add("is-aimed");
+    found?.scrollIntoView({block: "center", behavior: "instant"});
+    aimed = undefined;
+  };
+  const near = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    near.disconnect();
+    void load();
+  }, {rootMargin: "600px"});
+  if (aimed) void load();
+  else near.observe(section);
+
+  onBack.push(() => {
+    if (one("[data-sign-in]", room)) void load();
+  });
+  room.addEventListener("click", event => {
+    if (!(event.target instanceof Element) || !event.target.closest("[data-sign-in]") || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    signIn(`${location.href.split("#")[0]}#comments`);
+  });
+
+  room.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.target as HTMLFormElement;
+    const send = one<HTMLButtonElement>("button[type=submit]", form)!;
+    const problem = one(".comment-problem", form)!;
+    if (send.disabled) return;
+    const answers = new FormData(form);
+    send.disabled = true;
+    form.dataset.sending = "true";
+    problem.textContent = "";
+    try {
+      const parts = await tell<CommentParts>("comment", {post, text: answers.get("text"), name: answers.get("name"), images: images()});
+      show(parts);
+      toast(parts.status === "waiting" ? "Sent. A moderator looks at it first."
+        : parts.status === "removed" ? "A moderator already removed this comment." : "Comment posted");
+      one(".comment:last-child .comment-date", list)?.focus();
+    } catch (err) {
+      delete form.dataset.sending;
+      problem.textContent = words(err);
+      if (err instanceof Refused && err.status === 401) {
+        // In a tab of its own, whatever the browser allows: this one has what they wrote.
+        const link = document.createElement("a");
+        Object.assign(link, {href: signInPage, target: "_blank", textContent: "Sign in"});
+        problem.append(" ", link);
+      }
+      send.disabled = false;
+    }
+  });
+
+  list.addEventListener("click", async event => {
+    const target = event.target instanceof Element ? event.target : undefined;
+    const id = target?.closest<HTMLElement>("[data-comment]")?.dataset.comment;
+    if (!target || !id) return;
+    if (target.closest("[data-report-comment]")) {
+      reported = id;
+      openReport?.();
+    }
+    const button = target.closest<HTMLButtonElement>("[data-delete-comment]");
+    if (!button) return;
+    // Asked once more, where the button is.
+    if (!button.classList.contains("is-sure")) {
+      const label = button.textContent;
+      button.textContent = "Delete it for good?";
+      button.classList.add("is-sure");
+      setTimeout(() => {
+        button.textContent = label;
+        button.classList.remove("is-sure");
+      }, 5000);
+      return;
+    }
+    button.disabled = true;
+    try {
+      // Not the form: something may be written in it.
+      show(await tell<CommentParts>("comment-delete", {post, comment: id}), false);
+      toast("Comment deleted");
+    } catch (err) {
+      button.disabled = false;
+      toast(words(err));
     }
   });
 }
@@ -334,20 +535,20 @@ function startReport(post: string) {
 function startPost(post: string) {
   const data = JSON.parse(one("#post-data")?.textContent ?? "{}") as {boxes: Boxes; threeD: string; title: string; text: string};
   const panel = one("[data-leds]");
-  const showCounts = panel && startReactions(post, panel);
+  if (panel) startReactions(post, panel);
   const stage = one("[data-stage]");
   if (stage) startStage(stage, data.threeD);
   startBoard(data.boxes);
   startShare(data.title, data.text);
   startReport(post);
+  startComments(post);
   for (const link of all("[data-opened]")) link.addEventListener("click", () => void tell("opened", {post}).catch(() => undefined), {once: true});
 
-  // Counted once somebody has really looked, and only the first time they load it. Either way the answer brings the
-  // LEDs up to date, as the page may have been made a few minutes ago.
+  // Counted once somebody has really looked, and only the first time they load it.
   const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  const again = !!visit && visit.type !== "navigate";
-  const seen = () => void tell("seen", {post, again}).then(({reactions}) => showCounts?.(reactions)).catch(() => undefined);
-  setTimeout(() => document.visibilityState === "visible" ? seen() : document.addEventListener("visibilitychange", seen, {once: true}), again ? 0 : 2500);
+  if (visit && visit.type !== "navigate") return;
+  const seen = () => void tell("seen", {post}).catch(() => undefined);
+  setTimeout(() => document.visibilityState === "visible" ? seen() : document.addEventListener("visibilitychange", seen, {once: true}), 2500);
 }
 
 startZoom();

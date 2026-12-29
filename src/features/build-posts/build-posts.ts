@@ -16,7 +16,7 @@ import {BUILDS_SITE} from "../project/hosted-project";
 import {readProjectPost, writeProjectPost} from "../project/project-store";
 import {getSaveJson} from "../project/save-project";
 import {boardFingerprint} from "../project/short-links";
-import {deleteOwnPost, fetchOwnPost, fetchOwnPosts, markReactionsSeen, PublishedPost, sendPost} from "./build-posts-api";
+import {deleteOwnPost, fetchOwnPost, fetchOwnPosts, markNewsSeen, PublishedPost, sendPost} from "./build-posts-api";
 import {linkPicture} from "./link-picture";
 import {draftBoard, editDraft} from "./post-draft";
 import {readyPhoto} from "./photos";
@@ -101,14 +101,22 @@ export function loadOwnPosts(): Promise<OwnPosts> {
   return pending;
 }
 
-export const newReactions = () => signedIn() ? BuildPostState.own?.posts.reduce((sum, post) => sum + post.newReactions, 0) ?? 0 : 0;
+const newOnes = (what: "newReactions" | "newComments") => signedIn() ? BuildPostState.own?.posts.reduce((sum, post) => sum + (post[what] ?? 0), 0) ?? 0 : 0;
 
-// They've looked at their builds: the reactions there are no news any more.
-export async function seeReactions() {
-  if (!newReactions()) return;
-  await request(markReactionsSeen);
+// The reactions and comments their builds have had since they last looked: how many, and in words ("2 new reactions and
+// 1 new comment").
+export const newsCount = () => newOnes("newReactions") + newOnes("newComments");
+export function newsWords(): string {
+  const say = (count: number, what: string) => count ? [`${count} new ${what}${count === 1 ? "" : "s"}`] : [];
+  return [...say(newOnes("newReactions"), "reaction"), ...say(newOnes("newComments"), "comment")].join(" and ");
+}
+
+// They've looked at their builds: what's there is no news any more.
+export async function seeNews() {
+  if (!newsCount()) return;
+  await request(markNewsSeen);
   const own = BuildPostState.own;
-  if (own) setOwn({...own, posts: own.posts.map(post => ({...post, newReactions: 0}))});
+  if (own) setOwn({...own, posts: own.posts.map(post => ({...post, newReactions: 0, newComments: 0}))});
 }
 
 // The build published from a project, as far as this browser or the account knows.
@@ -459,7 +467,9 @@ export async function publishDraft(onProgress?: (sent: number) => void, signal?:
     keepProjectPost(projectId, {id: answer.post.id, board: withBoard ? boardFingerprint(file) : known.board, ...(pose ? {pose} : {})});
   }
   const others = (BuildPostState.own?.posts ?? []).filter(each => each.id !== answer.post.id);
-  setOwn({author: answer.author, posts: [answer.post, ...others].sort((a, b) => b.createdAt - a.createdAt)});
+  const had = BuildPostState.own?.posts.find(each => each.id === answer.post.id);
+  // Only the whole list says how many comments each has.
+  setOwn({author: answer.author, posts: [{...answer.post, comments: had?.comments, newComments: had?.newComments}, ...others].sort((a, b) => b.createdAt - a.createdAt)});
   const real = realPhotos(draft);
   reportUsage({
     name: "publish_build", publish_action: post ? "update" : "publish",

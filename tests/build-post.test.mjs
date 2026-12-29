@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DatabaseSync} from "node:sqlite";
 import {after, test} from "node:test";
 import {createServer} from "vite";
+import {storageOf} from "./fixtures/builds-storage.mjs";
 
 // The rules of a published build, which the editor and the server share, and how the builds site writes what people
 // send it (docs/build-posts.md).
@@ -122,7 +122,7 @@ test("editing another project keeps its snapshot and never attaches a different 
 
 // Only the Worker bundle has the asset fingerprints. Use predictable URLs in rendered HTML.
 const site = {
-  url: path => "https://builds.example" + path, page: path => "https://example/" + path,
+  url: path => "https://builds.example" + path, page: path => "https://example/" + path, signIn: () => "https://editor.example/sign-in/",
   asset: name => "/assets/" + name, author: name => "/by/" + name + "/", tag: name => "/tag/" + name + "/",
   publish: () => "/app/#publish", openCopy: () => "/app/", board: () => "/boards/", threeD: () => "/embed/", buildGuide: () => "/view/",
 };
@@ -190,29 +190,3 @@ test("files are stored until the site's limit, and deleting some makes room", as
   assert.equal(await storedBytes(env), 300);
   assert.equal([...bucket.keys()].filter(key => key.startsWith("eeeeee")).length, 0);
 });
-
-// The two bindings as far as storing files goes: SQLite in memory, and a map.
-function storageOf(vars) {
-  const sqlite = new DatabaseSync(":memory:");
-  const prepare = (sql, values = []) => ({
-    bind: (...bound) => prepare(sql, bound),
-    first: async () => sqlite.prepare(sql).get(...values) ?? null,
-    all: async () => ({results: sqlite.prepare(sql).all(...values), meta: {}}),
-    run: async () => ({results: [], meta: {changes: Number(sqlite.prepare(sql).run(...values).changes)}}),
-  });
-  const bucket = new Map();
-  const files = {
-    put: async (key, value) => {
-      if (key.endsWith("/broken")) throw new Error("The upload failed.");
-      bucket.set(key, value);
-    },
-    delete: async keys => keys.forEach(key => bucket.delete(key)),
-    list: async ({prefix}) => ({objects: [...bucket.keys()].filter(key => key.startsWith(prefix)).map(key => ({key})), truncated: false}),
-  };
-  const batch = async statements => {
-    const results = [];
-    for (const statement of statements) results.push(await statement.run());
-    return results;
-  };
-  return {env: {...vars, BUILDS_DB: {prepare, batch}, BUILDS_FILES: files}, bucket};
-}

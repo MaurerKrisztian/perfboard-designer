@@ -270,6 +270,9 @@ after them on the dev server, so a rule there changing a shared class names that
 - `moderate/index.html` — looking after published builds, for the site's maintainers, `noindex`
   (`src/moderate-page/`, Build posts below). ESLint lets it import the editor's account, ask dialog and plain
   components, nothing that knows a board.
+- `sign-in/index.html` — where the builds site's readers sign in, in a small window it opens, or sign out, `noindex`
+  (`src/sign-in-page/`, Build posts below). It tells only the builds site, and goes back only there. ESLint keeps the
+  editor out of it, but for the account API and Google's button.
 - `privacy/index.html` — the privacy policy, JS-free but for the consent banner (on the landing's
   and the guide's styles), linked from every page's footer, the editor's Help menu and the Sign in
   dialog, and named in the Google sign-in's consent screen. When a change alters what the site
@@ -920,7 +923,7 @@ running Claude session keeps the old build until it reconnects.
 
 **Build posts** (optional, `docs/build-posts.md`: setup, moderating, rules, API, costs): a signed-in user
 publishes what they built as a page with photos, its story and a copy of the board, on
-`https://builds.perfboarddesigner.com`, for readers to react to and search engines to find. "Build post" in the
+`https://builds.perfboarddesigner.com`, for readers to react to and comment on and search engines to find. "Build post" in the
 code, so it isn't mistaken for the build guide; "community build" or "build" on screen. What the editor and
 the Worker agree on is pure, in `src/project-file/build-post.ts` (limits, `postProblem()`, `boardProblem()`, tags, addresses,
 suggested words, `publicBoard()`, the shapes sent; tested by `tests/build-post.test.mjs`) and
@@ -945,8 +948,15 @@ size in D1. Only live posts are in the gallery, the sitemap and search engines; 
 work by link, `noindex`; removed and deleted ones answer 410. A page nobody would search for (a tag with fewer
 than 3 posts) stays `noindex`. **Moderating** is the `moderate/` page over `/admin/builds…` (`moderation.ts`),
 for `ADMIN_EMAILS`: every post waits until it's approved, or, by its Settings, only those with something
-suspicious (`flags.ts`); a trusted author's go live at once; every change can be undone. Readers react and
-report without an account (`readers.ts`, `visitors.ts`: counted by hashes that say nothing of who they are). What a post
+suspicious (`flags.ts`); a trusted author's go live at once; every change can be undone. Readers report
+without an account (`readers.ts`, `visitors.ts`: a hash that says nothing of who they are). **Reactions and comments** take
+one: the site knows it by the identity cookie (`siteVisitor()`, good for that and nothing else), and whoever isn't signed
+in gets the main site's `sign-in/` page in a small window. A reaction is one per account and kind (`reactions.ts`). A page is
+the same for everyone, so its script asks which are the reader's. It has the comments as everyone
+sees them and the script gets the list and form again for whoever's signed in (`comment-requests.ts`,
+`site/comments-section.ts` making both). Comments go live at once (the Settings can
+have suspicious ones or all of them wait), any moderator approves or takes down others' (`comment-moderation.ts`, `moderate/`'s Comments), and a build's
+author sees how many are new in My Builds. Whoever comments has a row in `authors`, published or not. What a post
 keeps about people is in the privacy policy: change the two together.
 
 **Nets** (`src/project-file/nets.ts`): which pins the board connects, computed from a project file

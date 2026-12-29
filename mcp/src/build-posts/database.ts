@@ -5,7 +5,7 @@ import {BuildPostsOn} from "./env";
 
 // Each entry brings the tables one version on. Never change one that's been deployed: add another.
 const VERSIONS: string[][] = [[
-  // Whoever has published, one row per account (`sub`, never shown). Posts point at the random `id`;
+  // Whoever has published or commented, one row per account (`sub`, never shown). Posts point at the random `id`;
   // `handle` is the author's address. `blocked` by a moderator here, `banned` with the whole account.
   `CREATE TABLE IF NOT EXISTS authors (
     id TEXT PRIMARY KEY, sub TEXT NOT NULL UNIQUE, name TEXT NOT NULL, handle TEXT NOT NULL UNIQUE,
@@ -33,7 +33,8 @@ const VERSIONS: string[][] = [[
   "CREATE INDEX IF NOT EXISTS postsByBoard ON posts (boardHash)",
   "CREATE TABLE IF NOT EXISTS postTags (tag TEXT NOT NULL, postId TEXT NOT NULL, PRIMARY KEY (tag, postId)) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS postTagsByPost ON postTags (postId)",
-  // `visitor`, here and for reports: a code that counts a reader once, and can't be followed from post to post (visitors.ts).
+  // `visitor` counts a reader once: here the `sub` of their account (reactions.ts), for reports a code that can't be
+  // followed from post to post (visitors.ts).
   `CREATE TABLE IF NOT EXISTS reactions (
     postId TEXT NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (postId, visitor, kind)
   ) WITHOUT ROWID`,
@@ -54,6 +55,26 @@ const VERSIONS: string[][] = [[
 ], [
   // Every file in the bucket with its size, for the storage limit (files.ts).
   "CREATE TABLE storedFiles (postId TEXT NOT NULL, name TEXT NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (postId, name)) WITHOUT ROWID",
+], [
+  // What people write under a post (comments.ts). Its writer is a row in `authors` too, published or not. `flags` is
+  // JSON. `publishedAt`: when readers could first see it. `reviewedAt`: when a moderator last looked. `reports`: how
+  // many are open.
+  `CREATE TABLE comments (
+    id TEXT PRIMARY KEY, postId TEXT NOT NULL, authorId TEXT NOT NULL, status TEXT NOT NULL, text TEXT NOT NULL, flags TEXT NOT NULL DEFAULT '[]',
+    createdAt INTEGER NOT NULL, publishedAt INTEGER, reviewedAt INTEGER, reports INTEGER NOT NULL DEFAULT 0
+  )`,
+  "CREATE INDEX commentsByPost ON comments (postId, createdAt)",
+  "CREATE INDEX commentsByAuthor ON comments (authorId, createdAt)",
+  "CREATE INDEX commentsByStatus ON comments (status, createdAt)",
+  `CREATE TABLE commentReports (
+    commentId TEXT NOT NULL, visitor TEXT NOT NULL, reason TEXT NOT NULL, note TEXT, at INTEGER NOT NULL, closedAt INTEGER,
+    PRIMARY KEY (commentId, visitor)
+  ) WITHOUT ROWID`,
+  // When an author last looked at what others wrote under their builds.
+  "ALTER TABLE authors ADD COLUMN seenCommentsAt INTEGER NOT NULL DEFAULT 0",
+], [
+  "ALTER TABLE comments ADD COLUMN images TEXT NOT NULL DEFAULT '[]'",
+  "ALTER TABLE comments ADD COLUMN imageHash TEXT NOT NULL DEFAULT ''",
 ]];
 
 export type SqlValue = string | number | null;

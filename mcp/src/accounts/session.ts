@@ -8,7 +8,8 @@ import {base64UrlToBytes} from "./google-id-token";
 //
 // A second cookie says who's signed in to Perfboard Designer's services on other subdomains
 // (SHARED_COOKIE_DOMAIN), which the first never reaches. Every host of the domain receives it, so its
-// token is good for nothing but GET /account/identity: it can't open or change the account.
+// token is good for nothing but GET /account/identity and their own reactions and comments on the builds site
+// (siteVisitor()): it can't open or change the account.
 
 export const SESSION_COOKIE = "pd_session";
 export const IDENTITY_COOKIE = "pd_identity";

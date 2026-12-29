@@ -8,8 +8,9 @@ import {useStore} from "../ui/lib/store";
 import {Mark} from "./BuildCard";
 import {addressOf, desk, search, setAuthor} from "./desk";
 import {fetchAuthors} from "./moderation-api";
+import {count} from "./words";
 
-// Everyone who has published: whose builds go live by themselves, who can't publish any more.
+// Everyone who has published or commented: whose builds go live by themselves, who can't do either any more.
 
 const A_PAGE = 50;
 
@@ -42,7 +43,7 @@ export function Authors() {
   const ban = async (author: ModeratedAuthor, banned: boolean) => {
     if (!author.sub) return;
     if (banned && !await askConfirm(`Ban ${author.email ?? author.name}?`,
-      "Their whole account: they're signed out everywhere and can't sign in again, and their builds and live links stop working. You can let them back in.", "Ban the account", true)) return;
+      "Their whole account: they're signed out everywhere and can't sign in again, and their builds, comments and live links stop working. You can let them back in.", "Ban the account", true)) return;
     try {
       await setUserBanned(author.sub, banned);
       put({...author, banned});
@@ -60,9 +61,9 @@ export function Authors() {
           <input type="search" className="projects-search" placeholder="Name" aria-label="Search authors" value={query} onChange={e => search(e.target.value)}/>
         </label>
       </div>
-      <p className="desk-lead">A trusted author's builds go live without waiting. A blocked one can't publish, and their builds are off the site.</p>
+      <p className="desk-lead">A trusted author's builds and comments go live without waiting. A blocked one can't publish or comment, and what they have is off the site.</p>
       {problem && <p className="desk-problem" role="alert">{problem}</p>}
-      {authors?.length === 0 && <p className="desk-lead">{query ? "Nobody by that name." : "Nobody has published yet."}</p>}
+      {authors?.length === 0 && <p className="desk-lead">{query ? "Nobody by that name." : "Nobody has published or commented yet."}</p>}
       <ul className="desk-people">
         {authors?.map(author => (
           <li key={author.id} className={cx((author.blocked || author.banned) && "is-out")}>
@@ -70,7 +71,7 @@ export function Authors() {
             <span className="desk-person">
               <a href={addressOf("all", author.name)}><strong>{author.name}</strong></a>
               {author.trusted && <em>Trusted</em>}{author.blocked && <em className="is-out">Blocked</em>}{author.banned && <em className="is-out">Banned</em>}
-              <small>{[author.email, `${author.live} in the gallery`, author.removed && `${author.removed} taken down`, `${author.posts} in all`, `since ${new Date(author.createdAt).toLocaleDateString()}`].filter(Boolean).join(" · ")}</small>
+              <small>{[author.email, `${author.live} in the gallery`, author.removed && `${author.removed} taken down`, `${author.posts} in all`, author.comments > 0 && count(author.comments, "comment"), `since ${new Date(author.createdAt).toLocaleDateString()}`].filter(Boolean).join(" · ")}</small>
             </span>
             <span className="desk-actions">
               <button type="button" className="btn" onClick={() => void setAuthor(author, {trusted: !author.trusted}).then(put)}>{author.trusted ? "Stop trusting" : "Trust"}</button>

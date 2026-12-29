@@ -1011,6 +1011,13 @@ button.publish-btn {
   gap: 0.4rem;
 }
 
+.my-build-counts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: inherit;
+}
+
 .my-build-counts .icon {
   width: 14px;
   height: 14px;

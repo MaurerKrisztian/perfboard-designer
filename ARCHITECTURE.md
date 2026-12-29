@@ -437,6 +437,7 @@ at https://perfboarddesigner.com.
 | `/watch/breadboards/` | `watch/breadboards/index.html`, `src/watch/` | The 25-second breadboard demo (`assets/video/breadboards.*`) links to the LED chaser shown in the video. The page, captions and sitemap entry are maintained by hand. |
 | `/watch/community-builds/` | `watch/community-builds/index.html`, `src/watch/` | The short video on publishing a build (`assets/video/community-builds.*`), on the same styles and script. Written by hand, its chapters, captions, structured data and sitemap entry too: `demo/make.cjs` doesn't make it. |
 | `/moderate/` | `moderate/index.html`, `src/moderate-page/` | Looking after the builds people publish, for the site's maintainers (Build posts, section 8). `noindex`; the server refuses anyone else. A small React page that borrows the editor's account, plain components and look, and knows nothing of a board. |
+| `/sign-in/` | `sign-in/index.html`, `src/sign-in-page/` | Where the builds site's readers sign in to react and comment, in a small window it opens, or sign out. `noindex`. It tells only the builds site, and goes back only there. |
 | `/embed/` | `embed/index.html`, `src/embed-page/` | One board in 3D and nothing else, for a frame on another page: a published build's *Spin it in 3D*. `noindex`. Takes the same fragment as the editor, but a `src=` board only from the builds site, since a frame can't ask. |
 | `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
@@ -531,7 +532,7 @@ src/
   simulation-view/     PURE: draws a running circuit over its picture, and says it in words
   simulation-player/   runs a circuit on a page: its worker, canvases, scope, sound (the editor's and view/'s)
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
-  landing/, contributors/, mcp-page/, view-page/, embed-page/, moderate-page/   the other pages' own code
+  landing/, contributors/, mcp-page/, view-page/, embed-page/, moderate-page/, sign-in-page/   the other pages' own code
 mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker), whose Worker also has
                        accounts (src/accounts/) and the builds site (src/build-posts/)
 docs/                  share-links.md (the link format for outside writers), accounts.md, build-posts.md,
@@ -1480,7 +1481,7 @@ be shared by a live link:
 
 **Build posts** (optional; `docs/build-posts.md` has the setup, moderating, the rules, the HTTP API and the
 costs). Someone signed in can publish what they built: a page with photos, its story and a copy of the board,
-on the builds site, which readers react to and search engines find. In the code it's a *build post*, so it
+on the builds site, which readers react to and comment on, and search engines find. In the code it's a *build post*, so it
 isn't taken for the build guide; on screen it's a *community build*, or just a build.
 - `src/project-file/build-post.ts` is what the editor and the Worker agree on, pure: the limits, what a post
   needs (`postProblem()`), how big its board may be (`boardProblem()`), its tags and address, the words suggested from a project,
@@ -1496,6 +1497,11 @@ isn't taken for the build guide; on screen it's a *community build*, or just a b
 - The UI is `src/ui/posts/`: `PublishDialog.tsx`, with the card as the gallery will show it beside the
   fields, and `MyBuildsDialog.tsx`. It's opened from the Share dialog, the File menu, a finished build guide,
   a project's card and the builds site's links (`open-from-address.ts`: `#publish`, `#my-builds`).
+- Readers react and comment with an account, signing in on the main site's `sign-in/` page, which the builds site opens
+  in a small window (`src/sign-in-page/`).
+- Comments are written on the site, not in the editor, by anyone signed in: `build-post.ts` has their limits and
+  `commentProblem()`. The editor only counts the new ones with the new reactions (`newsCount()`), on the account
+  button and in My Builds. Moderators look after them on `moderate/` (`Comments.tsx`).
 - `BUILDS_SITE` (`src/features/project/hosted-project.ts`) is where the site is: the public one, or
   `PERFBOARD_BUILDS_URL` when the editor is built or run (`off` for an editor that publishes nothing). A
   `src=` link to a board there (`isPublishedBoard()`) opens without asking, as it's the site's own.
@@ -2662,7 +2668,7 @@ dependency is listed in one place.
 | `stored-projects.ts` | stored projects: a frozen copy under a short id from a name, a hash added when it's taken; `ProjectStorage` is a Durable Object each on the Worker (`StoredProjectHolder`, deleted after a year unopened), the hosted server's HTTP API on stdio |
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
 | `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban, email choice), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `email-consent.ts` the email choice, unsubscribe links and page, `account-requests.ts` the `/account`, `/admin`, `/live/` and `/unsubscribe` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
-| `build-posts/` | the Worker's optional builds site and what publishes to it (`docs/build-posts.md`): `publish.ts` an author's own posts (`/account/builds`), `moderation.ts` the maintainers' (`/admin/builds…`), `readers.ts` reactions, reports and counts, `posts.ts` reading posts, `database.ts` the D1 tables, which it makes and updates itself (`VERSIONS`), `files.ts` the photos and pictures in R2, up to a storage limit (`storageLimit()`), `flags.ts` what looks suspicious, `photo-check.ts` a photo's type and size, its metadata taken out, `board-details.ts` what a page says of its board and its pictures, made once (`DETAILS_VERSION`), `page-cache.ts` pages kept for 2 minutes, `webhook.ts`; in `site/` the pages, each a function to whole HTML (`html.ts`'s `html` escapes whatever it's given), their style, their one script (`browser/site-page.ts`) and the sitemap and feed. Worker only, off without its two bindings |
+| `build-posts/` | the Worker's optional builds site and what publishes to it (`docs/build-posts.md`): `publish.ts` an author's own posts (`/account/builds`), `moderation.ts` the maintainers' (`/admin/builds…`), `readers.ts` what readers send (reports and counts, and on to the rest), `reactions.ts` reactions, one of each kind for an account, `comments.ts` reading comments, `comment-requests.ts` writing, deleting and reporting them, `comment-moderation.ts` moderating them, `posts.ts` reading posts, `database.ts` the D1 tables, which it makes and updates itself (`VERSIONS`), `files.ts` the photos and pictures in R2, up to a storage limit (`storageLimit()`), `flags.ts` what looks suspicious, `photo-check.ts` a photo's type and size, its metadata taken out, `board-details.ts` what a page says of its board and its pictures, made once (`DETAILS_VERSION`), `page-cache.ts` pages kept for 2 minutes, `webhook.ts`; in `site/` the pages, each a function to whole HTML (`html.ts`'s `html` escapes whatever it's given), their style, their one script (`browser/site-page.ts`) and the sitemap and feed. Worker only, off without its two bindings |
 | `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op (`set_board`'s `offBoardSpace` and parts and jumpers off the board follow `src/project-file/off-board.ts`) |
 | `validate.ts`, `problem-messages.ts`, `expected-nets.ts` | the checks: the file as written, then the shared board checks (`src/project-file/board-checks.ts`) in agents' words; `expectNets`, and `expectedRequirements()`, the required connections they're saved as |
 | `project-source.ts` | how tools are given a project (`projectId` or the whole file) and their shared inputs; `keptProject()` keeps a given one to change it, `readBack()` refuses a change the editor's reader would lose part of, `keepExpectNets()` remembers `expectNets` and saves them as the project's required connections (`withExpectedNets()`) |

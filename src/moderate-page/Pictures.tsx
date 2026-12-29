@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import type {ModeratedPost} from "../project-file/build-post-moderation";
 import {Icon} from "../ui/components/Icon";
 import {Modal} from "../ui/components/Modal";
-import {pictureSource} from "./moderation-api";
+import {pictureSource, privatePicture} from "./moderation-api";
 
 // A build's pictures: its photos, the board, and the one shown where its link is pasted. A click shows one large.
 
@@ -21,19 +21,29 @@ function picturesOf(post: ModeratedPost): Picture[] {
 }
 
 export function Pictures({post, all}: {post: ModeratedPost; all: boolean}) {
-  const pictures = picturesOf(post);
+  return <Gallery pictures={picturesOf(post)} all={all} source={url => pictureSource(post, url)}/>;
+}
+
+export function CommentPictures({id, names}: {id: string; names: string[]}) {
+  const pictures = names.map((name, i) => ({about: `Attachment ${i + 1}`, small: name, large: name}));
+  return <Gallery pictures={pictures} all source={name => privatePicture(id, name)}/>;
+}
+
+type Source = (url: string) => ReturnType<typeof pictureSource>;
+
+function Gallery({pictures, all, source}: {pictures: Picture[]; all: boolean; source: Source}) {
   const [shown, setShown] = useState<number>();
   return (
     <div className="desk-pictures">
       {pictures.slice(0, all ? undefined : 1).map(({about, small}, i) => (
-        <button key={small} type="button" title={about} aria-label={`${about}, larger`} onClick={() => setShown(i)}><img {...pictureSource(post, small)} alt="" loading="lazy"/></button>
+        <button key={small} type="button" title={about} aria-label={`${about}, larger`} onClick={() => setShown(i)}><img {...source(small)} alt="" loading="lazy"/></button>
       ))}
-      {shown !== undefined && <Large post={post} pictures={pictures} at={shown} onMove={setShown} onClose={() => setShown(undefined)}/>}
+      {shown !== undefined && <Large source={source} pictures={pictures} at={shown} onMove={setShown} onClose={() => setShown(undefined)}/>}
     </div>
   );
 }
 
-function Large({post, pictures, at, onMove, onClose}: {post: ModeratedPost; pictures: Picture[]; at: number; onMove: (to: number) => void; onClose: () => void}) {
+function Large({source, pictures, at, onMove, onClose}: {source: Source; pictures: Picture[]; at: number; onMove: (to: number) => void; onClose: () => void}) {
   const many = pictures.length > 1;
   useEffect(() => {
     // Caught on the way down, as the dialog lets no key past it.
@@ -48,7 +58,7 @@ function Large({post, pictures, at, onMove, onClose}: {post: ModeratedPost; pict
   return (
     <Modal title={many ? `${pictures[at].about} (${at + 1} of ${pictures.length})` : pictures[at].about} className="desk-large" onClose={onClose}>
       <div className="desk-large-frame">
-        <img key={pictures[at].large} {...pictureSource(post, pictures[at].large)} alt={pictures[at].about}/>
+        <img key={pictures[at].large} {...source(pictures[at].large)} alt={pictures[at].about}/>
         {many && <button type="button" aria-label="Previous" onClick={() => onMove((at - 1 + pictures.length) % pictures.length)}><Icon name="chevron-left"/></button>}
         {many && <button type="button" aria-label="Next" onClick={() => onMove((at + 1) % pictures.length)}><Icon name="chevron-right"/></button>}
       </div>

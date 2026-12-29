@@ -429,6 +429,11 @@ Worth checking after a change:
 - `noindex` on a waiting build and one by link only, 410 for one that's taken down or deleted, one canonical
   address, valid JSON-LD, and the sitemap listing only what's live.
 - A build's page works without JavaScript, and its console has no Content-Security-Policy errors.
+- Reactions: click one as a guest, signed in, twice quickly, and from two browsers with one account. Signing in happens on
+  the dev server's `/sign-in/`, which closes by itself if you're signed in already.
+- Comments: post one as a guest who signs in on the way, as somebody without builds and as the build's author. With
+  **Only suspicious ones wait for me** set, one with a link to an unknown site shows only to its writer until a
+  moderator approves it.
 - Pages are kept for 2 minutes, so a change made straight in the database shows only after that.
 
 ## Check a board with the MCP server

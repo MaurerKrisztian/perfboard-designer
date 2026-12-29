@@ -23,6 +23,11 @@ export async function keptPage(env: BuildPostsEnv, later: Later, path: string, s
   return page;
 }
 
+// After something under a post was changed: its page alone.
+export function forgetPostPage(env: BuildPostsEnv, later: Later, ...posts: Pick<PostCard, "id" | "slug">[]): void {
+  later(Promise.all(posts.map(post => caches.default.delete(keyOf(env, postPath(post))))));
+}
+
 // After a post was changed: its page and the lists it's in.
 export function forgetPages(env: BuildPostsEnv, later: Later, ...posts: Pick<PostCard, "id" | "slug" | "tags" | "boardType" | "authorHandle">[]): void {
   const paths = new Set(["/", "/top/", "/feed.xml", "/sitemap.xml"]);

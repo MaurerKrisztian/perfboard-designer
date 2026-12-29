@@ -3,7 +3,7 @@ import {AccountState} from "../../state/AccountState";
 import {deleteAccount, setEmailConsent, signOut} from "../../features/account/account";
 import {EMAIL_CONSENT} from "../../features/account/email-consent";
 import {linkedProjectIds, syncNow} from "../../features/account/account-sync";
-import {newReactions, PUBLISHING} from "../../features/build-posts/build-posts";
+import {newsWords, PUBLISHING} from "../../features/build-posts/build-posts";
 import {useEditor} from "../hooks/use-editor";
 import {Icon} from "../components/Icon";
 import {Modal} from "../components/Modal";
@@ -47,7 +47,7 @@ function SignedIn({onClose}: {onClose: () => void}) {
   const kept = useEditor(() => (AccountState.user ? linkedProjectIds(AccountState.user.email).length : 0));
   // How many projects the account may hold, once a sync has asked.
   const limit = useEditor(() => (AccountState.status === "signed-in" ? AccountState.projectLimit ?? 0 : 0));
-  const reactions = useEditor(newReactions);
+  const news = useEditor(newsWords);
   const [busy, setBusy] = useState(false);
   if (!user) return null;
 
@@ -76,11 +76,11 @@ function SignedIn({onClose}: {onClose: () => void}) {
           </div>
         </div>
         {PUBLISHING && (
-          <button type="button" className={cx("account-builds", reactions > 0 && "has-news")} onClick={() => openDialog({kind: "my-builds"})}>
+          <button type="button" className={cx("account-builds", news && "has-news")} onClick={() => openDialog({kind: "my-builds"})}>
             <Icon name="sparkle"/>
             <span>
               <strong>My builds</strong>
-              <span>{reactions ? `${reactions} new ${reactions === 1 ? "reaction" : "reactions"}!` : "What you've published, and the reactions it has had"}</span>
+              <span>{news ? `${news}!` : "What you've published, and what readers made of it"}</span>
             </span>
             <Icon name="chevron-right"/>
           </button>

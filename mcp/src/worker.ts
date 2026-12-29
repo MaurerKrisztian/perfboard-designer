@@ -16,6 +16,7 @@ import {buildsPath} from "./build-posts/env";
 import {handleBuildsRequest} from "./build-posts/site/site-requests";
 import {
   AccountEnv, handleAccountRequest, handleLiveRequest, handleUnsubscribeRequest, isAccountPath, isLivePath, isUnsubscribePath, loadLiveProject,
+  siteVisitor,
 } from "./accounts/account-requests";
 export {StoredProjectIndex} from "./project-index";
 export {AccountHolder} from "./accounts/account-holder";
@@ -287,7 +288,7 @@ export default {
     const later = (work: Promise<unknown>) => ctx.waitUntil(work);
     // First of all, and nothing else at that address: accounts, projects and the MCP server aren't on it.
     const builds = buildsPath(request, env);
-    if (builds !== undefined) return handleBuildsRequest(request, env, builds, later);
+    if (builds !== undefined) return handleBuildsRequest(request, env, builds, later, () => siteVisitor(request, env));
     // A watch link carries the viewing key in the fragment. The browser sends it in the
     // WebSocket handshake, keeping it out of request URLs. Pass the upgrade through unchanged.
     if (pathname === "/watch") {

@@ -26,7 +26,7 @@ export {
 export {layoutProjectWires, type WireLayout} from "../../src/project-file/wire-crossings";
 export {correctFootprint} from "../../src/project-file/footprint-fix";
 export {type BoardProblem, checkBoard, type CheckLevel, problemPlaces} from "../../src/project-file/board-checks";
-export {descriptionHtml, MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
+export {descriptionHtml, type FindMention, MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
 export {
   decodeEmbeddedProject, makeHostedShareFragment, makeShareFragment, makeStoredShareFragment, MAX_SHARED_PROJECT_BYTES,
   readingPageUrl, readShareFragment, STORED_ID, STORED_PROJECTS_URL,
