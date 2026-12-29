@@ -1,4 +1,4 @@
-import {ARDUINO_CONSTANTS, ARDUINO_FUNCTIONS} from "../../../arduino";
+import type {ARDUINO_CONSTANTS, ARDUINO_FUNCTIONS, BoardKind, ESP32_CONSTANTS, ESP32_FUNCTIONS} from "../../../arduino";
 
 // What Arduino's own functions and words do, in a sentence each: shown as they're offered while typing,
 // and when the pointer rests on one.
@@ -88,6 +88,58 @@ const CONSTANTS: Partial<Record<typeof ARDUINO_CONSTANTS[number], string>> = {
   BIN: "Prints a number in base 2: Serial.println(x, BIN).",
 };
 
+// What only an ESP32 has, and what it does otherwise.
+const ESP32_WORDS: Record<typeof ESP32_FUNCTIONS[number], [takes: string, about: string]> = {
+  analogReadMilliVolts: ["(pin)", "Measures the voltage at a pin, in thousandths of a volt."],
+  analogReadResolution: ["(bits)", "How finely analogRead() measures: 12 bits is 0 to 4095, 10 bits 0 to 1023 as on an Uno."],
+  analogSetAttenuation: ["(range)", "How far up analogRead() measures: ADC_11db for all of 3.3 V, ADC_0db for the lowest volt alone, more finely."],
+  ledcAttach: ["(pin, hertz, bits)", "Has a pin switch that many times a second, to dim it: ledcAttach(5, 5000, 8), then ledcWrite()."],
+  ledcWrite: ["(pin, duty)", "How much of the time a pin given to ledcAttach() is on: with 8 bits, 0 is never and 255 always."],
+  ledcWriteTone: ["(pin, hertz)", "Plays a note on a pin given to ledcAttach()."],
+  ledcDetach: ["(pin)", "Takes a pin back from ledcAttach()."],
+  dacWrite: ["(pin, value)", "Puts out a real voltage on pin 25 or 26: 0 is 0 V, 255 is 3.3 V. Only the first ESP32 can."],
+  touchRead: ["(pin)", "Feels whether a finger touches a wire on the pin: the number gets smaller, on an S3 larger."],
+  rgbLedWrite: ["(pin, red, green, blue)", "Colors the light on the board: rgbLedWrite(RGB_BUILTIN, 0, 0, 40), each from 0 to 255."],
+  xTaskCreate: ["(function, name, memory, given, priority, handle)", "Starts a job beside loop(), a function that never ends: xTaskCreate(blink, \"blink\", 2048, NULL, 1, NULL)."],
+  xTaskCreatePinnedToCore: ["(function, name, memory, given, priority, handle, core)", "As xTaskCreate(), on the core you say, 0 or 1. loop() is on 1."],
+  vTaskDelay: ["(ticks)", "Waits, letting the other tasks go on: vTaskDelay(pdMS_TO_TICKS(100))."],
+  vTaskDelete: ["(handle)", "Ends a task: with NULL, the one that calls it."],
+  xQueueCreate: ["(length, size)", "Makes a queue that hands things from one task to another."],
+  xQueueSend: ["(queue, &thing, ticks)", "Puts something in a queue, waiting so long for room."],
+  xQueueReceive: ["(queue, &thing, ticks)", "Takes the next thing from a queue, waiting so long for one."],
+  xSemaphoreCreateMutex: ["()", "Makes a lock for what two tasks both use."],
+  xSemaphoreTake: ["(lock, ticks)", "Takes the lock, waiting for whoever has it."],
+  xSemaphoreGive: ["(lock)", "Gives the lock back."],
+  xPortGetCoreID: ["()", "Which of the chip's two cores this runs on, 0 or 1."],
+  timerBegin: ["(hertz)", "Makes a timer that counts so many times a second: timerBegin(1000000)."],
+  timerAttachInterrupt: ["(timer, &function)", "Says what a timer calls, a short function marked IRAM_ATTR."],
+  timerAlarm: ["(timer, count, again, times)", "When it calls it: timerAlarm(timer, 500000, true, 0) is every half a second at 1 MHz."],
+  esp_sleep_enable_timer_wakeup: ["(us)", "How long the next sleep lasts, in millionths of a second."],
+  esp_sleep_enable_ext0_wakeup: ["(GPIO_NUM_x, level)", "Has a pin wake it from sleep, when it's at that level: 0 for a button to ground."],
+  esp_sleep_get_wakeup_cause: ["()", "What woke it: ESP_SLEEP_WAKEUP_TIMER, ESP_SLEEP_WAKEUP_EXT0…"],
+  esp_deep_sleep_start: ["()", "Goes to sleep, taking next to no current. It wakes in setup(), all forgotten but what's marked RTC_DATA_ATTR."],
+  esp_light_sleep_start: ["()", "Sleeps a little less deeply, and goes on from here when it wakes."],
+  esp_random: ["()", "A number by chance from the chip itself, 32 bits of it."],
+  configTime: ["(offset, daylight, server)", "Sets the clock over WiFi. In the simulator it's your computer's time."],
+  getLocalTime: ["(&time)", "Fills a struct tm with the time, once configTime() has set it."],
+};
+const ESP32_MORE: Record<typeof ESP32_CONSTANTS[number], string> = {
+  INPUT_PULLDOWN: "The pin reads LOW by itself, and HIGH when a button joins it to 3.3 V.",
+  RGB_BUILTIN: "The light of three colors on the board, for rgbLedWrite().",
+  IRAM_ATTR: "For a function an interrupt calls: void IRAM_ATTR onPress() keeps it in quick memory.",
+  RTC_DATA_ATTR: "Keeps a variable through a deep sleep: RTC_DATA_ATTR int wakings = 0;",
+  portMAX_DELAY: "For as long as it takes, where a number of ticks to wait goes.",
+  pdMS_TO_TICKS: "Milliseconds as the ticks tasks are timed by: pdMS_TO_TICKS(100).",
+  ESP: "The chip itself: ESP.restart(), ESP.getFreeHeap(), ESP.getChipModel().",
+};
+const ON_ESP32: Record<string, Word> = {
+  analogRead: {takes: "(pin)", about: "Measures the voltage at an analog pin: 0 for none, 4095 for all of 3.3 V."},
+  analogWrite: {takes: "(pin, value)", about: "Dims a pin by switching it fast (PWM): 0 is off, 255 fully on."},
+  map: {takes: FUNCTIONS.map[0], about: "Turns a number from one range into the same place in another: map(x, 0, 4095, 0, 255)."},
+  sprintf: {takes: FUNCTIONS.sprintf[0], about: "Writes a text with numbers in it: sprintf(line, \"%d s\", seconds)."},
+  Serial: {about: "Talks to the serial monitor below: Serial.begin(115200) in setup(), then Serial.println(…)."},
+};
+
 const OBJECTS: Record<string, string> = {
   Serial: "Talks to the serial monitor below: Serial.begin(9600) in setup(), then Serial.println(…).",
   setup: "Runs once, when the board starts.",
@@ -96,13 +148,23 @@ const OBJECTS: Record<string, string> = {
   PROGMEM: "Keeps a table in the chip's program memory, out of its RAM.",
 };
 
-/** What a word of Arduino's does; nothing for one it hasn't got. */
-export function arduinoWord(name: string): Word | undefined {
-  if (Object.prototype.hasOwnProperty.call(FUNCTIONS, name)) {
+const has = (all: object, name: string) => Object.prototype.hasOwnProperty.call(all, name);
+
+/** What a word of Arduino's does on a kind of board; nothing for one it hasn't got. */
+export function arduinoWord(name: string, kind: BoardKind): Word | undefined {
+  if (kind === "esp32") {
+    if (has(ON_ESP32, name)) return ON_ESP32[name];
+    if (has(ESP32_WORDS, name)) {
+      const [takes, about] = ESP32_WORDS[name as keyof typeof ESP32_WORDS];
+      return {takes, about};
+    }
+    if (has(ESP32_MORE, name)) return {about: ESP32_MORE[name as keyof typeof ESP32_MORE]};
+  }
+  if (has(FUNCTIONS, name)) {
     const [takes, about] = FUNCTIONS[name as keyof Functions];
     return {takes, about};
   }
-  const about = CONSTANTS[name as keyof typeof CONSTANTS] ?? (Object.prototype.hasOwnProperty.call(OBJECTS, name) ? OBJECTS[name] : undefined);
+  const about = CONSTANTS[name as keyof typeof CONSTANTS] ?? (has(OBJECTS, name) ? OBJECTS[name] : undefined);
   return about ? {about} : undefined;
 }
 

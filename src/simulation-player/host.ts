@@ -69,6 +69,7 @@ export class SimulationHost {
         return {
           type: "ran", build: this.build, frame, recordings: this.recorded(),
           serial: simulation.takeSerial().map(({part, sent}) => ({part: simulation.circuit.parts[part].id, sent})),
+          network: simulation.takeNetwork().map(({part, events}) => ({part: simulation.circuit.parts[part].id, events})),
           ...(told ? {told: this.tell(simulation, {...frame, strain: this.strain})} : {}),
         };
       }
@@ -85,6 +86,9 @@ export class SimulationHost {
       }
       case "type":
         simulation?.type(simulation.circuit.parts.findIndex(({id}) => id === request.part), request.bytes);
+        return undefined;
+      case "network":
+        simulation?.net(simulation.circuit.parts.findIndex(({id}) => id === request.part), request.ask);
         return undefined;
       case "probes":
         this.probes = request.probes;

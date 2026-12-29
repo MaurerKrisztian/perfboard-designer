@@ -370,6 +370,10 @@ export class Pull extends OnOffDevice {
   }
 }
 
+// The ways a chip's output goes that holds itself somewhere between its two rails: this many and on, a way for
+// each 255th of the way up. What it's like inside, in ohms.
+const HELD = 16, HELD_STEPS = 255, HELD_OHMS = 100;
+
 /** What a chip's output has inside: a way up to its supply and one down to its ground, of which one is
  *  open, or neither. How good a way it is goes by how high the supply is. A microcontroller's has a
  *  resistor either way besides, for when neither is. */
@@ -390,6 +394,11 @@ export class Driver extends SwitchedDevice {
   /** Has it pull up (true) or down, or let go. `held`: only by the resistor it has to that side. */
   drive(level: boolean | undefined, held?: boolean) {
     this.go(this.wayFor(level, held));
+  }
+
+  /** Has it hold itself at that share of the way from its low rail to its high one, as a DAC does. */
+  hold(share: number) {
+    this.go(HELD + Math.round(share * HELD_STEPS));
   }
 
   /** Which way that is. */
@@ -413,6 +422,16 @@ export class Driver extends SwitchedDevice {
     const {amps, slopes, short, way, resistors} = this;
     const up = way === 2 || way === 3;
     const rail = up ? 1 : 2;
+    if (way >= HELD) {
+      const share = (way - HELD) / HELD_STEPS, siemens = 1 / HELD_OHMS, shares = [-1, share, 1 - share];
+      const current = siemens * (volts[0] - share * volts[1] - (1 - share) * volts[2]);
+      // What it takes in goes to either rail as far as it's that one's.
+      for (let row = 0; row < 3; row++) {
+        amps[row] = -shares[row] * current;
+        for (let col = 0; col < 3; col++) slopes[3 * row + col] = shares[row] * shares[col] * siemens;
+      }
+      return false;
+    }
     if (way > 2) {
       const siemens = 1 / ((up ? resistors.up : resistors.down) ?? Infinity);
       amps.fill(0);

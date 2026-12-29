@@ -134,6 +134,9 @@ export function programsByPart(project: Pick<ProjectFile, "programs">): Map<stri
   return new Map((project.programs ?? []).map(saved => [saved.part, alone(saved)]));
 }
 
+/** Whether a program's code has a web server in it, for a board with WiFi. */
+export const servesPages = ({code, files = []}: Program): boolean => [code, ...files.map(file => file.code)].some(text => /\b(?:Async)?WebServer\b|\b(?:WiFi|Network)Server\b/.test(text));
+
 /** The program in a part of a project, by the part's identity. */
 export function programIn(project: Pick<ProjectFile, "programs">, part: string): Program | undefined {
   const saved = project.programs?.find(program => program.part === part);

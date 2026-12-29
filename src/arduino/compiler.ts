@@ -2,12 +2,11 @@ import type {Firmware} from "../emulator";
 import {toBase64} from "../emulator";
 import type {McuBoardId} from "../parts/microcontrollers";
 import type {Program} from "../project-file/programs";
-import {AvrMaker} from "./avr";
-import {type Target, targetOf} from "./boards";
+import {type Making, makingOf} from "./boards";
 import {readElf} from "./elf";
 import {isHeader, type Library, readLibraryArchive} from "./library";
 import {type Files, unpack} from "./pack";
-import {LIBRARIES, type Pack, PACKS, type PinnedArchive, type ShippedLibrary, shippedLibraries} from "./packs";
+import {CORE_LIBRARIES, LIBRARIES, type Pack, PACKS, type PinnedArchive, type ShippedLibrary, shippedLibraries} from "./packs";
 import {type Problem, readLinkProblems, readProblems, tooBig} from "./problems";
 import {includesOf, MAIN_FILE, type Sketch, sketchCpp, sketchFiles} from "./sketch";
 import {type InputFile, Tool} from "./toolchain";
@@ -88,11 +87,12 @@ interface CompiledUnit {
   // Replay headers discovered during compilation to restore the link dependencies on a cache hit.
   headers: string[];
   dependencies: string[];
+  // The libraries it used that are part of the core.
+  core: string[];
 }
 
 interface Session {
-  maker: AvrMaker;
-  target: Target;
+  making: Making;
   request: Request;
   // The libraries on the way to being used, by their folders, in the order they were found.
   known: Map<string, Shelved>;
@@ -136,7 +136,7 @@ export class Compiler {
   private readonly tools = new Kept<Tool>();
   private readonly libraries = new Kept<Shelved>();
   private readonly objects = new Kept<CompiledUnit | {said: string[]}>(KEPT_OBJECTS);
-  private readonly checked = new Kept<Checked & {objects: Uint8Array[]; uses: string[]; session: Session}>(KEPT_SKETCHES);
+  private readonly checked = new Kept<Checked & {objects: Uint8Array[]; uses: string[]; core: Set<string>; session: Session}>(KEPT_SKETCHES);
   private readonly built = new Kept<Built>(KEPT_SKETCHES);
 
   constructor(private readonly host: CompilerHost) {}
@@ -192,7 +192,7 @@ export class Compiler {
   }
 
   // The library a header is in: one the sketch brought, else one that comes with the editor.
-  private async libraryWith(header: string, {request}: Session): Promise<Shelved | undefined> {
+  private async libraryWith(header: string, {request, making}: Session): Promise<Shelved | undefined> {
     const {library} = this.host;
     if (library) {
       for (const id of request.libraries ?? []) {
@@ -201,14 +201,16 @@ export class Compiler {
         if (brought.files.has(header)) return brought;
       }
     }
-    const shipped = shippedLibraries(header)[0];
-    return shipped && this.standardLibrary(shipped);
+    const shipped = shippedLibraries(header, making.kind)[0];
+    return shipped && !("core" in shipped) ? this.standardLibrary(shipped) : undefined;
   }
 
   // Puts the libraries that those headers are in within reach, and the ones their headers ask for.
   private async reach(session: Session, headers: readonly string[]): Promise<boolean> {
     let found = false;
     for (const header of headers) {
+      // The core's own is there already, and goes before anyone else's.
+      if (shippedLibraries(header, session.making.kind).some(library => "core" in library)) continue;
       if ([...session.known.values()].some(({files}) => files.has(header))) continue;
       const library = await this.libraryWith(header, session);
       if (!library || session.known.has(library.folder)) continue;
@@ -223,7 +225,7 @@ export class Compiler {
 
   // Compiles a file, and as long as it stops at a header that some library has, once more with that library.
   private async unit(session: Session, file: string, own: readonly InputFile[], warn: boolean, folder?: string): Promise<{said: string[]; compiled?: CompiledUnit}> {
-    const {maker, known} = session;
+    const {making: {maker}, known} = session;
     const [output, needs] = ["/out.s", "/out.d"];
     const {tools, c, files} = maker.packs;
     const [compiler, assembler, system] = await Promise.all([isC(file) ? this.tool(PACKS[c], "cc1") : this.tool(PACKS[tools], "cc1plus"), this.tool(PACKS[tools], "as"), this.files(PACKS[files])]);
@@ -246,12 +248,12 @@ export class Compiler {
       const used = [...known.values()].filter(({folder}) => needed.some(path => path.startsWith(`${folder}/`)));
       const uses = used.map(({folder}) => folder);
       const dependencies = used.map(({id}) => id);
-      return object ? {said: run.said, compiled: {object, uses, headers, dependencies}} : {said: [...run.said, ...assembled.said]};
+      return object ? {said: run.said, compiled: {object, uses, headers, dependencies, core: maker.used(needed)}} : {said: [...run.said, ...assembled.said]};
     }
   }
 
   private async libraryUnit(session: Session, library: Shelved, path: string): Promise<CompiledUnit | {said: string[]}> {
-    const {maker, request, known} = session;
+    const {making: {maker}, request, known} = session;
     // The same CPU and core can have different board macros. Include order also matters when
     // two libraries provide the same header. Standard library IDs identify the pack or the ZIP and its source filters.
     const tools = Object.values(maker.packs).map(pack => PACKS[pack].file);
@@ -280,9 +282,9 @@ export class Compiler {
       const files = kept && await unpack(kept);
       const [metadata, object] = [files?.get("uses"), files?.get("object")];
       if (!metadata || !object) return undefined;
-      const {uses, headers, dependencies} = JSON.parse(decode(metadata)) as Omit<CompiledUnit, "object">;
-      if (![uses, headers, dependencies].every(list => Array.isArray(list) && list.every(item => typeof item === "string")) || uses.length !== dependencies.length) return undefined;
-      return {object, uses, headers, dependencies};
+      const {uses, headers, dependencies, core} = JSON.parse(decode(metadata)) as Omit<CompiledUnit, "object">;
+      if (![uses, headers, dependencies, core].every(list => Array.isArray(list) && list.every(item => typeof item === "string")) || uses.length !== dependencies.length) return undefined;
+      return {object, uses, headers, dependencies, core};
     } catch {
       return undefined;
     }
@@ -295,14 +297,14 @@ export class Compiler {
   }
 
   private async compile(request: Request) {
-    const target = targetOf(request.board);
-    if (!target) throw new Error("Programs for that board can't be compiled here.");
-    const session: Session = {maker: new AvrMaker(target, request.mhz), target, request, known: new Map()};
+    const making = makingOf(request.board, request.mhz);
+    if (!making) throw new Error("Programs for that board can't be compiled here.");
+    const session: Session = {making, request, known: new Map()};
     const {tabs, others} = sketchFiles(request.sketch);
     const own: InputFile[] = [...tabs, ...others].map(({name, code}) => [`/sketch/${name}`, encode(code)] as const);
     const names = new Set(others.map(({name}) => name));
     await this.reach(session, [...tabs, ...others].flatMap(({code}) => includesOf(code)).filter(header => !names.has(header)));
-    const [problems, objects, uses]: [Problem[], Uint8Array[], Set<string>] = [[], [], new Set()];
+    const [problems, objects, uses, core]: [Problem[], Uint8Array[], Set<string>, Set<string>] = [[], [], new Set(), new Set()];
     let ok = true;
     // A tab may itself be named sketch.cpp. A leading dot is reserved for generated files.
     const main = ".sketch.cpp";
@@ -316,7 +318,7 @@ export class Compiler {
     }
     for (const [file, inputs] of units) {
       const {said, compiled} = await this.unit(session, file, inputs, true, "/sketch");
-      const messages = readProblems(said, request.sketch);
+      const messages = readProblems(said, request.sketch, making.kind);
       problems.push(...messages);
       if (!compiled) {
         ok = false;
@@ -327,16 +329,17 @@ export class Compiler {
       } else {
         objects.push(compiled.object);
         compiled.uses.forEach(folder => uses.add(folder));
+        compiled.core.forEach(name => core.add(name));
       }
     }
-    const libraries = [...uses].map(folder => session.known.get(folder) as Shelved).map(({name, version}) => ({name, version}));
-    return {ok, problems, libraries, objects, uses: [...uses], session};
+    const libraries = [...coreLibraries(core), ...[...uses].map(folder => session.known.get(folder) as Shelved).map(({name, version}) => ({name, version}))];
+    return {ok, problems, libraries, core, objects, uses: [...uses], session};
   }
 
   private async make(request: Request): Promise<Built> {
-    const {ok, problems, libraries, objects, uses, session} = await this.sketch(request);
+    const {ok, problems, libraries, objects, uses, core, session} = await this.sketch(request);
     if (!ok) return {ok, problems, libraries};
-    const {maker, target, known} = session;
+    const {making: {maker, chip, flash, ram: ramRoom, start}, known} = session;
     const linked: InputFile[] = objects.map((object, i) => [`/out/sketch${i}.o`, object] as const);
     const ready: string[] = [];
     const queue = [...uses];
@@ -352,21 +355,24 @@ export class Compiler {
         if ("said" in compiled) return {ok: false, problems: [...problems, libraryProblem(library, compiled.said)], libraries};
         linked.push([`/out/${linked.length}.o`, compiled.object]);
         for (const use of compiled.uses) if (!queue.includes(use)) queue.push(use);
+        compiled.core.forEach(name => core.add(name));
       }
     }
-    const all = queue.map(folder => known.get(folder) as Shelved).map(({name, version}) => ({name, version}));
+    const all = [...coreLibraries(core), ...queue.map(folder => known.get(folder) as Shelved).map(({name, version}) => ({name, version}))];
     const linker = await this.tool(PACKS[maker.packs.tools], "ld");
     const inputs = [...linked, ...maker.libraries(await this.files(PACKS[maker.packs.files]))];
     const {said, outputs: [elf]} = await linker.run(maker.link([...linked.map(([path]) => path), ...ready], "/out.elf"), inputs, ["/out.elf"]);
     if (!elf) return {ok: false, problems: [...problems, ...readLinkProblems(said, request.sketch)], libraries: all};
-    const {image, ram} = readElf(elf);
-    const size: Size = {flash: image.length, flashRoom: target.flash, ram, ramRoom: target.avr.ram};
+    const {image, ram} = readElf(elf, start);
+    const size: Size = {flash: image.length, flashRoom: flash, ram, ramRoom};
     const over = tooBig(size);
     const reported = over ? [...problems, over] : problems;
     if (over?.kind === "error") return {ok: false, problems: reported, libraries: all, size};
-    return {ok: true, problems: reported, libraries: all, size, firmware: {target: target.avr.chip, image: toBase64(image), hertz: request.mhz * 1e6, ram}};
+    return {ok: true, problems: reported, libraries: all, size, firmware: {target: chip, image: toBase64(image), hertz: request.mhz * 1e6, ram}};
   }
 }
+
+const coreLibraries = (names: Set<string>): UsedLibrary[] => CORE_LIBRARIES.filter(({name}) => names.has(name)).map(({name, version}) => ({name, version}));
 
 // A library that can't be compiled, as it was made for another board or needs what isn't here.
 function libraryProblem({name}: Library, said: string[]): Problem {

@@ -11,6 +11,7 @@
   {"file": "led-thermometer.json", "group": "Medium", "name": "LED thermometer", "about": "Warm the sensor and four LEDs light one by one, until the last sounds the alarm."},
   {"file": "quiz-buzzer.json", "group": "Medium", "name": "Quiz buzzer", "about": "The first player to press lights up and locks the other out until it's reset."},
   {"file": "relay-starter.json", "group": "Medium", "name": "Relay motor starter", "about": "A switch pulls in a relay, which starts a motor. Load the motor and watch it slow down."},
+  {"file": "wifi-weather-station.json", "group": "Medium", "name": "WiFi weather station", "about": "An ESP32 shows the temperature and humidity on a screen and on its own web page, which switches a lamp too."},
   {"file": "electronic-dice.json", "group": "Hard", "name": "Electronic dice", "about": "Press the button: the die rolls, slows down and stops on a face."},
   {"file": "music-box.json", "group": "Hard", "name": "Music box", "about": "Ten notes of Ode to Joy, written in diodes. Turn the sound on and set the tempo with RV1."},
   {"file": "music-box-full.json", "group": "Hard", "name": "Music box: full song", "about": "All 15 notes of the first line of Ode to Joy, from two counter chips in turn. Turn the sound on."},

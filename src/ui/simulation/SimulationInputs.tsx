@@ -53,7 +53,7 @@ function PartControls({circuit, part}: {circuit: SimulationCircuit; part: number
   const count = controls.filter(({control}) => !control.only).length;
   const head = <><strong>{ref}</strong><span>{name}</span></>;
   const says = byHand && <p className="sim-input-says">{sentence(byHand)}. <ProgramLink part={id} label="Program it"/></p>;
-  if (keys || count <= MANY) return <li className="sim-input"><div className="sim-input-head">{head}</div>{says}{rows}{talk}</li>;
+  if (keys || count <= MANY) return <li className="sim-input"><div className="sim-input-head">{head}{!byHand && <ProgramLink part={id}/>}</div>{says}{rows}{talk}</li>;
   return (
     <li className="sim-input">
       <details>

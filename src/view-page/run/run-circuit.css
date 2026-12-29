@@ -609,6 +609,20 @@ details[open] > summary .view-run-arrow {
   overflow: hidden;
 }
 
+.view-run-web {
+  display: flex;
+  height: 22rem;
+  margin: 0.4rem 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.view-run-web[hidden] {
+  display: none;
+}
+
 .view-run-lines {
   height: 9.5rem;
   padding: 0.5rem 0.75rem;

@@ -1,7 +1,9 @@
+import {HIGH, LOW} from "../../emulator";
 import {Pull} from "../engine/devices";
 import {LogicChip} from "./logic";
 import {MODULE_CHIP, type ModuleWork} from "./module-work";
-import type {PartModel} from "./part-builder";
+import type {PartBuilder, PartModel} from "./part-builder";
+import type {RunningProgram} from "./programs";
 
 // Lights with a chip of their own that a program sends to: an LED that keeps its colour, and a driver
 // that goes round the digits of a display by itself.
@@ -96,6 +98,37 @@ export const pixel: PartModel = {
   },
   power: () => ({takes: [{plus: PIXEL.vdd, minus: PIXEL.gnd, volts: 5, least: PIXEL.least, most: PIXEL.most}]}),
 };
+
+/** One soldered on a board, on a pin of its chip that needn't be brought out: it's told its colour by what the
+ *  program does with that pin, whatever else is there. Out for as long as `power`'s pin is low. */
+export function boardPixel(b: PartBuilder, program: RunningProgram, {pin, power}: {pin: string; power?: string}, powered: () => boolean) {
+  const {circuit} = b;
+  const shown = b.remember({pixel: [0, 0, 0]});
+  let on = true;
+  LAMPS.forEach(([id, color], i) => b.light(`color-${id}`, color, () => on && powered() ? shown.pixel[i] / 255 * PIXEL.amps : 0, PIXEL.amps));
+  if (power) program.show(power, drive => {
+    on = drive !== LOW;
+    if (!on) shown.pixel = [0, 0, 0];
+  });
+  let rose = -1, fell = -1, value = 0, count = 0, high = false;
+  const settle = () => {
+    if (high || circuit.time - fell < SHOWS * 0.99) return;
+    if (count >= BITS && on && powered()) shown.pixel = [value >> 8 & 255, value >> 16 & 255, value & 255];
+    count = value = 0;
+  };
+  program.show(pin, (drive, time) => {
+    if ((drive === HIGH) === high) return;
+    high = !high;
+    if (high) {
+      rose = time;
+      return;
+    }
+    fell = time;
+    // The bits after its own are for others.
+    if (count++ < BITS) value = value << 1 | (time - rose > LONG ? 1 : 0);
+    if (count === BITS || count === 1) circuit.at(time + SHOWS, settle);
+  });
+}
 
 // --- MAX7219: eight digits of eight lights, each in its turn ---
 

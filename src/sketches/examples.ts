@@ -1,11 +1,21 @@
-import {analogName, canDim, type Microcontroller} from "../parts/microcontrollers";
-import {colorSaid} from "./wiring";
+import {analogName, canDim, freePins, isEsp32, type Microcontroller, touchPins} from "../parts/microcontrollers";
 import type {Device, Role} from "./devices";
+import {forEsp32} from "./esp32";
+import {colorSaid} from "./wiring";
 import blink from "./examples/blink.ino?raw";
 import button from "./examples/button.ino?raw";
 import codeLock from "./examples/code-lock.ino?raw";
 import digit from "./examples/digit.ino?raw";
 import distance from "./examples/distance.ino?raw";
+import bootButton from "./examples/esp32/boot-button.ino?raw";
+import color from "./examples/esp32/color.ino?raw";
+import livePage from "./examples/esp32/live-page.ino?raw";
+import sleep from "./examples/esp32/sleep.ino?raw";
+import esp32Starts from "./examples/esp32/starts.ino?raw";
+import tasks from "./examples/esp32/tasks.ino?raw";
+import touch from "./examples/esp32/touch.ino?raw";
+import webSwitch from "./examples/esp32/web-switch.ino?raw";
+import wifiScan from "./examples/esp32/wifi-scan.ino?raw";
 import fade from "./examples/fade.ino?raw";
 import i2cScanner from "./examples/i2c-scanner.ino?raw";
 import knob from "./examples/knob.ino?raw";
@@ -35,14 +45,14 @@ interface PinWanted {
   // An LED of that color.
   color?: string;
   // What the pin has to be able to do.
-  as?: "dim" | "measure";
+  as?: "dim" | "measure" | "touch";
 }
 
 export interface SketchExample {
   id: string;
   name: string;
   about: string;
-  group: "First steps" | "Sound and motion" | "Sensors" | "Displays" | "Serial and memory";
+  group: "First steps" | "WiFi" | "What its chip can do" | "Sound and motion" | "Sensors" | "Displays" | "Serial and memory";
   code: string;
   // What each of its constants for a pin is for. A list's are in order.
   pins?: Record<string, PinWanted | PinWanted[]>;
@@ -80,16 +90,44 @@ export const SKETCH_EXAMPLES: readonly SketchExample[] = [
   {id: "i2c-scanner", name: "I2C scanner", about: "Finds everything on the I2C bus.", group: "Serial and memory", code: i2cScanner, needs: ["something on I2C"]},
 ];
 
+// Those for what only Espressif's boards have: their WiFi, their light of three colors.
+const ESP32_EXAMPLES: readonly SketchExample[] = [
+  {id: "web-switch", name: "Web switch", about: "A web page turns the LED on and off.", group: "WiFi", code: webSwitch, needs: []},
+  {id: "live-page", name: "Live page", about: "A web page follows a knob as you turn it.", group: "WiFi", code: livePage, pins: {knobPin: {role: "knob"}}, needs: ["a potentiometer"]},
+  {id: "wifi-scan", name: "WiFi scanner", about: "Lists the networks it can hear.", group: "WiFi", code: wifiScan, needs: []},
+  {id: "boot-button", name: "The board's button", about: "Each press of BOOT turns the LED on or off.", group: "What its chip can do", code: bootButton, needs: []},
+  {id: "color", name: "Color", about: "The light on the board goes round all the colors.", group: "What its chip can do", code: color, needs: []},
+  {id: "touch", name: "Touch", about: "A bare wire is a button.", group: "What its chip can do", code: touch, pins: {touchPin: {role: "button", as: "touch"}}, needs: []},
+  {id: "tasks", name: "Tasks", about: "Two jobs side by side, each with its own loop.", group: "What its chip can do", code: tasks, needs: []},
+  {id: "sleep", name: "Deep sleep", about: "Wakes, blinks, and sleeps again to save its battery.", group: "What its chip can do", code: sleep, needs: []},
+];
+
+/** Whether there's an LED on the board that a sketch calls LED_BUILTIN: on some, their light of three colors. */
+export const hasOwnLed = ({led, pixel}: Microcontroller): boolean => !!(led ?? pixel);
+
+// What's printed beside a Feather V2's is SW38.
+const bootSaid = (text: string, {boot}: Microcontroller) => boot === "38" ? text.replace(/\bBOOT\b/g, "SW38") : text;
+
+// The examples for an ESP32: the usual ones as they're written for one, and its own after the first steps.
+function esp32Examples(board: Microcontroller): SketchExample[] {
+  const usual = SKETCH_EXAMPLES.map(example => ({...example, code: example.id === "starts" ? esp32Starts : forEsp32(example.code, board)}));
+  const own = ESP32_EXAMPLES.filter(({id}) => id === "boot-button" ? board.boot : id === "color" ? board.pixel : id === "touch" ? touchPins(board).length : true)
+    .map(example => example.id === "boot-button" ? {...example, about: bootSaid(example.about, board), code: bootSaid(example.code, board).replace("buttonPin = 0", `buttonPin = ${board.boot}`)} : example);
+  const first = usual.filter(({group}) => group === "First steps");
+  return [...first, ...own, ...usual.slice(first.length)];
+}
+
 // Said by those that need nothing but the LED on the board itself.
 const OWN_LED = "// Nothing to wire: this is the small LED on the board itself.\n";
 
 /** The examples as a board has them. Its own LED may go by another name, and on a chip that has none those
  *  that light it need one. */
-export function examplesFor({id, led, pins}: Microcontroller): SketchExample[] {
+export function examplesFor(board: Microcontroller): SketchExample[] {
+  const {id, led, pins} = board;
   const flash = id === "attiny2313" ? 2 : 8;
-  const offered = id.startsWith("attiny") ? SKETCH_EXAMPLES.filter(({tiny}) => tiny && tiny <= flash) : SKETCH_EXAMPLES;
+  const offered = isEsp32(board) ? esp32Examples(board) : id.startsWith("attiny") ? SKETCH_EXAMPLES.filter(({tiny}) => tiny && tiny <= flash) : SKETCH_EXAMPLES;
   if (led?.startsWith("LED_BUILTIN_")) return offered.map(example => ({...example, code: example.code.replace(/\bLED_BUILTIN\b/g, led)}));
-  if (led) return [...offered];
+  if (hasOwnLed(board)) return [...offered];
   const own = new Set([...pins.values()].map(({sketch}) => sketch));
   return offered.map(example => example.code.includes(OWN_LED) ? {
     ...example, pins: {...example.pins, ledPin: LED}, needs: ["an LED", ...example.needs],
@@ -115,7 +153,8 @@ function found(wanted: PinWanted, devices: readonly Device[], used: Set<Device>,
     if (item.role !== role || (!by && used.has(item))) return false;
     // The examples' LEDs light on HIGH and their buttons go to ground.
     if ((role === "led" && item.low) || (role === "button" && !item.low)) return false;
-    return (!color || colorSaid(item.part) === color) && (as !== "dim" || canDim(board, Object.values(item.pins)[0]));
+    const [pin] = Object.values(item.pins);
+    return (!color || colorSaid(item.part) === color) && (as !== "dim" || canDim(board, pin)) && (as !== "touch" || touchPins(board).includes(pin));
   });
   if (!device) return undefined;
   if (!by) used.add(device);
@@ -129,14 +168,24 @@ export function fittedSketch({code, pins = {}}: SketchExample, devices: readonly
   const own = [...board.pins.values()].map(({sketch}) => sketch);
   const pinFor = (wanted: PinWanted, usual: string) => {
     const wired = found(wanted, devices, used, board);
+    const measured = wanted.as === "measure" || /^(?:knob|light)$/.test(wanted.role);
+    // The usual ones are an Uno's. An ESP32 has pins better left alone, and others that only read.
+    const free = wired ? undefined : wanted.as === "touch" ? touchPins(board) : freePins(board, measured);
+    const best = free?.find(name => !taken.has(name));
+    if (best) {
+      taken.add(best);
+      return best;
+    }
     // A chip without the usual pin has another that can do the same.
     const usable = !taken.has(usual) && (wanted.as !== "dim" || canDim(board, usual));
     const pin = wired ?? (usable && (own.includes(usual) || own.some(name => analogName(board, name) === usual)) ? usual
-      : own.flatMap(name => (wanted.as === "measure" || /^(?:knob|light)$/.test(wanted.role) ? analogName(board, name) : wanted.as === "dim" && !canDim(board, name) ? undefined : name) ?? [])
+      : own.flatMap(name => (measured ? analogName(board, name) : wanted.as === "dim" && !canDim(board, name) ? undefined : name) ?? [])
         .find(name => !taken.has(name)) ?? usual);
     taken.add(pin);
     return pin;
   };
+  // What else is wired isn't free.
+  for (const {pins} of freePins(board) ? devices : []) for (const pin of Object.values(pins)) taken.add(pin);
   let text = code;
   for (const [name, wanted] of Object.entries(pins)) {
     if (Array.isArray(wanted)) {

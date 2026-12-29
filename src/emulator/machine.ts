@@ -20,8 +20,30 @@ export interface MachineEvents {
   serial?(bytes: number[], baud: number): void;
   /** Something about the program worth saying: it started again by itself, it ran out of memory. */
   notice?(kind: MachineNotice): void;
+  /** What it does on its network: a machine that has WiFi. */
+  network?(event: NetworkEvent): void;
 }
-export type MachineNotice = "watchdog" | "stack" | "crash";
+export type MachineNotice = "watchdog" | "stack" | "crash" | "fault" | "internet";
+
+/** Something a program did on its network: it got an address there, or lost it, or listens at other ports; or
+ *  it sent something over a connection someone opened to it, or closed that. */
+export type NetworkEvent =
+  | {kind: "on"; address?: string; name?: string; ports: number[]}
+  | {kind: "data"; id: number; bytes: Uint8Array}
+  | {kind: "closed"; id: number};
+
+/** What someone on that network does, as something to be sent. */
+export type NetworkAsk =
+  | {kind: "open"; id: number; port: number}
+  | {kind: "data"; id: number; bytes: Uint8Array}
+  | {kind: "close"; id: number};
+
+/** What someone on that network does: the connection's number is their own to choose. */
+export interface Network {
+  open(id: number, port: number): void;
+  send(id: number, bytes: Iterable<number>): void;
+  close(id: number): void;
+}
 
 /** Takes the bytes of one of a machine's buses to what's on its wires, where nobody needs to see their every
  *  edge. The circuit gives it, and says for each byte whether that's so. */
@@ -59,6 +81,8 @@ export interface Machine {
   reset(unsupplied?: boolean): void;
   /** Something typed into the serial monitor. */
   type(bytes: Iterable<number>): void;
+  /** The network it's on, for whoever wants something of it there: none for a chip without WiFi. */
+  readonly network?: Network;
   /** Whether it's asleep, taking next to nothing from its supply. */
   readonly sleeping: boolean;
   /** Everything it would need to go on from here, as plain data. */

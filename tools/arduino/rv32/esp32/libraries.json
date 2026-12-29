@@ -1,0 +1,17 @@
+[
+ {"name": "WiFi", "about": "Joins a network, or makes one of its own, and talks over it.", "headers": ["WiFi.h", "WiFiClient.h", "WiFiServer.h", "WiFiUdp.h", "WiFiMulti.h", "WiFiClientSecure.h", "NetworkClientSecure.h", "Network.h", "DNSServer.h", "WiFiAP.h", "WiFiSTA.h", "WiFiGeneric.h", "WiFiType.h", "NetworkClient.h"]},
+ {"name": "WebServer", "about": "Serves web pages, to see and to switch things with from a browser.", "headers": ["WebServer.h", "Uri.h", "uri/UriBraces.h", "uri/UriGlob.h", "HTTP_Method.h"]},
+ {"name": "ESPAsyncWebServer", "about": "Serves web pages while the sketch goes on with something else.", "headers": ["ESPAsyncWebServer.h", "AsyncTCP.h"]},
+ {"name": "HTTPClient", "about": "Asks for web pages and data from the internet, which the simulation has none of.", "headers": ["HTTPClient.h"]},
+ {"name": "ESPmDNS", "about": "Gives the board a name on its network, such as esp32.local.", "headers": ["ESPmDNS.h"]},
+ {"name": "Preferences", "about": "Keeps settings by name while the power is off.", "headers": ["Preferences.h"]},
+ {"name": "EEPROM", "about": "Keeps bytes while the power is off, the way an Arduino Uno does.", "headers": ["EEPROM.h"]},
+ {"name": "LittleFS", "about": "Files in the chip's own memory.", "headers": ["LittleFS.h", "FS.h", "FSImpl.h"]},
+ {"name": "SPIFFS", "about": "Files in the chip's own memory, the older way.", "headers": ["SPIFFS.h"]},
+ {"name": "SD", "about": "Files on an SD card, on the SPI pins.", "headers": ["SD.h"]},
+ {"name": "SPI", "about": "Talks to displays, cards and other fast chips on the SPI pins.", "headers": ["SPI.h"]},
+ {"name": "Wire", "about": "Talks to displays and sensors on an I2C bus.", "headers": ["Wire.h"]},
+ {"name": "SoftwareSerial", "about": "One more serial port, on any two pins.", "headers": ["SoftwareSerial.h"]},
+ {"name": "ESP32Servo", "about": "Turns servo motors to an angle.", "headers": ["ESP32Servo.h", "ESP32PWM.h"]},
+ {"name": "Ticker", "about": "Calls a function every so often, whatever the sketch is doing.", "headers": ["Ticker.h"]}
+]

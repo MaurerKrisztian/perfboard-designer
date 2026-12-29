@@ -1,4 +1,4 @@
-import {microcontrollers, selectedMicrocontroller} from "../../features/programs";
+import {microcontrollers, pageServers, selectedMicrocontroller} from "../../features/programs";
 import {keepBoardInView} from "../../features/zoom";
 import {setSheet} from "../layout/layout-store";
 import {readStored, writeStored} from "../lib/local-storage";
@@ -9,7 +9,7 @@ import {createStore} from "../lib/store";
 // it's first opened (ProgramDock.tsx).
 
 /** What shows under the code, or on a phone in its place. */
-export type ProgramTab = "serial" | "plotter" | "problems" | "libraries";
+export type ProgramTab = "serial" | "plotter" | "web" | "problems" | "libraries";
 
 interface ProgramView {
   open: boolean;
@@ -28,6 +28,7 @@ const LOWER = "program_panel_lower";
 export const NARROWEST = 340;
 export const DEFAULT_WIDTH = 560;
 export const DEFAULT_LOWER = 190;
+const WEB_LOWER = 340;
 
 const stored = (key: string, fallback: number) => readStored(key, fallback, raw => Number.isFinite(Number(raw)) ? Math.max(0, Number(raw)) : fallback);
 
@@ -60,7 +61,15 @@ export function toggleProgram(part?: string) {
 
 /** Shows one of the tabs under the code, unfolding them. */
 export function showProgramTab(tab: ProgramTab) {
-  programStore.set(({lower}) => ({tab, tabShown: true, lower: lower || DEFAULT_LOWER}));
+  // A web page takes more room than a few lines of text.
+  programStore.set(({lower}) => ({tab, tabShown: true, lower: tab === "web" ? Math.max(lower, WEB_LOWER) : lower || DEFAULT_LOWER}));
+}
+
+/** Shows the web page a microcontroller's program serves, or the first one that serves any. */
+export function openWebPage(part = pageServers()[0]?.part) {
+  if (part === undefined) return;
+  openProgram(part);
+  showProgramTab("web");
 }
 
 export function setPanelWidth(width: number) {

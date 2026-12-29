@@ -34,6 +34,11 @@ export interface Microcontroller {
   // What a sketch calls the pin its own LED is on, and which way lights it.
   led?: string;
   ledLow?: boolean;
+  // A light of three colours on it, by its chip's numbers for the pin that tells it which and for the one that
+  // switches it off while it's low. A sketch calls it RGB_BUILTIN.
+  pixel?: {pin: string; power?: string};
+  // The pin its BOOT button pulls low, by the chip's number: a sketch's to use, once it runs.
+  boot?: string;
   // Its serial monitor is on a USB plug of the chip's own, so its serial pins are free.
   usb?: boolean;
   // A bare chip's pins that may have a crystal between them, which it then runs by. Without one it runs
@@ -142,7 +147,7 @@ const FEATHER_ROW = numbered("D", "4-6 9-13");
 const featherM0: Microcontroller = {
   id: "feather-m0", name: "Feather M0 Express", chip: "SAMD21", clocks: [48], led: "13", usb: true,
   pins: named(FEATHER_ROW, row("A", 0, 5, "", 14), each("RX=0 TX=1 SDA=20:SDA SCL=21:SCL MISO=22:MISO MOSI=23:MOSI SCK=24:SCK")),
-  buses: {serial: ["0", "1"], i2c: ["SDA", "SCL"], spi: ["SCK", "MOSI", "MISO", "10"]},
+  buses: {serial: ["0", "1"], i2c: ["SDA", "SCL"], spi: ["SCK", "MOSI", "MISO", "10"]}, pixel: {pin: "33", power: "21"}, boot: "0",
 };
 const featherM4: Microcontroller = {
   ...featherM0, id: "feather-m4", name: "Feather M4 Express", chip: "SAMD51", clocks: [120],
@@ -196,33 +201,34 @@ const ESP32_BUSES: Microcontroller["buses"] = {serial: ["3", "1"], i2c: ["21", "
 const ESP32_PINS = [each("VP=36 VN=39 RX=3 TX=1 RX0=3 TX0=1 RX2=16 TX2=17")];
 const ESP32_NUMBERS = "0-5 12-19 21-23 25-27 32-36 39";
 const esp32: Microcontroller = {
-  id: "esp32", name: "ESP32 DevKit V1", chip: "ESP32", clocks: [240], pins: named(numbered("D", ESP32_NUMBERS), ...ESP32_PINS), buses: ESP32_BUSES, led: "2",
+  id: "esp32", name: "ESP32 DevKit V1", chip: "ESP32", clocks: [240], pins: named(numbered("D", ESP32_NUMBERS), ...ESP32_PINS), buses: ESP32_BUSES, led: "2", boot: "0",
 };
 const esp32C: Microcontroller = {...esp32, id: "esp32-c", name: "ESP32 DevKitC", pins: named(numbered("IO", ESP32_NUMBERS), ...ESP32_PINS), led: undefined};
 const esp32S3: Microcontroller = {
   id: "esp32-s3", name: "ESP32-S3 DevKitC-1", chip: "ESP32-S3", clocks: [240], pins: named(numbered("IO", "0-21 35-48"), each("RX=44 TX=43")),
-  buses: {serial: ["44", "43"], i2c: ["8", "9"], spi: ["12", "11", "13", "10"]},
+  buses: {serial: ["44", "43"], i2c: ["8", "9"], spi: ["12", "11", "13", "10"]}, pixel: {pin: "48"}, boot: "0",
 };
 const esp32C3: Microcontroller = {
   id: "esp32-c3", name: "ESP32-C3 DevKitM-1", chip: "ESP32-C3", clocks: [160], pins: named(numbered("IO", "0-10 18-19"), each("RX=20 TX=21")),
-  buses: {serial: ["20", "21"], i2c: ["8", "9"], spi: ["4", "6", "5", "7"]},
+  buses: {serial: ["20", "21"], i2c: ["8", "9"], spi: ["4", "6", "5", "7"]}, pixel: {pin: "8"}, boot: "9",
 };
 const FEATHER_ESP32 = each("A0=26:A0 A1=25:A1 A2=34:A2 A3=39:A3 A4=36:A4 A5=4:A5 D14=14 D32=32 D15=15 D33=33 D27=27 D12=12 D13=13");
 const featherEsp32V2: Microcontroller = {
   id: "feather-esp32-v2", name: "Feather ESP32 V2", chip: "ESP32", clocks: [240], led: "13", usb: true,
   pins: named(FEATHER_ESP32, each("SCK=5:SCK MOSI=19:MOSI MISO=21:MISO RX=7 TX=8 D37=37 SDA=22:SDA SCL=20:SCL")),
-  buses: {serial: ["7", "8"], i2c: ["SDA", "SCL"], spi: ["SCK", "MOSI", "MISO", "33"]},
+  buses: {serial: ["7", "8"], i2c: ["SDA", "SCL"], spi: ["SCK", "MOSI", "MISO", "33"]}, pixel: {pin: "0", power: "2"}, boot: "38",
 };
 const featherHuzzah32: Microcontroller = {
   ...featherEsp32V2, id: "feather-huzzah32", name: "Feather HUZZAH32",
   pins: named(FEATHER_ESP32, each("SCK=5:SCK MOSI=18:MOSI MISO=19:MISO RX=16 TX=17 D21=21 SDA=23:SDA SCL=22:SCL")), buses: {...featherEsp32V2.buses, serial: ["16", "17"]},
+  pixel: undefined, boot: undefined,
 };
 const featherEsp32S3: Microcontroller = {
   ...featherEsp32V2, id: "feather-esp32-s3", name: "Feather ESP32-S3", chip: "ESP32-S3",
   pins: named(
     each("A0=18:A0 A1=17:A1 A2=16:A2 A3=15:A3 A4=14:A4 A5=8:A5 SCK=36:SCK MOSI=35:MOSI MISO=37:MISO RX=38 TX=39 DB=43 SDA=3:SDA SCL=4:SCL"), numbered("D", "5-6 9-13"),
   ),
-  buses: {serial: ["38", "39"], i2c: ["SDA", "SCL"], spi: ["SCK", "MOSI", "MISO", "10"]},
+  buses: {serial: ["38", "39"], i2c: ["SDA", "SCL"], spi: ["SCK", "MOSI", "MISO", "10"]}, pixel: {pin: "33", power: "21"}, boot: "0",
 };
 
 export const MICROCONTROLLERS: readonly Microcontroller[] = [
@@ -248,6 +254,33 @@ const MEASURED: Partial<Record<McuBoardId, string>> = {
 
 /** Whether analogWrite() can dim a pin, by what a sketch calls it. */
 export const canDim = ({id}: Microcontroller, pin: string): boolean => DIMMED[id]?.split(" ").includes(pin) ?? true;
+
+// The pins of Espressif's that anything may go on, the best first, and those to measure with: left out, or
+// last, are those that say how the chip starts and those I2C is usually on.
+const DEVKIT = {free: "25 26 27 32 33 13 14 4 16 17 18 19 23 21 22", measure: "34 35 32 33 36 39"};
+const FEATHER = {free: "27 33 15 32 14 12 A0 A1 A5 13", measure: "A2 A3 A4"};
+const FREE: Partial<Record<McuBoardId, {free: string; measure: string}>> = {
+  esp32: DEVKIT, "esp32-c": DEVKIT, "feather-esp32-v2": FEATHER, "feather-huzzah32": FEATHER,
+  "esp32-s3": {free: "4 5 6 7 15 16 17 18 10 11 12 13 14 21 8 9", measure: "1 2 4 5 6 7"}, "esp32-c3": {free: "4 5 6 7 10 1 3 0 18 19", measure: "0 1 3 4"},
+  "feather-esp32-s3": {free: "5 6 9 10 11 12 A0 A1 A2 A3 13", measure: "A0 A1 A2 A3"},
+};
+// Those that feel a finger, the best first.
+const TOUCHED: Partial<Record<McuBoardId, string>> = {
+  esp32: "4 32 33 27 14 13 12 15", "esp32-c": "4 32 33 27 14 13 12 15", "esp32-s3": "4 5 6 7 10 11 12 13 14 1 2 3", "feather-esp32-v2": "27 33 15 32 14 12 13 A5",
+  "feather-huzzah32": "27 33 15 32 14 12 13 A5", "feather-esp32-s3": "5 6 9 10 11 12 13 A5",
+};
+/** The pins touchRead() can feel a finger on, the best first. */
+export const touchPins = ({id}: Microcontroller): string[] => TOUCHED[id]?.split(" ") ?? [];
+
+/** The pins to put something on, or to measure it with, by what a sketch calls them, the best first. Nothing for
+ *  a board on which any will do. */
+export const freePins = ({id}: Microcontroller, measure = false): string[] | undefined => FREE[id]?.[measure ? "measure" : "free"].split(" ");
+
+/** Whether it's one of Espressif's 32-bit ones, whose sketches are written for their own Arduino core. */
+export const isEsp32 = ({chip}: Microcontroller): boolean => /^ESP32/.test(chip);
+
+/** Whether it has WiFi, so that its sketch may serve web pages. */
+export const hasWifi = ({chip}: Microcontroller): boolean => /^ESP/.test(chip);
 
 /** What analogRead() calls a pin; nothing for one it can't measure. */
 export function analogName({id}: Microcontroller, pin: string): string | undefined {

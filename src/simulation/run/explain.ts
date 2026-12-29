@@ -165,6 +165,11 @@ function chipNotices(circuit: SimulationCircuit, frame: SimulationFrame): Simula
 const FAULTS: Record<MachineNotice, [level: SimulationNotice["level"], text: string, advice: string]> = {
   stack: ["error", "program ran out of memory, so what it does from there on can't be trusted.", "Use fewer or smaller arrays and Strings, and keep texts out of memory with F(\"…\")"],
   crash: ["error", "program ran off into nowhere.", "Look for something written past the end of an array, or a function that calls itself without end"],
+  fault: [
+    "error", "program did something its chip can't, so it stopped and started again.",
+    "Its Serial Monitor says where. Look for something written past the end of an array, a pointer that points to nothing, or a library used before its begin()",
+  ],
+  internet: ["note", "program looks for something on the internet, and there's none in the simulation: it's as if nobody answers.", "Its own web pages work: open them in its Web page tab"],
   watchdog: ["warning", "program was started again by its watchdog, as it didn't call wdt_reset() in time.", "Call wdt_reset() more often, or give it longer"],
 };
 

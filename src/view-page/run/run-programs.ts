@@ -1,19 +1,20 @@
-import {programIn} from "../../project-file/programs";
+import {programIn, servesPages} from "../../project-file/programs";
 import type {SimulationCircuit} from "../../simulation";
+import {WebBrowser} from "../../simulation-player";
 import {progressText, sketchBuilder} from "../../sketch-worker";
 import {sketchView} from "../sketches";
 import {button, element, say} from "./elements";
 import type {RunningCircuit} from "./running-circuit";
 
 // The programs in the running circuit's microcontrollers: how compiling each goes, what it prints with a
-// line to type to it, and the sketch itself, folded away.
+// line to type to it, the web page it serves, and the sketch itself, folded away.
 
 // The last of what it printed, in lines.
 const SHOWN = 300;
 const PRINTS = /\bSerial\w*\s*\.\s*(?:print|println|printf|write)\b/;
 
 /** One program, made once for as long as it's in the circuit, with what brings it up to date. */
-export function programView(run: RunningCircuit, part: string, ref: string, name: string): {element: HTMLElement; update: () => void} {
+export function programView(run: RunningCircuit, part: string, ref: string, name: string): {element: HTMLElement; update: () => void; destroy: () => void} {
   const program = programIn(run.project, part);
   const item = element("li");
   const head = element("div", "view-run-input-head"), state = element("span", "view-run-state");
@@ -28,15 +29,20 @@ export function programView(run: RunningCircuit, part: string, ref: string, name
   const {element: serial, update: print} = serialView(run, part, ref);
   const prints = !!program && [program.code, ...program.files?.map(({code}) => code) ?? []].some(code => PRINTS.test(code));
 
+  const web = program && servesPages(program) ? new WebBrowser(ref) : undefined;
+  const page = element("div", "view-run-web");
+  if (web) page.append(web.element);
+
   const fold = element("details", "view-run-sketch"), summary = element("summary", "", "Its sketch");
   fold.append(summary);
   // Made when it's looked at: a long one is thousands of words.
   fold.addEventListener("toggle", () => {
     if (program && fold.open && fold.children.length === 1) fold.append(sketchView(program, ref, run.name));
   });
-  item.append(head, coming, trouble, again, serial, fold);
+  item.append(head, coming, trouble, again, page, serial, fold);
   return {
     element: item,
+    destroy: () => web?.destroy(),
     update: () => {
       const loaded = run.loadedIn(part), kind = loaded?.state ?? "compiling";
       const progress = kind === "compiling" ? sketchBuilder.progress : undefined;
@@ -49,6 +55,8 @@ export function programView(run: RunningCircuit, part: string, ref: string, name
       say(trouble, words);
       if (progress) done.style.width = `${Math.round(100 * progress.done / Math.max(1, progress.total))}%`;
       again.hidden = kind !== "failed";
+      page.hidden = !web || kind !== "runs";
+      web?.update(kind === "runs" ? run.networkOf(part) : undefined, kind !== "runs" ? "stopped" : run.paused ? "paused" : "runs");
       serial.hidden = !print() && !(prints && kind === "runs");
     },
   };

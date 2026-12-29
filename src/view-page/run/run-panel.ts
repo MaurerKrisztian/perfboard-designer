@@ -34,7 +34,7 @@ export class RunPanel {
   private readonly letGoOfScope: () => void;
   // The programs', which stay while the same parts have one: someone may be reading them.
   private readonly programs = element("div");
-  private ofPrograms: {parts: string; updates: (() => void)[]} = {parts: "", updates: []};
+  private ofPrograms: {parts: string; views: ReturnType<typeof programView>[]} = {parts: "", views: []};
   private drawn: (() => void)[] = [];
 
   constructor(private readonly run: RunningCircuit, close: () => void) {
@@ -48,6 +48,7 @@ export class RunPanel {
 
   close() {
     this.letGoOfScope();
+    for (const view of this.ofPrograms.views) view.destroy();
     for (const stop of this.drawn) stop();
     this.element.remove();
   }
@@ -70,15 +71,16 @@ export class RunPanel {
   /** Brings all it says up to date. */
   told() {
     for (const update of this.live) update();
-    for (const update of this.ofPrograms.updates) update();
+    for (const view of this.ofPrograms.views) view.update();
     for (const update of this.ofCircuit) update();
   }
 
   private showPrograms(circuit: SimulationCircuit) {
     const having = programmed(circuit), parts = having.map(({id, ref}) => `${id} ${ref}`).join("\n");
     if (parts === this.ofPrograms.parts) return;
+    for (const view of this.ofPrograms.views) view.destroy();
     const made = having.map(({id, ref, name}) => programView(this.run, id, ref, name));
-    this.ofPrograms = {parts, updates: made.map(({update}) => update)};
+    this.ofPrograms = {parts, views: made};
     const list = element("ul", "view-run-inputs");
     list.append(...made.map(item => item.element));
     this.programs.replaceChildren(...made.length ? [card(heading(made.length > 1 ? "Programs" : "Program", "code"), list)] : []);

@@ -1,6 +1,6 @@
 import type {ProjectFile} from "../project-file/project-file";
-import type {SimulationCircuit, SimulationFrame, SimulationMemory, SimulationSettings, SimulationSource} from "../simulation";
-import type {ProbeSpec, Recording, SerialNews, SimulationReply, SimulationRequest, SimulationTold} from "./messages";
+import type {NetworkAsk, SimulationCircuit, SimulationFrame, SimulationMemory, SimulationSettings, SimulationSource} from "../simulation";
+import type {NetworkNews, ProbeSpec, Recording, SerialNews, SimulationReply, SimulationRequest, SimulationTold} from "./messages";
 import SimulationWorker from "./worker?worker";
 
 // The page's end of one running circuit. It's asked to run on at each of the screen's frames, one ask
@@ -10,7 +10,7 @@ import SimulationWorker from "./worker?worker";
 export interface RunnerListener {
   // A circuit's been built, and this is how it starts.
   built(circuit: SimulationCircuit, project: ProjectFile): void;
-  ran(frame: SimulationFrame, recordings: Recording[], serial: SerialNews[]): void;
+  ran(frame: SimulationFrame, recordings: Recording[], serial: SerialNews[], network: NetworkNews[]): void;
   failed(message: string): void;
 }
 
@@ -123,7 +123,7 @@ export class SimulationRunner {
         this.frame = reply.frame;
         if (reply.told) this.told = reply.told;
         if (asked > 0) this.pace += (Math.min(1, reply.frame.seconds / asked) - this.pace) * 0.12;
-        this.on.ran(reply.frame, reply.recordings, reply.serial);
+        this.on.ran(reply.frame, reply.recordings, reply.serial, reply.network);
         return;
       }
       case "memory":
@@ -199,6 +199,11 @@ export class SimulationRunner {
   /** Types something into the serial monitor of a part's program. */
   type(part: string, bytes: number[]) {
     this.send({type: "type", part, bytes});
+  }
+
+  /** Does something on the network of a part's program. */
+  net(part: string, ask: NetworkAsk) {
+    this.send({type: "network", part, ask});
   }
 
   record(probes: ProbeSpec[]) {

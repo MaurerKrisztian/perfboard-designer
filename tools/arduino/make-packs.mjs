@@ -1,7 +1,7 @@
 import {execFile} from "node:child_process";
 import {createHash} from "node:crypto";
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
-import {dirname, join, resolve} from "node:path";
+import {basename, dirname, join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {promisify} from "node:util";
 import {gunzipSync, gzipSync} from "node:zlib";
@@ -12,7 +12,7 @@ import {createServer} from "vite";
 // sources.json and libraries.json say to download, and writes src/arduino/packs.json, the list of it.
 // See README.md beside this.
 //
-//   node tools/arduino/make-packs.mjs <the folder build-compilers.sh worked in> [avr] [libraries] [index] [source]
+//   node tools/arduino/make-packs.mjs <the folder build-compilers.sh worked in> [avr] [rv32] [libraries] [index] [source]
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -173,28 +173,109 @@ async function makeAvr() {
   return core;
 }
 
+// --- The 32-bit boards ---
+
+const RV32 = join(WORK, "native-rv32");
+const RV32_TARGET = "riscv32-unknown-elf";
+const RV32_HERE = join(HERE, "rv32");
+const rv32 = (tool, args) => run(join(RV32, "bin", `${RV32_TARGET}-${tool}`), args, {maxBuffer: 1 << 26});
+// Each chip's macro, how fast it runs, and its boards' pin tables: as src/arduino/boards.ts has them.
+const ESP32_CORES = [
+  ["esp32", "ESP32", 240, ["esp32devkitv1", "esp32", "feather_esp32_v2", "feather_esp32"]],
+  ["esp32s3", "ESP32S3", 240, ["esp32s3", "feather_esp32s3"]],
+  ["esp32c3", "ESP32C3", 160, ["esp32c3"]],
+];
+// Its serial monitor is on its own USB, so what's called Serial isn't on the chip's RX and TX.
+const ESP32_USB = ["feather_esp32s3"];
+// What of C++'s library nobody misses in a sketch.
+const CPP_ASIDE = /^(?:decimal|experimental|parallel|profile|tr2)\/|^tr1\/(?!.*\.tcc$|special_function_util\.h$)|^ext\/pb_ds\/|^debug\/(?!(?:debug|assertions)\.h$)|\.gch(?:\/|$)/;
+
+// Headers of the core's own sources, which a sketch has no business with.
+const ESP32_OWN = ["core.h", "variant.h"];
+
+async function makeRv32() {
+  const objects = join(WORK, "rv32-objects");
+  rmSync(objects, {recursive: true, force: true});
+  const folders = ["esp32/core", "esp32/libraries"].map(name => join(RV32_HERE, name));
+  const sources = folders.flatMap(folder => readdirSync(folder).filter(file => /\.(?:c|cpp)$/.test(file)).map(file => join(folder, file))).concat(join(RV32_HERE, "chip/start.S"));
+  const compile = async (from, to, macro, mhz, variant) => {
+    mkdirSync(dirname(to), {recursive: true});
+    await rv32("gcc", [
+      "-march=rv32imfd", "-mabi=ilp32d", "-mstrict-align", "-Os", "-w", "-ffunction-sections", "-fdata-sections", "-fno-math-errno", `-DF_CPU=${mhz}000000L`, "-DARDUINO=10819", "-DESP32", "-DARDUINO_ARCH_ESP32",
+      `-DCONFIG_IDF_TARGET_${macro}=1`, ...(ESP32_USB.includes(variant) ? ["-DARDUINO_USB_CDC_ON_BOOT=1"] : []), `-I${RV32_HERE}/chip`, ...folders.map(folder => `-I${folder}`), `-I${RV32_HERE}/esp32/variants/${variant}`,
+      ...(from.endsWith(".cpp") ? ["-std=gnu++17", "-fpermissive", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"] : from.endsWith(".c") ? ["-std=gnu11"] : []), "-c", from, "-o", to,
+    ]);
+  };
+  const named = path => `${basename(path)}.o`;
+  const isPins = path => basename(path) === "variant.cpp";
+  await each(ESP32_CORES.flatMap(([chip, macro, mhz, variants]) => [
+    ...sources.filter(path => !isPins(path)).map(path => [path, join(objects, chip, named(path)), macro, mhz, variants[0]]),
+    ...variants.map(variant => [sources.find(isPins), join(objects, `${variant}.o`), macro, mhz, variant]),
+  ]), args => compile(...args));
+  // Most of it is the same for each chip, and is there once.
+  const files = [];
+  const archive = async (name, folder, members) => {
+    await rv32("ar", ["rcsD", join(objects, name), ...members.map(member => join(objects, folder, member))]);
+    files.push([`esp32/${name}`, readFileSync(join(objects, name))]);
+  };
+  const [first, ...others] = ESP32_CORES.map(([chip]) => chip);
+  const bytesOf = (chip, member) => readFileSync(join(objects, chip, member));
+  const members = sources.filter(path => !isPins(path)).map(named).sort();
+  const own = members.filter(member => others.some(chip => !bytesOf(chip, member).equals(bytesOf(first, member))));
+  await archive("core.a", first, members.filter(member => !own.includes(member)));
+  for (const [chip, , , variants] of ESP32_CORES) {
+    await archive(`${chip}.a`, chip, own);
+    for (const variant of variants) {
+      files.push([`esp32/variants/${variant}/pins_arduino.h`, readFileSync(join(RV32_HERE, "esp32/variants", variant, "pins_arduino.h"))], [`esp32/variants/${variant}.o`, readFileSync(join(objects, `${variant}.o`))]);
+    }
+  }
+  for (const folder of ["core", "libraries"]) files.push(...filesOf(join(RV32_HERE, "esp32", folder), path => !/\.(?:c|cpp|txt|md)$/.test(path) && !ESP32_OWN.includes(path)).map(([path, bytes]) => [`esp32/${folder}/${path}`, bytes]));
+  for (const file of ["chip.h", "link.ld"]) files.push([`chip/${file}`, readFileSync(join(RV32_HERE, "chip", file))]);
+
+  const [gcc, there] = [join(RV32, "lib/gcc", RV32_TARGET, "7.3.0"), join(RV32, RV32_TARGET)];
+  files.push(...filesOf(join(there, "include"), path => !path.startsWith("c++/")).map(([path, bytes]) => [`include/${path}`, bytes]));
+  files.push(...filesOf(join(there, "include/c++/7.3.0"), path => !CPP_ASIDE.test(path)).map(([path, bytes]) => [`c++/${path}`, bytes]));
+  for (const folder of ["include", "include-fixed"]) files.push(...filesOf(join(gcc, folder), path => /\.h$/.test(path)).map(([path, bytes]) => [`gcc/${path}`, bytes]));
+  for (const from of [...["libc.a", "libm.a", "libstdc++.a"].map(name => join(there, "lib", name)), join(gcc, "libgcc.a")]) {
+    await rv32("strip", ["-g", "-D", "-o", join(objects, basename(from)), from]);
+    files.push([`lib/${basename(from)}`, readFileSync(join(objects, basename(from)))]);
+  }
+  // Those that are part of the core: the page only has to know they're there.
+  const said = readFileSync(join(RV32_HERE, "esp32/core/esp_arduino_version.h"), "utf8");
+  const version = ["MAJOR", "MINOR", "PATCH"].map(part => new RegExp(`VERSION_${part} (\\d+)`).exec(said)[1]).join(".");
+  list.coreLibraries = json(join(RV32_HERE, "esp32/libraries.json")).map(library => ({...library, version, boards: ["esp32"], core: "esp32"}));
+  for (const {name, headers} of list.coreLibraries) for (const header of headers) if (!existsSync(join(RV32_HERE, "esp32/libraries", header))) throw new Error(`${name} has no ${header}.`);
+  list.packs.rv32Tools = write("rv32-tools", pack(tools(join(WORK, "out-rv32"), ["cc1plus", "as", "ld"])));
+  list.packs.rv32C = write("rv32-c", pack(tools(join(WORK, "out-rv32"), ["cc1"])));
+  list.packs.rv32Files = write("rv32-files", pack([...new Map(files)].sort(([a], [b]) => a < b ? -1 : 1)));
+}
+
 // --- Libraries ---
 
 const coreLibraries = ["EEPROM", "SPI", "SoftwareSerial", "Wire"];
 
 // Publish the exact patched sources beside the binaries. Explicit inputs keep the
-// download cache, project files and unrelated boards out of the source archive.
-async function makeSource(core) {
-  const variants = AVR_CORES.map(([, variant]) => `variants/${variant}/pins_arduino.h`);
+// download cache, project files and unrelated boards out of the source archives.
+async function makeSource(name, from, more = []) {
   const files = [
     "LICENSE", "package.json", "package-lock.json", "src/arduino/pack.ts", "src/arduino/library.ts",
     "tools/arduino/README.md", "tools/arduino/sources.json", "tools/arduino/libraries.json",
-    "tools/arduino/download.mjs", "tools/arduino/make-packs.mjs", "tools/arduino/avr",
+    "tools/arduino/download.mjs", "tools/arduino/make-packs.mjs", from,
     ...["avr", "rv32", "compilers"].map(name => `tools/arduino/build-${name}.sh`),
     "assets/arduino/README.txt", "assets/arduino/licenses",
   ];
   const {stdout} = await run("tar", [
     "--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "--mode=u+rwX,go+rX,go-w",
-    "-cf", "-", "-C", ROOT, ...files, "-C", core, "cores/arduino", ...variants,
-    ...coreLibraries.map(name => `libraries/${name}/src`),
+    "-cf", "-", "-C", ROOT, ...files, ...more,
   ], {encoding: "buffer", maxBuffer: 8 << 20});
-  writeFileSync(join(OUT, "avr-source.tar.gz"), gzipSync(stdout, {level: 9}));
+  writeFileSync(join(OUT, name), gzipSync(stdout, {level: 9}));
 }
+
+// The AVR core is Arduino's with our changes, so what comes of them goes along. The ESP32's is all in the repository.
+const makeAvrSource = core => makeSource("avr-source.tar.gz", "tools/arduino/avr", [
+  "-C", core, "cores/arduino", ...AVR_CORES.map(([, variant]) => `variants/${variant}/pins_arduino.h`), ...coreLibraries.map(name => `libraries/${name}/src`),
+]);
+const makeEsp32Source = () => makeSource("esp32-source.tar.gz", "tools/arduino/rv32");
 
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -202,7 +283,7 @@ async function makeLibraries(core) {
   const made = [];
   const keep = (name, version, about, files) => {
     const bytes = pack([...files].map(([path, data]) => [path, Buffer.from(data)]).sort(([a], [b]) => a < b ? -1 : 1));
-    made.push({name, version, about, headers: headersOf(files), ...write(`${slug(name)}-${version}`, bytes, "libraries/")});
+    made.push({name, version, about, headers: headersOf(files), boards: ["avr"], ...write(`${slug(name)}-${version}`, bytes, "libraries/")});
   };
   for (const name of coreLibraries) {
     const files = new Map(filesOf(join(core, "libraries", name)));
@@ -212,10 +293,10 @@ async function makeLibraries(core) {
   // Keep the index and the exact ZIP identity. The browser gets the source from
   // Arduino only if a sketch includes one of these headers.
   for (const library of json(join(HERE, "libraries.json"))) {
-    const {name, version, about, url, sha256, leave} = library;
+    const {name, version, about, url, sha256, leave, boards} = library;
     const bytes = readFileSync(await download(WORK, library));
     const {files} = await readLibraryArchive(bytes, leave);
-    made.push({name, version, about, headers: headersOf(files), url, sha256, bytes: bytes.length, leave});
+    made.push({name, version, about, headers: headersOf(files), boards, url, sha256, bytes: bytes.length, leave});
   }
   list.libraries = made.sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
 }
@@ -255,8 +336,10 @@ async function makeIndex() {
 if (wants("avr") || wants("libraries") || wants("source")) {
   const core = wants("avr") ? await makeAvr() : await avrCore();
   if (wants("libraries")) await makeLibraries(core);
-  await makeSource(core);
+  await makeAvrSource(core);
 }
+if (wants("rv32")) await makeRv32();
+if (wants("rv32") || wants("source")) await makeEsp32Source();
 if (wants("index")) await makeIndex();
 writeFileSync(LIST, `${JSON.stringify(list, null, 1)}\n`);
 await vite.close();

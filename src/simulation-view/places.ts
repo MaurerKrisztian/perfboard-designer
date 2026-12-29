@@ -1,5 +1,5 @@
 import type {Point, Rect} from "../board-render";
-import {DEV_BOARD_EDGE, devBoardLeds} from "../parts/dev-boards";
+import {catalogDevBoard, COLOR_LEDS, DEV_BOARD_EDGE, devBoardLeds} from "../parts/dev-boards";
 import {type ScreenLook, SCREENS} from "../parts/screens";
 import {GRID_PITCH_PX, HOLE_PITCH_MM} from "../project-file/grid";
 import {SCHEMATIC_GRID_PX} from "../project-file/schematic/schematic-file";
@@ -88,12 +88,15 @@ type Shape = {bar: [Place, Place]; thick: number} | {dot: Place; radius: number}
 const listed = <T>(list: Record<string, T>, definition: string, {uncorrected}: {uncorrected?: boolean}): T | undefined =>
   (uncorrected ? list[`was-${definition}`] : undefined) ?? list[definition];
 
-// The little lights soldered on a board: the one that says it's on, and an Arduino's own.
+const FEATHER_LED: Shape = {dot: [0.261, -0.446], radius: 0.026};
+
+// The little lights soldered on a board: the one that says it's on, an Arduino's own, and one of any color.
 const LITTLE: Record<string, Record<string, Shape>> = {
   "relay-module": {relay: {dot: [0.277, 0.218], radius: 0.025}},
   "arduino-pro-mini": {power: {dot: [-0.114, 0.404], radius: 0.026}, led: {dot: [0.114, 0.404], radius: 0.026}},
-  ...Object.fromEntries(["rp2040", "esp32-s3", "esp32-v2", "huzzah32", "m0-express", "m4-express", "nrf52840", "32u4-basic"]
-    .map(board => [`feather-${board}`, {led: {dot: [0.261, -0.446], radius: 0.026}}])),
+  ...Object.fromEntries(["rp2040", "huzzah32", "m0-express", "m4-express", "nrf52840", "32u4-basic"].map(board => [`feather-${board}`, {led: FEATHER_LED}])),
+  "feather-esp32-s3": {led: FEATHER_LED, color: {dot: [-0.146, 0.077], radius: 0.03}},
+  "feather-esp32-v2": {led: FEATHER_LED, color: {dot: [-0.198, 0.12], radius: 0.06}},
   "esp-01": {led: {dot: [0.36, -0.36], radius: 0.03}},
   "mpu6050-gy521": {power: {dot: [-0.283, -0.214], radius: 0.022}},
   "ds3231-module": {power: {dot: [0.338, 0.275], radius: 0.021}},
@@ -127,36 +130,46 @@ function shapeOf(definition: string, light: string, frame: ScenePart): Shape | u
 export function lampsOn(circuit: SimulationCircuit, part: number, frame: ScenePart, symbol: boolean): SceneLamp[] {
   // One behind a display's glass shows there.
   const behind = circuit.screens.flatMap(screen => screen.part === part ? [screen.behind] : []);
-  const lights = circuit.lights.flatMap((light, i) => light.part === part && !behind.includes(light.id) ? [{id: light.id, i}] : []);
+  const lights: {id: string; all: number[]}[] = [];
+  circuit.lights.forEach(({part: on, id}, i) => {
+    if (on !== part || behind.includes(id)) return;
+    // The three colours of a board's own LED are in one lens.
+    const color = id.startsWith("color-");
+    const lens = color && lights.find(light => light.id === "color");
+    if (lens) lens.all.push(i);
+    else lights.push({id: color ? "color" : id, all: [i]});
+  });
   if (!lights.length) return [];
   const definition = circuit.parts[part].definitionId ?? "";
   // Of the parts without an id in the catalog, only dev boards have lights.
   if (symbol && (!definition || definition in LITTLE)) {
     // At the foot of its box, under its pins' names.
-    return lights.map(({i}, k) => ({part, lights: [i], at: placeOn(frame, [(k - (lights.length - 1) / 2) * 14 / frame.width, 0.5 - 10 / frame.height]), radius: 5}));
+    return lights.map(({all}, k) => ({part, lights: all, at: placeOn(frame, [(k - (lights.length - 1) / 2) * 14 / frame.width, 0.5 - 10 / frame.height]), radius: 5}));
   }
   if (!definition) {
     const places = boardLights(circuit.parts[part].name, frame);
-    return lights.map(({id, i}, k) => ({part, lights: [i], at: places.get(id) ?? byLastPins(frame, (k - (lights.length - 1) / 2) * 20), radius: 7}));
+    return lights.map(({id, all}, k) => ({
+      part, lights: all, at: places.get(id) ?? byLastPins(frame, (k - (lights.length - 1) / 2) * 20), radius: id === "color" && places.has(id) ? 2 * PX_PER_MM : 7,
+    }));
   }
-  const shaped = lights.map(({id, i}) => ({i, shape: shapeOf(definition, id, frame)}));
+  const shaped = lights.map(({id, all}) => ({all, shape: shapeOf(definition, id, frame)}));
   if (!shaped.some(({shape}) => shape)) {
     // Its lens is its whole body, as an LED's is, whatever colours are in it. A board's little lights
     // go along its edge.
     const lens = symbol || circuit.parts[part].pins.length === 2 || /led|ws2812/.test(definition);
     if (lens || lights.length > 4) {
-      return [{part, lights: lights.map(({i}) => i), whole: true, at: frame.middle, radius: symbol ? 11 : Math.min(frame.width, frame.height) * 0.45}];
+      return [{part, lights: lights.flatMap(({all}) => all), whole: true, at: frame.middle, radius: symbol ? 11 : Math.min(frame.width, frame.height) * 0.45}];
     }
-    return lights.map(({i}, k) => ({part, lights: [i], at: placeOn(frame, [0.5 - 9 / frame.width, -0.5 + (12 + 16 * k) / frame.height]), radius: 5}));
+    return lights.map(({all}, k) => ({part, lights: all, at: placeOn(frame, [0.5 - 9 / frame.width, -0.5 + (12 + 16 * k) / frame.height]), radius: 5}));
   }
   // On a symbol the face is drawn in its box, between the pins' names.
   const face = symbol && /^seven-segment/.test(definition) ? smallFace(frame, definition.startsWith("seven-segment-4")) : frame;
-  return shaped.flatMap(({shape, i}): SceneLamp[] => {
+  return shaped.flatMap(({shape, all}): SceneLamp[] => {
     if (!shape) return [];
-    if ("dot" in shape) return [{part, lights: [i], at: placeOn(face, shape.dot), radius: Math.max(2, shape.radius * face.width)}];
+    if ("dot" in shape) return [{part, lights: all, at: placeOn(face, shape.dot), radius: Math.max(2, shape.radius * face.width)}];
     const [from, to] = shape.bar.map(place => placeOn(face, place));
     const width = shape.thick * face.width;
-    return [{part, lights: [i], at: {x: (from.x + to.x) / 2, y: (from.y + to.y) / 2}, radius: Math.hypot(to.x - from.x, to.y - from.y) / 2 + width / 2, bar: {from, to, width}}];
+    return [{part, lights: all, at: {x: (from.x + to.x) / 2, y: (from.y + to.y) / 2}, radius: Math.hypot(to.x - from.x, to.y - from.y) / 2 + width / 2, bar: {from, to, width}}];
   });
 }
 
@@ -177,8 +190,12 @@ function boardLights(name: string, frame: ScenePart): Map<string, Point> {
   const {wide, at} = rowsOf(frame);
   const px = PX_PER_MM;
   // The board reaches further past its pins at pin 1's end.
-  return new Map(devBoardLeds(name, frame.pins.length / 2, Math.round(wide / GRID_PITCH_PX))
-    .flatMap(({at: [x, z], is}) => is ? [[is, at(x * px, (z - DEV_BOARD_EDGE.socketEnd / 2) * px)] as const] : []));
+  const place = ([x, z]: readonly [number, number]) => at(x * px, (z - DEV_BOARD_EDGE.socketEnd / 2) * px);
+  const size = [frame.pins.length / 2, Math.round(wide / GRID_PITCH_PX)] as const;
+  const color = COLOR_LEDS[catalogDevBoard(name, ...size) ?? ""];
+  return new Map([
+    ...devBoardLeds(name, ...size).flatMap(({at: spot, is}) => is ? [[is, place(spot)] as const] : []), ...(color ? [["color", place(color)] as const] : []),
+  ]);
 }
 
 // One the board isn't drawn with is between the last of its pins, as its socket is at the other end.

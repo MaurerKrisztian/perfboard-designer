@@ -1,7 +1,7 @@
 import type {ProjectFile} from "../../project-file/project-file";
 import {type SimulationSettings, type SimulationSource, simulationSources} from "../../simulation";
 import {
-  circuitTime, type LoadedProgram, PlayedCircuit, type ProbePlace, Scope, type ScopeChannel, type SerialLog, SimulationSound, type SpeedAdvice, speedAdvice,
+  circuitTime, type LoadedProgram, PlayedCircuit, type ProbePlace, type ProgramNetwork, Scope, type ScopeChannel, type SerialLog, SimulationSound, type SpeedAdvice, speedAdvice,
   withChannel, withoutChannel,
 } from "../../simulation-player";
 import type {VoltageScale} from "../../simulation-view";
@@ -210,6 +210,11 @@ export class RunningCircuit {
   /** Types a line into the serial monitor of a part's program. */
   type(part: string, text: string) {
     this.played.runner.type(part, Array.from(new TextEncoder().encode(`${text}\n`)));
+  }
+
+  /** The network a part's program is on, for the web page it serves. */
+  networkOf(part: string): ProgramNetwork {
+    return this.played.networkOf(part);
   }
 
   /** Writes a line as whoever is at a part's other end. */

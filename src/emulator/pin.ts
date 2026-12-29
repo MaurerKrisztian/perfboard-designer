@@ -2,15 +2,19 @@
 // the pin drives; the circuit says whether it's high, and how high.
 
 /** What a pin does to what's joined to it. */
-export type Drive = 0 | 1 | 2 | 3 | 4;
+export type Drive = 0 | 1 | 2 | 3 | 4 | 5;
 export const FLOATING: Drive = 0;
 export const PULLED_UP: Drive = 1;
 export const LOW: Drive = 2;
 export const HIGH: Drive = 3;
 export const PULLED_DOWN: Drive = 4;
+/** Held somewhere between its ground and its supply, as a DAC does: `share` says where. */
+export const BETWEEN: Drive = 5;
 
 export class McuPin {
   drive: Drive = FLOATING;
+  /** How far up it's held, of its supply, while it drives BETWEEN. */
+  share = 0;
   // Whether it reads as high.
   high = false;
   /** The circuit it's in: told as soon as the pin drives something else. Without one, a pin nothing is
@@ -29,15 +33,16 @@ export class McuPin {
   constructor(readonly name: string, private readonly halt: () => void) {}
 
   /** The program has it do something else. */
-  set(drive: Drive) {
-    if (drive === this.drive) return;
+  set(drive: Drive, share = 0) {
+    if (drive === this.drive && share === this.share) return;
     this.drive = drive;
+    this.share = share;
     if (this.outside) {
       this.outside(drive);
       this.halt();
       return;
     }
-    if (drive !== FLOATING) this.hear(drive === HIGH || drive === PULLED_UP);
+    if (drive !== FLOATING) this.hear(drive === HIGH || drive === PULLED_UP || share > 0.5);
     this.shown?.(drive);
   }
 

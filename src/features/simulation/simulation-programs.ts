@@ -1,4 +1,4 @@
-import type {LoadedProgram, SerialLog} from "../../simulation-player";
+import type {LoadedProgram, ProgramNetwork, SerialLog} from "../../simulation-player";
 import {programmableParts, type SimNetlist, simulationNetlist, type SimulationSource} from "../../simulation";
 import {ProgramState} from "../../state/ProgramState";
 import {LayoutState} from "../../state/LayoutState";
@@ -11,7 +11,7 @@ import {SimulationState} from "./simulation-state";
 // The programs in the running circuit's microcontrollers, for the program editor (src/ui/program/): which
 // parts take one, loading one, and what it says.
 
-export {type LoadedProgram, plottedIn, type SerialLine, SerialLog} from "../../simulation-player";
+export {type LoadedProgram, plottedIn, type SerialLine, SerialLog, WebBrowser} from "../../simulation-player";
 export type {SimNetlist} from "../../simulation";
 export {typeSerial} from "./simulation-sides";
 
@@ -52,6 +52,9 @@ export const loadedProgram = (part: string): LoadedProgram | undefined => shownS
 
 /** What a part's program has sent to its serial monitor. */
 export const serialLog = (part: string): SerialLog | undefined => shownSide()?.serialOf(part);
+
+/** The network a part's program is on. */
+export const networkOf = (part: string): ProgramNetwork | undefined => shownSide()?.networkOf(part);
 
 /** Whether there's a circuit running yet for a program to be in. */
 export const isCircuitRunning = (): boolean => !!shownSide()?.runner.circuit;

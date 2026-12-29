@@ -1,5 +1,5 @@
 import {type ReactNode, useEffect, useState} from "react";
-import {LIBRARIES, REGISTERED, type RegistryLibrary, type UsedLibrary} from "../../arduino";
+import {type BoardKind, librariesFor, REGISTERED, type RegistryLibrary, type UsedLibrary} from "../../arduino";
 import type {Program} from "../../project-file/programs";
 import {sketchBuilder} from "../../sketch-worker";
 import {Icon} from "../components/Icon";
@@ -13,6 +13,8 @@ const MOST = 40;
 const thousands = REGISTERED.toLocaleString("en-US");
 
 interface LibraryListProps {
+  // The kind of board the sketch is for.
+  kind: BoardKind;
   program: Program | undefined;
   // Those the sketch uses, as the compiler found them.
   used: readonly UsedLibrary[];
@@ -23,10 +25,10 @@ interface LibraryListProps {
   onRemove: (id: string) => void;
 }
 
-export function LibraryList({program, used, text, onText, onInclude, onAdd, onRemove}: LibraryListProps) {
+export function LibraryList({kind, program, used, text, onText, onInclude, onAdd, onRemove}: LibraryListProps) {
   const given = program?.libraries ?? [];
   const wanted = text.trim().toLowerCase();
-  const shipped = LIBRARIES.filter(({name, about, headers}) => !wanted || [name, about, ...headers].some(words => words.toLowerCase().includes(wanted)));
+  const shipped = librariesFor(kind).filter(({name, about, headers}) => !wanted || [name, about, ...headers].some(words => words.toLowerCase().includes(wanted)));
   const inUse = new Set(used.map(({name}) => name));
   const mine = [
     ...given.map(id => ({id, name: nameOf(id), version: versionOf(id), given: true})),
@@ -60,12 +62,12 @@ export function LibraryList({program, used, text, onText, onInclude, onAdd, onRe
           })}
         </section>
       )}
-      {wanted.length > 1 && <Registry text={wanted} given={given} onAdd={onAdd}/>}
+      {wanted.length > 1 && <Registry kind={kind} text={wanted} given={given} onAdd={onAdd}/>}
     </div>
   );
 }
 
-function Registry({text, given, onAdd}: {text: string; given: readonly string[]; onAdd: (library: RegistryLibrary) => Promise<void>}) {
+function Registry({kind, text, given, onAdd}: {kind: BoardKind; text: string; given: readonly string[]; onAdd: (library: RegistryLibrary) => Promise<void>}) {
   const [found, setFound] = useState<{text: string; libraries: RegistryLibrary[]}>();
   const [failed, setFailed] = useState<string>();
   const [adding, setAdding] = useState<string>();
@@ -75,14 +77,14 @@ function Registry({text, given, onAdd}: {text: string; given: readonly string[];
       sketchBuilder.search(text).then(libraries => {
         if (over) return;
         setFailed(undefined);
-        setFound({text, libraries: libraries.filter(({name}) => !isShipped(name))});
+        setFound({text, libraries: libraries.filter(({name}) => !isShipped(name, kind))});
       }, (error: unknown) => over || setFailed(error instanceof Error ? error.message : String(error)));
     }, PAUSE);
     return () => {
       over = true;
       clearTimeout(timer);
     };
-  }, [text]);
+  }, [text, kind]);
   const add = (library: RegistryLibrary) => {
     setAdding(library.name);
     void onAdd(library).finally(() => setAdding(undefined));
@@ -98,7 +100,7 @@ function Registry({text, given, onAdd}: {text: string; given: readonly string[];
         const {name, version, about, boards} = library;
         const has = given.some(id => nameOf(id) === name);
         return (
-          <Row key={name} name={name} version={version} about={about} note={boards.length ? `For ${boards.join(", ")}` : undefined}>
+          <Row key={name} name={name} version={version} about={about} note={boards.length ? `For ${boards.join(", ")}${boards.includes(kind) ? "" : ": not for this board, says its maker"}` : undefined}>
             {has ? <span className="library-in"><Icon name="check"/>Added</span>
               : <button type="button" className="library-act" disabled={!!adding} onClick={() => add(library)}>{adding === name ? "Adding…" : "Add"}</button>}
           </Row>

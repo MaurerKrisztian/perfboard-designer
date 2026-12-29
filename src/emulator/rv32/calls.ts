@@ -2,7 +2,7 @@
  *  goes. The fixture in tests/fixtures/rv32/chip.c uses this calling convention. */
 export const enum Call {
   // Time.
-  Micros = 1, SleepUntil, Round, Wait,
+  Micros = 1, SleepUntil, Round, Wait, Date,
   // The program itself.
   Interrupts = 10, Handler, Raise, Heap, Restart, Cause, Stop, DeepSleep, Unique,
   // Its pins.
@@ -15,6 +15,8 @@ export const enum Call {
   SpiBegin = 60, SpiEnd, SpiMode, SpiGo,
   // Timers, and what it keeps without a supply.
   Timer = 70, StoreRead, StoreWrite,
+  // The network it's on.
+  NetOn = 80, NetListen, NetAccept, NetAvailable, NetRead, NetWrite, NetClose, NetOut,
 }
 
 /** What a program can wait for. */

@@ -1,10 +1,11 @@
-import {FLOATING, HIGH, LOW, PULLED_UP} from "../../emulator";
+import {BETWEEN, FLOATING, HIGH, LOW, PULLED_UP} from "../../emulator";
 import {icDefinitionByName} from "../../parts/ic-definitions";
 import {mcuPinName, type McuBoardId, type Microcontroller, microcontrollerOf} from "../../parts/microcontrollers";
 import type {Circuit, Terminal} from "../engine/circuit";
 import {Diode, Driver, Regulator} from "../engine/devices";
 import type {SimPart} from "../netlist/netlist";
 import {junction} from "./diodes";
+import {boardPixel} from "./light-chips";
 import {joinedPins, mainOf, type PartBuilder, type PartModel, type PowerRole} from "./part-builder";
 import type {NoFirmware, RunningProgram} from "./programs";
 import {SERVO_PULSES} from "./outputs";
@@ -462,7 +463,7 @@ function givePin(b: PartBuilder, item: Rails, program: RunningProgram, {name, te
     terminal, driver,
     listen: (isHigh, hear) => b.watch(volts => at(volts) - (isHigh() ? falling : rising) * high(volts), hear),
   });
-  const reads = () => pin?.drive !== LOW && pin?.drive !== HIGH && pin?.use !== "line";
+  const reads = () => pin?.drive !== LOW && pin?.drive !== HIGH && pin?.drive !== BETWEEN && pin?.use !== "line";
   if (pin && wired) item.readings.push({name, read: volts => reads() ? reading(volts, pin.drive !== FLOATING, pin.use === "voltage") : undefined});
 }
 
@@ -484,7 +485,7 @@ function showPin(b: PartBuilder, {board, rail, gnd, mcu, program}: Rails, number
   let up = false;
   const item = b.bare(number, volts => volts[up ? rail.node : gnd.node]);
   program.show(names.chip, (drive, time) => {
-    up = drive === HIGH || drive === PULLED_UP;
+    up = drive === HIGH || drive === PULLED_UP || drive === BETWEEN;
     item.changed?.(time);
   });
 }
@@ -551,6 +552,22 @@ function addTalk(b: PartBuilder, {board: {talks}, program}: Rails) {
     });
     b.light(way, color, () => program.running && (low || b.circuit.time - program.talked[way] < FLICKER) ? 3e-3 : 0, 3e-3);
   }
+}
+
+// Its BOOT button, which holds a pin low that's held high by a resistor. Only in a circuit if something else is
+// on that pin.
+function addBoot(b: PartBuilder, {rail, gnd, mcu, program}: Rails, pinOf: (name: string) => Terminal | undefined) {
+  const boot = mcu?.boot;
+  if (!boot || !program) return;
+  const [name] = [...mcu.pins].find(([, {chip}]) => chip === boot) ?? [];
+  const pin = name && pinOf(name);
+  const contact = pin && b.contact(pin, gnd, false);
+  if (pin) b.resistor(pin, rail, 10e3);
+  const press = (pressed: number) => {
+    if (contact) contact.set(!!pressed);
+    else program.hold(boot, !pressed);
+  };
+  press(b.control({id: "boot", kind: "button", label: boot === "38" ? "SW38" : "BOOT", value: 0}, press));
 }
 
 const RESET_BUTTON = "reset button";
@@ -641,6 +658,8 @@ function build(b: PartBuilder, board: Board) {
     addPin(pin, led.pin, false);
     addLed(b, item, pin);
   }
+  addBoot(b, item, name => used(name) ? at(name) : undefined);
+  if (item.mcu?.pixel && program) boardPixel(b, program, item.mcu.pixel, () => supply.powered);
   for (const [number, name] of names) if (!b.used(number) && !done.has(name) && !places.has(name)) showPin(b, item, number, name, () => supply.powered);
   for (const [pins, text] of notes) if (used(pins)) b.assume(text);
   if (item.shows.length) b.assumeByHand("has no program: set its pins by hand to what one would do");

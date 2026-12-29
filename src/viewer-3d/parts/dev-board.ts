@@ -1,5 +1,5 @@
 import {Group} from "three";
-import {catalogBoardLeds, catalogDevBoard, DEV_BOARD_EDGE, type DevBoardLed, LED_LIGHTS, PIN_NAME_ROOM, PIN_NAMES_IN, plainBoard} from "../../parts/dev-boards";
+import {catalogBoardLeds, catalogDevBoard, COLOR_LEDS, DEV_BOARD_EDGE, type DevBoardLed, LED_LIGHTS, PIN_NAME_ROOM, PIN_NAMES_IN, plainBoard} from "../../parts/dev-boards";
 import {PITCH, SceneKit} from "../scene-kit";
 import {rectangle} from "../shapes";
 import {MODULE_BOARD_TOP, moduleJoints, modulePosts, printPads} from "./custom-module";
@@ -194,7 +194,7 @@ const LOOKS: Record<string, DevBoard> = {
       esp32(on, -end + 13.5, 16.4, "ESP32-S3", ["WROOM-1", "Wi-Fi  BLE"]);
       on.flatChip(-4.2, 9, 4.4, {pads: 7, mark: "CP2102N"});
       on.regulator(4, 9.2);
-      on.colorLed(0, 15.6);
+      on.colorLed(...COLOR_LEDS["esp32-s3-devkitc"]);
       for (const side of [-1, 1]) on.button(side * 5.2, 16, 90, {size: [4.2, 3], height: 1.8});
       on.small("rcrcr", 90, [-7.2, 12.8], [-0.2, 11.8], [0.2, 7], [2.2, 20], [-2.2, 20]);
       for (const side of [-1, 1]) on.usb("micro", side * 4.1, end + PROUD, 180);
@@ -206,7 +206,7 @@ const LOOKS: Record<string, DevBoard> = {
       on.radio(0, -end + 8.6, [13.2, 16.6], {key: "esp32-c3", antenna: 4.6, can: [12, 9.8, 2], marks: ["ESP32-C3", "MINI-1"]});
       on.regulator(-4.6, 6.4);
       on.flatChip(4.4, 6, 4.4, {pads: 7, mark: "CP2102N"});
-      on.colorLed(0, 12);
+      on.colorLed(...COLOR_LEDS["esp32-c3-devkitm"]);
       for (const side of [-1, 1]) on.button(side * 5.8, 13, 90, {size: [4.2, 3], height: 1.8});
       on.small("rcrc", 90, [0, 5], [0, 7.6], [-6.4, 17.4], [6.4, 17.4]);
       on.usb("micro", 0, end + PROUD, 180);

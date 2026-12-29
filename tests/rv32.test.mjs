@@ -152,7 +152,7 @@ test("deep sleep and a crash restart with different causes and keep nonvolatile 
   assert.equal(call(Call.Cause), Cause.Sleep);
   assert.equal(cpu.bytes[RAM], 0);
   call(Call.Stop);
-  assert.deepEqual(notices, ["crash"]);
+  assert.deepEqual(notices, ["fault"]);
   assert.match(messages.join(""), /Rebooting/);
   until(0.40101);
   assert.equal(call(Call.Cause), Cause.Crash);

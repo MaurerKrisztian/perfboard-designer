@@ -2,7 +2,7 @@ import {HighlightStyle, syntaxHighlighting, syntaxTree} from "@codemirror/langua
 import {RangeSetBuilder} from "@codemirror/state";
 import {Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate} from "@codemirror/view";
 import {tags} from "@lezer/highlight";
-import {ARDUINO_CONSTANTS} from "../../../arduino";
+import {ARDUINO_CONSTANTS, ESP32_CONSTANTS} from "../../../arduino";
 
 // How code looks: the editor's own materials, with the few colours telling its words apart named in
 // program.css (--code-…). What's around the text (problems, lists, the search bar) is styled there too.
@@ -19,7 +19,7 @@ const words = HighlightStyle.define([
 ]);
 
 // Arduino's own words, HIGH and OUTPUT and the like, which are only names to C++.
-const ARDUINO = new RegExp(`\\b(?:${ARDUINO_CONSTANTS.join("|")}|A\\d\\d?|Serial\\d?)\\b`, "g");
+const ARDUINO = new RegExp(`\\b(?:${[...ARDUINO_CONSTANTS, ...ESP32_CONSTANTS].join("|")}|A\\d\\d?|Serial\\d?)\\b`, "g");
 const arduinoWord = Decoration.mark({class: "cm-arduino-word"});
 
 function arduinoWords(view: EditorView): DecorationSet {

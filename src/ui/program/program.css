@@ -901,6 +901,13 @@
   flex: 1;
 }
 
+/* The web page it serves. */
+.program-web {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 /* What the program prints. */
 .serial,
 .plotter {

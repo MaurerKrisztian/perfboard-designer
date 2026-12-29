@@ -33,9 +33,10 @@ export function openExample({name, saved, project}: ExampleProject) {
   fitToScreen(true);
 }
 
-/** Opens a copy of an example and runs it: its schematic, or its board if it has none. */
+/** Opens a copy of an example and runs it: its schematic, or its board if it has none or runs a program, whose
+ *  screens and lights show best there. */
 export function runExample(example: ExampleProject) {
   openExample(example);
-  if (example.project.schematic) showWorkspace("schematic");
+  if (example.project.schematic && !example.project.programs?.length) showWorkspace("schematic");
   if (!SimulationState.on) void toggleSimulation();
 }

@@ -1,5 +1,5 @@
 import type {ProjectFile} from "../project-file/project-file";
-import type {SerialOutput, SimulationCircuit, SimulationFrame, SimulationMemory, SimulationNotice, SimulationSettings, SimulationSource} from "../simulation";
+import type {NetworkAsk, NetworkEvent, SerialOutput, SimulationCircuit, SimulationFrame, SimulationMemory, SimulationNotice, SimulationSettings, SimulationSource} from "../simulation";
 
 // What the page asks of a running circuit and what it hears back: the circuit runs in a worker of its
 // own (worker.ts), so the page stays quick however hard it is to work out. Parts, controls,
@@ -27,6 +27,8 @@ export type SimulationRequest =
   | {type: "supply"; supply: string; volts?: number; on?: boolean}
   // Something typed into the serial monitor of a part's program, or written at a part's other end.
   | {type: "type"; part: string; bytes: number[]}
+  // Something done on the network of a part's program.
+  | {type: "network"; part: string; ask: NetworkAsk}
   | {type: "probes"; probes: ProbeSpec[]}
   | {type: "memory"};
 
@@ -49,9 +51,15 @@ export interface SerialNews {
   sent: SerialOutput[];
 }
 
+/** What a part's program did on its network since the last frame. */
+export interface NetworkNews {
+  part: string;
+  events: NetworkEvent[];
+}
+
 export type SimulationReply =
   | {type: "built"; build: number; circuit: SimulationCircuit; frame: SimulationFrame; told: SimulationTold}
-  | {type: "ran"; build: number; frame: SimulationFrame; recordings: Recording[]; serial: SerialNews[]; told?: SimulationTold}
+  | {type: "ran"; build: number; frame: SimulationFrame; recordings: Recording[]; serial: SerialNews[]; network: NetworkNews[]; told?: SimulationTold}
   | {type: "memory"; memory?: SimulationMemory}
   // It can't be built, or broke as it ran.
   | {type: "failed"; build: number; message: string};

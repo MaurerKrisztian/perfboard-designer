@@ -1,12 +1,13 @@
 import {type ReactNode, useEffect, useMemo, useRef, useState} from "react";
 import {flushSync} from "react-dom";
-import {canCompile, type Fix, MAIN_FILE, type RegistryLibrary} from "../../arduino";
+import {canCompile, type Fix, kindOf, MAIN_FILE, type RegistryLibrary} from "../../arduino";
 import {reportUsage} from "../../features/analytics";
 import {askConfirm} from "../../features/ask-dialog";
 import {microcontrollers, programOf, type ProgrammedPart, selectedMicrocontroller, SKETCH_FILES} from "../../features/programs";
 import {loadedProgram, runProgram} from "../../features/simulation/simulation-programs";
 import {setSimulating} from "../../features/simulation/simulate-mode";
-import type {Program} from "../../project-file/programs";
+import {hasWifi} from "../../parts/microcontrollers";
+import {type Program, servesPages} from "../../project-file/programs";
 import {progressText} from "../../sketch-worker";
 import {examplesFor, fitsCircuit} from "../../sketches";
 import {ProjectState} from "../../state/ProjectState";
@@ -35,6 +36,7 @@ import {downloadSketch, takeSketchFiles} from "./sketch-files";
 import {type Place, SketchEditor} from "./SketchEditor";
 import {SketchStart} from "./SketchStart";
 import {type SketchCheck, useCheck, useCircuit, useCompilerProgress, useLoaded} from "./use-program";
+import {WebPage} from "./WebPage";
 import "./program.css";
 
 // The program editor: a microcontroller's sketch, compiled as it's written and run in the circuit, with
@@ -71,7 +73,9 @@ function ProgramOf({mcu, parts}: {mcu: ProgrammedPart; parts: readonly Programme
   const [place, setPlace] = useState<Place>();
   const [notice, setNotice] = useState<{says: ReactNode; undo?: boolean}>();
   const [search, setSearch] = useState("");
-  const tab = useStore(programStore, ({tab}) => tab);
+  const wifi = hasWifi(board) && canCompile(board.id);
+  // The last board shown may have had one more.
+  const tab = useStore(programStore, ({tab}) => tab === "web" && !wifi ? "serial" : tab);
   const tabShown = useStore(programStore, ({tabShown}) => tabShown);
 
   const circuit = useCircuit(mcu, program);
@@ -80,13 +84,15 @@ function ProgramOf({mcu, parts}: {mcu: ProgrammedPart; parts: readonly Programme
   const loaded = useLoaded(part, program);
   const runs = loaded.on && loaded.state === "runs";
   const errors = check.problems.filter(({kind}) => kind === "error").length;
-  const counts = {errors, warnings: check.problems.length - errors};
+  const counts = {wifi, errors, warnings: check.problems.length - errors};
   const mistakes = useMemo(() => {
     const found = new Map<string, number>();
     for (const {kind, file} of check.problems) if (kind === "error") found.set(file, (found.get(file) ?? 0) + 1);
     return found;
   }, [check.problems]);
   const text = allText(program);
+  const kind = kindOf(board.id) ?? "avr";
+  const serves = wifi && !!program && servesPages(program);
   const prints = /\bSerial\w*\s*\.\s*(?:print|println|printf|write)\b/.test(text);
 
   useEffect(() => {
@@ -146,7 +152,7 @@ function ProgramOf({mcu, parts}: {mcu: ProgrammedPart; parts: readonly Programme
 
   const add = async (library: RegistryLibrary, header?: string) => {
     try {
-      const own = await addLibrary(part, library);
+      const own = await addLibrary(part, library, kind);
       // The sketch asks for the header already when that's what brought the library here.
       if (!header && own) include(own);
       else setNotice({says: <>{library.name} is added.</>});
@@ -175,7 +181,8 @@ function ProgramOf({mcu, parts}: {mcu: ProgrammedPart; parts: readonly Programme
       return;
     }
     const {tab, lower} = programStore.get();
-    if (prints && !phone && (!lower || tab === "problems" || tab === "libraries")) showProgramTab("serial");
+    if (serves && !phone && tab !== "plotter") showProgramTab("web");
+    else if (prints && !phone && (!lower || tab === "problems" || tab === "libraries")) showProgramTab("serial");
     // One that was in there already only starts again.
     came(loadedProgram(part)?.state);
   };
@@ -186,7 +193,8 @@ function ProgramOf({mcu, parts}: {mcu: ProgrammedPart; parts: readonly Programme
     if (state === "mistakes") showProgramTab("problems");
     // A phone has room for one at a time: what the program does, on the board or in what it prints.
     else if (state === "runs" && phone) {
-      if (devices.length || !prints) closeProgram();
+      if (serves) showProgramTab("web");
+      else if (devices.length || !prints) closeProgram();
       else showProgramTab("serial");
     }
   };
@@ -210,13 +218,14 @@ function ProgramOf({mcu, parts}: {mcu: ProgrammedPart; parts: readonly Programme
     <>
       {shows("serial") && <SerialMonitor mcu={mcu} runs={runs} prints={prints}/>}
       {shows("plotter") && <SerialPlotter mcu={mcu} runs={runs}/>}
+      {wifi && <WebPage key={part} mcu={mcu} runs={runs} hidden={!shows("web")}/>}
       {shows("problems") && (
         <ProblemList problems={check.problems} looked={check.state === "fine" || check.state === "mistakes"} onGo={go} onFix={fix} onAdd={add} onSearch={words => {
           setSearch(words);
           showProgramTab("libraries");
         }}/>
       )}
-      {shows("libraries") && <LibraryList program={program} used={check.libraries} text={search} onText={setSearch} onInclude={include} onAdd={add} onRemove={id => removeLibrary(part, id)}/>}
+      {shows("libraries") && <LibraryList kind={kind} program={program} used={check.libraries} text={search} onText={setSearch} onInclude={include} onAdd={add} onRemove={id => removeLibrary(part, id)}/>}
     </>
   );
 

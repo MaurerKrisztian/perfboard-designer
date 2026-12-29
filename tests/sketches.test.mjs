@@ -5,7 +5,8 @@ import {test} from "node:test";
 import {load} from "./simulation-bench.mjs";
 import {build, host} from "./sketch-bench.mjs";
 
-const {canCompile, Compiler, LIBRARIES, PACKS, readRegistry, REGISTERED} = await load("arduino/index");
+const {canCompile, Compiler, PACKS, readRegistry, REGISTERED} = await load("arduino/index");
+const {LIBRARIES} = await load("arduino/packs");
 const {MICROCONTROLLERS, microcontroller} = await load("parts/microcontrollers");
 const {zipped} = await load("project-file/zip");
 const {examplesFor, fittedSketch} = await load("sketches/examples");
@@ -66,7 +67,7 @@ test("library objects respect board macros, pinned dependencies and persistent c
 });
 
 test("each supported board and clock has a linkable core, and unsupported boards stay unavailable", async () => {
-  assert.equal(canCompile("esp32"), false);
+  assert.equal(canCompile("pico"), false);
   for (const board of MICROCONTROLLERS.filter(board => canCompile(board.id))) {
     for (const mhz of board.clocks) {
       const result = await build("void setup() {} void loop() {}", {board: board.id, mhz});
@@ -76,8 +77,8 @@ test("each supported board and clock has a linkable core, and unsupported boards
   }
 });
 
-test("the built-in examples compile on the Uno and fit the smallest ATtiny where offered", async () => {
-  for (const id of ["uno", "attiny2313"]) {
+test("the built-in examples compile on the Uno and an ESP32, and fit the smallest ATtiny where offered", async () => {
+  for (const id of ["uno", "attiny2313", "esp32"]) {
     const board = microcontroller(id);
     for (const example of examplesFor(board)) {
       const code = fittedSketch(example, [], board);

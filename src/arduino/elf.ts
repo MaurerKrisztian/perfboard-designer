@@ -8,8 +8,8 @@ export interface Linked {
   ram: number;
 }
 
-/** What's in an ELF file of 32 bits with its low bytes first. */
-export function readElf(elf: Uint8Array): Linked {
+/** What's in an ELF file of 32 bits with its low bytes first, of a program that begins at `start`. */
+export function readElf(elf: Uint8Array, start = 0): Linked {
   const view = new DataView(elf.buffer, elf.byteOffset, elf.length);
   if (view.getUint32(0, false) !== 0x7f454c46) throw new Error("The linker made no program.");
   const [table, size, count, names] = [view.getUint32(32, true), view.getUint16(46, true), view.getUint16(48, true), view.getUint16(50, true)];
@@ -27,7 +27,7 @@ export function readElf(elf: Uint8Array): Linked {
   const [heads, headSize, headCount] = [view.getUint32(28, true), view.getUint16(42, true), view.getUint16(44, true)];
   const pieces = Array.from({length: headCount}, (_, i) => heads + i * headSize)
     .filter(at => view.getUint32(at, true) === 1 && view.getUint32(at + 16, true))
-    .map(at => ({from: view.getUint32(at + 4, true), to: view.getUint32(at + 12, true), length: view.getUint32(at + 16, true)}))
+    .map(at => ({from: view.getUint32(at + 4, true), to: view.getUint32(at + 12, true) - start, length: view.getUint32(at + 16, true)}))
     // An AVR's EEPROM and fuses are further up, and not part of the program.
     .filter(({to}) => to < 0x800000);
   const image = new Uint8Array(Math.max(0, ...pieces.map(({to, length}) => to + length)));

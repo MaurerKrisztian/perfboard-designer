@@ -1,6 +1,6 @@
 import type {Part} from "../interfaces/placed-part.interface";
-import type {Microcontroller} from "../parts/microcontrollers";
-import {keptProgram, microcontrollerIn, type Program} from "../project-file/programs";
+import {hasWifi, type Microcontroller} from "../parts/microcontrollers";
+import {keptProgram, microcontrollerIn, type Program, servesPages} from "../project-file/programs";
 import type {RequiredPart} from "../project-file/requirements";
 import {LayoutState} from "../state/LayoutState";
 import {PartState} from "../state/PartState";
@@ -86,3 +86,9 @@ export function selectedMicrocontroller(): string | undefined {
   const plan = part && planOf(part);
   return plan && microcontrollerIn(plan) ? part.instanceId : undefined;
 }
+
+/** Those of them whose program serves web pages over its WiFi. */
+export const pageServers = (): ProgrammedPart[] => microcontrollers().filter(({part, board}) => {
+  const program = hasWifi(board) ? programOf(part) : undefined;
+  return !!program && servesPages(program);
+});

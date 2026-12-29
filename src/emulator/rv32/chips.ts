@@ -13,6 +13,8 @@ export interface Rv32Chip {
   reference?: number;
   // Whether its own resistors pull an I2C bus up, as its core sets them.
   pullsUp?: boolean;
+  // Where the registers of its pins are (registers.ts).
+  pins?: number;
   // A program that crashed starts again by itself, having said so on its serial port.
   restarts?: "esp32" | "esp8266";
 }
@@ -31,7 +33,7 @@ export const RV32_CHIPS: Record<string, Rv32Chip> = {
   rp2040: {ram: 256 * KB, speed: {step: 2, divide: 10, single: 60, double: 90}, sample: 5e-6, pullsUp: true},
   // Its own is 1 V; the boards have a divider in front of it.
   esp8266: {ram: 80 * KB, speed: {step: 1.5, divide: 40, single: 50, double: 90}, sample: 80e-6, reference: 3.2, pullsUp: true, restarts: "esp8266"},
-  esp32: {ram: 320 * KB, speed: {step: 3.5, divide: 6, single: 2, double: 60}, sample: 60e-6, reference: 3.3, pullsUp: true, restarts: "esp32"},
-  "esp32-s3": {ram: 320 * KB, speed: {step: 3.5, divide: 6, single: 2, double: 60}, sample: 60e-6, reference: 3.3, pullsUp: true, restarts: "esp32"},
-  "esp32-c3": {ram: 320 * KB, speed: {step: 2.5, divide: 10, single: 45, double: 80}, sample: 60e-6, reference: 3.3, pullsUp: true, restarts: "esp32"},
+  esp32: {ram: 320 * KB, pins: 0x3ff44000, speed: {step: 3.5, divide: 6, single: 2, double: 60}, sample: 60e-6, reference: 3.3, pullsUp: true, restarts: "esp32"},
+  "esp32-s3": {ram: 320 * KB, pins: 0x60004000, speed: {step: 3.5, divide: 6, single: 2, double: 60}, sample: 60e-6, reference: 3.3, pullsUp: true, restarts: "esp32"},
+  "esp32-c3": {ram: 320 * KB, pins: 0x60004000, speed: {step: 2.5, divide: 10, single: 45, double: 80}, sample: 60e-6, reference: 3.3, pullsUp: true, restarts: "esp32"},
 };

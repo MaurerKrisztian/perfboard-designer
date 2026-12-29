@@ -1,4 +1,4 @@
-import type {MachineNotice} from "../../emulator";
+import type {MachineNotice, NetworkAsk, NetworkEvent} from "../../emulator";
 import type {ProjectFile} from "../../project-file/project-file";
 import {Circuit, type Terminal} from "../engine/circuit";
 import type {QuickGroup, QuickGroups} from "../engine/quick";
@@ -327,6 +327,19 @@ export class Simulation {
   type(part: number, bytes: Iterable<number>) {
     const {program, talk} = this.built[part] ?? {};
     (program ?? talk)?.type(bytes);
+  }
+
+  /** What the programs did on their networks since this was last asked, by the part's place. */
+  takeNetwork(): {part: number; events: NetworkEvent[]}[] {
+    return this.built.flatMap(({program}, part) => {
+      const events = program?.takeNetwork() ?? [];
+      return events.length ? [{part, events}] : [];
+    });
+  }
+
+  /** Does something on a program's network: opens a connection to it, sends it something there or hangs up. */
+  net(part: number, ask: NetworkAsk) {
+    this.built[part]?.program?.net(ask);
   }
 
   // --- Recording ---

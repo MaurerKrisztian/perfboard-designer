@@ -1,6 +1,7 @@
 // The circuit simulator: a project file in, a running circuit out. Everything outside this folder
 // uses it through this file alone, and nothing in it knows of the editor, a screen or an agent.
 
+export type {NetworkAsk, NetworkEvent} from "../emulator";
 export {ledColorOf} from "./models/diodes";
 export type {ScreenPicture, SimAction, SimControl, SimLight, SimLimit, SimScreen, SimTalk} from "./models/part-builder";
 export type {NoFirmware, SimulationPrograms} from "./models/programs";

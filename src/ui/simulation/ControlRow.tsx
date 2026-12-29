@@ -41,7 +41,7 @@ export function Control({circuit, index}: ControlProps) {
   const value = useSimulation(() => placeOf(circuit, index));
   const set = (next: number) => workControl(circuit.parts[control.part].id, control.id, next);
   // A board's own: nobody would keep that down.
-  if (control.id === "reset") return <HoldButton pressed={value > 0.5} set={down => set(down ? 1 : 0)}>{control.label}</HoldButton>;
+  if (control.id === "reset" || control.id === "boot") return <HoldButton pressed={value > 0.5} set={down => set(down ? 1 : 0)}>{control.label}</HoldButton>;
   if (control.kind === "button") return <PressButton pressed={value > 0.5} set={set}/>;
   if (control.kind === "switch") return <Positions names={positionNames(circuit, control)} label={control.label} value={Math.round(value)} set={set}/>;
   return <Slider control={control} value={value} set={set}/>;

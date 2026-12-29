@@ -1,5 +1,5 @@
-import {shippedLibraries} from "./packs";
-import {ARDUINO_NAMES} from "./names";
+import {type BoardKind, shippedLibraries} from "./packs";
+import {namesFor} from "./names";
 import {ANNOUNCED, MAIN_FILE, positionIn, scan, type Sketch, sketchFiles} from "./sketch";
 
 // What's wrong with a sketch, in words for people who are learning: what the compiler said, where it is
@@ -148,6 +148,8 @@ function readMessages(said: readonly string[], code: Code): Message[] {
 interface Context {
   message: Message;
   code: Code;
+  // The kind of board it's for.
+  kind: BoardKind;
   earlier: Problem[];
 }
 type Meaning = Partial<Problem> & {text: string};
@@ -190,8 +192,8 @@ const replace = ({message}: Context, insert: string, column = message.column, to
 const wordAt = (line: string, column: number) => /^[A-Za-z_]\w*/.exec(line.slice(column - 1))?.[0];
 
 // "Servo" is in Servo.h, and the sketch only has to ask for it.
-function inLibrary(name: string): Meaning | undefined {
-  const library = shippedLibraries(`${name}.h`)[0];
+function inLibrary(name: string, kind: BoardKind): Meaning | undefined {
+  const library = shippedLibraries(`${name}.h`, kind)[0];
   const header = library?.headers.find(item => item.toLowerCase() === `${name.toLowerCase()}.h`);
   if (!library || !header || !header.startsWith(name)) return undefined;
   return {
@@ -229,19 +231,21 @@ function scanned(text: string) {
 }
 
 function undeclared(name: string, context: Context): Meaning | "drop" {
-  const {message, code, earlier} = context;
+  const {message, code, earlier, kind} = context;
   // Its own declaration went wrong, which has been said.
   if (earlier.some(problem => problem.kind === "error" && problem.file === message.file && problem.line < message.line && new RegExp(`\\b${name}\\b`).test(code.line(problem.file, problem.line)) && !problem.text.includes(`\`${name}\``))) return "drop";
   if (earlier.some(problem => problem.kind === "error" && problem.text.includes(`\`${name}\``))) return "drop";
-  const library = inLibrary(name);
+  const library = inLibrary(name, kind);
   if (library) return library;
   const pin = /^D(\d+)$/.exec(name);
   if (pin) return {text: `A sketch for this board calls the pin D${pin[1]} by its number alone.`, hint: `Write \`${pin[1]}\`.`, fix: {label: `Write ${pin[1]}`, edits: replace(context, pin[1], message.column, message.column + name.length)}};
   if (/^A\d+$/.test(name)) return {text: `This board has no pin called \`${name}\`.`};
+  if (name === "LED_BUILTIN") return {text: "This board has no LED of its own that a sketch could light.", hint: "Put an LED and a resistor on one of its pins, and write that pin's number."};
+  if (name === "RGB_BUILTIN") return {text: "This board has no light of three colors on it.", hint: "`Adafruit_NeoPixel.h` works one that's wired to a pin."};
   const owner = ownerOf(name, context);
   if (owner) return {text: `\`${name}\` is declared inside \`${owner}()\`, so only \`${owner}()\` knows it.`, hint: `Declare it above \`${owner}()\` instead, for every function to know it.`};
   const {declared, said} = scanned(code.text(message.file));
-  const suggested = meant(name, [...declared.keys(), ...ARDUINO_NAMES, ...scanned(code.text(message.file)).functions.map(item => item.name)]) ??
+  const suggested = meant(name, [...declared.keys(), ...namesFor(kind), ...scanned(code.text(message.file)).functions.map(item => item.name)]) ??
     (message.instead && distance(name.toLowerCase(), message.instead.text.toLowerCase()) <= Math.max(1, name.length / 3) ? message.instead.text : undefined);
   if (suggested && said.has(name)) {
     return {text: `There's nothing called \`${name}\` here. Did you mean \`${suggested}\`?`, fix: {label: `Change it to ${suggested}`, edits: replace(context, suggested, message.column, message.column + name.length)}};
@@ -305,6 +309,27 @@ function strange(context: Context): Meaning | "drop" {
   };
 }
 
+// What a sketch asks for that this kind of board does another way, hasn't got, or has only in life.
+function elsewhere(header: string, kind: BoardKind): Meaning & {instead?: string} | undefined {
+  if (kind === "avr") {
+    if (/^(?:WiFi|ESP8266WiFi|WebServer|HTTPClient|esp_\w+|freertos\/.*)\.h$/.test(header)) return {text: `\`${header}\` is for boards with WiFi, such as an ESP32, and this one has none.`, hint: "Put an ESP32 on the board for it."};
+    if (/^(?:Preferences|LittleFS|ESP32\w*)\.h$/.test(header)) return {text: `\`${header}\` is for an ESP32, and this is another kind of board.`};
+    return undefined;
+  }
+  if (header === "Servo.h") return {text: "The `Servo.h` library isn't for the ESP32.", hint: "`ESP32Servo.h` is, and it's used the same way.", instead: "ESP32Servo.h"};
+  if (/^ESP8266(WiFi|WebServer|HTTPClient|mDNS)\.h$/.test(header)) {
+    const instead = {WiFi: "WiFi.h", WebServer: "WebServer.h", HTTPClient: "HTTPClient.h", mDNS: "ESPmDNS.h"}[header.slice(7, -2)];
+    return {text: `\`${header}\` is for an ESP8266: an ESP32 has \`${instead}\`.`, instead};
+  }
+  if (/^(?:BluetoothSerial|BLE\w*|NimBLE\w*|esp_bt\w*|esp_gap\w*|esp_gatt\w*)\.h$/.test(header)) return {text: "Bluetooth isn't simulated, so a sketch that uses it can't run here.", hint: "WiFi is: a web page can do what an app would."};
+  if (header === "esp_now.h") return {text: "ESP-NOW isn't simulated, so a sketch that uses it can't run here."};
+  if (/^(?:esp_camera|camera_\w+|img_converters)\.h$/.test(header)) return {text: "A camera isn't simulated, so a sketch that uses one can't run here."};
+  if (/^(?:avr|util)\//.test(header) || header === "TimerOne.h" || header === "MsTimer2.h") {
+    return {text: `\`${header}\` is for the chip of an Arduino Uno, and an ESP32 is another.`, hint: /Timer/.test(header) ? "`Ticker.h` calls a function every so often on an ESP32." : undefined};
+  }
+  return undefined;
+}
+
 const outside: Meaning = {text: "This has to be inside a function.", hint: "Put it between the `{` and `}` of `setup()`, to do it once, or of `loop()`, to do it over and over."};
 const looksLikeAStatement = (line: string) => /^\s*(?:[A-Za-z_][\w.]*\s*\(.*\)\s*;|[A-Za-z_][\w.[\]]*\s*(?:[-+*/|&]?=|\+\+|--)|if\b|for\b|while\b|switch\b|return\b)/.test(line);
 
@@ -321,9 +346,14 @@ const written = (excerpt = "") => {
 };
 
 const RULES: Rule[] = [
-  [/^(.+?): No such file or directory/, ([, header], {message}) => {
-    const alike = shippedLibraries(header)[0]?.headers.find(name => name.toLowerCase() === header.toLowerCase());
+  [/^(.+?): No such file or directory/, ([, header], {message, kind}) => {
+    const alike = shippedLibraries(header, kind)[0]?.headers.find(name => name.toLowerCase() === header.toLowerCase());
     if (alike && alike !== header) return {text: `It's written \`${alike}\`, with those capitals.`, fix: {label: `Change it to ${alike}`, edits: replace({message} as Context, alike, message.column + 1, message.column + 1 + header.length)}};
+    const other = elsewhere(header, kind);
+    if (other) {
+      const {instead, ...meaning} = other;
+      return {...meaning, ...(instead ? {fix: {label: `Change it to ${instead}`, edits: replace({message} as Context, instead, message.column + 1, message.column + 1 + header.length)}} : {})};
+    }
     return {text: `No library here has \`${header}\`.`, hint: "Add the library it's in, or check how it's written.", missing: header};
   }],
   [/^stray '\\?.+' in program/, (_, context) => strange(context)],
@@ -362,7 +392,7 @@ const RULES: Rule[] = [
   [/^'(\w+)' was not declared in this scope/, ([, name], context) => undeclared(name, context)],
   [/^'(\w+)' does not name a type/, ([, name], context) => {
     const line = context.code.line(context.message.file, context.message.line);
-    return looksLikeAStatement(line) && !inLibrary(name) ? outside : undeclared(name, context);
+    return looksLikeAStatement(line) && !inLibrary(name, context.kind) ? outside : undeclared(name, context);
   }],
   [/^'(?:class|struct|const class|const struct) (\w+)' has no member named '(\w+)'/, ([, type, name], context) => {
     const {message, code} = context;
@@ -424,17 +454,27 @@ const RULES: Rule[] = [
     if (end) return {text: `The \`;\` ends this \`${word}\` before it does anything: what follows it is done just once, whatever happens.`, hint: "Take the `;` out.", column: message.column + end.index + end[0].length - 1, to: message.column + end.index + end[0].length, fix: {label: "Take out the ;", edits: [{file: message.file, line: message.line, column: message.column + end.index + 1, remove: end[0].length - 1, insert: ""}]}};
     return a ? {text: `Only the line right after this \`${word}\` belongs to it, though the next one is indented as if it did too.`, hint: "Put `{` and `}` round all that belongs to it."} : undefined;
   }],
-  [/^integer overflow in expression/, () => ({text: "This works out to more than an `int` can hold on this board (32767), so it goes wrong.", hint: "Write one of its numbers with `UL` after it, such as `60UL * 1000`, to work it out as a bigger kind."})],
-  [/^(?:overflow in implicit constant conversion|large integer implicitly truncated to unsigned type|narrowing conversion of '.+?' from)/, (_, {message, code}) => {
+  [/^integer overflow in expression/, (_, {kind}) => ({
+    text: `This works out to more than an \`int\` can hold on this board (${kind === "avr" ? "32767" : "2147483647"}), so it goes wrong.`,
+    hint: `Write one of its numbers with \`${kind === "avr" ? "UL" : "ULL"}\` after it, such as \`60${kind === "avr" ? "UL" : "ULL"} * 1000\`, to work it out as a bigger kind.`,
+  })],
+  [/^(?:overflow in implicit constant conversion|large integer implicitly truncated to unsigned type|narrowing conversion of '.+?' from)/, (_, {message, code, kind}) => {
     const type = /\b(byte|uint8_t|char|int|unsigned int|uint16_t|int8_t|int16_t)\b/.exec(code.line(message.file, message.line))?.[1];
-    const room: Record<string, string> = {byte: "0 to 255", uint8_t: "0 to 255", char: "-128 to 127", int8_t: "-128 to 127", int: "-32768 to 32767", int16_t: "-32768 to 32767", "unsigned int": "0 to 65535", uint16_t: "0 to 65535"};
-    return {text: type ? `This number doesn't fit: \`${type}\` holds ${room[type]}.` : "This number is too big for where it's put.", hint: "Use `long`, or `unsigned long`, for bigger ones."};
+    const whole = kind === "avr" ? ["-32768 to 32767", "0 to 65535"] : ["-2147483648 to 2147483647", "0 to 4294967295"];
+    const room: Record<string, string> = {byte: "0 to 255", uint8_t: "0 to 255", char: "-128 to 127", int8_t: "-128 to 127", int: whole[0], int16_t: "-32768 to 32767", "unsigned int": whole[1], uint16_t: "0 to 65535"};
+    return {text: type ? `This number doesn't fit: \`${type}\` holds ${room[type]}.` : "This number is too big for where it's put.", hint: `Use \`${kind === "avr" ? "long" : "int"}\`, or \`unsigned long\`, for bigger ones.`};
   }],
   [/^(?:no return statement in function returning non-void|control reaches end of non-void function)/, (_, {message, code}) => {
     const text = code.text(message.file);
     const before = text.split("\n").slice(0, message.line).join("\n").length;
     const own = [...scanned(text).functions].reverse().find(({at}) => at <= before);
     return {text: own ? `\`${own.name}()\` is to give back a value and doesn't.` : "This function is to give back a value and doesn't.", hint: own ? `End it with \`return\` and a value, or make it \`void ${own.name}()\`.` : "End it with `return` and a value."};
+  }],
+  [/^format '(%.+?)' expects argument of type '(.+?)', but argument (?:\d+) has type '(.+?)'/, ([, code, wanted, given], {kind}) => {
+    // Both of 32 bits there, so it prints the same.
+    const whole = /^(?:long )?(?:unsigned )?int$/;
+    const bare = given.replace(/^.*\{aka (.+)\}$/, "$1");
+    return kind !== "avr" && whole.test(wanted) && whole.test(bare) ? "drop" : {text: `\`${code}\` in this text is for ${kindOf(wanted.replace(/\*$/, ""))}, and it's given ${kindOf(bare)}.`, hint: "`%d` is for an `int`, `%u` for an `unsigned int`, `%ld` and `%lu` for the `long` ones, `%f` for a `float` and `%s` for a text."};
   }],
   [/^return-statement with a value, in function returning 'void'/, () => ({text: "This function gives nothing back (`void`), so it can't return a value."})],
   [/^return-statement with no value/, () => ({text: "This function is to give back a value: `return` needs one after it."})],
@@ -481,13 +521,13 @@ function macroWithSemicolon({message, code}: Context): Meaning | undefined {
 }
 
 /** What the compiler said about a sketch, as its problems: errors and warnings in the order of the sketch. */
-export function readProblems(said: readonly string[], sketch: Sketch): Problem[] {
+export function readProblems(said: readonly string[], sketch: Sketch, kind: BoardKind): Problem[] {
   const code = new Code(sketch);
   const problems: Problem[] = [];
   for (const message of readMessages(said, code)) {
     if (problems.length >= MOST) break;
     const words = message.text.replace(/ \[-[\w+=-]+\]$/, "");
-    const context: Context = {message, code, earlier: problems};
+    const context: Context = {message, code, kind, earlier: problems};
     let meaning: Meaning | "drop" | undefined;
     for (const [pattern, means] of RULES) {
       const match = pattern.exec(words);
@@ -495,8 +535,8 @@ export function readProblems(said: readonly string[], sketch: Sketch): Problem[]
       if (meaning) break;
     }
     if (meaning === "drop") continue;
-    const {file, line, column, to, kind} = message;
-    const problem: Problem = {kind, file, line, column, ...(to && to > column ? {to} : {}), text: `${words[0].toUpperCase()}${words.slice(1)}`, said: words, ...meaning};
+    const {file, line, column, to} = message;
+    const problem: Problem = {kind: message.kind, file, line, column, ...(to && to > column ? {to} : {}), text: `${words[0].toUpperCase()}${words.slice(1)}`, said: words, ...meaning};
     if (meaning?.column !== undefined && meaning.to === undefined) delete problem.to;
     // The same thing said twice, or about a line that has been said something about already.
     const again = problems.some(other => other.file === problem.file && other.line === problem.line && (other.text === problem.text || other.kind === "error" && problem.kind === "error" && !meaning));

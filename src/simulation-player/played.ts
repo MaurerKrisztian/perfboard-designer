@@ -2,6 +2,7 @@ import {sketchBuilder} from "../sketch-worker";
 import type {ProjectFile} from "../project-file/project-file";
 import type {SimulationCircuit, SimulationSettings, SimulationSource} from "../simulation";
 import {Lookout, type ScopeChannel, TraceBuffer} from "./channels";
+import {ProgramNetwork} from "./network";
 import {type LoadedProgram, LoadedPrograms, ProgramTexts} from "./programs";
 import {type BuildOptions, SimulationRunner} from "./runner";
 import {SerialLog} from "./serial";
@@ -33,6 +34,8 @@ export class PlayedCircuit {
   // What each part's program has sent to its serial monitor, or what came to whoever is at its other end, by
   // the part's id.
   readonly serial = new Map<string, SerialLog>();
+  // The network each part's program is on, by the part's id.
+  private readonly networks = new Map<string, ProgramNetwork>();
   private readonly programs: LoadedPrograms;
   private asked?: Asked;
 
@@ -46,9 +49,10 @@ export class PlayedCircuit {
     this.runner = new SimulationRunner({
       built: (circuit, project) => {
         this.lookout = new Lookout(circuit);
+        for (const network of this.networks.values()) network.rebuilt();
         on.built(circuit, project);
       },
-      ran: (frame, recordings, serial) => {
+      ran: (frame, recordings, serial, network) => {
         this.lookout?.ranges.add(frame);
         for (const {id, times, values} of recordings) {
           // What was still on its way of one no longer recorded would bring back its trace, to be carried
@@ -59,6 +63,8 @@ export class PlayedCircuit {
           trace.append(times, values);
         }
         for (const {part, sent} of serial) this.serialOf(part).append(sent);
+        for (const {part, events} of network) this.networkOf(part).hear(events);
+        for (const one of this.networks.values()) one.settle();
         on.ran();
       },
       failed: () => on.failed(),
@@ -95,6 +101,13 @@ export class PlayedCircuit {
     let log = this.serial.get(part);
     if (!log) this.serial.set(part, log = new SerialLog());
     return log;
+  }
+
+  /** The network a part's program is on, for whoever opens its web pages. */
+  networkOf(part: string): ProgramNetwork {
+    let network = this.networks.get(part);
+    if (!network) this.networks.set(part, network = new ProgramNetwork(ask => this.runner.net(part, ask)));
+    return network;
   }
 
   /** Writes a line from a part's other end: from the phone a Bluetooth module is connected to. */

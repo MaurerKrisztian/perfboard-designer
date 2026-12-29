@@ -258,6 +258,13 @@ that end up under a dev board.
 - On a narrow touch screen, check the board reference, Run and Stop controls and the serial line-ending
   menu. Try the on-screen keyboard in portrait and landscape. Include Safari on a real device when
   available. WebKit device profiles exercise the engine and viewport but omit the native keyboard.
+- Open **WiFi weather station** with its **Run** in the example projects. After a few seconds the Web page tab
+  should show 23 °C and 45 %, and the board's OLED the address. Press **Lamp on** and check D1 lights, then S1
+  on the board and check the page follows. Repeat on the shared board using **See it run**.
+- Place an ESP32-S3 and run the **Color** example: the light on the board changes color in Layout, 3D and the circuit view.
+- The page a sketch serves is untrusted, as a shared board's is anyone's. After changing `simulation-player/web-page/`,
+  check from inside it (`frames` two deep) that setting `location`, `top.location`, an image, a stylesheet, a
+  prefetch, a form or a frame to a local server's address never reaches that server, and that the editor stays put.
 - A local-only browser test needs to allow the site's URLs and local `blob:` modules for the compiler.
   Run `node --test tests/simulation-load.mjs` separately to measure large circuits and multiple boards.
 

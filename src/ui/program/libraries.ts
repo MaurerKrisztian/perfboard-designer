@@ -1,4 +1,4 @@
-import {LIBRARIES, type RegistryLibrary} from "../../arduino";
+import {type BoardKind, librariesFor, type RegistryLibrary} from "../../arduino";
 import {programOf} from "../../features/programs";
 import {MAX_PROGRAM_LIBRARIES} from "../../project-file/programs";
 import {sketchBuilder} from "../../sketch-worker";
@@ -14,7 +14,7 @@ const MOST = 16;
 export const nameOf = (id: string) => id.slice(0, id.lastIndexOf("@"));
 export const versionOf = (id: string) => id.slice(id.lastIndexOf("@") + 1);
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-export const isShipped = (name: string) => LIBRARIES.some(library => sameName(library.name, name));
+export const isShipped = (name: string, kind: BoardKind) => librariesFor(kind).some(library => sameName(library.name, name));
 
 const plain = (text: string) => text.toLowerCase().replace(/\.h(?:pp)?$/, "").replace(/[^a-z0-9]/g, "");
 
@@ -27,14 +27,14 @@ export function headerFor(name: string, headers: readonly string[]): string | un
 
 /** Gives a part's program a library of the registry, with those it needs that aren't here already. Resolves
  *  with the header to include for it. */
-export async function addLibrary(part: string, library: RegistryLibrary): Promise<string | undefined> {
+export async function addLibrary(part: string, library: RegistryLibrary, kind: BoardKind): Promise<string | undefined> {
   const id = `${library.name}@${library.version}`;
   const headers = library.headers.length ? library.headers : await sketchBuilder.headersOf(id);
   const wanted = new Map([[library.name, id]]);
   const needs = [...library.needs];
   while (needs.length && wanted.size < MOST) {
     const name = needs.shift() as string;
-    if (isShipped(name) || wanted.has(name)) continue;
+    if (isShipped(name, kind) || wanted.has(name)) continue;
     const found = (await sketchBuilder.search(name)).find(item => sameName(item.name, name));
     if (!found) continue;
     wanted.set(found.name, `${found.name}@${found.version}`);

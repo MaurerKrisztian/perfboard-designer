@@ -1067,7 +1067,7 @@ canvases, scope, sound), shared by the editor's `src/features/simulation/` and `
 those and `mcp/` (the simulator only, its `simulate` tool, `mcp/src/tools/simulate-tool.ts`): ESLint holds it.
 Nothing of it is in the file; settings are this browser's (`project-simulation:<id>`). It's loaded when it's
 first asked for, so `simulate-mode.ts` and `simulation-state.ts` import only its types. The live 3D layer is
-`src/viewer-3d/live-circuit.ts`, which knows nothing of simulation. A dev board with an AVR chip runs its sketch (Programs below); the 32-bit ones' pins are set by hand. A new catalog part gets a model in
+`src/viewer-3d/live-circuit.ts`, which knows nothing of simulation. An AVR or ESP32 dev board runs its sketch (Programs below); the other 32-bit ones' pins are set by hand. A new catalog part gets a model in
 `models/` and a test. The circuits to try it on are the example projects (File › Open Example Project,
 `ExampleProjectsDialog.tsx`; a card's Run opens one running): every `examples/*.json`, taken in by
 `src/features/project/example-projects.ts` when they're asked for, so a new one is a file put there, with its
@@ -1079,17 +1079,20 @@ page and run inside the simulated circuit. Which parts take one, and their pins,
 alone to say. In the file it's the optional `programs` (`src/project-file/programs.ts`: code, more files, clock,
 registry libraries, by the part's `instanceId`; requires version 20 when present). `src/arduino/` is the compiler: GCC,
 its assembler and its linker built to WebAssembly (`assets/arduino/`, made only by `tools/arduino/`, never by hand;
-GPL, so `assets/arduino/README.txt` must go on saying where the sources are), with no server; `src/sketch-worker/` runs it
+GPL and LGPL, so `assets/arduino/README.txt` must go on saying where the sources are), with no server; `src/sketch-worker/` runs it
 in a worker and keeps what it made. `src/emulator/` is the chips, pure: `avr/` (ATmega328P, 2560, 32U4, ATtiny) runs
-sketches; `rv32/` (one virtual 32-bit chip for the ESP32, Pico, STM32…) is written but nothing compiles for it yet
-(`canCompile()` false, `emulator/index.ts` doesn't start it). In the circuit (`src/simulation/models/programs.ts`,
+sketches compiled for them; `rv32/` is one virtual RISC-V chip that stands for every ESP32. Its Arduino core is ours (`tools/arduino/rv32/`,
+packs by `make-packs.mjs`'s `rv32` step): Espressif's names, versions 2 and 3, over calls numbered in `emulator/rv32/calls.ts` and
+`rv32/chip/chip.h` (keep them the same). Its WiFi is simulated (any network name, no internet, nothing ever fetched for real), and the pages a sketch
+serves open in the Web page tab (`simulation-player/network.ts`, `web-page/`): in a sandboxed frame inside another, as they're
+anyone's, never with `allow-same-origin`. In the circuit (`src/simulation/models/programs.ts`,
 `engine/quick.ts`) programs run ahead to the end of each solver step, each change on a pin at its own time: a model that
 alters the circuit (`Pull.set`, `alter`) stops them for a step, so alter only what really changes. What a program talks
 to is a model that watches the lines and pulls them (`models/buses.ts`; a byte on hardware SPI or I2C goes whole when
 nobody unknown listens, `whole-bytes.ts`), and what displays show is `simulation-view/draw-screens.ts`. The UI is
 `src/ui/program/` (lazy but for `ProgramDock.tsx` and `ProgramButton.tsx`), the starters and examples fitted to what's
 wired `src/sketches/`, and the shared board page shows, runs and downloads sketches too (`src/view-page/sketches.ts`,
-`run/run-programs.ts`, `run/run-parts.ts`). Not done: programs through MCP, example projects with one, 32-bit boards.
+`run/run-programs.ts`, `run/run-parts.ts`). Not done: programs through MCP, the other 32-bit boards (Pico, STM32, ESP8266…: `canCompile()` false).
 
 **Component list** (`src/project-file/part-list.ts`): the parts as a bill of materials, from a
 project file alone like the nets: each part's ref, catalog name, value with its unit (an LED's

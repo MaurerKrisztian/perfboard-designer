@@ -15,6 +15,18 @@
   "registry": {
    "file": "library-index-6ba7880f.gz",
    "bytes": 509433
+  },
+  "rv32Tools": {
+   "file": "rv32-tools-078f79f0.gz",
+   "bytes": 4795144
+  },
+  "rv32C": {
+   "file": "rv32-c-4a78ec8e.gz",
+   "bytes": 3700975
+  },
+  "rv32Files": {
+   "file": "rv32-files-400a7333.gz",
+   "bytes": 3299472
   }
  },
  "libraries": [
@@ -270,6 +282,9 @@
    "headers": [
     "EEPROM.h"
    ],
+   "boards": [
+    "avr"
+   ],
    "file": "libraries/eeprom-2.0-0cdffb6b.gz",
    "bytes": 1857
   },
@@ -330,7 +345,10 @@
    ],
    "url": "https://downloads.arduino.cc/libraries/github.com/FastLED/FastLED-3.6.0.zip",
    "sha256": "a410a3d66227a608f50cc2e5d00b83bbaa779a10c828960df8d851f3452a3437",
-   "bytes": 527227
+   "bytes": 527227,
+   "leave": [
+    "platforms/esp/32/clockless_rmt_esp32\\."
+   ]
   },
   {
    "name": "HCSR04",
@@ -421,6 +439,9 @@
    "headers": [
     "LedControl.h"
    ],
+   "boards": [
+    "avr"
+   ],
    "url": "https://downloads.arduino.cc/libraries/github.com/wayoda/LedControl-1.0.6.zip",
    "sha256": "977d48f508021a26d520a92766c03f63d2abe95e41e9e607d241e57015247afa",
    "bytes": 11115
@@ -496,6 +517,9 @@
    "about": "Calls a function every so many milliseconds.",
    "headers": [
     "MsTimer2.h"
+   ],
+   "boards": [
+    "avr"
    ],
    "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/MsTimer2-1.1.0.zip",
    "sha256": "bf7c6d2d5f3ff96dd21f0cd0e8fa072ab5df881ce3d6fc9db3ba7fb98c56949e",
@@ -594,6 +618,9 @@
    "headers": [
     "Servo.h"
    ],
+   "boards": [
+    "avr"
+   ],
    "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Servo-1.3.0.zip",
    "sha256": "d25b0d77f10a810d24876c570410f32cc3129f9cc3d0370c861a278b969b4b38",
    "bytes": 133580,
@@ -619,6 +646,9 @@
    "headers": [
     "SoftwareSerial.h"
    ],
+   "boards": [
+    "avr"
+   ],
    "file": "libraries/softwareserial-1.0-90b6ada1.gz",
    "bytes": 5338
   },
@@ -628,6 +658,9 @@
    "about": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus.",
    "headers": [
     "SPI.h"
+   ],
+   "boards": [
+    "avr"
    ],
    "file": "libraries/spi-1.0-3f933601.gz",
    "bytes": 4614
@@ -677,6 +710,9 @@
    "headers": [
     "TimerOne.h"
    ],
+   "boards": [
+    "avr"
+   ],
    "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/TimerOne-1.1.1.zip",
    "sha256": "36f3b41658ed12181e6e2d7c8e2cc799d6f5ebfcfdfe111e776a6cc52a097d0a",
    "bytes": 12902
@@ -711,9 +747,215 @@
    "headers": [
     "Wire.h"
    ],
+   "boards": [
+    "avr"
+   ],
    "file": "libraries/wire-1.0-24b51386.gz",
    "bytes": 8864
   }
  ],
- "registered": 10783
+ "registered": 10783,
+ "coreLibraries": [
+  {
+   "name": "WiFi",
+   "about": "Joins a network, or makes one of its own, and talks over it.",
+   "headers": [
+    "WiFi.h",
+    "WiFiClient.h",
+    "WiFiServer.h",
+    "WiFiUdp.h",
+    "WiFiMulti.h",
+    "WiFiClientSecure.h",
+    "NetworkClientSecure.h",
+    "Network.h",
+    "DNSServer.h",
+    "WiFiAP.h",
+    "WiFiSTA.h",
+    "WiFiGeneric.h",
+    "WiFiType.h",
+    "NetworkClient.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "WebServer",
+   "about": "Serves web pages, to see and to switch things with from a browser.",
+   "headers": [
+    "WebServer.h",
+    "Uri.h",
+    "uri/UriBraces.h",
+    "uri/UriGlob.h",
+    "HTTP_Method.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "ESPAsyncWebServer",
+   "about": "Serves web pages while the sketch goes on with something else.",
+   "headers": [
+    "ESPAsyncWebServer.h",
+    "AsyncTCP.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "HTTPClient",
+   "about": "Asks for web pages and data from the internet, which the simulation has none of.",
+   "headers": [
+    "HTTPClient.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "ESPmDNS",
+   "about": "Gives the board a name on its network, such as esp32.local.",
+   "headers": [
+    "ESPmDNS.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "Preferences",
+   "about": "Keeps settings by name while the power is off.",
+   "headers": [
+    "Preferences.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "EEPROM",
+   "about": "Keeps bytes while the power is off, the way an Arduino Uno does.",
+   "headers": [
+    "EEPROM.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "LittleFS",
+   "about": "Files in the chip's own memory.",
+   "headers": [
+    "LittleFS.h",
+    "FS.h",
+    "FSImpl.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SPIFFS",
+   "about": "Files in the chip's own memory, the older way.",
+   "headers": [
+    "SPIFFS.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SD",
+   "about": "Files on an SD card, on the SPI pins.",
+   "headers": [
+    "SD.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SPI",
+   "about": "Talks to displays, cards and other fast chips on the SPI pins.",
+   "headers": [
+    "SPI.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "Wire",
+   "about": "Talks to displays and sensors on an I2C bus.",
+   "headers": [
+    "Wire.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SoftwareSerial",
+   "about": "One more serial port, on any two pins.",
+   "headers": [
+    "SoftwareSerial.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "ESP32Servo",
+   "about": "Turns servo motors to an angle.",
+   "headers": [
+    "ESP32Servo.h",
+    "ESP32PWM.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "Ticker",
+   "about": "Calls a function every so often, whatever the sketch is doing.",
+   "headers": [
+    "Ticker.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  }
+ ]
 }

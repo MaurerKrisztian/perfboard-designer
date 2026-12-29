@@ -5,6 +5,7 @@
 // canvases it's handed.
 export {type ProbePlace, probesOn, type ScopeChannel, withChannel, withoutChannel} from "./channels";
 export {controlMatters, hintFor, knobText, shareOf, valueAtShare, workByHand} from "./controls";
+export type {ProgramNetwork} from "./network";
 export {SimulationPicture} from "./picture";
 export {PlayedCircuit, type PlayedListener} from "./played";
 export {type LoadedProgram, ProgramTexts} from "./programs";
@@ -12,4 +13,5 @@ export {plottedIn, type SerialLine, SerialLog} from "./serial";
 export {channelText, largest, Scope, type ScopeReading, type ScopeRow, type ScopeSettings, spanText} from "./scope";
 export {SimulationSound} from "./sound";
 export {circuitTime, type SpeedAdvice, speedAdvice, SPEEDS, speedText} from "./speed";
+export {type RunsNow, WebBrowser} from "./web-page/browser";
 export {placeBeside, type PointerPlace} from "./tip";

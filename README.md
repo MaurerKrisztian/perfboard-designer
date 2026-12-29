@@ -529,10 +529,11 @@ Both. Press **Simulate** (O) and the circuit runs on the board, the breadboard o
 light up, current flows along the wires, buttons and knobs work, and a scope draws the voltages. It
 flags parts that could burn out and missing connections.
 
-To try a sketch, place an Arduino Nano, press **Code** (U), choose **Blink** and press **Run**.
-The browser compiles sketches for supported AVR boards and saves the source with the project.
-Sharing the project shares that source too. Boards without a sketch and 32-bit boards still let you
-set wired pins by hand.
+To try a sketch, place an Arduino Nano or an ESP32, press **Code** (U), choose **Blink** and press **Run**.
+The browser compiles sketches for AVR and ESP32 boards and saves the source with the project. An ESP32's WiFi is
+simulated: the web page its sketch serves opens beside the code. **File › Open Example Project › WiFi
+weather station** shows it all at once. Sharing the project shares the source too, so take passwords out first.
+Boards without a sketch and the other 32-bit boards (Pico, STM32…) still let you set wired pins by hand.
 
 The wiring is checked as you draw. The **Nets** panel shows which pins are connected to which,
 and points out problems such as two parts' pins in one hole, shorted supply rails or a part shorted

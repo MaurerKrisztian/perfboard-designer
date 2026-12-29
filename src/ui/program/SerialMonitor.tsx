@@ -1,5 +1,6 @@
 import {type FormEvent, type KeyboardEvent, useLayoutEffect, useRef, useState} from "react";
 import type {ProgrammedPart} from "../../features/programs";
+import {isEsp32} from "../../parts/microcontrollers";
 import {serialLog, typeSerial} from "../../features/simulation/simulation-programs";
 import {Icon} from "../components/Icon";
 import {cx} from "../lib/class-names";
@@ -33,7 +34,7 @@ interface SerialMonitorProps {
   prints: boolean;
 }
 
-export function SerialMonitor({mcu: {part, ref}, runs, prints}: SerialMonitorProps) {
+export function SerialMonitor({mcu: {part, ref, board}, runs, prints}: SerialMonitorProps) {
   const log = useSimulation(() => serialLog(part));
   // Another with every line, so that this shows them.
   useSimulation(() => log?.version);
@@ -99,7 +100,7 @@ export function SerialMonitor({mcu: {part, ref}, runs, prints}: SerialMonitorPro
           <p className="program-hint">
             {!runs ? <>What the program prints shows here while it runs.</>
               : prints ? <>Nothing printed yet.</>
-                : <>To see what’s going on inside, have the sketch print it: <code>Serial.begin(9600);</code> in <code>setup()</code>, then <code>Serial.println(value);</code> where you want to know.</>}
+                : <>To see what’s going on inside, have the sketch print it: <code>Serial.begin({isEsp32(board) ? 115200 : 9600});</code> in <code>setup()</code>, then <code>Serial.println(value);</code> where you want to know.</>}
           </p>
         )}
       </div>

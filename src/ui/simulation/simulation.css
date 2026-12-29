@@ -238,9 +238,19 @@ button.sim-link:hover {
 }
 
 /* A microcontroller's way to its program, by its name or among what's done with it. */
+.sim-programs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.sim-input-head .sim-programs {
+  margin-left: auto;
+}
+
 .sim-input-head button.sim-program {
   gap: 0.3rem;
-  margin-left: auto;
   padding: 0.15rem 0.5rem;
   font-size: 0.78rem;
 }

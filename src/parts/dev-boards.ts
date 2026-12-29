@@ -61,6 +61,9 @@ const DEV_BOARD_LEDS: Record<string, readonly DevBoardLed[]> = {
   "esp32-devkitc-38": [light(0, 14.8, ["red", "power"], {along: true})],
 };
 
+/** Where a board has its light of three colours, by its id in IC_DEFINITIONS: across it from its middle and along it. */
+export const COLOR_LEDS: Record<string, readonly [x: number, z: number]> = {"esp32-s3-devkitc": [0, 15.6], "esp32-c3-devkitm": [0, 12]};
+
 /** The lights of one of the catalog's boards, by its id in IC_DEFINITIONS. */
 export const catalogBoardLeds = (id: string): readonly DevBoardLed[] => DEV_BOARD_LEDS[id] ?? [];
 

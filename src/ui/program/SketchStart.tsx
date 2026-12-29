@@ -1,7 +1,7 @@
 import {canCompile} from "../../arduino";
 import type {ProgrammedPart} from "../../features/programs";
 import type {Device} from "../../sketches";
-import {examplesFor, fittedSketch} from "../../sketches";
+import {examplesFor, fittedSketch, hasOwnLed} from "../../sketches";
 import {Icon} from "../components/Icon";
 import {ExampleList, type PickedSketch, worksWith} from "./ExampleList";
 
@@ -22,7 +22,7 @@ export function SketchStart({mcu, devices, starter, onPick, onOwn}: SketchStartP
   const [blink] = examplesFor(board);
   const first: PickedSketch & {title: string; about: string} = starter
     ? {id: "circuit", name: `The sketch for ${ref}`, code: starter, title: "Write a sketch for this circuit", about: `It uses ${worksWith(devices)} as they’re wired. Run it, then make it yours.`}
-    : {...blink, code: fittedSketch(blink, devices, board), title: "Blink", about: board.led && runnable ? `Nothing’s wired to ${ref} yet, so this blinks the LED on it.` : `Nothing’s wired to ${ref} yet. This would blink an LED.`};
+    : {...blink, code: fittedSketch(blink, devices, board), title: "Blink", about: hasOwnLed(board) && runnable ? `Nothing’s wired to ${ref} yet, so this blinks the LED on it.` : `Nothing’s wired to ${ref} yet. This would blink an LED.`};
   return (
     <div className="sketch-start" onPaste={e => {
       const text = e.clipboardData.getData("text/plain");

@@ -114,7 +114,7 @@ test("An LED the relay cuts off is left with no voltage across it", () => {
 });
 
 // The ones with all three pictures: a schematic, and a board and a breadboard wired as it's drawn.
-const BUILT = ["police-lights", "night-light", "rgb-mixer", "punk-console", "led-thermometer", "quiz-buzzer", "traffic-light", "electronic-dice", "music-box", "music-box-full", "code-lock"];
+const BUILT = ["police-lights", "night-light", "rgb-mixer", "punk-console", "led-thermometer", "quiz-buzzer", "traffic-light", "electronic-dice", "music-box", "music-box-full", "code-lock", "wifi-weather-station"];
 
 for (const name of BUILT) {
   test(`The ${name} is wired on the board and the breadboard as it's drawn, with nothing amiss`, async () => {

@@ -26,6 +26,7 @@ export class Gpio {
   private owner?: PinOwner;
   // What its owner has it drive.
   private given: Drive = FLOATING;
+  private share = 0;
 
   constructor(cpu: Rv32Cpu, readonly number: number) {
     this.pin = new McuPin(String(number), () => cpu.halt());
@@ -39,9 +40,9 @@ export class Gpio {
     return this.pin.high;
   }
 
-  /** Whether anything is joined to it, or anyone looks at it. */
+  /** Whether anything is joined to it, or anyone looks at it, the program itself too. */
   get heard(): boolean {
-    return !!(this.pin.outside || this.pin.shown);
+    return !!(this.pin.outside || this.pin.shown || this.watch || this.ears.size);
   }
 
   setMode(mode: PinMode) {
@@ -51,6 +52,20 @@ export class Gpio {
     this.show();
   }
 
+  /** What the program last wrote to it, and whether it's made an output. */
+  get latched(): boolean {
+    return this.latch;
+  }
+
+  get isOutput(): boolean {
+    return this.mode === PinMode.Output || this.mode === PinMode.OpenDrain || this.mode === PinMode.OpenDrainPullUp;
+  }
+
+  /** Makes it an output or an input and leaves its resistors as they are, as the chip's registers do. */
+  setOutput(output: boolean) {
+    if (output !== this.isOutput) this.setMode(output ? PinMode.Output : this.mode === PinMode.OpenDrainPullUp ? PinMode.PullUp : PinMode.Input);
+  }
+
   write(high: boolean) {
     if (this.owner?.yields) this.free();
     this.latch = high;
@@ -58,10 +73,11 @@ export class Gpio {
   }
 
   /** Gives it to `owner`, which has it drive something from now on. */
-  give(owner: PinOwner, drive: Drive, use?: McuPin["use"]) {
+  give(owner: PinOwner, drive: Drive, use?: McuPin["use"], share = 0) {
     if (this.owner !== owner) this.free();
     this.owner = owner;
     this.given = drive;
+    this.share = share;
     this.pin.use = use;
     this.show();
   }
@@ -92,15 +108,25 @@ export class Gpio {
   }
 
   private show() {
-    const {mode, latch, owner, given, pin} = this;
+    const {mode, latch, owner, given, share, pin} = this;
     const pulled = mode === PinMode.PullUp || mode === PinMode.OpenDrainPullUp ? PULLED_UP : mode === PinMode.PullDown ? PULLED_DOWN : FLOATING;
-    if (owner) pin.set(given);
+    if (owner) pin.set(given, share);
     else if (mode === PinMode.Output) pin.set(latch ? HIGH : LOW);
     else if (mode === PinMode.OpenDrain || mode === PinMode.OpenDrainPullUp) pin.set(latch ? pulled : LOW);
     else pin.set(pulled);
   }
 
-  reset() {
+  /** The chip starts again, or sleeps. `pulled`: it's asleep and this pin is to wake it, so the resistor
+   *  that holds it stays. */
+  reset(pulled = false) {
+    if (pulled) {
+      this.free();
+      this.watch = Watch.Nothing;
+      this.ears.clear();
+      this.pin.use = undefined;
+      this.show();
+      return;
+    }
     this.owner = undefined;
     this.mode = PinMode.Input;
     this.latch = false;

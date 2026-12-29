@@ -1,3 +1,4 @@
+import type {BoardKind} from "../../../arduino";
 import type {Word} from "./reference";
 
 // What can be asked of the things most sketches use, offered after the dot. The compiler knows the rest:
@@ -61,15 +62,17 @@ const LCD = [...PRINTS, ...list(`
   scrollDisplayRight(): Moves all of it one letter to the right.
   noDisplay(): Turns it off, keeping what's on it.`)];
 
-/** By the name of a thing that's just there, or of the type it's declared as. */
-const METHODS: Record<string, Method[]> = {
-  Serial: SERIAL, Serial1: SERIAL, Serial2: SERIAL, Serial3: SERIAL, SoftwareSerial: [...SERIAL, ...list("listen(): Hears this one: only one SoftwareSerial at a time can.")],
-  Servo: list(`
+const SERVO = list(`
     attach(pin): Says which pin it's on, once in setup().
     write(degrees): Turns it to an angle, 0 to 180.
     writeMicroseconds(us): Turns it by the length of its pulse, about 1000 to 2000.
     read(): The angle it was last turned to.
-    detach(): Lets go of it.`),
+    detach(): Lets go of it.`);
+
+/** By the name of a thing that's just there, or of the type it's declared as. */
+const METHODS: Record<string, Method[]> = {
+  Serial: SERIAL, Serial1: SERIAL, Serial2: SERIAL, Serial3: SERIAL, SoftwareSerial: [...SERIAL, ...list("listen(): Hears this one: only one SoftwareSerial at a time can.")],
+  Servo: SERVO,
   LiquidCrystal: LCD,
   LiquidCrystal_I2C: [...LCD, ...list(`
     init(): Starts it, once in setup().
@@ -198,6 +201,59 @@ const METHODS: Record<string, Method[]> = {
     setPALevel(level): How strongly it sends: RF24_PA_LOW.`),
   TinyGPSPlus: list(`
     encode(character): Takes what the module sends, a character at a time.`),
+  WiFi: list(`
+    begin(name, password): Joins a WiFi network. In the simulator any name will do.
+    status(): WL_CONNECTED once it's on it.
+    localIP(): The board's address there, to open in a browser.
+    softAP(name, password): Makes a network of its own instead.
+    softAPIP(): The board's address on that.
+    RSSI(): How well the network is heard: the nearer to 0, the better.
+    macAddress(): The number the board is known by.
+    scanNetworks(): Looks for networks, and says how many there are.
+    SSID(n): The name of the nth one found.
+    disconnect(): Leaves it.
+    setHostname(name): What the network calls it, before begin().`),
+  WebServer: list(`
+    on(path, function): Which function answers a page's address: server.on("/", showPage).
+    onNotFound(function): What answers all others.
+    begin(): Starts it, once in setup(), after WiFi has.
+    handleClient(): Answers whoever has asked: call it every loop().
+    send(code, type, text): Answers: server.send(200, "text/html", page).
+    sendHeader(name, value): A header of the answer, before send().
+    arg(name): What a form or the address says of something: /set?color=red.
+    hasArg(name): Whether it says anything of it.
+    uri(): The address that was asked for.
+    method(): HTTP_GET, HTTP_POST…
+    authenticate(name, password): Whether whoever asks knows them.
+    requestAuthentication(): Asks for a name and a password.`),
+  AsyncWebServer: list(`
+    on(path, method, function): Which function answers a page's address: it's given the request.
+    onNotFound(function): What answers all others.
+    addHandler(&handler): Adds an AsyncWebSocket or an AsyncEventSource.
+    begin(): Starts it, once in setup(), after WiFi has.`),
+  AsyncWebSocket: list(`
+    onEvent(function): What's called as pages come, go and send something.
+    textAll(text): Sends a text to every page that's open.
+    cleanupClients(): Forgets those that have gone: call it now and then.
+    count(): How many pages are open.`),
+  Preferences: list(`
+    begin(name): Opens a drawer of the memory that's kept without power.
+    putInt(name, value): Keeps a whole number.
+    getInt(name, usual): What was kept, or the usual when nothing was.
+    putString(name, text): Keeps a text.
+    getString(name, usual): The text that was kept.
+    putFloat(name, value): Keeps a number.
+    getFloat(name, usual): The number that was kept.
+    putBool(name, value): Keeps true or false.
+    getBool(name, usual): What was kept.
+    remove(name): Forgets one.
+    clear(): Forgets all of this drawer.
+    end(): Closes it.`),
+  Ticker: list(`
+    attach(seconds, function): Calls a function every so often.
+    attach_ms(ms, function): The same in milliseconds.
+    once(seconds, function): Calls it once, after so long.
+    detach(): Stops.`),
   Wire: [...list(`
     begin(): Starts I2C, once in setup().
     beginTransmission(address): Starts talking to a chip.
@@ -237,9 +293,18 @@ const METHODS: Record<string, Method[]> = {
 METHODS.Adafruit_NeoPixel_NeoMatrix = METHODS.Adafruit_NeoPixel;
 METHODS.Adafruit_ADS1015 = METHODS.Adafruit_ADS1115;
 
+// What an ESP32's serial ports can do besides.
+const ESP32_SERIAL = [...list(`
+  begin(baud): Starts it, once in setup(): Serial.begin(115200).
+  printf(format, …): Writes a text with numbers in it: Serial.printf("%d s\\n", seconds).`), ...SERIAL.filter(({name}) => name !== "begin")];
+
 /** The things a sketch has, with what each can be asked: those it declares, and those just there. */
-export function thingsIn(code: string): Map<string, Method[]> {
+export function thingsIn(code: string, kind: BoardKind): Map<string, Method[]> {
   const things = new Map<string, Method[]>(["Serial", "Wire", "SPI", "EEPROM"].map(name => [name, METHODS[name]]));
+  if (kind === "esp32") {
+    for (const name of ["Serial", "Serial1", "Serial2"]) things.set(name, ESP32_SERIAL);
+    if (/#\s*include\s*[<"](?:WiFi|WebServer|ESPAsyncWebServer|HTTPClient)\.h/.test(code)) things.set("WiFi", METHODS.WiFi);
+  }
   for (const [, type, name] of code.matchAll(/^[ \t]*(?:static |const |extern )*([A-Za-z_]\w*)(?:<[^>\n]*>)?[ \t]+&?([A-Za-z_]\w*)[ \t]*(?=[;({=[,]|$)/gm)) {
     if (Object.prototype.hasOwnProperty.call(METHODS, type)) things.set(name, METHODS[type]);
   }

@@ -2056,8 +2056,8 @@ really drive what's wired to them and read what's really there.
 | --- | --- |
 | `src/parts/microcontrollers.ts` | every part that takes a program: its clocks, its pins by the part's name, the chip's own and a sketch's, its buses, its LED. The one place that says so |
 | `src/project-file/programs.ts` | a program in the file: `programs`, optional, by the part's identity (code, more files, clock, libraries), with the limits the reader holds it to |
-| `src/arduino/` | the compiler (`compiler.ts`): `boards.ts` what each board's programs are made with, `avr.ts` what GCC is told, `library.ts` and `registry.ts` libraries, `problems.ts` its errors in plain words with a fix where there's one. Pure: a `CompilerHost` hands it its files |
-| `assets/arduino/`, `tools/arduino/` | what it downloads (about 10 MB, once), and how that's made: `tools/arduino/README.md` |
+| `src/arduino/` | the compiler (`compiler.ts`): `boards.ts` what each board's programs are made with, `avr.ts` and `esp32.ts` what GCC is told, `library.ts` and `registry.ts` libraries, `problems.ts` its errors in plain words with a fix where there's one. Pure: a `CompilerHost` hands it its files |
+| `assets/arduino/`, `tools/arduino/` | what it downloads (about 10 MB for each kind of chip, once), and how that's made: `tools/arduino/README.md` |
 | `src/sketch-worker/` | the compiler in a worker, for a page: `sketchBuilder`, with what was downloaded and compiled kept in the browser |
 | `src/simulation-player/programs.ts` | `ProgramTexts` holds the sketch selected for Run across layouts. Each circuit's `LoadedPrograms` selects the local clock, requests firmware and ignores obsolete replies |
 | `src/emulator/` | the chips, pure: `machine.ts` what one is to its circuit, `pin.ts` a pin between the two, `processor.ts` what the processors share, `avr/` and `rv32/` |
@@ -2066,6 +2066,7 @@ really drive what's wired to them and read what's really there.
 | `src/simulation/models/` `buses`, `whole-bytes`, `displays`, `data-sensors`, `memories`, `sd-card`, `expanders`, `light-chips`, `radios`, `phones`, `gps`, `players`, `infrared` | what programs talk to |
 | `src/sketches/` | starters and examples, fitted to the pins that are really wired |
 | `src/features/programs.ts`, `src/features/simulation/simulation-programs.ts`, `src/ui/program/` | the editor's: which program a part has, running it, its serial log; the panel (Code, U), loaded when it's first opened |
+| `src/simulation-player/network.ts`, `web-page/` | the simulated network from the page's side, and the browser that shows what an ESP32 serves |
 | `src/view-page/sketches.ts`, `src/view-page/run/` | a shared board's sketches: read, downloaded for the Arduino IDE, run, with their serial text |
 
 **Compatibility.** A nonempty `programs` requires file version 20. Older editors and MCP servers refuse it.
@@ -2084,8 +2085,8 @@ display sampling live in `src/simulation/run/meter.ts`, separate from the compil
 
 **Testing.** `npm test` covers project files, compiler diagnostics and caching, and sketches in circuits.
 Run `node --test tests/sketch-matrix.mjs` after changing a target, example or library pack to compile
-all the bundled examples on each board that offers them and check every catalog library on the Uno.
-EEPROM, SPI, SoftwareSerial and Wire ship with the AVR core. Other default libraries use a pinned
+all the bundled examples on each board that offers them and check every catalog library on an Uno and an ESP32.
+EEPROM, SPI, SoftwareSerial and Wire ship with the AVR core, and WiFi, WebServer, Preferences and more with the ESP32's. Other default libraries use a pinned
 Arduino ZIP, checked against its SHA-256 before extraction, including on cache hits. The worker uses
 Cache Storage and the tests use an ignored Node cache. See `tools/arduino/README.md` for regeneration.
 Use `node --test tests/simulation-load.mjs` on an idle machine to compare throughput across circuit
@@ -2103,13 +2104,36 @@ when everything on the wires is known and nobody else listens (`ByteCarrier`), e
 buses in `buses.ts`), with a test in `tests/simulation-modules.test.mjs`: `nano()` in `tests/sketch-bench.mjs` compiles a
 sketch and runs it on a Nano wired to it.
 
-**The 32-bit boards** (ESP32, ESP8266, RP2040, SAMD, nRF52, STM32, Teensy 4) don't run sketches yet. The plan is one
-virtual chip for them all, a RISC-V processor (`rv32/cpu.ts`, RV32IMFD) with each board's pins, speed and memory
-(`chips.ts`), which a sketch asks for everything through one instruction, by the numbers in `calls.ts`: there are no
-registers. `rv32-machine.ts` answers, with an engine for each thing that goes on by itself (`pwm`, `uart`, `two-wire`,
-`spi`, `wave`, `pulse`, `timers`). `tests/rv32.test.mjs` runs compiled programs on it. Missing: an Arduino core that makes
-those calls (`tools/arduino/rv32/`), the `rv32` step of `make-packs.mjs`, a maker beside `avr.ts` with the boards' targets,
-and `emulator/index.ts` starting the machine.
+**The ESP32 boards** (DevKit V1 and C, S3, C3, the Feathers) run sketches on one virtual 32-bit chip, not on an emulated
+Xtensa: a RISC-V processor (`rv32/cpu.ts`, RV32IMFD) with each board's pins, speed and memory (`chips.ts`). GCC for it
+is ours (`tools/arduino/rv32/`), and so is the Arduino core: Espressif's functions and libraries by their own names, versions 2 and 3 of
+them, which ask the chip for everything through one instruction, by the numbers in `calls.ts` and `chip.h`
+(keep the two the same). What sketches do straight to the pins' registers works too (`registers.ts`, `gpio.ts`), as FastLED does.
+`rv32-machine.ts` answers, with an engine for each thing that goes on by itself (`pwm`, `uart`, `two-wire`, `spi`,
+`wave`, `pulse`, `timers`, `dac`, `net`). Tasks, queues and semaphores are the core's own (`rtos.cpp`), on one
+processor. So time spent computing isn't the real chip's to the cycle. `tests/rv32.test.mjs` tests the chip, `tests/esp32.test.mjs` sketches on it in circuits.
+Of the board itself, `microcontrollers.ts` says which pin its RGB light and BOOT button are on.
+
+| What a sketch does | In the simulation |
+| --- | --- |
+| Joins a WiFi | any name does, after about a second; a password of 1 to 7 characters is refused, as a real one is. It's 192.168.1.42 there, 192.168.4.1 on its own access point |
+| Looks for networks | finds three made-up ones |
+| Serves pages (`WebServer`, `ESPAsyncWebServer`, `WiFiServer`), web sockets, server events | they open in the Web page tab |
+| Asks the internet for something | is refused, and a note says there's none. Nothing a sketch does leaves the page |
+| Reads a touch pin | a button from the pin to GND is the finger |
+| Sleeps | deep sleep starts it again by its timer or a pin, `RTC_DATA_ATTR` kept |
+| Uses Bluetooth, ESP-NOW, the camera | not there: the compiler says so |
+
+**The Web page tab** (`src/simulation-player/network.ts` and `web-page/`, shared by the editor's `WebPage.tsx` and
+the shared board's page): the page's side of the simulated network. `ProgramNetwork` holds the connections, with HTTP and web sockets over them;
+`WebBrowser` is a small browser with an address bar, cookies, redirects and logins. A page comes from whoever wrote
+the sketch, so it's shown in a sandboxed frame inside another (`inSandbox()`), with a policy that blocks external resources. `page-shim.js`, put into each page first,
+hands what it asks for (`fetch`, forms, links, sockets) to the browser around it, which asks the program. Never give that frame
+`allow-same-origin`, and never fetch for real what a sketch asks for.
+
+**Other 32-bit boards** (ESP8266, RP2040, SAMD, nRF52, STM32, Teensy 4) can hold a sketch but not run it: `canCompile()` says which can. Each would
+be a core like the ESP32's on the same chip: its folder in `tools/arduino/rv32/`, a maker beside `esp32.ts`, its boards in
+`boards.ts`.
 
 ## 10. Rendering
 

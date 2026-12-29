@@ -1,14 +1,17 @@
 import {fromBase64, toBase64} from "../bytes";
 import type {Carriers, Firmware, Machine, MachineEvents, MachineState} from "../machine";
-import {FLOATING, HIGH, LOW, type McuPin} from "../pin";
+import {BETWEEN, FLOATING, HIGH, LOW, type McuPin} from "../pin";
 import {plainFields, takeFields} from "../state";
 import {Call, Cause, Job} from "./calls";
 import {RV32_CHIPS, type Rv32Chip} from "./chips";
 import {type Fault, FLASH, RAM, Rv32Cpu} from "./cpu";
+import {Dac} from "./dac";
 import type {Engine, Rv32Board} from "./engine";
 import {Gpio, type PinMode, type Watch} from "./gpio";
+import {Net} from "./net";
 import {Pulse} from "./pulse";
 import {Pwm} from "./pwm";
+import {PinRegisters} from "./registers";
 import {Spi} from "./spi";
 import {Alarm, Timers} from "./timers";
 import {TwoWire} from "./two-wire";
@@ -21,8 +24,8 @@ const STORE = 0x10000, PAGE = 0x1000;
 // How long a look at the clock takes, a look at a pin, and one round of loop() besides what's in it, in s: a
 // program that does nothing but look would otherwise keep whoever runs it as busy as the board.
 const CLOCK = 0.5e-6, LOOK = 0.15e-6, ROUND = 4e-6;
-// How long one that crashed takes to start again, in s.
-const REBOOT = 0.4;
+// How long one that crashed takes to start again, and one a pin wakes from a deep sleep, in s.
+const REBOOT = 0.4, AWAKE = 1e-3;
 
 const CRASHES: Record<Fault["kind"], [esp32: string, esp8266: number]> = {
   read: ["LoadProhibited", 28], write: ["StoreProhibited", 29], jump: ["InstrFetchProhibited", 20], instruction: ["IllegalInstruction", 0], abort: ["abort", 0],
@@ -41,16 +44,23 @@ export class Rv32Machine implements Machine, Rv32Board {
   private readonly wires: TwoWire[];
   private readonly spis: Spi[];
   private readonly pwm: Pwm;
+  private readonly dac: Dac;
   private readonly wave: Wave;
   private readonly pulse: Pulse;
   private readonly timers: Timers;
   private readonly alarm: Alarm;
+  readonly network: Net;
   private readonly store = new Uint8Array(STORE).fill(255);
   // How the time follows from the cycles, and the cycle its program started at, which that counts from.
   private from = {time: 0, cycles: 0};
   private started = 0;
   private cause: Cause = Cause.Supply;
   private asleep = false;
+  // Which pins wake it from a deep sleep, and at which level, and which of them did.
+  private wakers = {pins: [0, 0], high: false};
+  private woken = [0, 0];
+  // The time of day it was at time 0, in ms since 1970.
+  private born = Date.now();
   // What a pin nothing is joined to seems to be at: it wanders.
   private stray = 0.35;
   private noise = 1;
@@ -65,10 +75,22 @@ export class Rv32Machine implements Machine, Rv32Board {
     this.wires = [0, 1].map(number => new TwoWire(this, number, !!chip.pullsUp));
     this.spis = [0, 1].map(() => new Spi(this));
     this.pwm = new Pwm(this);
+    this.dac = new Dac(this);
     this.wave = new Wave(this);
     this.pulse = new Pulse(this);
     this.timers = new Timers(this);
     this.alarm = new Alarm(this, () => this.start(this.asleep ? Cause.Sleep : Cause.Crash));
+    this.network = new Net(event => this.events.network?.(event));
+    if (chip.pins) {
+      const registers = new PinRegisters(this.gpios, chip.pins);
+      cpu.registers = {
+        read: address => {
+          if (registers.isInput(address)) this.idle(LOOK);
+          return registers.read(address);
+        },
+        write: (address, bits) => registers.write(address, bits),
+      };
+    }
     cpu.onCall = () => this.call();
     cpu.onFault = fault => this.crash(fault);
     cpu.onStack = () => this.events.notice?.("stack");
@@ -80,7 +102,7 @@ export class Rv32Machine implements Machine, Rv32Board {
   }
 
   private get engines(): Engine[] {
-    return [...this.uarts, ...this.wires, ...this.spis, this.pwm, this.wave, this.pulse, this.timers, this.alarm];
+    return [...this.uarts, ...this.wires, ...this.spis, this.pwm, this.dac, this.wave, this.pulse, this.timers, this.alarm];
   }
 
   // --- What the program asks for ---
@@ -98,6 +120,7 @@ export class Rv32Machine implements Machine, Rv32Board {
     case Call.SleepUntil: return this.sleepUntil(whole(p, q));
     case Call.Round: return this.idle(ROUND);
     case Call.Wait: return this.wait(p);
+    case Call.Date: return this.count(this.born + this.timeAt(cpu.cycles) * 1000);
 
     case Call.Interrupts:
       x[10] = cpu.interruptible ? 1 : 0;
@@ -109,14 +132,17 @@ export class Rv32Machine implements Machine, Rv32Board {
       return undefined;
     case Call.Raise: return cpu.raise(p & 127);
     case Call.Heap:
-      cpu.floor = p;
+      if (q) cpu.floorAfter = p;
+      else cpu.floor = p;
       return undefined;
     case Call.Restart: return this.start(p === Cause.Watchdog ? Cause.Watchdog : Cause.Program);
     case Call.Cause:
-      x[10] = this.cause;
+      // Or which pins woke it.
+      if (p) [x[10], x[11]] = this.woken;
+      else x[10] = this.cause;
       return undefined;
     case Call.Stop: return cpu.fault("abort", 0);
-    case Call.DeepSleep: return this.sleepDeep(whole(p, q));
+    case Call.DeepSleep: return this.sleepDeep(whole(p, q), [r, x[13]], x[14] !== 0);
     case Call.Unique:
       x[10] = Math.floor(this.random() * 0x100000000);
       return undefined;
@@ -143,11 +169,15 @@ export class Rv32Machine implements Machine, Rv32Board {
     }
     case Call.PulseLength: return this.count(this.pulse.length / this.hertz * 1e6);
     case Call.Analog: return this.measure(p);
+    case Call.Dac: {
+      const gpio = this.gpios[p];
+      return gpio && this.dac.hold(gpio, Math.max(0, Math.min(1, q / Math.max(1, r))));
+    }
     case Call.Wave: {
       const gpio = this.gpios[p], bytes = this.memory(q, r);
       return gpio && bytes && this.wave.send(gpio, bytes, x[13], x[14], x[15]);
     }
-    default: return which >= Call.Timer ? this.keep(which) : which >= Call.WireBegin ? this.bus(which) : which >= Call.SerialBegin ? this.serial(which) : undefined;
+    default: return which >= Call.NetOn ? this.talk(which) : which >= Call.Timer ? this.keep(which) : which >= Call.WireBegin ? this.bus(which) : which >= Call.SerialBegin ? this.serial(which) : undefined;
     }
   }
 
@@ -214,6 +244,14 @@ export class Rv32Machine implements Machine, Rv32Board {
     }
     default:
     }
+  }
+
+  private talk(which: Call) {
+    const {cpu: {x}} = this, p = x[10], q = x[11], r = x[12];
+    if (which === Call.NetOut) return this.events.notice?.("internet");
+    const about = which === Call.NetOn || which === Call.NetRead || which === Call.NetWrite;
+    const bytes = this.memory(q, about ? r : 0);
+    if (bytes) x[10] = this.network.call(which, p, which === Call.NetRead ? x[13] : q, bytes);
   }
 
   // A piece of its memory: a pointer that isn't into it is as wrong here as anywhere.
@@ -286,6 +324,7 @@ export class Rv32Machine implements Machine, Rv32Board {
     if (pin.volts) return pin.volts();
     if (pin.drive === LOW) return 0;
     if (pin.drive === HIGH) return supply;
+    if (pin.drive === BETWEEN) return supply * pin.share;
     if (pin.drive !== FLOATING) return pin.high ? supply * 0.98 : 0;
     this.stray = Math.max(0.05, Math.min(0.9, this.stray + (this.random() - 0.5) * 0.08));
     return supply * this.stray;
@@ -297,7 +336,9 @@ export class Rv32Machine implements Machine, Rv32Board {
     const {cpu, chip} = this;
     this.cause = cause;
     this.asleep = false;
+    if (cause !== Cause.Sleep) this.woken = [0, 0];
     for (const engine of this.engines) engine.reset();
+    this.network.reset();
     for (const gpio of this.gpios) gpio.reset();
     cpu.reset();
     cpu.bytes.fill(0, RAM, RAM + chip.ram);
@@ -306,19 +347,40 @@ export class Rv32Machine implements Machine, Rv32Board {
     cpu.halt();
   }
 
-  private sleepDeep(micros: number) {
+  private sleepDeep(micros: number, pins: number[], high: boolean) {
     const {cpu} = this;
+    this.wakers = {pins, high};
+    this.woken = [0, 0];
     for (const engine of this.engines) engine.reset();
-    for (const gpio of this.gpios) gpio.reset();
+    this.network.reset();
+    for (const {number} of this.gpios) this.gpios[number].reset(!!(pins[number >> 5] >>> (number & 31) & 1));
     this.asleep = true;
     cpu.dead = true;
     cpu.sleep();
     if (micros > 0) this.alarm.startAt(cpu.cycles + micros * this.hertz / 1e6);
+    this.hearWakers();
+  }
+
+  // One of the pins it sleeps until may be at its level already, or gets there later.
+  private hearWakers() {
+    const {wakers: {pins, high}, gpios, cpu, hertz, woken} = this;
+    for (const gpio of gpios) {
+      const [word, bit] = [gpio.number >> 5, 1 << (gpio.number & 31)];
+      if (!(pins[word] & bit)) continue;
+      const hear = (now: boolean) => {
+        if (!this.asleep || now !== high) return;
+        // Only the first of them.
+        if (!woken[0] && !woken[1]) this.alarm.startAt(cpu.cycles + AWAKE * hertz);
+        woken[word] |= bit;
+      };
+      gpio.ears.add(hear);
+      hear(gpio.high);
+    }
   }
 
   private crash({kind, address, pc}: Fault) {
     const {chip: {restarts}, cpu, hertz} = this;
-    this.events.notice?.("crash");
+    this.events.notice?.("fault");
     if (!restarts) return;
     const [name, number] = CRASHES[kind], hex = (value: number) => `0x${value.toString(16).padStart(8, "0")}`;
     const text = restarts === "esp32"
@@ -367,7 +429,7 @@ export class Rv32Machine implements Machine, Rv32Board {
   // --- Going on in another circuit ---
 
   save(): MachineState {
-    const {cpu, chip: {ram}, from, started, cause, asleep, stray, noise} = this;
+    const {cpu, chip: {ram}, from, started, cause, asleep, stray, noise, wakers, woken, born} = this;
     const memory: Record<number, string> = {};
     for (let at = RAM; at < RAM + ram; at += PAGE) {
       const page = cpu.bytes.subarray(at, at + PAGE);
@@ -375,15 +437,15 @@ export class Rv32Machine implements Machine, Rv32Board {
     }
     return {
       memory, x: [...cpu.x], bits: [...cpu.bits], waiting: [...cpu.waiting], cpu: plainFields(cpu), gpios: this.gpios.map(plainFields), engines: this.engines.map(plainFields),
-      beats: this.pwm.kept, store: toBase64(this.store), from, started, cause, asleep, stray, noise,
+      beats: this.pwm.kept, net: this.network.kept, store: toBase64(this.store), from, started, cause, asleep, stray, noise, wakers, woken, born,
     };
   }
 
   restore(state: MachineState) {
     const {cpu, chip: {ram}} = this;
-    const {memory, x, bits, waiting, gpios, engines, beats, store, from, started, cause, asleep, stray, noise} = state as {
-      memory: Record<number, string>; gpios: Record<string, unknown>[]; engines: Record<string, unknown>[]; beats: Record<string, unknown>[]; store: string; from: Rv32Machine["from"];
-    } & Record<"x" | "bits" | "waiting", number[]> & Record<"started" | "cause" | "stray" | "noise", number> & {asleep: boolean};
+    const {memory, x, bits, waiting, gpios, engines, beats, net, store, from, started, cause, asleep, stray, noise, wakers, woken, born} = state as {
+      memory: Record<number, string>; gpios: Record<string, unknown>[]; engines: Record<string, unknown>[]; beats: Record<string, unknown>[]; net: object; store: string; from: Rv32Machine["from"]; wakers: Rv32Machine["wakers"]; woken: number[];
+    } & Record<"x" | "bits" | "waiting", number[]> & Record<"started" | "cause" | "stray" | "noise" | "born", number> & {asleep: boolean};
     cpu.bytes.fill(0, RAM, RAM + ram);
     for (const [at, page] of Object.entries(memory)) cpu.bytes.set(fromBase64(page), Number(at));
     takeFields(cpu, state.cpu as Record<string, unknown>);
@@ -393,11 +455,13 @@ export class Rv32Machine implements Machine, Rv32Board {
     this.gpios.forEach((gpio, i) => takeFields(gpio, gpios[i] ?? {}));
     this.engines.forEach((engine, i) => takeFields(engine, engines[i] ?? {}));
     this.store.set(fromBase64(store));
-    Object.assign(this, {from, started, cause, asleep, stray, noise});
+    Object.assign(this, {from, started, cause, asleep, stray, noise, wakers, woken: [...woken], born});
     cpu.schedule();
     for (const gpio of this.gpios) gpio.restored();
     for (const engine of this.engines) engine.restored();
     this.pwm.kept = beats;
+    this.network.kept = net;
+    if (asleep) this.hearWakers();
   }
 
   inherit({store}: MachineState) {

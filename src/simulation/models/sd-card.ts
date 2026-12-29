@@ -73,6 +73,9 @@ interface Talks {
   busyTo: number;
 }
 
+// Where the letters are in a piece of a long name.
+const LETTERS = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
+
 export interface CardFile {
   name: string;
   size: number;
@@ -121,15 +124,28 @@ export class SdCard {
   files(folder = "", cluster = VOLUME.root): CardFile[] {
     const list = this.chain(cluster);
     const found: CardFile[] = [];
+    // What there is so far of the long name of the next one, 13 letters a piece, its last piece first.
+    let long = "";
     for (let at = 0; at < list.length && list[at]; at += 32) {
       const entry = list.subarray(at, at + 32);
       const kind = entry[11];
-      // Wiped, a long name's piece, the volume's own name, or the folder itself and the one above it.
-      if (entry[0] === 0xe5 || kind === 0x0f || kind & 0x08 || entry[0] === 0x2e) continue;
-      const letters = (from: number, to: number) => String.fromCharCode(...entry.subarray(from, to)).trimEnd();
-      const ending = letters(8, 11);
-      const name = `${folder}${letters(0, 8)}${ending ? `.${ending}` : ""}`;
       const view = new DataView(entry.buffer, entry.byteOffset, 32);
+      if (kind === 0x0f && entry[0] !== 0xe5) {
+        const piece = LETTERS.map(where => String.fromCharCode(view.getUint16(where, true))).join("").split("\0")[0];
+        long = piece + (entry[0] & 0x40 ? "" : long);
+        continue;
+      }
+      const called = long;
+      long = "";
+      // Wiped, the volume's own name, or the folder itself and the one above it.
+      if (entry[0] === 0xe5 || kind & 0x08 || entry[0] === 0x2e) continue;
+      // A short name is in capitals, but for a mark that it, or its ending, is in small letters.
+      const letters = (from: number, to: number, small: number) => {
+        const text = String.fromCharCode(...entry.subarray(from, to)).trimEnd();
+        return entry[12] & small ? text.toLowerCase() : text;
+      };
+      const ending = letters(8, 11, 0x10);
+      const name = `${folder}${called || `${letters(0, 8, 0x08)}${ending ? `.${ending}` : ""}`}`;
       const first = view.getUint16(20, true) << 16 | view.getUint16(26, true);
       const size = view.getUint32(28, true);
       if (kind & 0x10) found.push(...(folder.length < 200 ? this.files(`${name}/`, first) : []));

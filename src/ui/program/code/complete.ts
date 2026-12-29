@@ -4,7 +4,7 @@ import {
 import {syntaxTree} from "@codemirror/language";
 import {type EditorState, Prec, StateEffect, StateField} from "@codemirror/state";
 import {EditorView, hoverTooltip, keymap} from "@codemirror/view";
-import {ARDUINO_CONSTANTS, ARDUINO_FUNCTIONS, ARDUINO_TYPES, LIBRARIES} from "../../../arduino";
+import {ARDUINO_CONSTANTS, ARDUINO_FUNCTIONS, ARDUINO_TYPES, type BoardKind, ESP32_CONSTANTS, ESP32_FUNCTIONS, kindOf, librariesFor} from "../../../arduino";
 import {analogName, canDim} from "../../../parts/microcontrollers";
 import {onScreen, type PinNote} from "./host";
 import {type Method, thingsIn} from "./methods";
@@ -43,14 +43,32 @@ function call(name: string, word: Word | undefined, section?: CompletionSection)
   return snippetCompletion(`${name}(${inside})`, {label: name, type: "function", detail: takes ?? "()", ...(section ? {section} : {}), ...info(word, name)});
 }
 
-const functions = ARDUINO_FUNCTIONS.map(name => call(name, arduinoWord(name), ARDUINO));
-const constants = ARDUINO_CONSTANTS.map((name): Completion => ({label: name, type: "constant", section: ARDUINO, ...info(arduinoWord(name), name)}));
 const types = [...ARDUINO_TYPES, "return", "break", "continue", "include", "define"].map((label): Completion => ({label, type: "keyword", section: WORDS, boost: -10}));
 const snippets = SNIPPETS.map(({label, detail, text}) => snippetCompletion(text, {label, detail, type: "keyword", section: WORDS}));
-const GENERAL: Completion[] = [...functions, ...constants, {label: "Serial", type: "variable", section: ARDUINO, ...info(arduinoWord("Serial"), "Serial")}, ...snippets, ...types];
-const GENERAL_NAMES = new Set(GENERAL.map(({label}) => label));
 
-const headers: Completion[] = LIBRARIES.flatMap(({name, about, headers: all}) =>
+interface Words {
+  constants: Completion[];
+  // All there is to offer where nothing in particular is wanted.
+  general: Completion[];
+  names: Set<string>;
+}
+function wordsOf(kind: BoardKind): Words {
+  const esp32 = kind === "esp32";
+  const functions = [...ARDUINO_FUNCTIONS, ...(esp32 ? ESP32_FUNCTIONS : [])].map(name => call(name, arduinoWord(name, kind), ARDUINO));
+  const constants = [...ARDUINO_CONSTANTS, ...(esp32 ? ESP32_CONSTANTS : [])].map((name): Completion => ({label: name, type: "constant", section: ARDUINO, ...info(arduinoWord(name, kind), name)}));
+  const general = [...functions, ...constants, {label: "Serial", type: "variable", section: ARDUINO, ...info(arduinoWord("Serial", kind), "Serial")}, ...snippets, ...types];
+  return {constants, general, names: new Set(general.map(({label}) => label))};
+}
+const known = new Map<BoardKind, Words>();
+// The kind of board the sketch in the editor is for, and its words.
+const kindNow = (): BoardKind => onScreen.host && kindOf(onScreen.host.board.id) || "avr";
+function wordsNow(): Words {
+  const kind = kindNow(), words = known.get(kind) ?? wordsOf(kind);
+  known.set(kind, words);
+  return words;
+}
+
+const headers = (kind: BoardKind): Completion[] => librariesFor(kind).flatMap(({name, about, headers: all}) =>
   all.map((header): Completion => ({label: header, type: "class", detail: name, info: about, boost: header.toLowerCase().startsWith(name.toLowerCase().slice(0, 4)) ? 1 : 0})));
 
 // --- Pins ---
@@ -59,11 +77,11 @@ type Needs = "any" | "dim" | "measure";
 // The functions whose first word is a pin, and what the pin has to be able to do.
 const TAKES_PIN: Record<string, Needs> = {
   pinMode: "any", digitalWrite: "any", digitalRead: "any", analogRead: "measure", analogWrite: "dim", tone: "any", noTone: "any", pulseIn: "any", pulseInLong: "any", shiftOut: "any", shiftIn: "any",
-  digitalPinToInterrupt: "any", attach: "any",
+  digitalPinToInterrupt: "any", attach: "any", analogReadMilliVolts: "measure", ledcAttach: "dim", ledcWrite: "dim", ledcWriteTone: "dim", ledcDetach: "dim", dacWrite: "any", touchRead: "any",
 };
 // What the second word of some can be.
 const TAKES_WORD: Record<string, string[]> = {
-  pinMode: ["OUTPUT", "INPUT", "INPUT_PULLUP"], digitalWrite: ["HIGH", "LOW"], pulseIn: ["HIGH", "LOW"], analogReference: ["DEFAULT", "INTERNAL", "EXTERNAL"],
+  pinMode: ["OUTPUT", "INPUT", "INPUT_PULLUP", "INPUT_PULLDOWN"], digitalWrite: ["HIGH", "LOW"], pulseIn: ["HIGH", "LOW"], analogReference: ["DEFAULT", "INTERNAL", "EXTERNAL"],
 };
 
 function pinCompletion({pin, name, on}: PinNote, needs: Needs): Completion | undefined {
@@ -85,7 +103,8 @@ function ownWords(code: string, typed: string): Completion[] {
   const called = new Set([...plain.matchAll(/\b[A-Za-z_]\w*\s+([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{/g)].map(([, name]) => name));
   const words = new Set(plain.match(/\b[A-Za-z_]\w{2,}\b/g));
   words.delete(typed);
-  return [...words].filter(word => !GENERAL_NAMES.has(word) && word !== "setup" && word !== "loop")
+  const {names} = wordsNow();
+  return [...words].filter(word => !names.has(word) && word !== "setup" && word !== "loop")
     .map(word => called.has(word) ? {...call(word, undefined, YOURS), detail: "()"} : {label: word, type: "variable", section: YOURS, boost: 5});
 }
 
@@ -99,12 +118,12 @@ function offered(context: CompletionContext): CompletionResult | null {
   const before = line.text.slice(0, pos - line.from);
 
   const include = /^\s*#\s*include\s*[<"]([\w./-]*)$/.exec(before);
-  if (include) return {from: pos - include[1].length, options: headers, validFor: /^[\w./-]*$/};
+  if (include) return {from: pos - include[1].length, options: headers(kindNow()), validFor: /^[\w./-]*$/};
   if (inTextOrComment(state, pos)) return null;
 
   const dot = /([A-Za-z_]\w*)\s*\.\s*(\w*)$/.exec(before);
   if (dot) {
-    const methods = thingsIn(`${state.doc.toString()}\n${onScreen.host?.others ?? ""}`).get(dot[1]);
+    const methods = thingsIn(`${state.doc.toString()}\n${onScreen.host?.others ?? ""}`, kindNow()).get(dot[1]);
     if (!methods) return null;
     return {from: pos - dot[2].length, options: methods.map((method: Method) => call(method.name, method)), validFor: /^\w*$/};
   }
@@ -114,14 +133,14 @@ function offered(context: CompletionContext): CompletionResult | null {
 
   const argument = /\b(\w+)\s*\(\s*(\w*)$/.exec(before);
   if (argument && Object.prototype.hasOwnProperty.call(TAKES_PIN, argument[1])) {
-    return {from: pos - argument[2].length, options: [...pinCompletions(TAKES_PIN[argument[1]]), ...words().filter(({type}) => type === "variable"), ...constants.filter(({label}) => label === "LED_BUILTIN")], validFor: /^\w*$/};
+    return {from: pos - argument[2].length, options: [...pinCompletions(TAKES_PIN[argument[1]]), ...words().filter(({type}) => type === "variable"), ...wordsNow().constants.filter(({label}) => label === "LED_BUILTIN")], validFor: /^\w*$/};
   }
   const second = /\b(\w+)\s*\([^(),]*,\s*(\w*)$/.exec(before);
   if (second && Object.prototype.hasOwnProperty.call(TAKES_WORD, second[1])) {
-    const wanted = TAKES_WORD[second[1]];
+    const wanted = TAKES_WORD[second[1]].filter(word => wordsNow().names.has(word));
     return {
       from: pos - second[2].length, validFor: /^\w*$/,
-      options: [...wanted.map((label, i): Completion => ({label, type: "constant", boost: 90 - i, ...info(arduinoWord(label), label)})), ...(second[2] ? words() : [])],
+      options: [...wanted.map((label, i): Completion => ({label, type: "constant", boost: 90 - i, ...info(arduinoWord(label, kindNow()), label)})), ...(second[2] ? words() : [])],
     };
   }
   // "const int ledPin = " and "#define BUTTON " name a pin.
@@ -140,7 +159,7 @@ function offered(context: CompletionContext): CompletionResult | null {
   if (/\d\w*$/.test(before) && !/[A-Za-z_]\w*$/.test(before)) return null;
   if (!explicit && /\b(?:int|long|float|double|char|bool|boolean|byte|word|String|void|uint\w+_t|int\w+_t|class|struct|enum)\s+\w*$/.test(before)) return null;
   if (/^\s*#\s*\w*$/.test(before)) return {from: pos - typed.length, options: types.filter(({label}) => label === "include" || label === "define"), validFor: /^\w*$/};
-  return {from: pos - typed.length, options: [...words(), ...GENERAL], validFor: /^\w*$/};
+  return {from: pos - typed.length, options: [...words(), ...wordsNow().general], validFor: /^\w*$/};
 }
 
 // Whoever types on without looking types the brackets too that a function picked came with. They're there
@@ -211,7 +230,7 @@ export const explanations = hoverTooltip((view, pos) => {
   const line = state.doc.lineAt(range.from);
   const before = line.text.slice(0, range.from - line.from);
   const owner = /([A-Za-z_]\w*)\s*\.\s*$/.exec(before)?.[1];
-  const word = owner ? thingsIn(state.doc.toString()).get(owner)?.find(method => method.name === name) : arduinoWord(name) ?? pinWord(name, before);
+  const word = owner ? thingsIn(state.doc.toString(), kindNow()).get(owner)?.find(method => method.name === name) : arduinoWord(name, kindNow()) ?? pinWord(name, before);
   if (!word) return null;
   return {pos: range.from, end: range.to, above: true, create: () => ({dom: told(word, name)})};
 }, {hoverTime: 350});

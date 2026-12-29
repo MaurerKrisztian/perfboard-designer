@@ -1,4 +1,5 @@
 import {Processor} from "../processor";
+import {REGISTERS} from "./registers";
 
 // Experimental processor for 32-bit boards. It runs RV32IMFD code with each board's timing
 // and peripherals (chips.ts). The Arduino core and editor integration are still pending.
@@ -27,6 +28,8 @@ export const RAM = 0x200000;
 const LEAVE = 4;
 // What an interrupt leaves on the stack: every register, and where the program was.
 const FRAME = 400;
+// How much longer it takes to get to one of the chip's registers than to its memory, in cycles.
+const REACH = 10;
 
 /** How many of its board's cycles things take. */
 export interface Rv32Speed {
@@ -86,9 +89,13 @@ export class Rv32Cpu extends Processor {
   pc = FLASH >> 2;
   // How low the stack may go: below that is the heap. It's told once when it does.
   floor = RAM;
+  /** The same for who goes on once the interrupt that's being seen to is left: it's on a stack of its own. */
+  floorAfter = 0;
   onStack?: () => void;
   /** What an ECALL asks for: which is in x17, and what about in x10 and on, where the answer goes. */
   onCall: () => void = () => undefined;
+  /** What's at the addresses of the chip's registers, a word each. None: nothing is. */
+  registers?: {read(address: number): number; write(address: number, value: number): void};
   /** It can't go on: it's stopped, unless this starts it again. */
   onFault?: (fault: Fault) => void;
   // It has come to a stop.
@@ -123,6 +130,7 @@ export class Rv32Cpu extends Processor {
     this.asleep = this.dead = this.interruptible = false;
     this.handler = 0;
     this.floor = RAM;
+    this.floorAfter = 0;
   }
 
   // --- Interrupts ---
@@ -180,6 +188,8 @@ export class Rv32Cpu extends Processor {
     this.pc = words[at] >>> 2;
     for (let i = 1; i < 32; i++) x[i] = words[at + i];
     for (let i = 0; i < 64; i++) bits[i] = words[at + 32 + i];
+    if (this.floorAfter) this.floor = this.floorAfter;
+    this.floorAfter = 0;
     this.interruptible = true;
     this.cycles += 16 + 8 * this.speed.step;
     this.limit = 0;
@@ -199,8 +209,13 @@ export class Rv32Cpu extends Processor {
     this.onStack?.();
   }
 
-  // An address that isn't a multiple of what's read there, or that isn't in its memory.
+  // An address that isn't a multiple of what's read there, that's one of the chip's registers, or that isn't in
+  // its memory.
   private load(at: number, size: number): number {
+    if (this.registers && at >= REGISTERS) {
+      this.cycles += REACH;
+      return this.registers.read(at & ~3) >>> 8 * (at & 3);
+    }
     if (at < FLASH || at + size > RAM + this.ram) {
       this.fault("read", at);
       return 0;
@@ -211,6 +226,10 @@ export class Rv32Cpu extends Processor {
   }
 
   private store(at: number, size: number, value: number) {
+    if (this.registers && at >= REGISTERS) {
+      this.cycles += REACH;
+      return this.registers.write(at & ~3, value << 8 * (at & 3));
+    }
     if (at < RAM || at + size > RAM + this.ram) return this.fault("write", at);
     for (let i = 0; i < size; i++) this.bytes[at + i] = value >> 8 * i;
   }
@@ -284,8 +303,9 @@ export class Rv32Cpu extends Processor {
         if ((at & 3) === 0 && at - FLASH >>> 0 < readable) x[a] = words[at >> 2];
         else {
           this.pc = pc;
+          this.cycles = cycles;
           x[a] = this.load(at >>> 0, 4);
-          if (this.dead) limit = 0;
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -294,8 +314,10 @@ export class Rv32Cpu extends Processor {
         if (at - FLASH >>> 0 < readable) x[a] = op === Op.Lbu ? bytes[at] : bytes[at] << 24 >> 24;
         else {
           this.pc = pc;
-          this.load(at >>> 0, 1);
-          limit = 0;
+          this.cycles = cycles;
+          const value = this.load(at >>> 0, 1);
+          x[a] = op === Op.Lbu ? value & 255 : value << 24 >> 24;
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -305,8 +327,9 @@ export class Rv32Cpu extends Processor {
         if ((at & 1) === 0 && at - FLASH >>> 0 < readable) value = halves[at >> 1];
         else {
           this.pc = pc;
-          value = this.load(at >>> 0, 2);
-          if (this.dead) limit = 0;
+          this.cycles = cycles;
+          value = this.load(at >>> 0, 2) & 0xffff;
+          ({cycles, limit} = this);
         }
         x[a] = op === Op.Lhu ? value : value << 16 >> 16;
         break;
@@ -316,8 +339,9 @@ export class Rv32Cpu extends Processor {
         if ((at & 3) === 0 && at - RAM >>> 0 < ram) words[at >> 2] = x[c];
         else {
           this.pc = pc;
+          this.cycles = cycles;
           this.store(at >>> 0, 4, x[c]);
-          if (this.dead) limit = 0;
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -326,8 +350,9 @@ export class Rv32Cpu extends Processor {
         if (at - RAM >>> 0 < ram) bytes[at] = x[c];
         else {
           this.pc = pc;
-          this.store(at >>> 0, 1, 0);
-          limit = 0;
+          this.cycles = cycles;
+          this.store(at >>> 0, 1, x[c] & 255);
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -336,8 +361,9 @@ export class Rv32Cpu extends Processor {
         if ((at & 1) === 0 && at - RAM >>> 0 < ram) halves[at >> 1] = x[c];
         else {
           this.pc = pc;
-          this.store(at >>> 0, 2, x[c]);
-          if (this.dead) limit = 0;
+          this.cycles = cycles;
+          this.store(at >>> 0, 2, x[c] & 0xffff);
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -388,8 +414,9 @@ export class Rv32Cpu extends Processor {
         if ((at & 3) === 0 && at - FLASH >>> 0 < readable) bits[a] = words[at >> 2];
         else {
           this.pc = pc;
+          this.cycles = cycles;
           bits[a] = this.load(at >>> 0, 4);
-          if (this.dead) limit = 0;
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -398,8 +425,9 @@ export class Rv32Cpu extends Processor {
         if ((at & 3) === 0 && at - RAM >>> 0 < ram) words[at >> 2] = bits[c];
         else {
           this.pc = pc;
+          this.cycles = cycles;
           this.store(at >>> 0, 4, bits[c]);
-          if (this.dead) limit = 0;
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -410,9 +438,10 @@ export class Rv32Cpu extends Processor {
           bits[to + 1] = words[(at >> 2) + 1];
         } else {
           this.pc = pc;
+          this.cycles = cycles;
           bits[to] = this.load(at >>> 0, 4);
           bits[to + 1] = this.load((at >>> 0) + 4, 4);
-          if (this.dead) limit = 0;
+          ({cycles, limit} = this);
         }
         break;
       }
@@ -423,9 +452,10 @@ export class Rv32Cpu extends Processor {
           words[(at >> 2) + 1] = bits[from + 1];
         } else {
           this.pc = pc;
+          this.cycles = cycles;
           this.store(at >>> 0, 4, bits[from]);
           this.store((at >>> 0) + 4, 4, bits[from + 1]);
-          if (this.dead) limit = 0;
+          ({cycles, limit} = this);
         }
         break;
       }

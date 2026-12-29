@@ -1,4 +1,5 @@
-import type {Target} from "./boards";
+import type {AvrTarget} from "./boards";
+import {type Maker, SYSTEM, type Unit, WARNINGS} from "./maker";
 import type {Files} from "./pack";
 import type {InputFile} from "./toolchain";
 
@@ -6,31 +7,12 @@ import type {InputFile} from "./toolchain";
 // asked with -### and Arduino's own options (platform.txt of the AVR boards), but for its link-time
 // optimizer, which this compiler is built without.
 
-const SYSTEM = "/sys";
-
-/** What's told to the compiler of a file. */
-export interface Unit {
-  // Where it is, and whether it's C rather than C++.
-  file: string;
-  c?: boolean;
-  // Said aloud: what looks like a mistake but compiles. Only for what the user wrote.
-  warn?: boolean;
-  // The folders of the libraries it may include.
-  includes: readonly string[];
-}
-
-// The warnings that tell a beginner something, and none about style.
-const WARNINGS = [
-  "-Wreturn-type", "-Wparentheses", "-Wuninitialized", "-Wmaybe-uninitialized", "-Warray-bounds", "-Wsequence-point", "-Wdiv-by-zero", "-Wmisleading-indentation",
-  "-Wempty-body", "-Wbool-compare", "-Wlogical-not-parentheses", "-Waddress", "-Wformat", "-Wunused-value", "-Wint-to-pointer-cast", "-Wtype-limits", "-Wduplicated-cond",
-];
-
-export class AvrMaker {
+export class AvrMaker implements Maker {
   readonly packs = {tools: "avrTools", c: "avrC", files: "avrFiles"} as const;
   private readonly lib: string;
   private readonly core: string;
 
-  constructor(private readonly target: Target, private readonly mhz: number) {
+  constructor(private readonly target: AvrTarget, private readonly mhz: number) {
     this.lib = `${SYSTEM}/lib/${target.avr.libraries ?? target.avr.family}`;
     this.core = `${target.variant}-${mhz}`;
   }
@@ -73,5 +55,9 @@ export class AvrMaker {
   /** What's compiled already of a library that comes with the core: Wire's one file in C. */
   ready(library: string, path: string): string | undefined {
     return library === "Wire" && path === "utility/twi.c" ? `${SYSTEM}/cores/${this.core}-twi.o` : undefined;
+  }
+
+  used(): string[] {
+    return [];
   }
 }

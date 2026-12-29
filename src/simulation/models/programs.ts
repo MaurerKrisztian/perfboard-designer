@@ -1,4 +1,4 @@
-import {type Drive, type Firmware, FLOATING, HIGH, LOW, type Machine, type MachineNotice, type MachineState, type McuPin, PULLED_DOWN, PULLED_UP, startMachine} from "../../emulator";
+import {BETWEEN, type Drive, type Firmware, FLOATING, HIGH, LOW, type Machine, type MachineNotice, type MachineState, type McuPin, type NetworkAsk, type NetworkEvent, PULLED_DOWN, PULLED_UP, startMachine} from "../../emulator";
 import type {Circuit, Processor, Terminal, Watch} from "../engine/circuit";
 import type {Driver} from "../engine/devices";
 import {type SerialOutput, SerialText} from "./serial-text";
@@ -45,15 +45,17 @@ export class RunningProgram implements Processor {
 
   static start(firmware: Firmware, circuit: Circuit, supply: {rail: Terminal; ground: Terminal}, before?: ProgramMemory): RunningProgram | undefined {
     const program: {current?: RunningProgram} = {};
+    const network: NetworkEvent[] = [];
     const machine = startMachine(firmware, {
+      network: event => network.push(event),
       serial: bytes => program.current?.send(bytes),
       notice: kind => program.current?.notices.add(kind),
     });
-    return machine && (program.current = new RunningProgram(firmware, machine, circuit, supply, before));
+    return machine && (program.current = new RunningProgram(firmware, machine, network, circuit, supply, before));
   }
 
   private constructor(
-    firmware: Firmware, machine: Machine, private readonly circuit: Circuit, private readonly supply: {rail: Terminal; ground: Terminal}, before?: ProgramMemory,
+    firmware: Firmware, machine: Machine, private readonly network: NetworkEvent[], private readonly circuit: Circuit, private readonly supply: {rail: Terminal; ground: Terminal}, before?: ProgramMemory,
   ) {
     this.machine = machine;
     this.name = nameOf(firmware);
@@ -94,7 +96,10 @@ export class RunningProgram implements Processor {
     const {circuit} = this;
     const watch = listen(() => pin.high, high => circuit.tells ? circuit.tells(this, () => pin.hear(high)) : pin.hear(high));
     this.joined.set(pin, {watch, driver});
-    const show = (now: Drive) => driver?.drive(now === HIGH ? true : now === LOW ? false : undefined, now === PULLED_UP ? true : now === PULLED_DOWN ? false : undefined);
+    const show = (now: Drive) => {
+      if (now === BETWEEN) driver?.hold(pin.share);
+      else driver?.drive(now === HIGH ? true : now === LOW ? false : undefined, now === PULLED_UP ? true : now === PULLED_DOWN ? false : undefined);
+    };
     pin.outside = show;
     // One that goes on from before has it set already.
     if (pin.drive !== FLOATING) show(pin.drive);
@@ -104,6 +109,11 @@ export class RunningProgram implements Processor {
   /** Whether its chip has a pin of that name that a program can do something with. */
   has(name: string): boolean {
     return this.machine.pins.has(name);
+  }
+
+  /** Something of the board's own holds a pin high or low that nothing is wired to. */
+  hold(name: string, high: boolean) {
+    this.machine.pins.get(name)?.hear(high);
   }
 
   /** Tells what the program does with a pin that nothing is wired to, now and each time it's something else. */
@@ -143,6 +153,21 @@ export class RunningProgram implements Processor {
     if (!this.running) return;
     this.talked.rx = this.machine.time;
     this.machine.type(bytes);
+  }
+
+  // --- Its network, for a chip that has WiFi ---
+
+  /** What it did there since this was last asked. */
+  takeNetwork(): NetworkEvent[] {
+    return this.network.splice(0);
+  }
+
+  /** Someone there connects to it, sends it something or hangs up. */
+  net(ask: NetworkAsk) {
+    const {network} = this.machine;
+    if (ask.kind === "open") network?.open(ask.id, ask.port);
+    else if (ask.kind === "data") network?.send(ask.id, ask.bytes);
+    else network?.close(ask.id);
   }
 
   get sleeping(): boolean {

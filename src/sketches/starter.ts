@@ -1,6 +1,7 @@
-import {analogName, canDim, type Microcontroller} from "../parts/microcontrollers";
+import {analogName, canDim, isEsp32, type Microcontroller} from "../parts/microcontrollers";
 import type {SimNetlist, SimPart} from "../simulation";
 import {type Device, devicesOn, type Role} from "./devices";
+import {forEsp32} from "./esp32";
 import {colorSaid, partSaid, type WiredPin, wiredPins, wiredTo} from "./wiring";
 
 // A sketch written for a circuit: every part a program can work does something in it at once, worked by
@@ -82,7 +83,7 @@ type Recipe<R extends Role> = (draft: Draft, devices: Device[], board: Microcont
 
 // What a pin measures up to, in volts: the chip's own supply.
 const supply = ({id}: Microcontroller) => /^(?:uno|nano|mega|micro|pro-m|atm|attiny)/.test(id) ? "5.0" : "3.3";
-const most = ({id}: Microcontroller) => /^(?:esp32|feather-(?:esp32|huzzah32))/.test(id) ? 4095 : 1023;
+const most = (board: Microcontroller) => isEsp32(board) ? 4095 : 1023;
 
 function level(draft: Draft, {part, pins, falls}: Device, wanted: string, said: string, board: Microcontroller) {
   const pin = draft.pin(wanted, Object.values(pins)[0], partSaid(part));
@@ -137,7 +138,7 @@ const READS: Partial<Record<Role, Recipe<Role>>> = {
   lm35(draft, [{part, pins}], board) {
     const pin = draft.pin("sensor", pins.OUT, partSaid(part));
     const value = draft.name("temperature");
-    draft.reads.push(`float ${value} = analogRead(${pin}) * ${supply(board)} / ${most(board)} * 100;  // 10 mV for each °C`);
+    draft.reads.push(`float ${value} = ${isEsp32(board) ? `analogReadMilliVolts(${pin}) / 10.0` : `analogRead(${pin}) * ${supply(board)} / ${most(board)} * 100`};  // 10 mV for each °C`);
     draft.sources.push({kind: "degrees", value, said: "the temperature"});
     draft.readings.push({name: value, value, unit: "C"});
   },
@@ -468,13 +469,31 @@ const WORKS: [Role, Recipe<Role>][] = [
     } else if (knob) draft.acts.push([`// ${capital(knob.said)} picks the digit.`, `showDigit(map(${knob.value}, 0, 1023, 0, 9));`]);
     else draft.acts.push(["// Counts up, twice a second.", "showDigit((millis() / 500) % 10);"]);
   }],
-  ["max7219", (draft, [{part, pins}]) => {
+  ["max7219", (draft, [{part, pins}], board) => {
+    if (isEsp32(board)) {
+      esp32Digits(draft, part, pins);
+      return;
+    }
     draft.includes.add("LedControl.h");
     draft.things.push(`LedControl display(${pins.DIN}, ${pins.CLK}, ${pins.LOAD}, 1);  // ${partSaid(part)}`);
     draft.setup.push("display.shutdown(0, false);", "display.setIntensity(0, 8);", "display.clearDisplay(0);");
     draft.acts.push(["// Counts up on its first digits.", "long number = millis() / 100;", "for (int i = 0; i < 4; i++) {", "  display.setDigit(0, i, number % 10, false);", "  number /= 10;", "}"]);
   }],
 ];
+
+// A MAX7219 without LedControl, which only knows an AVR's pins.
+function esp32Digits(draft: Draft, part: SimPart, pins: Record<string, string>) {
+  const [data, clock, load] = [draft.pin("data", pins.DIN, partSaid(part)), draft.pin("clock", pins.CLK), draft.pin("load", pins.LOAD)];
+  draft.setup.push(
+    ...[data, clock, load].map(name => `pinMode(${name}, OUTPUT);`),
+    "tell(0x0F, 0);     // not testing its LEDs", "tell(0x09, 0xFF);  // it's sent numbers", "tell(0x0B, 3);     // four digits", "tell(0x0A, 8);     // half as bright as it can", "tell(0x0C, 1);     // on",
+  );
+  draft.functions.push([
+    "// Sets one of the chip's registers: 1 to 8 are its digits.", "void tell(byte what, byte value) {", `  digitalWrite(${load}, LOW);`, `  shiftOut(${data}, ${clock}, MSBFIRST, what);`, `  shiftOut(${data}, ${clock}, MSBFIRST, value);`,
+    `  digitalWrite(${load}, HIGH);`, "}",
+  ]);
+  draft.acts.push(["// Counts up on its first digits.", "long number = millis() / 100;", "for (int i = 1; i <= 4; i++) {", "  tell(i, number % 10);", "  number /= 10;", "}"]);
+}
 
 // A relay, a motor or something else behind a transistor.
 function switched(draft: Draft, device: Device, name: string, board: Microcontroller) {
@@ -546,7 +565,8 @@ export function starterSketch(netlist: SimNetlist, id: string, board: Microcontr
   for (const [role, work] of WORKS) if (of(role).length) work(draft, of(role), board, role);
   for (const device of of("lcd").slice(0, 1)) lcd(draft, device);
   if (of("oled").length) oled(draft);
-  return written(draft, netlist, pins, tiny).replace("PIXELS", String(chained(netlist)));
+  const text = written(draft, netlist, pins, tiny).replace("PIXELS", String(chained(netlist)));
+  return isEsp32(board) ? forEsp32(text, board) : text;
 }
 
 const chained = ({parts}: SimNetlist) => Math.max(1, parts.filter(({definitionId}: SimPart) => definitionId === "ws2812d-f5").length);
