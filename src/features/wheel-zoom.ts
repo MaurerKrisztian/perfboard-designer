@@ -28,6 +28,23 @@ export function toggleWheelZoomModifier() {
   notifyEditorChanged();
 }
 
+export function isWheelPan(e: WheelEvent): boolean {
+  return ViewState.requireAltForZoom && !e.altKey && !e.ctrlKey && !e.metaKey;
+}
+
+// The schematic and 3D camera move their content in the opposite direction
+// to the scroll offset. The flat board uses native scrolling instead.
+export function wheelPan(e: WheelEvent, canvas: HTMLCanvasElement) {
+  if (!isWheelPan(e)) return;
+  e.preventDefault();
+  const mode = e.deltaMode;
+  const scale = mode === 1 ? 16 : 1;
+  return {
+    dx: -e.deltaX * (mode === 2 ? canvas.clientWidth : scale),
+    dy: -e.deltaY * (mode === 2 ? canvas.clientHeight : scale),
+  };
+}
+
 // Leave ordinary scrolling to the viewport when the modifier is required.
 // Ctrl-wheel can be a trackpad pinch, so keep it from zooming the browser.
 export function wheelZoomPixels(e: WheelEvent): number {

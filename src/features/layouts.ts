@@ -164,7 +164,8 @@ function heldFromActive(): HeldLayout {
   const viewport = Canvas.isAttached ? Canvas.viewport : undefined;
   return {
     ...activeLayout(),
-    view: {zoom: ViewState.zoom, fitMode: ViewState.fitMode, scrollLeft: viewport?.scrollLeft ?? 0, scrollTop: viewport?.scrollTop ?? 0},
+    view: {zoom: ViewState.zoom, fitMode: ViewState.fitMode, wheelPan: viewport?.classList.contains("wheel-pan") ?? false,
+      scrollLeft: viewport?.scrollLeft ?? 0, scrollTop: viewport?.scrollTop ?? 0},
   };
 }
 
@@ -209,6 +210,7 @@ function restoreView(view: HeldLayout["view"]) {
     void import("./zoom").then(({fitToScreen}) => requestAnimationFrame(() => fitToScreen(true)));
     return;
   }
+  Canvas.viewport.classList.toggle("wheel-pan", view.wheelPan);
   ViewState.zoom = view.zoom;
   ViewState.fitMode = false;
   applyCanvasResolution(ViewState.zoom);

@@ -1145,6 +1145,17 @@ button.preset-btn:hover {
   box-shadow: 0 2px 6px #0005;
 }
 
+/* Let the board scroll as far as the middle of the work area on each axis. */
+#canvas-container.wheel-pan {
+  container-type: size;
+  overflow-anchor: none;
+}
+
+.wheel-pan #canvasZoomWrapper {
+  margin: 50cqh 50cqw;
+  flex: none;
+}
+
 #canvasZoomWrapper {
   position: relative;
   display: inline-block;

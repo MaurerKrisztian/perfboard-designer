@@ -1,9 +1,10 @@
-import {wheelZoomFactor, wheelZoomPixels} from "./wheel-zoom";
+import {isWheelPan, wheelZoomFactor, wheelZoomPixels} from "./wheel-zoom";
 import type {IDot} from "../interfaces/dot.interface";
 import {Canvas} from "../state/Canvas";
 import {ViewState} from "../state/ViewState";
 import {applyCanvasResolution} from "./canvas-sizing";
 import {onBoardMarginChange, redrawCanvas} from "./draw-canvas";
+import {notifyEditorChanged} from "./editor-events";
 import {navigationOverride} from "./board-navigation";
 
 // How big the board is shown (ViewState.zoom, 1 = 100%), and the zoom controls: the buttons,
@@ -96,6 +97,7 @@ export function fitToScreen(force?: boolean) {
   }
   const fitScale = fitZoom();
   if (fitScale === undefined) return;
+  Canvas.viewport.classList.remove("wheel-pan");
   ViewState.fitMode = true;
   setZoom(fitScale);
 }
@@ -135,6 +137,21 @@ export function keepFitAsMarginChanges() {
 export function attachWheelZoom(stage: HTMLElement): () => void {
   let pending: {zoom: number; x: number; y: number} | undefined;
   const onWheel = (e: WheelEvent) => {
+    if (!ViewState.board3d && isWheelPan(e) && Canvas.isAttached &&
+        (e.target === Canvas.c || e.target === Canvas.viewport || e.target === Canvas.c.parentElement)) {
+      // Give a fitted board room to scroll without moving it as the margins appear.
+      const viewport = Canvas.viewport;
+      if (!viewport.classList.contains("wheel-pan")) {
+        const before = Canvas.c.getBoundingClientRect();
+        viewport.classList.add("wheel-pan");
+        const after = Canvas.c.getBoundingClientRect();
+        viewport.scrollLeft += after.left - before.left;
+        viewport.scrollTop += after.top - before.top;
+        ViewState.fitMode = false;
+        notifyEditorChanged();
+      }
+      return;
+    }
     // Firefox binds even vertical Alt-wheel to history. Catch it over the padding
     // and floating controls too, but leave ordinary scrolling there alone.
     if (e.target !== Canvas.c && !e.altKey) return;

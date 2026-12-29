@@ -1,4 +1,4 @@
-import {wheelZoomFactor, wheelZoomPixels} from "../wheel-zoom";
+import {wheelPan, wheelZoomFactor, wheelZoomPixels} from "../wheel-zoom";
 import {symbolTextPlaces} from "../../project-file/schematic/schematic-symbols";
 import {symbolBox} from "../../board-render";
 import {samePoint, SavedSchematic, SchematicPoint} from "../../project-file/schematic/schematic-file";
@@ -400,6 +400,10 @@ function onDoubleClick(e: MouseEvent) {
 
 // The wheel zooms about the pointer, smoothly for a trackpad's small steps.
 function onWheel(e: WheelEvent) {
+  const canvas = schematicCanvas();
+  if (!canvas) return;
+  const pan = wheelPan(e, canvas);
+  if (pan) return panSchematicBy(pan.dx, pan.dy);
   const pixels = wheelZoomPixels(e);
   if (!pixels) return;
   const at = canvasPoint(e);
