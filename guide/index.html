@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-27",
+          "dateModified": "2026-12-29",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -1125,10 +1125,25 @@
             remove passwords and other secrets before sharing it.
           </p>
           <p>
-            Sketches run on supported AVR boards, including the Nano, Micro, Pro Micro, Pro Mini and Feather 32u4,
+            Sketches run on ESP32 boards (the DevKits, S3, C3 and the Feathers) and on supported AVR boards,
+            including the Nano, Micro, Pro Micro, Pro Mini and Feather 32u4,
             and on bare ATmega328P and supported ATtiny chips. ATtiny simulation doesn't yet support I2C or SPI.
-            For 32-bit boards such as the ESP32 and Pico, you can edit and download code, and set wired pins
+            For the other 32-bit boards, such as the Pico and the Blue Pill, you can edit and download code, and set wired pins
             by hand to high, low, blink or PWM.
+          </p>
+          <p id="esp32">
+            <strong>Run an ESP32 with a web page.</strong> Place an ESP32 DevKit, open <strong>Code</strong>, choose
+            <strong>Web switch</strong> from the examples and press <strong>Run</strong>. The board joins a simulated WiFi (use a dummy
+            name and a dummy password of at least eight characters), and the page it serves opens in the <strong>Web page</strong> tab under the
+            code: press its button and the LED on the board lights. Forms, live updates and web sockets work too. While the simulator runs,
+            <strong>Web page</strong> in its bar opens it as well. Other examples use touch pins, tasks, deep sleep,
+            the RGB light of an S3 or C3 and the BOOT button. For a finished project, open the
+            <strong>WiFi weather station</strong> from the example projects.
+          </p>
+          <p>
+            There's no internet in the simulation, so a sketch that fetches a page or connects to a server elsewhere is told it
+            can't. Serve scripts, fonts and images from the sketch or include them inline. Each page or file can be up to 4 MiB.
+            Bluetooth isn't simulated. To try the sketch on hardware, download it and enter your WiFi credentials only in your local copy in the Arduino IDE.
           </p>
           <p>
             The page a <a href="#saving">view link</a> opens has it too, as <strong>See it run</strong>, so anyone you
