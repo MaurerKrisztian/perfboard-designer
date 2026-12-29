@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <!-- Google Analytics, only once the visitor accepts it: consent.js -->
+    <script src="../consent.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Where the builds site's readers sign in, in a small window it opens (src/sign-in-page/). -->
+    <meta name="robots" content="noindex" />
+    <title>Sign in | Perfboard Designer</title>
+    <meta name="theme-color" content="#0b1411" />
+    <link rel="icon" type="image/png" href="../favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" />
+  <script type="module" crossorigin src="../assets/signIn.bba60277.js"></script>
+  <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill.c7c6310f.js">
+  <link rel="modulepreload" crossorigin href="../assets/project-storage.c703ca11.js">
+  <link rel="modulepreload" crossorigin href="../assets/google-sign-in.6a05152b.js">
+  <link rel="stylesheet" href="../assets/index.b59d5e21.css">
+</head>
+
+<body>
+  <main>
+    <p class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#d08c4c"/><circle cx="16" cy="16" r="6" fill="#0b1411"/></svg>Perfboard Designer</p>
+    <section id="guest" hidden>
+      <h1>Sign in to react and comment</h1>
+      <p>One account for the designer and the community builds. Nobody there sees your Google name or email address.</p>
+      <div id="googleButton"></div>
+    </section>
+    <section id="account" hidden>
+      <h1>You're signed in</h1>
+      <p>As <b id="email"></b>. You can close this page.</p>
+      <button type="button" id="signOut">Sign out</button>
+    </section>
+    <p id="status" role="status">One moment…</p>
+    <p class="small"><a href="../privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+  
+</body>
+</html>
