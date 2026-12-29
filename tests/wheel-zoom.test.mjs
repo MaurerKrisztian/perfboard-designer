@@ -49,3 +49,34 @@ test("History swipe protection follows the saved zoom preference through Option 
   toggleWheelZoomModifier();
   assert.ok(!classes.has("require-alt-wheel-zoom"));
 });
+
+test("Board stage cancels Firefox Alt-wheel history over padding and overlays", async t => {
+  globalThis.matchMedia = () => ({matches: false});
+  let frames = 0;
+  globalThis.requestAnimationFrame = () => ++frames;
+  t.after(() => {
+    delete globalThis.matchMedia;
+    delete globalThis.requestAnimationFrame;
+    ViewState.requireAltForZoom = false;
+    ViewState.board3d = false;
+  });
+  const {attachWheelZoom} = await vite.ssrLoadModule("/src/features/zoom.ts");
+  const stage = new EventTarget();
+  const detach = attachWheelZoom(stage);
+  function scroll(altKey, deltaY) {
+    const event = Object.assign(new Event("wheel", {cancelable: true}), {altKey, deltaY});
+    stage.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  ViewState.requireAltForZoom = true;
+  assert.equal(scroll(false, 120), false);
+  ViewState.board3d = true;
+  assert.equal(scroll(true, 120), true);
+  assert.equal(frames, 0);
+  ViewState.board3d = false;
+  assert.equal(scroll(true, 120), true);
+  assert.equal(scroll(true, -120), true);
+  assert.equal(frames, 1);
+  detach();
+  assert.equal(scroll(true, 120), false);
+});

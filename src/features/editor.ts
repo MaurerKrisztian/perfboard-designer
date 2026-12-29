@@ -5,7 +5,7 @@ import {redrawCanvas} from "./draw-canvas";
 import {attachMouseInput} from "./select";
 import {attachTouchInput} from "./board-touch";
 import {attachHover} from "./hover";
-import {attachWheelZoom, fitToScreen, keepFitAsMarginChanges, watchDevicePixelRatio} from "./zoom";
+import {fitToScreen, keepFitAsMarginChanges, watchDevicePixelRatio} from "./zoom";
 import {listenForShortcuts} from "./shortcut-keys";
 import {registerEditorShortcuts} from "./keyboard-shortcuts";
 import {listenForWireDragKeys} from "./wire-drag";
@@ -35,11 +35,11 @@ import {trackBuildPosts} from "./build-posts/build-posts";
 // the functions of the feature modules, and it hears about changes through editor-events.ts.
 
 // Hands the board's canvas, and the scrolling viewport it sits in, to the editor: it draws the
-// board there and takes the mouse, pen, finger and wheel input on it. Returns a function that
+// board there and takes the mouse, pen and finger input on it. Returns a function that
 // detaches the input again (the element may be replaced).
 export function attachBoard(canvas: HTMLCanvasElement, viewport: HTMLElement): () => void {
   Canvas.attach(canvas, viewport);
-  const detachers = [attachMouseInput(canvas), attachTouchInput(canvas), attachHover(canvas), attachWheelZoom(canvas)];
+  const detachers = [attachMouseInput(canvas), attachTouchInput(canvas), attachHover(canvas)];
   applyCanvasResolution(ViewState.zoom);
   redrawCanvas();
   return () => detachers.forEach(detach => detach());

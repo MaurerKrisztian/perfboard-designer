@@ -1,6 +1,6 @@
-import {useEffect} from "react";
+import {useEffect, useRef} from "react";
 import {Canvas} from "../../state/Canvas";
-import {fitToScreen} from "../../features/zoom";
+import {attachWheelZoom, fitToScreen} from "../../features/zoom";
 import {useEditor} from "../hooks/use-editor";
 import {usePhoneLayout} from "../hooks/use-media-query";
 import {BoardToolbar} from "./BoardToolbar";
@@ -27,12 +27,16 @@ import {SimulationLayer} from "../simulation/SimulationLazy";
 export function BoardWorkspace({hidden = false, focused = false}: {hidden?: boolean; focused?: boolean}) {
   const phone = usePhoneLayout();
   const board3d = useEditor(() => ViewState.board3d);
+  const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (stage.current) return attachWheelZoom(stage.current);
+  }, []);
   useFitWholeBoardOnPhone(phone, hidden);
   return (
     <section className="canvas-viewport" id="canvasViewportSection" hidden={hidden} data-focused={focused}
       onPointerDownCapture={() => focusWorkspace("board")}>
       {!phone && <BoardToolbar/>}
-      <div className="board-stage" id="boardStage">
+      <div ref={stage} className="board-stage" id="boardStage">
         {phone && <BoardToolbar/>}
         <BoardCanvas hidden={board3d}/>
         {board3d && <Board3dView/>}

@@ -132,9 +132,17 @@ export function keepFitAsMarginChanges() {
 
 // Mouse wheel zoom, anchored to the cursor so the point under it stays put, and coalesced to at
 // most one resize and redraw per frame. Returns a function that detaches it again.
-export function attachWheelZoom(canvas: HTMLCanvasElement): () => void {
+export function attachWheelZoom(stage: HTMLElement): () => void {
   let pending: {zoom: number; x: number; y: number} | undefined;
   const onWheel = (e: WheelEvent) => {
+    // Firefox binds even vertical Alt-wheel to history. Catch it over the padding
+    // and floating controls too, but leave ordinary scrolling there alone.
+    if (e.target !== Canvas.c && !e.altKey) return;
+    if (ViewState.board3d) {
+      // The 3D canvas handles its own zoom after capture.
+      e.preventDefault();
+      return;
+    }
     const pixels = wheelZoomPixels(e);
     if (!pixels) return;
     const base = pending?.zoom ?? ViewState.zoom;
@@ -147,8 +155,11 @@ export function attachWheelZoom(canvas: HTMLCanvasElement): () => void {
       pending = undefined;
     });
   };
-  canvas.addEventListener('wheel', onWheel, {passive: false});
-  return () => canvas.removeEventListener('wheel', onWheel);
+  stage.addEventListener("wheel", onWheel, {capture: true, passive: false});
+  return () => {
+    stage.removeEventListener("wheel", onWheel, {capture: true});
+    pending = undefined;
+  };
 }
 
 // Moving the window to a screen of another pixel density redraws the board at that density.
