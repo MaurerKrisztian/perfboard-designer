@@ -1,10 +1,11 @@
 import {useEffect, useState} from "react";
 import {askConfirm, tell} from "../../features/ask-dialog";
-import {deletePost, loadOwnPosts, seeNews} from "../../features/build-posts/build-posts";
+import {deletePost, loadOwnPosts, postOf, seeNews} from "../../features/build-posts/build-posts";
 import {BUILDS_SITE} from "../../features/project/hosted-project";
 import {OwnPost, PostStatus, reactionTotal} from "../../project-file/build-post";
 import {AccountState} from "../../state/AccountState";
 import {BuildPostState} from "../../state/BuildPostState";
+import {ProjectState} from "../../state/ProjectState";
 import {Icon} from "../components/Icon";
 import {Modal} from "../components/Modal";
 import {GoogleButton} from "../dialogs/SignInDialog";
@@ -48,6 +49,7 @@ export function MyBuildsDialog({onClose}: {onClose: () => void}) {
 
   const posts = own?.posts ?? [];
   const page = own?.author?.url;
+  const currentPost = ProjectState.current && postOf(ProjectState.current.id);
   return (
     <Modal title="My builds" className="my-builds-card" onClose={onClose}>
       {status !== "signed-in" ? (
@@ -84,7 +86,7 @@ export function MyBuildsDialog({onClose}: {onClose: () => void}) {
       <div className="modal-footer">
         <a className="btn btn-quiet my-builds-all" href={BUILDS_SITE} target="_blank" rel="noopener">Community builds<Icon name="external"/></a>
         {page && posts.some(({status}) => status === "live") && <a className="btn" href={page} target="_blank" rel="noopener">My page</a>}
-        {posts.length > 0 && <button className="btn-primary" onClick={() => openPublishDialog("my_builds")}>Publish this board</button>}
+        {posts.length > 0 && <button className="btn-primary" onClick={() => openPublishDialog("my_builds")}>{currentPost ? "Update published build" : "Publish this board"}</button>}
       </div>
     </Modal>
   );
@@ -122,7 +124,7 @@ function MyBuild({post, news}: {post: OwnPost; news?: {reactions: number; commen
         </div>
       </div>
       <div className="my-build-actions">
-        <button type="button" className="btn" onClick={() => openPublishDialog("my_builds", post.id)}><Icon name="pencil"/>Edit</button>
+        <button type="button" className="btn" onClick={() => openPublishDialog("my_builds", post.id)}><Icon name="pencil"/>Edit build</button>
         {!gone && <button type="button" className="btn" onClick={() => void copyText(post.url).then(setCopied)}><Icon name="link"/>{copied ? "Copied" : "Copy link"}</button>}
         <button type="button" className="btn btn-quiet" title="Delete this build" aria-label={`Delete "${post.title}"`} onClick={() => void remove()}><Icon name="trash"/></button>
       </div>

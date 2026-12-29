@@ -18,7 +18,7 @@ import {getSaveJson} from "../project/save-project";
 import {boardFingerprint} from "../project/short-links";
 import {deleteOwnPost, fetchOwnPost, fetchOwnPosts, markNewsSeen, PublishedPost, sendPost} from "./build-posts-api";
 import {linkPicture} from "./link-picture";
-import {draftBoard, editDraft} from "./post-draft";
+import {draftBoard, editDraft, sendsBoard} from "./post-draft";
 import {readyPhoto} from "./photos";
 
 // Publishing a build (docs/build-posts.md): the open project's board with a story and photos, as a page of its own
@@ -232,7 +232,7 @@ export async function openDraft(postId?: string): Promise<void> {
   if (turn !== opening) return;
   const id = postId ?? (project ? postOf(project) : undefined);
   const open = BuildPostState.draft;
-  if (open && open.post?.id === id && open.projectId === project) {
+  if (open && open.post?.id === id && open.projectId === project && !(open.post && !project)) {
     if (!open.author && ownName()) changeDraft({author: ownName()});
     // The board may have been worked on meanwhile.
     void retakeBoardPicture(file);
@@ -393,10 +393,16 @@ export async function setBoardPicture(picture: Blob, board: string, pose?: Board
 }
 
 // The board has changed since its 3D picture was taken: it's taken again, from the same place.
+function stalePicture(draft: PostDraft, file: ProjectFile) {
+  const photo = draft.photos.find(each => each.render);
+  if (!photo?.render) return false;
+  if (draft.post && "published" in photo.sent) return sendsBoard(draft, file);
+  return photo.render.board !== boardFingerprint(draftBoard(draft, file));
+}
+
 async function retakeBoardPicture(file: ProjectFile) {
   const draft = BuildPostState.draft;
-  const render = draft?.photos.find(photo => photo.render)?.render;
-  if (draft && render?.board && render.board !== boardFingerprint(draftBoard(draft, file))) await takeBoardPicture(render.pose, file);
+  if (draft && stalePicture(draft, file)) await takeBoardPicture(draft.photos.find(photo => photo.render)?.render?.pose, file);
 }
 
 // ---- Sending it
@@ -434,20 +440,14 @@ async function draftLinkPicture(draft: PostDraft, words: PostText, file: Project
   }
 }
 
-// Whether the open project's board goes with the draft: with a new post, and with a published one whose board has
-// changed since, unless its author said not to.
-export function sendsBoard({post, projectId, updateBoard}: PostDraft, file = getSaveJson()): boolean {
-  return !post || (updateBoard && !!projectId && readProjectPost(projectId).board !== boardFingerprint(file));
-}
-
 // Publishes the draft, or the changes to a build that's published already. Throws with what went wrong, leaving the
 // draft as it is.
-export async function publishDraft(onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<PublishedPost> {
+export async function publishDraft(file: ProjectFile, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<PublishedPost> {
   const draft = BuildPostState.draft;
   if (!draft) throw new Error("There's nothing to publish.");
   const {post, projectId} = draft;
   const words = tidyPostText(draft);
-  const file = getSaveJson();
+  if (stalePicture(draft, file)) throw new Error("The 3D picture couldn’t refresh. Turn it to take a new picture or remove it before saving.");
   const withBoard = sendsBoard(draft, file);
   const files: {file: Blob; small: Blob}[] = [];
   const photos = draft.photos.map((photo): SentPhoto => {
@@ -465,6 +465,11 @@ export async function publishDraft(onProgress?: (sent: number) => void, signal?:
     const known = readProjectPost(projectId);
     const pose = draft.photos.find(photo => photo.render)?.render?.pose;
     keepProjectPost(projectId, {id: answer.post.id, board: withBoard ? boardFingerprint(file) : known.board, ...(pose ? {pose} : {})});
+  }
+  if (withBoard && !projectId && post?.projectId) {
+    // Replacing from a copy keeps the original association, but its cached snapshot is stale.
+    const known = readProjectPost(post.projectId);
+    if (known.id === post.id) keepProjectPost(post.projectId, {...known, board: boardFingerprint(file)});
   }
   const others = (BuildPostState.own?.posts ?? []).filter(each => each.id !== answer.post.id);
   const had = BuildPostState.own?.posts.find(each => each.id === answer.post.id);

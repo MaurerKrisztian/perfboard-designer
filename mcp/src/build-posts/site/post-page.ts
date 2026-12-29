@@ -61,6 +61,7 @@ export function postPage(site: Site, {post, related, authorPosts, comments}: Pos
         <a class="button primary wide" href="${site.openCopy(post)}" data-opened>${icon("open")}Open a copy in the designer</a>
         <a class="button wide" href="${site.buildGuide(post)}">${icon("steps")}Build it step by step</a>
         <p class="side-links"><button type="button" class="text-button" data-share hidden>${icon("share")}Share</button><a class="text-button" href="${site.board(post)}" download="${post.slug}.json">${icon("download")}Project file</a></p>
+        <p class="side-links">Your build? <a href="${site.editor}#edit-build=${post.id}">Update board or edit post</a></p>
       </div>
       ${factList(post)}
       ${authorPosts > 0 && html`<a class="author-card" href="${site.author(post.authorHandle)}">${avatar(post.authorHandle)}<span><b>${post.authorName}</b><span>${authorPosts > 1 ? `See all ${authorPosts} builds` : "View profile"}</span></span>${icon("right")}</a>`}
@@ -70,7 +71,6 @@ export function postPage(site: Site, {post, related, authorPosts, comments}: Pos
   ${comments && commentsSection(site, post, comments)}
   <footer class="post-foot">
     <p>Is something wrong with this build? <button type="button" class="text-button" data-report hidden>${icon("flag")}Report it</button></p>
-    <p>Is it yours? <a href="${site.editor}#my-builds">Change it in My builds</a></p>
   </footer>
 </article>
 ${related.length > 0 && html`<section class="wrap more-builds"><h2 class="row-title">More builds</h2>${grid(related.map(other => card(site, other, {heading: 3})))}</section>`}
