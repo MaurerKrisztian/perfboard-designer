@@ -1102,6 +1102,13 @@ button.preset-btn:hover {
   min-height: 0;
 }
 
+/* Keep sideways drift and momentum from triggering browser history swipes, even
+   when Option is released before scrolling stops. The board can still pan. */
+:root.require-alt-wheel-zoom,
+.require-alt-wheel-zoom #canvas-container {
+  overscroll-behavior-x: none;
+}
+
 /* The bench under the board: a faint grid of points, like a cutting mat's. */
 #canvas-container {
   display: flex;

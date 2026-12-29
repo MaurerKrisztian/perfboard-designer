@@ -3,16 +3,23 @@ import {notifyEditorChanged} from "./editor-events";
 
 const STORAGE_KEY = "require_alt_wheel_zoom";
 
+function setWheelZoomModifier(required: boolean) {
+  ViewState.requireAltForZoom = required;
+  document.documentElement.classList.toggle("require-alt-wheel-zoom", required);
+}
+
 export function restoreWheelZoomPreference() {
+  let required = ViewState.requireAltForZoom;
   try {
-    ViewState.requireAltForZoom = localStorage.getItem(STORAGE_KEY) === "true";
+    required = localStorage.getItem(STORAGE_KEY) === "true";
   } catch {
     // Storage may be disabled. Keep the session preference.
   }
+  setWheelZoomModifier(required);
 }
 
 export function toggleWheelZoomModifier() {
-  ViewState.requireAltForZoom = !ViewState.requireAltForZoom;
+  setWheelZoomModifier(!ViewState.requireAltForZoom);
   try {
     localStorage.setItem(STORAGE_KEY, String(ViewState.requireAltForZoom));
   } catch {
