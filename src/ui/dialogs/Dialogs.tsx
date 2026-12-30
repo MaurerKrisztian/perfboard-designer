@@ -8,6 +8,7 @@ import {ExampleProjectsDialog} from "./ExampleProjectsDialog";
 import {DescriptionDialog} from "./DescriptionDialog";
 import {PartListDialog} from "./PartListDialog";
 import {ExportPdfDialog} from "./ExportPdfDialog";
+import {VideoDialog} from "./VideoDialog";
 import {AutorouteDialog} from "./AutorouteDialog";
 import {AutoplaceDialog} from "./AutoplaceDialog";
 import {IcEditorDialog} from "./IcEditorDialog";
@@ -40,6 +41,7 @@ export function Dialogs() {
       {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share"}) : closeDialog}/>}
       {open?.kind === "part-list" && <PartListDialog onClose={closeDialog}/>}
       {open?.kind === "export-pdf" && <ExportPdfDialog onClose={closeDialog}/>}
+      {open?.kind === "video" && <VideoDialog onClose={closeDialog}/>}
       {open?.kind === "autoroute" && <AutorouteDialog onClose={closeDialog}/>}
       {open?.kind === "autoplace" && <AutoplaceDialog onClose={closeDialog}/>}
       {open?.kind === "account" && <AccountDialog source={open.source} onClose={closeDialog}/>}

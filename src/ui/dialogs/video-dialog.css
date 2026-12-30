@@ -1,0 +1,181 @@
+/* The project as a video (VideoDialog.tsx): the video at its left, as tall as the window has room for, and
+   beside it how it's getting on and what it's to be. A wide one makes the dialog wider. */
+.video-card {
+  max-width: 860px;
+}
+
+.video-card.wide {
+  max-width: 1120px;
+}
+
+.video-body {
+  flex-direction: row;
+  gap: 1.5rem;
+}
+
+.video-frame {
+  flex-shrink: 0;
+  align-self: flex-start;
+  height: min(620px, calc(90vh - 11rem));
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background-color: var(--ink-0);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.video-frame[data-shape="square"] {
+  width: 360px;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.video-frame[data-shape="wide"] {
+  width: 58%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.video-frame canvas,
+.video-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.video-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.video-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  /* As tall whatever it says, so what's under it stays put as the video's made. */
+  min-height: 5rem;
+  color: var(--silk-dim);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.video-status strong {
+  color: var(--silk);
+  font-size: 1.15rem;
+}
+
+.video-status progress {
+  width: 100%;
+  height: 6px;
+  margin: 0.35rem 0;
+  overflow: hidden;
+  appearance: none;
+  background-color: var(--ink-3);
+  border: 0;
+  border-radius: 3px;
+}
+
+.video-status progress::-webkit-progress-bar {
+  background-color: var(--ink-3);
+}
+
+.video-status progress::-webkit-progress-value {
+  background-color: var(--copper);
+  border-radius: 3px;
+}
+
+.video-status progress::-moz-progress-bar {
+  background-color: var(--copper);
+  border-radius: 3px;
+}
+
+.video-status .video-warning {
+  color: var(--warn);
+  font-size: 0.85rem;
+}
+
+.video-field {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.video-label {
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+}
+
+.video-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.video-swatches {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.video-swatch {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.video-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+}
+
+.video-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+}
+
+.video-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.video-check input {
+  accent-color: var(--copper);
+}
+
+.video-note {
+  margin: 0;
+  color: var(--silk-faint);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .video-body {
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .video-frame {
+    align-self: center;
+    height: 46vh;
+  }
+
+  .video-frame[data-shape="square"],
+  .video-frame[data-shape="wide"] {
+    width: 100%;
+    height: auto;
+  }
+
+  .video-side {
+    width: 100%;
+  }
+}

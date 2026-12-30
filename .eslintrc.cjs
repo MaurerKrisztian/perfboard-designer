@@ -17,9 +17,11 @@
 //   src/sketch-worker/  compiles sketches on a page, in a worker: imports src/arduino
 //   src/simulation-player/  runs a circuit on a page (its worker, scope, sound, programs): imports all
 //                      of the above
+//   src/build-video/   makes a video of a board being built: imports the 3D viewer and all of the
+//                      above, including the schematic renderer
 //   the editor core (src/features, src/state…), src/viewer-3d/ and mcp/ on top
 //   src/ui/            the editor's React UI: the only layer above the editor core
-// All but the last five are pure (no DOM, no editor state; src/simulation-view/ is handed the canvas
+// All but the last six are pure (no DOM, no editor state; src/simulation-view/ is handed the canvas
 // it draws on), since the MCP server and its Worker run them too. The rules below keep it that way.
 
 const MCP = {group: ["**/mcp", "**/mcp/**"], message: "The editor must not depend on the MCP server (mcp/)."};
@@ -76,25 +78,25 @@ const INTEGRATION_ZONES = [
 // knows about it. src/simulation-view/ draws what it does and src/simulation-player/ runs it on a page,
 // each knowing only the ones before it. The editor reaches them only through src/features/simulation/
 // (running it) and src/ui/simulation/ (its panel), which the rest of the editor calls, and the shared
-// board's page loads them when asked to; each through its index.ts, and never the other way round.
+// board's page and the build video (src/build-video/) load them when asked to; each through its index.ts, and never the other way round.
 // Inside the simulator, each part imports only the ones before it: engine/ (numbers only: nothing of
 // parts or boards), netlist/ (a circuit from a project file), models/ (what each part is,
 // electrically), run/ (all of it together).
 const SIMULATION_RULE = "See ARCHITECTURE.md, Simulation.";
 const SIMULATION_ZONES = [
-  ...["./src/!(simulation|simulation-view|simulation-player|sketches|features|ui|view-page)/**", "./src/{features,ui}/*", "./src/{features,ui}/!(simulation)/**"].map(target => ({
+  ...["./src/!(simulation|simulation-view|simulation-player|sketches|build-video|features|ui|view-page)/**", "./src/{features,ui}/*", "./src/{features,ui}/!(simulation)/**"].map(target => ({
     target, from: "./src/{simulation,simulation-view,simulation-player}/**",
     message: `The editor and the layers under it never depend on the simulator: they reach it only through src/features/simulation/ and src/ui/simulation/. ${SIMULATION_RULE}`,
   })),
-  ...["./src/{simulation-view,simulation-player,sketches}/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
+  ...["./src/{simulation-view,simulation-player,sketches,build-video}/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
     target, from: "./src/simulation", except: ["./index.ts"],
     message: `Import the simulator from src/simulation (its index.ts), not its files. ${SIMULATION_RULE}`,
   })),
-  ...["./src/simulation-player/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
+  ...["./src/{simulation-player,build-video}/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
     target, from: "./src/simulation-view", except: ["./index.ts"],
     message: `Import the drawing of a running circuit from src/simulation-view (its index.ts), not its files. ${SIMULATION_RULE}`,
   })),
-  ...["./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
+  ...["./src/build-video/**", "./src/{features,ui}/simulation/**", "./src/view-page/**"].map(target => ({
     target, from: "./src/simulation-player", except: ["./index.ts"],
     message: `Import what runs a circuit on a page from src/simulation-player (its index.ts), not its files. ${SIMULATION_RULE}`,
   })),
@@ -197,6 +199,11 @@ module.exports = {
         "!**/features/project/print-style",
       ],
       message: "The shared board's page must not import the editor: move what it needs to a module without editor state.",
+    })}},
+    // A project's build video: the 3D viewer and the simulator, from a project file.
+    {files: ["src/build-video/**"], rules: {"no-restricted-imports": imports({
+      group: EDITOR.group.filter(path => path !== "**/viewer-3d/**"),
+      message: "The build video must not import the editor: it reads project files only.",
     })}},
     // The 3D board other sites show in a frame: the viewer, and the project storage's address.
     {files: ["src/embed-page/**"], rules: {"no-restricted-imports": imports({

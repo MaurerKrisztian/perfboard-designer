@@ -1074,7 +1074,7 @@ connectivity of its own) ← `models/` (each catalog part, by definition id; a m
 (pure) draws it over the picture and says it in words, `src/simulation-player/` plays it on a page (worker,
 canvases, scope, sound), shared by the editor's `src/features/simulation/` and `src/ui/simulation/` and by
 `view/`'s See it run (`src/view-page/run/`, `run=1` in a link). Each is used through its `index.ts`, and only by
-those and `mcp/` (the simulator only, its `simulate` tool, `mcp/src/tools/simulate-tool.ts`): ESLint holds it.
+those and `mcp/` (the simulator only, its `simulate` tool, `mcp/src/tools/simulate-tool.ts`) and `src/build-video/`: ESLint holds it.
 Nothing of it is in the file; settings are this browser's (`project-simulation:<id>`). It's loaded when it's
 first asked for, so `simulate-mode.ts` and `simulation-state.ts` import only its types. The live 3D layer is
 `src/viewer-3d/live-circuit.ts`, which knows nothing of simulation. An AVR or ESP32 dev board runs its sketch (Programs below); the other 32-bit ones' pins are set by hand. A new catalog part gets a model in
@@ -1288,6 +1288,19 @@ Export 3D (`export-model.ts`) saves a copy of the board without the editor's mar
 wall, drawn only from inside, which glTF can't say) as a `.glb`,
 scaled to metres (glTF's unit), with instanced meshes made plain, each part's group named as the
 component list names it ("R1 Resistor 10kΩ"); the GLTFExporter is imported only when it's used.
+
+**Build video** (`src/build-video/`; ARCHITECTURE.md, The build video): File › Make Video (or the 3D view's Video)
+makes the open build into a video, upright and 15 to 30 s unless asked otherwise, all on the page, nothing uploaded: the bare 3D board,
+everything going on in the build guide's order, the power coming on as simulated, a card with the project's name and the site's.
+What it can be asked to be is `options.ts` (shape: upright, square or wide; text: all, the end card or none; length, camera, background, size, power,
+sound, by), where each shape puts things is `picture.ts`'s `pictureOf()`: never write a size anywhere else. A circuit that can't be simulated whole isn't
+powered on, and nothing says so, in the video or the dialog.
+It reads a project file and nothing of the editor (ESLint), used through its `index.ts`, loaded when asked for with three.js, the simulator
+and mediabunny, so keep static imports of it to types, `options.ts`, `picture.ts` and `storyboard.ts`. `storyboard.ts` is what happens when (pure, from `buildSteps()`, tested), `cast.ts` moves
+one `BoardModel`'s pieces, `camera-path.ts` and `film.ts` film it, `take.ts` runs the circuit meanwhile and works a button or switch if it waits for one,
+`titles.ts` the words, `soundtrack.ts` the sound, `record.ts` the file (WebCodecs; H.264 and AAC in an MP4, else WebM). A frame is drawn for a time, never by a clock.
+Changing how parts or wires are modelled: `cast.ts` counts on `partObject()`, `wireObject()`, the "Solder joints" group's instances and `PLUGGED_IN`. The editor's side is
+`src/features/build-video.ts`, `VideoDialog.tsx` and `VideoOptionsFields.tsx`.
 
 **Canvas coordinates**: mouse events are mapped to canvas drawing-space coordinates via
 `Canvas.toDrawingCoordinates(e)`, which accounts for CSS scaling of the canvas element (its

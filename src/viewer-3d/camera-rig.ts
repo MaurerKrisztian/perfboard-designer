@@ -27,15 +27,15 @@ const TURN_SPEED = 0.7;
 // How much of the view a fitted board fills, across and down.
 const FILL = {x: 0.9, y: 0.86};
 
-interface Pose {
+export interface Pose {
   target: Vector3;
   distance: number;
   polar: number;
   azimuth: number;
 }
 
-// Puts a camera at `pose`: `distance` from its target, at its angles.
-function place(camera: PerspectiveCamera, {target, distance, polar, azimuth}: Pose) {
+/** Puts a camera at `pose`: `distance` from its target, at its angles. */
+export function place(camera: PerspectiveCamera, {target, distance, polar, azimuth}: Pose) {
   const sin = Math.sin(polar);
   camera.position.set(
     target.x + distance * sin * Math.sin(azimuth),
@@ -48,6 +48,27 @@ function place(camera: PerspectiveCamera, {target, distance, polar, azimuth}: Po
 }
 
 const ease = (t: number) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+/** How far from `target` a camera at these angles is to be for `box` to fill this much of its view: found by
+ *  trying a distance and scaling it by how far the box's corners land from where they should, a few times over. */
+export function fitDistance(camera: PerspectiveCamera, box: Box3, {target, polar, azimuth}: Omit<Pose, "distance">, fill: {x: number; y: number}): number {
+  const probe = camera.clone();
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(i => new Vector3(
+    i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+  let distance = box.getSize(new Vector3()).length() / 2 / Math.sin(probe.fov * Math.PI / 360);
+  for (let i = 0; i < 8; i++) {
+    place(probe, {target, distance, polar, azimuth});
+    let worst = 0;
+    for (const corner of corners) {
+      const p = corner.clone().project(probe);
+      // Behind the camera: much too close.
+      worst = Math.max(worst, p.z > 1 ? 3 : Math.max(Math.abs(p.x) / fill.x, Math.abs(p.y) / fill.y));
+    }
+    if (Math.abs(worst - 1) < 0.01) break;
+    distance *= Math.min(3, Math.max(0.3, worst));
+  }
+  return distance;
+}
 
 // The shortest way round from one angle to another.
 function nearestTurn(from: number, to: number): number {
@@ -120,26 +141,10 @@ export class CameraRig {
   }
 
   /** Where the camera shows all of `box` (the board and its parts), filling the view, from these
-   *  angles: found by trying a distance and scaling it by how far the box's corners land from
-   *  where they should, a few times over. */
+   *  angles. */
   private fitPose(box: Box3, polar: number, azimuth: number): Pose {
-    const probe = this.camera.clone();
     const target = box.getCenter(new Vector3()).setY(0);
-    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(i => new Vector3(
-      i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
-    const halfFov = probe.fov * Math.PI / 360;
-    let distance = box.getSize(new Vector3()).length() / 2 / Math.sin(halfFov);
-    for (let i = 0; i < 8; i++) {
-      place(probe, {target, distance, polar, azimuth});
-      let worst = 0;
-      for (const corner of corners) {
-        const p = corner.clone().project(probe);
-        // Behind the camera: much too close.
-        worst = Math.max(worst, p.z > 1 ? 3 : Math.max(Math.abs(p.x) / FILL.x, Math.abs(p.y) / FILL.y));
-      }
-      if (Math.abs(worst - 1) < 0.01) break;
-      distance *= Math.min(3, Math.max(0.3, worst));
-    }
+    const distance = fitDistance(this.camera, box, {target, polar, azimuth}, FILL);
     return {target, distance: Math.min(this.maxDistance, Math.max(this.minDistance, distance)), polar, azimuth};
   }
 

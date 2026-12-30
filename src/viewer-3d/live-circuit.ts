@@ -1,6 +1,6 @@
 import {
   Box3, CanvasTexture, Color, DoubleSide, Group, InstancedMesh, IUniform, Material, Matrix4, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight, Raycaster,
-  RingGeometry, Sprite, SRGBColorSpace, Vector3,
+  RingGeometry, Sprite, SRGBColorSpace, Vector2, Vector3,
 } from "three";
 import type {ProjectFile} from "../project-file/project-file";
 import type {BoardModel} from "./board-model";
@@ -90,8 +90,9 @@ const MM_PER_PX = PITCH / PX_PER_PITCH;
 // Over the board's face: past its pads and what's printed on it, under everything standing on it.
 const TRACE_LIFT = 0.04;
 const RING_LIFT = 0.05;
-// How dark the room goes, and how much of the way there it gets with each frame of the screen.
-const DARK = 0.36;
+/** How dark the room goes, as the renderer's exposure. */
+export const DARK = 0.36;
+// How much of the way there it gets with each frame of the screen.
 const DIMS = 0.14;
 // Lamps that light what's round them: each costs every surface a little, so only the brightest do.
 const SHINING = 4;
@@ -158,6 +159,7 @@ export class LiveCircuitLayer {
   private readonly dots = new Dots(this.view);
   private readonly glowMap = glowTexture();
   private readonly raycaster = new Raycaster();
+  private readonly size = new Vector2();
   private readonly shining: PointLight[] = [];
   private project?: ProjectFile;
   private circuit?: LiveCircuit;
@@ -471,8 +473,9 @@ export class LiveCircuitLayer {
   /** Shows how it stands now. */
   paint(frame: LiveFrame) {
     if (!this.circuit) return;
-    const {fromBelow, stage: {camera, canvas, renderer}} = this;
-    this.view.perMm.value = canvas.clientHeight / 2 * camera.projectionMatrix.elements[5];
+    const {fromBelow, stage: {camera, renderer}} = this;
+    // As it's drawn, whether the canvas is on the page or not (the build video's isn't).
+    this.view.perMm.value = renderer.getSize(this.size).y / 2 * camera.projectionMatrix.elements[5];
     this.view.ratio.value = renderer.getPixelRatio();
     this.faces.above.visible = !fromBelow;
     this.faces.below.visible = fromBelow;

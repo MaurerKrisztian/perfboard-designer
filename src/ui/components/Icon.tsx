@@ -52,6 +52,7 @@ const ICONS = {
   "chip": <><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></>,
   "link": <><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></>,
   "solder": <><path d="M3 20h18"/><path d="M7 20v-3a5 5 0 0 1 10 0v3"/><path d="M12 12V3M9 6l3-3 3 3"/></>,
+  "video": <><rect x="2.5" y="6" width="12.5" height="12" rx="2"/><path d="m15 11 6-3.5v9L15 13z"/></>,
   "camera": <><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></>,
   "download": <path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>,
   "view-angled": <><path d="M3 14.5 12 10l9 4.5-9 4.5z"/><path d="M3 14.5v2l9 4.5 9-4.5v-2"/><path d="M9 9.5V5.5l3-1.5 3 1.5v4" opacity=".6"/></>,

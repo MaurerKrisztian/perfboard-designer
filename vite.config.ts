@@ -20,6 +20,10 @@ const withoutAssistant = (): Plugin => ({
   load: id => id === "\0without-assistant" ? "export default undefined;" : undefined,
 });
 
+// Vite's own list of browsers, but for Safari 14 in place of 13, which has no BigInt: the video maker's MP4
+// writer (mediabunny, src/build-video/) is written with it.
+const BROWSERS = ["es2020", "edge88", "firefox78", "chrome87", "safari14"];
+
 // Match the static host's directory redirect so relative video links resolve under /watch/.
 function watchRedirect({middlewares}: Pick<ViteDevServer, "middlewares">) {
   middlewares.use((req, res, next) => {
@@ -44,9 +48,10 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
   // Bundled up front: found only when the 3D view is first opened, they'd make the dev server
   // reload the page then.
   optimizeDeps: {
+    esbuildOptions: {target: BROWSERS},
     include: [...(assistantUrl({command, mode}) ? ["zod", "@resvg/resvg-wasm"] : []),
       "three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/environments/RoomEnvironment.js",
-      "three/examples/jsm/exporters/GLTFExporter.js",
+      "three/examples/jsm/exporters/GLTFExporter.js", "mediabunny", "@mediabunny/aac-encoder",
       ...["autocomplete", "commands", "lang-cpp", "language", "lint", "search", "state", "view"].map(name => `@codemirror/${name}`), "@lezer/highlight"],
   },
   define: {
@@ -71,6 +76,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
     __DEV_SERVER__: JSON.stringify(command === "serve"),
   },
   build: {
+    target: BROWSERS,
     rollupOptions: {
       // Multi-page build: the landing page at the root, the designer at /app/ and the
       // standalone user guide (/guide/), learn articles (/learn/), example projects (/examples/, filled in by tools/examples-page.mjs), contributors

@@ -197,7 +197,7 @@
           <h2>The editor at a glance</h2>
           <p>The editor has four areas:</p>
           <ul>
-            <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download), the <strong>View</strong> menu (fullscreen, the 3D board and the full-window 3D viewer, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D view</strong> buttons.</li>
+            <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download, make a video), the <strong>View</strong> menu (fullscreen, the 3D board and the full-window 3D viewer, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D view</strong> buttons.</li>
             <li>The <strong>tool rail</strong> on the left has Select, Erase, Note, Wire, Solder and, on stripboard, Cut. Choose <strong>Part</strong> or press <kbd>A</kbd> to add a part. <strong>Setup</strong> opens the wire and board settings. To keep the panel open, choose <strong>View → Pin Tools Sidebar</strong>.</li>
             <li><strong>Board:</strong> the hole grid you design on. The toolbar shows icons alone when space is tight. Hover over one for its name. While placing a part, the toolbar shows a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, the views (<strong>Layout</strong>, the normal view you design in, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>3D</strong>: one at a time, so <strong>Layout</strong> always takes you back), <strong>Labels</strong>, <strong>See through</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
             <li><strong>Right sidebar:</strong> the live <strong>Nets</strong> panel and the list of keyboard shortcuts.</li>
@@ -1355,6 +1355,36 @@
             <li><strong>Picture</strong> saves the board as it's seen now (a PNG, without the selection and other marks); <strong>Model</strong> saves it as a 3D model (a <code>.glb</code> file, true to size) to open in Blender, a CAD program or any glTF viewer.</li>
             <li><strong>View › 3D Viewer</strong> opens the board in a full-window viewer, just for looking at it, with the same picture and model downloads.</li>
           </ul>
+          <h3 id="video">Make a video</h3>
+          <p>
+            <strong>File › Make Video</strong> (or <strong>Video</strong> in the 3D view) turns your project into a
+            short video, ready to post. The bare board turns slowly while its parts drop in and its wires run in the
+            order of the <a href="#build-mode">build steps</a>. Then the power comes on, and its lights, displays and
+            sounds run as <a href="#simulate">simulated</a>. If the circuit waits for a button or a switch, the video
+            works it.
+          </p>
+          <p>
+            It starts right away and shows you the video as it's made. To change anything, pick it beside the video
+            and choose <strong>Make it again</strong>. The browser remembers your choices for the next video.
+          </p>
+          <ul>
+            <li><strong>Shape:</strong> Upright (1080 × 1920) for Shorts, Reels and TikTok, Square (1080 × 1080) for a feed, or Wide (1920 × 1080) for YouTube.</li>
+            <li><strong>Text:</strong> Titles, steps has the project's name, each build step and an end card with the site's address. End card shows only that card. None has no text at all, and the board fills more of the picture.</li>
+            <li><strong>Name</strong> and <strong>By</strong> are what the video calls the project, and your name or handle for the end card.</li>
+            <li><strong>Shows:</strong> the board or the breadboard, when the project has both.</li>
+            <li>When your project has a <strong>Schematic</strong>, choose <strong>Intro</strong> to show it for three seconds before assembly or <strong>Outro</strong> to show it after the finished board, before any end card. The default is <strong>Off</strong>.</li>
+            <li><strong>Length:</strong> Short is about 15 seconds, Normal 15 to 30, and Long up to 45.</li>
+            <li><strong>Camera</strong> stands still, turns slowly or turns fast. <strong>Background</strong> has four colours, and <strong>Size</strong> a smaller video that's made quicker.</li>
+            <li>Untick <strong>Power it on at the end</strong> to end with the finished board, or <strong>Sound</strong> for a silent video.</li>
+          </ul>
+          <p>
+            <strong>Download</strong> saves an MP4. On a phone, <strong>Share</strong> hands it straight to another app.
+            A browser that can't make an MP4 makes a WebM. The circuit needs a power supply on it, such as a battery
+            or a power connector, and parts the simulator knows. Otherwise the video ends with the finished
+            board and says nothing of power. It's made in your browser, and nothing is uploaded. How long that
+            takes depends on your device's graphics: with hardware acceleration turned off in the browser it's
+            several minutes.
+          </p>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">3D view</span></div>
             <img src="../images/blinker-3d.webp" width="1500" height="990" loading="lazy" decoding="async"

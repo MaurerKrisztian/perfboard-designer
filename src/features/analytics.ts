@@ -22,6 +22,7 @@ export type ExportFormat =
   | "custom_parts" // File › Export Custom Parts
   | "3d_model" // the 3D view's Export 3D (.glb)
   | "3d_png" // the 3D view's Screenshot
+  | "video" // File › Make Video, or the 3D view's Video: downloaded or shared
   | "schematic_svg" // the schematic's Download SVG
   | "schematic_png"; // the schematic's Download PNG
 
@@ -72,6 +73,8 @@ export type UsageEvent =
   // it with AI, import a schematic's netlist, or place the parts waiting by hand or auto-place them.
   | {name: "empty_board_choice"; start_choice: "scratch" | "schematic" | "example" | "ai" | "import" | "place" | "autoplace"}
   | {name: "open_3d_view"}
+  // A build video made of the project (src/build-video/), to its end, or not: stopped, or it couldn't be.
+  | {name: "make_video"; video_result: "made" | "stopped" | "failed"}
   // The board bar's 3D turned on: the board shown, and edited, in 3D.
   | {name: "view_3d"}
   | {name: "view_solder_side"}

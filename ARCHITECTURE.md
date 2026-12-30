@@ -532,6 +532,7 @@ src/
   simulation-view/     PURE: draws a running circuit over its picture, and says it in words
   simulation-player/   runs a circuit on a page: its worker, canvases, scope, sound (the editor's and view/'s)
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
+  build-video/         a project as a short video, made on the page (lazy-loaded): built in 3D, then run by the simulator
   landing/, contributors/, mcp-page/, view-page/, embed-page/, moderate-page/, sign-in-page/   the other pages' own code
 mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker), whose Worker also has
                        accounts (src/accounts/) and the builds site (src/build-posts/)
@@ -575,10 +576,13 @@ The code is in layers, and each imports only the layers below it:
   it plugs into the editor, which never depends on it (Integrations, under Requirements above).
 - **`src/simulation/`** imports the file and the parts; **`src/simulation-view/`** draws on top of it, and
   **`src/simulation-player/`** plays both on a page. Each is used through its `index.ts`, and only by the
-  editor's `simulation/` folders, `src/view-page/` and (the simulator alone) `mcp/` (Simulation, below).
+  editor's `simulation/` folders, `src/view-page/`, `src/build-video/` and (the simulator alone) `mcp/`
+  (Simulation, below).
 - **The 3D viewer** reads project files and the pure layers, never the editor's state: the editor
   hands the 3D board a project file and what to mark on it, and the 3D board answers in the board's
   terms (drawing px, refs, wire indexes).
+- **`src/build-video/`** is on top of the 3D viewer and the simulator, and reads a project file and nothing of
+  the editor (The build video, section 11).
 - **The editor never imports from `mcp/`**, and doesn't know it exists.
 - **The editor core never imports `src/ui/`**: the UI reads the core and calls it, never the
   other way round, so the core works (and could be driven) without React.
@@ -2620,6 +2624,35 @@ wall, drawn here only as seen from inside, which glTF can't say. three.js's GLTF
 loaded only when it's used. Each part is its own object, named as the component list names it ("R1
 Resistor 10kΩ", from `partList()`), beside Board, Wires, Solder paths and Solder joints, so other
 programs' outliners read like the board.
+
+### The build video
+
+File › Make Video, or Video in the 3D view, makes a project into a short video, 15 to 30 seconds and 1080 × 1920
+unless it's asked to be otherwise: the bare board, everything going on it in the build guide's order, the power
+coming on, and a card with the project's name and the site's address. All of it is made on the page, and nothing is uploaded. `src/build-video/`
+does it from a project file, a frame after another as fast as the machine can, so a slow one makes the same
+video, only later. It's loaded when it's asked for, and used through its `index.ts` (`makeBuildVideo()`).
+
+| File | What it does |
+|---|---|
+| `options.ts` | what it may be asked to be, pure: its shape (upright, square, wide), text (all, the end card only, none), length, camera, background, size, power, sound and who it's by. `readVideoOptions()` fills in what's missing |
+| `storyboard.ts` | what happens when, pure: `buildSteps()` as arrivals with their times, the captions, which side is seen, when the power comes on. The same up to then whether the circuit runs or not, which is only known later |
+| `cast.ts` | moves the pieces of one `BoardModel`: a part drops in, a chip goes into its socket, a wire is run, solder flows, strips are cut |
+| `camera-path.ts` | the camera's way round: how far off the board needs it to be, and where the lamps are in clear sight as they come on |
+| `film.ts` | the stage: draws the board as it is at a time, lit by `LiveCircuitLayer` once it's on |
+| `take.ts` | runs the circuit in its worker while the building is filmed, a frame of the video at a time. One that does little by itself has its buttons and switches tried, and the one that does most is worked. One that can't be simulated whole (a part with no model, a sketch that doesn't run), or with nothing to see, has no take: the video then ends with the finished board, and neither it nor the dialog says anything of power |
+| `titles.ts` | the words over it |
+| `picture.ts` | each shape's size and where everything goes in it (`pictureOf()`): the words clear of where the apps lay theirs, beside the board in a wide one, and without words more room for the board. A new shape is an entry here |
+| `soundtrack.ts` | its sound, made with an `OfflineAudioContext`: clicks, zips, and the circuit's own tones |
+| `record.ts` | encodes it with WebCodecs and puts the file together with [mediabunny](https://mediabunny.dev): H.264 and AAC in an MP4, else a WebM. A browser without an AAC encoder (Firefox, Chrome on Linux) gets one in WebAssembly, fetched only then |
+| `make-video.ts` | puts it all together, says how it's getting on, and stops when told |
+
+The editor's side is `src/features/build-video.ts` (the open build, with its circuit set up as Simulate last had
+it) and `src/ui/dialogs/VideoDialog.tsx`, which starts making it at once, as the last one was asked to be (localStorage `video_options`), shows it as it's
+made and then plays it, its options beside it (`VideoOptionsFields.tsx`). For the film a
+part plugged into its own socket or header is a piece of its own in its model (`asPluggedIn()`, `scene-kit.ts`).
+`tests/build-video.test.mjs` tests the plan. To see a change, make a video on the dev server; without a graphics
+card that takes minutes.
 
 ## 12. MCP server
 

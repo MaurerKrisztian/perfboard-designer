@@ -5,6 +5,7 @@ import {
 } from "../../features/board-3d/board-3d";
 import {viewMovedYet} from "../../features/board-3d/board-3d-input";
 import {Icon, IconName} from "../components/Icon";
+import {openVideoDialog} from "../dialogs/open-video-dialog";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 
@@ -52,6 +53,10 @@ function CameraDock() {
       <button type="button" className="board3d-dock-btn" title="Save a picture of the board as it's seen now (PNG)"
         aria-label="Save a picture" onClick={saveBoard3dScreenshot}>
         <Icon name="camera"/><span>Picture</span>
+      </button>
+      <button type="button" className="board3d-dock-btn" title="Make a short video of the board being built and powered on"
+        aria-label="Make a video" onClick={openVideoDialog}>
+        <Icon name="video"/><span>Video</span>
       </button>
       <button type="button" className="board3d-dock-btn" title="Download the board as a 3D model (.glb), for Blender, CAD tools and 3D viewers"
         aria-label="Download the 3D model" onClick={() => void exportBoard3dModel()}>

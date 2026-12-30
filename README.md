@@ -224,6 +224,9 @@ one too: the same circuit and the same parts, checked against the same schematic
 - 🧊 **3D board**: see the finished board in 3D and keep editing it there (place parts, draw wires,
   move, erase, check nets), with the pins of the part you point at named on the model, turn it over
   to check the copper side, and export it as a `.glb` model ([see below](#3d-board-preview)).
+- 🎬 **Build video**: one click makes a short video of your board being built step by step and powered on
+  as simulated: upright for Shorts, Reels and TikTok, square, or wide for YouTube, with titles or
+  without any text. It's made in your browser.
 
 ### Save, share and build
 
@@ -378,6 +381,8 @@ same tools, menus, shortcuts and undo as the flat board.
 - Check the solder side to see where wires and leads meet the copper.
 - Save a picture of the render to share or keep next to your build.
 - Export the board as a true-to-size 3D model (`.glb`) for Blender, CAD tools or any glTF viewer.
+- Make a video of it (File › Make Video): the parts drop in and the wires run in build order, then the
+  circuit runs as simulated. Pick its shape, length, text, camera and background.
 
 Component variants use the board's 2.54 mm hole grid. Check the
 [component footprint notes](docs/component-footprints.md) for package details, pin labels,
@@ -672,3 +677,5 @@ Perfboard Designer is free and open source under the
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2023-2026 Maurer Krisztian
 and contributors.
 
+Build videos are put together with [mediabunny](https://mediabunny.dev) (MPL-2.0). In a browser with no AAC
+encoder of its own, its `@mediabunny/aac-encoder` is used too, which includes code from FFmpeg (LGPL-2.1).

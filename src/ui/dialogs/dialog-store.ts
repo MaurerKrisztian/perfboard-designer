@@ -34,6 +34,8 @@ export type OpenDialog =
   | {kind: "description"; fromShare?: boolean}
   | {kind: "part-list"}
   | {kind: "export-pdf"}
+  // The project as a short video (VideoDialog.tsx, opened by openVideoDialog()).
+  | {kind: "video"}
   // The autorouter's settings (AutorouteDialog.tsx).
   | {kind: "autoroute"}
   // The auto-placer's settings (AutoplaceDialog.tsx).

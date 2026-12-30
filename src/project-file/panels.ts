@@ -32,6 +32,12 @@ export function withPanelCuts(panels: Panel[], cuts: GridPos[]): Panel[] {
     ? {...p, cuts: cuts.filter(at => panelAt([p], at)).map(at => localHole(p, at))} : p);
 }
 
+// The board cut at these holes and no others: as it stands while it's being built.
+export function withCuts(board: SavedBoard, cuts: GridPos[]): SavedBoard {
+  if (board.panels) return {...board, panels: withPanelCuts(board.panels, cuts)};
+  return board.type === "stripboard" ? {...board, cuts} : board;
+}
+
 // Validate the physical outlines too. Stock mounting borders can project several
 // pitches beyond the last pad. Keep a little room for the edge labels.
 export function assembly(panels: Panel[], space = 0): SavedPerfboard {

@@ -1,6 +1,6 @@
 import {
   BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, Material, Mesh,
-  MeshStandardMaterial, MeshStandardMaterialParameters, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Texture, Vector3,
+  MeshStandardMaterial, MeshStandardMaterialParameters, Object3D, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Texture, Vector3,
 } from "three";
 import {GRID_PITCH_PX, HOLE_PITCH_MM} from "../project-file/grid";
 import {BoardGrid, boardSizeMm} from "../project-file/board-size";
@@ -29,6 +29,17 @@ export const OFF_BOARD_PIN_JOINT_Y = OFF_BOARD_LIFT + LEAD_TIP_Y + 0.9;
 // How tall a female header stands (mm): a part plugged into one (src/project-file/plugged-parts.ts)
 // stands this much higher, on top of it, its pins down in its sockets.
 export const FEMALE_HEADER_HEIGHT = 8.5;
+
+/** What a part's own body is called in its model while it stands in its socket or its female header, which
+ *  are part of that model too. It's kept apart from them (merge-meshes.ts's `movable`), so that it can be
+ *  plugged in, as the build video does (src/build-video/). */
+export const PLUGGED_IN = "Plugged in";
+
+export function asPluggedIn<T extends Object3D>(body: T): T {
+  body.name = PLUGGED_IN;
+  body.userData.movable = true;
+  return body;
+}
 
 /** Maps canvas pixels onto the board: x right, z toward the viewer (canvas y runs down), y up
  *  out of the top face, with the board centered on the origin. */

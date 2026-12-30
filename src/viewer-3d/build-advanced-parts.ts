@@ -1,6 +1,6 @@
 import {buildFemaleHeader} from "./parts/female-header";
 import {Group, Object3D} from "three";
-import {BOARD_BOTTOM_Y, FEMALE_HEADER_HEIGHT, SceneKit} from "./scene-kit";
+import {asPluggedIn, BOARD_BOTTOM_Y, FEMALE_HEADER_HEIGHT, SceneKit} from "./scene-kit";
 import {ViewerAdvancedPart} from "./project-data";
 import {advancedDefinitionFor, CUSTOM_PART_ID, modelIdFor} from "../parts/custom-parts";
 import {advancedPartShape, advancedPinOffsets} from "../parts/part-geometry";
@@ -59,7 +59,7 @@ export function buildAdvancedPart(kit: SceneKit, part: ViewerAdvancedPart): Obje
   }
   if (part.mounting === "removable") {
     const headers = buildFemaleHeader(kit, offsets);
-    group.position.y = FEMALE_HEADER_HEIGHT;
+    asPluggedIn(group).position.y = FEMALE_HEADER_HEIGHT;
     headers.add(group);
     group = headers;
   }

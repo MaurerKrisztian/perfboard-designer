@@ -1,4 +1,4 @@
-import {panelCuts, stripsAt, withPanelCuts} from "./panels";
+import {panelCuts, stripsAt, withCuts} from "./panels";
 import {boardMountings, topPinAccess} from "./mounting";
 import {GridPos} from "./grid";
 import {holeName, NamedBoard} from "./hole-names";
@@ -126,7 +126,7 @@ export function boardBuildItems(project: ProjectFile): BuildItem[] {
   const mounts = boardMountings(project, plugged);
 
   if (project.board.type === "stripboard" || project.board.panels) {
-    for (const at of panelCuts(project.board).sort(byPosition)) items.push({kind: "cut", key: `cut:${holeKey(at)}`, at, stage: "cuts"});
+    for (const at of panelCuts(project.board).slice().sort(byPosition)) items.push({kind: "cut", key: `cut:${holeKey(at)}`, at, stage: "cuts"});
   }
 
   const seenEnds = new Map<string, number>();
@@ -569,11 +569,9 @@ export function buildStepView(project: ProjectFile, steps: BuildStep[], index: n
   wireIndexes.sort((a, b) => a - b);
   const newIndex = new Map(wireIndexes.map((index, i) => [index, i]));
   const keep = <T extends {ref: string}>(entries: T[]) => entries.filter(entry => partRefs.has(entry.ref));
-  const board = project.board.panels ? {...project.board, panels: withPanelCuts(project.board.panels, cuts)}
-    : project.board.type === "stripboard" ? {...project.board, cuts} : project.board;
   const built: ProjectFile = {
     version: project.version,
-    board,
+    board: withCuts(project.board, cuts),
     pads: project.pads,
     wires: wireIndexes.map(index => project.wires[index]),
     placedIcs: keep(project.placedIcs),

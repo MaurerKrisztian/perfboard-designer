@@ -1,5 +1,5 @@
 import {Group, Object3D} from "three";
-import {FEMALE_HEADER_HEIGHT, PITCH, SceneKit} from "./scene-kit";
+import {asPluggedIn, FEMALE_HEADER_HEIGHT, PITCH, SceneKit} from "./scene-kit";
 import {ViewerIc} from "./project-data";
 import {isModulePart} from "../parts/ic-package";
 import {icPins} from "../parts/part-geometry";
@@ -34,7 +34,7 @@ export function buildIc(kit: SceneKit, ic: ViewerIc): Object3D | null {
   const body = isModule ? buildDevBoard(kit, upright, ic.mounting === "wire-legs") : buildDip(kit, upright);
   const turned = new Group().add(body);
   if (ic.mounting === "socket" || ic.mounting === "removable") {
-    body.position.y = isModule ? FEMALE_HEADER_HEIGHT : SOCKET_HEIGHT;
+    asPluggedIn(body).position.y = isModule ? FEMALE_HEADER_HEIGHT : SOCKET_HEIGHT;
     turned.add(isModule ? buildFemaleHeader(kit, upright.pins.map(({x, z}) => ({dx: x / PITCH, dy: z / PITCH}))) : buildDipSocket(kit, upright));
   }
   const cols = pins.map(({at}) => at[0]), rows = pins.map(({at}) => at[1]);

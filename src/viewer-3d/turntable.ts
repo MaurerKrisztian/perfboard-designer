@@ -1,9 +1,10 @@
-import {Box3, CanvasTexture, DoubleSide, Mesh, PlaneGeometry, ShadowMaterial, SRGBColorSpace, Texture, Vector3} from "three";
+import {Box3, Vector3} from "three";
 import {initialLayout, layoutProject} from "../project-file/layouts";
 import type {ProjectFile} from "../project-file/project-file";
 import {BoardModel} from "./board-model";
-import {BENCH_COLOR, BoardStage} from "./board-stage";
+import {BoardStage} from "./board-stage";
 import {CameraRig, CameraView} from "./camera-rig";
+import {backdrop, shadowTable} from "./table";
 
 // A board in 3D to look at, on a stage of its own: turned round by a drag, spinning slowly until
 // somebody takes hold of it. For the page others show in a frame (embed/, which the builds site's
@@ -28,33 +29,13 @@ const PICTURE_FILL = {x: 0.9, y: 0.86};
 const SPIN_SPEED = 0.14;
 // A drag of this many CSS px or less is a tap.
 const TAP_PX = 4;
-// How far below the board its shadow falls, in mm: the board floats a little over it, so there's a shadow to see.
-const SHADOW_DROP = 16;
-
-// The light behind the board: brighter in the middle, the bench's own colour at the edges.
-function backdrop(): Texture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 320;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return new CanvasTexture(canvas);
-  const glow = ctx.createRadialGradient(256, 150, 10, 256, 160, 330);
-  glow.addColorStop(0, "#34564a");
-  glow.addColorStop(0.5, "#1a2f26");
-  glow.addColorStop(1, BENCH_COLOR);
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
 
 export class Turntable {
   private readonly stage = new BoardStage();
   private readonly model = new BoardModel();
   private readonly rig = new CameraRig(this.stage.camera);
-  private readonly table = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({opacity: 0.5, side: DoubleSide}));
-  private readonly backdrop = backdrop();
+  private readonly table: ReturnType<typeof shadowTable>;
+  private readonly backdrop = backdrop(512, 320);
   private readonly box: Box3;
   private readonly resizeObserver = new ResizeObserver(() => this.resize());
   private readonly pointers = new Map<number, {x: number; y: number}>();
@@ -75,11 +56,7 @@ export class Turntable {
     this.box.expandByPoint(new Vector3(-width / 2, -3, -depth / 2));
     this.box.expandByPoint(new Vector3(width / 2, 6, depth / 2));
 
-    const size = Math.hypot(width, depth) * 4;
-    this.table.scale.set(size, size, 1);
-    this.table.rotation.x = -Math.PI / 2;
-    this.table.position.y = -SHADOW_DROP;
-    this.table.receiveShadow = true;
+    this.table = shadowTable(this.model.frame);
     this.stage.scene.add(this.table);
 
     this.rig.setBoard(width, depth);

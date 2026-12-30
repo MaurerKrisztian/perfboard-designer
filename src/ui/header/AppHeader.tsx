@@ -5,6 +5,7 @@ import {AccountButton} from "./AccountButton";
 import {AssistantButton} from "../assistant/Assistant";
 import {openDialog} from "../dialogs/dialog-store";
 import {openProjectsDialog} from "../dialogs/ProjectsDialog";
+import {openVideoDialog} from "../dialogs/open-video-dialog";
 import {DISCORD_INVITE_URL} from "../dialogs/DiscordInviteDialog";
 import {layoutStore, toggleFocusMode, toggleSidebar} from "../layout/layout-store";
 import {cx} from "../lib/class-names";
@@ -88,6 +89,7 @@ export function AppHeader() {
               <MenuItem onClick={() => void downloadAsSvg()}>Download SVG</MenuItem>
               <SchematicDownloads/>
               <MenuItem onClick={() => openDialog({kind: "export-pdf"})}>Export PDF...</MenuItem>
+              <MenuItem onClick={openVideoDialog}>Make Video...</MenuItem>
               <MenuDivider/>
               <MenuItem onClick={() => openDialog({kind: "part-list"})}>Component List...</MenuItem>
               <MenuDivider/>
