@@ -12,6 +12,7 @@ import {BOARD_THICKNESS, LEAD_TIP_Y, PITCH} from "../scene-kit";
 import {solidsOf} from "../merge-meshes";
 import {bodyBounds} from "../parts/part-geometry";
 import {potShaftHeight} from "../parts/potentiometer";
+import {placeSnaps, SNAP, snapWindow} from "./snap-fit";
 import {edgeSupports, measureObstacles, Obstacles, PEG_RADIUS} from "./edge-supports";
 
 export type Point = {x: number; z: number};
@@ -155,7 +156,9 @@ function realBoard(layout: BoardMeasurements, settings: Enclosure) {
 
 export function planCase(layout: BoardMeasurements, settings: Enclosure) {
   const board = realBoard(layout, settings);
-  const {wall, gap, closure, tolerance} = settings;
+  const {wall, closure, tolerance} = settings;
+  const window = closure === "snap" ? snapWindow(wall, tolerance) : undefined;
+  const gap = window ? Math.max(SNAP.gap, settings.gap) : settings.gap;
   const screws = closure === "screws";
   const bounds = board.fixed;
   for (const port of board.ports) {
@@ -176,15 +179,18 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
   const thinner = Math.max(0, BOARD_THICKNESS - settings.boardThickness);
   const lift = Math.max(Math.round((board.minLift + thinner) * 100) / 100, settings.lift);
   const boardY = wall + lift + settings.boardThickness;
-  // Leave two channels for lid posts outside the assembly. An inset rim instead needs room
-  // above the components. Round upwards, keeping nominal stock sizes exact.
+  // Keep the entire stroke of both clips outside the assembly. Their tips
+  // clear the board supports, and even a flared window stays above the floor.
   const up = (n: number) => Math.ceil(n * 100 - 1e-6) / 100;
-  const width = up(Math.max(16, bounds.max.x - bounds.min.x + 2 * (gap + (screws ? 6.6 : 0))) + 2 * wall);
-  const depth = up(Math.max(16, bounds.max.z - bounds.min.z + 2 * gap) + 2 * wall);
-  const seam = up(boardY + Math.max(5, Math.ceil(bounds.max.y * 10) / 10) + Math.max(screws ? 0 : RIM_DEPTH + 0.5, settings.headroom));
+  const minimum = window ? Math.max(20, 2 * window.margin + 1) : 16;
+  const width = up(Math.max(minimum, bounds.max.x - bounds.min.x + 2 * (gap + (screws ? 6.6 : 0))) + 2 * wall);
+  const depth = up(Math.max(minimum, bounds.max.z - bounds.min.z + 2 * gap) + 2 * wall);
+  const top = boardY + Math.max(5, Math.ceil(bounds.max.y * 10) / 10) + Math.max(screws ? 0 : RIM_DEPTH + 0.5, settings.headroom);
+  const seam = up(window ? Math.max(top, boardY + SNAP.drop + 0.8, wall + window.bottom + window.flare + 1.5) : top);
   const height = up(seam + wall);
   // A rounded inner corner cuts into the available rectangle on the 45 degree diagonal.
-  const radius = Math.min(settings.radius, wall + (screws ? 5 : gap * 3), Math.min(width, depth) / 2 - 0.1);
+  const radius = Math.min(settings.radius, wall + (screws ? 5 : gap * 3), Math.min(width, depth) / 2 - 0.1,
+    window ? Math.max(width, depth) / 2 - window.margin - 0.1 : Infinity);
   const posts: Point[] = [];
   if (screws) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -193,12 +199,12 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
   }
   const byEdges = settings.supports && (settings.edges || !board.holes);
   const mounts = settings.supports && !byEdges ? board.free.map(hole => ({x: x + hole.x, z: z + hole.z})) : [];
-  const rim = screws ? 0 : RIM_WIDTH + tolerance;
+  const rim = screws ? 0 : (window ? SNAP.stopDepth : RIM_WIDTH) + tolerance;
   const slots: Opening[] = [];
   const count = Math.max(0, Math.min(settings.vents, Math.floor((width - 2 * (wall + (screws ? 8 : rim + 2))) / 4)));
   for (let i = 0; i < count; i++) {
     slots.push({face: "lid", shape: "slot", u: (i - (count - 1) / 2) * 4, v: 0,
-      width: 2, height: Math.min(42, (depth - 2 * wall) * 0.48)});
+      width: 2, height: Math.min(42, (depth - 2 * wall) * 0.48, depth - 2 * (wall + rim + 0.8))});
   }
   const reach = board.ports.map(port => {
     const wallPosition = port.face === "lid" ? height - boardY
@@ -239,6 +245,9 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
     }
     return "";
   });
+  const valid = openings.filter((_, i) => !errors[i]);
+  const snaps = window ? placeSnaps(width, depth, radius, wall, seam, window, valid) : [];
+  const snapError = window && !snaps.length ? "No room for opposing tabs. Move wall cutouts, increase side clearance or choose another lid." : "";
   // Held by its edges, the board rests on ledges and the lid's pegs hold it down. Both keep
   // clear of the cutouts, and of what a cutout lets in.
   const edges = byEdges
@@ -246,7 +255,7 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
       left: width / 2 - wall - (screws ? 6.5 : 0) - board.width / 2 + x,
       right: width / 2 - wall - (screws ? 6.5 : 0) - board.width / 2 - x,
       back: depth / 2 - wall - board.depth / 2 + z, front: depth / 2 - wall - board.depth / 2 - z,
-    }, withOpenings(board, openings.filter((_, i) => !errors[i]), {x, z, width, depth, boardY})) : undefined;
+    }, withOpenings(board, valid, {x, z, width, depth, boardY})) : undefined;
   const supports = (edges?.supports ?? []).map(r => ({x0: r.x0 + x, x1: r.x1 + x, z0: r.z0 + z, z1: r.z1 + z}));
   const pegs = (edges?.pegs ?? []).map(p => ({x: p.x + x, z: p.z + z}));
 
@@ -255,7 +264,7 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
     && Math.abs(slot.u - hole.u) < hole.width / 2 + 1.8 && Math.abs(hole.v) < (openingHeight(hole) + slot.height) / 2 + 0.8)
     && !pegs.some(p => Math.abs(slot.u - p.x) < PEG_RADIUS + 1.8 && Math.abs(p.z) < PEG_RADIUS + slot.height / 2 + 0.8));
   return {settings, width, depth, height, boardWidth: board.width, boardDepth: board.depth, holeWidth: board.holeWidth, holeDepth: board.holeDepth, radius, seam, boardY, lift, x, z, posts, mounts, supports, pegs, corners: edges?.corners ?? 0,
-    openings, vents, errors, reach};
+    openings, vents, errors, reach, snaps, snapError};
 }
 
 // The cutouts as things in the way, in from the board's centre like the rest: a wall's from the wall
@@ -282,3 +291,21 @@ function withOpenings(board: Pick<BoardMeasurements, "width" | "depth" | "obstac
 }
 
 export type CasePlan = ReturnType<typeof planCase>;
+
+// A short pair of opposing walls with the same clips, rim and print orientation
+// as the selected enclosure. No board, posts or cutouts to change the fit.
+export function snapTestPlan(settings: Enclosure): CasePlan {
+  const {wall, tolerance} = settings;
+  const window = snapWindow(wall, tolerance);
+  const radius = Math.min(settings.radius, wall + 1.5);
+  const width = Math.max(20 + 2 * wall, 2 * (Math.max(radius, wall) + window.margin + 1));
+  const depth = 14 + 2 * wall;
+  const seam = wall + window.bottom + window.flare + 1.5;
+  return {
+    settings: {...settings, closure: "snap", openings: [], vents: 0, supports: false},
+    width, depth, radius, seam, height: seam + wall,
+    snaps: placeSnaps(width, depth, radius, wall, seam, window, []), snapError: "",
+    boardWidth: 0, boardDepth: 0, holeWidth: 0, holeDepth: 0, boardY: 0, x: 0, z: 0, lift: 0,
+    corners: 0, posts: [], mounts: [], supports: [], pegs: [], openings: [], vents: [], errors: [], reach: [],
+  };
+}

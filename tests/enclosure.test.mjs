@@ -9,7 +9,8 @@ after(() => vite.close());
 const {DEFAULT_ENCLOSURE, readEnclosure} = await vite.ssrLoadModule("/src/project-file/enclosure.ts");
 const {readProjectFile} = await vite.ssrLoadModule("/src/project-file/read-project-file.ts");
 const {BoardModel} = await vite.ssrLoadModule("/src/viewer-3d/board-model.ts");
-const {measureBoard, planCase} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/fit.ts");
+const {measureBoard, planCase, snapTestPlan} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/fit.ts");
+const {SNAP} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/snap-fit.ts");
 const {buildCase, printLayout, printSTL} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/solids.ts");
 const cad = await Module();
 cad.setup();
@@ -360,4 +361,117 @@ test("The editor saves a session in one undo step and restores both designs on u
   assert.equal(getSaveJson().enclosure, undefined);
   loadProject(saved);
   assert.deepEqual(getSaveJson().enclosures, designs);
+});
+
+test("Snap-fit prints two connected solids that seat without overlap and catch when lifted", () => {
+  const layouts = [
+    [measure(stock), {}],
+    [measure({...stock, board: {type: "stripboard", cols: 13, rows: 24}}), {wall: 1.2, tolerance: 0.05, engagement: 0.35, gap: 0.5}],
+    [measure({...stock, board: {type: "stripboard", cols: 1, rows: 1}}), {wall: 6, tolerance: 0.8, engagement: 0.7, radius: 20, vents: 24}],
+  ];
+  const plans = layouts.flatMap(([board, options]) => {
+    const settings = {...DEFAULT_ENCLOSURE, closure: "snap", ...options};
+    return [planCase(board, settings), snapTestPlan(settings)];
+  });
+  for (const plan of plans) {
+    assert.equal(plan.snapError, "");
+    assert.equal(plan.posts.length, 0);
+    assert.equal(plan.snaps.length, 2);
+    assert.equal(plan.snaps[0].u, plan.snaps[1].u);
+    const parts = buildCase(cad, plan);
+    checkMesh(printSTL(parts, plan, "both"), parts.volume);
+    assert.ok(Math.abs(checkMesh(printSTL(parts, plan, "lid")) - printLayout(plan, "lid").height) < 0.001);
+    assert.ok(Math.abs(checkMesh(printSTL(parts, plan, "base")) - plan.seam) < 0.001);
+
+    // Check the actual printable triangles. A freely lifting lid means a missing
+    // hook or an oversized window. The unflexed tabs must catch on both sides.
+    const solid = mesh => new cad.Manifold(new cad.Mesh({
+      numProp: 3, vertProperties: mesh.attributes.position.array, triVerts: mesh.index.array,
+    }));
+    const base = solid(parts.base), lid = solid(parts.lid);
+    const seated = base.intersect(lid);
+    const lifted = lid.translate(0, 0, plan.settings.tolerance + 0.5);
+    const caught = base.intersect(lifted);
+    const basePieces = base.decompose(), lidPieces = lid.decompose(), hooks = caught.decompose();
+    try {
+      assert.equal(basePieces.length, 1);
+      assert.equal(lidPieces.length, 1);
+      assert.ok(Math.abs(seated.volume()) < 0.0001);
+      assert.equal(hooks.length, 2);
+      assert.ok(hooks.every(piece => piece.volume() > 1));
+    } finally {
+      for (const item of [base, lid, seated, lifted, caught, ...basePieces, ...lidPieces, ...hooks]) item.delete();
+      parts.base.dispose();
+      parts.lid.dispose();
+    }
+  }
+});
+
+test("Snap test box reproduces the chosen hook reach and leaves travel before each stop", () => {
+  for (const engagement of [0.35, 0.5, 0.7]) {
+    const plan = snapTestPlan({...DEFAULT_ENCLOSURE, engagement, openings: [
+      {shape: "rectangle", face: "front", u: 0, v: 10, width: 40, height: 10},
+    ]});
+    assert.deepEqual(plan.openings, []);
+    assert.deepEqual(plan.snaps.map(tab => tab.face), ["front", "back"]);
+    assert.ok(printLayout(plan, "both").depth < 45);
+    const parts = buildCase(cad, plan);
+    const lid = new cad.Manifold(new cad.Mesh({
+      numProp: 3, vertProperties: parts.lid.attributes.position.array, triVerts: parts.lid.index.array,
+    }));
+    // Measure the actual horizontal sections on either side of the catch.
+    const section = depth => {
+      const slice = lid.slice(plan.seam - depth);
+      const pieces = slice.decompose();
+      try { return pieces.map(piece => piece.bounds()).sort((a, b) => a.min[1] - b.min[1]); }
+      finally { for (const item of [slice, ...pieces]) item.delete(); }
+    };
+    try {
+      const [front, back] = section(SNAP.shoulder + 0.5);
+      const wall = plan.depth / 2 - plan.settings.wall;
+      assert.ok(Math.abs(-front.min[1] - wall - engagement) < 0.001);
+      assert.ok(Math.abs(back.max[1] - wall - engagement) < 0.001);
+      const [first, stop1, stop2, last] = section(SNAP.shoulder - 0.01);
+      for (const travel of [stop1.min[1] - first.max[1], last.min[1] - stop2.max[1]]) {
+        assert.ok(Math.abs(travel - engagement - 0.4) < 0.002);
+      }
+      const [root] = section(2.1);
+      assert.ok(root.max[1] - root.min[1] > first.max[1] - first.min[1]);
+    } finally {
+      lid.delete();
+      parts.base.dispose();
+      parts.lid.dispose();
+    }
+  }
+});
+
+test("Snap tabs move around cutouts and export stops if all opposing pairs are blocked", () => {
+  const board = measure(stock);
+  const cut = face => ({face, shape: "rectangle", width: 10, height: 6, u: 0, v: 14});
+  const snap = openings => planCase(board, {...DEFAULT_ENCLOSURE, closure: "snap", openings});
+  assert.deepEqual(snap([]).snaps.map(tab => tab.face), ["front", "back"]);
+  assert.deepEqual(snap([cut("front")]).snaps.map(tab => tab.face), ["left", "right"]);
+  const shifted = snap([cut("front"), cut("right")]);
+  assert.ok(shifted.snaps.every(tab => Math.abs(tab.u) >= 12));
+  assert.equal(shifted.snaps.length, 2);
+  const parts = buildCase(cad, shifted);
+  checkMesh(printSTL(parts, shifted, "both"), parts.volume);
+  const blocked = snap([{...cut("front"), width: 65}, {...cut("right"), width: 46}]);
+  assert.deepEqual(blocked.errors, ["", ""]);
+  assert.equal(blocked.snaps.length, 0);
+  assert.match(blocked.snapError, /opposing tabs/);
+  assert.throws(() => printSTL(buildCase(cad, blocked), blocked, "both"), /opposing tabs/);
+});
+
+test("Snap closures, clearances and hook depths round-trip independently, including older files", () => {
+  const design = {...DEFAULT_ENCLOSURE, closure: "snap", tolerance: 0.35, engagement: 0.45};
+  const read = raw => readProjectFile(JSON.parse(JSON.stringify(raw))).project;
+  assert.deepEqual(read({...stock, enclosure: design}).enclosure, design);
+  const pair = addDisplay({...stock, enclosure: design});
+  pair.enclosures.B = {...DEFAULT_ENCLOSURE, closure: "rim"};
+  assert.deepEqual(read(pair).enclosures, pair.enclosures);
+  assert.equal(readEnclosure({closure: "snap"}).engagement, 0.5);
+  assert.equal(readEnclosure({engagement: 0}).engagement, 0.35);
+  assert.equal(readEnclosure({engagement: 50}).engagement, 0.7);
+  assert.equal(readEnclosure({closure: "unknown"}).closure, "screws");
 });

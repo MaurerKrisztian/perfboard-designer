@@ -10,6 +10,7 @@ import type {BoardModel} from "../board-model";
 import {disposeObject} from "../dispose";
 import {BOARD_THICKNESS} from "../scene-kit";
 import {CasePlan, isEnd, openingHeight} from "./fit";
+import {SNAP} from "./snap-fit";
 import {CaseSolids, printLayout, PrintParts} from "./solids";
 
 export type AssemblyView = "Exploded" | "Open" | "Closed" | "X-ray" | "Print";
@@ -187,7 +188,7 @@ export class CasePreview {
     this.resizeSlab(plan);
     model.root.getObjectByName("Board")?.scale.setY(settings.boardThickness / BOARD_THICKNESS);
     for (const {object, y} of this.underside) object.position.y = y + BOARD_THICKNESS - settings.boardThickness;
-    const gap = Math.max(12, Math.min(0.65 * depth, 0.45 * width));
+    const gap = Math.max(plan.snaps.length ? SNAP.drop + 4 : 12, Math.min(0.65 * depth, 0.45 * width));
     const rise = exploded ? seam - boardY + gap : 0;
     model.root.position.set(plan.x, boardY + rise, plan.z);
     this.base.position.set(-(bed?.x ?? 0), 0, bed?.z ?? 0);

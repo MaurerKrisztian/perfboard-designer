@@ -2,6 +2,7 @@ import type {Manifold, ManifoldToplevel, Vec2, Vec3} from "manifold-3d";
 import {BufferAttribute, BufferGeometry, Group, Mesh} from "three";
 import {STLExporter} from "three/examples/jsm/exporters/STLExporter.js";
 import type {Opening} from "../../project-file/enclosure";
+import {SNAP, Snap, snapProfiles, snapWindow} from "./snap-fit";
 import {PEG_GAP, PEG_RADIUS, Rect} from "./edge-supports";
 import {CasePlan, isEnd, openingHeight, POST_RADIUS, RIM_DEPTH, RIM_WIDTH} from "./fit";
 
@@ -28,7 +29,7 @@ function outline(width: number, depth: number, radius: number): Vec2[] {
 export function buildCase(cad: ManifoldToplevel, plan: CasePlan): CaseSolids {
   const {Manifold: M} = cad;
   const {width, depth, seam, height, radius, settings, lift, boardY, posts, mounts, supports, pegs} = plan;
-  const {wall, tolerance, clearance} = settings;
+  const {wall, tolerance, clearance, engagement} = settings;
   // Embind owns native memory even for intermediate transforms. Free it after copying the two
   // meshes, including when a boolean operation fails.
   const shapes: Manifold[] = [];
@@ -54,6 +55,37 @@ export function buildCase(cad: ManifoldToplevel, plan: CasePlan): CaseSolids {
     const upright = keep(tool.rotate(90, 0, 0));
     if (!isEnd(face)) return at(upright, u, (face === "front" ? 1 : -1) * (depth - wall) / 2, v);
     return at(keep(upright.rotate(0, 0, 90)), (face === "right" ? 1 : -1) * (width - wall) / 2, u, v);
+  }
+
+  // Make a tab and its matching window in one frame. Local X points out of
+  // the case from the inside of the wall, Y runs along it and Z is up from
+  // the seam. The button stays inside the outside dimensions of the case.
+  function latch({face, u}: Snap) {
+    const turn = {right: 0, back: 90, left: 180, front: -90}[face];
+    const x = isEnd(face) ? (face === "right" ? 1 : -1) * (width / 2 - wall) : u;
+    const z = isEnd(face) ? u : (face === "front" ? 1 : -1) * (depth / 2 - wall);
+    const place = (part: Manifold) => at(keep(part.rotate(0, 0, turn)), x, z, seam);
+    const box = (size: Vec3, centre: Vec3) => keep(keep(M.cube(size, true)).translate(centre));
+    const section = (profile: Vec2[], span: number) =>
+      keep(keep(keep(M.extrude(profile, span)).rotate(-90, 0, 0)).translate(0, -span / 2, 0));
+    const profiles = snapProfiles(tolerance, engagement);
+    const arm = section(profiles.arm, SNAP.width);
+    const stop = place(section(profiles.stop, SNAP.width - 1));
+    const relief = place(section(profiles.relief, SNAP.width + 2));
+    // Three shallow grip marks identify the press pad from the outside.
+    const grooves = [-2, 0, 2].map(y => box([0.6, 0.8, 2.4], [engagement + 0.05, y, -SNAP.shoulder - 2]));
+    const tab = place(keep(M.difference([arm, ...grooves])));
+    // Interrupt just the locating rim, leaving a gap on each side so the
+    // arm flexes from the lid itself.
+    const notch = place(box([5, SNAP.width + 2, RIM_DEPTH + 2], [-1.5, 0, -RIM_DEPTH / 2]));
+    const {half, top, bottom} = snapWindow(wall, tolerance);
+    const slot = place(box([wall + 2, half * 2, bottom - top], [wall / 2, 0, -(top + bottom) / 2]));
+    const ring = (r: number): Vec3[] => {
+      const by = r - 1;
+      return [half + by, -half - by].flatMap(y => [[r, y, -top + by], [r, y, -bottom - by]] as Vec3[]);
+    };
+    const recess = place(keep(M.hull([...ring(0.8), ...ring(wall + 0.5)])));
+    return {tab, stop, relief, notch, slot, recess};
   }
 
   function geometry(solid: Manifold) {
@@ -89,10 +121,16 @@ export function buildCase(cad: ManifoldToplevel, plan: CasePlan): CaseSolids {
       baseParts.push(keep(keep(blocks.subtract(board)).intersect(inset(wall / 2, 0, seam))));
     }
     for (const {x, z} of pegs) lidParts.push(bore(x, z, boardY + PEG_GAP, PEG_RADIUS, seam - boardY - PEG_GAP + 0.5));
-    if (settings.closure === "rim") {
+    if (settings.closure !== "screws") {
       const edge = wall + tolerance;
-      lidParts.push(keep(M.difference(inset(edge, seam - RIM_DEPTH, RIM_DEPTH + 0.5),
-        inset(edge + RIM_WIDTH, seam - RIM_DEPTH - 1, RIM_DEPTH + 2))));
+      const latches = plan.snaps.map(latch);
+      const rim = keep(M.difference([inset(edge, seam - RIM_DEPTH, RIM_DEPTH + 0.5),
+        inset(edge + RIM_WIDTH, seam - RIM_DEPTH - 1, RIM_DEPTH + 2), ...latches.map(item => item.notch)]));
+      lidParts.push(rim);
+      for (const {tab, stop, relief, slot, recess} of latches) {
+        lidParts.push(tab, stop);
+        baseCuts.push(slot, recess, relief);
+      }
     }
     plan.openings.forEach((hole, index) => {
       if (!plan.errors[index]) (hole.face === "lid" ? lidCuts : baseCuts).push(cutter(hole));
@@ -112,13 +150,14 @@ export function printLayout(plan: CasePlan, parts: PrintParts) {
   const {width, depth} = plan;
   const dx = parts === "both" && width <= depth ? width + 5 : 0;
   const dz = parts === "both" && width > depth ? depth + 5 : 0;
-  const lidHeight = plan.settings.wall + Math.max(plan.settings.closure === "rim" ? RIM_DEPTH : 0,
+  const lidHeight = plan.settings.wall + Math.max(plan.snaps.length ? SNAP.drop : plan.settings.closure === "screws" ? 0 : RIM_DEPTH,
     plan.pegs.length ? plan.seam - plan.boardY - PEG_GAP : 0);
   // Put the shorter lid in front so the base never hides it in the print preview.
   return {x: dx / 2, z: -dz / 2, width: width + dx, depth: depth + dz, height: parts === "lid" ? lidHeight : plan.seam};
 }
 
 export function printSTL(solids: CaseSolids, plan: CasePlan, parts: PrintParts): ArrayBuffer {
+  if (plan.snapError) throw new Error(plan.snapError);
   if (plan.errors.some(Boolean)) throw new Error("Fix the marked cutouts before printing.");
   const group = new Group();
   const {x, z} = printLayout(plan, parts);

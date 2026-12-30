@@ -392,6 +392,12 @@ perfboard or stripboard, on standoffs under its mounting holes or held by its ed
 cutouts and inspect the assembly in 3D. Linked openings follow supported parts when you
 edit the board. **Save to project** keeps these choices in the project file.
 
+For a removable lid without screws, choose **Design › Lid › Snap-fit**. Use **Download
+snap test STL** to try a small box with the same clips and wall thickness. Press down to
+latch, then squeeze the two grooved side tabs and lift to open. If the rim sticks, increase
+**Snap clearance**. If the tabs are stiff, reduce **Hook depth**. Test the empty enclosure
+before installing the board.
+
 For projects with several soldered boards, select a board in the designer’s toolbar.
 Each board has its own enclosure and undo history. Switch freely, then use **Save all**
 to keep your edits together. Each STL download includes the selected board’s name.

@@ -2649,6 +2649,16 @@ apart in a part's merged meshes).
 `edge-supports.ts` holds a board by its edges (one without mounting holes, or any with `edges` set):
 ledges in the base and pegs under the lid,
 each slid along the edge from a corner to the first place clear of joints, wires, parts and cutouts.
+
+For `closure: "snap"`, `snap-fit.ts` finds two opposing walls with space for aligned
+release windows outside the cutouts. The plan reserves room for the clips and their
+travel stops and keeps their tips above the board supports. `tolerance` sets per-side
+clearance and `engagement` sets how far a relaxed hook projects into its window.
+`snapProfiles()` defines the tapered arm, rounded root, stop and matching wall relief.
+`solids.ts` breaks the locating lip around each cantilever and builds the release recess.
+Both the UI and the STL exporter check `snapError` before exporting the enclosure.
+`snapTestPlan()` uses the same geometry and print layout on a small empty case.
+
 `solids.ts` uses Manifold (WebAssembly, loaded on demand) for solid unions and differences,
 then frees the native objects. The preview and STL export share those two meshes and
 `printLayout()`. The solids are Z-up with positive Y towards the back. `preview.ts` rotates

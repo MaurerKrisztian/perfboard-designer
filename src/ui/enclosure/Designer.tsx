@@ -5,7 +5,7 @@ import {panelTitle} from "../../project-file/panels";
 import {enclosureBoard} from "../../viewer-3d/enclosure/panel";
 import {DEFAULT_ENCLOSURE, Enclosure, Enclosures, enclosuresOf, Face, limit, Opening} from "../../project-file/enclosure";
 import {BoardModel} from "../../viewer-3d/board-model";
-import {BoardMeasurements, measureBoard, planCase} from "../../viewer-3d/enclosure/fit";
+import {BoardMeasurements, measureBoard, planCase, snapTestPlan} from "../../viewer-3d/enclosure/fit";
 import {AssemblyView, CameraAngle, CasePreview, Display} from "../../viewer-3d/enclosure/preview";
 import {buildCase, printLayout, printSTL, PrintParts} from "../../viewer-3d/enclosure/solids";
 import {kernel} from "../../viewer-3d/enclosure/kernel";
@@ -22,7 +22,7 @@ interface Props {
   name: string;
   onCancel: (dirty: boolean) => void;
   onSave: (designs: Enclosures) => void;
-  onDownload: (parts: PrintParts, data: ArrayBuffer, board?: string) => void;
+  onDownload: (parts: PrintParts | "snap-test", data: ArrayBuffer, board?: string) => void;
 }
 
 const assembly: {name: AssemblyView; icon: IconName}[] = [
@@ -208,6 +208,12 @@ function Workspace({project, cutouts, setCutouts, onDownload, model, board, exte
   };
   const bed = printLayout(plan, parts);
   const errorIndex = plan.errors.findIndex(Boolean);
+  const downloadTest = () => {
+    const sample = snapTestPlan(settings);
+    const meshes = buildCase(cad, sample);
+    try { onDownload("snap-test", printSTL(meshes, sample, "both")); }
+    finally { meshes.base.dispose(); meshes.lid.dispose(); }
+  };
   return (
     <div className="case-workspace" onKeyDown={keyHandler}>
       <div className="case-scene" data-webgl={webgl}>
@@ -256,7 +262,7 @@ function Workspace({project, cutouts, setCutouts, onDownload, model, board, exte
           {external > 0 && <section className="case-status">
             <p>{external === 1 ? "One external wire is" : `${external} external wires are`} hidden. Allow room for cables and add cutouts where needed.</p>
           </section>}
-          {cutouts ? <Cutouts {...{board, plan, change, selected, select}}/> : <Settings {...{board, plan, change}}/>}
+          {cutouts ? <Cutouts {...{board, plan, change, selected, select}}/> : <Settings {...{board, plan, change, downloadTest}}/>}
           {!cutouts && <section className="case-note">
             <p>{board.offBoard > 0 && `Includes ${board.offBoard} off-board parts as placed. `}
               Dimensions use model estimates. Check your parts, screw lengths and printer tolerances before printing.</p>
@@ -265,6 +271,7 @@ function Workspace({project, cutouts, setCutouts, onDownload, model, board, exte
         </div>
         <div className="case-print">
           {!solids && <p role="alert" className="case-warning">Couldn’t build this shape. Undo the last change or reset.</p>}
+          {plan.snapError && <p role="alert" className="case-warning">{plan.snapError}</p>}
           {errorIndex >= 0 && <button className="case-warning" onClick={() => {
             setCutouts(true); select(errorIndex, plan.openings[errorIndex].face);
           }}>Fix cutout {errorIndex + 1} before export <Icon name="chevron-right"/></button>}
@@ -274,7 +281,7 @@ function Workspace({project, cutouts, setCutouts, onDownload, model, board, exte
               <option value="base">Base only</option>
               <option value="lid">Lid only</option>
             </select>
-            <button disabled={!solids || errorIndex >= 0} onClick={() => solids && onDownload(parts, printSTL(solids, plan, parts))}>
+            <button disabled={!solids || errorIndex >= 0 || !!plan.snapError} onClick={() => solids && onDownload(parts, printSTL(solids, plan, parts))}>
               <Icon name="download"/>Download STL
             </button>
           </div>

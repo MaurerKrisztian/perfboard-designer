@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react";
 import {Enclosure, limit, LIMITS} from "../../project-file/enclosure";
+import {SNAP} from "../../viewer-3d/enclosure/snap-fit";
 import type {BoardMeasurements, CasePlan} from "../../viewer-3d/enclosure/fit";
 import {Icon} from "../components/Icon";
 import {SegmentedControl} from "../components/SegmentedControl";
@@ -45,12 +46,13 @@ const colors = {
   Slate: "#536880", Graphite: "#30343b", Chalk: "#e5e3d8", Pine: "#268273", Lagoon: "#1665ad", Terracotta: "#c76134",
 };
 
-export function Settings({board, plan, change}: PanelProps) {
+export function Settings({board, plan, change, downloadTest}: PanelProps & {downloadTest: () => void}) {
   const s = plan.settings;
+  const [failedTest, setFailedTest] = useState<Enclosure>();
   // Without mounting holes the edges are all there is to hold the board by.
   const mounting = !s.supports ? "none" : s.edges || !board.holes ? "edges" : "standoffs";
   const edges = mounting === "edges";
-  const field = (key: "wall" | "radius" | "gap" | "headroom" | "vents" | "tolerance" | "lift" | "boardThickness" | "clearance", label: string, step?: number) =>
+  const field = (key: "wall" | "radius" | "gap" | "headroom" | "vents" | "tolerance" | "engagement" | "lift" | "boardThickness" | "clearance", label: string, step?: number) =>
     <Field label={label} field={key} value={s[key]} step={step} onEdit={value => change({[key]: value})}/>;
   const measured = (key: "widthOffset" | "depthOffset" | "holeWidthOffset" | "holeDepthOffset", label: string, base: number, value: number) =>
     <Field label={label} field={key} base={base} value={Number(value.toFixed(2))} onEdit={offset => change({[key]: offset})}/>;
@@ -87,18 +89,34 @@ export function Settings({board, plan, change}: PanelProps) {
         {field("gap", "Side clearance", 0.5)}
         {field("headroom", "Top clearance", 0.5)}
       </div>
+      {s.closure === "snap" && <p>For the clips, the case allows at least {SNAP.gap} mm beside the assembly and {SNAP.drop} mm for the tabs below the lid.</p>}
       {plan.radius < s.radius && <p>Radius limited to {Number(plan.radius.toFixed(2))} mm to keep the corners clear.</p>}
     </section>
     <section>
       <h3>Lid</h3>
-      <SegmentedControl options={[{value: "screws", label: "M3 screws"}, {value: "rim", label: "Inset rim"}]}
+      <SegmentedControl options={[{value: "screws", label: "M3 screws"}, {value: "rim", label: "Inset rim"}, {value: "snap", label: "Snap-fit"}]}
         value={s.closure} onChange={closure => change({closure})}/>
       <div className="case-pair">
+        {s.closure === "snap" && <>
+          {field("tolerance", "Snap clearance", 0.05)}
+          {field("engagement", "Hook depth", 0.05)}
+        </>}
         {field("vents", "Vent slots", 1)}
-        {s.closure === "rim" ? field("tolerance", "Rim clearance", 0.05)
-          : <p>Four Ø3.4 mm holes over Ø2.5 mm pilot holes.</p>}
+        {s.closure === "rim" && field("tolerance", "Rim clearance", 0.05)}
+        {s.closure === "screws" && <p>Four Ø3.4 mm holes over Ø2.5 mm pilot holes.</p>}
       </div>
       {s.vents > plan.vents.length && <p>{plan.vents.length} slots fit around the edges and cutouts.</p>}
+      {s.closure === "snap" && <>
+        {!!plan.snaps.length && <p role="status">Press the lid down to latch. To open, squeeze the grooved tabs on the {plan.snaps[0].face} and {plan.snaps[1].face} walls and lift.</p>}
+        <p>Print a small test box with these settings first. If the rim binds, increase clearance per side. If the tabs are stiff, reduce hook depth.</p>
+        {s.tolerance >= s.engagement && <p className="case-warning">The lid can slide far enough to release one hook. Try less clearance.</p>}
+        <button onClick={() => {
+          setFailedTest(undefined);
+          try { downloadTest(); }
+          catch (error) { console.error(error); setFailedTest(s); }
+        }}><Icon name="download"/>Download snap test STL</button>
+        {failedTest === s && <p role="alert" className="case-warning">Couldn’t create the snap test. Check the lid settings and try again.</p>}
+      </>}
       {s.closure === "rim" && <p>The lip extends 2 mm inside the base. Allow at least 2.5 mm above parts for the lip.</p>}
     </section>
     <section>
