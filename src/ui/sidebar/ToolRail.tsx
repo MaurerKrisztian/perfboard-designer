@@ -54,7 +54,6 @@ function BoardToolRail() {
   const sheet = useStore(layoutStore, layout => layout.sheet);
   const stripboard = useEditor(() => BoardState.hasStrips);
   const breadboard = useEditor(() => BoardState.isBreadboard);
-  const several = useEditor(() => !!BoardState.setup.panels);
   // Nothing's soldered on a breadboard: no solder paths, no strips to cut.
   const hidden = (tool: RailTool) => (tool === "cut" && !stripboard) || (tool === "solder" && breadboard);
   const button = ({tool, icon, label, title, key}: RailEntry) => (
@@ -82,7 +81,7 @@ function BoardToolRail() {
           <Icon name="settings"/><span>Setup</span>
         </button>
       </>}
-      {!breadboard && !several && <button className="rail-btn" title="Design a printable 3D enclosure" onClick={() => openDialog({kind: "enclosure"})}>
+      {!breadboard && <button className="rail-btn" title="Design a printable 3D enclosure" onClick={() => openDialog({kind: "enclosure"})}>
         <Icon name="enclosure"/><span>Case</span>
       </button>}
     </nav>

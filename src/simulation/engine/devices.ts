@@ -1,4 +1,5 @@
-import type {Terminal} from "./circuit";
+import type {Circuit, Switched, Terminal} from "./circuit";
+import type {QuickGroup} from "./quick";
 import type {SparseSystem} from "./sparse-system";
 
 // The elements whose current isn't in proportion to their voltage: diodes, transistors, amplifiers,
@@ -20,8 +21,17 @@ const RIGHT = 2e-4;
 const RIGHT_AMPS = 1e-9;
 // Moved no further than this, its slopes still say all there is to say, in V.
 const STILL = 2e-5;
+// What's as good a way through as tanh says: tries from any further out than 1.09 of it go from one side
+// to the other for ever. So past this it stops in between first.
+const ACROSS = 1;
 
 export abstract class Device {
+  // The circuit it's in.
+  circuit?: Circuit;
+  group?: QuickGroup;
+  // While it's a set: every device whose current is asked for, to see what a reading is made of.
+  static asked?: Set<Device>;
+
   // The current going in at each terminal, and how it changes with each terminal's voltage, a row a
   // terminal: at the voltages in `at`.
   protected readonly amps: Float64Array;
@@ -46,8 +56,9 @@ export abstract class Device {
   }
 
   /** Works out `amps` and `slopes` at the terminals' voltages, or at nearer ones, which it writes
-   *  over them. Returns whether it did that. */
-  protected abstract evaluate(volts: Float64Array): boolean;
+   *  over them. Returns whether it did that. `said`: the currents these voltages were solved with, if they
+   *  were. */
+  protected abstract evaluate(volts: Float64Array, said?: Float64Array): boolean;
 
   /** Whether it conducts at all: one switched off adds nothing. */
   protected get active(): boolean {
@@ -64,6 +75,17 @@ export abstract class Device {
     this.worked = false;
   }
 
+  /** Changes something of it at once that isn't one of a few ways it goes: what a slider sets. */
+  protected alter(change: () => void) {
+    const apply = () => {
+      change();
+      this.changed();
+      this.group?.forget();
+    };
+    if (this.circuit) this.circuit.alter(apply);
+    else apply();
+  }
+
   /** Its last voltages came to nothing: back to where it was. */
   back() {
     [this.last[0], this.last[1]] = this.kept;
@@ -76,8 +98,9 @@ export abstract class Device {
   }
 
   /** Adds it to the equations at these voltages. Returns whether its currents there are what it last
-   *  said they'd be: once every device's are, voltages solved from what they said are right. */
-  stamp(volts: Float64Array, values: Float64Array, rhs: Float64Array): boolean {
+   *  said they'd be: once every device's are, voltages solved from what they said are right. `solved`: these
+   *  are, rather than a guess. */
+  stamp(volts: Float64Array, values: Float64Array, rhs: Float64Array, solved = false): boolean {
     if (!this.active) return true;
     const {nodes, amps, slopes, at, said} = this;
     const count = nodes.length;
@@ -94,7 +117,7 @@ export abstract class Device {
       at[col] = now;
       if (by !== 0) for (let row = 0, i = col; row < count; row++, i += count) said[row] += slopes[i] * by;
     }
-    let right = !this.evaluate(at);
+    let right = !this.evaluate(at, solved ? said : undefined);
     this.worked = right;
     for (let row = 0; row < count; row++) {
       // Written so that something that isn't a number is never right.
@@ -120,14 +143,77 @@ export abstract class Device {
     }
   }
 
+  /** Goes straight to these voltages, which are right: its currents are for them from here on. */
+  follow(volts: Float64Array) {
+    if (!this.active) return;
+    const {at, nodes} = this;
+    // One that only goes a stride at a time gets there in a few.
+    for (let stride = 0; stride < 30; stride++) {
+      for (let i = 0; i < nodes.length; i++) at[i] = volts[nodes[i]];
+      if (!this.evaluate(at)) break;
+    }
+    this.worked = true;
+    this.keep();
+  }
+
   /** The current going in at its terminal `index`, as the last solve had it. */
   current(index: number, volts: Float64Array): number {
+    Device.asked?.add(this);
     if (!this.active) return 0;
     const {nodes, amps, slopes, at} = this;
     const count = nodes.length;
     let current = amps[index];
     for (let col = 0; col < count; col++) current += slopes[index * count + col] * (volts[nodes[col]] - at[col]);
     return current;
+  }
+}
+
+/** A device that's one of a few ways at a time, each a number: which way a chip's output pulls. */
+export abstract class SwitchedDevice extends Device implements Switched {
+  way = 0;
+  place = -1;
+  asked = false;
+  private next = 0;
+  private before = 0;
+
+  /** Has it go another way, as soon as its circuit is there. */
+  protected go(way: number) {
+    if (way === (this.asked ? this.next : this.way)) return;
+    this.next = way;
+    if (this.circuit) this.circuit.change(this);
+    else this.take();
+  }
+
+  take() {
+    this.asked = false;
+    this.before = this.way;
+    this.way = this.next;
+    this.changed();
+  }
+
+  undo() {
+    this.way = this.before;
+    this.changed();
+  }
+}
+
+/** One that's on or off. */
+export abstract class OnOffDevice extends SwitchedDevice {
+  protected constructor(terminals: readonly Terminal[], on: boolean) {
+    super(terminals);
+    this.turn(on);
+  }
+
+  get on(): boolean {
+    return this.way === 1;
+  }
+
+  turn(on: boolean) {
+    this.go(on ? 1 : 0);
+  }
+
+  protected get active(): boolean {
+    return this.way === 1;
   }
 }
 
@@ -180,8 +266,9 @@ export class Junction {
     this.offset = this.logSaturation + Math.log(ohms / this.slope);
   }
 
-  /** Works it out at a voltage, or at one nearer to where its junction was last. Returns whether it was. */
-  evaluate(volts: number, last: number): boolean {
+  /** Works it out at a voltage, or at one nearer to where its junction was last. Returns whether it was.
+   *  `carries`: the current that voltage was solved with. */
+  evaluate(volts: number, last: number, carries?: number): boolean {
     const {slope, ohms} = this;
     const w = omega(this.offset + volts / slope);
     let junction = volts - slope * w;
@@ -189,6 +276,13 @@ export class Junction {
     if (junction > this.critical && junction - last > 2 * slope) {
       junction = last >= this.critical ? last + slope * Math.log(1 + (junction - last) / slope) : this.critical;
       limited = true;
+    } else if (carries !== undefined && last - junction > slope / 2) {
+      // Down its curve each try would only go a little further: it goes to where it carries that much.
+      const to = carries > this.saturation ? slope * (Math.log(carries) - this.logSaturation) : 0;
+      if (to < junction) {
+        junction = to;
+        limited = true;
+      }
     }
     this.junction = junction;
     const forward = limited ? Math.exp(this.logSaturation + junction / slope) : slope * w / ohms;
@@ -210,18 +304,20 @@ export class Diode extends Device {
     if (breakdown) this.reverse = new Junction(breakdown.ohms, breakdown);
   }
 
-  protected evaluate(volts: Float64Array): boolean {
+  protected evaluate(volts: Float64Array, said?: Float64Array): boolean {
     const across = volts[0] - volts[1];
     let amps: number, siemens: number, at: number, limited: boolean;
     if (this.reverse && across < 0) {
-      limited = this.reverse.evaluate(-across, this.last[1]);
+      limited = this.reverse.evaluate(-across, this.last[1], said && -said[0]);
+      this.last[0] = 0;
       this.last[1] = this.reverse.junction;
       amps = -this.reverse.amps;
       siemens = this.reverse.siemens;
       at = -this.reverse.volts;
     } else {
-      limited = this.forward.evaluate(across, this.last[0]);
+      limited = this.forward.evaluate(across, this.last[0], said?.[0]);
       this.last[0] = this.forward.junction;
+      this.last[1] = 0;
       amps = this.forward.amps;
       siemens = this.forward.siemens;
       at = this.forward.volts;
@@ -237,19 +333,18 @@ export class Diode extends Device {
 
 /** A way through that can only carry so much: a chip's output pulling to a rail, an open collector,
  *  a supply. i = limit x tanh((va - vb - volts) / (ohms x limit)). */
-export class Pull extends Device {
-
-  constructor(a: Terminal, b: Terminal, private ohms: number, private limit: number, public volts = 0, public on = true) {
-    super([a, b]);
+export class Pull extends OnOffDevice {
+  constructor(a: Terminal, b: Terminal, private ohms: number, private limit: number, private volts = 0, on = true) {
+    super([a, b], on);
   }
 
-  set(ohms: number, limit = this.limit) {
-    this.ohms = ohms;
-    this.limit = limit;
-  }
-
-  protected get active(): boolean {
-    return this.on;
+  /** Changes what it carries, and up to what voltage it holds. */
+  set({ohms = this.ohms, limit = this.limit, volts = this.volts}: {ohms?: number; limit?: number; volts?: number}) {
+    this.alter(() => {
+      this.ohms = ohms;
+      this.limit = limit;
+      this.volts = volts;
+    });
   }
 
   protected evaluate(volts: Float64Array): boolean {
@@ -257,7 +352,7 @@ export class Pull extends Device {
     let level = (volts[0] - volts[1] - this.volts) / (ohms * limit);
     // From as much as it can carry one way to as much the other: it stops in between first, and goes
     // on from there either way.
-    const limited = Math.abs(level) > 1.5 && level * this.last[0] < 0;
+    const limited = Math.abs(level) > ACROSS && level * this.last[0] < 0;
     if (limited) {
       level = 0;
       volts[0] = volts[1] + this.volts;
@@ -275,22 +370,45 @@ export class Pull extends Device {
   }
 }
 
-/** What a chip's output has inside: a way up to its supply and one down to its ground, of which one is
- *  open, or neither. How good a way it is goes by how high the supply is. */
-export class Driver extends Device {
-  // Which way it pulls: up, down, or not at all.
-  level?: boolean;
+// The ways a chip's output goes that holds itself somewhere between its two rails: this many and on, a way for
+// each 255th of the way up. What it's like inside, in ohms.
+const HELD = 16, HELD_STEPS = 255, HELD_OHMS = 100;
 
+/** What a chip's output has inside: a way up to its supply and one down to its ground, of which one is
+ *  open, or neither. How good a way it is goes by how high the supply is. A microcontroller's has a
+ *  resistor either way besides, for when neither is. */
+export class Driver extends SwitchedDevice {
   constructor(
     output: Terminal, high: Terminal, low: Terminal, private readonly strength: (supply: number) => {ohms: number; limit: number},
-    // How far below its supply it stays when it pulls up.
-    private readonly short = 0,
+    // How far below its supply it stays when it pulls up, and the resistors it has, in ohms.
+    private readonly short = 0, private readonly resistors: {up?: number; down?: number} = {},
   ) {
     super([output, high, low]);
   }
 
+  /** What its strength is said to be has changed. */
+  altered() {
+    this.alter(() => undefined);
+  }
+
+  /** Has it pull up (true) or down, or let go. `held`: only by the resistor it has to that side. */
+  drive(level: boolean | undefined, held?: boolean) {
+    this.go(this.wayFor(level, held));
+  }
+
+  /** Has it hold itself at that share of the way from its low rail to its high one, as a DAC does. */
+  hold(share: number) {
+    this.go(HELD + Math.round(share * HELD_STEPS));
+  }
+
+  /** Which way that is. */
+  wayFor(level: boolean | undefined, held?: boolean): number {
+    const {up, down} = this.resistors;
+    return level !== undefined ? level ? 2 : 1 : held === true && up ? 3 : held === false && down ? 4 : 0;
+  }
+
   protected get active(): boolean {
-    return this.level !== undefined;
+    return this.way !== 0;
   }
 
   // The current into its output, and how it changes with the voltage across the open way.
@@ -301,14 +419,35 @@ export class Driver extends Device {
   }
 
   protected evaluate(volts: Float64Array): boolean {
-    const {amps, slopes, short, level} = this;
-    const rail = level ? 1 : 2;
-    const target = level ? volts[1] - short : volts[2];
+    const {amps, slopes, short, way, resistors} = this;
+    const up = way === 2 || way === 3;
+    const rail = up ? 1 : 2;
+    if (way >= HELD) {
+      const share = (way - HELD) / HELD_STEPS, siemens = 1 / HELD_OHMS, shares = [-1, share, 1 - share];
+      const current = siemens * (volts[0] - share * volts[1] - (1 - share) * volts[2]);
+      // What it takes in goes to either rail as far as it's that one's.
+      for (let row = 0; row < 3; row++) {
+        amps[row] = -shares[row] * current;
+        for (let col = 0; col < 3; col++) slopes[3 * row + col] = shares[row] * shares[col] * siemens;
+      }
+      return false;
+    }
+    if (way > 2) {
+      const siemens = 1 / ((up ? resistors.up : resistors.down) ?? Infinity);
+      amps.fill(0);
+      slopes.fill(0);
+      amps[0] = (volts[0] - volts[rail]) * siemens;
+      amps[rail] = -amps[0];
+      slopes[0] = slopes[3 * rail + rail] = siemens;
+      slopes[rail] = slopes[3 * rail] = -siemens;
+      return false;
+    }
+    const target = up ? volts[1] - short : volts[2];
     const supply = volts[1] - volts[2];
     const {ohms, limit} = this.strength(supply);
     let across = volts[0] - target;
     // From as much as it can one way to as much the other: it stops in between first.
-    const limited = Math.abs(across) > 1.5 * ohms * limit && across * this.last[0] < 0;
+    const limited = Math.abs(across) > ACROSS * ohms * limit && across * this.last[0] < 0;
     if (limited) {
       across = 0;
       volts[0] = target;
@@ -352,16 +491,17 @@ export interface RegulatorSpec {
  *  holds the output at its voltage above its common pin, as near as the input allows. It never takes
  *  any back. With `volts` out of reach it's an output that stays its dropout below its supply, as a
  *  555's does when it's high. */
-export class Regulator extends Device {
+export class Regulator extends OnOffDevice {
   private readonly polarity: number;
 
-  constructor(input: Terminal, common: Terminal, output: Terminal, public spec: RegulatorSpec, negative = false, public on = true) {
-    super([input, common, output]);
+  constructor(input: Terminal, common: Terminal, output: Terminal, private spec: RegulatorSpec, negative = false, on = true) {
+    super([input, common, output], on);
     this.polarity = negative ? -1 : 1;
   }
 
-  protected get active(): boolean {
-    return this.on;
+  /** Changes what it holds its output at. */
+  set(spec: Partial<RegulatorSpec>) {
+    this.alter(() => { this.spec = {...this.spec, ...spec}; });
   }
 
   protected evaluate(volts: Float64Array): boolean {
@@ -406,11 +546,15 @@ export type ConverterWay = "down" | "up" | "either";
 /** Average switching model. The output follows the soft-start target within the
  *  topology's voltage bounds. Input power includes conversion losses. */
 export class Converter extends Device {
-
   constructor(
-    inPlus: Terminal, inMinus: Terminal, outPlus: Terminal, outMinus: Terminal, aim: Terminal, private readonly spec: ConverterSpec, private readonly way: ConverterWay = "down",
+    inPlus: Terminal, inMinus: Terminal, outPlus: Terminal, outMinus: Terminal, aim: Terminal, private spec: ConverterSpec, private readonly way: ConverterWay = "down",
   ) {
     super([inPlus, inMinus, outPlus, outMinus, aim]);
+  }
+
+  /** Changes what it gives. */
+  set(spec: Partial<ConverterSpec>) {
+    this.alter(() => { this.spec = {...this.spec, ...spec}; });
   }
 
   protected evaluate(volts: Float64Array): boolean {

@@ -1,6 +1,7 @@
-import {MAX_DESCRIPTION_LENGTH, POST_ID, postIdInPath, postTag, type ProjectFile, readProjectFile} from "../../editor";
+import {COMMENT_ID, MAX_DESCRIPTION_LENGTH, POST_ID, postIdInPath, postTag, type ProjectFile, readProjectFile} from "../../editor";
 import {boardDetails, DETAILS_VERSION} from "../board-details";
-import {BuildPostsEnv, buildPostsOn, BuildPostsOn, Later, sitePage} from "../env";
+import {commentsOn} from "../comments";
+import {BuildPostsEnv, buildPostsOn, BuildPostsOn, Later, sitePage, WhoIsHere} from "../env";
 import {contentType, getFile, isFileName, readTextFile} from "../files";
 import {keptPage, PAGE_SECONDS} from "../page-cache";
 import {type BoardType, Post, type PostOrder, Posts} from "../posts";
@@ -30,14 +31,14 @@ const PAGE = /^(?:\/(?:top|perfboard|stripboard|breadboard|tag\/[^/]+))?(?:\/pag
 const BROWSER_SECONDS = 30;
 const PICTURE_SECONDS = 600;
 
-export async function handleBuildsRequest(request: Request, env: BuildPostsEnv, path: string, later: Later): Promise<Response> {
+export async function handleBuildsRequest(request: Request, env: BuildPostsEnv, path: string, later: Later, whoIsHere: WhoIsHere = async () => undefined): Promise<Response> {
   if (!buildPostsOn(env)) return plain(404, "Published builds are turned off on this server.");
   const get = request.method === "GET" || request.method === "HEAD";
   try {
-    if (path.startsWith("/api/")) return await handleReader(request, env, path.slice("/api/".length), later);
+    if (path.startsWith("/api/")) return await handleReader(request, env, path.slice("/api/".length), later, whoIsHere);
     if (request.method === "OPTIONS" && path.startsWith("/boards/")) return new Response(null, {status: 204, headers: ANY_SITE});
     if (!get) return plain(405, "Method not allowed.");
-    const response = await answer(request, env, path, later);
+    const response = path.startsWith("/comment-images/") ? await commentPicture(env, path, whoIsHere) : await answer(request, env, path, later);
     return request.method === "HEAD" ? new Response(null, response) : response;
   } catch (err) {
     console.error(err);
@@ -130,8 +131,10 @@ async function buildPage(env: BuildPostsOn, posts: Posts, site: Site, id: string
   const right = `/${post.slug}-${post.id}/`;
   if (path !== right) return redirect(site.url(right));
   await refreshDetails(env, posts, post, later);
-  const [related, authorPosts] = await Promise.all([posts.related(post, 3), posts.count({author: post.authorId})]);
-  return document(postPage(site, {post, related, authorPosts}));
+  const [related, authorPosts, comments, settings] = await Promise.all([
+    posts.related(post, 3), posts.count({author: post.authorId}), commentsOn(posts, post), posts.settings(),
+  ]);
+  return document(postPage(site, {post, related, authorPosts, ...(comments.total || settings.comments !== "off" ? {comments} : {})}));
 }
 
 // What the page says of the board, worked out again when an older Worker did it.
@@ -168,9 +171,25 @@ const ANY_SITE = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Meth
 // A picture opened on its own is still only a picture: nothing in an SVG may run or load.
 const PICTURE_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 
+// Never serve these from the public media cache. Moderation can change visibility at any time.
+async function commentPicture(env: BuildPostsOn, path: string, whoIsHere: WhoIsHere): Promise<Response> {
+  const [, , id, name] = path.split("/");
+  const missing = () => plain(404, "There's no such picture.");
+  if (!COMMENT_ID.test(id) || !isFileName(name) || !name.startsWith("comment-")) return missing();
+  const row = await new Posts(env).db.first<{postId: string; sub: string; visible: number}>(
+    `SELECT c.postId, a.sub, (c.status = 'live' AND a.blocked = 0 AND a.banned = 0) AS visible
+      FROM comments c JOIN posts p ON p.id = c.postId JOIN authors a ON a.id = c.authorId
+      WHERE c.id = ? AND p.hidden = 0 AND p.status != 'removed' AND ? IN (SELECT value FROM json_each(c.images))`, id, name);
+  if (!row || (!row.visible && await whoIsHere() !== row.sub)) return missing();
+  const file = await getFile(env, row.postId, name);
+  return file ? new Response(file.body, {headers: {
+    "Content-Type": contentType(name), "Cache-Control": "private, no-store", "Content-Security-Policy": PICTURE_POLICY, "X-Content-Type-Options": "nosniff",
+  }}) : missing();
+}
+
 async function picture(env: BuildPostsOn, path: string): Promise<Response> {
   const [, , id, name] = path.split("/");
-  if (!POST_ID.test(id) || !name || !isFileName(name) || name.endsWith(".json")) return plain(404, "There's no such picture.");
+  if (!POST_ID.test(id) || !name || !isFileName(name) || name.startsWith("comment-") || name.endsWith(".json")) return plain(404, "There's no such picture.");
   const post = await new Posts(env).whereabouts(id);
   if (!post || post.hidden || post.status === "removed") return plain(post ? 410 : 404, "This picture isn't here any more.");
   const file = await getFile(env, id, name);
@@ -255,7 +274,7 @@ function policy(site: Site): string {
     "script-src 'self' https://www.googletagmanager.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    `img-src 'self' data: ${mainSite} https://www.googletagmanager.com https://*.google-analytics.com`,
+    `img-src 'self' blob: data: ${mainSite} https://www.googletagmanager.com https://*.google-analytics.com`,
     "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
     `frame-src ${mainSite}`,
     "form-action 'self'",

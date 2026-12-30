@@ -1102,6 +1102,13 @@ button.preset-btn:hover {
   min-height: 0;
 }
 
+/* Keep sideways drift and momentum from triggering browser history swipes, even
+   when Option is released before scrolling stops. The board can still pan. */
+:root.require-alt-wheel-zoom,
+.require-alt-wheel-zoom #canvas-container {
+  overscroll-behavior-x: none;
+}
+
 /* The bench under the board: a faint grid of points, like a cutting mat's. */
 #canvas-container {
   display: flex;
@@ -1136,6 +1143,17 @@ button.preset-btn:hover {
   line-height: 1.25;
   white-space: nowrap;
   box-shadow: 0 2px 6px #0005;
+}
+
+/* Let the board scroll as far as the middle of the work area on each axis. */
+#canvas-container.wheel-pan {
+  container-type: size;
+  overflow-anchor: none;
+}
+
+.wheel-pan #canvasZoomWrapper {
+  margin: 50cqh 50cqw;
+  flex: none;
 }
 
 #canvasZoomWrapper {
@@ -5062,14 +5080,27 @@ svg.tool-icon {
   gap: 0.45rem;
 }
 
-/* Leave the menus and project name usable when the optional assistant is in the header.
-   The phone layout gives the workspace buttons a separate row. */
+/* Leave the menus and project name usable when the optional assistant, or a microcontroller's Code
+   button, is in the header. The phone layout gives the workspace buttons a separate row. */
 @media (min-width: 1201px) and (max-width: 1480px) {
-  .header-actions:has(#assistantButton) .workspace-switch .btn-label { display: none; }
+  .header-actions:has(#assistantButton, #programBtn) .workspace-switch .btn-label { display: none; }
 }
 
-@media (min-width: 769px) and (max-width: 1120px) {
-  .header-actions:has(#assistantButton) > button:not(#assistantButton) .btn-label { display: none; }
+@media (min-width: 769px) and (max-width: 1140px) {
+  .header-actions:has(#assistantButton, #programBtn) > button:not(#assistantButton) .btn-label { display: none; }
+}
+
+/* With both there it's sooner. */
+@media (min-width: 1481px) and (max-width: 1580px) {
+  .header-actions:has(#assistantButton):has(#programBtn) .workspace-switch .btn-label { display: none; }
+}
+
+@media (min-width: 769px) and (max-width: 1320px) {
+  .header-actions:has(#assistantButton):has(#programBtn) > button:not(#assistantButton) .btn-label { display: none; }
+}
+
+@media (min-width: 769px) and (max-width: 860px) {
+  .header-actions:has(#programBtn) #assistantButton .btn-label { display: none; }
 }
 
 /* A tag on a button's corner for a new feature people should spot ("New"):

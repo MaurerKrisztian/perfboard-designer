@@ -1,6 +1,6 @@
-import type {Terminal} from "../engine/circuit";
+import type {Terminal, Watch} from "../engine/circuit";
 import {Diode, Driver, type JunctionSpec} from "../engine/devices";
-import type {PartBuilder} from "./part-builder";
+import type {PartBuilder, SimSupplied} from "./part-builder";
 
 // Digital chips, as seen from their pins. Each input is high or low by its voltage against the chip's
 // own supply; each output is pulled to that supply or to ground through what its family has inside,
@@ -33,6 +33,8 @@ export interface LogicFamily {
   floatsHigh?: boolean;
   // Its inputs take more than its own supply.
   tolerant?: boolean;
+  // It's on a board that sees to its inputs, so one left open isn't worth a word.
+  mounted?: boolean;
 }
 
 export const HC: LogicFamily = {least: 2, most: 6, rises: 0.5, falls: 0.48, ohms: () => 40, limit: () => 0.06, delay: 20e-9, outputAmps: 0.025, idleAmps: 20e-6};
@@ -60,11 +62,17 @@ export function familyOf(name: string): LogicFamily {
 
 export interface LogicInput {
   readonly high: boolean;
+  readonly watch: Watch;
 }
 
 export interface LogicOutput {
   /** High, low, or neither: let go of. */
   drive(level: boolean | undefined): void;
+  /** The same at once: it's what it would have come to by now. */
+  put(level: boolean | undefined): void;
+  /** What its `strength` says is another now. */
+  altered(): void;
+  readonly driver: Driver;
 }
 
 /** How long the circuit round a chip takes to come to where it starts from, in s: the little
@@ -83,31 +91,41 @@ interface ChipMemory {
 
 export class LogicChip {
   powered: boolean;
+  /** Whether it has enough of a supply, and how much. */
+  readonly supply: SimSupplied;
   // It was running when the circuit was changed, and holds everything as it was until that has settled.
   private holding: boolean;
   // Until when a change at an input is only it finding its level.
   private quiet = 0;
+  // What its levels go by, and the pin its supply comes in at, if it's only one.
   private readonly vcc: Terminal;
   private readonly gnd: Terminal;
+  private readonly vccPin?: number;
   private readonly memory: ChipMemory;
   private readonly outputs: {show(): void}[] = [];
   private work: () => void = () => undefined;
-  private started: () => void = () => undefined;
-  private forget: () => void = () => undefined;
+  private started: (() => void)[] = [];
+  private forget: (() => void)[] = [];
 
-  constructor(readonly b: PartBuilder, private readonly vccPin: number, gnd: number, readonly family: LogicFamily, idleAmps = family.idleAmps) {
-    this.vcc = b.pin(vccPin);
-    this.gnd = b.pin(gnd);
-    b.resistor(this.vcc, this.gnd, 5 / idleAmps);
+  /** `vcc` and `gnd`: the numbers of its supply's pins, or where that comes in on a module's board. `runs`:
+   *  what its chip runs from, if a regulator on its board makes that of its supply. */
+  constructor(
+    readonly b: PartBuilder, vcc: number | Terminal, gnd: number | Terminal, readonly family: LogicFamily, {idleAmps = family.idleAmps, runs}: {idleAmps?: number; runs?: Terminal} = {},
+  ) {
+    const plus = typeof vcc === "number" ? b.pin(vcc) : vcc;
+    this.gnd = typeof gnd === "number" ? b.pin(gnd) : gnd;
+    this.vcc = runs ?? plus;
+    if (typeof vcc === "number") this.vccPin = vcc;
+    if (idleAmps) b.resistor(plus, this.gnd, 5 / idleAmps);
     this.memory = b.remember<ChipMemory>({on: false, highs: {}});
     this.powered = this.holding = this.memory.on;
-    const supplied = b.supply(this.vcc, this.gnd, family, on => {
+    this.supply = b.supply(plus, this.gnd, family, on => {
       if (!this.holding) this.power(on);
     });
     if (!this.holding) return;
     b.circuit.after(SETTLING, () => {
       this.holding = false;
-      this.power(supplied.powered);
+      this.power(this.supply.powered);
     });
   }
 
@@ -115,8 +133,8 @@ export class LogicChip {
     const {b, memory} = this;
     if (on && !memory.on) {
       this.quiet = b.circuit.time + SETTLING;
-      this.forget();
-      this.started();
+      for (const forget of this.forget) forget();
+      for (const started of this.started) started();
     }
     this.powered = memory.on = on;
     if (on) this.work();
@@ -132,15 +150,32 @@ export class LogicChip {
     for (const output of this.outputs) output.show();
   }
 
+  /** Whether a change at an input is one it goes by. */
+  get hears(): boolean {
+    return this.powered && !this.holding && this.b.circuit.time >= this.quiet;
+  }
+
+  /** It was told something other than at an input: its outputs follow. */
+  follow() {
+    this.work();
+  }
+
   /** What it remembers as long as it has its supply, as a plain object to change in place: `initial`
    *  each time that comes on. */
   remember<T extends object>(initial: T): T {
     const memory = this.memory as ChipMemory & T;
     const fresh = JSON.stringify(initial);
     const kept = memory.on ? {...memory} : {};
-    this.forget = () => { Object.assign(memory, JSON.parse(fresh)); };
-    this.forget();
+    const forget = () => { Object.assign(memory, JSON.parse(fresh)); };
+    this.forget.push(forget);
+    forget();
     return Object.assign(memory, kept);
+  }
+
+  /** What it remembers without a supply too, as a memory chip does. */
+  keep<T extends object>(initial: T): T {
+    const memory = this.memory as ChipMemory & T;
+    return Object.assign(memory, {...JSON.parse(JSON.stringify(initial)) as T, ...memory});
   }
 
   /** How far its supply is above this many volts, for a watch. */
@@ -149,14 +184,25 @@ export class LogicChip {
     return volts => volts[vcc.node] - volts[gnd.node] - least;
   }
 
+  /** What goes by whether it has its supply, besides its outputs: run each time that comes on or goes. */
+  shows(show: () => void) {
+    this.outputs.push({show});
+  }
+
   /** What else happens as its supply comes on. */
   starts(started: () => void) {
-    this.started = started;
+    this.started.push(started);
+  }
+
+  /** How far a terminal is above its ground, now. */
+  voltsOn({node}: Terminal): number {
+    const {b: {circuit}, gnd} = this;
+    return circuit.voltsAt(node, circuit.time) - circuit.voltsAt(gnd.node, circuit.time);
   }
 
   /** Its pin that only listens: spoken of when nothing is joined to it, unless it's high by itself. */
   listens(pin: number): Terminal {
-    return this.family.floatsHigh ? this.b.pin(pin) : this.b.input(pin);
+    return this.family.floatsHigh || this.family.mounted ? this.b.pin(pin) : this.b.input(pin);
   }
 
   /** An input. `edge` is told when it goes high (true) or low, before the chip's outputs follow. */
@@ -168,11 +214,11 @@ export class LogicChip {
       b.device(new Diode(this.gnd, terminal, CLAMP));
       if (family.floatsHigh) b.source(vcc, terminal, 0.9, 11e3);
       // A chip whose supply isn't joined to anything would run from its inputs: some do.
-      else if (!family.tolerant && b.used(this.vccPin)) b.device(new Diode(terminal, vcc, CLAMP));
+      else if (!family.tolerant && (this.vccPin === undefined || b.used(this.vccPin))) b.device(new Diode(terminal, vcc, CLAMP));
     }
     const state = {high: memory.on && memory.highs[pin] === true};
     const {rises, falls} = family;
-    b.circuit.watch({
+    const watch = b.circuit.watch({
       value: volts => volts[terminal.node] - volts[gnd.node] - (volts[vcc.node] - volts[gnd.node]) * (state.high ? falls : rises),
       positive: state.high, slack: 1e-3,
       changed: high => {
@@ -183,7 +229,7 @@ export class LogicChip {
       },
     });
     if (!family.tolerant) b.limit("input", 1, volts => this.powered ? volts[terminal.node] - volts[vcc.node] : 0, {over: 0.01, where: `pin ${pin}`});
-    return state;
+    return Object.assign(state, {watch});
   }
 
   inputs(...pins: number[]): LogicInput[] {
@@ -191,22 +237,19 @@ export class LogicChip {
   }
 
   /** An output. `opens`: it only pulls down, as an open collector does. `ohms` and `amps` are its own
-   *  strength, for one that isn't like the rest of its family. */
-  output(pin: number, {delay = this.family.delay, opens = false, ohms, amps, short = this.family.short ?? 0}: {
-    delay?: number; opens?: boolean; ohms?: number; amps?: number; short?: number;
+   *  strength, for one that isn't like the rest of its family, and `strength` one that's set as it runs. */
+  output(pin: number, {delay = this.family.delay, opens = false, ohms, amps, strength: own, short = this.family.short ?? 0}: {
+    delay?: number; opens?: boolean; ohms?: number; amps?: number; strength?: () => {ohms: number; limit: number}; short?: number;
   } = {}): LogicOutput {
     const {b, vcc, gnd, family} = this;
     const terminal = b.pin(pin);
-    const strength = ohms === undefined ? (supply: number) => ({ohms: family.ohms(supply), limit: family.limit(supply)}) : () => ({ohms, limit: (amps ?? 0.02) * 2});
+    const strength = own ?? (ohms === undefined ? (supply: number) => ({ohms: family.ohms(supply), limit: family.limit(supply)}) : () => ({ohms, limit: (amps ?? 0.02) * 2}));
     const driver = b.device(new Driver(terminal, vcc, gnd, strength, short));
     // No two are quite as quick: two gates that each hold the other would never settle if they were.
-    const own = delay * (1 + 0.1 * b.spread());
+    const after = delay * (1 + 0.1 * b.spread());
     let level: boolean | undefined;
     let change = 0;
-    const show = () => {
-      driver.level = !this.powered || (opens && level) ? undefined : level;
-      b.circuit.jumped = true;
-    };
+    const show = () => driver.drive(!this.powered || (opens && level) ? undefined : level);
     this.outputs.push({show});
     b.limit("current", amps ?? family.outputAmps, volts => Math.abs(driver.current(0, volts)), {over: 0.1, where: `pin ${pin}`});
     return {
@@ -215,10 +258,17 @@ export class LogicChip {
         level = next;
         const now = ++change;
         // One that changes back before it got there never shows it.
-        b.circuit.after(own, () => {
+        b.circuit.after(after, () => {
           if (now === change) show();
         });
       },
+      put(next) {
+        level = next;
+        change++;
+        show();
+      },
+      altered: () => driver.altered(),
+      driver,
     };
   }
 

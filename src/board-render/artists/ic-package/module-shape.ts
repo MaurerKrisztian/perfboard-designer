@@ -75,7 +75,7 @@ function drawPlainBoard(painter: Painter, pinsPerRow: number, span: number, rows
     if (usb) drawSocket(painter, -length / 2 - proud, light);
     if (chip) drawController(painter, chip, light);
     if (button !== undefined) drawButton(painter, button, light);
-    if (lights !== undefined) [LED_LIGHTS.amber, LED_LIGHTS.red, LED_LIGHTS.green].forEach((color, i) => drawLight(painter, (i - 1) * 2.3, lights, color));
+    for (const {at: [x, z], color} of lights) drawLight(painter, x, z, LED_LIGHTS[color]);
   });
   rowsAt.forEach((z, i) => [-1, 1].forEach(s => drawBoardJoint(painter, s * span / 2, z, i === 0 && s < 0, light)));
 }

@@ -44,6 +44,19 @@
     </video:video>
   </url>
   <url>
+    <loc>https://perfboarddesigner.com/watch/microcontrollers/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/microcontrollers.jpg</video:thumbnail_loc>
+      <video:title>Simulate Arduino, ESP32 and other ICs in your browser</video:title>
+      <video:description>Start with Blink on an Arduino Nano, switch a lamp from a web page served by an ESP32, then slow down a 555 timer and a 4017 counter to see how an LED chaser works.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/microcontrollers.mp4</video:content_loc>
+      <video:duration>254</video:duration>
+      <video:publication_date>2026-12-29</video:publication_date>
+    </video:video>
+  </url>
+  <url>
     <loc>https://perfboarddesigner.com/watch/multi-board/</loc>
     <lastmod>2026-12-28</lastmod>
     <priority>0.7</priority>
@@ -114,7 +127,7 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/guide/</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
@@ -192,7 +205,7 @@
   </url>
   <url>
     <loc>https://perfboarddesigner.com/privacy/</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <priority>0.3</priority>
   </url>
 </urlset>

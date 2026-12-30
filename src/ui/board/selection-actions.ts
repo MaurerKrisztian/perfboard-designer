@@ -26,7 +26,9 @@ import {datasheetFor} from "../../parts/datasheets";
 import {openDatasheet} from "../lib/open-datasheet";
 import {canRenamePins} from "../../features/part-pin-names";
 import {startLeadLength} from "../../features/lead-length";
+import {selectedMicrocontroller} from "../../features/programs";
 import {openDialog} from "../dialogs/dialog-store";
+import {openProgram} from "../program/program-store";
 import type {IconName} from "../components/Icon";
 import {SchematicState} from "../../state/SchematicState";
 import {WorkspaceState} from "../../state/WorkspaceState";
@@ -35,11 +37,12 @@ import {addBoardPartToSchematic, showPartsInSchematic} from "../../features/sche
 // What can be done to the selected part, wire or pad, or to several parts and wires. The selection
 // bar over the board and the context menu offer the same actions, each only where it applies.
 
-export type SelectionAction = "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "mounting" | "datasheet" | "note"
+export type SelectionAction = "program" | "zoom" | "wire" | "solder" | "connect" | "rotate" | "turn-round" | "length" | "color" | "straighten" | "to-bottom" | "to-top" | "value" | "pin-names" | "mounting" | "datasheet" | "note"
   | "in-schematic" | "to-schematic" | "see-through" | "make-solid" | "duplicate" | "select-more" | "delete";
 
 // How each action shows: its icon, and its labels in the selection bar and the context menu.
 export const ACTIONS: Record<SelectionAction, {icon: IconName; label: string; title: string; menuLabel: string; key?: string}> = {
+  program: {icon: "code", label: "Program", title: "Write what it does, as an Arduino sketch, and run it in the circuit (U)", menuLabel: "Program…", key: "U"},
   zoom: {icon: "zoom-in", label: "Zoom", title: "Zoom in on this hole", menuLabel: "Zoom to Hole"},
   wire: {icon: "wire", label: "Wire", title: "Start a wire from this pad", menuLabel: "Start Wire Here"},
   solder: {icon: "solder-path", label: "Solder", title: "Start a solder path from this pad", menuLabel: "Start Solder Path Here"},
@@ -103,7 +106,7 @@ export function availableActions(): SelectionAction[] {
     return [...zoom, ...connect, ...routeActions(selection.dot), ...note];
   }
   const {part} = selection;
-  const actions: SelectionAction[] = [...connect, "rotate"];
+  const actions: SelectionAction[] = [...(selectedMicrocontroller() ? ["program" as const] : []), ...connect, "rotate"];
   if (canTurnRound(part)) actions.push("turn-round");
   // A surface-mount part's pads are as far apart as its package says.
   if (part.kind === "standard-component" && !part.getDefinition()?.smd) actions.push("length");
@@ -166,6 +169,8 @@ export function runSelectionAction(action: SelectionAction, button: HTMLElement,
   }
   hideBoardMenus();
   switch (action) {
+    case "program":
+      return openProgram(selectedMicrocontroller());
     case "zoom":
       if (SelectionState.dot) zoomToHole(SelectionState.dot);
       return;

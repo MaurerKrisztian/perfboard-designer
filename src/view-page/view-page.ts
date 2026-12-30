@@ -22,6 +22,7 @@ import {isSolderPath} from "../project-file/wire-path";
 import {stripCell, wireColorText, wireList, WireListRow, wireListNote, wireListSum, wireTotalLength} from "../project-file/wire-list";
 import {BoardPicture, connectLights, lightsFor} from "./board-picture";
 import {type LayOver, openBoardZoom} from "./board-zoom";
+import {sketchesIn, sketchView} from "./sketches";
 import {viewSwitch} from "./view-switch";
 import {icon, IconName} from "./view-icons";
 import {buildGuide} from "./build-guide";
@@ -30,8 +31,8 @@ import type {RunOnPage} from "./run/run-circuit";
 import {Preview, watchProject} from "./watch-project";
 
 // The shared board's page (view/index.html): a share link's board for reading, with its description,
-// parts, wire lengths and nets, and a way into the editor for a copy. It takes the same fragment as
-// the editor, so it needs no server, and it changes nothing: unlike the editor, it stores nothing and
+// parts, its microcontrollers' sketches, wire lengths and nets, and a way into the editor for a copy. It
+// takes the same fragment as the editor, so it needs no server, and it changes nothing: unlike the editor, it stores nothing and
 // leaves the link in the address bar. It's the editor's pure code and a few of its leaf modules, never its state
 // (.eslintrc.cjs), and the 3D viewer loaded when it's asked for.
 //
@@ -399,7 +400,7 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
     guide.close();
     picture.light(undefined);
     captionBefore = caption.textContent ?? "";
-    running = runCircuit({project, picture, box, image, close: endRun, failed: playbackFailed});
+    running = runCircuit({project, name, picture, box, image, close: endRun, failed: playbackFailed});
     main.append(running.element);
     showOnlyRun();
     if (scroll) figure.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
@@ -453,6 +454,21 @@ async function showBoard(project: ProjectFile, name: string, skipped: number, is
       const parts = section("Components", "chip", partsTable(project, icons));
       main.append(parts);
       lit.push(parts);
+    }
+    const sketches = sketchesIn(file);
+    if (sketches.length) {
+      const list = element("ul", "view-sketches");
+      list.append(...sketches.map(({ref, program}) => {
+        const item = element("li"), row = rows.find(row => row.ref === ref);
+        const whose = element("div", "view-sketch-head");
+        whose.append(refButton(ref, row?.part ?? ref), element("span", "", row?.part ?? ""));
+        item.append(whose, sketchView(program, ref, name));
+        return item;
+      }));
+      const programs = section(sketches.length > 1 ? "Programs" : "Program", "code",
+        element("p", "view-note-line", "What it does, as an Arduino sketch. See it run starts it right here, and downloaded it goes on the real board."), list);
+      main.append(programs);
+      lit.push(programs);
     }
     const wires = wireList(project);
     if (wires.length) {

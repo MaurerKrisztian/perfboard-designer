@@ -69,13 +69,17 @@ export function circuit(parts, nets) {
   };
 }
 
-/** A circuit from words, running. */
+/** A circuit from words, running. `settings` as the simulator takes them, but for `programs`: what the
+ *  compiler made for its microcontrollers, by their refs. */
 export class Bench {
-  constructor(parts, nets, settings = {}, before = undefined) {
+  constructor(parts, nets, {programs = {}, ...settings} = {}, before = undefined) {
     this.parts = parts;
     this.nets = nets;
-    this.settings = settings;
-    this.sim = new Simulation(circuit(parts, nets), "schematic", settings, before);
+    this.settings = {...settings, programs};
+    const byPart = Object.fromEntries(Object.entries(programs).map(([ref, made]) => [`id-${ref}`, made]));
+    this.sim = new Simulation(circuit(parts, nets), "schematic", {...settings, programs: byPart}, before);
+    // What each program wrote that hasn't been asked for, by its part.
+    this.sent = new Map();
   }
 
   /** This circuit with other parts or nets, going on from where it is, as when a project is edited
@@ -132,6 +136,24 @@ export class Bench {
 
   status(ref) {
     return this.sim.statuses()[this.part(ref)];
+  }
+
+  /** What a part's display shows, a line of text for each row of its dots: "#" for one that's lit. */
+  screen(ref, frame = this.sim.frame()) {
+    const {screens} = this.sim.circuit;
+    const index = screens.findIndex(({part}) => part === this.part(ref));
+    const {columns, rows} = screens[index];
+    const {dots} = frame.screens[index];
+    return Array.from({length: rows}, (_, row) => Array.from(dots.subarray(row * columns, (row + 1) * columns), dot => dot > 127 ? "#" : ".").join(""));
+  }
+
+  /** What a part's program wrote to the serial monitor since this was last asked. */
+  serial(ref) {
+    for (const {part, sent} of this.sim.takeSerial()) this.sent.set(part, [...(this.sent.get(part) ?? []), ...sent.flatMap(({bytes}) => bytes)]);
+    const part = this.part(ref);
+    const text = new TextDecoder().decode(Uint8Array.from(this.sent.get(part) ?? []));
+    this.sent.delete(part);
+    return text;
   }
 
   /** How many times a second a net goes up and down, over that many seconds from now. */

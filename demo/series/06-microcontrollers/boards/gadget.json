@@ -1,0 +1,1988 @@
+{
+ "version": 8,
+ "board": {
+  "type": "perfboard",
+  "cols": 37,
+  "rows": 24,
+  "appearance": {
+   "autoMargins": true,
+   "color": "#126346",
+   "finish": "tin",
+   "sides": "double",
+   "pads": "round",
+   "silk": "white",
+   "mounting": true,
+   "rounded": true
+  }
+ },
+ "pads": [],
+ "wires": [
+  {
+   "from": [
+    10,
+    2
+   ],
+   "to": [
+    10,
+    14
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    9,
+    2
+   ],
+   "to": [
+    9,
+    14
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    7,
+    22
+   ],
+   "to": [
+    13,
+    23
+   ],
+   "via": [
+    [
+     7,
+     23
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    23
+   ],
+   "to": [
+    13,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    23
+   ],
+   "to": [
+    19,
+    23
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    19,
+    23
+   ],
+   "to": [
+    19,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    19,
+    23
+   ],
+   "to": [
+    25,
+    23
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    25,
+    23
+   ],
+   "to": [
+    25,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    25,
+    23
+   ],
+   "to": [
+    24,
+    14
+   ],
+   "via": [
+    [
+     31,
+     23
+    ],
+    [
+     31,
+     14
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    24,
+    14
+   ],
+   "to": [
+    24,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    24,
+    14
+   ],
+   "to": [
+    8,
+    2
+   ],
+   "via": [
+    [
+     18,
+     14
+    ],
+    [
+     18,
+     15
+    ],
+    [
+     6,
+     15
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     8,
+     3
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    6,
+    21
+   ],
+   "to": [
+    6,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    6,
+    21
+   ],
+   "to": [
+    12,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    6,
+    21
+   ],
+   "to": [
+    7,
+    2
+   ],
+   "via": [
+    [
+     0,
+     21
+    ],
+    [
+     0,
+     15
+    ],
+    [
+     4,
+     15
+    ],
+    [
+     4,
+     2
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    12,
+    21
+   ],
+   "to": [
+    12,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    12,
+    21
+   ],
+   "to": [
+    18,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    18,
+    21
+   ],
+   "to": [
+    18,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    18,
+    21
+   ],
+   "to": [
+    24,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    24,
+    21
+   ],
+   "to": [
+    24,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    24,
+    21
+   ],
+   "to": [
+    25,
+    21
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    25,
+    21
+   ],
+   "to": [
+    30,
+    22
+   ],
+   "via": [
+    [
+     30,
+     21
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    25,
+    21
+   ],
+   "to": [
+    25,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    23,
+    15
+   ],
+   "to": [
+    14,
+    20
+   ],
+   "via": [
+    [
+     23,
+     19
+    ],
+    [
+     14,
+     19
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    1,
+    18
+   ],
+   "to": [
+    11,
+    20
+   ],
+   "via": [
+    [
+     11,
+     18
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    8,
+    22
+   ],
+   "to": [
+    11,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    5,
+    22
+   ],
+   "to": [
+    1,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    14,
+    22
+   ],
+   "to": [
+    17,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    20,
+    22
+   ],
+   "to": [
+    23,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    26,
+    22
+   ],
+   "to": [
+    29,
+    22
+   ],
+   "kind": "solder"
+  }
+ ],
+ "placedIcs": [
+  {
+   "instanceId": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+   "ref": "U1",
+   "name": "Arduino Nano",
+   "widthPin": 15,
+   "heightPin": 7,
+   "rotation": 90,
+   "pinDescription": {
+    "1": "D13",
+    "2": "3V3",
+    "3": "REF",
+    "4": "A0",
+    "5": "A1",
+    "6": "A2",
+    "7": "A3",
+    "8": "A4",
+    "9": "A5",
+    "10": "A6",
+    "11": "A7",
+    "12": "5V",
+    "13": "RST",
+    "14": "GND",
+    "15": "VIN",
+    "16": "TX1",
+    "17": "RX0",
+    "18": "RST",
+    "19": "GND",
+    "20": "D2",
+    "21": "D3",
+    "22": "D4",
+    "23": "D5",
+    "24": "D6",
+    "25": "D7",
+    "26": "D8",
+    "27": "D9",
+    "28": "D10",
+    "29": "D11",
+    "30": "D12"
+   },
+   "at": [
+    3,
+    14
+   ],
+   "category": "modules.dev-boards"
+  }
+ ],
+ "placedStandardComponents": [
+  {
+   "instanceId": "c1439f78-92c9-4625-bf11-a7e97a6821ca",
+   "ref": "R1",
+   "definitionId": "resistor",
+   "from": [
+    1,
+    18
+   ],
+   "to": [
+    1,
+    22
+   ],
+   "value": "330"
+  }
+ ],
+ "placedAdvancedComponents": [
+  {
+   "instanceId": "11fb8175-fa1b-4efc-8fe3-bca9b5099121",
+   "ref": "DS1",
+   "definitionId": "oled-ssd1306-i2c",
+   "at": [
+    7,
+    2
+   ],
+   "rotation": 0,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "6ae6dccc-2221-4a57-a672-91271aed3f0a",
+   "ref": "M1",
+   "definitionId": "servo-sg90",
+   "at": [
+    25,
+    15
+   ],
+   "rotation": 90,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "3d2c0fbd-ee63-4ffa-864a-e7461b47eca4",
+   "ref": "D1",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    8,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "851b968f-f5d3-4047-a440-9c47d5667543",
+   "ref": "D2",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    14,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "ba9828c6-6c70-4392-b4e2-5ce66fce6ee3",
+   "ref": "D3",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    20,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "62c6f67b-de3e-4ed0-ab19-fce840692bed",
+   "ref": "D4",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    26,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "b75e7327-1d87-4efc-8904-01e79ca6b225",
+   "ref": "D5",
+   "definitionId": "ws2812d-f5",
+   "at": [
+    32,
+    22
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  }
+ ],
+ "customIcs": [],
+ "requirements": {
+  "validate": true,
+  "components": [
+   {
+    "id": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+    "ref": "U1",
+    "name": "Arduino Nano",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "D13"
+     },
+     {
+      "pin": 2,
+      "label": "3V3"
+     },
+     {
+      "pin": 3,
+      "label": "REF"
+     },
+     {
+      "pin": 4,
+      "label": "A0"
+     },
+     {
+      "pin": 5,
+      "label": "A1"
+     },
+     {
+      "pin": 6,
+      "label": "A2"
+     },
+     {
+      "pin": 7,
+      "label": "A3"
+     },
+     {
+      "pin": 8,
+      "label": "A4"
+     },
+     {
+      "pin": 9,
+      "label": "A5"
+     },
+     {
+      "pin": 10,
+      "label": "A6"
+     },
+     {
+      "pin": 11,
+      "label": "A7"
+     },
+     {
+      "pin": 12,
+      "label": "5V"
+     },
+     {
+      "pin": 13,
+      "label": "RST"
+     },
+     {
+      "pin": 14,
+      "label": "GND"
+     },
+     {
+      "pin": 15,
+      "label": "VIN"
+     },
+     {
+      "pin": 16,
+      "label": "TX1"
+     },
+     {
+      "pin": 17,
+      "label": "RX0"
+     },
+     {
+      "pin": 18,
+      "label": "RST"
+     },
+     {
+      "pin": 19,
+      "label": "GND"
+     },
+     {
+      "pin": 20,
+      "label": "D2"
+     },
+     {
+      "pin": 21,
+      "label": "D3"
+     },
+     {
+      "pin": 22,
+      "label": "D4"
+     },
+     {
+      "pin": 23,
+      "label": "D5"
+     },
+     {
+      "pin": 24,
+      "label": "D6"
+     },
+     {
+      "pin": 25,
+      "label": "D7"
+     },
+     {
+      "pin": 26,
+      "label": "D8"
+     },
+     {
+      "pin": 27,
+      "label": "D9"
+     },
+     {
+      "pin": 28,
+      "label": "D10"
+     },
+     {
+      "pin": 29,
+      "label": "D11"
+     },
+     {
+      "pin": 30,
+      "label": "D12"
+     }
+    ],
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    }
+   },
+   {
+    "id": "11fb8175-fa1b-4efc-8fe3-bca9b5099121",
+    "ref": "DS1",
+    "name": "oled-ssd1306-i2c",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "GND"
+     },
+     {
+      "pin": 2,
+      "label": "VCC"
+     },
+     {
+      "pin": 3,
+      "label": "SCL"
+     },
+     {
+      "pin": 4,
+      "label": "SDA"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "oled-ssd1306-i2c"
+    }
+   },
+   {
+    "id": "6ae6dccc-2221-4a57-a672-91271aed3f0a",
+    "ref": "M1",
+    "name": "servo-sg90",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "GND"
+     },
+     {
+      "pin": 2,
+      "label": "VCC"
+     },
+     {
+      "pin": 3,
+      "label": "PWM"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "servo-sg90"
+    }
+   },
+   {
+    "id": "3d2c0fbd-ee63-4ffa-864a-e7461b47eca4",
+    "ref": "D1",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "851b968f-f5d3-4047-a440-9c47d5667543",
+    "ref": "D2",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "ba9828c6-6c70-4392-b4e2-5ce66fce6ee3",
+    "ref": "D3",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "62c6f67b-de3e-4ed0-ab19-fce840692bed",
+    "ref": "D4",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "b75e7327-1d87-4efc-8904-01e79ca6b225",
+    "ref": "D5",
+    "name": "ws2812d-f5",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "DOUT"
+     },
+     {
+      "pin": 2,
+      "label": "VDD"
+     },
+     {
+      "pin": 3,
+      "label": "GND"
+     },
+     {
+      "pin": 4,
+      "label": "DIN"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    }
+   },
+   {
+    "id": "c1439f78-92c9-4625-bf11-a7e97a6821ca",
+    "ref": "R1",
+    "name": "resistor",
+    "pins": [
+     {
+      "pin": 1
+     },
+     {
+      "pin": 2
+     }
+    ],
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "330"
+    }
+   }
+  ],
+  "nets": [
+   {
+    "id": "net-1",
+    "name": "SDA",
+    "pins": [
+     {
+      "componentId": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+      "pin": 8
+     },
+     {
+      "componentId": "11fb8175-fa1b-4efc-8fe3-bca9b5099121",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-2",
+    "name": "SCL",
+    "pins": [
+     {
+      "componentId": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+      "pin": 9
+     },
+     {
+      "componentId": "11fb8175-fa1b-4efc-8fe3-bca9b5099121",
+      "pin": 3
+     }
+    ]
+   },
+   {
+    "id": "net-3",
+    "name": "5V",
+    "pins": [
+     {
+      "componentId": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+      "pin": 12
+     },
+     {
+      "componentId": "11fb8175-fa1b-4efc-8fe3-bca9b5099121",
+      "pin": 2
+     },
+     {
+      "componentId": "6ae6dccc-2221-4a57-a672-91271aed3f0a",
+      "pin": 2
+     },
+     {
+      "componentId": "3d2c0fbd-ee63-4ffa-864a-e7461b47eca4",
+      "pin": 2
+     },
+     {
+      "componentId": "851b968f-f5d3-4047-a440-9c47d5667543",
+      "pin": 2
+     },
+     {
+      "componentId": "ba9828c6-6c70-4392-b4e2-5ce66fce6ee3",
+      "pin": 2
+     },
+     {
+      "componentId": "62c6f67b-de3e-4ed0-ab19-fce840692bed",
+      "pin": 2
+     },
+     {
+      "componentId": "b75e7327-1d87-4efc-8904-01e79ca6b225",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-4",
+    "name": "GND",
+    "pins": [
+     {
+      "componentId": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+      "pin": 14
+     },
+     {
+      "componentId": "11fb8175-fa1b-4efc-8fe3-bca9b5099121",
+      "pin": 1
+     },
+     {
+      "componentId": "6ae6dccc-2221-4a57-a672-91271aed3f0a",
+      "pin": 1
+     },
+     {
+      "componentId": "3d2c0fbd-ee63-4ffa-864a-e7461b47eca4",
+      "pin": 3
+     },
+     {
+      "componentId": "851b968f-f5d3-4047-a440-9c47d5667543",
+      "pin": 3
+     },
+     {
+      "componentId": "ba9828c6-6c70-4392-b4e2-5ce66fce6ee3",
+      "pin": 3
+     },
+     {
+      "componentId": "62c6f67b-de3e-4ed0-ab19-fce840692bed",
+      "pin": 3
+     },
+     {
+      "componentId": "b75e7327-1d87-4efc-8904-01e79ca6b225",
+      "pin": 3
+     }
+    ]
+   },
+   {
+    "id": "net-5",
+    "name": "SERVO",
+    "pins": [
+     {
+      "componentId": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+      "pin": 27
+     },
+     {
+      "componentId": "6ae6dccc-2221-4a57-a672-91271aed3f0a",
+      "pin": 3
+     }
+    ]
+   },
+   {
+    "id": "net-6",
+    "name": "DATA",
+    "pins": [
+     {
+      "componentId": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+      "pin": 24
+     },
+     {
+      "componentId": "c1439f78-92c9-4625-bf11-a7e97a6821ca",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-7",
+    "name": "P2",
+    "pins": [
+     {
+      "componentId": "3d2c0fbd-ee63-4ffa-864a-e7461b47eca4",
+      "pin": 1
+     },
+     {
+      "componentId": "851b968f-f5d3-4047-a440-9c47d5667543",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-8",
+    "name": "P1",
+    "pins": [
+     {
+      "componentId": "3d2c0fbd-ee63-4ffa-864a-e7461b47eca4",
+      "pin": 4
+     },
+     {
+      "componentId": "c1439f78-92c9-4625-bf11-a7e97a6821ca",
+      "pin": 2
+     }
+    ]
+   },
+   {
+    "id": "net-9",
+    "name": "P3",
+    "pins": [
+     {
+      "componentId": "851b968f-f5d3-4047-a440-9c47d5667543",
+      "pin": 1
+     },
+     {
+      "componentId": "ba9828c6-6c70-4392-b4e2-5ce66fce6ee3",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-10",
+    "name": "P4",
+    "pins": [
+     {
+      "componentId": "ba9828c6-6c70-4392-b4e2-5ce66fce6ee3",
+      "pin": 1
+     },
+     {
+      "componentId": "62c6f67b-de3e-4ed0-ab19-fce840692bed",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-11",
+    "name": "P5",
+    "pins": [
+     {
+      "componentId": "62c6f67b-de3e-4ed0-ab19-fce840692bed",
+      "pin": 1
+     },
+     {
+      "componentId": "b75e7327-1d87-4efc-8904-01e79ca6b225",
+      "pin": 4
+     }
+    ]
+   }
+  ],
+  "unused": []
+ },
+ "schematic": {
+  "symbols": [
+   {
+    "id": "c34f7957-e29f-4dd1-ab35-a8c2ab13eb1d",
+    "ref": "U1",
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    },
+    "at": [
+     23,
+     29
+    ],
+    "rotation": 0
+   },
+   {
+    "id": "11fb8175-fa1b-4efc-8fe3-bca9b5099121",
+    "ref": "DS1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "oled-ssd1306-i2c"
+    },
+    "at": [
+     6,
+     29
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "6ae6dccc-2221-4a57-a672-91271aed3f0a",
+    "ref": "M1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "servo-sg90"
+    },
+    "at": [
+     31,
+     24
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "3d2c0fbd-ee63-4ffa-864a-e7461b47eca4",
+    "ref": "D1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     32,
+     37
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "851b968f-f5d3-4047-a440-9c47d5667543",
+    "ref": "D2",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     43,
+     34
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "ba9828c6-6c70-4392-b4e2-5ce66fce6ee3",
+    "ref": "D3",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     43,
+     25
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "62c6f67b-de3e-4ed0-ab19-fce840692bed",
+    "ref": "D4",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     43,
+     16
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "b75e7327-1d87-4efc-8904-01e79ca6b225",
+    "ref": "D5",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ws2812d-f5"
+    },
+    "at": [
+     43,
+     7
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "c1439f78-92c9-4625-bf11-a7e97a6821ca",
+    "ref": "R1",
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "330"
+    },
+    "at": [
+     33,
+     31
+    ],
+    "rotation": 0
+   }
+  ],
+  "wires": [
+   {
+    "from": [
+     20,
+     33
+    ],
+    "to": [
+     19,
+     33
+    ]
+   },
+   {
+    "from": [
+     9,
+     29
+    ],
+    "to": [
+     10,
+     29
+    ]
+   },
+   {
+    "from": [
+     34,
+     24
+    ],
+    "to": [
+     35,
+     24
+    ]
+   },
+   {
+    "from": [
+     35,
+     37
+    ],
+    "to": [
+     36,
+     37
+    ]
+   },
+   {
+    "from": [
+     46,
+     34
+    ],
+    "to": [
+     47,
+     34
+    ]
+   },
+   {
+    "from": [
+     46,
+     25
+    ],
+    "to": [
+     47,
+     25
+    ]
+   },
+   {
+    "from": [
+     46,
+     16
+    ],
+    "to": [
+     47,
+     16
+    ]
+   },
+   {
+    "from": [
+     46,
+     7
+    ],
+    "to": [
+     47,
+     7
+    ]
+   },
+   {
+    "from": [
+     20,
+     35
+    ],
+    "to": [
+     19,
+     35
+    ]
+   },
+   {
+    "from": [
+     9,
+     28
+    ],
+    "to": [
+     10,
+     28
+    ]
+   },
+   {
+    "from": [
+     34,
+     23
+    ],
+    "to": [
+     35,
+     23
+    ]
+   },
+   {
+    "from": [
+     35,
+     38
+    ],
+    "to": [
+     36,
+     38
+    ]
+   },
+   {
+    "from": [
+     46,
+     35
+    ],
+    "to": [
+     47,
+     35
+    ]
+   },
+   {
+    "from": [
+     46,
+     26
+    ],
+    "to": [
+     47,
+     26
+    ]
+   },
+   {
+    "from": [
+     46,
+     17
+    ],
+    "to": [
+     47,
+     17
+    ]
+   },
+   {
+    "from": [
+     46,
+     8
+    ],
+    "to": [
+     47,
+     8
+    ]
+   },
+   {
+    "from": [
+     9,
+     31
+    ],
+    "to": [
+     10,
+     31
+    ]
+   },
+   {
+    "from": [
+     20,
+     30
+    ],
+    "to": [
+     19,
+     30
+    ]
+   },
+   {
+    "from": [
+     9,
+     30
+    ],
+    "to": [
+     10,
+     30
+    ]
+   },
+   {
+    "from": [
+     26,
+     25
+    ],
+    "to": [
+     27,
+     25
+    ]
+   },
+   {
+    "from": [
+     34,
+     25
+    ],
+    "to": [
+     35,
+     25
+    ]
+   },
+   {
+    "from": [
+     26,
+     28
+    ],
+    "to": [
+     27,
+     28
+    ]
+   },
+   {
+    "from": [
+     31,
+     31
+    ],
+    "to": [
+     30,
+     31
+    ]
+   },
+   {
+    "from": [
+     35,
+     31
+    ],
+    "to": [
+     36,
+     31
+    ]
+   },
+   {
+    "from": [
+     35,
+     39
+    ],
+    "to": [
+     36,
+     39
+    ]
+   },
+   {
+    "from": [
+     35,
+     36
+    ],
+    "to": [
+     36,
+     36
+    ]
+   },
+   {
+    "from": [
+     46,
+     36
+    ],
+    "to": [
+     47,
+     36
+    ]
+   },
+   {
+    "from": [
+     46,
+     33
+    ],
+    "to": [
+     47,
+     33
+    ]
+   },
+   {
+    "from": [
+     46,
+     27
+    ],
+    "to": [
+     47,
+     27
+    ]
+   },
+   {
+    "from": [
+     46,
+     24
+    ],
+    "to": [
+     47,
+     24
+    ]
+   },
+   {
+    "from": [
+     46,
+     18
+    ],
+    "to": [
+     47,
+     18
+    ]
+   },
+   {
+    "from": [
+     46,
+     15
+    ],
+    "to": [
+     47,
+     15
+    ]
+   },
+   {
+    "from": [
+     46,
+     9
+    ],
+    "to": [
+     47,
+     9
+    ]
+   },
+   {
+    "from": [
+     10,
+     31
+    ],
+    "to": [
+     15,
+     31
+    ]
+   },
+   {
+    "from": [
+     15,
+     31
+    ],
+    "to": [
+     15,
+     29
+    ]
+   },
+   {
+    "from": [
+     30,
+     31
+    ],
+    "to": [
+     27,
+     31
+    ]
+   },
+   {
+    "from": [
+     27,
+     31
+    ],
+    "to": [
+     27,
+     28
+    ]
+   },
+   {
+    "from": [
+     47,
+     27
+    ],
+    "to": [
+     47,
+     33
+    ]
+   },
+   {
+    "from": [
+     47,
+     18
+    ],
+    "to": [
+     47,
+     24
+    ]
+   },
+   {
+    "from": [
+     47,
+     9
+    ],
+    "to": [
+     47,
+     15
+    ]
+   },
+   {
+    "from": [
+     20,
+     29
+    ],
+    "to": [
+     15,
+     29
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     19,
+     33
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     10,
+     29
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     35,
+     24
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     36,
+     37
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     47,
+     34
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     47,
+     25
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     47,
+     16
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     47,
+     7
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     19,
+     35
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     10,
+     28
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     35,
+     23
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     36,
+     38
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     47,
+     35
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     47,
+     26
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     47,
+     17
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     47,
+     8
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "SDA",
+    "at": [
+     10,
+     31
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "net",
+    "name": "SCL",
+    "at": [
+     19,
+     30
+    ],
+    "rotation": 180
+   },
+   {
+    "kind": "net",
+    "name": "SCL",
+    "at": [
+     10,
+     30
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "SERVO",
+    "at": [
+     27,
+     25
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "SERVO",
+    "at": [
+     35,
+     25
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "DATA",
+    "at": [
+     30,
+     31
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "P1",
+    "at": [
+     36,
+     31
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P1",
+    "at": [
+     36,
+     39
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P2",
+    "at": [
+     36,
+     36
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P2",
+    "at": [
+     47,
+     36
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P3",
+    "at": [
+     47,
+     27
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P4",
+    "at": [
+     47,
+     18
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "P5",
+    "at": [
+     47,
+     9
+    ],
+    "rotation": 0
+   }
+  ],
+  "noConnects": [],
+  "texts": []
+ }
+}

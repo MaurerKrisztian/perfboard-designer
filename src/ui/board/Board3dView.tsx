@@ -42,8 +42,7 @@ export function Board3dView() {
 
 function CameraDock() {
   const current = useEditor(current3dView);
-  // An enclosure is for one soldered board.
-  const enclosure = useEditor(() => !BoardState.isBreadboard && !BoardState.setup.panels);
+  const enclosure = useEditor(() => !BoardState.isBreadboard);
   return (
     <div className="board3d-dock" role="toolbar" aria-label="3D view">
       {VIEWS.map(({view, label, name, icon, title}) => (

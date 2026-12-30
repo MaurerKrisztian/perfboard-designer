@@ -87,7 +87,7 @@ ${page.data?.length ? html`<script type="application/ld+json">${scriptJson({"@co
 <script src="${site.asset("consent.js")}" defer></script>
 <script type="module" src="${site.asset("site.js")}"></script>
 </head>
-<body data-site="${site.base}">
+<body data-site="${site.base}" data-sign-in-page="${site.signIn()}">
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
   <a class="brand" href="${site.url("/")}">${ring}<span class="brand-name">Perfboard Designer</span><span class="brand-part">Builds</span></a>
@@ -108,6 +108,7 @@ ${page.data?.length ? html`<script type="application/ld+json">${scriptJson({"@co
       <a href="${site.url("/feed.xml")}">RSS</a>
       <a href="${site.page("guide/")}">User guide</a>
       <a href="${site.page("privacy/")}">Privacy</a>
+      <a href="${site.signIn()}">Sign in or out</a>
       <a href="#cookie-settings" data-consent-settings>Cookie settings</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer">GitHub</a>
     </nav>

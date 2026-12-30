@@ -46,14 +46,13 @@ export function feedFrom(wiring: Circuit, supply: SimSupply, plus: Terminal, min
 class Source implements Feed {
   private readonly item: Pull;
 
-  constructor(private readonly wiring: Circuit, {volts, ohms, amps, on}: SimSupply, plus: Terminal, minus: Terminal) {
+  constructor(wiring: Circuit, {volts, ohms, amps, on}: SimSupply, plus: Terminal, minus: Terminal) {
     this.item = wiring.device(new Pull(plus, minus, ohms, amps, volts, on));
   }
 
   set(volts: number, on: boolean) {
-    this.item.volts = volts;
-    this.item.on = on;
-    this.wiring.jumped = true;
+    this.item.set({volts});
+    this.item.turn(on);
   }
 
   readonly given: Read = volts => -this.item.current(0, volts);
@@ -71,7 +70,7 @@ class Generator implements Feed {
       this.flipAt(this.half(wiring.time) + 1);
     } else {
       this.item.wave = time => this.at(time);
-      wiring.longestStep = Math.min(wiring.longestStep, 1 / wave.hertz / A_CYCLE);
+      this.item.follows = 1 / wave.hertz / A_CYCLE;
     }
   }
 

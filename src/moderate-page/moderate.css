@@ -164,7 +164,7 @@ body.desk-page {
   box-shadow: 0 0 8px 1px rgb(var(--glow) / 0.6);
 }
 
-.desk-nav .is-queue, .is-waiting .desk-status { --glow: var(--nice); }
+.desk-nav .is-queue, .desk-nav .is-comments, .is-waiting .desk-status { --glow: var(--nice); }
 .desk-nav .is-reported, .is-removed .desk-status { --glow: var(--want); }
 .desk-nav .is-live, .is-live .desk-status { --glow: var(--clean); }
 .desk-nav .is-unlisted, .is-unlisted .desk-status { --glow: var(--clever); }
@@ -650,6 +650,41 @@ body.desk-page {
   align-self: center;
 }
 
+/* ---- A comment ---- */
+
+.desk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.desk-tabs .btn[aria-pressed="true"] {
+  background-color: var(--copper-wash);
+  color: var(--copper-hi);
+}
+
+.desk-comment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background-color: var(--ink-1);
+}
+
+.desk-comment.is-busy {
+  opacity: 0.5;
+}
+
+.desk-comment .desk-build-text > p:first-child {
+  overflow-wrap: anywhere;
+}
+
+.desk-comment .desk-story .description-text {
+  color: var(--silk);
+}
+
 /* ---- Nothing here ---- */
 
 .desk-nothing {
@@ -1015,4 +1050,12 @@ body.desk-page {
   .desk-done > div {
     animation: none;
   }
+}
+
+.desk-comment .desk-pictures {
+  max-width: 32rem;
+}
+
+.desk-comment .desk-pictures button:first-child {
+  grid-column: auto;
 }

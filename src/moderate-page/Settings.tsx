@@ -1,11 +1,11 @@
 import {useEffect, useState} from "react";
-import type {BuildSettings, BuildStorage} from "../project-file/build-post-moderation";
+import type {BuildSettings, BuildStorage, CommentRule} from "../project-file/build-post-moderation";
 import {cx} from "../ui/lib/class-names";
 import {desk} from "./desk";
 import {fetchSettings, sendSettings} from "./moderation-api";
 
-// How much of the looking after is up to the maintainers: whether every build waits for them or only what looks odd,
-// whether people can publish at all, and what readers' reports do. Saved as it's changed.
+// How much of the looking after is up to the maintainers: whether every build and comment waits for them or only what looks
+// odd, whether people can publish or comment at all, and what readers' reports do. Saved as it's changed.
 
 const APPROVAL: {value: BuildSettings["approval"]; title: string; text: string}[] = [
   {
@@ -16,6 +16,13 @@ const APPROVAL: {value: BuildSettings["approval"]; title: string; text: string}[
     value: "flagged", title: "Only suspicious ones wait for me",
     text: "Builds go live by themselves, but for those with links to unknown sites, contact details, words spam uses, a name that looks official, somebody else's board or a title in capitals. You can still look over the rest whenever you like.",
   },
+];
+
+const COMMENTS: {value: CommentRule; title: string; text: string}[] = [
+  {value: "none", title: "Every comment shows at once", text: "You take down what doesn't belong. What looks odd about one is marked in the list."},
+  {value: "flagged", title: "Only suspicious ones wait for me", text: "Comments wait for review if they contain images, links to unknown sites, contact details, words spam uses, a name that looks official or all in capitals."},
+  {value: "all", title: "I look at every comment first", text: "Only whoever wrote a comment sees it until you've approved it. Authors you trust don't wait."},
+  {value: "off", title: "Nobody can comment", text: "The comments there are stay. Turn it on again whenever you like."},
 ];
 
 const gb = (bytes: number) => `${(bytes / 1e9).toFixed(2).replace(/\.?0+$/, "")} GB`;
@@ -63,9 +70,18 @@ export function Settings() {
         ))}
       </fieldset>
       <fieldset className="desk-setting">
-        <legend>When readers report a build</legend>
+        <legend>Comments</legend>
+        {COMMENTS.map(({value, title, text}) => (
+          <label key={value} className={cx("desk-choice", settings.comments === value && "is-on")}>
+            <input type="radio" name="comments" checked={settings.comments === value} onChange={() => void save({comments: value})}/>
+            <i/><span><strong>{title}</strong>{text}</span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="desk-setting">
+        <legend>When readers report a build or a comment</legend>
         <div className="desk-limit">
-          <label htmlFor="reportLimit">It leaves the gallery until you've looked</label>
+          <label htmlFor="reportLimit">A build leaves the gallery, a comment its page, until you've looked</label>
           <select id="reportLimit" value={settings.reportLimit} onChange={e => void save({reportLimit: Number(e.target.value)})}>
             {[...new Set([1, 2, 3, 5, 10, 0, settings.reportLimit])].map(n => <option key={n} value={n}>{n === 0 ? "never by itself" : n === 1 ? "after one report" : `after ${n} reports`}</option>)}
           </select>
@@ -85,7 +101,7 @@ export function Settings() {
         </p>
       )}
       <p className="desk-lead">
-        {webhook ? "New builds and reports are announced in the channel your webhook leads to." : <>To hear of new builds and reports in a Discord or Slack channel, give the server a webhook: <code>npx wrangler secret put BUILDS_WEBHOOK_URL</code> in <code>mcp/</code>.</>}
+        {webhook ? "New builds, comments and reports are announced in the channel your webhook leads to." : <>To hear of new builds, comments and reports in a Discord or Slack channel, give the server a webhook: <code>npx wrangler secret put BUILDS_WEBHOOK_URL</code> in <code>mcp/</code>.</>}
       </p>
     </>
   );

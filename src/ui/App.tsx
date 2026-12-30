@@ -4,6 +4,7 @@ import {ToolState} from "../state/ToolState";
 import {IconSprite} from "./components/Icon";
 import {AppHeader} from "./header/AppHeader";
 import {Assistant} from "./assistant/Assistant";
+import {ProgramDock} from "./program/ProgramDock";
 import {ToolRail} from "./sidebar/ToolRail";
 import {ToolsSidebar} from "./sidebar/ToolsSidebar";
 import {BoardWorkspace} from "./board/BoardWorkspace";
@@ -54,6 +55,7 @@ export function App() {
         <ToolsSidebar/>
         {layout !== "board" && <SchematicWorkspace focused={layout === "split" && focus === "schematic"}/>}
         <BoardWorkspace hidden={layout === "schematic"} focused={layout === "split" && focus === "board"}/>
+        <ProgramDock/>
         {!!__PERFBOARD_AI_URL__ && <Assistant/>}
         <NetsSidebar/>
       </main>

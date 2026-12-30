@@ -204,7 +204,7 @@ export async function deleteAccount() {
   const email = AccountState.user?.email;
   if (!email) return;
   if (!await askConfirm("Delete your account?",
-    "Your account, synced projects, live links and published builds will be deleted. Local projects stay in this browser. Public snapshots stay online and you’ll lose access to delete them. Remove any you want to take down in My shared links first.",
+    "Your account, synced projects, live links, published builds, reactions and comments will be deleted. Local projects stay in this browser. Public snapshots stay online and you’ll lose access to delete them. Remove any you want to take down in My shared links first.",
     "Delete my account", true)) return;
   try {
     await deleteAccountOnServer();

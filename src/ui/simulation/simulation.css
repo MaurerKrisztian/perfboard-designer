@@ -237,6 +237,29 @@ button.sim-link:hover {
   text-decoration: underline;
 }
 
+/* A microcontroller's way to its program, by its name or among what's done with it. */
+.sim-programs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.sim-input-head .sim-programs {
+  margin-left: auto;
+}
+
+.sim-input-head button.sim-program {
+  gap: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.sim-input-head button.sim-program .icon {
+  width: 14px;
+  height: 14px;
+}
+
 /* A choice among a few, or a few to have on: Voltage, Current, Values, Sound. */
 .sim-shows {
   display: flex;
@@ -682,6 +705,62 @@ button.sim-channel-off {
   min-width: 0;
 }
 
+/* Whoever is at a part's other end: what came there on the left, what was written back on the right. */
+.sim-talk {
+  margin-block: 0.3rem 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--ink-0);
+}
+
+.sim-talk-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  max-height: 9.5rem;
+  padding: 0.45rem;
+  overflow-y: auto;
+}
+
+.sim-talk-lines p {
+  max-width: 88%;
+  margin: 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-m);
+  background: var(--ink-2);
+  color: var(--silk);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sim-talk-lines p.is-mine {
+  align-self: flex-end;
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+}
+
+.sim-talk-none {
+  color: var(--silk-faint);
+  font-size: 0.8rem;
+}
+
+.sim-talk form {
+  display: flex;
+  border-top: 1px solid var(--line);
+}
+
+.sim-talk input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  background: none;
+  font-size: 0.84rem;
+}
+
 .sim-input-head > .sim-count {
   margin-left: auto;
 }
@@ -939,6 +1018,14 @@ button.sim-part-head:hover {
 .sim-part.is-out .sim-part-now {
   color: var(--silk-faint);
   font-style: italic;
+}
+
+.sim-display {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  margin: 0.15rem 1rem 0.55rem;
+  border-radius: var(--radius-s);
 }
 
 .sim-part-detail {

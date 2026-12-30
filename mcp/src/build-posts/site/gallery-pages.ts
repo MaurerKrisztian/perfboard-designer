@@ -243,13 +243,16 @@ export function rulesPage(site: Site): string {
   <p>You can share a new build's link right away. Most builds appear in the gallery immediately. If a build needs review, anyone with the link can still see it while it waits.</p>
   <p><strong>Reviewed</strong> means a moderator checked the current post against the community guidelines. It doesn't guarantee the circuit works. <strong>Built and working</strong> is the author's own assessment.</p>
   <p>Anyone can report a build at the end of its page.</p>
+  <h2>Comments</h2>
+  <p>Ask how it works, say what you'd do differently, or show how yours turned out. Be kind: somebody made this and is showing it to you. What doesn't belong in a build doesn't belong in a comment either, and nor does advice that could hurt somebody.</p>
+  <p>You comment with your Perfboard Designer account, under a name you choose, and can delete yours whenever you like. If a moderator has to look at one first, it says so under it. Anyone can report a comment, and moderators take down what doesn't belong.</p>
   <h2>Whose it is</h2>
   <p>Your build stays yours. By publishing it you say that it's yours to share, and that others may open a copy, change it and build it. A copy carries your name and a link back. You can change your build or take it down whenever you like: open <strong>My builds</strong> in the designer.</p>
   <p><a class="button primary" href="${site.publish()}">${icon("plus")}Publish your build</a></p>
 </article>`;
   return layout(site, {
     title: "What belongs here | Perfboard Designer builds", heading: "What belongs here", path: "/rules/", body,
-    description: "What to publish among the community's perfboard and stripboard builds, what not to, how it's looked after, and whose a published build is.",
+    description: "What to publish among the community's perfboard and stripboard builds, what not to, how builds and comments are looked after, and whose a published build is.",
   });
 }
 

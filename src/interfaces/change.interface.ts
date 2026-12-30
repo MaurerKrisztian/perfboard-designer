@@ -1,4 +1,4 @@
-import type {Enclosure} from "../project-file/enclosure";
+import type {Enclosures} from "../project-file/enclosure";
 import type {Ic} from "../features/ic";
 import type {LayoutContents} from "../state/LayoutState";
 import {ILine} from "./line.interface";
@@ -37,7 +37,7 @@ export type IChange =
   | {type: "set"; kind: "footprint"; part: PlacedAdvancedComponent; from: 2 | undefined; to: 2 | undefined}
   | {type: "set"; kind: "layout"; from: LayoutContents; to: LayoutContents}
   | {type: "set"; kind: "requirements"; from?: CircuitRequirements; to?: CircuitRequirements}
-  | {type: "set"; kind: "enclosure"; from?: Enclosure; to?: Enclosure}
+  | {type: "set"; kind: "enclosure"; from: Enclosures; to: Enclosures}
   | {type: "set"; kind: "description"; from?: string; to?: string}
   // The board's own build order (build-plan.ts); absent: the automatic order.
   | {type: "set"; kind: "build"; from?: SavedBuildPlan; to?: SavedBuildPlan}

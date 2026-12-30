@@ -1,10 +1,10 @@
-import {ComponentProps, DragEvent, ReactNode, useEffect, useRef, useState} from "react";
+import {ComponentProps, DragEvent, ReactNode, useEffect, useMemo, useRef, useState} from "react";
 import {PublishOpenedFrom, reportUsage} from "../../features/analytics";
 import {askConfirm} from "../../features/ask-dialog";
 import {
-  addPhotos, changeDraft, discardDraft, draftProblem, openDraft, postOf, publishDraft, publishedAlready, realPhotos, sendsBoard,
+  addPhotos, changeDraft, discardDraft, draftProblem, openDraft, postOf, publishDraft, publishedAlready, realPhotos,
 } from "../../features/build-posts/build-posts";
-import {draftBoard} from "../../features/build-posts/post-draft";
+import {boardChanged, draftBoard} from "../../features/build-posts/post-draft";
 import type {PublishedPost} from "../../features/build-posts/build-posts-api";
 import {openProject} from "../../features/project/current-project";
 import {listStoredProjects} from "../../features/project/project-store";
@@ -98,8 +98,8 @@ export function PublishDialog({postId, built, onClose}: {postId?: string; built?
   if (status !== "checking" && (postId ? status === "signed-out" : publishedAlready())) {
     return shell(
       <div className="modal-body post-empty">
-        <h2>You've published this one</h2>
-        <p>Sign in to change it, add photos, or see the reactions it has had.</p>
+        <h2>Sign in to edit this build</h2>
+        <p>Use the account that published it to update the board, story or photos.</p>
         <GoogleButton source="publish"/>
       </div>);
   }
@@ -139,6 +139,7 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
   const words = tidyPostText(draft);
   const facts = boardFacts(board);
   const {parts} = facts;
+  const changed = useMemo(() => !!draft.post && boardChanged(draft.post, current), [draft.post, current]);
 
   // A picture on the clipboard goes with the others, wherever the cursor is.
   useEffect(() => {
@@ -164,7 +165,7 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
     setSent(0);
     const stop = sending.current = new AbortController();
     try {
-      onPublished(await publishDraft(setSent, stop.signal));
+      onPublished(await publishDraft(current, setSent, stop.signal));
     } catch (err) {
       if (!stop.signal.aborted) {
         console.error(err);
@@ -211,6 +212,7 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
         {posing && <BoardPoser board={board} pose={draft.photos.find(photo => photo.render)?.render?.pose} onDone={() => setPosing(false)}/>}
         <div className="publish-body" hidden={posing} inert={busy}>
           <div className="publish-form">
+            <BoardOfPost changed={changed} draft={draft} board={current} onProjectOpened={onProjectOpened}/>
             <section className="post-field">
               <div className="post-field-head">
                 <h3>Pictures</h3>
@@ -234,7 +236,6 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
             </label>
             <TextField id="postAuthor" label="Your name" hint="Shown with your builds. Your Google name and email never are." value={draft.author}
               limit={POST_LIMITS.author} placeholder="Ada" onChange={author => changeDraft({author})}/>
-            <BoardOfPost draft={draft} board={current} onProjectOpened={onProjectOpened}/>
           </div>
           <aside className="publish-aside">
             <PostCard cover={draft.photos[0]?.url} boardType={facts.type} built={draft.built} title={words.title} summary={words.summary} author={words.author}/>
@@ -244,7 +245,7 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
             </p>
           </aside>
         </div>
-        <PublishFooter draft={draft} sent={sent} problem={problem} hidden={posing} onPublish={() => void publish()} onRestart={onProjectOpened}/>
+        <PublishFooter updatingBoard={draft.updateBoard && changed} draft={draft} sent={sent} problem={problem} hidden={posing} onPublish={() => void publish()} onRestart={onProjectOpened}/>
       </Modal>
     </div>
   );
@@ -294,34 +295,44 @@ function Checklist({draft, parts}: {draft: PostDraft; parts: number}) {
 }
 
 // A build that's published already: whether its board is replaced by the project's as it is now.
-function BoardOfPost({draft, board, onProjectOpened}: {draft: PostDraft; board: ProjectFile; onProjectOpened: () => void}) {
+function BoardOfPost({draft, changed, board, onProjectOpened}: {changed: boolean; draft: PostDraft; board: ProjectFile; onProjectOpened: () => void}) {
   const {post, projectId, updateBoard} = draft;
   if (!post) return null;
-  if (!projectId) {
-    const project = listStoredProjects().find(({id}) => id === post.projectId);
-    return (
-      <p className="share-note post-board-note">
-        <Icon name="board"/>
-        {project ? "The board stays as it was published. " : "The board stays as it was published: its project isn't in this browser."}
-        {project && <button type="button" className="share-text-btn" onClick={() => {
-          if (openProject(project.id)) onProjectOpened();
-        }}>Open "{project.name}" to update it too</button>}
-      </p>
-    );
+  const original = !projectId && listStoredProjects().find(({id}) => id === post.projectId);
+  const current = ProjectState.current;
+  const {parts, wires} = boardFacts(board);
+  const canReplace = changed && current && parts >= POST_LIMITS.parts && !boardProblem(board);
+  if (projectId && !changed) {
+    return <p className="share-note post-board-note"><Icon name="check"/>The published board is up to date.</p>;
   }
-  const changed = sendsBoard({...draft, updateBoard: true}, board);
-  if (!changed) return <p className="share-note post-board-note"><Icon name="check"/>The board hasn't changed since you published it.</p>;
   return (
-    <label className={cx("post-built", updateBoard && "is-on")}>
-      <input type="checkbox" checked={updateBoard} onChange={e => changeDraft({updateBoard: e.target.checked})}/>
-      <i aria-hidden="true"/>
-      <span><strong>Update the board too</strong><span>It has changed since you published it.</span></span>
-    </label>
+    <section className="post-field">
+      {!projectId && (
+        <div className="share-note post-board-note">
+          <Icon name="board"/>
+          {original ? <button type="button" className="share-text-btn" onClick={() => {
+            if (openProject(original.id)) onProjectOpened();
+          }}>Open “{original.name}” to update the board</button> : "The original project isn’t in this browser."}
+          {!changed ? "The open board matches the published board." : !canReplace && "Open an updated project with at least two parts to use its board."}
+        </div>
+      )}
+      {(projectId || canReplace) && (
+        <label className={cx("post-built", updateBoard && "is-on")}>
+          <input type="checkbox" checked={updateBoard} onChange={e => changeDraft({updateBoard: e.target.checked})}/>
+          <i aria-hidden="true"/>
+          <span>
+            <strong>{projectId ? "Update board from" : "Replace published board with"} “{current?.name}”</strong>
+            <span>{parts} parts · {wires} wires · {updateBoard ? "The 3D view, wiring and build guide will update." : "The published board will stay as it is."}</span>
+          </span>
+        </label>
+      )}
+    </section>
   );
 }
 
-function PublishFooter({draft, sent, problem, hidden, onPublish, onRestart}: {
+function PublishFooter({draft, updatingBoard, sent, problem, hidden, onPublish, onRestart}: {
   draft: PostDraft;
+  updatingBoard: boolean;
   sent?: number;
   problem: string;
   hidden: boolean;
@@ -354,7 +365,7 @@ function PublishFooter({draft, sent, problem, hidden, onPublish, onRestart}: {
       )}
       {status === "signed-out" ? <GoogleButton source="publish"/> : (
         <button type="button" className="btn-primary publish-btn" disabled={busy || preparing || status === "checking"} onClick={onPublish}>
-          {draft.post ? "Save the changes" : "Publish it"}
+          {!draft.post ? "Publish it" : updatingBoard ? "Update board and post" : "Save post"}
         </button>
       )}
     </div>

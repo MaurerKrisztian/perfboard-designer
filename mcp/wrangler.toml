@@ -83,7 +83,7 @@ database_name = "perfboard-builds"
 binding = "BUILDS_FILES"
 bucket_name = "perfboard-builds"
 
-# How often one address may react, report and be counted on the builds site.
+# How often one address may react, comment, report and be counted on the builds site.
 [[ratelimits]]
 name = "BUILDS_LIMITER"
 namespace_id = "1001"
@@ -130,5 +130,5 @@ SHARED_COOKIE_DOMAIN = "perfboarddesigner.com"
 # BUILDS_STORAGE_GB = "8"
 # Where the builds site is. Leave unset for https://builds.perfboarddesigner.com; `npm run worker:dev` sets it to
 # http://localhost:8787/builds. With `wrangler secret put BUILDS_WEBHOOK_URL`, a Discord or Slack webhook hears of
-# builds waiting for a moderator and of reports (docs/build-posts.md).
+# new builds and comments and of reports (docs/build-posts.md).
 # PERFBOARD_BUILDS_URL = "http://localhost:8787/builds"

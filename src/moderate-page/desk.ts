@@ -9,8 +9,8 @@ import {deleteBuild, fetchBuilds, isOnSite, sendAuthorChange, sendChange, sendUn
 // What the moderation page shows and everything a moderator does from it. A change is sent at once and can be taken
 // back exactly as it was; the build then leaves the list if it no longer belongs there, and the next one is up.
 
-export type DeskView = ModerationList | "authors" | "settings" | "log";
-const VIEWS: readonly DeskView[] = [...MODERATION_LISTS, "authors", "settings", "log"];
+export type DeskView = ModerationList | "comments" | "authors" | "settings" | "log";
+const VIEWS: readonly DeskView[] = [...MODERATION_LISTS, "comments", "authors", "settings", "log"];
 export const isList = (view: DeskView): view is ModerationList => (MODERATION_LISTS as readonly string[]).includes(view);
 
 interface Desk {
@@ -18,7 +18,7 @@ interface Desk {
   access: "checking" | "signed-out" | "no" | "yes";
   user?: AccountUser;
   view: DeskView;
-  // Words the builds (or authors) shown have.
+  // Words the builds (or comments, or authors) shown have.
   query: string;
   // As much of the list as has been loaded.
   posts?: ModeratedPost[];
@@ -77,7 +77,7 @@ function readAddress(user = desk.get().user): {view: DeskView; query: string} {
   const [name, query = ""] = location.hash.slice(1).split("/");
   try {
     const view = VIEWS.find(view => view === name) ?? "queue";
-    if (!user?.admin && !isList(view)) return {view: "queue", query: ""};
+    if (!user?.admin && !isList(view) && view !== "comments") return {view: "queue", query: ""};
     return {view, query: decodeURIComponent(query)};
   } catch {
     return {view: "queue", query: ""};
@@ -236,7 +236,7 @@ export async function undoLast() {
 
 export async function deleteForGood(posts: ModeratedPost[]) {
   const one = posts.length === 1;
-  if (!await askConfirm(`Delete ${named(posts)} for good?`, `${one ? "Its page, photos and reactions are" : "Their pages, photos and reactions are"} gone for everyone, ${one ? "its author" : "their authors"} too. This can't be taken back.`, "Delete for good", true)) return;
+  if (!await askConfirm(`Delete ${named(posts)} for good?`, `${one ? "Its page, photos, reactions and comments are" : "Their pages, photos, reactions and comments are"} gone for everyone, ${one ? "its author" : "their authors"} too. This can't be taken back.`, "Delete for good", true)) return;
   const gone: string[] = [];
   desk.set(({busy}) => ({busy: [...busy, ...posts.map(post => post.id)], done: undefined}));
   try {
@@ -263,7 +263,7 @@ function spread(author: ModeratedAuthor) {
 
 // Resolves with the author as they are now, or undefined when nothing was changed.
 export async function setAuthor(author: ModeratedAuthor, what: {trusted?: boolean; blocked?: boolean}): Promise<ModeratedAuthor | undefined> {
-  if (what.blocked && !await askConfirm(`Block ${author.name}?`, "Their builds leave the site and they can't publish any more. The rest of their account isn't touched, and you can let them back in.", "Block", true)) return undefined;
+  if (what.blocked && !await askConfirm(`Block ${author.name}?`, "Their builds and comments leave the site, and they can't publish or comment any more. The rest of their account isn't touched, and you can let them back in.", "Block", true)) return undefined;
   try {
     const now = await sendAuthorChange(author.id, what);
     spread(now);

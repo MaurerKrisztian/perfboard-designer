@@ -77,7 +77,7 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     return;
   }
   if (change.kind === "enclosure") {
-    ProjectState.enclosure = direction === "apply" ? change.to : change.from;
+    ProjectState.enclosures = direction === "apply" ? change.to : change.from;
     return;
   }
   if (change.kind === "description") {

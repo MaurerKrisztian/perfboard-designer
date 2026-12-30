@@ -1,6 +1,9 @@
-import type {Capacitor, Care, Circuit, Conductance, Inductor, Terminal} from "../engine/circuit";
+import type {Firmware} from "../../emulator";
+import type {Capacitor, Care, Circuit, Conductance, Inductor, Terminal, Watch} from "../engine/circuit";
 import type {Device} from "../engine/devices";
 import type {SimPart, SimPin} from "../netlist/netlist";
+import {type NoFirmware, type ProgramMemory, RunningProgram} from "./programs";
+import {SerialText} from "./serial-text";
 
 // What a part's model is written with. A model (models/*.ts) says what a part is made of, as the
 // elements of the engine between its pins, and what there is to see and do on it: a light, a knob, a
@@ -58,6 +61,20 @@ export interface SimAction {
   tone?: number;
 }
 
+/** A picture a part shows, dot by dot: a display's glass. */
+export interface SimScreen {
+  id: string;
+  columns: number;
+  rows: number;
+  // The one of its lights that shines through it, without which it's dark.
+  behind?: string;
+}
+
+/** What a screen shows: how strongly each of its dots does, from 0 to 255, row by row from the top left. */
+export interface ScreenPicture {
+  dots: Uint8Array;
+}
+
 /** The most a part takes of something. */
 export interface SimLimit {
   // "reverse": a voltage the wrong way round. "input": how far a chip's input is above its supply.
@@ -75,6 +92,15 @@ export interface SimLimit {
 type Read = (volts: Float64Array) => number;
 
 /** A part as built: everything its model said about it. */
+/** Someone at the other end of a part that sends through the air: a phone. What comes to them can be read,
+ *  and what they write goes back. */
+export interface SimTalk {
+  // Who that is: "Phone".
+  who: string;
+  // What there is to write to them, where that's asked for: "Write from the phone".
+  hint: string;
+}
+
 export interface BuiltPart {
   readonly part: SimPart;
   // Its pins' numbers in the circuit's count of pins, as `part.pins` lists them.
@@ -82,6 +108,7 @@ export interface BuiltPart {
   readonly controls: {spec: SimControl; set(value: number): void}[];
   readonly lights: {spec: SimLight; amps: Read}[];
   readonly actions: {spec: SimAction; read: Read}[];
+  readonly screens: {spec: SimScreen; read(volts: Float64Array): ScreenPicture}[];
   readonly limits: {spec: SimLimit; read: Read}[];
   // The supplies it runs from, and whether each is enough for it to work.
   readonly supplies: SimSupplied[];
@@ -97,6 +124,21 @@ export interface BuiltPart {
   readonly capacitors: Capacitor[];
   readonly inductors: Inductor[];
   memory: unknown;
+  // The program that runs in it.
+  program?: RunningProgram;
+  talk?: {spec: SimTalk; text: SerialText; type(bytes: Iterable<number>): void};
+  // What's on those of its pins that nothing is wired to, where it says.
+  readonly bare: BarePin[];
+}
+
+/** A pin nothing is wired to. Nobody else has to know what's on it, so it isn't worked out with the
+ *  circuit: its part only says it, for whoever looks at that pin. */
+export interface BarePin {
+  readonly pin: number;
+  // Its voltage now.
+  read: Read;
+  /** Told each time it has changed all at once. */
+  changed?: (time: number) => void;
 }
 
 /** A supply a part needs, between two of its pins. */
@@ -112,6 +154,7 @@ export interface PartMemory {
   capacitors: number[];
   inductors: number[];
   memory: unknown;
+  program?: ProgramMemory;
 }
 
 /** Something that supplies the circuit, across two pins of its part. */
@@ -170,6 +213,8 @@ export class PartBuilder {
     private readonly joined: ReadonlySet<number>,
     private readonly settings: Record<string, number> = {},
     private readonly before?: PartMemory,
+    /** What was made of its program, or why it isn't running; nothing for a part without one. */
+    readonly firmware?: Firmware | NoFirmware,
   ) {
     const pins = part.pins.map((pin, i) => {
       const index = circuit.addPin();
@@ -177,7 +222,7 @@ export class PartBuilder {
       return index;
     });
     this.built = {
-      part, pins, controls: [], lights: [], actions: [], limits: [], supplies: [], inputs: [], assumptions: [], capacitors: [], inductors: [], memory: undefined,
+      part, pins, controls: [], lights: [], actions: [], screens: [], limits: [], supplies: [], inputs: [], assumptions: [], capacitors: [], inductors: [], memory: undefined, bare: [],
     };
   }
 
@@ -299,9 +344,17 @@ export class PartBuilder {
     return this.pin(number);
   }
 
-  /** Tells `changed` when what's read goes above nothing, or no longer is. */
-  watch(value: Read, changed: (positive: boolean) => void, slack = 1e-3) {
-    this.circuit.watch({value, positive: false, slack, changed});
+  /** Says what's on a pin that nothing is wired to. */
+  bare(pin: number, read: Read): BarePin {
+    const item: BarePin = {pin, read};
+    this.built.bare.push(item);
+    return item;
+  }
+
+  /** Tells `changed` when what's read goes above nothing, or no longer is. It's read by voltages: a
+   *  device's own current is only right where the solver stops, not where a program is. */
+  watch(value: Read, changed: (positive: boolean) => void, slack = 1e-3): Watch {
+    return this.circuit.watch({value, positive: false, slack, changed});
   }
 
   // --- What there is to see and do ---
@@ -325,6 +378,18 @@ export class PartBuilder {
    *  that has a `tone` of its own, when it reads `full`. */
   sound(read: Read, spec: {full: number; tone?: number}) {
     this.built.actions.push({spec: {id: "sound", kind: "sound", ...spec}, read});
+  }
+
+  /** Someone it can be talked to by: `hears` gets what they write. Returns where what comes to them goes. */
+  talk(spec: SimTalk, hears: (bytes: Iterable<number>) => void): SerialText {
+    const text = new SerialText();
+    this.built.talk = {spec, text, type: hears};
+    return text;
+  }
+
+  /** A picture it shows. `behind`: the one of its lights that shines through it. */
+  screen(id: string, columns: number, rows: number, read: (volts: Float64Array) => ScreenPicture, behind?: string) {
+    this.built.screens.push({spec: {id, columns, rows, ...(behind ? {behind} : {})}, read});
   }
 
   limit(
@@ -359,6 +424,13 @@ export class PartBuilder {
     const memory = kept && typeof kept === "object" ? {...initial, ...kept} as T : initial;
     this.built.memory = memory;
     return memory;
+  }
+
+  /** Runs its program, if there's a machine for it, on the supply between these two. */
+  program(rail: Terminal, ground: Terminal): RunningProgram | undefined {
+    if (!this.firmware || typeof this.firmware === "string") return undefined;
+    this.built.program = RunningProgram.start(this.firmware, this.circuit, {rail, ground}, this.before?.program);
+    return this.built.program;
   }
 
   /** From -1 to 1, the same each time for this part: no two real parts are quite alike, and an

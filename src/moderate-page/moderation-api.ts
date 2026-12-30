@@ -1,7 +1,8 @@
 import {call} from "../features/account/account-api";
 import {STORAGE_URL} from "../features/project/project-storage";
 import type {
-  BuildSettings, BuildStorage, ModeratedAuthor, ModeratedPost, ModeratedPosts, ModerationChange, ModerationList, ModerationLogEntry, ModerationResult, ModerationUndo,
+  BuildSettings, BuildStorage, CommentChange, CommentChanged, CommentList, ModeratedAuthor, ModeratedComments, ModeratedPost, ModeratedPosts, ModerationChange, ModerationCounts,
+  ModerationList, ModerationLogEntry, ModerationResult, ModerationUndo,
 } from "../project-file/build-post-moderation";
 
 // The server's routes for looking after builds (docs/build-posts.md, "Moderation"), which answer only the site's
@@ -13,6 +14,10 @@ export const fetchBuilds = (list: ModerationList, q: string, offset: number) => 
 export const sendChange = (change: ModerationChange) => call<ModerationResult>("POST", "/admin/builds", change);
 export const sendUndo = (undo: ModerationUndo) => call<Omit<ModerationResult, "undo">>("POST", "/admin/builds/undo", undo);
 export const deleteBuild = (id: string) => call<unknown>("DELETE", `/admin/builds/${id}`);
+
+export const fetchComments = (list: CommentList, q: string, offset: number) => call<ModeratedComments>("GET", `/admin/build-comments?${asked({list, q, offset})}`);
+export const sendCommentChange = (change: CommentChange) => call<CommentChanged>("POST", "/admin/build-comments", change);
+export const deleteComment = (id: string) => call<{counts: ModerationCounts}>("DELETE", `/admin/build-comments/${id}`);
 
 export const fetchAuthors = (q: string, offset: number) => call<{authors: ModeratedAuthor[]}>("GET", `/admin/build-authors?${asked({q, offset})}`).then(answer => answer.authors);
 export const sendAuthorChange = (id: string, change: {trusted?: boolean; blocked?: boolean}) =>
@@ -31,5 +36,9 @@ export const isOnSite = (post: ModeratedPost) => post.status !== "removed" && !p
 // from the server's own route for moderators, with the cookie.
 export function pictureSource(post: ModeratedPost, url: string): {src: string; crossOrigin?: "use-credentials"} {
   if (isOnSite(post)) return {src: url};
-  return {src: `${STORAGE_URL ?? ""}/admin/builds/${post.id}/files/${url.slice(url.lastIndexOf("/") + 1)}`, crossOrigin: "use-credentials"};
+  return privatePicture(post.id, url.slice(url.lastIndexOf("/") + 1));
+}
+
+export function privatePicture(id: string, name: string) {
+  return {src: `${STORAGE_URL ?? ""}/admin/builds/${id}/files/${name}`, crossOrigin: "use-credentials" as const};
 }

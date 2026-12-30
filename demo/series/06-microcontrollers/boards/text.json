@@ -1,0 +1,1147 @@
+{
+ "version": 8,
+ "board": {
+  "type": "perfboard",
+  "cols": 30,
+  "rows": 24,
+  "appearance": {
+   "autoMargins": true,
+   "color": "#126346",
+   "finish": "tin",
+   "sides": "double",
+   "pads": "round",
+   "silk": "white",
+   "mounting": true,
+   "rounded": true
+  }
+ },
+ "pads": [],
+ "wires": [
+  {
+   "from": [
+    13,
+    7
+   ],
+   "to": [
+    14,
+    7
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    14,
+    9
+   ],
+   "to": [
+    9,
+    9
+   ],
+   "via": [
+    [
+     13,
+     9
+    ],
+    [
+     13,
+     10
+    ],
+    [
+     9,
+     10
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    7,
+    6
+   ],
+   "to": [
+    8,
+    6
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    17,
+    21
+   ],
+   "to": [
+    17,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    7
+   ],
+   "to": [
+    13,
+    9
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    9,
+    9
+   ],
+   "to": [
+    8,
+    6
+   ],
+   "via": [
+    [
+     9,
+     6
+    ]
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    13,
+    10
+   ],
+   "to": [
+    17,
+    22
+   ],
+   "via": [
+    [
+     13,
+     13
+    ],
+    [
+     22,
+     13
+    ],
+    [
+     22,
+     23
+    ],
+    [
+     17,
+     23
+    ]
+   ],
+   "color": "#ef4444",
+   "width": 4
+  },
+  {
+   "from": [
+    14,
+    8
+   ],
+   "to": [
+    5,
+    6
+   ],
+   "via": [
+    [
+     5,
+     8
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    19,
+    21
+   ],
+   "to": [
+    19,
+    22
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    12,
+    8
+   ],
+   "to": [
+    19,
+    22
+   ],
+   "via": [
+    [
+     12,
+     14
+    ],
+    [
+     21,
+     14
+    ],
+    [
+     21,
+     22
+    ]
+   ],
+   "color": "#1e293b",
+   "width": 4
+  },
+  {
+   "from": [
+    13,
+    5
+   ],
+   "to": [
+    14,
+    5
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    7,
+    14
+   ],
+   "to": [
+    7,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    5
+   ],
+   "to": [
+    7,
+    14
+   ],
+   "via": [
+    [
+     10,
+     5
+    ],
+    [
+     10,
+     13
+    ],
+    [
+     7,
+     13
+    ]
+   ],
+   "color": "#10b981",
+   "width": 4
+  },
+  {
+   "from": [
+    13,
+    6
+   ],
+   "to": [
+    14,
+    6
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    8,
+    14
+   ],
+   "to": [
+    8,
+    15
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    13,
+    6
+   ],
+   "to": [
+    8,
+    14
+   ],
+   "via": [
+    [
+     11,
+     6
+    ],
+    [
+     11,
+     14
+    ]
+   ],
+   "color": "#eab308",
+   "width": 4
+  },
+  {
+   "from": [
+    5,
+    9
+   ],
+   "to": [
+    16,
+    15
+   ],
+   "via": [
+    [
+     5,
+     13
+    ],
+    [
+     16,
+     13
+    ]
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    6,
+    6
+   ],
+   "to": [
+    6,
+    7
+   ],
+   "kind": "solder"
+  },
+  {
+   "from": [
+    5,
+    9
+   ],
+   "to": [
+    6,
+    7
+   ],
+   "via": [
+    [
+     5,
+     7
+    ]
+   ],
+   "color": "#3b82f6",
+   "width": 4
+  }
+ ],
+ "placedIcs": [
+  {
+   "instanceId": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+   "ref": "U1",
+   "name": "Arduino Nano",
+   "widthPin": 15,
+   "heightPin": 7,
+   "rotation": 270,
+   "pinDescription": {
+    "1": "D13",
+    "2": "3V3",
+    "3": "REF",
+    "4": "A0",
+    "5": "A1",
+    "6": "A2",
+    "7": "A3",
+    "8": "A4",
+    "9": "A5",
+    "10": "A6",
+    "11": "A7",
+    "12": "5V",
+    "13": "RST",
+    "14": "GND",
+    "15": "VIN",
+    "16": "TX1",
+    "17": "RX0",
+    "18": "RST",
+    "19": "GND",
+    "20": "D2",
+    "21": "D3",
+    "22": "D4",
+    "23": "D5",
+    "24": "D6",
+    "25": "D7",
+    "26": "D8",
+    "27": "D9",
+    "28": "D10",
+    "29": "D11",
+    "30": "D12"
+   },
+   "at": [
+    6,
+    15
+   ],
+   "category": "modules.dev-boards"
+  }
+ ],
+ "placedStandardComponents": [
+  {
+   "instanceId": "cc0ed820-b2a3-4e5a-a397-be2b2afbeffe",
+   "ref": "R1",
+   "definitionId": "resistor",
+   "from": [
+    5,
+    10
+   ],
+   "to": [
+    9,
+    10
+   ],
+   "value": "4.7k"
+  }
+ ],
+ "placedAdvancedComponents": [
+  {
+   "instanceId": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+   "ref": "M1",
+   "definitionId": "sim800l-evb",
+   "at": [
+    14,
+    9
+   ],
+   "rotation": 180,
+   "rows": 1,
+   "cols": 1
+  },
+  {
+   "instanceId": "0ccb1a4a-95fb-4047-95c2-1265eb7389bc",
+   "ref": "U2",
+   "definitionId": "ds18b20",
+   "at": [
+    5,
+    6
+   ],
+   "rotation": 0,
+   "rows": 1,
+   "cols": 1,
+   "footprint": 2
+  }
+ ],
+ "customIcs": [],
+ "requirements": {
+  "validate": true,
+  "components": [
+   {
+    "id": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+    "ref": "U1",
+    "name": "Arduino Nano",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "D13"
+     },
+     {
+      "pin": 2,
+      "label": "3V3"
+     },
+     {
+      "pin": 3,
+      "label": "REF"
+     },
+     {
+      "pin": 4,
+      "label": "A0"
+     },
+     {
+      "pin": 5,
+      "label": "A1"
+     },
+     {
+      "pin": 6,
+      "label": "A2"
+     },
+     {
+      "pin": 7,
+      "label": "A3"
+     },
+     {
+      "pin": 8,
+      "label": "A4"
+     },
+     {
+      "pin": 9,
+      "label": "A5"
+     },
+     {
+      "pin": 10,
+      "label": "A6"
+     },
+     {
+      "pin": 11,
+      "label": "A7"
+     },
+     {
+      "pin": 12,
+      "label": "5V"
+     },
+     {
+      "pin": 13,
+      "label": "RST"
+     },
+     {
+      "pin": 14,
+      "label": "GND"
+     },
+     {
+      "pin": 15,
+      "label": "VIN"
+     },
+     {
+      "pin": 16,
+      "label": "TX1"
+     },
+     {
+      "pin": 17,
+      "label": "RX0"
+     },
+     {
+      "pin": 18,
+      "label": "RST"
+     },
+     {
+      "pin": 19,
+      "label": "GND"
+     },
+     {
+      "pin": 20,
+      "label": "D2"
+     },
+     {
+      "pin": 21,
+      "label": "D3"
+     },
+     {
+      "pin": 22,
+      "label": "D4"
+     },
+     {
+      "pin": 23,
+      "label": "D5"
+     },
+     {
+      "pin": 24,
+      "label": "D6"
+     },
+     {
+      "pin": 25,
+      "label": "D7"
+     },
+     {
+      "pin": 26,
+      "label": "D8"
+     },
+     {
+      "pin": 27,
+      "label": "D9"
+     },
+     {
+      "pin": 28,
+      "label": "D10"
+     },
+     {
+      "pin": 29,
+      "label": "D11"
+     },
+     {
+      "pin": 30,
+      "label": "D12"
+     }
+    ],
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    }
+   },
+   {
+    "id": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+    "ref": "M1",
+    "name": "sim800l-evb",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "5VIN"
+     },
+     {
+      "pin": 2,
+      "label": "GND"
+     },
+     {
+      "pin": 3,
+      "label": "VDD"
+     },
+     {
+      "pin": 4,
+      "label": "TXD"
+     },
+     {
+      "pin": 5,
+      "label": "RXD"
+     },
+     {
+      "pin": 6,
+      "label": "GND"
+     },
+     {
+      "pin": 7,
+      "label": "RST"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "sim800l-evb"
+    }
+   },
+   {
+    "id": "0ccb1a4a-95fb-4047-95c2-1265eb7389bc",
+    "ref": "U2",
+    "name": "ds18b20",
+    "pins": [
+     {
+      "pin": 1,
+      "label": "GND"
+     },
+     {
+      "pin": 2,
+      "label": "DQ"
+     },
+     {
+      "pin": 3,
+      "label": "VDD"
+     }
+    ],
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ds18b20"
+    }
+   },
+   {
+    "id": "cc0ed820-b2a3-4e5a-a397-be2b2afbeffe",
+    "ref": "R1",
+    "name": "resistor",
+    "pins": [
+     {
+      "pin": 1
+     },
+     {
+      "pin": 2
+     }
+    ],
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "4.7k"
+    }
+   }
+  ],
+  "nets": [
+   {
+    "id": "net-1",
+    "name": "5V",
+    "pins": [
+     {
+      "componentId": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+      "pin": 12
+     },
+     {
+      "componentId": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+      "pin": 1
+     },
+     {
+      "componentId": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+      "pin": 3
+     },
+     {
+      "componentId": "0ccb1a4a-95fb-4047-95c2-1265eb7389bc",
+      "pin": 3
+     },
+     {
+      "componentId": "cc0ed820-b2a3-4e5a-a397-be2b2afbeffe",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-2",
+    "name": "GND",
+    "pins": [
+     {
+      "componentId": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+      "pin": 14
+     },
+     {
+      "componentId": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+      "pin": 2
+     },
+     {
+      "componentId": "0ccb1a4a-95fb-4047-95c2-1265eb7389bc",
+      "pin": 1
+     }
+    ]
+   },
+   {
+    "id": "net-3",
+    "name": "TX",
+    "pins": [
+     {
+      "componentId": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+      "pin": 29
+     },
+     {
+      "componentId": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+      "pin": 5
+     }
+    ]
+   },
+   {
+    "id": "net-4",
+    "name": "RX",
+    "pins": [
+     {
+      "componentId": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+      "pin": 28
+     },
+     {
+      "componentId": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+      "pin": 4
+     }
+    ]
+   },
+   {
+    "id": "net-5",
+    "name": "DQ",
+    "pins": [
+     {
+      "componentId": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+      "pin": 20
+     },
+     {
+      "componentId": "0ccb1a4a-95fb-4047-95c2-1265eb7389bc",
+      "pin": 2
+     },
+     {
+      "componentId": "cc0ed820-b2a3-4e5a-a397-be2b2afbeffe",
+      "pin": 2
+     }
+    ]
+   }
+  ],
+  "unused": []
+ },
+ "schematic": {
+  "symbols": [
+   {
+    "id": "9d16faab-1817-435f-ac8c-268a0933a0a9",
+    "ref": "U1",
+    "part": {
+     "kind": "ic",
+     "name": "Arduino Nano",
+     "widthPin": 7,
+     "heightPin": 15,
+     "pinDescription": {
+      "1": "D13",
+      "2": "3V3",
+      "3": "REF",
+      "4": "A0",
+      "5": "A1",
+      "6": "A2",
+      "7": "A3",
+      "8": "A4",
+      "9": "A5",
+      "10": "A6",
+      "11": "A7",
+      "12": "5V",
+      "13": "RST",
+      "14": "GND",
+      "15": "VIN",
+      "16": "TX1",
+      "17": "RX0",
+      "18": "RST",
+      "19": "GND",
+      "20": "D2",
+      "21": "D3",
+      "22": "D4",
+      "23": "D5",
+      "24": "D6",
+      "25": "D7",
+      "26": "D8",
+      "27": "D9",
+      "28": "D10",
+      "29": "D11",
+      "30": "D12"
+     },
+     "category": "modules.dev-boards"
+    },
+    "at": [
+     12,
+     14
+    ],
+    "rotation": 0
+   },
+   {
+    "id": "35585750-0cf8-465f-9851-2c3d50ff65eb",
+    "ref": "M1",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "sim800l-evb"
+    },
+    "at": [
+     20,
+     9
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "0ccb1a4a-95fb-4047-95c2-1265eb7389bc",
+    "ref": "U2",
+    "part": {
+     "kind": "advanced-component",
+     "definitionId": "ds18b20"
+    },
+    "at": [
+     12,
+     28
+    ],
+    "rotation": 0,
+    "mirror": true
+   },
+   {
+    "id": "cc0ed820-b2a3-4e5a-a397-be2b2afbeffe",
+    "ref": "R1",
+    "part": {
+     "kind": "standard-component",
+     "definitionId": "resistor",
+     "value": "4.7k"
+    },
+    "at": [
+     25,
+     28
+    ],
+    "rotation": 180
+   }
+  ],
+  "wires": [
+   {
+    "from": [
+     9,
+     18
+    ],
+    "to": [
+     8,
+     18
+    ]
+   },
+   {
+    "from": [
+     23,
+     6
+    ],
+    "to": [
+     24,
+     6
+    ]
+   },
+   {
+    "from": [
+     23,
+     8
+    ],
+    "to": [
+     24,
+     8
+    ]
+   },
+   {
+    "from": [
+     15,
+     29
+    ],
+    "to": [
+     16,
+     29
+    ]
+   },
+   {
+    "from": [
+     27,
+     28
+    ],
+    "to": [
+     28,
+     28
+    ]
+   },
+   {
+    "from": [
+     9,
+     20
+    ],
+    "to": [
+     8,
+     20
+    ]
+   },
+   {
+    "from": [
+     23,
+     7
+    ],
+    "to": [
+     24,
+     7
+    ]
+   },
+   {
+    "from": [
+     15,
+     27
+    ],
+    "to": [
+     16,
+     27
+    ]
+   },
+   {
+    "from": [
+     23,
+     28
+    ],
+    "to": [
+     22,
+     28
+    ]
+   },
+   {
+    "from": [
+     15,
+     9
+    ],
+    "to": [
+     16,
+     9
+    ]
+   },
+   {
+    "from": [
+     23,
+     9
+    ],
+    "to": [
+     24,
+     9
+    ]
+   },
+   {
+    "from": [
+     15,
+     8
+    ],
+    "to": [
+     16,
+     8
+    ]
+   },
+   {
+    "from": [
+     23,
+     10
+    ],
+    "to": [
+     24,
+     10
+    ]
+   },
+   {
+    "from": [
+     22,
+     28
+    ],
+    "to": [
+     22,
+     17
+    ]
+   },
+   {
+    "from": [
+     15,
+     17
+    ],
+    "to": [
+     22,
+     17
+    ]
+   },
+   {
+    "from": [
+     15,
+     28
+    ],
+    "to": [
+     22,
+     28
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     8,
+     18
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     24,
+     6
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     24,
+     8
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     16,
+     29
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "power",
+    "name": "5V",
+    "at": [
+     28,
+     28
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     8,
+     20
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     24,
+     7
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "ground",
+    "name": "GND",
+    "at": [
+     16,
+     27
+    ],
+    "rotation": 270
+   },
+   {
+    "kind": "net",
+    "name": "DQ",
+    "at": [
+     22,
+     28
+    ],
+    "rotation": 90
+   },
+   {
+    "kind": "net",
+    "name": "RX",
+    "at": [
+     16,
+     9
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "RX",
+    "at": [
+     24,
+     9
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "TX",
+    "at": [
+     16,
+     8
+    ],
+    "rotation": 0
+   },
+   {
+    "kind": "net",
+    "name": "TX",
+    "at": [
+     24,
+     10
+    ],
+    "rotation": 0
+   }
+  ],
+  "noConnects": [],
+  "texts": []
+ }
+}

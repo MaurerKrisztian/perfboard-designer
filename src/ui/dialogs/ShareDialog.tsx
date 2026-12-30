@@ -181,7 +181,7 @@ function PublishCard() {
     <button type="button" className="share-publish" onClick={() => openPublishDialog("share")}>
       <span className="share-publish-leds" aria-hidden="true"><i/><i/><i/><i/></span>
       <span>
-        <strong>{published ? "You've published this build" : "Built it? Give it a page of its own"}</strong>
+        <strong>{published ? "Update published build" : "Built it? Give it a page of its own"}</strong>
         <span>{published
           ? changed ? "The board has changed since. Update it, or add photos." : "Add photos or change its story."
           : "Add photos and its story. Others can find it, react to it and build it too."}</span>

@@ -527,3 +527,188 @@ details[open] > summary .view-run-arrow {
   outline: 2px solid var(--accent-cyan);
   outline-offset: 2px;
 }
+
+/* --- Its programs, its displays and who its parts talk to --- */
+
+.view-run-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.view-run-input-head > span.view-run-state {
+  flex: none;
+  margin-left: auto;
+  color: var(--text);
+}
+
+.view-run-state::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.view-run-state.is-paused::before {
+  background: var(--text-faint);
+}
+
+.view-run-state.is-compiling::before {
+  background: var(--copper);
+  animation: view-run-busy 1s ease-in-out infinite alternate;
+}
+
+.view-run-state.is-mistakes::before,
+.view-run-state.is-failed::before {
+  background: #f87171;
+}
+
+@keyframes view-run-busy {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-run-state.is-compiling::before {
+    animation: none;
+  }
+}
+
+.view-run-coming {
+  height: 4px;
+  margin: 0.4rem 0;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.view-run-coming > i {
+  display: block;
+  height: 100%;
+  background: var(--copper);
+}
+
+.view-run-trouble {
+  margin: 0.3rem 0 0.6rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.view-run-trouble.is-bad {
+  color: #fca5a5;
+}
+
+.view-run-serial,
+.view-run-talk {
+  margin: 0.4rem 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.view-run-web {
+  display: flex;
+  height: 22rem;
+  margin: 0.4rem 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.view-run-web[hidden] {
+  display: none;
+}
+
+.view-run-lines {
+  height: 9.5rem;
+  padding: 0.5rem 0.75rem;
+  overflow: auto;
+  font: 0.82rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+}
+
+.view-run-lines.is-empty {
+  height: auto;
+  color: var(--text-faint);
+  font-family: inherit;
+}
+
+.view-run-line {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.view-run-line input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.view-run-line input:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 0;
+  border-radius: 6px;
+}
+
+.view-run-said {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  max-height: 13rem;
+  padding: 0.6rem;
+  overflow-y: auto;
+}
+
+.view-run-said p {
+  max-width: 88%;
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  border-radius: 12px;
+  background: var(--surface-hover);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.view-run-said p.is-mine {
+  align-self: flex-end;
+  background: var(--copper-soft);
+}
+
+.view-run .view-run-said .view-note-line {
+  margin: 0;
+}
+
+.view-run-sketch > summary {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.view-run-sketch > summary::before {
+  content: "›";
+  display: inline-block;
+  width: 1rem;
+  transition: transform 0.15s ease;
+}
+
+.view-run-sketch[open] > summary::before {
+  transform: rotate(90deg) translate(0.2rem, 0.2rem);
+}
+
+.view-run-display {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-radius: 8px;
+}

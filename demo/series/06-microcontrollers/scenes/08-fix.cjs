@@ -1,0 +1,40 @@
+// A semicolon lost on camera, what the editor says of it, and its one-click fix.
+const { narrator } = require("../../../lib/narrator.cjs");
+const { options, projects, startWithCode, cam, zoomable, inCode } = require("./code.cjs");
+
+module.exports = async (d) => {
+  const { page } = d;
+  await zoomable(d);
+  await d.open("Weather station", projects.weather());
+  await startWithCode(d);
+  await d.wait(2000);
+  await d.glideTo(480, 750, 1);
+  d.rollCamera();
+  const n = narrator(d, "08-fix");
+  await n.chapter("Plain words", { num: 8, sub: "Mistakes explained, and often fixed for you", showFor: 3400 });
+  await d.wait(200);
+  await n.line("fix_1");
+  const end = await inCode(d, ["sensor.begin"], ";");
+  await d.glideTo(end.right + 30, end.y, 16);
+  await page.mouse.click(end.right + 30, end.y);
+  await d.wait(200);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await page.locator(".program-status.is-bad").waitFor({ timeout: 10000 });
+  await d.glideToElement(page.locator(".lower-tabs button", { hasText: "Problems" }), 16);
+  await page.locator(".lower-tabs button", { hasText: "Problems" }).click();
+  await n.done(-200);
+  await n.line("fix_2");
+  await cam(d, { x: 1180, y: 600, scale: 1.5, ms: 900 });
+  await n.leaving(1500);
+  const fix = page.locator(".problem-fix").first();
+  await d.glideToElement(fix, 16);
+  console.log("Says:", (await page.locator(".problem").first().innerText()).replace(/\n/g, " | "));
+  await n.done(-700);
+  await page.mouse.down();
+  await page.mouse.up();
+  await cam(d, { ms: 900 });
+  await page.locator(".program-status:not(.is-bad)").waitFor({ timeout: 10000 });
+  await n.finish(1100);
+};
+module.exports.options = options;

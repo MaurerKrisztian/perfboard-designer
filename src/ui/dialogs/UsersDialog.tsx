@@ -116,7 +116,7 @@ function UsersView() {
   const changeRole = async (user: UserEntry) => {
     const grant = !user.moderator;
     if (!await askConfirm(grant ? `Make ${user.email} a moderator?` : `Remove moderator access for ${user.email}?`,
-      grant ? "They can review, feature and hide other people's builds and handle reports. A Moderator badge will appear beside their public name."
+      grant ? "They can review, feature and hide other people's builds, approve and take down comments, and handle reports. A Moderator badge will appear beside their public name."
         : "They'll lose access to moderation and their public Moderator badge. Their builds and past decisions will stay.",
       grant ? "Make moderator" : "Remove access", !grant)) return;
     setChanging(user.sub);

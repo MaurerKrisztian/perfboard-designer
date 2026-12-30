@@ -21,6 +21,7 @@ import {exportCustomParts, importCustomParts} from "../../features/project/custo
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
 import {DescriptionState} from "../../state/DescriptionState";
+import {toggleWheelZoomModifier} from "../../features/wheel-zoom";
 import {ViewState} from "../../state/ViewState";
 import {toggleBoard3d} from "../../features/board-3d/board-3d";
 import {showBoardView} from "../../features/board-style";
@@ -30,6 +31,7 @@ import {BuildState} from "../../state/BuildState";
 import {importNetlistFromFile, importSources} from "../integrations/import-netlist";
 import {WorkspaceSwitch} from "./WorkspaceSwitch";
 import {SimulateButton} from "../simulation/SimulateButton";
+import {ProgramButton} from "../program/ProgramButton";
 import {toggleSimulation} from "../../features/simulation/simulate-mode";
 import {SimulationState} from "../../features/simulation/simulation-state";
 import {SchematicState} from "../../state/SchematicState";
@@ -117,6 +119,7 @@ export function AppHeader() {
       <div className="header-actions">
         <WorkspaceSwitch/>
         <SimulateButton/>
+        <ProgramButton/>
         {!!__PERFBOARD_AI_URL__ && <AssistantButton/>}
         <DescriptionButton/>
         <button className="btn btn-quiet" title="Share this board" onClick={() => openDialog({kind: "share"})}>
@@ -203,6 +206,7 @@ function SimulateMenuItem() {
 }
 
 function ViewMenu({control}: {control: MenuControl}) {
+  const requireAlt = useEditor(() => ViewState.requireAltForZoom);
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
   return (
     <Menu label="View" control={control} className="menu view-menu">
@@ -215,6 +219,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <SimulateMenuItem/>
       <BuildModeMenuItem/>
       <MenuDivider/>
+      <MenuCheckbox id="toggleWheelZoomModifier" checked={requireAlt} onClick={toggleWheelZoomModifier}>Require Option/Alt for Wheel Zoom</MenuCheckbox>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>
       <MenuCheckbox id="toggleShortcutsBtn" checked={sidebars.nets} onClick={() => toggleSidebar("nets")}>Nets &amp; Shortcuts</MenuCheckbox>
     </Menu>

@@ -3,6 +3,8 @@ import {loadExampleProjects, openExample, runExample} from "../../features/proje
 import type {ExampleProject} from "../../features/project/example-projects";
 import {Icon} from "../components/Icon";
 import {Modal} from "../components/Modal";
+import {usePhoneLayout} from "../hooks/use-media-query";
+import {openWebPage} from "../program/program-store";
 import {ProjectThumbnail} from "./ProjectCard";
 import "./example-projects.css";
 
@@ -14,6 +16,7 @@ type Examples = Awaited<ReturnType<typeof loadExampleProjects>>;
 
 export function ExampleProjectsDialog({onClose}: {onClose: () => void}) {
   const [examples, setExamples] = useState<Examples | "failed">();
+  const phone = usePhoneLayout();
   useEffect(() => {
     let closed = false;
     loadExampleProjects().then(loaded => !closed && setExamples(loaded), () => !closed && setExamples("failed"));
@@ -38,6 +41,7 @@ export function ExampleProjectsDialog({onClose}: {onClose: () => void}) {
                         <ExampleCard key={example.file} example={example} contents={examples.exampleContents} onOpen={open => {
                           onClose();
                           open(example);
+                          if (open === runExample && !phone) openWebPage();
                         }}/>
                       ))}
                     </ul>

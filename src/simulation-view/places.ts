@@ -1,4 +1,8 @@
-import type {Point} from "../board-render";
+import type {Point, Rect} from "../board-render";
+import {catalogDevBoard, COLOR_LEDS, DEV_BOARD_EDGE, devBoardLeds} from "../parts/dev-boards";
+import {type ScreenLook, SCREENS} from "../parts/screens";
+import {GRID_PITCH_PX, HOLE_PITCH_MM} from "../project-file/grid";
+import {SCHEMATIC_GRID_PX} from "../project-file/schematic/schematic-file";
 import type {SimulationCircuit} from "../simulation";
 import type {PartFrame, ScenePart} from "./scene";
 
@@ -21,6 +25,19 @@ export interface SceneLamp {
   radius: number;
   // A display's segment: a stroke with round ends.
   bar?: {from: Point; to: Point; width: number};
+}
+
+/** A display's glass. */
+export interface SceneScreen {
+  part: number;
+  // Which of the circuit's screens it is, and which of its lights shines behind it.
+  screen: number;
+  behind?: number;
+  look: ScreenLook;
+  // Where its top left corner is, which way it lies and how many px a mm of it takes.
+  at: Point;
+  angle: number;
+  scale: number;
 }
 
 /** What moves or sounds. */
@@ -71,20 +88,21 @@ type Shape = {bar: [Place, Place]; thick: number} | {dot: Place; radius: number}
 const listed = <T>(list: Record<string, T>, definition: string, {uncorrected}: {uncorrected?: boolean}): T | undefined =>
   (uncorrected ? list[`was-${definition}`] : undefined) ?? list[definition];
 
-// The little lights soldered on a board: the one that says it's on, and an Arduino's own.
+const FEATHER_LED: Shape = {dot: [0.261, -0.446], radius: 0.026};
+
+// The little lights soldered on a board: the one that says it's on, an Arduino's own, and one of any color.
 const LITTLE: Record<string, Record<string, Shape>> = {
   "relay-module": {relay: {dot: [0.277, 0.218], radius: 0.025}},
   "arduino-pro-mini": {power: {dot: [-0.114, 0.404], radius: 0.026}, led: {dot: [0.114, 0.404], radius: 0.026}},
-  ...Object.fromEntries(["rp2040", "esp32-s3", "esp32-v2", "huzzah32", "m0-express", "m4-express", "nrf52840", "32u4-basic"]
-    .map(board => [`feather-${board}`, {led: {dot: [0.261, -0.446], radius: 0.026}}])),
+  ...Object.fromEntries(["rp2040", "huzzah32", "m0-express", "m4-express", "nrf52840", "32u4-basic"].map(board => [`feather-${board}`, {led: FEATHER_LED}])),
+  "feather-esp32-s3": {led: FEATHER_LED, color: {dot: [-0.146, 0.077], radius: 0.03}},
+  "feather-esp32-v2": {led: FEATHER_LED, color: {dot: [-0.198, 0.12], radius: 0.06}},
   "esp-01": {led: {dot: [0.36, -0.36], radius: 0.03}},
   "mpu6050-gy521": {power: {dot: [-0.283, -0.214], radius: 0.022}},
   "ds3231-module": {power: {dot: [0.338, 0.275], radius: 0.021}},
   "hc-05": {power: {dot: [0, -0.338], radius: 0.03}},
   "was-hc-05": {power: {dot: [0, 0.338], radius: 0.03}},
   "sim800l-evb": {power: {dot: [0.04, -0.408], radius: 0.024}},
-  // Its glass is lit from its side.
-  "lcd-1602": {backlight: {bar: [[0.425, -0.13], [0.425, 0.18]], thick: 0.012}},
 };
 
 function segment(name: string, face: number, from: number, point: number): Shape | undefined {
@@ -110,48 +128,120 @@ function shapeOf(definition: string, light: string, frame: ScenePart): Shape | u
 
 /** The lamps on a part. `symbol`: it's drawn as its schematic symbol, small. */
 export function lampsOn(circuit: SimulationCircuit, part: number, frame: ScenePart, symbol: boolean): SceneLamp[] {
-  const lights = circuit.lights.flatMap((light, i) => light.part === part ? [{id: light.id, i}] : []);
+  // One behind a display's glass shows there.
+  const behind = circuit.screens.flatMap(screen => screen.part === part ? [screen.behind] : []);
+  const lights: {id: string; all: number[]}[] = [];
+  circuit.lights.forEach(({part: on, id}, i) => {
+    if (on !== part || behind.includes(id)) return;
+    // The three colours of a board's own LED are in one lens.
+    const color = id.startsWith("color-");
+    const lens = color && lights.find(light => light.id === "color");
+    if (lens) lens.all.push(i);
+    else lights.push({id: color ? "color" : id, all: [i]});
+  });
   if (!lights.length) return [];
   const definition = circuit.parts[part].definitionId ?? "";
   // Of the parts without an id in the catalog, only dev boards have lights.
   if (symbol && (!definition || definition in LITTLE)) {
     // At the foot of its box, under its pins' names.
-    return lights.map(({i}, k) => ({part, lights: [i], at: placeOn(frame, [(k - (lights.length - 1) / 2) * 14 / frame.width, 0.5 - 10 / frame.height]), radius: 5}));
+    return lights.map(({all}, k) => ({part, lights: all, at: placeOn(frame, [(k - (lights.length - 1) / 2) * 14 / frame.width, 0.5 - 10 / frame.height]), radius: 5}));
   }
-  if (!definition) return lights.map(({id, i}) => ({part, lights: [i], at: onDevBoard(frame, id === "power" ? -18 : 18), radius: 5}));
-  const shaped = lights.map(({id, i}) => ({i, shape: shapeOf(definition, id, frame)}));
+  if (!definition) {
+    const places = boardLights(circuit.parts[part].name, frame);
+    return lights.map(({id, all}, k) => ({
+      part, lights: all, at: places.get(id) ?? byLastPins(frame, (k - (lights.length - 1) / 2) * 20), radius: id === "color" && places.has(id) ? 2 * PX_PER_MM : 7,
+    }));
+  }
+  const shaped = lights.map(({id, all}) => ({all, shape: shapeOf(definition, id, frame)}));
   if (!shaped.some(({shape}) => shape)) {
     // Its lens is its whole body, as an LED's is, whatever colours are in it. A board's little lights
     // go along its edge.
     const lens = symbol || circuit.parts[part].pins.length === 2 || /led|ws2812/.test(definition);
     if (lens || lights.length > 4) {
-      return [{part, lights: lights.map(({i}) => i), whole: true, at: frame.middle, radius: symbol ? 11 : Math.min(frame.width, frame.height) * 0.45}];
+      return [{part, lights: lights.flatMap(({all}) => all), whole: true, at: frame.middle, radius: symbol ? 11 : Math.min(frame.width, frame.height) * 0.45}];
     }
-    return lights.map(({i}, k) => ({part, lights: [i], at: placeOn(frame, [0.5 - 9 / frame.width, -0.5 + (12 + 16 * k) / frame.height]), radius: 5}));
+    return lights.map(({all}, k) => ({part, lights: all, at: placeOn(frame, [0.5 - 9 / frame.width, -0.5 + (12 + 16 * k) / frame.height]), radius: 5}));
   }
   // On a symbol the face is drawn in its box, between the pins' names.
   const face = symbol && /^seven-segment/.test(definition) ? smallFace(frame, definition.startsWith("seven-segment-4")) : frame;
-  return shaped.flatMap(({shape, i}): SceneLamp[] => {
+  return shaped.flatMap(({shape, all}): SceneLamp[] => {
     if (!shape) return [];
-    if ("dot" in shape) return [{part, lights: [i], at: placeOn(face, shape.dot), radius: Math.max(2, shape.radius * face.width)}];
+    if ("dot" in shape) return [{part, lights: all, at: placeOn(face, shape.dot), radius: Math.max(2, shape.radius * face.width)}];
     const [from, to] = shape.bar.map(place => placeOn(face, place));
     const width = shape.thick * face.width;
-    return [{part, lights: [i], at: {x: (from.x + to.x) / 2, y: (from.y + to.y) / 2}, radius: Math.hypot(to.x - from.x, to.y - from.y) / 2 + width / 2, bar: {from, to, width}}];
+    return [{part, lights: all, at: {x: (from.x + to.x) / 2, y: (from.y + to.y) / 2}, radius: Math.hypot(to.x - from.x, to.y - from.y) / 2 + width / 2, bar: {from, to, width}}];
   });
 }
 
-// A dev board's are between its two rows of pins, by the last of them, as its socket is at the other
-// end: its pins say which way round it lies.
-function onDevBoard({pins}: ScenePart, aside: number): Point {
+// A dev board's two rows of pins say where it is and which way round it lies.
+function rowsOf({pins}: ScenePart) {
   const first = pins[0], last = pins[pins.length / 2 - 1], across = pins[pins.length - 1];
-  const u = 0.5 + aside / Math.hypot(across.x - first.x, across.y - first.y), v = 1 - 11 / Math.hypot(last.x - first.x, last.y - first.y);
-  return {x: first.x + (across.x - first.x) * u + (last.x - first.x) * v, y: first.y + (across.y - first.y) * u + (last.y - first.y) * v};
+  const [wide, long] = [Math.hypot(across.x - first.x, across.y - first.y), Math.hypot(last.x - first.x, last.y - first.y)];
+  // From the middle of its pins, so far across it and along it, in px.
+  const at = (over: number, along: number): Point => ({
+    x: (last.x + across.x) / 2 + (across.x - first.x) / wide * over + (last.x - first.x) / (long || 1) * along,
+    y: (last.y + across.y) / 2 + (across.y - first.y) / wide * over + (last.y - first.y) / (long || 1) * along,
+  });
+  return {wide, long, at};
+}
+
+// Where the lights are that its board has, by what they say.
+function boardLights(name: string, frame: ScenePart): Map<string, Point> {
+  const {wide, at} = rowsOf(frame);
+  const px = PX_PER_MM;
+  // The board reaches further past its pins at pin 1's end.
+  const place = ([x, z]: readonly [number, number]) => at(x * px, (z - DEV_BOARD_EDGE.socketEnd / 2) * px);
+  const size = [frame.pins.length / 2, Math.round(wide / GRID_PITCH_PX)] as const;
+  const color = COLOR_LEDS[catalogDevBoard(name, ...size) ?? ""];
+  return new Map([
+    ...devBoardLeds(name, ...size).flatMap(({at: spot, is}) => is ? [[is, place(spot)] as const] : []), ...(color ? [["color", place(color)] as const] : []),
+  ]);
+}
+
+// One the board isn't drawn with is between the last of its pins, as its socket is at the other end.
+function byLastPins(frame: ScenePart, aside: number): Point {
+  const {long, at} = rowsOf(frame);
+  return at(aside, long / 2 - 11);
 }
 
 function smallFace({middle, width, height}: PartFrame, four: boolean): PartFrame {
   const shape = (four ? FOUR.width : FACE.width) / FACE.height;
   const tall = Math.min(height * 0.6, width * 0.45 / shape);
   return {middle, angle: 0, width: tall * shape, height: tall};
+}
+
+// --- Displays ---
+
+const PX_PER_MM = GRID_PITCH_PX / HOLE_PITCH_MM;
+// How long a letter of a pin's name is in a symbol's box, and what's round the name, in px.
+const NAME = {letter: 7.2, round: 8};
+
+/** The displays on a part. On its symbol the glass is in its box, in the room its pins' names leave. */
+export function screensOn(circuit: SimulationCircuit, part: number, frame: ScenePart, symbol: boolean): SceneScreen[] {
+  const {definitionId = "", pins} = circuit.parts[part];
+  const look = SCREENS[definitionId];
+  if (!look) return [];
+  const {left, top, width, height} = look;
+  let scale = PX_PER_MM, at = placeOn(frame, [left * scale / frame.width, top * scale / frame.height]);
+  if (symbol) {
+    const free = betweenNames(frame, pins.map(({label, mark}) => (label ?? mark ?? "").length));
+    scale = Math.max(0.1, Math.min(free.w / width, free.h / height));
+    at = {x: free.x + (free.w - width * scale) / 2, y: free.y + (free.h - height * scale) / 2};
+  }
+  return circuit.screens.flatMap(({part: own, behind}, screen) => {
+    if (own !== part) return [];
+    const light = circuit.lights.findIndex(item => item.part === part && item.id === behind);
+    return [{part, screen, ...(light < 0 ? {} : {behind: light}), look, at, angle: symbol ? 0 : frame.angle, scale}];
+  });
+}
+
+// What's left of a symbol's box beside its pins' names, which are so many letters long: the pins stick out
+// of it by a step of the sheet's grid.
+function betweenNames({middle, width, height, pins}: ScenePart, letters: number[]): Rect {
+  const room = (axis: "x" | "y", half: number, side: 1 | -1) => Math.max(5, ...pins.map((pin, i) =>
+    (pin[axis] - middle[axis]) * side > half - 1 ? SCHEMATIC_GRID_PX + NAME.round + NAME.letter * letters[i] : 0));
+  const [left, right, top, bottom] = [room("x", width / 2, -1), room("x", width / 2, 1), room("y", height / 2, -1), room("y", height / 2, 1)];
+  return {x: middle.x - width / 2 + left, y: middle.y - height / 2 + top, w: width - left - right, h: height - top - bottom};
 }
 
 // --- What moves ---

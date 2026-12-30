@@ -35,7 +35,7 @@ function choices() {
     items.unshift({
       name: `Current ${source} · ${ProjectState.current?.name ?? "Untitled"}`,
       tune: "",
-      snapshot: {source, project: runner.project, settings: structuredClone(SimulationState.settings)},
+      snapshot: {source, project: runner.project, settings: {...structuredClone(SimulationState.settings), programs: runner.settings?.programs}},
       pins: connections(circuit), ...defaultRoute(circuit),
     });
   }

@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import {makerMark} from "../board-render";
-import {PostStatus, REACTIONS, reactionTotal, REPORT_REASONS, tagName} from "../project-file/build-post";
-import {ModeratedAuthor, ModeratedPost, POST_FLAGS, PostFlag, SUSPICIOUS_FLAGS} from "../project-file/build-post-moderation";
+import {PostStatus, REACTIONS, reactionTotal, REPORT_REASONS, ReportReason, tagName} from "../project-file/build-post";
+import {ModeratedAuthor, ModeratedPost, POST_FLAGS, PostFlag, PostReport, SUSPICIOUS_FLAGS} from "../project-file/build-post-moderation";
 import {descriptionHtml} from "../project-file/description";
 import {Icon} from "../ui/components/Icon";
 import {cx} from "../ui/lib/class-names";
@@ -58,7 +58,7 @@ export function BuildCard({post, full, current, follow, picked, busy}: BuildCard
           )}
         </p>
         <Flags flags={post.flags}/>
-        <Reports post={post}/>
+        <Reports reports={post.reports} reasons={REPORT_REASONS}/>
         {post.note && <p className="desk-note"><strong>Your note to the author:</strong> {post.note}</p>}
         {open ? (
           <>
@@ -74,7 +74,7 @@ export function BuildCard({post, full, current, follow, picked, busy}: BuildCard
   );
 }
 
-function Flags({flags}: {flags: PostFlag[]}) {
+export function Flags({flags}: {flags: PostFlag[]}) {
   if (!flags.length) return null;
   const odd = flags.filter(flag => SUSPICIOUS_FLAGS.includes(flag.kind));
   const rest = flags.filter(flag => !odd.includes(flag));
@@ -89,14 +89,14 @@ function Flags({flags}: {flags: PostFlag[]}) {
   );
 }
 
-function Reports({post}: {post: ModeratedPost}) {
-  if (!post.reports.length) return null;
+export function Reports({reports, reasons}: {reports: PostReport[]; reasons: readonly {id: ReportReason; label: string}[]}) {
+  if (!reports.length) return null;
   return (
     <div className="desk-reports">
-      <strong>{count(post.reports.length, "reader")} reported it</strong>
+      <strong>{count(reports.length, "reader")} reported it</strong>
       <ul>
-        {post.reports.map((report, i) => (
-          <li key={i}>{REPORT_REASONS.find(({id}) => id === report.reason)?.label}{report.note && <q>{report.note}</q>} <span title={exactly(report.at)}>{ago(report.at)}</span></li>
+        {reports.map((report, i) => (
+          <li key={i}>{reasons.find(({id}) => id === report.reason)?.label}{report.note && <q>{report.note}</q>} <span title={exactly(report.at)}>{ago(report.at)}</span></li>
         ))}
       </ul>
     </div>
@@ -105,12 +105,12 @@ function Reports({post}: {post: ModeratedPost}) {
 
 const LONG_STORY = 700;
 
-// A story as the page shows it, but each link that calls itself something else says where it leads (moderate.css).
+// A story, or a comment, as the page shows it, but each link that calls itself something else says where it leads (moderate.css).
 // descriptionHtml escapes everything in the text.
 const storyHtml = (text: string) => descriptionHtml(text).replace(/<a href="([^"]*)"([^>]*)>(.*?)<\/a>/g,
   (link: string, href: string, rest: string, label: string) => label === href ? link : `<a href="${href}" data-to="${href}"${rest}>${label}</a>`);
 
-function Story({text}: {text: string}) {
+export function Story({text}: {text: string}) {
   const [whole, setWhole] = useState(text.length <= LONG_STORY);
   if (!text.trim()) return <p className="desk-lead">No story.</p>;
   return (

@@ -1,0 +1,22 @@
+// Which chip a board has, as Espressif's software asks. The board's own name comes from src/arduino/boards.ts.
+#pragma once
+#define ESP_PLATFORM 1
+#define CONFIG_FREERTOS_HZ 1000
+#define CONFIG_ARDUINO_RUNNING_CORE ARDUINO_RUNNING_CORE
+#define CONFIG_ESP_MAIN_TASK_STACK_SIZE 4096
+#define CONFIG_ARDUINO_LOOP_STACK_SIZE 8192
+#ifndef ARDUINO_RUNNING_CORE
+#if CONFIG_IDF_TARGET_ESP32C3
+#define ARDUINO_RUNNING_CORE 0
+#else
+#define ARDUINO_RUNNING_CORE 1
+#endif
+#endif
+#if CONFIG_IDF_TARGET_ESP32
+#define CONFIG_IDF_TARGET "esp32"
+#elif CONFIG_IDF_TARGET_ESP32S3
+#define CONFIG_IDF_TARGET "esp32s3"
+#elif CONFIG_IDF_TARGET_ESP32C3
+#define CONFIG_IDF_TARGET "esp32c3"
+#define CONFIG_FREERTOS_UNICORE 1
+#endif

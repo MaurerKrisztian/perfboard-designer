@@ -1,10 +1,11 @@
 import type {Point} from "../board-render";
 import type {SimulationCircuit, SimulationFrame} from "../simulation";
 import {type Rgb, rgbOf, type VoltageScale, voltageScaleOf, widened} from "./colors";
-import {LabelSheet, netPlaces, putSupplies, putVoltages} from "./draw-labels";
+import {LabelSheet, netPlaces, putSupplies} from "./draw-labels";
 import {drawLamps} from "./draw-lamps";
 import {dotSpacing, type DotStyle, drawDots, drawPins, drawVoltages} from "./draw-metal";
 import {drawActions, drawControls, drawOverloads, Motion} from "./draw-parts";
+import {drawScreens} from "./draw-screens";
 import {Flow} from "./flow";
 import type {SimulationScene} from "./scene";
 import {solidFrame, solidOf} from "./solid";
@@ -47,7 +48,7 @@ export class SimulationPainter {
   private readonly flow: Flow;
   private readonly motion: Motion;
   private readonly colors: Rgb[];
-  // Of each part's pins.
+  // Of each part's pins, −1 for one with nothing on it.
   private readonly nets: number[][];
   private readonly places: Point[][];
   private readonly scale: VoltageScale;
@@ -62,7 +63,7 @@ export class SimulationPainter {
       this.motion.clock = before.motion.clock;
     }
     this.colors = circuit.lights.map(({color}) => rgbOf(color));
-    this.nets = circuit.parts.map(({pins}) => pins.map(({net}) => net));
+    this.nets = circuit.parts.map(({pins, blank}) => pins.map(({pin, net}) => blank.includes(pin) ? -1 : net));
     this.places = netPlaces(scene, circuit);
     this.scale = voltageScaleOf(circuit);
     this.strain = new Float64Array(circuit.parts.length);
@@ -96,6 +97,7 @@ export class SimulationPainter {
     }
     if (look.currents) drawDots(surface, scene, flow, DOTS[look.paper ? "paper" : scene.source === "schematic" ? "schematic" : "board"]);
     if (!look.below) {
+      drawScreens(surface, scene.screens, this.circuit.screens, frame.screens, frame.lights);
       drawLamps(surface, scene.lamps, this.colors, frame.lights, !!look.paper);
       this.drawParts(surface, frame, focus);
     }
@@ -112,11 +114,11 @@ export class SimulationPainter {
 
   /** What a picture of it in 3D is made from, and how that stands. */
   solid() {
-    return solidOf(this.scene, this.circuit);
+    return solidOf(this.scene, this.circuit, this.nets);
   }
 
   solidFrame(frame: SimulationFrame, {voltages, currents}: SimulationLook, {net}: SimulationFocus = {}) {
-    const state = solidFrame(this.scene, this.circuit, this.flow, this.colors, frame, this.scaleOf(frame), {voltages, currents, ...(net === undefined ? {} : {lit: net})});
+    const state = solidFrame(this.scene, this.circuit, this.nets, this.flow, this.colors, frame, this.scaleOf(frame), {voltages, currents, ...(net === undefined ? {} : {lit: net})});
     return {...state, turned: this.motion.turned};
   }
 
@@ -134,7 +136,7 @@ export class SimulationPainter {
     const sheet = new LabelSheet(surface);
     for (const {net, name, color} of focus.probes ?? []) if (this.places[net]) sheet.put({text: name, color: rgbOf(color), solid: true}, this.places[net], true);
     putSupplies(sheet, scene, circuit);
-    if (look.values) putVoltages(sheet, this.places, circuit, frame, this.scaleOf(frame));
+    if (look.values) sheet.putVoltages(this.places, circuit, frame, this.scaleOf(frame));
   }
 
   // The most used of each part's limits.

@@ -1,0 +1,110 @@
+/* The program editor's place on the page (ProgramDock.tsx), there from the start: what's inside comes with
+   it when it's first opened (program.css). */
+
+#programPanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  /* Never so wide that no board is left beside it. */
+  width: min(var(--program-width), calc(100vw - 26rem));
+  min-width: 0;
+  min-height: 0;
+  background: var(--ink-1);
+  border-left: 1px solid var(--line);
+}
+
+/* On a narrower window it takes the right panel's place: there's no room for both beside the board. */
+@media (max-width: 1500px) {
+  #programPanel ~ .right-sidebar {
+    display: none;
+  }
+}
+
+.fullscreen-mode #programPanel {
+  display: none;
+}
+
+/* Its left edge, to drag: wider than the line it shows. */
+.program-edge {
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.program-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--copper);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.program-edge:hover::after,
+.program-edge:active::after,
+.program-edge:focus-visible::after {
+  opacity: 1;
+}
+
+.program-edge:focus-visible {
+  outline: none;
+}
+
+.program-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  color: var(--silk-dim);
+}
+
+.program-waiting p {
+  flex: 1 1 12rem;
+}
+
+/* Too narrow for it beside the board, but no phone: it lies over the page's right side. */
+@media (max-width: 960px) {
+  #programPanel {
+    position: fixed;
+    z-index: 65;
+    top: var(--header-height);
+    right: 0;
+    bottom: 0;
+    width: min(var(--program-width), 100vw);
+    box-shadow: -14px 0 34px rgba(0, 0, 0, 0.45);
+  }
+
+  #programPanel ~ .right-sidebar {
+    display: flex;
+  }
+}
+
+/* The phone layout (the media query usePhoneLayout matches): the whole screen, above its keyboard. */
+@media (max-width: 768px), (pointer: coarse) and (max-width: 1024px), (pointer: coarse) and (max-height: 500px) {
+  #programPanel {
+    position: fixed;
+    z-index: 95;
+    top: var(--program-top, 0);
+    right: 0;
+    bottom: auto;
+    left: 0;
+    width: 100%;
+    height: var(--program-height, 100dvh);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    border: none;
+  }
+
+  #programPanel ~ .right-sidebar {
+    display: flex;
+  }
+}

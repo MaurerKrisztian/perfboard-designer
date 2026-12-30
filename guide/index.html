@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-27",
+          "dateModified": "2026-12-29",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -1107,9 +1107,42 @@
           </ul>
           <p>
             Values are typical ones for each part, and what had to be assumed is listed under Taken for granted.
-            An Arduino or other dev board doesn't run its program here: set each of its wired pins by hand, to
-            high, low, blink or PWM. What displays show and data sent between modules aren't simulated either. Real
-            parts vary, so still power up the real board the careful way.
+            Real parts vary, so still power up the real board the careful way.
+          </p>
+          <p>
+            <strong>Run your first sketch.</strong> Place an Arduino Nano, select it and press <strong>Code</strong>
+            (<kbd>U</kbd>). Choose <strong>Blink</strong>, then <strong>Run</strong>. The simulator supplies USB
+            power, so you can watch the onboard LED blink before you add a single wire. Change the delay and press
+            <strong>Run</strong> again to try it. If the new sketch has mistakes, the previous one keeps running.
+          </p>
+          <p>
+            You can also paste your own code. Use <code>Serial.println()</code> to send readings to the serial
+            monitor or print numbers on separate lines to see them in the plotter. Your browser downloads the
+            compiler when needed and compiles the sketch locally. Most libraries download directly from Arduino
+            on first use. See <a href="../arduino/">compiler sources and licenses</a>.
+            The project includes the source files, so
+            remove passwords and other secrets before sharing it.
+          </p>
+          <p>
+            Sketches run on ESP32 boards (the DevKits, S3, C3 and the Feathers) and on supported AVR boards,
+            including the Nano, Micro, Pro Micro, Pro Mini and Feather 32u4,
+            and on bare ATmega328P and supported ATtiny chips. ATtiny simulation doesn't yet support I2C or SPI.
+            For the other 32-bit boards, such as the Pico and the Blue Pill, you can edit and download code, and set wired pins
+            by hand to high, low, blink or PWM.
+          </p>
+          <p id="esp32">
+            <strong>Run an ESP32 with a web page.</strong> Place an ESP32 DevKit, open <strong>Code</strong>, choose
+            <strong>Web switch</strong> from the examples and press <strong>Run</strong>. The board joins a simulated WiFi (use a dummy
+            name and a dummy password of at least eight characters), and the page it serves opens in the <strong>Web page</strong> tab under the
+            code: press its button and the LED on the board lights. Forms, live updates and web sockets work too. While the simulator runs,
+            <strong>Web page</strong> in its bar opens it as well. Other examples use touch pins, tasks, deep sleep,
+            the RGB light of an S3 or C3 and the BOOT button. For a finished project, open the
+            <strong>WiFi weather station</strong> from the example projects.
+          </p>
+          <p>
+            There's no internet in the simulation, so a sketch that fetches a page or connects to a server elsewhere is told it
+            can't. Serve scripts, fonts and images from the sketch or include them inline. Each page or file can be up to 4 MiB.
+            Bluetooth isn't simulated. To try the sketch on hardware, download it and enter your WiFi credentials only in your local copy in the Arduino IDE.
           </p>
           <p>
             The page a <a href="#saving">view link</a> opens has it too, as <strong>See it run</strong>, so anyone you
@@ -1332,8 +1365,20 @@
             Choose <strong>Case</strong> on the tool rail, <strong>Enclosure</strong> in the 3D board
             or <strong>View › 3D Enclosure Designer</strong>. The case fits the project's
             perfboard or stripboard, even if you're looking at the breadboard. It includes overhanging
-            parts, off-board parts where you placed them, and wires on both sides. The designer fits
-            one board, so a project with several soldered boards can't have a case yet.
+            parts and wires on both sides. With a single board, it also includes off-board parts where you placed them.
+          </p>
+          <p>
+            <strong>Several soldered boards?</strong> Pick one in the top toolbar to design its own case.
+            Switch boards at any time. Each keeps its edits and its own Undo and Redo history while
+            the designer is open. To keep the starting design unchanged, choose <strong>Keep defaults</strong>.
+            <strong>Save all</strong> saves the edited designs together. Opening a board to look at it leaves
+            it unchanged. To delete just one design, select its board, choose <strong>Remove saved enclosure</strong>
+            under Design, then save.
+          </p>
+          <p>
+            Each preview and STL covers the selected board alone. The file name includes its letter and name.
+            For these projects, the designer leaves out off-board parts and wires running to other boards or
+            external parts. Allow room for plugs and add cable cutouts where needed.
           </p>
           <ol>
             <li><strong>Design</strong> sets the walls, corner radius and space around and above the assembly
@@ -1593,7 +1638,8 @@
           <h3 id="publish-after">After you publish</h3>
           <ul>
             <li>The link works right away, for anyone you send it to. A new build joins the gallery and search engines once it's been checked, which usually takes a maintainer's quick look.</li>
-            <li><strong>File › My Builds…</strong> has all your builds: the reactions they've had, how often they were read and copied, and <strong>Edit</strong> and <strong>Delete</strong>. When there are new reactions, your initial at the top right shows how many.</li>
+            <li><strong>File › My Builds…</strong> has all your builds: the reactions and comments they've had, how often they were read and copied, and <strong>Edit</strong> and <strong>Delete</strong>. When there are new ones, your initial at the top right shows how many.</li>
+            <li>Anyone signed in can comment at the end of a build's page, you too: your answers there are marked <strong>Builder</strong>. Choose, drop or paste up to three images into a comment. Select an image to enlarge it. A part's name in a comment, like <code>R1</code>, finds it on the picture of the board. If something doesn't belong, <strong>Report</strong> it and a moderator will look.</li>
             <li>The page keeps its own copy of the board, so what you change in the project afterwards doesn't show there. To bring it up to date, open the project, choose <strong>File › Publish Build…</strong> again and save the changes with <strong>Update the board too</strong> on. The link stays the same.</li>
             <li>Whoever opens a copy of your board gets a project of their own, with your name and a link back to your page in its description.</li>
           </ul>

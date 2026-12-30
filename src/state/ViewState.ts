@@ -23,6 +23,7 @@ export class ViewState {
   static solderJointCount = 0;
   // How big the board is shown: 1 is 100% (zoom.ts).
   static zoom = 1;
+  static requireAltForZoom = false;
   // Fit was pressed: the board is zoomed to fit, and the Fit button now offers 100% instead.
   static fitMode = false;
   // The value of the part under the pointer, if any (hover.ts).

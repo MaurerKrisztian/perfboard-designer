@@ -3,9 +3,10 @@ import {attachSimulationPicture} from "../../features/simulation/simulation-run"
 import {SimulationState} from "../../features/simulation/simulation-state";
 import {type Workspace, WorkspaceState} from "../../state/WorkspaceState";
 import {useEditor} from "../hooks/use-editor";
-import {usePhoneLayout} from "../hooks/use-media-query";
+import {useMediaQuery, usePhoneLayout} from "../hooks/use-media-query";
 import {layoutStore} from "../layout/layout-store";
 import {useStore} from "../lib/store";
+import {programStore} from "../program/program-store";
 import {SimulationMiniPlayer} from "./SimulationMiniPlayer";
 import {SimulationPickBar} from "./SimulationPickBar";
 import {SimulationTip} from "./SimulationTip";
@@ -23,7 +24,10 @@ export function SimulationOverlay({side}: {side: Workspace}) {
   const light = useRef<HTMLCanvasElement>(null);
   const says = useSimulation(() => SimulationState.pick?.says);
   const inFront = useEditor(() => WorkspaceState.layout !== "split" || WorkspaceState.focus === side);
-  const panelAway = useStore(layoutStore, ({sidebars, focusMode}) => !sidebars.nets || focusMode);
+  // The program editor takes the panel's place where there's no room for both (program-dock.css).
+  const narrow = useMediaQuery("(max-width: 1500px)");
+  const programmed = useStore(programStore, ({open}) => open) && narrow;
+  const panelAway = useStore(layoutStore, ({sidebars, focusMode}) => !sidebars.nets || focusMode) || programmed;
   const phone = usePhoneLayout();
 
   useEffect(() => {

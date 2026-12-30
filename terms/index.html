@@ -63,7 +63,9 @@
           <p>These terms cover the simulator in the editor, shared boards and MCP server.
             You can estimate voltages, currents and waveforms, try controls and find some wiring errors.</p>
           <p>Models simplify real parts and may assume supply voltages or omit unsupported components.
-            Microcontroller pins are set manually. Firmware does not run. Hi-Link modules model only the DC output and assume AC power is present.</p>
+            The editor and shared boards can run Arduino sketches on supported AVR and ESP32 boards. An ESP32's sketch runs on a stand-in for its chip,
+            with simulated WiFi, no Bluetooth and no internet, and its timing differs from the real board's. Other boards
+            and the MCP simulator use manual pin controls. Hi-Link modules model only the DC output and assume AC power is present.</p>
         </section>
         <section id="safety">
           <h2>Before building</h2>

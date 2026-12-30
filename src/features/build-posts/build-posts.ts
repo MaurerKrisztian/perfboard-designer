@@ -16,9 +16,9 @@ import {BUILDS_SITE} from "../project/hosted-project";
 import {readProjectPost, writeProjectPost} from "../project/project-store";
 import {getSaveJson} from "../project/save-project";
 import {boardFingerprint} from "../project/short-links";
-import {deleteOwnPost, fetchOwnPost, fetchOwnPosts, markReactionsSeen, PublishedPost, sendPost} from "./build-posts-api";
+import {deleteOwnPost, fetchOwnPost, fetchOwnPosts, markNewsSeen, PublishedPost, sendPost} from "./build-posts-api";
 import {linkPicture} from "./link-picture";
-import {draftBoard, editDraft} from "./post-draft";
+import {draftBoard, editDraft, sendsBoard} from "./post-draft";
 import {readyPhoto} from "./photos";
 
 // Publishing a build (docs/build-posts.md): the open project's board with a story and photos, as a page of its own
@@ -101,14 +101,22 @@ export function loadOwnPosts(): Promise<OwnPosts> {
   return pending;
 }
 
-export const newReactions = () => signedIn() ? BuildPostState.own?.posts.reduce((sum, post) => sum + post.newReactions, 0) ?? 0 : 0;
+const newOnes = (what: "newReactions" | "newComments") => signedIn() ? BuildPostState.own?.posts.reduce((sum, post) => sum + (post[what] ?? 0), 0) ?? 0 : 0;
 
-// They've looked at their builds: the reactions there are no news any more.
-export async function seeReactions() {
-  if (!newReactions()) return;
-  await request(markReactionsSeen);
+// The reactions and comments their builds have had since they last looked: how many, and in words ("2 new reactions and
+// 1 new comment").
+export const newsCount = () => newOnes("newReactions") + newOnes("newComments");
+export function newsWords(): string {
+  const say = (count: number, what: string) => count ? [`${count} new ${what}${count === 1 ? "" : "s"}`] : [];
+  return [...say(newOnes("newReactions"), "reaction"), ...say(newOnes("newComments"), "comment")].join(" and ");
+}
+
+// They've looked at their builds: what's there is no news any more.
+export async function seeNews() {
+  if (!newsCount()) return;
+  await request(markNewsSeen);
   const own = BuildPostState.own;
-  if (own) setOwn({...own, posts: own.posts.map(post => ({...post, newReactions: 0}))});
+  if (own) setOwn({...own, posts: own.posts.map(post => ({...post, newReactions: 0, newComments: 0}))});
 }
 
 // The build published from a project, as far as this browser or the account knows.
@@ -224,7 +232,7 @@ export async function openDraft(postId?: string): Promise<void> {
   if (turn !== opening) return;
   const id = postId ?? (project ? postOf(project) : undefined);
   const open = BuildPostState.draft;
-  if (open && open.post?.id === id && open.projectId === project) {
+  if (open && open.post?.id === id && open.projectId === project && !(open.post && !project)) {
     if (!open.author && ownName()) changeDraft({author: ownName()});
     // The board may have been worked on meanwhile.
     void retakeBoardPicture(file);
@@ -385,10 +393,16 @@ export async function setBoardPicture(picture: Blob, board: string, pose?: Board
 }
 
 // The board has changed since its 3D picture was taken: it's taken again, from the same place.
+function stalePicture(draft: PostDraft, file: ProjectFile) {
+  const photo = draft.photos.find(each => each.render);
+  if (!photo?.render) return false;
+  if (draft.post && "published" in photo.sent) return sendsBoard(draft, file);
+  return photo.render.board !== boardFingerprint(draftBoard(draft, file));
+}
+
 async function retakeBoardPicture(file: ProjectFile) {
   const draft = BuildPostState.draft;
-  const render = draft?.photos.find(photo => photo.render)?.render;
-  if (draft && render?.board && render.board !== boardFingerprint(draftBoard(draft, file))) await takeBoardPicture(render.pose, file);
+  if (draft && stalePicture(draft, file)) await takeBoardPicture(draft.photos.find(photo => photo.render)?.render?.pose, file);
 }
 
 // ---- Sending it
@@ -426,20 +440,14 @@ async function draftLinkPicture(draft: PostDraft, words: PostText, file: Project
   }
 }
 
-// Whether the open project's board goes with the draft: with a new post, and with a published one whose board has
-// changed since, unless its author said not to.
-export function sendsBoard({post, projectId, updateBoard}: PostDraft, file = getSaveJson()): boolean {
-  return !post || (updateBoard && !!projectId && readProjectPost(projectId).board !== boardFingerprint(file));
-}
-
 // Publishes the draft, or the changes to a build that's published already. Throws with what went wrong, leaving the
 // draft as it is.
-export async function publishDraft(onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<PublishedPost> {
+export async function publishDraft(file: ProjectFile, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<PublishedPost> {
   const draft = BuildPostState.draft;
   if (!draft) throw new Error("There's nothing to publish.");
   const {post, projectId} = draft;
   const words = tidyPostText(draft);
-  const file = getSaveJson();
+  if (stalePicture(draft, file)) throw new Error("The 3D picture couldn’t refresh. Turn it to take a new picture or remove it before saving.");
   const withBoard = sendsBoard(draft, file);
   const files: {file: Blob; small: Blob}[] = [];
   const photos = draft.photos.map((photo): SentPhoto => {
@@ -458,8 +466,15 @@ export async function publishDraft(onProgress?: (sent: number) => void, signal?:
     const pose = draft.photos.find(photo => photo.render)?.render?.pose;
     keepProjectPost(projectId, {id: answer.post.id, board: withBoard ? boardFingerprint(file) : known.board, ...(pose ? {pose} : {})});
   }
+  if (withBoard && !projectId && post?.projectId) {
+    // Replacing from a copy keeps the original association, but its cached snapshot is stale.
+    const known = readProjectPost(post.projectId);
+    if (known.id === post.id) keepProjectPost(post.projectId, {...known, board: boardFingerprint(file)});
+  }
   const others = (BuildPostState.own?.posts ?? []).filter(each => each.id !== answer.post.id);
-  setOwn({author: answer.author, posts: [answer.post, ...others].sort((a, b) => b.createdAt - a.createdAt)});
+  const had = BuildPostState.own?.posts.find(each => each.id === answer.post.id);
+  // Only the whole list says how many comments each has.
+  setOwn({author: answer.author, posts: [{...answer.post, comments: had?.comments, newComments: had?.newComments}, ...others].sort((a, b) => b.createdAt - a.createdAt)});
   const real = realPhotos(draft);
   reportUsage({
     name: "publish_build", publish_action: post ? "update" : "publish",

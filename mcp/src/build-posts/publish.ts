@@ -6,13 +6,15 @@ import {
 import {failure, json} from "../accounts/replies";
 import {MAX_STORED_BYTES} from "../stored-projects";
 import {boardDetails, boardPictures} from "./board-details";
+import {commentCounts, deleteComments} from "./comments";
 import {BuildPostsOn, Later, sitePage, storageLimit} from "./env";
 import {deleteAllFiles, deleteFiles, NewFile, newFileName, putFiles, readTextFile, storedBytes} from "./files";
 import {postFlags} from "./flags";
-import {forgetPages} from "./page-cache";
+import {forgetPages, forgetPostPage} from "./page-cache";
 import {checkPhoto} from "./photo-check";
 import {Author, boardPictureName, fileNames, photoNames, Post, PostFiles, Posts} from "./posts";
 import {randomId, sha256} from "./random-id";
+import {reactionDeletion} from "./reactions";
 import {moderationUrl, tellMaintainers} from "./webhook";
 import type {Statement} from "./database";
 
@@ -21,7 +23,7 @@ import type {Statement} from "./database";
 //   GET    /account/builds        their builds, with what readers made of them
 //   POST   /account/builds        publishes one: multipart, a SentPost as `post`, the project file as `board`,
 //                                 the picture for links as `preview`, and photo-0, small-0, photo-1...
-//   POST   /account/builds/seen   they've looked at their new reactions
+//   POST   /account/builds/seen   they've looked at their new reactions and comments
 //   GET    /account/builds/<id>   one, with everything it takes to change it
 //   PUT    /account/builds/<id>   changes it; `board` and `preview` only when they're new
 //   DELETE /account/builds/<id>   takes it down for good
@@ -55,7 +57,12 @@ export async function handleOwnBuilds(request: Request, env: BuildPostsOn, sub: 
       return failure(405, "GET your builds, or POST a new one.");
     }
     if (path === "seen" && method === "POST") {
-      if (author) await posts.db.run("UPDATE posts SET seenReactions = reactionTotal WHERE authorId = ? AND seenReactions != reactionTotal", author.id);
+      if (author) {
+        await posts.db.batch([
+          ["UPDATE posts SET seenReactions = reactionTotal WHERE authorId = ? AND seenReactions != reactionTotal", author.id],
+          ["UPDATE authors SET seenCommentsAt = ? WHERE id = ?", Date.now(), author.id],
+        ]);
+      }
       return json(200, {seen: true});
     }
     const post = author ? await posts.post(path) : undefined;
@@ -81,10 +88,14 @@ export async function handleOwnBuilds(request: Request, env: BuildPostsOn, sub: 
 
 async function ownPosts(posts: Posts, author: Author | null): Promise<OwnPosts> {
   if (!author) return {posts: []};
-  const own = await posts.posts("p.authorId = ?", [author.id], "p.createdAt DESC", POST_LIMITS.postsPerAccount);
-  return {author: {name: author.name, url: posts.authorUrl(author.handle)}, posts: own.map(post => ownPost(posts, post))};
+  const [own, counts] = await Promise.all([posts.posts("p.authorId = ?", [author.id], "p.createdAt DESC", POST_LIMITS.postsPerAccount), commentCounts(posts, author.id)]);
+  return {
+    author: {name: author.name, url: posts.authorUrl(author.handle)},
+    posts: own.map(post => ({...ownPost(posts, post), ...(counts.get(post.id) ?? {comments: 0, newComments: 0})})),
+  };
 }
 
+// A post but for its comments, which only the list of them says.
 function ownPost(posts: Posts, post: Post): OwnPost {
   const cover = post.photos[0]?.small ?? boardPictureName(post.files);
   return {
@@ -222,7 +233,8 @@ async function freeHandle(posts: Posts, name: string, own?: string): Promise<str
   return `${base}-${randomId(10)}`;
 }
 
-async function savedAuthor(posts: Posts, author: Author | null, sub: string, name: string): Promise<Author> {
+// Whoever publishes or comments, under the public name they give: a row of its own the first time.
+export async function savedAuthor(posts: Posts, author: Author | null, sub: string, name: string): Promise<Author> {
   if (!author) {
     const [id, handle] = [randomId(10), await freeHandle(posts, name)];
     await posts.db.run("INSERT INTO authors (id, sub, name, handle, createdAt) VALUES (?, ?, ?, ?, ?) ON CONFLICT (sub) DO NOTHING", id, sub, name, handle, Date.now());
@@ -385,18 +397,24 @@ export async function deletePosts(env: BuildPostsOn, posts: Posts, gone: Post[],
   later(Promise.all(gone.map(post => deleteAllFiles(env, post.id))));
 }
 
-// The account is being deleted: everything it published goes with it.
+// The account is being deleted: everything it published or wrote goes with it.
 export async function deleteAuthor(env: BuildPostsOn, sub: string, later: Later): Promise<void> {
   const posts = new Posts(env);
-  await posts.db.run("DELETE FROM buildModerators WHERE sub = ?", sub);
+  await posts.db.batch([["DELETE FROM buildModerators WHERE sub = ?", sub], ...reactionDeletion(sub)]);
   const author = await posts.author(sub);
   if (!author) return;
   const own = await posts.posts("p.authorId = ?", [author.id], "p.createdAt", 1000);
   if (own.length) await deletePosts(env, posts, own, later);
-  await posts.db.batch([["DELETE FROM moderationLog WHERE authorId = ?", author.id], ["DELETE FROM authors WHERE id = ?", author.id]]);
+  const commented = await commentedOn(posts, author);
+  await deleteComments(env, posts, "authorId", author.id, [["DELETE FROM moderationLog WHERE authorId = ?", author.id], ["DELETE FROM authors WHERE id = ?", author.id]]);
+  forgetPostPage(env, later, ...commented);
 }
 
-// The whole account was banned, or let back in: its builds are hidden meanwhile.
+// The builds an author has written something under.
+const commentedOn = (posts: Posts, author: Author) =>
+  posts.db.all<{id: string; slug: string}>("SELECT id, slug FROM posts WHERE id IN (SELECT postId FROM comments WHERE authorId = ?) LIMIT 1000", author.id);
+
+// The whole account was banned, or let back in: its builds and comments are hidden meanwhile.
 export async function setAuthorBanned(env: BuildPostsOn, sub: string, banned: boolean, later: Later): Promise<void> {
   const posts = new Posts(env);
   if (banned) await posts.db.run("DELETE FROM buildModerators WHERE sub = ?", sub);
@@ -404,7 +422,8 @@ export async function setAuthorBanned(env: BuildPostsOn, sub: string, banned: bo
   if (author) await setAuthorHidden(env, posts, author, {banned}, later);
 }
 
-// Blocks an author from publishing, or notes their account's ban. Either hides their builds until it's lifted.
+// Blocks an author from publishing and commenting, or notes their account's ban. Either hides their builds and comments
+// until it's lifted.
 export async function setAuthorHidden(env: BuildPostsOn, posts: Posts, author: Author, change: {banned?: boolean; blocked?: boolean}, later: Later): Promise<void> {
   const banned = change.banned ?? !!author.banned, blocked = change.blocked ?? !!author.blocked;
   await posts.db.batch([
@@ -412,4 +431,5 @@ export async function setAuthorHidden(env: BuildPostsOn, posts: Posts, author: A
     ["UPDATE posts SET hidden = ? WHERE authorId = ?", Number(banned || blocked), author.id],
   ]);
   forgetPages(env, later, ...await posts.posts("p.authorId = ?", [author.id], "p.createdAt", 1000));
+  forgetPostPage(env, later, ...await commentedOn(posts, author));
 }

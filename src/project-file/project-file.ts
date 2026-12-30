@@ -1,9 +1,10 @@
-import type {Enclosure} from "./enclosure";
+import type {Enclosure, Enclosures} from "./enclosure";
 import type {BoardAppearance} from "./board-appearance";
 import {GridPos} from "./grid";
 import {type CustomPartSpec, modelIdFor} from "../parts/custom-parts";
 import {FOOTPRINT_CORRECTIONS} from "../parts/footprint-corrections";
 import type {PinNames} from "../parts/pin-names";
+import type {SavedProgram} from "./programs";
 import type {CircuitRequirements} from "./requirements";
 import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
@@ -12,7 +13,7 @@ import type {BreadboardSetup} from "./breadboard";
 // The project file format, version 20. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
-// - version 19: the same, minus the optional enclosure design (`enclosure`).
+// - version 19: the same, minus microcontroller sketches and the optional enclosure designs.
 // - version 18: one soldered board.
 // - version 17: the same as 18, minus parts with a corrected footprint (a placed part's `footprint`).
 // - version 16: one breadboard only.
@@ -36,7 +37,7 @@ import type {BreadboardSetup} from "./breadboard";
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
 export const PROJECT_FILE_VERSION = 20;
 
-// A file says the oldest version that holds everything in it: 19 with several soldered boards,
+// A file says the oldest version that holds everything in it: 20 with sketches, 19 with several soldered boards,
 // else 18 with a part whose corrected footprint
 // has its pins in other holes than before (`footprint`), else 17 with several breadboards, else 13
 // with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
@@ -51,6 +52,7 @@ export const PROJECT_FILE_VERSION = 20;
 // the parts required and name the nets after their pins. Nor do the board's own hole names (version
 // 15): older readers name the holes their own way.
 // The schematic (version 15) also leaves the version unchanged. Older readers keep its requirements.
+// Sketches require version 20 so an older reader refuses the file before it can discard source code.
 // Nor does the breadboard (version 16, `breadboard`): older readers open the board without it. A
 // file whose own board is a breadboard (one of the breadboard's views, as programs pass it round,
 // breadboardProject() in layouts.ts) is 16: no older reader knows that board. Several breadboards
@@ -58,11 +60,12 @@ export const PROJECT_FILE_VERSION = 20;
 // (version 18) raises it only when its pins moved: an older reader would connect the wrong holes. One
 // whose body alone changed connects the same there, so it doesn't. Nor does the enclosure (version 20): older
 // readers skip it, and the board is the same without it.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18 | 19;
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18 | 19 | 20;
 
 export function fileVersionFor(
-  project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements" | "breadboard">,
+  project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements" | "breadboard" | "programs">,
 ): FileVersion {
+  if (project.programs?.length) return 20;
   if (project.board.panels) return 19;
   if ([project, project.breadboard].some(layout => layout?.placedAdvancedComponents.some(hasMovedPins))) return 18;
   if (project.breadboard?.board.arrangement || (project.board.type === "breadboard" && project.board.arrangement)) return 17;
@@ -364,6 +367,8 @@ export interface ProjectFile {
   // The enclosure of the soldered board (version 20). As with the build order this does not
   // raise the minimum reader version.
   enclosure?: Enclosure;
+  // With multiple boards, each design belongs to a panel by ID instead.
+  enclosures?: Enclosures;
   requirements?: CircuitRequirements;
   // The circuit drawn as a schematic, when its maker drew one (version 15): symbols, wires, net
   // labels and power ports on a sheet of its own (schematic/schematic-file.ts). While there is one,
@@ -373,6 +378,9 @@ export interface ProjectFile {
   build?: SavedBuildPlan;
   // The circuit on a breadboard too, when it's built on one (version 16).
   breadboard?: SavedBreadboardLayout;
+  // What's in its microcontrollers (version 20): a program for each part that has one (programs.ts), on whichever of
+  // the board, the breadboard and the schematic that part is.
+  programs?: SavedProgram[];
   // What the board is and how it works, in its maker's words, for whoever opens it (version 10). Up
   // to 20,000 characters of a small part of Markdown, no raw HTML: # headings, - and 1. lists,
   // **bold**, *italic*, `code`, [links](https://...). A part's ref in it, with or without a pin (R1,

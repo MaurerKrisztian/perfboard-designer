@@ -32,6 +32,9 @@ export class Site {
   threeD = (post: Pick<PostCard, "id" | "title">) => `${this.page("embed/")}#${this.fragment(post)}`;
   // Where a build is published from.
   publish = () => `${this.editor}#publish`;
+  // Where readers sign in and out, to react and comment, as this site has no accounts of its own; and the page of it to
+  // come back to.
+  signIn = (from?: string) => this.page("sign-in/") + (from ? `#return=${encodeURIComponent(from)}` : "");
 }
 
 // An asset's name with its content's fingerprint in it, so a browser can keep it for good: "site-3f9a01bc.css".

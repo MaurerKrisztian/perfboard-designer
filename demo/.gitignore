@@ -3,3 +3,6 @@ build/
 
 # Local YouTube Shorts and their project files.
 /youtube-shorts/
+
+# YouTube thumbnails: uploaded there, not used by the site.
+/series/*-thumbnail*.jpg

@@ -1,13 +1,16 @@
-import {descriptionHtml, POST_LIMITS, type PostPhoto, REACTIONS, REPORT_REASONS, tagName} from "../../editor";
+import {POST_LIMITS, type PostPhoto, REACTIONS, REPORT_REASONS, tagName} from "../../editor";
 import type {BoardDetails, PictureKind} from "../board-details";
+import type {PostComments} from "../comments";
 import type {Post, PostCard} from "../posts";
 import {avatar, BOARD_NAMES, byline, card, date, grid, photoAlt, plural, reviewed, srcset} from "./cards";
+import {commentReportDialog, commentsSection} from "./comments-section";
 import {wordCount} from "./feeds";
 import {Html, html, raw, scriptJson} from "./html";
 import {icon, type SiteIcon} from "./icons";
 import {layout, type PagePicture} from "./layout";
 import type {Site} from "./site";
 import {articleData, breadcrumbs} from "./structured-data";
+import {storyHtml} from "./written";
 
 // A build's own page. All of it is in the HTML: its words, the board's pictures, the parts, the wires, the
 // connections and the steps to build it in, for readers without scripts as for search engines. The page's script
@@ -18,12 +21,14 @@ export interface PostView {
   related: PostCard[];
   // How many builds its author has on the site.
   authorPosts: number;
+  // What readers wrote under it; undefined while nobody can and nobody has.
+  comments?: PostComments;
 }
 
 // As wide as the page's middle.
 const STAGE_SIZES = "(min-width: 1180px) 1132px, 100vw";
 
-export function postPage(site: Site, {post, related, authorPosts}: PostView): string {
+export function postPage(site: Site, {post, related, authorPosts, comments}: PostView): string {
   const {details} = post;
   const url = site.url(`/${post.slug}-${post.id}/`);
   const [first] = post.photos;
@@ -39,7 +44,7 @@ export function postPage(site: Site, {post, related, authorPosts}: PostView): st
     <p class="crumbs"><a href="${site.url("/")}">Builds</a><span aria-hidden="true">/</span><a href="${site.url(`/${post.boardType}/`)}">${boardName}</a></p>
     <h1>${post.title}</h1>
     <p class="lead">${post.summary}</p>
-    <div class="post-by">${byline(site, post, authorPosts > 0)}<span class="dot-list">${date(post.publishedAt ?? post.createdAt)}${updatedLater(post) && html`<span>updated ${date(post.updatedAt)}</span>`}</span>
+    <div class="post-by">${byline(site, post, authorPosts > 0)}<span class="dot-list">${date(post.publishedAt ?? post.createdAt)}${updatedLater(post) && html`<span>updated ${date(post.updatedAt)}</span>`}${comments && html`<span><a href="#comments" data-comment-link>${comments.total ? plural(comments.total, "comment") : "Add a comment"}</a></span>`}</span>
       ${reviewed(post)}
       ${post.built ? html`<span class="badge is-built"><i class="led-clean is-lit"></i>Built and working</span>` : html`<span class="badge">Design, not built yet</span>`}</div>
   </header>
@@ -56,19 +61,21 @@ export function postPage(site: Site, {post, related, authorPosts}: PostView): st
         <a class="button primary wide" href="${site.openCopy(post)}" data-opened>${icon("open")}Open a copy in the designer</a>
         <a class="button wide" href="${site.buildGuide(post)}">${icon("steps")}Build it step by step</a>
         <p class="side-links"><button type="button" class="text-button" data-share hidden>${icon("share")}Share</button><a class="text-button" href="${site.board(post)}" download="${post.slug}.json">${icon("download")}Project file</a></p>
+        <p class="side-links">Your build? <a href="${site.editor}#edit-build=${post.id}">Update board or edit post</a></p>
       </div>
       ${factList(post)}
       ${authorPosts > 0 && html`<a class="author-card" href="${site.author(post.authorHandle)}">${avatar(post.authorHandle)}<span><b>${post.authorName}</b><span>${authorPosts > 1 ? `See all ${authorPosts} builds` : "View profile"}</span></span>${icon("right")}</a>`}
     </aside>
   </div>
-  ${boardSection(site, post)}
+  ${boardSection(site, post, !!comments)}
+  ${comments && commentsSection(site, post, comments)}
   <footer class="post-foot">
     <p>Is something wrong with this build? <button type="button" class="text-button" data-report hidden>${icon("flag")}Report it</button></p>
-    <p>Is it yours? <a href="${site.editor}#my-builds">Change it in My builds</a></p>
   </footer>
 </article>
 ${related.length > 0 && html`<section class="wrap more-builds"><h2 class="row-title">More builds</h2>${grid(related.map(other => card(site, other, {heading: 3})))}</section>`}
 ${reportDialog()}
+${comments && commentReportDialog()}
 <script type="application/json" id="post-data">${scriptJson({
   boxes: details.boxes, threeD: site.threeD(post), kinds: post.files.pictures.map(picture => picture.kind), title: post.title, text: post.summary,
 })}</script>`;
@@ -80,7 +87,7 @@ ${reportDialog()}
       author: authorPosts ? site.author(post.authorHandle) : undefined, tags: post.tags.map(tagName)},
     ...(first ? {preload: {url: site.file(post, first.name), srcset: srcset(site, post, first), sizes: STAGE_SIZES}} : {}),
     data: post.status !== "live" ? [] : [
-      articleData(site, post, url, post.files.preview && preview ? {url: preview.url, width: preview.width, height: preview.height} : undefined, wordCount(post)),
+      articleData(site, post, url, post.files.preview && preview ? {url: preview.url, width: preview.width, height: preview.height} : undefined, wordCount(post), comments?.total ?? 0),
       breadcrumbs([{name: "Builds", url: site.url("/")}, {name: `${boardName} projects`, url: site.url(`/${post.boardType}/`)}, {name: post.title, url}]),
     ],
     body,
@@ -102,26 +109,6 @@ function notice(post: Post): Html | false {
     ? "Only people with the link see this build for now. It joins the gallery once a maintainer has looked at it."
     : "This build is kept to its link: it isn't in the gallery or in search engines.";
   return html`<p class="notice">${icon(post.status === "waiting" ? "clock" : "link")}<span>${text}</span></p>`;
-}
-
-// The story, its headings going down a level at a time from <h2> however their writer numbered them, as the build's title
-// is the page's <h1>. Everything written is escaped, so the only tags in it are descriptionHtml()'s.
-function storyHtml(story: string, details: BoardDetails): Html {
-  const text = descriptionHtml(story, mentions(details));
-  const used = ["h2", "h3", "h4"].filter(tag => text.includes(`<${tag}>`));
-  return raw(text.replace(/(<\/?)(h[2-4])>/g, (_, open: string, tag: string) => `${open}h${used.indexOf(tag) + 2}>`));
-}
-
-// The board's parts in the story, by name, for the script to find on the picture. A pin ("U1.8", "D1.K") finds its part.
-const PIN = /^(?:\d{1,2}|[A-Z0-9+\-_/]{1,12})$/;
-function mentions(details: BoardDetails) {
-  const titles = new Map(details.parts.flatMap(part => part.refs.map(ref => [ref, part.value ? `${part.name} ${part.value}` : part.name] as const)));
-  return (ref: string, pin?: string) => {
-    const title = titles.get(ref);
-    if (title === undefined || !details.boxes[ref]) return undefined;
-    if (pin === undefined) return {ref, title};
-    return PIN.test(pin) ? {ref, title: `${title}, pin ${pin}`} : undefined;
-  };
 }
 
 // ---- The pictures at the top
@@ -180,7 +167,7 @@ const VIEW_ALTS: Record<PictureKind, string> = {
   schematic: "the schematic", breadboard: "the breadboard layout",
 };
 
-function boardSection(site: Site, post: Post): Html {
+function boardSection(site: Site, post: Post, hasCommentsSection: boolean): Html {
   const {details} = post;
   const {pictures} = post.files;
   return html`<section class="board" id="board">
@@ -196,7 +183,10 @@ function boardSection(site: Site, post: Post): Html {
             <figcaption>${VIEW_NAMES[kind]}</figcaption></figure>`)}
         </div>
         <div class="board-parts">
-          <h3>Parts <span>${details.counts.parts}</span></h3>
+          <div class="parts-heading">
+            <h3 id="parts-heading">Parts <span>${details.counts.parts}</span></h3>
+            ${hasCommentsSection && html`<a class="text-button" href="#comments">Jump to comments</a>`}
+          </div>
           ${partsTable(details)}
         </div>
       </div>
@@ -212,7 +202,7 @@ function boardSection(site: Site, post: Post): Html {
 const rest = (count: number | undefined, what: string) => count ? html`<p class="more">and ${plural(count, `more ${what}`)} in the project itself.</p>` : "";
 
 function partsTable(details: BoardDetails): Html {
-  return html`<div class="scroller"><table class="parts">
+  return html`<div class="scroller" role="region" aria-labelledby="parts-heading" tabindex="0"><table class="parts">
     <thead><tr><th scope="col">Part</th><th scope="col">Value</th><th scope="col">Qty</th><th scope="col">Name</th></tr></thead>
     <tbody>${details.parts.map(part => html`<tr>
       <td><span class="part-name">${part.icon ? html`<img src="${part.icon}" width="24" height="24" alt="" loading="lazy" decoding="async">` : html`<span class="part-blank"></span>`}<span>${part.name}</span></span></td>

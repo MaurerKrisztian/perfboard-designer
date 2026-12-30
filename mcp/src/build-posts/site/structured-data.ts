@@ -22,7 +22,7 @@ const image = (site: Site, post: Post, photo: PostPhoto) => ({
   creditText: post.authorName,
 });
 
-export function articleData(site: Site, post: Post, url: string, preview: {url: string; width: number; height: number} | undefined, words: number): object {
+export function articleData(site: Site, post: Post, url: string, preview: {url: string; width: number; height: number} | undefined, words: number, comments: number): object {
   return {
     "@type": "BlogPosting", "@id": `${url}#article`, mainEntityOfPage: url, url, headline: post.title.slice(0, 110), description: post.summary,
     image: [
@@ -32,6 +32,7 @@ export function articleData(site: Site, post: Post, url: string, preview: {url: 
     datePublished: iso(post.publishedAt ?? post.createdAt), dateModified: iso(Math.max(post.updatedAt, post.publishedAt ?? 0)),
     author: author(site, post), publisher: publisher(site), inLanguage: "en", isAccessibleForFree: true,
     ...(post.tags.length ? {keywords: post.tags.join(", ")} : {}), ...(words ? {wordCount: words} : {}),
+    ...(comments ? {commentCount: comments, discussionUrl: `${url}#comments`} : {}),
     ...(post.reactionTotal ? {interactionStatistic: {"@type": "InteractionCounter", interactionType: {"@type": "LikeAction"}, userInteractionCount: post.reactionTotal}} : {}),
   };
 }

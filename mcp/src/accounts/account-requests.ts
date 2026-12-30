@@ -80,6 +80,23 @@ const allowedOrigins = (env: AccountEnv) => listOf(env.ACCOUNT_ORIGINS || DEFAUL
 const isAdmin = (env: AccountEnv, session: Session) => listOf(env.ADMIN_EMAILS).includes(session.email);
 const account = (env: AccountEnv, sub: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(sub));
 
+// The account signed in on the builds site (../build-posts/), which can react and comment there: by the identity cookie, the
+// only one of ours its address is sent, or by the session where it's at the accounts' own address (a local Worker).
+export async function siteVisitor(request: Request, env: AccountEnv): Promise<string | undefined> {
+  if (!accountsOn(env)) return undefined;
+  const secret = env.SESSION_SECRET!;
+  const identity = identityCookieFrom(request), session = sessionCookieFrom(request);
+  const who = (identity && await readSessionToken(secret, identity, "identity")) || (session && await readSessionToken(secret, session));
+  if (!who) return undefined;
+  try {
+    return await account(env, who.sub).profile(who.iat) ? who.sub : undefined;
+  } catch (err) {
+    // Banned, or signed out everywhere: nobody, as far as the site goes.
+    if (refusalOf(err)) return undefined;
+    throw err;
+  }
+}
+
 // Credentialed CORS for one allowed page, never "*".
 function withAccountCors(response: Response, origin: string): Response {
   const headers = new Headers(response.headers);

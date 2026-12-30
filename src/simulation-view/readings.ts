@@ -66,18 +66,36 @@ export function positionNames({parts, nets, ground}: SimulationCircuit, {part, p
   return new Set(names).size === names.length ? names : positions;
 }
 
+/** A pixel keeps its colour between bursts. The mean on DIN or DOUT says little about
+ *  those pulses, and the timing of individual bits isn't a periodic duty cycle. */
+function pixelData(circuit: SimulationCircuit, net: number): boolean {
+  const {rail, pins} = circuit.nets[net];
+  return net !== circuit.ground && !rail && pins.some(([part, pin]) => {
+    const {definitionId, pins} = circuit.parts[part];
+    return definitionId === "ws2812d-f5" && (pins[pin].mark === "DIN" || pins[pin].mark === "DOUT");
+  });
+}
+
+export function voltageLabel(circuit: SimulationCircuit, frame: SimulationFrame, net: number): string {
+  const active = frame.hertz[net] > 0 || frame.high[net] - frame.low[net] > SWINGS;
+  if (active && pixelData(circuit, net)) return "DATA";
+  // Six fixed-width characters keep the V in place, even for "  5 mV".
+  const text = shortVolts(frame.volts[net]);
+  return text === "0 V" ? "0.00 V" : text.padStart(6);
+}
+
 /** What a voltage does, in words: where it is, or what it goes between and how often. */
-export function voltsRead(frame: SimulationFrame, net: number): {main: string; lines: string[]} {
+export function voltsRead(frame: SimulationFrame, net: number, data = false): {main: string; lines: string[]} {
   const [volts, low, high, hertz] = [frame.volts[net], frame.low[net], frame.high[net], frame.hertz[net]];
-  const swings = high - low > SWINGS && hertz > 0;
-  const beat = hertz > 0 ? [`${shortHertz(hertz)}, up ${Math.round(frame.duty[net] * 100)} % of the time`] : [];
+  const swings = high - low > SWINGS && (data || hertz > 0);
+  const beat = data ? ["Pixel data"] : hertz > 0 ? [`${shortHertz(hertz)}, up ${Math.round(frame.duty[net] * 100)} % of the time`] : [];
   return swings
     ? {main: `${shortVolts(low)} to ${shortVolts(high)}`, lines: [`${shortVolts(volts)} on average`, ...beat]}
     : {main: shortVolts(volts), lines: beat};
 }
 
 export function netReading(circuit: SimulationCircuit, frame: SimulationFrame, net: number): Reading {
-  return {title: netTitle(circuit, net), ...voltsRead(frame, net)};
+  return {title: netTitle(circuit, net), ...voltsRead(frame, net, pixelData(circuit, net))};
 }
 
 /** What goes through a stretch of wire, on top of its net's voltage. */
@@ -89,13 +107,15 @@ export function wireReading(circuit: SimulationCircuit, frame: SimulationFrame, 
 
 /** What a part's pin is at, and what it gives or takes. */
 export function pinReading(circuit: SimulationCircuit, frame: SimulationFrame, part: number, pin: number): Reading {
-  const {ref, pins, amps} = circuit.parts[part];
+  const {ref, pins, amps, blank} = circuit.parts[part];
   const {label, mark, pin: number, net} = pins[pin];
-  const {main, lines} = voltsRead(frame, net);
-  const into = amps.length ? frame.amps[amps[pin]] : 0;
   const word = label ?? mark;
+  const title = `${ref} pin ${number}${word && word !== String(number) ? ` · ${word}` : ""}`;
+  if (blank.includes(number)) return {title, lines: ["Nothing sets its voltage"]};
+  const {main, lines} = voltsRead(frame, net, pixelData(circuit, net));
+  const into = amps.length ? frame.amps[amps[pin]] : 0;
   return {
-    title: `${ref} pin ${number}${word && word !== String(number) ? ` · ${word}` : ""}`, main,
+    title, main,
     lines: [...(Math.abs(into) < NO_AMPS ? [] : [into > 0 ? `takes in ${shortAmps(into)}` : `gives ${shortAmps(into)}`]), ...lines],
   };
 }
@@ -125,7 +145,12 @@ export function partReading(circuit: SimulationCircuit, frame: SimulationFrame, 
     const {plus} = circuit.needs[need];
     const at = pins.findIndex(item => item.pin === plus);
     const takes = at >= 0 ? frame.amps[amps[at]] : 0;
-    lines.push(`on ${shortVolts(frame.supplied[need])}${takes > NO_AMPS ? `, taking ${shortAmps(takes)}` : ""}`);
+    const voltage = shortVolts(frame.supplied[need]);
+    if (part.definitionId === "ws2812d-f5") {
+      if (takes > NO_AMPS) lines.push(`taking ${shortAmps(takes)}`);
+      return {title: ref, about, main: `${voltage} supply (VDD − GND)`, lines: lines.map(sentence)};
+    }
+    lines.push(`on ${voltage}${takes > NO_AMPS ? `, taking ${shortAmps(takes)}` : ""}`);
   }
   return {title: ref, about, lines: lines.map(sentence)};
 }

@@ -88,6 +88,14 @@ export function ampsOf(text: string | undefined): number | undefined {
   return match ? Number(match[1]) * (match[2] ? 1e-3 : 1) : undefined;
 }
 
+/** Hertz: "16MHz", "32.768 kHz", "16M", and a number alone in MHz, as crystals are marked: "16.000". */
+export function hertzOf(text: string | undefined): number | undefined {
+  const match = /(\d+(?:\.\d+)?)\s*(k|M|G|)(Hz)?(?![a-z\d])/i.exec(plain(text));
+  if (!match || !Number(match[1])) return undefined;
+  const [, number, prefix, unit] = match;
+  return Number(number) * (unit && !prefix ? 1 : ({k: 1e3, m: 1e6, g: 1e9} as Record<string, number>)[prefix.toLowerCase()] ?? 1e6);
+}
+
 /** Why a value was taken for granted, to go after what it's taken as: it has none, or words that aren't
  *  one ("DPDT" for a relay), or a type that isn't known here. */
 export function unread(value: string | undefined): string {

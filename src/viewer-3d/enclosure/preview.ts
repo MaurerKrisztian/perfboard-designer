@@ -78,22 +78,13 @@ export class CasePreview {
   private totalHeight = 1;
   private footprint = {width: 1, depth: 1};
   // What lies on the board's underside, moved with it when the board is thinner or thicker.
-  private underside: {object: Object3D; y: number}[];
+  private model?: BoardModel;
+  private underside: {object: Object3D; y: number}[] = [];
   private slab?: {positions: BufferAttribute; original: ArrayLike<number>};
 
-  constructor(private host: HTMLElement, private model: BoardModel,
+  constructor(private host: HTMLElement,
     private editOpening: (from: Opening, to: Opening) => void) {
     const {scene, camera, canvas} = this.stage;
-    const joints = model.root.getObjectByName("Solder joints");
-    this.underside = [
-      ...model.pickTargets().filter(({bounds}) => bounds.min.y + bounds.max.y < -2 * BOARD_THICKNESS).map(({object}) => object),
-      ...(joints ? [joints] : []),
-    ].map(object => ({object, y: object.position.y}));
-    model.root.getObjectByName("Board")?.traverse(child => {
-      if (!(child instanceof Mesh) || !(child.geometry instanceof ExtrudeGeometry)) return;
-      const positions = child.geometry.getAttribute("position") as BufferAttribute;
-      this.slab = {positions, original: positions.array.slice()};
-    });
     this.host.append(canvas, this.marks);
     this.marks.style.pointerEvents = "none";
     canvas.style.cursor = "grab";
@@ -101,7 +92,7 @@ export class CasePreview {
     scene.background = new Color("#0c1716");
     const rim = new DirectionalLight("#d3eaff", 1.7);
     rim.position.set(-1, 1, -1);
-    scene.add(this.base, this.lid, model.root, this.ground, rim);
+    scene.add(this.base, this.lid, this.ground, rim);
     for (const mesh of [this.base, this.lid]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.receiveShadow = true;
@@ -120,9 +111,28 @@ export class CasePreview {
     this.stage.start();
   }
 
+  // Keep the stage, camera and controls when moving between boards.
+  private attach(model: BoardModel) {
+    this.model?.root.removeFromParent();
+    this.model = model;
+    this.stage.scene.add(model.root);
+    this.slab = undefined;
+    this.plan = undefined;
+    const joints = model.root.getObjectByName("Solder joints");
+    this.underside = [
+      ...model.pickTargets().filter(({bounds}) => bounds.min.y + bounds.max.y < -2 * BOARD_THICKNESS).map(({object}) => object),
+      ...(joints ? [joints] : []),
+    ].map(object => ({object, y: object.position.y}));
+    model.root.getObjectByName("Board")?.traverse(child => {
+      if (!(child instanceof Mesh) || !(child.geometry instanceof ExtrudeGeometry)) return;
+      const positions = child.geometry.getAttribute("position") as BufferAttribute;
+      this.slab = {positions, original: positions.array.slice()};
+    });
+  }
+
   // Draws the board at its measured size: its outline and mounting holes move, its grid stays put.
   private resizeSlab(plan: CasePlan) {
-    if (!this.slab) return;
+    if (!this.slab || !this.model) return;
     const {positions, original} = this.slab;
     const {width, depth, gridWidth, gridDepth} = this.model.frame;
     const {settings} = plan;
@@ -150,7 +160,8 @@ export class CasePreview {
     this.fit();
   }
 
-  update(plan: CasePlan, solids: CaseSolids, display: Display) {
+  update(model: BoardModel, plan: CasePlan, solids: CaseSolids, display: Display) {
+    if (model !== this.model) this.attach(model);
     if (this.plan !== plan || this.display?.editing !== display.editing || this.display?.view !== display.view) this.drag = undefined;
     const previous = this.display?.view;
     const changeView = previous !== display.view;
@@ -170,15 +181,15 @@ export class CasePreview {
     this.material.needsUpdate = true;
     this.base.castShadow = !glass;
     this.lid.castShadow = !glass && !exploded;
-    this.model.root.visible = !bed && display.board;
+    model.root.visible = !bed && display.board;
     this.base.visible = !bed || display.parts !== "lid";
     this.lid.visible = bed ? display.parts !== "base" : view !== "Open";
     this.resizeSlab(plan);
-    this.model.root.getObjectByName("Board")?.scale.setY(settings.boardThickness / BOARD_THICKNESS);
+    model.root.getObjectByName("Board")?.scale.setY(settings.boardThickness / BOARD_THICKNESS);
     for (const {object, y} of this.underside) object.position.y = y + BOARD_THICKNESS - settings.boardThickness;
     const gap = Math.max(12, Math.min(0.65 * depth, 0.45 * width));
     const rise = exploded ? seam - boardY + gap : 0;
-    this.model.root.position.set(plan.x, boardY + rise, plan.z);
+    model.root.position.set(plan.x, boardY + rise, plan.z);
     this.base.position.set(-(bed?.x ?? 0), 0, bed?.z ?? 0);
     this.lid.rotation.x = bed ? Math.PI / 2 : -Math.PI / 2;
     this.lid.position.set(bed?.x ?? 0, bed ? height : exploded ? rise + gap : 0, -(bed?.z ?? 0));

@@ -1,8 +1,10 @@
+import {isWheelPan, wheelZoomFactor, wheelZoomPixels} from "./wheel-zoom";
 import type {IDot} from "../interfaces/dot.interface";
 import {Canvas} from "../state/Canvas";
 import {ViewState} from "../state/ViewState";
 import {applyCanvasResolution} from "./canvas-sizing";
 import {onBoardMarginChange, redrawCanvas} from "./draw-canvas";
+import {notifyEditorChanged} from "./editor-events";
 import {navigationOverride} from "./board-navigation";
 
 // How big the board is shown (ViewState.zoom, 1 = 100%), and the zoom controls: the buttons,
@@ -95,6 +97,7 @@ export function fitToScreen(force?: boolean) {
   }
   const fitScale = fitZoom();
   if (fitScale === undefined) return;
+  Canvas.viewport.classList.remove("wheel-pan");
   ViewState.fitMode = true;
   setZoom(fitScale);
 }
@@ -111,6 +114,17 @@ function fitZoom(): number | undefined {
   return Math.min(availableWidth / Canvas.drawingWidth, availableHeight / Canvas.drawingHeight) * 0.95;
 }
 
+// Does something that leaves the board more or less room on the page (a panel opened or dragged wider).
+// Once that has settled the board is fitted again if it was, or if all of it showed and no longer would.
+export function keepBoardInView(change: () => void) {
+  const shows = (room: number | undefined) => room !== undefined && ViewState.zoom * 0.95 <= room;
+  const whole = shows(fitZoom());
+  change();
+  setTimeout(() => {
+    if (ViewState.fitMode || (whole && !shows(fitZoom()))) fitToScreen(true);
+  }, 80);
+}
+
 // With Fit on, the board stays fitted when a part reaches past its edge and the canvas grows.
 export function keepFitAsMarginChanges() {
   onBoardMarginChange(() => {
@@ -120,13 +134,37 @@ export function keepFitAsMarginChanges() {
 
 // Mouse wheel zoom, anchored to the cursor so the point under it stays put, and coalesced to at
 // most one resize and redraw per frame. Returns a function that detaches it again.
-export function attachWheelZoom(canvas: HTMLCanvasElement): () => void {
+export function attachWheelZoom(stage: HTMLElement): () => void {
   let pending: {zoom: number; x: number; y: number} | undefined;
   const onWheel = (e: WheelEvent) => {
-    e.preventDefault();
+    if (!ViewState.board3d && isWheelPan(e) && Canvas.isAttached &&
+        (e.target === Canvas.c || e.target === Canvas.viewport || e.target === Canvas.c.parentElement)) {
+      // Give a fitted board room to scroll without moving it as the margins appear.
+      const viewport = Canvas.viewport;
+      if (!viewport.classList.contains("wheel-pan")) {
+        const before = Canvas.c.getBoundingClientRect();
+        viewport.classList.add("wheel-pan");
+        const after = Canvas.c.getBoundingClientRect();
+        viewport.scrollLeft += after.left - before.left;
+        viewport.scrollTop += after.top - before.top;
+        ViewState.fitMode = false;
+        notifyEditorChanged();
+      }
+      return;
+    }
+    // Firefox binds even vertical Alt-wheel to history. Catch it over the padding
+    // and floating controls too, but leave ordinary scrolling there alone.
+    if (e.target !== Canvas.c && !e.altKey) return;
+    if (ViewState.board3d) {
+      // The 3D canvas handles its own zoom after capture.
+      e.preventDefault();
+      return;
+    }
+    const pixels = wheelZoomPixels(e);
+    if (!pixels) return;
     const base = pending?.zoom ?? ViewState.zoom;
     const first = !pending;
-    pending = {zoom: base + (e.deltaY < 0 ? STEP : -STEP), x: e.clientX, y: e.clientY};
+    pending = {zoom: base * wheelZoomFactor(pixels, e.ctrlKey), x: e.clientX, y: e.clientY};
     if (!first) return;
     requestAnimationFrame(() => {
       if (!pending) return;
@@ -134,8 +172,11 @@ export function attachWheelZoom(canvas: HTMLCanvasElement): () => void {
       pending = undefined;
     });
   };
-  canvas.addEventListener('wheel', onWheel, {passive: false});
-  return () => canvas.removeEventListener('wheel', onWheel);
+  stage.addEventListener("wheel", onWheel, {capture: true, passive: false});
+  return () => {
+    stage.removeEventListener("wheel", onWheel, {capture: true});
+    pending = undefined;
+  };
 }
 
 // Moving the window to a screen of another pixel density redraws the board at that density.

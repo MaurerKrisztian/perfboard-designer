@@ -1,0 +1,63 @@
+--- a/cores/arduino/Arduino.h
++++ b/cores/arduino/Arduino.h
+@@ -257,4 +257,8 @@
+ 
+ #include "pins_arduino.h"
+ 
++#if defined(__cplusplus) && defined(TINY_SERIAL_PORT)
++#include "TinySerial.h"
++#endif
++
+ #endif
+--- a/cores/arduino/wiring.c
++++ b/cores/arduino/wiring.c
+@@ -21,6 +21,7 @@
+ */
+ 
+ #include "wiring_private.h"
++#include "SimulatorCalls.h"
+ 
+ // the prescaler is set so that timer0 ticks every 64 clock cycles, and the
+ // the overflow handler is called every 256 ticks.
+@@ -113,6 +114,11 @@
+ 			ms--;
+ 			start += 1000;
+ 		}
++		if (ms > 0) {
++			// Until it's over, or an interrupt comes, there's nothing to do.
++			uint16_t gone = micros() - start;
++			if (gone < 1000) SIMULATOR_CALL(SIMULATOR_IDLE, ms > 60 ? 60000 : (uint16_t)ms * 1000 - gone);
++		}
+ 	}
+ }
+ 
+--- a/cores/arduino/wiring_analog.c
++++ b/cores/arduino/wiring_analog.c
+@@ -146,6 +146,15 @@
+ 				break;
+ 			#endif
+ 
++			#if defined(TCCR1) && defined(GTCCR) && defined(COM1B1)
++			case TIMER1B:
++				// connect pwm to pin on the ATtiny85's timer 1, channel B
++				sbi(GTCCR, PWM1B);
++				sbi(GTCCR, COM1B1);
++				OCR1B = val; // set pwm duty
++				break;
++			#endif
++
+ 			#if defined(TCCR1A) && defined(COM1B1)
+ 			case TIMER1B:
+ 				// connect pwm to pin on timer 1, channel B
+--- a/cores/arduino/wiring_digital.c
++++ b/cores/arduino/wiring_digital.c
+@@ -82,6 +82,9 @@
+ 		#if defined(TCCR1A) && defined(COM1B1)
+ 		case TIMER1B:   cbi(TCCR1A, COM1B1);    break;
+ 		#endif
++		#if defined(TCCR1) && defined(GTCCR) && defined(COM1B1)
++		case TIMER1B:   cbi(GTCCR, COM1B1);     break;
++		#endif
+ 		#if defined(TCCR1A) && defined(COM1C1)
+ 		case TIMER1C:   cbi(TCCR1A, COM1C1);    break;
+ 		#endif

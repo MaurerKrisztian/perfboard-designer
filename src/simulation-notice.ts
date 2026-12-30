@@ -13,7 +13,7 @@ export function confirmSimulation(): Promise<boolean> {
       <p id="simulation-notice-summary">Results are estimates and may be wrong.</p>
       <ul>
         <li>Explore voltages, currents and signals. Try switches and spot some wiring errors.</li>
-        <li>Simplified models can miss faults. The simulator doesn’t run firmware or verify electrical safety.</li>
+        <li>Simplified models can miss faults. AVR and ESP32 boards run your sketch. You set other boards' pins by hand. Nothing here verifies electrical safety.</li>
       </ul>
       <p><strong>Check your design independently before building or applying power.</strong></p>
       <a href="../terms/" target="_blank" rel="noopener">Simulator terms and limitations</a>

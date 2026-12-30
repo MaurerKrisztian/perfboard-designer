@@ -256,3 +256,40 @@
   .case-actions .btn-quiet { padding: .2rem; }
   .case-designer .modal-header { padding-inline: .35rem; }
 }
+
+.case-boards {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .25rem;
+  margin-inline: auto;
+}
+
+.case-boards .btn-quiet { padding: .5rem; }
+.case-boards select {
+  min-width: 0;
+  width: clamp(13rem, 21vw, 23rem);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  border-color: var(--copper-line);
+  background-color: var(--copper-wash);
+  color: var(--copper-hi);
+}
+.case-boards option { background: var(--ink-1); color: var(--silk); }
+.case-multi .case-project { max-width: 14vw; }
+.case-multi .case-actions { flex-shrink: 0; }
+.case-multi .case-heading { flex-shrink: 0; }
+.case-scroll .case-status { padding-block: .6rem; background: var(--ink-2); }
+.case-status p { min-height: 1.65rem; display: flex; align-items: center; justify-content: space-between; }
+.case-status .btn-quiet { padding: .15rem .25rem; font-size: inherit; color: var(--copper-hi); }
+@media (max-width: 1100px) {
+  .case-multi .case-project { display: none; }
+}
+@media (max-width: 900px) {
+  .case-multi .case-heading { display: none; }
+}
+@media (max-width: 740px) {
+  .case-boards .btn-quiet, .case-multi .modal-title > .icon { display: none; }
+  .case-boards { flex: 1; }
+  .case-boards select { width: 100%; padding-inline: .35rem; }
+}

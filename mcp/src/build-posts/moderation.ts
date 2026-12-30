@@ -1,46 +1,38 @@
 import {
-  type BuildSettings, isReportReason, type ModeratedAuthor, type ModeratedPost, type ModeratedPosts, type ModerationChange, type ModerationCounts, type ModerationList,
-  MODERATION_LISTS, type ModerationLogEntry, type ModerationResult, type ModerationUndo, POST_ID, POST_STATUSES, type PostReport, type PostStatus,
+  type BuildSettings, type CommentRule, isCommentRule, isReportReason, type ModeratedPost, type ModeratedPosts, type ModerationChange, type ModerationList, MODERATION_LISTS,
+  type ModerationLogEntry, type ModerationResult, type ModerationUndo, POST_ID, POST_STATUSES, type PostReport, type PostStatus,
 } from "../editor";
 import {failure, json, readBody} from "../accounts/replies";
+import {handleCommentModeration} from "./comment-moderation";
 import type {SqlValue, Statement} from "./database";
 import {BuildPostsOn, Later, storageLimit} from "./env";
 import {contentType, getFile, isFileName, storedBytes} from "./files";
+import {countsOf, type EmailsOf, LISTS, logEntry, marks, moderatedAuthors} from "./moderation-lists";
 import {forgetPages} from "./page-cache";
 import {Author, boardPictureName, Post, Posts} from "./posts";
 import {deletePosts, setAuthorHidden} from "./publish";
 
-// The account routes check the current grant on each request. Moderators only get the list, build
+// The account routes check the current grant on each request. Moderators only get the lists, build
 // pictures and individual or bulk content decisions. All account and settings operations require admins.
 //   GET    /admin/builds?list=&q=&offset=     a list of builds (ModerationList), with how many each list holds
 //   POST   /admin/builds                      a ModerationChange: approve, take down, feature... one or many
 //   POST   /admin/builds/undo                 takes one back: the ModerationUndo it was answered with
 //   DELETE /admin/builds/<id>                 for good
 //   GET    /admin/builds/<id>/files/<name>    a picture of a build, also of one that's taken down
-//   GET    /admin/build-authors?q=            everyone who has published
+//   /admin/build-comments...                  what people wrote under them (comment-moderation.ts)
+//   GET    /admin/build-authors?q=            everyone who has published or commented
 //   POST   /admin/build-authors/<id>          {trusted?, blocked?}
 //   GET    /admin/build-settings              with whether a webhook is told of new ones and the storage used; PUT the settings
 //   GET    /admin/build-log                   what moderators did, the latest first
 
-export const isModerationPath = (pathname: string) => /^\/admin\/build(s|-authors|-settings|-log)(\/|$)/.test(pathname);
+export const isModerationPath = (pathname: string) => /^\/admin\/build(s|-comments|-authors|-settings|-log)(\/|$)/.test(pathname);
 
 const PAGE = 20;
 // D1 takes a hundred values in one question, and a few go with the ids.
 const MOST_AT_ONCE = 50;
 const MAX_NOTE = 500;
 
-const LISTS: Record<ModerationList, string> = {
-  // Waiting, or on the site and not looked at since it was changed. What a blocked author left waits for nobody.
-  queue: "p.hidden = 0 AND (p.status = 'waiting' OR (p.status IN ('live', 'unlisted') AND p.updatedAt > coalesce(p.reviewedAt, 0)))",
-  reported: "p.reports > 0",
-  live: "p.status = 'live'",
-  unlisted: "p.status = 'unlisted'",
-  removed: "p.status = 'removed'",
-  all: "1 = 1",
-};
-
-// Emails by account, from the users list.
-export type EmailsOf = (subs: string[]) => Promise<Record<string, string>>;
+const COMMENT_RULE_WORDS: Record<CommentRule, string> = {none: "no comment waits", flagged: "only suspicious comments wait", all: "every comment waits", off: "comments closed"};
 
 type Access = {admin: true; emailsOf: EmailsOf} | {admin: false; sub: string};
 
@@ -51,7 +43,8 @@ export async function handleModeration(request: Request, env: BuildPostsOn, who:
   if (!access.admin) {
     const list = pathname === "/admin/builds" && (method === "GET" || method === "POST");
     const picture = method === "GET" && /^\/admin\/builds\/[^/]+\/files\/[^/]+$/.test(pathname);
-    if (!list && !picture) return forbidden();
+    const comments = pathname === "/admin/build-comments" && (method === "GET" || method === "POST");
+    if (!list && !picture && !comments) return forbidden();
   }
   const emailsOf = access.admin ? access.emailsOf : undefined;
   const exclude = access.admin ? undefined : access.sub;
@@ -60,6 +53,7 @@ export async function handleModeration(request: Request, env: BuildPostsOn, who:
   const query = (searchParams.get("q") ?? "").trim().slice(0, 100);
   const offset = Math.max(0, Math.floor(Number(searchParams.get("offset")) || 0));
 
+  if (route === "build-comments") return handleCommentModeration(request, env, posts, {who, id, list: searchParams.get("list"), query, offset, emailsOf, exclude}, later);
   if (route === "builds" && !id) {
     if (method === "GET") {
       const list = MODERATION_LISTS.find(entry => entry === searchParams.get("list")) ?? "queue";
@@ -119,10 +113,12 @@ export async function handleModeration(request: Request, env: BuildPostsOn, who:
       const settings: BuildSettings = {
         open: body.open !== false, approval: body.approval === "flagged" ? "flagged" : "all",
         reportLimit: Math.min(100, Math.max(0, Math.floor(Number(body.reportLimit) || 0))),
+        // A page from before there were comments says nothing of them.
+        comments: isCommentRule(body.comments) ? body.comments : (await posts.settings()).comments,
       };
       await posts.saveSettings(settings);
       const approval = settings.approval === "all" ? "every build waits" : "only suspicious builds wait";
-      await posts.db.batch([logEntry(who, "Settings changed", undefined, `publishing ${settings.open ? "open" : "paused"}, ${approval}, off the site at ${settings.reportLimit || "no number of"} reports`)]);
+      await posts.db.batch([logEntry(who, "Settings changed", undefined, `publishing ${settings.open ? "open" : "paused"}, ${approval}, off the site at ${settings.reportLimit || "no number of"} reports, ${COMMENT_RULE_WORDS[settings.comments]}`)]);
       return json(200, {settings});
     }
   }
@@ -157,20 +153,6 @@ async function moderated(posts: Posts, list: ModerationList, query: string, offs
   return {posts: await withDetails(posts, found, emailsOf), total: total?.n ?? 0, counts, settings};
 }
 
-async function countsOf(posts: Posts, exclude?: string): Promise<ModerationCounts> {
-  const sums: Record<keyof ModerationCounts, string> = {
-    ...Object.fromEntries(MODERATION_LISTS.map(name => [name, `CASE WHEN ${LISTS[name]} THEN 1 ELSE 0 END`])) as Record<ModerationList, string>,
-    waiting: "CASE WHEN p.hidden = 0 AND p.status = 'waiting' THEN 1 ELSE 0 END", views: "p.views", reactions: "p.reactionTotal", opened: "p.opened",
-  };
-  const names = Object.keys(sums) as (keyof ModerationCounts)[];
-  const where = exclude ? " WHERE p.authorId NOT IN (SELECT id FROM authors WHERE sub = ?)" : "";
-  const row = await posts.db.first<Record<keyof ModerationCounts, number | null>>(
-    `SELECT ${names.map(name => `sum(${sums[name]}) AS "${name}"`).join(", ")} FROM posts p${where}`, ...exclude ? [exclude] : []);
-  return Object.fromEntries(names.map(name => [name, row?.[name] ?? 0])) as unknown as ModerationCounts;
-}
-
-const marks = (values: unknown[]) => values.map(() => "?").join(", ");
-
 // Posts as a moderator sees them: with their reports and all that's known of their authors.
 async function withDetails(posts: Posts, found: Post[], emailsOf?: EmailsOf): Promise<ModeratedPost[]> {
   if (!found.length) return [];
@@ -194,20 +176,6 @@ async function withDetails(posts: Posts, found: Post[], emailsOf?: EmailsOf): Pr
   });
 }
 
-type AuthorSums = Author & {posts: number; live: number | null; removed: number | null};
-
-async function moderatedAuthors(posts: Posts, where: string, values: SqlValue[], limit: number, offset: number, emailsOf?: EmailsOf): Promise<ModeratedAuthor[]> {
-  const rows = await posts.db.all<AuthorSums>(
-    `SELECT a.id, a.sub, a.name, a.handle, a.trusted, a.blocked, a.banned, a.createdAt, count(p.id) AS posts,
-        sum(CASE WHEN p.status = 'live' THEN 1 ELSE 0 END) AS live, sum(CASE WHEN p.status = 'removed' THEN 1 ELSE 0 END) AS removed
-      FROM authors a LEFT JOIN posts p ON p.authorId = a.id WHERE ${where} GROUP BY a.id ORDER BY a.createdAt DESC LIMIT ? OFFSET ?`, ...values, limit, offset);
-  const emails = await emailsOf?.(rows.map(row => row.sub));
-  return rows.map(row => ({
-    id: row.id, ...(emails ? {sub: row.sub, email: emails[row.sub]} : {}), name: row.name, url: posts.authorUrl(row.handle),
-    trusted: !!row.trusted, blocked: !!row.blocked, banned: !!row.banned, createdAt: row.createdAt, live: row.live ?? 0, removed: row.removed ?? 0, posts: row.posts,
-  }));
-}
-
 const authors = (posts: Posts, query: string, offset: number, emailsOf: EmailsOf) =>
   moderatedAuthors(posts, "a.name LIKE ? ESCAPE '\\'", [`%${query.replace(/[\\%_]/g, "\\$&")}%`], 50, offset, emailsOf);
 
@@ -223,11 +191,6 @@ function readChange(body: Record<string, unknown>): ModerationChange | undefined
     ...(typeof featured === "boolean" ? {featured} : {}), ...(closeReports === true ? {closeReports} : {}), ...(typeof trust === "boolean" ? {trust} : {}),
   };
 }
-
-// Of a build or an author, whose entries go with their account (publish.ts, deleteAuthor()).
-const logEntry = (who: string, action: string, about?: {authorId: string; id?: string; title?: string}, detail?: string): Statement =>
-  ["INSERT INTO moderationLog (at, who, action, postId, authorId, title, detail) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    Date.now(), who, action, about?.id ?? null, about?.authorId ?? null, about?.title ?? null, detail ?? null];
 
 const STATUS_ACTIONS: Record<PostStatus, string> = {live: "Approved", waiting: "Put back in the queue", unlisted: "Kept to its link", removed: "Taken down"};
 

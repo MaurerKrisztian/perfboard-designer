@@ -27,6 +27,7 @@ export interface LayoutContents {
 export interface LayoutView {
   zoom: number;
   fitMode: boolean;
+  wheelPan: boolean;
   scrollLeft: number;
   scrollTop: number;
 }

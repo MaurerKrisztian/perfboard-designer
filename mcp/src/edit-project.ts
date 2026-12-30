@@ -122,8 +122,12 @@ function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string
       const type = op.type ?? prior?.type ?? "perfboard";
       if (op.strips && type !== "stripboard") throw new OpError("Only a stripboard has strips.");
       try {
-        Object.assign(project, editPanels(project, {...settings, action, id,
-          appearance: resolveAppearance(type, appearance, prior?.type === type ? prior.appearance : undefined)}));
+        const next = editPanels(project, {...settings, action, id,
+          appearance: resolveAppearance(type, appearance, prior?.type === type ? prior.appearance : undefined)});
+        // Adding or removing a board can replace or drop the saved enclosure fields.
+        delete project.enclosure;
+        delete project.enclosures;
+        Object.assign(project, next);
       } catch (error) {
         throw new OpError((error as Error).message);
       }

@@ -6,6 +6,7 @@ import {fileVersionFor, type Panel, type ProjectFile, type Rotation, type SavedH
 import {edgeShift, isInWorkspace, isOffBoardPlace} from "./off-board";
 import {cornerHole, cornerIndex} from "./mounting-holes";
 import {fullHoleNames, keptHoleNames} from "./hole-names";
+import {enclosuresOf, savedEnclosures, turnEnclosure} from "./enclosure";
 
 export interface PanelEdit {
   action: "add" | "update" | "remove";
@@ -24,7 +25,7 @@ export interface PanelEdit {
 
 // Only these fields belong to the physical board. Keep workspace options and
 // assembly coordinates separate when converting to or from a single board.
-function physicalBoard(board: SavedPerfboard | SavedStripboard) {
+export function physicalBoard(board: SavedPerfboard | SavedStripboard) {
   const {cols, rows, appearance, holeNames} = board;
   const common = {cols, rows, ...(appearance ? {appearance} : {}), ...(holeNames ? {holeNames} : {})};
   return board.type === "stripboard"
@@ -153,6 +154,17 @@ export function editPanels(project: ProjectFile, edit: PanelEdit): ProjectFile {
       return {...p, at, widthPin: p.heightPin, heightPin: p.widthPin, rotation: turn(p.rotation)};
     }),
   };
+  if (project.enclosure || project.enclosures) {
+    const designs = {...enclosuresOf(project)};
+    if (edit.action === "remove") delete designs[id];
+    const design = designs[id];
+    if (turning && design) designs[id] = turnEnclosure(design);
+    // The last board loses its letter, even when A was the one removed.
+    const saved = savedEnclosures(board, panels.length === 1 ? {A: designs[panels[0].id]} : designs);
+    delete draft.enclosure;
+    delete draft.enclosures;
+    Object.assign(draft, saved);
+  }
   // A lead or pin off the board must still meet its wire after the outer
   // edge moves. Refuse changes that would stretch a part or strand a pin.
   if (space) {

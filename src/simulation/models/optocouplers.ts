@@ -103,9 +103,7 @@ const fast: PartModel = {
     const show = () => {
       const on = supply.powered && enabled && lit, mine = ++count;
       b.circuit.after(50e-9, () => {
-        if (mine !== count || low.on === on) return;
-        low.on = on;
-        b.circuit.jumped = true;
+        if (mine === count) low.turn(on);
       });
     };
     const supply = b.supply(vcc, gnd, FAST_VOLTS, show);

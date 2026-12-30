@@ -14,7 +14,7 @@ const vite = await createServer({
   server: {middlewareMode: true, hmr: false, watch: {ignored: "**/*"}}, optimizeDeps: {disabled: true},
 });
 after(() => vite.close());
-const {handleAccountRequest} = await vite.ssrLoadModule("/mcp/src/accounts/account-requests.ts");
+const {handleAccountRequest, siteVisitor} = await vite.ssrLoadModule("/mcp/src/accounts/account-requests.ts");
 const {makeSessionToken, newSession, signSession} = await vite.ssrLoadModule("/mcp/src/accounts/session.ts");
 
 const SECRET = "test-only-".repeat(4);
@@ -41,7 +41,7 @@ function server(extra = {}) {
     const set = Object.fromEntries(response.headers.getSetCookie().map(line => [line.slice(0, line.indexOf("=")), line]));
     return {status: response.status, data: await response.json(), set};
   };
-  return {call, held};
+  return {call, held, env};
 }
 const valueOf = line => /^[^=]+=([^;]*)/.exec(line)[1];
 
@@ -79,6 +79,24 @@ test("the identity cookie says who it is and opens nothing else", async () => {
   assert.equal((await call("GET", "/account/identity", {pd_identity: `${payload}x.${signature}`})).status, 401);
   const expired = await signSession(SECRET, {...newSession(who), exp: 1, use: "identity"});
   assert.equal((await call("GET", "/account/identity", {pd_identity: expired})).status, 401);
+});
+
+test("the builds site knows who's commenting by either cookie, until they've signed out or are banned", async () => {
+  const {held, env} = server();
+  const visitor = cookie => siteVisitor(new Request("https://builds.perfboarddesigner.com/api/comments", {method: "POST", headers: cookie ? {Cookie: cookie} : {}}), env);
+  const pd_session = await makeSessionToken(SECRET, who);
+  const pd_identity = await signSession(SECRET, {...newSession(who), use: "identity"});
+  assert.equal(await visitor(`other=1; pd_identity=${pd_identity}`), "42");
+  assert.equal(await visitor(`pd_session=${pd_session}`), "42");
+  assert.equal(await visitor(), undefined);
+  assert.equal(await visitor(`pd_identity=${pd_session}`), undefined, "one isn't taken for the other");
+  assert.equal(await visitor(`pd_identity=${pd_identity}x`), undefined);
+  held.banned = true;
+  assert.equal(await visitor(`pd_identity=${pd_identity}`), undefined);
+  held.banned = false;
+  held.since = Math.floor(Date.now() / 1000) + 1;
+  assert.equal(await visitor(`pd_identity=${pd_identity}`), undefined);
+  assert.equal(await siteVisitor(new Request("https://builds.perfboarddesigner.com/", {headers: {Cookie: `pd_identity=${pd_identity}`}}), {}), undefined, "accounts are off");
 });
 
 test("signing out, everywhere, a ban and deleting the account end both cookies", async () => {

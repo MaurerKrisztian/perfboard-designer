@@ -1,3 +1,5 @@
+import type {ProjectFile, SavedBoard} from "./project-file";
+
 // The choices that travel with a board. Dimensions, mounting positions and meshes are derived
 // afresh from its current layout. All lengths are in mm.
 export const FACES = ["front", "right", "back", "left", "lid"] as const;
@@ -87,4 +89,51 @@ export function readEnclosure(raw: unknown): Enclosure | undefined {
     }
   }
   return settings;
+}
+
+// A single board becomes A when the second board is added. Use that identity in the
+// editor too, while keeping existing single-board files unchanged.
+export type Enclosures = Partial<Record<string, Enclosure>>;
+type Designs = Pick<ProjectFile, "enclosure" | "enclosures">;
+
+export function enclosuresOf(project: Designs): Enclosures {
+  return project.enclosures ?? (project.enclosure ? {A: project.enclosure} : {});
+}
+
+export function savedEnclosures(board: SavedBoard, designs: Enclosures): Designs {
+  if (board.type === "breadboard") return {};
+  if (board.panels) return Object.keys(designs).length ? {enclosures: designs} : {};
+  return designs.A ? {enclosure: designs.A} : {};
+}
+
+export function readEnclosures(board: SavedBoard, data: Record<string, unknown>): Designs {
+  if (board.type === "breadboard") return {};
+  if (!board.panels) {
+    const enclosure = readEnclosure(data.enclosure);
+    return enclosure ? {enclosure} : {};
+  }
+  // Earlier versions kept a single design in the file after adding more boards.
+  const raw = data.enclosures && typeof data.enclosures === "object" && !Array.isArray(data.enclosures)
+    ? data.enclosures as Record<string, unknown> : {};
+  const designs: Enclosures = {};
+  for (const {id} of board.panels) {
+    const design = readEnclosure(raw[id] ?? (id === "A" ? data.enclosure : undefined));
+    if (design) designs[id] = design;
+  }
+  return savedEnclosures(board, designs);
+}
+
+// A clockwise quarter turn in the layout maps (right, front) to (-front, right).
+// Side openings measure u towards the front on both ends and to the right on both long walls.
+export function turnEnclosure(design: Enclosure): Enclosure {
+  const turn = {front: "left", left: "back", back: "right", right: "front"} as const;
+  return {
+    ...design, widthOffset: design.depthOffset, depthOffset: design.widthOffset,
+    holeWidthOffset: design.holeDepthOffset, holeDepthOffset: design.holeWidthOffset,
+    openings: design.openings.map(hole => {
+      if (hole.face === "lid") return {...hole, u: -hole.v || 0, v: hole.u,
+        ...(hole.shape === "round" ? {} : {width: hole.height, height: hole.width})};
+      return {...hole, face: turn[hole.face], u: hole.face === "left" || hole.face === "right" ? -hole.u || 0 : hole.u};
+    }),
+  };
 }

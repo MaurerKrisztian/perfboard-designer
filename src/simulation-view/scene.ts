@@ -12,7 +12,7 @@ import {SCHEMATIC_GRID_PX} from "../project-file/schematic/schematic-file";
 import {symbolBounds} from "../project-file/schematic/schematic-symbols";
 import {STRIP_WIDTH_PITCH} from "../project-file/stripboard-geometry";
 import {conductorsOf, type SimConductor, type SimPlace, type SimulationCircuit, type SimulationSource} from "../simulation";
-import {actionsOn, controlsOn, lampsOn, type SceneAction, type SceneControl, type SceneLamp} from "./places";
+import {actionsOn, controlsOn, lampsOn, type SceneAction, type SceneControl, type SceneLamp, type SceneScreen, screensOn} from "./places";
 
 // Where everything in a running circuit is on its picture, in the picture's own pixels (the board's
 // drawing px, the schematic's sheet px): the metal its currents run through, its parts, and on them
@@ -61,6 +61,7 @@ export interface SimulationScene {
   // As the circuit lists them.
   parts: ScenePart[];
   lamps: SceneLamp[];
+  screens: SceneScreen[];
   actions: SceneAction[];
   controls: SceneControl[];
 }
@@ -80,6 +81,7 @@ export function simulationScene(project: ProjectFile, circuit: SimulationCircuit
   return {
     source, ...(size ? {size} : {}), pitch: schematic ? SCHEMATIC_GRID_PX : GRID_PITCH_PX, place, conductors, chains: inChains(conductors), parts,
     lamps: parts.flatMap((frame, i) => lampsOn(circuit, i, frame, schematic)),
+    screens: parts.flatMap((frame, i) => screensOn(circuit, i, frame, schematic)),
     actions: circuit.actions.map((action, i) => actionsOn(circuit, i, parts[action.part], schematic)),
     controls: circuit.controls.flatMap((control, i) => controlsOn(circuit, i, parts[control.part], schematic) ?? []),
   };

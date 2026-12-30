@@ -6,6 +6,7 @@ import type {SimulationFocus, SimulationLook} from "../../simulation-view";
 import {Canvas} from "../../state/Canvas";
 import {HistoryState} from "../../state/HistoryState";
 import {LayoutState} from "../../state/LayoutState";
+import {ProgramState} from "../../state/ProgramState";
 import {SchematicState} from "../../state/SchematicState";
 import {ViewState} from "../../state/ViewState";
 import type {Workspace} from "../../state/WorkspaceState";
@@ -18,7 +19,7 @@ import {notifySimulation} from "./simulation-events";
 import {attachSimulationInput, hoveredThing} from "./simulation-input";
 import {leaveBoard3d, paintBoard3d} from "./simulation-3d";
 import {paintScope, scope} from "./simulation-scope";
-import {pictures, setChannels, shownSide, sides, SimulationSide} from "./simulation-sides";
+import {forgetPrograms, pictures, setChannels, shownSide, sides, SimulationSide} from "./simulation-sides";
 import {SimulationState} from "./simulation-state";
 
 // Simulate mode at work (simulate-mode.ts turns it on and off, and loads this): runs the circuit of
@@ -60,8 +61,9 @@ export function stopSimulation() {
   timer = undefined;
   unsubscribe?.();
   document.removeEventListener("visibilitychange", quietWhenAway);
-  for (const {runner} of sides.values()) runner.stop();
+  for (const side of sides.values()) side.stop();
   sides.clear();
+  forgetPrograms();
   leaveBoard3d();
   sound.close();
   notifySimulation();
@@ -74,7 +76,7 @@ export function restartSimulation() {
   for (const side of sides.values()) {
     side.traces.clear();
     side.key = keyOf(project, side.source);
-    side.runner.build(project, side.source, SimulationState.settings, {fresh: true});
+    side.build(project, side.source, SimulationState.settings, {fresh: true});
   }
   // What was held still of the last run is gone with it.
   scope.letGo();
@@ -88,7 +90,7 @@ export function changeAddedSupplies(added: NonNullable<SimulationSettings["added
   SimulationState.settings.added = added;
   saveSimulationSettings();
   const project = getSaveJson();
-  for (const {runner, source} of sides.values()) runner.build(project, source, SimulationState.settings);
+  for (const side of sides.values()) side.build(project, side.source, SimulationState.settings);
   notifySimulation();
 }
 
@@ -124,7 +126,8 @@ function editorChanged() {
   // An edit and its undo may both occur between net refreshes. The simulator
   // can already be showing the edit even if the net snapshot never changed.
   const change = HistoryState.changes[HistoryState.changeIndex];
-  const now = [boardNets()?.project, SchematicState.current, LayoutState.active, change];
+  // A program that's begun or taken out changes what works its part; one that's changed is loaded by hand.
+  const now = [boardNets()?.project, SchematicState.current, LayoutState.active, change, Array.from(ProgramState.programs.keys()).join()];
   if (now.every((item, i) => item === seen[i])) return;
   seen = now;
   followSoon();
@@ -140,8 +143,8 @@ function followSoon() {
 }
 
 function keyOf(project: ProjectFile, source: SimulationSource): string {
-  const {board, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents} = project;
-  return source + JSON.stringify(source === "schematic" ? project.schematic : source === "breadboard" ? project.breadboard
+  const {board, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, programs} = project;
+  return source + (programs ?? []).map(({part}) => part).join() + JSON.stringify(source === "schematic" ? project.schematic : source === "breadboard" ? project.breadboard
     : [board, pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents]);
 }
 
@@ -159,7 +162,7 @@ async function follow() {
       if (side) {
         side.key = key;
         side.source = source;
-        side.runner.build(project, source, SimulationState.settings);
+        side.build(project, source, SimulationState.settings);
         continue;
       }
       // One that's going, or stays beside it, says how far it had got.
@@ -167,11 +170,11 @@ async function follow() {
       const before = await other?.runner.memory();
       if (loop === undefined || !pictures.has(name) || sides.has(name)) continue;
       const next = openSide(name, source, key);
-      next.runner.build(project, source, SimulationState.settings, before ? {before} : {});
+      next.build(project, source, SimulationState.settings, before ? {before} : {});
     }
     for (const side of Array.from(sides.values())) {
       if (pictures.has(side.name)) continue;
-      side.runner.stop();
+      side.stop();
       sides.delete(side.name);
     }
   } finally {
@@ -199,6 +202,7 @@ function openSide(name: Workspace, source: SimulationSource, key: string): Simul
       news = true;
     },
     failed: notifySimulation,
+    loaded: notifySimulation,
   });
   sides.set(name, side);
   return side;

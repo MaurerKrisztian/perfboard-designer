@@ -437,6 +437,7 @@ at https://perfboarddesigner.com.
 | `/watch/breadboards/` | `watch/breadboards/index.html`, `src/watch/` | The 25-second breadboard demo (`assets/video/breadboards.*`) links to the LED chaser shown in the video. The page, captions and sitemap entry are maintained by hand. |
 | `/watch/community-builds/` | `watch/community-builds/index.html`, `src/watch/` | The short video on publishing a build (`assets/video/community-builds.*`), on the same styles and script. Written by hand, its chapters, captions, structured data and sitemap entry too: `demo/make.cjs` doesn't make it. |
 | `/moderate/` | `moderate/index.html`, `src/moderate-page/` | Looking after the builds people publish, for the site's maintainers (Build posts, section 8). `noindex`; the server refuses anyone else. A small React page that borrows the editor's account, plain components and look, and knows nothing of a board. |
+| `/sign-in/` | `sign-in/index.html`, `src/sign-in-page/` | Where the builds site's readers sign in to react and comment, in a small window it opens, or sign out. `noindex`. It tells only the builds site, and goes back only there. |
 | `/embed/` | `embed/index.html`, `src/embed-page/` | One board in 3D and nothing else, for a frame on another page: a published build's *Spin it in 3D*. `noindex`. Takes the same fragment as the editor, but a `src=` board only from the builds site, since a frame can't ask. |
 | `/privacy/` | `privacy/index.html` | The privacy policy, JS-free but for the consent banner, on the landing's and the guide's styles. Linked from every page's footer, the editor's Help menu and the Sign in dialog, and from the Google sign-in's consent screen. Update it (and its date) when what the site keeps about people changes. |
 | 404 | `assets/404.html` | GitHub Pages' not-found page, fully self-contained. |
@@ -531,7 +532,7 @@ src/
   simulation-view/     PURE: draws a running circuit over its picture, and says it in words
   simulation-player/   runs a circuit on a page: its worker, canvases, scope, sound (the editor's and view/'s)
   viewer-3d/           three.js views of a project file (lazy-loaded): the 3D board the editor edits on, and the read-only viewer
-  landing/, contributors/, mcp-page/, view-page/, embed-page/, moderate-page/   the other pages' own code
+  landing/, contributors/, mcp-page/, view-page/, embed-page/, moderate-page/, sign-in-page/   the other pages' own code
 mcp/                   separate npm package: the MCP server (stdio and Cloudflare Worker), whose Worker also has
                        accounts (src/accounts/) and the builds site (src/build-posts/)
 docs/                  share-links.md (the link format for outside writers), accounts.md, build-posts.md,
@@ -1295,7 +1296,7 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 20 (the soldered board's optional `enclosure` settings: section 11;
+- `project-file.ts` defines version 20 (microcontroller sketches and the soldered board's optional `enclosure` or `enclosures` settings: section 11;
   version 19 several soldered boards, above; version 18 a corrected footprint, `footprint`: section 6, Part geometry;
   version 17 several breadboards; version 16 added the
   breadboard, version 15 the schematic, both under Requirements above, and the board's own hole
@@ -1481,7 +1482,7 @@ be shared by a live link:
 
 **Build posts** (optional; `docs/build-posts.md` has the setup, moderating, the rules, the HTTP API and the
 costs). Someone signed in can publish what they built: a page with photos, its story and a copy of the board,
-on the builds site, which readers react to and search engines find. In the code it's a *build post*, so it
+on the builds site, which readers react to and comment on, and search engines find. In the code it's a *build post*, so it
 isn't taken for the build guide; on screen it's a *community build*, or just a build.
 - `src/project-file/build-post.ts` is what the editor and the Worker agree on, pure: the limits, what a post
   needs (`postProblem()`), how big its board may be (`boardProblem()`), its tags and address, the words suggested from a project,
@@ -1497,6 +1498,11 @@ isn't taken for the build guide; on screen it's a *community build*, or just a b
 - The UI is `src/ui/posts/`: `PublishDialog.tsx`, with the card as the gallery will show it beside the
   fields, and `MyBuildsDialog.tsx`. It's opened from the Share dialog, the File menu, a finished build guide,
   a project's card and the builds site's links (`open-from-address.ts`: `#publish`, `#my-builds`).
+- Readers react and comment with an account, signing in on the main site's `sign-in/` page, which the builds site opens
+  in a small window (`src/sign-in-page/`).
+- Comments are written on the site, not in the editor, by anyone signed in: `build-post.ts` has their limits and
+  `commentProblem()`. The editor only counts the new ones with the new reactions (`newsCount()`), on the account
+  button and in My Builds. Moderators look after them on `moderate/` (`Comments.tsx`).
 - `BUILDS_SITE` (`src/features/project/hosted-project.ts`) is where the site is: the public one, or
   `PERFBOARD_BUILDS_URL` when the editor is built or run (`off` for an editor that publishes nothing). A
   `src=` link to a board there (`isPublishedBoard()`) opens without asking, as it's the site's own.
@@ -2019,7 +2025,7 @@ schematic's) makes of its parts. Nothing of it is saved in the file, and nothing
 | `src/simulation-player/` | `PlayedCircuit` (a worker running it, `host.ts` inside it, told by `messages.ts`), `SimulationPicture`, `Scope`, sound, speeds, working a control by hand |
 | `src/features/simulation/`, `src/ui/simulation/` | the editor's Simulate mode (O): each side showing runs (`simulation-sides.ts`), follows edits, and carries on from where it was. Settings are this browser's (`project-simulation:<id>`) |
 | `src/view-page/run/` | the shared board's See it run (`run=1` in the link), loaded when it's asked for |
-| `src/viewer-3d/live-circuit.ts` | the light and colours on the 3D board: a layer of its own over the model, which knows nothing of simulation |
+| `src/viewer-3d/live-circuit.ts` | the light and colours on the 3D board, and the parts of a model that move (a motor's shaft, a servo's horn, a slide switch's handle, each a `movable` group found by its name): a layer of its own over the model, which knows nothing of simulation |
 
 It's `import()`ed when it's first asked for, so none of it is in a page's main bundle: `simulate-mode.ts` and
 `simulation-state.ts`, which are, import only types from it. ESLint holds all of these borders.
@@ -2040,12 +2046,101 @@ the dev server at each request. Its links, `app/#example=<file name>` with `&run
 > what it does and, if it's built on a board and a breadboard too, its name in `BUILT`, which holds the three
 > to the same connections and to no errors or warnings.
 
-Taken for granted: no program runs on a dev board (its wired pins are set by hand), modules send no data,
-and what displays show isn't worked out. Whatever a model assumes it says (`assumptions`), and it's listed.
+Dev boards without a sketch, including boards without compiler support, expose manual controls for their
+wired pins. Each model lists what it assumes in `assumptions`.
 
 > **Extend: add a part's model.** A function in the right file of `src/simulation/models/`, named in its
 > `index.ts` by the part's definition id, built with `part-builder.ts`, its figures from a datasheet, and a
 > test in `tests/simulation-parts.test.mjs`. A part without one is left out and reported.
+
+### Programs
+
+A dev board or bare microcontroller can hold an Arduino sketch. It's kept in the project file, compiled in the page
+with the compiler the Arduino software uses, and runs in an emulated chip inside the simulated circuit, so its pins
+really drive what's wired to them and read what's really there.
+
+| Folder | Role |
+| --- | --- |
+| `src/parts/microcontrollers.ts` | every part that takes a program: its clocks, its pins by the part's name, the chip's own and a sketch's, its buses, its LED. The one place that says so |
+| `src/project-file/programs.ts` | a program in the file: `programs`, optional, by the part's identity (code, more files, clock, libraries), with the limits the reader holds it to |
+| `src/arduino/` | the compiler (`compiler.ts`): `boards.ts` what each board's programs are made with, `avr.ts` and `esp32.ts` what GCC is told, `library.ts` and `registry.ts` libraries, `problems.ts` its errors in plain words with a fix where there's one. Pure: a `CompilerHost` hands it its files |
+| `assets/arduino/`, `tools/arduino/` | what it downloads (about 10 MB for each kind of chip, once), and how that's made: `tools/arduino/README.md` |
+| `src/sketch-worker/` | the compiler in a worker, for a page: `sketchBuilder`, with what was downloaded and compiled kept in the browser |
+| `src/simulation-player/programs.ts` | `ProgramTexts` holds the sketch selected for Run across layouts. Each circuit's `LoadedPrograms` selects the local clock, requests firmware and ignores obsolete replies |
+| `src/emulator/` | the chips, pure: `machine.ts` what one is to its circuit, `pin.ts` a pin between the two, `processor.ts` what the processors share, `avr/` and `rv32/` |
+| `src/simulation/models/programs.ts`, `boards.ts` | the chip in the circuit: its supply, reset, pins, lights |
+| `src/simulation/engine/quick.ts` | programs, chips and timers between two steps of the solver, each at its own exact time |
+| `src/simulation/models/` `buses`, `whole-bytes`, `displays`, `data-sensors`, `memories`, `sd-card`, `expanders`, `light-chips`, `radios`, `phones`, `gps`, `players`, `infrared` | what programs talk to |
+| `src/sketches/` | starters and examples, fitted to the pins that are really wired |
+| `src/features/programs.ts`, `src/features/simulation/simulation-programs.ts`, `src/ui/program/` | the editor's: which program a part has, running it, its serial log; the panel (Code, U), loaded when it's first opened |
+| `src/simulation-player/network.ts`, `web-page/` | the simulated network from the page's side, and the browser that shows what an ESP32 serves |
+| `src/view-page/sketches.ts`, `src/view-page/run/` | a shared board's sketches: read, downloaded for the Arduino IDE, run, with their serial text |
+
+**Compatibility.** A nonempty `programs` requires file version 20. Older editors and MCP servers refuse it.
+The reader upgrades pre-release sketches on import. Removing the last sketch restores the minimum version
+required by the remaining circuit. Roll out the shared reader to the hosted service and MCP before the editor.
+
+**Editing and running.** The editor saves source by part identity in `getSaveJson()`. The smaller
+`boardSnapshot()` excludes it so typing leaves the wiring cache, router and assistant's board snapshot alone.
+Run loads a copy. Editing or switching layouts keeps the last successful firmware running until a new
+build succeeds. A circuit without programs skips compiler setup and the extra netlist pass.
+When adding a peripheral, include pending events as well as data in its saved state. The emulator's
+`plainFields` copies numbers, flags and arrays of those. Save other data explicitly and cover a
+restore halfway through an operation in the circuit tests.
+The simulation worker receives firmware through `SimulationSettings.programs`. Its measurements and
+display sampling live in `src/simulation/run/meter.ts`, separate from the compiler and processor models.
+
+**Testing.** `npm test` covers project files, compiler diagnostics and caching, and sketches in circuits.
+Run `node --test tests/sketch-matrix.mjs` after changing a target, example or library pack to compile
+all the bundled examples on each board that offers them and check every catalog library on an Uno and an ESP32.
+EEPROM, SPI, SoftwareSerial and Wire ship with the AVR core, and WiFi, WebServer, Preferences and more with the ESP32's. Other default libraries use a pinned
+Arduino ZIP, checked against its SHA-256 before extraction, including on cache hits. The worker uses
+Cache Storage and the tests use an ignored Node cache. See `tools/arduino/README.md` for regeneration.
+Use `node --test tests/simulation-load.mjs` on an idle machine to compare throughput across circuit
+sizes. It measures setup and 30 frames separately, checking all serial bytes and a divider voltage.
+The reported speed excludes compilation and browser rendering.
+
+**How a program and its circuit keep time.** The solver takes steps; within one, `quick.ts` runs the programs ahead,
+with the digital chips and timers, until something changes the circuit itself. A pin that changes is worked out at
+its own time in a small group of nodes where that's exact, else it ends the step there. So a model must alter the
+circuit (`Pull.set`, `alter`) only when a value really changes, and in a `watch` read node voltages, not a diode's
+current. With several programs, the one furthest behind goes next. A byte on hardware SPI or I2C goes over as a whole
+when everything on the wires is known and nobody else listens (`ByteCarrier`), else edge by edge, which is much slower.
+
+**A new module that talks to programs** is a model that watches its lines and pulls them (`LogicChip` in `logic.ts`, the
+buses in `buses.ts`), with a test in `tests/simulation-modules.test.mjs`: `nano()` in `tests/sketch-bench.mjs` compiles a
+sketch and runs it on a Nano wired to it.
+
+**The ESP32 boards** (DevKit V1 and C, S3, C3, the Feathers) run sketches on one virtual 32-bit chip, not on an emulated
+Xtensa: a RISC-V processor (`rv32/cpu.ts`, RV32IMFD) with each board's pins, speed and memory (`chips.ts`). GCC for it
+is ours (`tools/arduino/rv32/`), and so is the Arduino core: Espressif's functions and libraries by their own names, versions 2 and 3 of
+them, which ask the chip for everything through one instruction, by the numbers in `calls.ts` and `chip.h`
+(keep the two the same). What sketches do straight to the pins' registers works too (`registers.ts`, `gpio.ts`), as FastLED does.
+`rv32-machine.ts` answers, with an engine for each thing that goes on by itself (`pwm`, `uart`, `two-wire`, `spi`,
+`wave`, `pulse`, `timers`, `dac`, `net`). Tasks, queues and semaphores are the core's own (`rtos.cpp`), on one
+processor. So time spent computing isn't the real chip's to the cycle. `tests/rv32.test.mjs` tests the chip, `tests/esp32.test.mjs` sketches on it in circuits.
+Of the board itself, `microcontrollers.ts` says which pin its RGB light and BOOT button are on.
+
+| What a sketch does | In the simulation |
+| --- | --- |
+| Joins a WiFi | any name does, after about a second; a password of 1 to 7 characters is refused, as a real one is. It's 192.168.1.42 there, 192.168.4.1 on its own access point |
+| Looks for networks | finds three made-up ones |
+| Serves pages (`WebServer`, `ESPAsyncWebServer`, `WiFiServer`), web sockets, server events | they open in the Web page tab |
+| Asks the internet for something | is refused, and a note says there's none. Nothing a sketch does leaves the page |
+| Reads a touch pin | a button from the pin to GND is the finger |
+| Sleeps | deep sleep starts it again by its timer or a pin, `RTC_DATA_ATTR` kept |
+| Uses Bluetooth, ESP-NOW, the camera | not there: the compiler says so |
+
+**The Web page tab** (`src/simulation-player/network.ts` and `web-page/`, shared by the editor's `WebPage.tsx` and
+the shared board's page): the page's side of the simulated network. `ProgramNetwork` holds the connections, with HTTP and web sockets over them;
+`WebBrowser` is a small browser with an address bar, cookies, redirects and logins. A page comes from whoever wrote
+the sketch, so it's shown in a sandboxed frame inside another (`inSandbox()`), with a policy that blocks external resources. `page-shim.js`, put into each page first,
+hands what it asks for (`fetch`, forms, links, sockets) to the browser around it, which asks the program. Never give that frame
+`allow-same-origin`, and never fetch for real what a sketch asks for.
+
+**Other 32-bit boards** (ESP8266, RP2040, SAMD, nRF52, STM32, Teensy 4) can hold a sketch but not run it: `canCompile()` says which can. Each would
+be a core like the ESP32's on the same chip: its folder in `tools/arduino/rv32/`, a maker beside `esp32.ts`, its boards in
+`boards.ts`.
 
 ## 10. Rendering
 
@@ -2532,9 +2627,17 @@ programs' outliners read like the board.
 `src/ui/dialogs/EnclosureDialog.tsx` opens the lazy-loaded `src/ui/enclosure/` workspace with
 a snapshot of `getSaveJson()` so it always uses the soldered layout. `src/project-file/enclosure.ts`
 owns the optional settings, their limits and their reader. Only choices go into the file.
-`ProjectState.enclosure` and `saveEnclosure()` keep a saved design as one undoable change.
-The workspace keeps its own draft and local undo history until saved. It's for one board: with
-several soldered boards (`board.panels`) the dialog says so, and a saved design stays in the file.
+Single boards keep `enclosure`. Assemblies use `enclosures` keyed by panel ID. In memory,
+`ProjectState.enclosures` uses A for a single board, its ID on adding the second board. The
+reader also gives A any legacy single design stored with an assembly. `editPanels()` turns
+cutouts and physical offsets with a board, drops removed designs and keeps the remaining
+board's design on a return to one board. These changes share the board edit's undo step.
+
+The designer keeps draft history per board. `saveEnclosures()` records all changes as one
+project undo step. `viewer-3d/enclosure/panel.ts` puts the selected board’s parts and local
+wires in its own coordinates for both preview and printing. Inter-board wires and shared
+off-board hardware stay in the assembly. Only the active board has a model and the preview
+reuses its WebGL renderer when switching.
 
 `src/viewer-3d/enclosure/` reads the project and builds the case in mm. In `fit.ts`,
 `measureBoard()` takes bounds from the existing `BoardModel` before it moves into the preview.
@@ -2598,7 +2701,7 @@ dependency is listed in one place.
 | `stored-projects.ts` | stored projects: a frozen copy under a short id from a name, a hash added when it's taken; `ProjectStorage` is a Durable Object each on the Worker (`StoredProjectHolder`, deleted after a year unopened), the hosted server's HTTP API on stdio |
 | `project-requests.ts` | the Worker's `POST /projects` and `GET /<id>.json`, `.png`, `.svg` |
 | `accounts/` | the Worker's optional accounts (`docs/accounts.md`): `google-id-token.ts` checks Google's ID token, `session.ts` signs the session cookie, `account-holder.ts` is a Durable Object per user (their projects, revisions, share keys, ban, email choice), `live-links.ts` one per live link's key (whose it is), `user-index.ts` the users list for `ADMIN_EMAILS`, `email-consent.ts` the email choice, unsubscribe links and page, `account-requests.ts` the `/account`, `/admin`, `/live/` and `/unsubscribe` routes. Worker only, off until `GOOGLE_CLIENT_ID` and `SESSION_SECRET` are set |
-| `build-posts/` | the Worker's optional builds site and what publishes to it (`docs/build-posts.md`): `publish.ts` an author's own posts (`/account/builds`), `moderation.ts` the maintainers' (`/admin/builds…`), `readers.ts` reactions, reports and counts, `posts.ts` reading posts, `database.ts` the D1 tables, which it makes and updates itself (`VERSIONS`), `files.ts` the photos and pictures in R2, up to a storage limit (`storageLimit()`), `flags.ts` what looks suspicious, `photo-check.ts` a photo's type and size, its metadata taken out, `board-details.ts` what a page says of its board and its pictures, made once (`DETAILS_VERSION`), `page-cache.ts` pages kept for 2 minutes, `webhook.ts`; in `site/` the pages, each a function to whole HTML (`html.ts`'s `html` escapes whatever it's given), their style, their one script (`browser/site-page.ts`) and the sitemap and feed. Worker only, off without its two bindings |
+| `build-posts/` | the Worker's optional builds site and what publishes to it (`docs/build-posts.md`): `publish.ts` an author's own posts (`/account/builds`), `moderation.ts` the maintainers' (`/admin/builds…`), `readers.ts` what readers send (reports and counts, and on to the rest), `reactions.ts` reactions, one of each kind for an account, `comments.ts` reading comments, `comment-requests.ts` writing, deleting and reporting them, `comment-moderation.ts` moderating them, `posts.ts` reading posts, `database.ts` the D1 tables, which it makes and updates itself (`VERSIONS`), `files.ts` the photos and pictures in R2, up to a storage limit (`storageLimit()`), `flags.ts` what looks suspicious, `photo-check.ts` a photo's type and size, its metadata taken out, `board-details.ts` what a page says of its board and its pictures, made once (`DETAILS_VERSION`), `page-cache.ts` pages kept for 2 minutes, `webhook.ts`; in `site/` the pages, each a function to whole HTML (`html.ts`'s `html` escapes whatever it's given), their style, their one script (`browser/site-page.ts`) and the sitemap and feed. Worker only, off without its two bindings |
 | `edit-ops.ts`, `edit-project.ts` | `edit_project`'s ops: all or none, one function per op (`set_board`'s `offBoardSpace` and parts and jumpers off the board follow `src/project-file/off-board.ts`) |
 | `validate.ts`, `problem-messages.ts`, `expected-nets.ts` | the checks: the file as written, then the shared board checks (`src/project-file/board-checks.ts`) in agents' words; `expectNets`, and `expectedRequirements()`, the required connections they're saved as |
 | `project-source.ts` | how tools are given a project (`projectId` or the whole file) and their shared inputs; `keptProject()` keeps a given one to change it, `readBack()` refuses a change the editor's reader would lose part of, `keepExpectNets()` remembers `expectNets` and saves them as the project's required connections (`withExpectedNets()`) |

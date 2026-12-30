@@ -1,7 +1,10 @@
 import type {SimulationFrame, SimulationSource} from "../../simulation";
-import {circuitTime, PlayedCircuit, type PlayedListener, type ProbePlace, type ScopeChannel, type SimulationPicture, type SpeedAdvice, speedAdvice, withChannel, withoutChannel} from "../../simulation-player";
+import {
+  circuitTime, PlayedCircuit, type PlayedListener, type ProbePlace, ProgramTexts, type ScopeChannel, type SimulationPicture, type SpeedAdvice, speedAdvice, withChannel, withoutChannel,
+} from "../../simulation-player";
 import type {SimulationScene} from "../../simulation-view";
 import {type Workspace, WorkspaceState} from "../../state/WorkspaceState";
+import {getSaveJson} from "../project/save-project";
 import {drawSchematicView} from "../schematic/schematic-view";
 import {saveSimulationSettings} from "./simulate-mode";
 import {notifySimulation} from "./simulation-events";
@@ -16,9 +19,12 @@ import {SimulationState} from "./simulation-state";
 export class SimulationSide extends PlayedCircuit {
   /** `key`: what its circuit was built from, to tell when that has changed. */
   constructor(readonly name: Workspace, public source: SimulationSource, public key: string, on: PlayedListener) {
-    super(on);
+    super(on, programTexts);
   }
 }
+
+// What's loaded in the project's microcontrollers, on every side the same.
+const programTexts = new ProgramTexts();
 
 export const sides = new Map<Workspace, SimulationSide>();
 /** What each side is drawn on, while it's on the page. */
@@ -59,6 +65,28 @@ export function changeSupply(supply: string, change: {volts?: number; on?: boole
   all[supply] = {...all[supply], ...change};
   for (const {runner} of sides.values()) runner.supply(supply, change);
   saveSimulationSettings();
+  notifySimulation();
+}
+
+/** Loads a part's program as it is now, which starts from its beginning. */
+export function loadProgram(part: string) {
+  const project = getSaveJson();
+  for (const side of sides.values()) side.load(part, project, side.source, SimulationState.settings);
+  notifySimulation();
+}
+
+/** Forgets what's loaded: the project's programs are loaded as they are the next time it runs. */
+export const forgetPrograms = () => programTexts.clear();
+
+/** Sends a text to a part's program, as if typed into its serial monitor. */
+export function typeSerial(part: string, text: string) {
+  const bytes = Array.from(new TextEncoder().encode(text));
+  for (const {runner} of sides.values()) runner.type(part, bytes);
+}
+
+/** Writes a line from a part's other end: from the phone a Bluetooth module is connected to. */
+export function sayTo(part: string, text: string) {
+  for (const side of sides.values()) side.say(part, text);
   notifySimulation();
 }
 

@@ -53,9 +53,16 @@ export function BoardSection() {
     </span>
   );
 
+  const enclosureButton = (
+    <button className="board-enclosure-btn" onClick={() => openDialog({kind: "enclosure"})}>
+      <Icon name="enclosure"/>Design 3D enclosure
+    </button>
+  );
+
   if (setup.panels) return (
     <SidebarSection id="board" bodyId="gridSection" icon="board" title="Boards" extra={setup.panels.length} remember>
       <BoardList/>
+      {enclosureButton}
       <OffBoardSpace/>
     </SidebarSection>
   );
@@ -102,9 +109,7 @@ export function BoardSection() {
         </button>
       </div>
       <BoardList/>
-      <button className="board-enclosure-btn" onClick={() => openDialog({kind: "enclosure"})}>
-        <Icon name="enclosure"/>Design 3D enclosure
-      </button>
+      {enclosureButton}
     </SidebarSection>
   );
 }

@@ -265,7 +265,7 @@ doesn't need a newer version on its own. A top-level `schematic` of another shap
 older editors, is ignored.
 
 A share link carries the same project file as **File → Save Project to File**. Every version
-opens. Write the oldest version that holds your board. Use version 19 with several soldered boards, else 18 with a part
+opens. Write the oldest version that holds your board. Use version 20 for any project with microcontroller sketches (`programs`). Older readers refuse these files so edits cannot silently erase source code. Otherwise use version 19 with several soldered boards, else 18 with a part
 whose corrected footprint has other holes than before (`footprint` below), else 17 with several breadboards, else
 version 13 with a part or wire off the board, else version 9 with a wire on the solder side, else version 8 with requirements, else version 6 with a custom module, else 5
 with a solder path, else 4 if a wire bends, else 3 (the same without any of them), which older
@@ -290,6 +290,10 @@ editors open too. It's documented field by field in
     {"id":"B","x":20,"y":0,"type":"stripboard","cols":10,"rows":8,"strips":"horizontal","cuts":[[4,2]]}
   ]},"wires":[{"from":[11,0],"to":[20,0]}]}
   ```
+- A single soldered board can have a top-level `enclosure`. For several boards, use
+  `enclosures` keyed by panel ID, such as `"enclosures":{"A":{"wall":2.5},"B":{"vents":0}}`.
+  Omit boards without a design. The [enclosure settings](../src/project-file/enclosure.ts)
+  use millimetres and follow the selected board's local axes. They do not raise the file version.
 - `pads`: holes with a `note` (like `+9V` or `GND`), as `{"at": [c, r], "note": "+9V"}`. Purely
   a label: it doesn't connect anything.
 - `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`.

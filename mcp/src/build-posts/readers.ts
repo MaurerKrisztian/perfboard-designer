@@ -1,54 +1,64 @@
-import {isReaction, isReportReason, POST_ID, type ReactionCounts, REPORT_REASONS} from "../editor";
+import {COMMENT_LIMITS, isReaction, isReportReason, POST_ID, REPORT_REASONS} from "../editor";
 import {failure, json, readBody} from "../accounts/replies";
-import {BuildPostsOn, buildsUrl, Later} from "./env";
+import {handleComments} from "./comment-requests";
+import {BuildPostsOn, buildsUrl, Later, WhoIsHere} from "./env";
 import {forgetPages} from "./page-cache";
 import {Post, Posts} from "./posts";
-import {networkOf, reactionKey, reportKey} from "./visitors";
+import {react, standing} from "./reactions";
+import {networkOf, reportKey} from "./visitors";
 import {moderationUrl, tellMaintainers} from "./webhook";
 
-// What readers do on a post's page, over HTTP, without signing in. Each a POST of JSON from the site's own pages:
-//   /api/seen      {post, again}                   someone opened the page (`again`: loaded it once more, not counted)
-//   /api/opened    {post}                          someone opened a copy of the board
-//   /api/react     {post, kind, on, visitor}       a reaction left, or taken back (`visitor`: visitors.ts)
-//   /api/report    {post, reason, note}            something's wrong with it
-// Each answers with how the post's reactions stand, as the page may have been made a few minutes ago.
+// What readers do on a post's page, over HTTP, without signing in but to react and comment. Each a POST of JSON
+// from the site's own pages:
+//   /api/seen        {post}                  someone opened the page
+//   /api/opened      {post}                  someone opened a copy of the board
+//   /api/reactions   {post}                  how its reactions stand now, and which are theirs (BuildStanding)
+//   /api/react       {post, kind, on}        one left, or taken back; answers the same
+//   /api/report      {post, reason, note}    something's wrong with it
+//   /api/comment...  {post, ...}             the comments under it (comment-requests.ts)
 
-const VISITOR = /^[a-z0-9-]{16,64}$/;
 const MAX_NOTE = 500;
+// Room for a comment that's too long, to say so, in letters of three bytes.
+const MAX_BODY = 20_000;
 
-export async function handleReader(request: Request, env: BuildPostsOn, action: string, later: Later): Promise<Response> {
+export async function handleReader(request: Request, env: BuildPostsOn, action: string, later: Later, whoIsHere: WhoIsHere): Promise<Response> {
   if (request.method !== "POST") return failure(405, "POST JSON here.");
   // Only the site's own pages: another site's can't send JSON here without asking first, which is never answered.
   if (request.headers.get("Origin") !== new URL(buildsUrl(env)).origin || !request.headers.get("Content-Type")?.startsWith("application/json")) {
     return failure(403, "Only the site's own pages can do this.");
   }
   if (env.BUILDS_LIMITER && !(await env.BUILDS_LIMITER.limit({key: `${action} ${networkOf(request)}`})).success) return failure(429, "That's a lot at once. Try again in a minute.");
-  const body = await readBody(request, 5000);
+  // Only signed-in commenters can send a larger JSON body with base64 pictures.
+  if (action === "comment") {
+    const sub = await whoIsHere();
+    if (!sub) return failure(401, "Sign in to comment. Your draft stays here.");
+    whoIsHere = async () => sub;
+  }
+  const imageBytes = action === "comment" ? COMMENT_LIMITS.images * Math.ceil(COMMENT_LIMITS.imageBytes / 3) * 4 : 0;
+  const body = await readBody(request, MAX_BODY + imageBytes);
   if (body instanceof Response) return body;
   const posts = new Posts(env);
   const id = typeof body.post === "string" && POST_ID.test(body.post) ? body.post : undefined;
   const seen = id ? await posts.whereabouts(id) : undefined;
   if (!id || !seen || seen.status === "removed" || seen.hidden) return failure(404, "There's no such build.");
 
-  if (action === "seen" || action === "opened") {
-    if (body.again !== true) await posts.db.run(`UPDATE posts SET ${action === "seen" ? "views = views + 1" : "opened = opened + 1"} WHERE id = ?`, id);
-    return json(200, await standing(posts, id));
+  if (action === "comments" || action.startsWith("comment-") || action === "comment") {
+    return handleComments(request, env, posts, (await posts.post(id))!, action, body, whoIsHere, later);
   }
+
+  if (action === "seen" || action === "opened") {
+    await posts.db.run(`UPDATE posts SET ${action === "seen" ? "views = views + 1" : "opened = opened + 1"} WHERE id = ?`, id);
+    return json(200, {});
+  }
+
+  if (action === "reactions") return json(200, await standing(posts, id, await whoIsHere()));
 
   if (action === "react") {
     if (!isReaction(body.kind)) return failure(400, "That isn't one of the reactions.");
-    if (typeof body.visitor !== "string" || !VISITOR.test(body.visitor)) return failure(400, "The page is out of date. Load it again.");
-    const visitor = await reactionKey(id, body.visitor);
-    await posts.db.batch([
-      body.on === false
-        ? ["DELETE FROM reactions WHERE postId = ? AND visitor = ? AND kind = ?", id, visitor, body.kind]
-        : ["INSERT OR IGNORE INTO reactions (postId, visitor, kind, at) VALUES (?, ?, ?, ?)", id, visitor, body.kind, Date.now()],
-      [`UPDATE posts SET reactionTotal = (SELECT count(*) FROM reactions WHERE postId = ?1),
-          reactions = (SELECT coalesce(json_group_object(kind, n), '{}') FROM (SELECT kind, count(*) AS n FROM reactions WHERE postId = ?1 GROUP BY kind)) WHERE id = ?1`, id],
-      // One taken back is no longer among those its author has seen.
-      ["UPDATE posts SET seenReactions = min(seenReactions, reactionTotal) WHERE id = ?", id],
-    ]);
-    return json(200, await standing(posts, id));
+    const sub = await whoIsHere();
+    if (!sub) return failure(401, "Sign in to react to a build.");
+    await react(posts, id, sub, body.kind, body.on !== false);
+    return json(200, await standing(posts, id, sub));
   }
 
   if (action === "report") {
@@ -84,9 +94,4 @@ export async function handleReader(request: Request, env: BuildPostsOn, action: 
 
 function tellReport(env: BuildPostsOn, later: Later, posts: Posts, post: Post, reason: string, note: string, delisted: boolean): void {
   tellMaintainers(env, later, `"${post.title}" was reported: ${reason}${note ? ` ("${note}")` : ""}${delisted ? ". It's off the site until you've looked." : ""}\n${posts.url(post)}\nModerate: ${moderationUrl(env)}`);
-}
-
-async function standing(posts: Posts, id: string): Promise<{reactions: ReactionCounts; opened: number}> {
-  const row = await posts.db.first<{reactions: string; opened: number}>("SELECT reactions, opened FROM posts WHERE id = ?", id);
-  return {reactions: JSON.parse(row?.reactions ?? "{}") as ReactionCounts, opened: row?.opened ?? 0};
 }

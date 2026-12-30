@@ -158,8 +158,10 @@ export class BoardParts {
     places.forEach(([x, z], i) => kinds[i % kinds.length] === "r" ? this.resistor(x, z, turn) : this.capacitor(x, z, turn));
   }
 
-  led(x: number, z: number, color: string, turn = 0) {
+  /** `lift`: how far above the board it's soldered, for one on what stands on it. */
+  led(x: number, z: number, color: string, turn = 0, lift = 0) {
     const part = this.twoEnded(x, z, turn, [1.7, 0.85, 0.3], this.kit.paint("#e9e6da", 0.5));
+    part.position.y += lift;
     part.add(this.kit.box(0.95, 0.4, 0.8, this.kit.standard(`pcb-led:${color}`, {color, roughness: 0.25, emissive: color, emissiveIntensity: 0.35}), new Vector3(0, 0.48, 0), 0.1));
   }
 

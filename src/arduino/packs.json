@@ -1,0 +1,961 @@
+{
+ "packs": {
+  "avrTools": {
+   "file": "avr-tools-035766d0.gz",
+   "bytes": 4673373
+  },
+  "avrC": {
+   "file": "avr-c-c7947857.gz",
+   "bytes": 3647392
+  },
+  "avrFiles": {
+   "file": "avr-files-8d79a3bf.gz",
+   "bytes": 1301250
+  },
+  "registry": {
+   "file": "library-index-6ba7880f.gz",
+   "bytes": 509433
+  },
+  "rv32Tools": {
+   "file": "rv32-tools-078f79f0.gz",
+   "bytes": 4795144
+  },
+  "rv32C": {
+   "file": "rv32-c-4a78ec8e.gz",
+   "bytes": 3700975
+  },
+  "rv32Files": {
+   "file": "rv32-files-400a7333.gz",
+   "bytes": 3299472
+  }
+ },
+ "libraries": [
+  {
+   "name": "AccelStepper",
+   "version": "1.64.0",
+   "about": "Stepper motors with a gentle start and stop, several at once.",
+   "headers": [
+    "AccelStepper.h",
+    "MultiStepper.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/waspinator/AccelStepper-1.64.0.zip",
+   "sha256": "45d152991271f8480bc939a7f325e006bfa3695a865eda383770bb68f0140e05",
+   "bytes": 94346
+  },
+  {
+   "name": "Adafruit ADS1X15",
+   "version": "2.6.2",
+   "about": "ADS1115 and ADS1015 analog converters.",
+   "headers": [
+    "Adafruit_ADS1X15.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_ADS1X15-2.6.2.zip",
+   "sha256": "a7c0e3c936a98847034ce7e720cab964b6ca651dfd761a62b6d7b55374d9bacb",
+   "bytes": 15097
+  },
+  {
+   "name": "Adafruit BME280 Library",
+   "version": "2.3.0",
+   "about": "BME280 temperature, humidity and pressure sensor.",
+   "headers": [
+    "Adafruit_BME280.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_BME280_Library-2.3.0.zip",
+   "sha256": "5aa74162cd944abb85143d2e9daa18b6dbe64f167f54c95d4e9e4f283573cfe5",
+   "bytes": 454847
+  },
+  {
+   "name": "Adafruit BMP280 Library",
+   "version": "3.0.0",
+   "about": "BMP280 temperature and pressure sensor.",
+   "headers": [
+    "Adafruit_BMP280.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_BMP280_Library-3.0.0.zip",
+   "sha256": "415531a76ae32f65290e23cf41b21360244259e953838dd7c4d5ff571283e02e",
+   "bytes": 475447
+  },
+  {
+   "name": "Adafruit BusIO",
+   "version": "1.17.4",
+   "about": "What Adafruit's libraries talk to I2C and SPI parts with.",
+   "headers": [
+    "Adafruit_BusIO_Register.h",
+    "Adafruit_GenericDevice.h",
+    "Adafruit_I2CDevice.h",
+    "Adafruit_I2CRegister.h",
+    "Adafruit_SPIDevice.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_BusIO-1.17.4.zip",
+   "sha256": "c7bab1b6c6eee64b50964c8e149b795719a01f1d9dfcdcef170b35daa696349b",
+   "bytes": 31084
+  },
+  {
+   "name": "Adafruit GFX Library",
+   "version": "2.0.1",
+   "about": "Text and shapes for Adafruit's display libraries.",
+   "headers": [
+    "Adafruit_GFX.h",
+    "Adafruit_GrayOLED.h",
+    "Adafruit_SPITFT.h",
+    "Adafruit_SPITFT_Macros.h",
+    "gfxfont.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_GFX_Library-2.0.1.zip",
+   "sha256": "335081ecf86f2c47b7f931c06480ebb0ef20e72e22722c8f255613eefa1f1ad2",
+   "bytes": 427648,
+   "leave": [
+    "^fontconvert/"
+   ]
+  },
+  {
+   "name": "Adafruit MCP23017 Arduino Library",
+   "version": "2.3.2",
+   "about": "MCP23017 and MCP23008 pin expanders.",
+   "headers": [
+    "Adafruit_MCP23X08.h",
+    "Adafruit_MCP23X17.h",
+    "Adafruit_MCP23XXX.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_MCP23017_Arduino_Library-2.3.2.zip",
+   "sha256": "23c1bddae8b0c184b9e297885ef615a3da060ca39c56c9292372aafb6b441da6",
+   "bytes": 15427
+  },
+  {
+   "name": "Adafruit MCP3008",
+   "version": "1.3.3",
+   "about": "MCP3008 analog converter.",
+   "headers": [
+    "Adafruit_MCP3008.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_MCP3008-1.3.3.zip",
+   "sha256": "0e51ab5810c05c1d04a1a7da8fa966ca4b03409c5137570c34a4aa61c7f5dd34",
+   "bytes": 265181
+  },
+  {
+   "name": "Adafruit MPU6050",
+   "version": "2.2.9",
+   "about": "MPU-6050 motion sensor.",
+   "headers": [
+    "Adafruit_MPU6050.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_MPU6050-2.2.9.zip",
+   "sha256": "acaad12ee2399f3225e6725e421d92699b006d7359cdda6ea5281c6b832cfc56",
+   "bytes": 345663
+  },
+  {
+   "name": "Adafruit NeoPixel",
+   "version": "1.16.0",
+   "about": "WS2812 (NeoPixel) LEDs, each with a colour of its own.",
+   "headers": [
+    "Adafruit_NeoPixel.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_NeoPixel-1.16.0.zip",
+   "sha256": "47658fbaff512756d80e243601b463cb1c2585377a4328af84d5d66bf8f08380",
+   "bytes": 87202,
+   "leave": [
+    "^(esp|esp8266|kendyte_k210|psoc6)\\.c$",
+    "RP2",
+    "rp2040"
+   ]
+  },
+  {
+   "name": "Adafruit SSD1306",
+   "version": "2.5.18",
+   "about": "OLED displays with an SSD1306, on I2C or SPI.",
+   "headers": [
+    "Adafruit_SSD1306.h",
+    "splash.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_SSD1306-2.5.18.zip",
+   "sha256": "a10def273f62ebb915a4803c0280d64323f325b2d805efcba890983c1e0d4a9c",
+   "bytes": 41843
+  },
+  {
+   "name": "Adafruit Unified Sensor",
+   "version": "1.2.0",
+   "about": "What Adafruit's sensor libraries share.",
+   "headers": [
+    "Adafruit_Sensor.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_Unified_Sensor-1.2.0.zip",
+   "sha256": "2b4467f2bfc6f03bf18b9e398d439d52a863bfc0320b6df1d003f4d08b9ac4b8",
+   "bytes": 15430
+  },
+  {
+   "name": "arduinoFFT",
+   "version": "2.0.4",
+   "about": "Which frequencies are in a signal.",
+   "headers": [
+    "arduinoFFT.h",
+    "defs.h",
+    "enumsFFT.h",
+    "types.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/kosme/arduinoFFT-2.0.4.zip",
+   "sha256": "7f798ad9b9d76aff8b365e5cd2a67d709dec564e75e9bd3bf813f66ba5b83dff",
+   "bytes": 37493
+  },
+  {
+   "name": "ArduinoJson",
+   "version": "7.4.3",
+   "about": "Reads and writes JSON.",
+   "headers": [
+    "ArduinoJson.h",
+    "ArduinoJson.hpp"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/bblanchon/ArduinoJson-7.4.3.zip",
+   "sha256": "cd8d2f7e4f06eb7e215beecb0de5326a82d047a994e84246572ad73ddc52746f",
+   "bytes": 517250
+  },
+  {
+   "name": "BH1750",
+   "version": "1.3.0",
+   "about": "BH1750 light sensor.",
+   "headers": [
+    "BH1750.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/claws/BH1750-1.3.0.zip",
+   "sha256": "740c39179835c056afd84eb3d90e23633d98e54252ad7de988c27d33f385bde2",
+   "bytes": 288693
+  },
+  {
+   "name": "Bounce2",
+   "version": "2.71.0",
+   "about": "Buttons that bounce, read as one press.",
+   "headers": [
+    "Bounce2.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/thomasfredericks/Bounce2-2.71.0.zip",
+   "sha256": "fe3bd7694722ec5f57fcee8d6fcc1580e878da72e0b40d39bacc22c3f866a9a1",
+   "bytes": 326493
+  },
+  {
+   "name": "DallasTemperature",
+   "version": "4.1.0",
+   "about": "DS18B20 temperature sensors, on OneWire.",
+   "headers": [
+    "DallasTemperature.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/milesburton/DallasTemperature-4.1.0.zip",
+   "sha256": "9d6b98e6a7207c558a5f2bce4e089026a46be2fa3c0805fe09b8dee10b51c950",
+   "bytes": 51236
+  },
+  {
+   "name": "DFRobotDFPlayerMini",
+   "version": "1.0.6",
+   "about": "DFPlayer Mini MP3 module.",
+   "headers": [
+    "DFRobotDFPlayerMini.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/DFRobot/DFRobotDFPlayerMini-1.0.6.zip",
+   "sha256": "38b297b0c9a5363feffd4c3502982fbaf2203d790fdf1f5f36852d82d3492567",
+   "bytes": 778025
+  },
+  {
+   "name": "DHT sensor library",
+   "version": "1.4.7",
+   "about": "DHT11 and DHT22 temperature and humidity sensors.",
+   "headers": [
+    "DHT.h",
+    "DHT_U.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/DHT_sensor_library-1.4.7.zip",
+   "sha256": "5c5d3881b49840c7be98cc0848a48930bbac364fadc7edb7965fe98f9bb1463f",
+   "bytes": 18874
+  },
+  {
+   "name": "DS1307RTC",
+   "version": "1.4.1",
+   "about": "DS1307 and DS3231 clocks for the Time library.",
+   "headers": [
+    "DS1307RTC.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/DS1307RTC-1.4.1.zip",
+   "sha256": "771a2a5a1a7dadea40a4f1b3ef9b2da55e3b7dbeb6d4e0057442e5167d295818",
+   "bytes": 7820
+  },
+  {
+   "name": "EEPROM",
+   "version": "2.0",
+   "about": "Enables reading and writing to the permanent board storage.",
+   "headers": [
+    "EEPROM.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "file": "libraries/eeprom-2.0-0cdffb6b.gz",
+   "bytes": 1857
+  },
+  {
+   "name": "Encoder",
+   "version": "1.4.4",
+   "about": "Rotary encoders, counted by interrupts.",
+   "headers": [
+    "Encoder.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/Encoder-1.4.4.zip",
+   "sha256": "f62f6d8c02580c120aa4d29beaa652b027e2d2a1f78b8f9d236243e489c85f7f",
+   "bytes": 18163
+  },
+  {
+   "name": "ezButton",
+   "version": "1.0.6",
+   "about": "Buttons and switches, debounced and counted.",
+   "headers": [
+    "ezButton.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/ArduinoGetStarted/ezButton-1.0.6.zip",
+   "sha256": "9e45e8e46171235b6e30c04b674e523841be19da9012f91166daaccd08e10700",
+   "bytes": 11828
+  },
+  {
+   "name": "FastLED",
+   "version": "3.6.0",
+   "about": "WS2812 and other addressable LEDs, with colour effects.",
+   "headers": [
+    "FastLED.h",
+    "bitswap.h",
+    "chipsets.h",
+    "color.h",
+    "colorpalettes.h",
+    "colorutils.h",
+    "controller.h",
+    "cpp_compat.h",
+    "dmx.h",
+    "fastled_config.h",
+    "fastled_delay.h",
+    "fastled_progmem.h",
+    "fastpin.h",
+    "fastspi.h",
+    "fastspi_bitbang.h",
+    "fastspi_dma.h",
+    "fastspi_nop.h",
+    "fastspi_ref.h",
+    "fastspi_types.h",
+    "hsv2rgb.h",
+    "led_sysdefs.h",
+    "lib8tion.h",
+    "noise.h",
+    "pixelset.h",
+    "pixeltypes.h",
+    "platforms.h",
+    "power_mgt.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/FastLED/FastLED-3.6.0.zip",
+   "sha256": "a410a3d66227a608f50cc2e5d00b83bbaa779a10c828960df8d851f3452a3437",
+   "bytes": 527227,
+   "leave": [
+    "platforms/esp/32/clockless_rmt_esp32\\."
+   ]
+  },
+  {
+   "name": "HCSR04",
+   "version": "2.0.0",
+   "about": "HC-SR04 distance sensor.",
+   "headers": [
+    "HCSR04.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/Martinsos/HCSR04-2.0.0.zip",
+   "sha256": "0461d1fc2f89939162cd366a5e4748739553387b8d16e29662ff324ac5704d5d",
+   "bytes": 17381
+  },
+  {
+   "name": "HX711 Arduino Library",
+   "version": "0.7.5",
+   "about": "HX711 load cell amplifier.",
+   "headers": [
+    "HX711.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/bogde/HX711_Arduino_Library-0.7.5.zip",
+   "sha256": "11a72d1d462a0306e8e0c5cf33d215cefded2e9c9b7ce05e1f1d2d42b47291f6",
+   "bytes": 19509
+  },
+  {
+   "name": "IRremote",
+   "version": "4.7.1",
+   "about": "Infrared remote controls: receiving and sending.",
+   "headers": [
+    "IRCommandDispatcher.h",
+    "IRCommandDispatcher.hpp",
+    "IRFeedbackLED.hpp",
+    "IRProtocol.h",
+    "IRProtocol.hpp",
+    "IRReceive.hpp",
+    "IRSend.hpp",
+    "IRVersion.h",
+    "IRremote.h",
+    "IRremote.hpp",
+    "IRremoteInt.h",
+    "LocalDebugLevelEnd.h",
+    "LocalDebugLevelStart.h",
+    "LongUnion.h",
+    "TinyIR.h",
+    "TinyIRReceiver.hpp",
+    "TinyIRSender.hpp",
+    "ac_LG.h",
+    "ac_LG.hpp",
+    "digitalWriteFast.h",
+    "ir_BangOlufsen.hpp",
+    "ir_BoseWave.hpp",
+    "ir_Denon.hpp",
+    "ir_DistanceWidthProtocol.hpp",
+    "ir_FAST.hpp",
+    "ir_JVC.hpp",
+    "ir_Kaseikyo.hpp",
+    "ir_LG.hpp",
+    "ir_Lego.hpp",
+    "ir_MagiQuest.hpp",
+    "ir_NEC.hpp",
+    "ir_OpenLASIR.hpp",
+    "ir_Others.hpp",
+    "ir_Pronto.hpp",
+    "ir_RC5_RC6.hpp",
+    "ir_Samsung.hpp",
+    "ir_Sony.hpp",
+    "ir_Template.hpp"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/z3t0/IRremote-4.7.1.zip",
+   "sha256": "33d7630e883cc60088b8d81f4fd1129b72bf14894edd56ec3ddbed998b3d4ce1",
+   "bytes": 1438839
+  },
+  {
+   "name": "Keypad",
+   "version": "3.1.1",
+   "about": "Keypads wired as a matrix.",
+   "headers": [
+    "Key.h",
+    "Keypad.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/Chris--A/Keypad-3.1.1.zip",
+   "sha256": "816e366073a7ca0353b962a973ba3a7c6852f73f8cc2ccb8a6c5223807e5faf5",
+   "bytes": 32428
+  },
+  {
+   "name": "LedControl",
+   "version": "1.0.6",
+   "about": "MAX7219 with 7-segment digits or an 8x8 matrix.",
+   "headers": [
+    "LedControl.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/wayoda/LedControl-1.0.6.zip",
+   "sha256": "977d48f508021a26d520a92766c03f63d2abe95e41e9e607d241e57015247afa",
+   "bytes": 11115
+  },
+  {
+   "name": "LiquidCrystal",
+   "version": "1.0.7",
+   "about": "Character displays such as the 1602, on six or more wires.",
+   "headers": [
+    "LiquidCrystal.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/LiquidCrystal-1.0.7.zip",
+   "sha256": "f7b14c42afbbdcfbe66073e6ef1e4cbaa03f5d11f52f9ab91c916b6ccac38434",
+   "bytes": 19947
+  },
+  {
+   "name": "MD_MAX72XX",
+   "version": "3.5.1",
+   "about": "MAX7219 LED matrices, one or many in a row.",
+   "headers": [
+    "MD_MAX72xx.h",
+    "MD_MAX72xx_lib.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/MajicDesigns/MD_MAX72XX-3.5.1.zip",
+   "sha256": "ecb944f3d9dc5dc94eb961b373ab3a9483e30e8300356002301150bcb7b87275",
+   "bytes": 5620899,
+   "leave": [
+    "^Font Builder/"
+   ]
+  },
+  {
+   "name": "MD_Parola",
+   "version": "3.7.7",
+   "about": "Text that scrolls over MAX7219 LED matrices.",
+   "headers": [
+    "MD_Parola.h",
+    "MD_Parola_lib.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/MajicDesigns/MD_Parola-3.7.7.zip",
+   "sha256": "e524b228437ab31b206338c1091e424a390a81c18cc03c4474e5f6ff504a5c65",
+   "bytes": 9264487
+  },
+  {
+   "name": "MPU6050",
+   "version": "1.4.5",
+   "about": "MPU-6050 motion sensor, down to its registers and its motion processor.",
+   "headers": [
+    "I2Cdev.h",
+    "MPU6050.h",
+    "MPU6050_6Axis_MotionApps20.h",
+    "MPU6050_6Axis_MotionApps612.h",
+    "MPU6050_9Axis_MotionApps41.h",
+    "helper_3dmath.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/ElectronicCats/MPU6050-1.4.5.zip",
+   "sha256": "461cd421d995f56ace37f19d0a6d5443297057a634d357eb4ad54933fc6afce1",
+   "bytes": 121827
+  },
+  {
+   "name": "MPU6050_light",
+   "version": "1.2.1",
+   "about": "MPU-6050 motion sensor: angles in few lines.",
+   "headers": [
+    "MPU6050_light.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/rfetick/MPU6050_light-1.2.1.zip",
+   "sha256": "04b81b3b89ca627a83db9ad3b9a77fb11530c04cadbf6bea5d0940b815c098cd",
+   "bytes": 198708
+  },
+  {
+   "name": "MsTimer2",
+   "version": "1.1.0",
+   "about": "Calls a function every so many milliseconds.",
+   "headers": [
+    "MsTimer2.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/MsTimer2-1.1.0.zip",
+   "sha256": "bf7c6d2d5f3ff96dd21f0cd0e8fa072ab5df881ce3d6fc9db3ba7fb98c56949e",
+   "bytes": 5181
+  },
+  {
+   "name": "OneButton",
+   "version": "2.6.2",
+   "about": "Clicks, double clicks and long presses of a button.",
+   "headers": [
+    "OneButton.h",
+    "OneButtonTiny.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/mathertel/OneButton-2.6.2.zip",
+   "sha256": "262799fc8c3a848b2c70898d35140d81792b0c3c5fd518b21c5de78ab14e5960",
+   "bytes": 35465
+  },
+  {
+   "name": "OneWire",
+   "version": "2.3.8",
+   "about": "1-Wire parts, such as the DS18B20.",
+   "headers": [
+    "OneWire.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/OneWire-2.3.8.zip",
+   "sha256": "dd76d1480a2f4c94348e8c8307ea74206d2936d9c80c73be67783fd200f2be17",
+   "bytes": 23091
+  },
+  {
+   "name": "PCF8574 library",
+   "version": "2.4.0",
+   "about": "PCF8574 pin expander.",
+   "headers": [
+    "PCF8574.h",
+    "PCF8574_library.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/xreef/PCF8574_library-2.4.0.zip",
+   "sha256": "40fab10ba4f89936958e1dc8e8d6cd97818b4de45f4b9bd0b632188ce396ce7f",
+   "bytes": 26454715
+  },
+  {
+   "name": "PID",
+   "version": "1.2.0",
+   "about": "Holds something at a set point (PID control).",
+   "headers": [
+    "PID_v1.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/br3ttb/PID-1.2.0.zip",
+   "sha256": "98a0570756599e9bd63c39a62d1ddc7535f650c448a6d9a5029c63c903a6f2ad",
+   "bytes": 10364
+  },
+  {
+   "name": "RF24",
+   "version": "1.6.2",
+   "about": "nRF24L01 radio modules.",
+   "headers": [
+    "RF24.h",
+    "RF24_config.h",
+    "nRF24L01.h",
+    "printf.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/TMRh20/RF24-1.6.2.zip",
+   "sha256": "22270a8f60e0dd90ad0a4fb3f0923e9054cba5e71c4da8afd65041fe00e2cf3e",
+   "bytes": 5917718,
+   "leave": [
+    "^(pyRF24|examples_)",
+    "^utility/(?!ATTiny)"
+   ]
+  },
+  {
+   "name": "RTClib",
+   "version": "2.1.4",
+   "about": "Real-time clocks: DS1307, DS3231, PCF8523.",
+   "headers": [
+    "RTClib.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/RTClib-2.1.4.zip",
+   "sha256": "8dc4bbf8f25e12353533778f13295e9fe12ed6a92d66a8e8c062b24d83fe70dd",
+   "bytes": 52803
+  },
+  {
+   "name": "SD",
+   "version": "1.3.0",
+   "about": "Files on an SD card.",
+   "headers": [
+    "SD.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/SD-1.3.0.zip",
+   "sha256": "94b030f2ef4b55658e8505dc3043946878e6dc7644cbdcbf2b51bdea8bebff32",
+   "bytes": 82919
+  },
+  {
+   "name": "Servo",
+   "version": "1.3.0",
+   "about": "Turns hobby servos to an angle.",
+   "headers": [
+    "Servo.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Servo-1.3.0.zip",
+   "sha256": "d25b0d77f10a810d24876c570410f32cc3129f9cc3d0370c861a278b969b4b38",
+   "bytes": 133580,
+   "leave": [
+    "^src/(?!avr/|Servo\\.h$)"
+   ]
+  },
+  {
+   "name": "SevSeg",
+   "version": "3.7.0",
+   "about": "7-segment displays wired straight to the pins.",
+   "headers": [
+    "SevSeg.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/untr0py/SevSeg-3.7.0.zip",
+   "sha256": "1c2b115485e72533d3626ba98af0b4a7989b1ce6a7ee9a7a7bd01ae75446f526",
+   "bytes": 18128
+  },
+  {
+   "name": "SoftwareSerial",
+   "version": "1.0",
+   "about": "Enables serial communication on any digital pin.",
+   "headers": [
+    "SoftwareSerial.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "file": "libraries/softwareserial-1.0-90b6ada1.gz",
+   "bytes": 5338
+  },
+  {
+   "name": "SPI",
+   "version": "1.0",
+   "about": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus.",
+   "headers": [
+    "SPI.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "file": "libraries/spi-1.0-3f933601.gz",
+   "bytes": 4614
+  },
+  {
+   "name": "SSD1306Ascii",
+   "version": "1.3.5",
+   "about": "Text on an SSD1306 OLED with next to no memory.",
+   "headers": [
+    "SSD1306Ascii.h",
+    "SSD1306AsciiAvrI2c.h",
+    "SSD1306AsciiSoftSpi.h",
+    "SSD1306AsciiSpi.h",
+    "SSD1306AsciiWire.h",
+    "SSD1306init.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/greiman/SSD1306Ascii-1.3.5.zip",
+   "sha256": "774f53bc0348c88742e3fb75d2b17e869b833d5b8679011a3fad9b3ac32c77a4",
+   "bytes": 4228552
+  },
+  {
+   "name": "Stepper",
+   "version": "1.1.3",
+   "about": "Turns a stepper motor by a number of steps.",
+   "headers": [
+    "Stepper.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Stepper-1.1.3.zip",
+   "sha256": "85e91305a7c2a853ce9201d8261f150241be8c840d05a9adaff78412dcf66f7e",
+   "bytes": 10600
+  },
+  {
+   "name": "Time",
+   "version": "1.6.1",
+   "about": "Keeps the date and time (TimeLib.h).",
+   "headers": [
+    "TimeLib.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/Time-1.6.1.zip",
+   "sha256": "09db5897c234f5726523fb45a11e9b6b76e56940dcc0adbbcd32a9490fa09834",
+   "bytes": 33085
+  },
+  {
+   "name": "TimerOne",
+   "version": "1.1.1",
+   "about": "Timer 1: a function every so many microseconds, and PWM.",
+   "headers": [
+    "TimerOne.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/TimerOne-1.1.1.zip",
+   "sha256": "36f3b41658ed12181e6e2d7c8e2cc799d6f5ebfcfdfe111e776a6cc52a097d0a",
+   "bytes": 12902
+  },
+  {
+   "name": "TinyGPSPlus",
+   "version": "1.0.3",
+   "about": "Reads what a GPS module sends.",
+   "headers": [
+    "TinyGPS++.h",
+    "TinyGPSPlus.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/mikalhart/TinyGPSPlus-1.0.3.zip",
+   "sha256": "4f057c0dfa1f047a968eb00fb2ee98e33e07448493fbf5209c82c2a8a3281cc2",
+   "bytes": 47759
+  },
+  {
+   "name": "TM1637",
+   "version": "1.2.0",
+   "about": "4-digit displays with a TM1637 (TM1637Display.h).",
+   "headers": [
+    "TM1637Display.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/avishorp/TM1637-1.2.0.zip",
+   "sha256": "ece036479f5d983d1656ff0a1b1d750a1289e231db6dfec8939473185bf80eb1",
+   "bytes": 1426198
+  },
+  {
+   "name": "Wire",
+   "version": "1.0",
+   "about": "This library allows you to communicate with I2C and Two Wire Interface devices.",
+   "headers": [
+    "Wire.h"
+   ],
+   "boards": [
+    "avr"
+   ],
+   "file": "libraries/wire-1.0-24b51386.gz",
+   "bytes": 8864
+  }
+ ],
+ "registered": 10783,
+ "coreLibraries": [
+  {
+   "name": "WiFi",
+   "about": "Joins a network, or makes one of its own, and talks over it.",
+   "headers": [
+    "WiFi.h",
+    "WiFiClient.h",
+    "WiFiServer.h",
+    "WiFiUdp.h",
+    "WiFiMulti.h",
+    "WiFiClientSecure.h",
+    "NetworkClientSecure.h",
+    "Network.h",
+    "DNSServer.h",
+    "WiFiAP.h",
+    "WiFiSTA.h",
+    "WiFiGeneric.h",
+    "WiFiType.h",
+    "NetworkClient.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "WebServer",
+   "about": "Serves web pages, to see and to switch things with from a browser.",
+   "headers": [
+    "WebServer.h",
+    "Uri.h",
+    "uri/UriBraces.h",
+    "uri/UriGlob.h",
+    "HTTP_Method.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "ESPAsyncWebServer",
+   "about": "Serves web pages while the sketch goes on with something else.",
+   "headers": [
+    "ESPAsyncWebServer.h",
+    "AsyncTCP.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "HTTPClient",
+   "about": "Asks for web pages and data from the internet, which the simulation has none of.",
+   "headers": [
+    "HTTPClient.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "ESPmDNS",
+   "about": "Gives the board a name on its network, such as esp32.local.",
+   "headers": [
+    "ESPmDNS.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "Preferences",
+   "about": "Keeps settings by name while the power is off.",
+   "headers": [
+    "Preferences.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "EEPROM",
+   "about": "Keeps bytes while the power is off, the way an Arduino Uno does.",
+   "headers": [
+    "EEPROM.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "LittleFS",
+   "about": "Files in the chip's own memory.",
+   "headers": [
+    "LittleFS.h",
+    "FS.h",
+    "FSImpl.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SPIFFS",
+   "about": "Files in the chip's own memory, the older way.",
+   "headers": [
+    "SPIFFS.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SD",
+   "about": "Files on an SD card, on the SPI pins.",
+   "headers": [
+    "SD.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SPI",
+   "about": "Talks to displays, cards and other fast chips on the SPI pins.",
+   "headers": [
+    "SPI.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "Wire",
+   "about": "Talks to displays and sensors on an I2C bus.",
+   "headers": [
+    "Wire.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "SoftwareSerial",
+   "about": "One more serial port, on any two pins.",
+   "headers": [
+    "SoftwareSerial.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "ESP32Servo",
+   "about": "Turns servo motors to an angle.",
+   "headers": [
+    "ESP32Servo.h",
+    "ESP32PWM.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  },
+  {
+   "name": "Ticker",
+   "about": "Calls a function every so often, whatever the sketch is doing.",
+   "headers": [
+    "Ticker.h"
+   ],
+   "version": "3.0.7",
+   "boards": [
+    "esp32"
+   ],
+   "core": "esp32"
+  }
+ ]
+}

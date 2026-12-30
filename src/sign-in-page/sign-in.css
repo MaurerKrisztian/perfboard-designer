@@ -1,0 +1,99 @@
+/* The sign-in window's look: the editor's colours (src/style.css), written out as it needs nothing else of it. */
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  padding: 2rem 1.5rem;
+  background: #0b1411;
+  color: #a5b4ab;
+  font: 400 1rem/1.5 "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main {
+  width: min(100%, 22rem);
+  margin: 0 auto;
+  align-self: start;
+  text-align: center;
+}
+
+p {
+  margin: 0 0 1.5rem;
+}
+
+b,
+h1,
+.brand {
+  color: #edf2ec;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.brand {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2rem;
+  font-weight: 700;
+}
+
+.brand svg {
+  width: 1.5rem;
+}
+
+/* Room for Google's button while it loads, so nothing moves. Never the id "google": window.google is their script's. */
+#googleButton {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  margin-bottom: 1.25rem;
+  color-scheme: light;
+}
+
+button {
+  margin-bottom: 1.25rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid #2c4038;
+  border-radius: 8px;
+  background: #16241f;
+  color: #edf2ec;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1e3029;
+}
+
+a {
+  color: #eaa96a;
+}
+
+:focus-visible {
+  outline: 2px solid #d08c4c;
+  outline-offset: 2px;
+}
+
+#status {
+  min-height: 1.5rem;
+  color: #e8b84a;
+}
+
+.small {
+  margin: 0;
+  font-size: 0.875rem;
+}

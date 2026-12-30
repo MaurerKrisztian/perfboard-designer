@@ -51,10 +51,11 @@ const videos = {
 // watch/ and the editor's welcome): the series' complete tour. The first demo (no flags) is made as
 // before, but stays off the site. `web` is the name the site's copy goes by.
 const SITE_DEMO = "00-complete-tour";
+const microcontrollers = SERIES === "06-microcontrollers";
 const video = opts.enclosure
   ? { file: "3d-enclosure-designer-full", web: "3d-enclosure-designer" }
   : SERIES
-    ? { file: SERIES, title: seriesTitle(SERIES), web: SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
+    ? { file: SERIES, title: seriesTitle(SERIES), web: microcontrollers ? "microcontrollers" : SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
     : videos[opts.schematic] ?? { file: "perfboard-designer-demo", title: "Perfboard Designer demo" };
 if (showcase) video.web = video.file;
 const OUT = SERIES ? path.join(DEMO, "series", SERIES) : path.join(DEMO, video.file);
@@ -503,7 +504,7 @@ function cut(opts) {
 // ---- Web copy ----------------------------------------------------------------------------------
 
 const SITE = "https://perfboarddesigner.com";
-const watchRoute = opts.enclosure ? "/watch/3d-enclosure-designer/" : showcase ? "/watch/schematic-editor/" : "/watch/";
+const watchRoute = opts.enclosure ? "/watch/3d-enclosure-designer/" : microcontrollers ? "/watch/microcontrollers/" : showcase ? "/watch/schematic-editor/" : "/watch/";
 const WATCH_PAGE = path.join(REPO, watchRoute, "index.html");
 const LANDING_PAGE = path.join(REPO, "index.html");
 const SITEMAP = path.join(REPO, "assets", "sitemap.xml");
@@ -558,7 +559,7 @@ function web() {
       ...["-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", `${OUT}.mp4`, "-frames:v", "1"],
       ...["-vf", poster, ...codec, `${base}.${ext}`],
     ]);
-  const plan = opts.enclosure ? finishedPlan(srt) : videoPlan();
+  const plan = opts.enclosure ? finishedPlan(srt) : microcontrollers ? publishedPlan(srt) : videoPlan();
   if (showcase) {
     const trace = plan.scenes.find((scene) => scene.name === "04-trace");
     const preview = trace.start + trace.duration - 1.6;
@@ -596,6 +597,21 @@ function writeBetween(file, name, content) {
   const [, indent, open, close] = match;
   const body = Array.isArray(content) ? `\n${content.map((l) => (l ? indent + l : l)).join("\n")}\n${indent}` : content;
   fs.writeFileSync(file, text.replace(re, () => `${indent}${open}${body}${close}`));
+}
+
+// The finished series video includes chapter times. Together with its SRT this lets a
+// checkout refresh the watch page without the recordings and voice tracks in demo/build.
+function publishedPlan(srt) {
+  const info = JSON.parse(execFileSync("ffprobe", [
+    "-v", "error", "-show_chapters", "-show_entries", "format=duration", "-of", "json", `${OUT}.mp4`,
+  ], { encoding: "utf8" }));
+  const chapters = info.chapters.map((chapter) => ({ at: Number(chapter.start_time), title: chapter.tags.title }));
+  const lines = srt.trim().split(/\r?\n\r?\n/).map((cue) => {
+    const [, time, ...text] = cue.split(/\r?\n/);
+    const [, h, m, s, ms] = time.match(/^(\d+):(\d+):(\d+),(\d+) -->/);
+    return { start: h * 3600 + m * 60 + Number(s) + ms / 1000, text: text.join(" ") };
+  });
+  return { total: Number(info.format.duration), chapters, lines };
 }
 
 function pages({ total, lines, chapters }, size) {
@@ -657,6 +673,8 @@ function pages({ total, lines, chapters }, size) {
     writeBetween(file, "size", size);
   }
 
+  if (microcontrollers) writeBetween(path.join(REPO, "watch/index.html"), "microcontrollers-length", mmss(length));
+
   // The sitemap's entry for the watch page: the video's title, description and length as the page has
   // them, and the page's date, today's if this changed it.
   const sitemap = fs.readFileSync(SITEMAP, "utf8");
@@ -683,7 +701,7 @@ try {
   if (cmd === "web" && !video.web)
     throw new Error(
       SERIES
-        ? "Only the complete tour (--series 00) is on the site."
+        ? "No web export configured for this series video."
         : "The site's demo is the complete tour now: make.cjs web --series 00 (the first demo stays off the site)."
     );
   if (cmd === "voice") voice(names);

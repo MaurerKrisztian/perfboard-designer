@@ -75,8 +75,9 @@ site: it isn't in `ACCOUNT_ORIGINS` and Google wouldn't allow it either.
 
 That cookie reaches no other host. `SHARED_COOKIE_DOMAIN` (`mcp/wrangler.toml`) turns on a second one,
 `pd_identity`, for services on other subdomains to know who's signed in. Every host of the domain
-receives it, so it's good only for `GET /account/identity`: it can't read or change an account or its
-projects. Leave the setting unset for a server that has no such services.
+receives it, so it's good only for `GET /account/identity` and for that account's reactions and comments on the
+builds site ([build posts](build-posts.md)): it can't read or change an account or its projects. Without it nobody
+can react or comment there. Leave the setting unset for a server that has no such services.
 
 ## How it works
 
@@ -123,10 +124,10 @@ projects. Leave the setting unset for a server that has no such services.
   a new key, so the old link stays dead.
 - **Signing out** sends any unsent changes first, then asks whether to remove the account's
   projects from this browser. *Sign out everywhere* ends every session made before now.
-  *Delete account* deletes the account, its projects and the builds it published from the server; the
+  *Delete account* deletes the account, its projects, the builds it published, its reactions and its comments from the server; the
   copies in the browser stay, saved there only.
 - **Published builds** ([build posts](build-posts.md)) are kept apart from the account's projects, each with
-  a copy of its board of its own. The account button has a dot while they have reactions their author hasn't
+  a copy of its board of its own. The account button has a number while they have reactions or comments their author hasn't
   seen (asked at most every 3 days on a browser that hasn't published any), and the Account dialog opens
   **My builds**.
 - **The users list** (`UserIndex`, one Durable Object for the site) has everyone who has signed in:
@@ -144,8 +145,8 @@ projects. Leave the setting unset for a server that has no such services.
   - **Users** includes *Make moderator* and *Remove moderator* when builds are enabled.
     Moderators see *Moderate builds* in their account menu. Admins keep exclusive access to
     *Users and stats*. A ban removes the moderator role and ends the account's
-    sessions, stops it signing in, turns off its live links and takes its published builds off the
-    builds site. Its projects and builds are kept, and letting it back in brings them back. The
+    sessions, stops it signing in, turns off its live links and takes its published builds and its comments off the
+    builds site. Its projects, builds and comments are kept, and letting it back in brings them back. The
     *Emails* column says what each user gets.
   - **Subscribers**: everyone who agreed to be emailed (see Emails below), banned accounts left
     out, with *Download CSV*.
@@ -208,7 +209,7 @@ against cross-site requests. Bodies are JSON. Errors are `{"error": "…"}`. A `
 | `GET /account/identity` | | by the identity cookie alone: `{sub, user: {email, admin?}}` |
 | `GET /account` | | `{user: {email, name?, picture?, admin?, emails?: {news, deals, at}}}`: `emails` is absent until they've answered |
 | `PUT /account/emails` | `{news, deals, wording, source: "account" \| "prompt"}` | `{emails}`: the full record |
-| `DELETE /account` | | deletes the account, its projects and its published builds |
+| `DELETE /account` | | deletes the account, its projects, its published builds, its reactions and its comments |
 | `GET /account/projects` | | `{projects: [{id, name, revision, updatedAt, shareKey?, live?}], limit}`: `limit`, how many projects the account may hold |
 | `GET /account/projects/<id>` | | the same for one, plus `project`: its file |
 | `PUT /account/projects/<id>` | `{name, project, baseRevision}` | `{revision}`, or `409` with `current` when it was saved meanwhile from elsewhere, or `413` with `reason`: `project-limit` (a new project, the account holding `limit` already), `storage-full` or `too-big` |

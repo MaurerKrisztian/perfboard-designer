@@ -1,7 +1,9 @@
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {ManifoldToplevel} from "manifold-3d";
 import type {ProjectFile} from "../../project-file/project-file";
-import {DEFAULT_ENCLOSURE, Enclosure, Face, limit, Opening} from "../../project-file/enclosure";
+import {panelTitle} from "../../project-file/panels";
+import {enclosureBoard} from "../../viewer-3d/enclosure/panel";
+import {DEFAULT_ENCLOSURE, Enclosure, Enclosures, enclosuresOf, Face, limit, Opening} from "../../project-file/enclosure";
 import {BoardModel} from "../../viewer-3d/board-model";
 import {BoardMeasurements, measureBoard, planCase} from "../../viewer-3d/enclosure/fit";
 import {AssemblyView, CameraAngle, CasePreview, Display} from "../../viewer-3d/enclosure/preview";
@@ -16,10 +18,11 @@ import "./designer.css";
 export const ready = kernel;
 interface Props {
   project: ProjectFile;
+  cad: ManifoldToplevel;
   name: string;
   onCancel: (dirty: boolean) => void;
-  onSave: (design?: Enclosure) => void;
-  onDownload: (parts: PrintParts, data: ArrayBuffer) => void;
+  onSave: (designs: Enclosures) => void;
+  onDownload: (parts: PrintParts, data: ArrayBuffer, board?: string) => void;
 }
 
 const assembly: {name: AssemblyView; icon: IconName}[] = [
@@ -28,43 +31,142 @@ const assembly: {name: AssemblyView; icon: IconName}[] = [
 ];
 const angles: [CameraAngle, string][] = [["angled", "3D"], ["lid", "Top"], ["front", "Front"], ["right", "Right"]];
 
-export function Designer(props: Props) {
-  const [data, setData] = useState<{model: BoardModel; board: BoardMeasurements; cad: ManifoldToplevel}>();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
+interface Measured {
+  model: BoardModel;
+  board: BoardMeasurements;
+  project: ProjectFile;
+  external: number;
+}
+
+type History = {steps: (Enclosure | undefined)[]; index: number};
+
+function useDesigns(project: ProjectFile, id: string) {
+  // A missing entry previews the defaults. Visiting a board never creates a
+  // design. An explicit removal is undoable until the whole session is saved.
+  const [saved] = useState(() => enclosuresOf(project));
+  const [histories, setHistories] = useState<Record<string, History>>({});
+  const {steps, index} = histories[id] ?? {steps: [saved[id]], index: 0};
+  const current = steps[index];
+  const settings = current ?? DEFAULT_ENCLOSURE;
+  const designs = {...saved};
+  const changed = new Set<string>();
+  for (const [key, history] of Object.entries(histories)) {
+    const design = history.steps[history.index];
+    if (JSON.stringify(design) === JSON.stringify(saved[key])) continue;
+    changed.add(key);
+    if (design) designs[key] = design;
+    else delete designs[key];
+  }
+  const record = (next?: Enclosure) => {
+    if (JSON.stringify(current) === JSON.stringify(next)) return;
+    const history = [...steps.slice(0, index + 1), next].slice(-100);
+    setHistories({...histories, [id]: {steps: history, index: history.length - 1}});
+  };
+  const change = (patch: Partial<Enclosure>) => {
+    const next = {...settings, ...patch};
+    if (!current && JSON.stringify(next) === JSON.stringify(DEFAULT_ENCLOSURE)) return;
+    record(next);
+  };
+  const restore = (step: number) => {
+    if (step >= 0 && step < steps.length) setHistories({...histories, [id]: {steps, index: step}});
+  };
+  return {saved, current, settings, designs, changed, record, change, restore, index, steps};
+}
+
+export function Designer({project, cad, name, onCancel, onSave, onDownload}: Props) {
+  const {panels} = project.board;
+  const [requested, setPosition] = useState(0);
+  const [{position, data}, setActive] = useState<{position: number; data?: Measured}>({position: 0});
+  // Switch the model and its settings together. Reuse the renderer, keeping
+  // only the selected board’s meshes in memory.
+  useLayoutEffect(() => {
+    const target = panels?.[requested];
     const model = new BoardModel();
-    let closed = false;
-    ready.then(cad => {
-      if (closed) return;
-      model.update(props.project);
-      setData({model, cad, board: measureBoard(props.project, model)});
-    }).catch(error => {
+    try {
+      const {board, external} = target ? enclosureBoard(project, target) : {board: project, external: 0};
+      model.update(board);
+      setActive({position: requested, data: {model, board: measureBoard(board, model), project: board, external}});
+    } catch (error) {
       console.error(error);
-      if (!closed) setFailed(true);
-    });
-    return () => { closed = true; model.dispose(); };
-  }, [props.project]);
-  if (data) return <Workspace {...props} {...data}/>;
-  return <Modal title="3D Enclosure Designer" onClose={() => props.onCancel(false)}>
-    <div className="modal-body" role="status">{failed ? "Couldn’t build this board’s 3D model." : "Measuring the board…"}</div>
+      setActive({position: requested});
+    }
+    return () => model.dispose();
+  }, [project, panels, requested]);
+  const panel = panels?.[position];
+  const id = panel?.id ?? "A";
+  const [cutouts, setCutouts] = useState(false);
+
+  const {saved, current, settings, designs, changed, record, change, restore, index, steps} = useDesigns(project, id);
+  const keyHandler = (e: React.KeyboardEvent) => {
+    if (!(e.metaKey || e.ctrlKey) || e.target instanceof HTMLInputElement) return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    e.preventDefault();
+    restore(index + (e.shiftKey || key === "y" ? 1 : -1));
+  };
+  const save = () => onSave(!changed.size && !current ? {...designs, [id]: settings} : designs);
+  const saveLabel = changed.size === 1 ? `Save board ${[...changed][0]}` : `Save all (${changed.size})`;
+  const status = (key: string) => changed.has(key) ? designs[key] ? "Edited" : "Removing"
+    : saved[key] ? "Saved" : "No design";
+  const title = <>
+    <Icon name="enclosure"/>
+    <span className="case-heading">Enclosure designer</span>
+    <span className="case-project">{name}</span>
+    {panels && <span className="case-boards" onKeyDown={keyHandler}>
+      <button className="btn-quiet" aria-label="Previous board" disabled={!position} onClick={() => setPosition(position - 1)}>
+        <Icon name="chevron-left"/>
+      </button>
+      <select aria-label="Enclosure board" value={id} onChange={e => setPosition(e.currentTarget.selectedIndex)}>
+        {panels.map(p => <option key={p.id} value={p.id}>{panelTitle(p)} · {status(p.id)}</option>)}
+      </select>
+      <button className="btn-quiet" aria-label="Next board" disabled={position === panels.length - 1} onClick={() => setPosition(position + 1)}>
+        <Icon name="chevron-right"/>
+      </button>
+    </span>}
+    <span className="case-actions" onKeyDown={keyHandler}>
+      <button className="btn-quiet" aria-label="Undo enclosure change" title="Undo" disabled={!index} onClick={() => restore(index - 1)}><Icon name="undo"/></button>
+      <button className="btn-quiet" aria-label="Redo enclosure change" title="Redo" disabled={index === steps.length - 1} onClick={() => restore(index + 1)}><Icon name="redo"/></button>
+      <button className="btn-quiet case-reset" onClick={() => { record(DEFAULT_ENCLOSURE); setCutouts(false); }}>Reset</button>
+      <button className="btn-accent" disabled={!data && !changed.size} onClick={save}>
+        <Icon name="check"/>{panels && changed.size ? saveLabel : <>Save<span> to project</span></>}
+      </button>
+    </span>
+  </>;
+  const remove = () => {
+    if (panels) record(undefined);
+    else onSave({});
+  };
+  const notice = panel && <section className="case-status" aria-live="polite">
+    {!current && saved[id] ? <p>Pending removal <button className="btn-quiet" onClick={() => restore(index - 1)}>Undo removal</button></p>
+      : !current ? <p>Default preview <button className="btn-quiet" onClick={() => record(settings)}>Keep defaults</button></p>
+        : changed.has(id) ? <p>Unsaved changes · Board {id} <button className="btn-quiet" onClick={() => record(saved[id])}>Revert</button></p>
+          : <p>Saved in project · Board {id}</p>}
+  </section>;
+  return <Modal title={title} className={panels ? "case-designer case-multi" : "case-designer"} onClose={() => onCancel(changed.size > 0)}>
+    {data ? <Workspace {...data} cutouts={cutouts} setCutouts={setCutouts} cad={cad} settings={settings} change={change} keyHandler={keyHandler}
+      onDownload={(parts, bytes) => onDownload(parts, bytes, panel && panelTitle(panel))}
+      remove={saved[id] && current ? remove : undefined} notice={notice}/>
+      : <div className="modal-body" role="status">Couldn’t build this board’s 3D model.</div>}
   </Modal>;
 }
 
-function Workspace({project, name, onCancel, onSave, onDownload, model, board, cad}:
-  Props & {model: BoardModel; board: BoardMeasurements; cad: ManifoldToplevel}) {
-  const [history, setHistory] = useState([project.enclosure ?? DEFAULT_ENCLOSURE]);
-  const [index, setIndex] = useState(0);
-  const settings = history[index];
-  const change = (patch: Partial<Enclosure>) => {
-    const next = {...settings, ...patch};
-    if (JSON.stringify(next) === JSON.stringify(settings)) return;
-    const steps = [...history.slice(0, index + 1), next].slice(-100);
-    setHistory(steps);
-    setIndex(steps.length - 1);
-  };
+function Workspace({project, cutouts, setCutouts, onDownload, model, board, external, cad, settings, change, keyHandler, remove, notice}:
+  Measured & Pick<Props, "cad" | "onDownload"> & {
+    cutouts: boolean;
+    setCutouts: (show: boolean) => void;
+    settings: Enclosure;
+    change: (patch: Partial<Enclosure>) => void;
+    keyHandler: React.KeyboardEventHandler;
+    remove?: () => void;
+    notice: React.ReactNode;
+  }) {
   const [display, setDisplay] = useState<Display>({view: "Exploded", parts: "both", dimensions: true, board: true});
-  const [cutouts, setCutouts] = useState(false);
   const [selection, setSelection] = useState(0);
+  const scroll = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    setSelection(0);
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }, [model]);
   const selected = Math.min(Math.max(0, selection), settings.openings.length - 1);
   const {parts} = display;
   const [webgl, setWebgl] = useState(true);
@@ -84,19 +186,19 @@ function Workspace({project, name, onCancel, onSave, onDownload, model, board, c
     if (!host.current) return;
     try {
       host.current.focus({preventScroll: true});
-      preview.current = new CasePreview(host.current, model, (from, to) => drag.current(from, to));
+      preview.current = new CasePreview(host.current, (from, to) => drag.current(from, to));
     } catch (error) {
       console.error(error);
       setWebgl(false);
     }
     return () => { preview.current?.dispose(); preview.current = undefined; };
-  }, [model]);
+  }, []);
   useEffect(() => {
     if (!solids) return;
-    preview.current?.update(plan, solids, {...display, editing: cutouts ? selected : undefined});
+    preview.current?.update(model, plan, solids, {...display, editing: cutouts ? selected : undefined});
     if (focus.current) preview.current?.fit(focus.current);
     focus.current = undefined;
-  }, [plan, solids, display, selected, cutouts]);
+  }, [model, plan, solids, display, selected, cutouts]);
   useEffect(() => () => { solids?.base.dispose(); solids?.lid.dispose(); }, [solids]);
 
   const select = (i: number, face: Face) => {
@@ -106,33 +208,10 @@ function Workspace({project, name, onCancel, onSave, onDownload, model, board, c
   };
   const bed = printLayout(plan, parts);
   const errorIndex = plan.errors.findIndex(Boolean);
-  const dirty = JSON.stringify(settings) !== JSON.stringify(project.enclosure ?? DEFAULT_ENCLOSURE);
-  const restore = (step: number) => {
-    setIndex(step);
-    setSelection(Math.max(0, Math.min(selected, history[step].openings.length - 1)));
-  };
-  const keyHandler = (e: React.KeyboardEvent) => {
-    if (!(e.metaKey || e.ctrlKey) || e.target instanceof HTMLInputElement) return;
-    const key = e.key.toLowerCase();
-    if (key !== "z" && key !== "y") return;
-    e.preventDefault();
-    restore(Math.max(0, Math.min(history.length - 1, index + (e.shiftKey || key === "y" ? 1 : -1))));
-  };
-  const title = <>
-    <Icon name="enclosure"/>
-    <span className="case-heading">Enclosure designer</span>
-    <span className="case-project">{name}</span>
-    <span className="case-actions" onKeyDown={keyHandler}>
-      <button className="btn-quiet" aria-label="Undo enclosure change" title="Undo" disabled={!index} onClick={() => restore(index - 1)}><Icon name="undo"/></button>
-      <button className="btn-quiet" aria-label="Redo enclosure change" title="Redo" disabled={index === history.length - 1} onClick={() => restore(index + 1)}><Icon name="redo"/></button>
-      <button className="btn-quiet case-reset" onClick={() => { change(DEFAULT_ENCLOSURE); setCutouts(false); }}>Reset</button>
-      <button className="btn-accent" onClick={() => onSave(settings)}><Icon name="check"/>Save<span> to project</span></button>
-    </span>
-  </>;
-  return <Modal title={title} className="case-designer" onClose={() => onCancel(dirty)}>
+  return (
     <div className="case-workspace" onKeyDown={keyHandler}>
       <div className="case-scene" data-webgl={webgl}>
-        <div className="case-host" ref={host} aria-label="Enclosure preview" tabIndex={0}/>
+        <div className="case-host" hidden={!solids} ref={host} aria-label="Enclosure preview" tabIndex={0}/>
         {!webgl && <div className="case-unavailable">WebGL is unavailable. You can still edit dimensions and download the STL.</div>}
         <div className="case-view case-dock" role="group" aria-label="Assembly">
           {assembly.map(({name, icon}) =>
@@ -172,12 +251,16 @@ function Workspace({project, name, onCancel, onSave, onDownload, model, board, c
             if (plan.openings[selected]) select(selected, plan.openings[selected].face);
           }}><Icon name="cut"/>Cutouts <span>{settings.openings.length}</span></button>
         </div>
-        <div className="case-scroll" key={String(cutouts)}>
+        <div className="case-scroll" ref={scroll} key={String(cutouts)}>
+          {notice}
+          {external > 0 && <section className="case-status">
+            <p>{external === 1 ? "One external wire is" : `${external} external wires are`} hidden. Allow room for cables and add cutouts where needed.</p>
+          </section>}
           {cutouts ? <Cutouts {...{board, plan, change, selected, select}}/> : <Settings {...{board, plan, change}}/>}
           {!cutouts && <section className="case-note">
             <p>{board.offBoard > 0 && `Includes ${board.offBoard} off-board parts as placed. `}
               Dimensions use model estimates. Check your parts, screw lengths and printer tolerances before printing.</p>
-            {project.enclosure && <button className="btn-quiet" onClick={() => onSave(undefined)}>Remove saved enclosure</button>}
+            {remove && <button className="btn-quiet" onClick={() => { remove(); if (scroll.current) scroll.current.scrollTop = 0; }}>Remove saved enclosure</button>}
           </section>}
         </div>
         <div className="case-print">
@@ -199,5 +282,5 @@ function Workspace({project, name, onCancel, onSave, onDownload, model, board, c
         </div>
       </aside>
     </div>
-  </Modal>;
+  );
 }

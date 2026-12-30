@@ -9,7 +9,7 @@ import {PUBLIC_EDITOR_URL} from "../tools/share-link-tools";
 export interface BuildPostsEnv {
   BUILDS_DB?: D1Database;
   BUILDS_FILES?: R2Bucket;
-  // Slows down whoever reacts, reports or counts visits in bulk, by address.
+  // Slows down whoever reacts, comments, reports or counts visits in bulk, by address.
   BUILDS_LIMITER?: RateLimit;
   // Where the site is; https://builds.perfboarddesigner.com when unset. With a path
   // (http://localhost:8787/builds), it's served under that path of whatever address the Worker has.
@@ -18,7 +18,7 @@ export interface BuildPostsEnv {
   PERFBOARD_EDITOR_URL?: string;
   // How many GB all the posts' files may take before no more are stored; 8 when unset.
   BUILDS_STORAGE_GB?: string;
-  // Optional secret: a Discord (or Slack) webhook that hears of posts waiting and reports.
+  // Optional secret: a Discord (or Slack) webhook that hears of new posts and comments, and of reports.
   BUILDS_WEBHOOK_URL?: string;
   // The accounts' secret (../accounts/account-requests.ts), which publishing needs anyway: see visitors.ts.
   SESSION_SECRET?: string;
@@ -42,6 +42,9 @@ export function storageLimit(env: BuildPostsEnv): number {
 
 // Work left for after the answer (ExecutionContext's waitUntil).
 export type Later = (work: Promise<unknown>) => void;
+
+// The account signed in on the site, asked for only where it matters (../accounts/account-requests.ts, siteVisitor()).
+export type WhoIsHere = () => Promise<string | undefined>;
 
 export const buildsUrl = (env: BuildPostsEnv) => (env.PERFBOARD_BUILDS_URL?.trim() || BUILDS_URL).replace(/\/+$/, "");
 export const editorUrl = (env: BuildPostsEnv) => env.PERFBOARD_EDITOR_URL?.trim() || PUBLIC_EDITOR_URL;

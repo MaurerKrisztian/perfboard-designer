@@ -51,6 +51,13 @@ const STRIP = 5;
 const TURNS = 3;
 const FEWEST_TURNS = 1.7;
 const MOST_TURNS = 9;
+// The same for a burst of bits, of which it shows one.
+const BURST = 1.5;
+const LEAST_BURST = 1.05;
+const MOST_BURST = 6;
+// Something irregular fits one time and doesn't the next: it's shown another span once it hasn't fitted
+// this many times in a row.
+const PATIENCE = 4;
 // A picture that would take longer than this to run across moves; one that takes less stands still.
 const STANDS_STILL = 0.7;
 // How far from the left edge the rise it stands still about is.
@@ -69,6 +76,7 @@ interface Screen {
 export class Scope {
   settings: ScopeSettings = {};
   private span = STRIP;
+  private misfits = 0;
   private view: ScopeView = {from: 0, to: 0};
   private measuredAt = -Infinity;
   private measured = new Map<string, Measurement>();
@@ -184,8 +192,11 @@ export class Scope {
     const strip = STRIP * speed;
     const wave = [...this.measured.values()].find(({period}) => period);
     if (wave?.period) {
-      const turns = span / wave.period;
-      if (turns < FEWEST_TURNS || turns > MOST_TURNS) this.span = roundUp(TURNS * wave.period);
+      const {bursts, period, regular} = wave;
+      const [one, wanted, fewest, most] = bursts ? [bursts.seconds, BURST, LEAST_BURST, MOST_BURST] : [period, TURNS, FEWEST_TURNS, MOST_TURNS];
+      const fits = span / one >= fewest && span / one <= most;
+      this.misfits = fits ? 0 : this.misfits + 1;
+      if (!fits && (this.misfits >= PATIENCE || (regular && !bursts) || span >= strip)) this.span = roundUp(wanted * one);
     } else {
       // Nothing goes round in what it has seen: it looks further back, a step at a time.
       const recorded = tracesOf(subject).some(({trace: {times}}) => now - times[0] > 3 * span);
@@ -201,9 +212,9 @@ export class Scope {
     const still = seconds / speed < STANDS_STILL;
     if (still) {
       for (const {channel, trace} of tracesOf(subject)) {
-        const {period, low, high} = this.measured.get(channel.id) ?? {};
+        const {period, low, high, bursts} = this.measured.get(channel.id) ?? {};
         if (!period || low === undefined || high === undefined) continue;
-        const zero = lastRise(trace, (low + high) / 2, 0.15 * (high - low), now - (1 - RISE_AT) * seconds);
+        const zero = lastRise(trace, (low + high) / 2, 0.15 * (high - low), now - (1 - RISE_AT) * seconds, bursts?.calm);
         if (zero !== undefined) return {from: zero - RISE_AT * seconds, to: zero + (1 - RISE_AT) * seconds, zero};
         break;
       }
@@ -316,7 +327,8 @@ export function channelText({channel: {what}, measured, at, between}: ScopeRow):
   const among = measured ? largest(measured) : 0;
   if (at !== undefined) return {main: figure(at, unit, among), rest: "at the pointer"};
   if (!measured || !Number.isFinite(measured.mean)) return {main: "…"};
-  const {hertz, duty, low, high, last, swing, least, most} = measured;
+  const {hertz, duty, low, high, last, swing, least, most, bursts} = measured;
+  if (bursts) return {main: figure(last, unit, among), rest: `${figure(low, unit, among)} to ${figure(high, unit, among)}, in bursts`};
   if (hertz) return {main: shortHertz(hertz), rest: `${figure(low, unit, among)} to ${figure(high, unit, among)}${duty !== undefined ? `, up ${Math.round(duty * 100)} %` : ""}`};
   const still = swing < 0.004 * Math.max(among, 1e-9);
   return {main: figure(last, unit, among), rest: still ? "steady" : `${figure(least, unit, among)} to ${figure(most, unit, among)}`};

@@ -1,3 +1,4 @@
+import {wheelPan, wheelZoomPixels} from "../wheel-zoom";
 import type {BoardEditor3d, BoardPick} from "../../viewer-3d/board-editor-3d";
 import {Canvas} from "../../state/Canvas";
 import {GridConfig} from "../../state/GridConfig";
@@ -379,12 +380,20 @@ function onPointerLeave(e: PointerEvent) {
 }
 
 function onWheel(e: WheelEvent) {
-  e.preventDefault();
   if (!editor) return;
-  const pixels = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-  // A trackpad's pinch comes as the wheel with Ctrl held, in small steps.
-  const factor = Math.min(2, Math.max(0.5, Math.pow(1.0016, e.ctrlKey ? pixels * 5 : pixels)));
-  editor.zoomAt(factor, e.clientX, e.clientY);
+  const pan = wheelPan(e, editor.canvas);
+  if (pan) {
+    if (drag || pinch) return;
+    editor.startPan(e.clientX, e.clientY);
+    editor.panTo(e.clientX + pan.dx, e.clientY + pan.dy, pan.dx, pan.dy);
+    editor.endPan();
+  } else {
+    const pixels = wheelZoomPixels(e);
+    if (!pixels) return;
+    // A trackpad's pinch comes as the wheel with Ctrl held, in small steps.
+    const factor = Math.min(2, Math.max(0.5, Math.pow(1.0016, e.ctrlKey ? pixels * 5 : pixels)));
+    editor.zoomAt(factor, e.clientX, e.clientY);
+  }
   noteViewMoved();
   // The board moved under a pointer that didn't.
   hoverAt(e);

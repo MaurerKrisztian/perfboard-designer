@@ -1,6 +1,7 @@
 import type {SavedSchematic, SchematicLabelKind, SchematicPoint, SymbolVariant} from "../project-file/schematic/schematic-file";
 import type {SchematicItem} from "../project-file/schematic/schematic-edit";
 import type {RequiredPart} from "../project-file/requirements";
+import type {Program} from "../project-file/programs";
 import type {Rotation} from "../project-file/project-file";
 import type {SchematicHighlight, SchematicTheme} from "../board-render";
 
@@ -25,7 +26,7 @@ export type SchematicTool =
   // pointer, bending once, across first or (`flip`) up or down first.
   | {kind: "wire"; points: SchematicPoint[]; clicks: number[]; flip?: boolean}
   | {kind: "symbol"; symbol: SymbolToPlace}
-  | {kind: "paste"; drawing: SavedSchematic; at: SchematicPoint}
+  | {kind: "paste"; drawing: SavedSchematic; at: SchematicPoint; programs: ReadonlyMap<string, Program>}
   // A net label, power port or ground named `name`. `rotation`: turned by hand (R); absent, it
   // points away from what it lands on.
   | {kind: "label"; label: SchematicLabelKind; name: string; rotation?: Rotation}

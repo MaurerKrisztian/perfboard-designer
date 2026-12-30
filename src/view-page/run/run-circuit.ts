@@ -19,12 +19,13 @@ export interface RunOnPage {
   stop(): void;
 }
 
-/** Runs the board on the page: `image` is its picture in its `box`, `close` what stopping it does. */
-export function runCircuit(options: {project: ProjectFile; picture: BoardPicture; box: HTMLElement; image: HTMLImageElement; close: () => void; failed: (error: unknown) => void}): RunOnPage {
-  const {project, picture, box, image, close} = options;
+/** Runs the board called `name` on the page: `image` is its picture in its `box`, `close` what stopping it
+ *  does. */
+export function runCircuit(options: {project: ProjectFile; name: string; picture: BoardPicture; box: HTMLElement; image: HTMLImageElement; close: () => void; failed: (error: unknown) => void}): RunOnPage {
+  const {project, name, picture, box, image, close} = options;
   const stages = new Set<RunStage>();
   // What it tells comes later than this, once they're all made.
-  const run: RunningCircuit = new RunningCircuit(project, picture, {
+  const run: RunningCircuit = new RunningCircuit(project, name, picture, {
     failed: options.failed,
     built: () => panel.built(),
     told: () => {

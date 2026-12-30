@@ -1,0 +1,201 @@
+WEBVTT
+
+1
+00:00:01.200 --> 00:00:04.750
+This is a real Arduino sketch, running in a simulated circuit.
+
+2
+00:00:05.200 --> 00:00:11.790
+The board, the display, the servo and the lights: none of them exist outside the browser.
+
+3
+00:00:12.133 --> 00:00:15.334
+Perfboard Designer can now simulate microcontrollers.
+
+4
+00:00:15.344 --> 00:00:18.643
+You write the code, and it runs inside your circuit.
+
+5
+00:00:19.542 --> 00:00:20.816
+Let's start small.
+
+6
+00:00:20.826 --> 00:00:24.597
+Here's an Arduino Nano, with nothing connected to it.
+
+7
+00:00:24.607 --> 00:00:26.612
+Open Code, and pick Blink.
+
+8
+00:00:27.163 --> 00:00:27.738
+Press Run.
+
+9
+00:00:27.748 --> 00:00:30.601
+The sketch is compiled right here in the browser,
+
+10
+00:00:30.611 --> 00:00:33.273
+and the light on the board starts to blink.
+
+11
+00:00:35.980 --> 00:00:39.158
+Too slow? Change the delays, and run it again.
+
+12
+00:00:39.168 --> 00:00:43.130
+No cable, and no guessing which port it's on this time.
+
+13
+00:00:44.844 --> 00:00:48.365
+Now add a button, a knob, an LED and a servo.
+
+14
+00:00:48.375 --> 00:00:55.114
+The editor can see which pin each one is on, so it can write a first sketch for you.
+
+15
+00:00:57.828 --> 00:01:02.178
+Run that. Turn the knob, and the servo follows.
+
+16
+00:01:06.460 --> 00:01:08.880
+Press the button, and the LED lights up.
+
+17
+00:01:09.608 --> 00:01:11.725
+Your usual libraries work too.
+
+18
+00:01:11.735 --> 00:01:17.558
+This is a weather sensor and a small display, both using the ones from Adafruit.
+
+19
+00:01:17.759 --> 00:01:23.229
+And here, you control the weather. Make it warmer, and the display keeps up.
+
+20
+00:01:23.730 --> 00:01:27.440
+Or freeze it. It's a cheap way to test for winter.
+
+21
+00:01:28.950 --> 00:01:31.081
+This one is a parking sensor.
+
+22
+00:01:31.091 --> 00:01:37.220
+It measures the distance with ultrasound, and warns you with lights and a buzzer.
+
+23
+00:01:37.420 --> 00:01:39.130
+So let's drive towards the wall.
+
+24
+00:01:50.989 --> 00:01:56.699
+The plotter draws everything the sketch prints, so you can see exactly how close that was.
+
+25
+00:01:57.433 --> 00:01:59.016
+This is my favourite.
+
+26
+00:01:59.026 --> 00:02:03.795
+Two boards, each with its own sketch, and no wire between them.
+
+27
+00:02:03.805 --> 00:02:05.623
+Just two small radios.
+
+28
+00:02:05.833 --> 00:02:09.933
+Turn the knob on the left, and the servo on the right moves with it.
+
+29
+00:02:11.342 --> 00:02:18.162
+Displays and keypads work too. This is a code lock, so let's take a guess.
+
+30
+00:02:19.656 --> 00:02:28.246
+No. But we do have the source code, so let's just read it. 2580.
+
+31
+00:02:32.027 --> 00:02:33.417
+And we're in.
+
+32
+00:02:34.742 --> 00:02:40.292
+This one watches over a greenhouse. If it gets too hot in there, it sends you a text.
+
+33
+00:02:40.492 --> 00:02:45.802
+So let's turn up the heat. And there's the message, on the phone.
+
+34
+00:02:47.611 --> 00:02:51.881
+And when you make a mistake, it tells you what's wrong, in plain words.
+
+35
+00:02:52.082 --> 00:02:58.352
+Here, it's a missing semicolon. It's always a semicolon. One click, and it's fixed.
+
+36
+00:02:59.479 --> 00:03:06.629
+Remember the weather station? This one's got an ESP32. And it's hosting its own website.
+
+37
+00:03:06.830 --> 00:03:09.030
+Here's the page, served by the sketch.
+
+38
+00:03:09.040 --> 00:03:12.620
+Same temperature, same humidity. Now watch the little lamp.
+
+39
+00:03:12.821 --> 00:03:15.611
+Click here, and it lights up on the board.
+
+40
+00:03:15.621 --> 00:03:19.571
+Press the button on the board, and the page updates, too.
+
+41
+00:03:20.714 --> 00:03:25.304
+Here's a puzzle. Which line of code makes these lights chase each other?
+
+42
+00:03:26.056 --> 00:03:28.417
+Trick question. It's two chips.
+
+43
+00:03:28.427 --> 00:03:34.006
+A 555 timer makes the pulses, and a 4017 counter moves the light along.
+
+44
+00:03:34.207 --> 00:03:35.508
+Slow it down.
+
+45
+00:03:35.518 --> 00:03:41.759
+Each time the orange trace goes high, the next light comes on.
+
+46
+00:03:41.769 --> 00:03:44.237
+That's the whole trick.
+
+47
+00:03:45.933 --> 00:03:52.833
+There's also GPS, Bluetooth, memory cards, infrared remotes, and plenty more to try.
+
+48
+00:03:53.366 --> 00:03:58.927
+You can run sketches on boards like the Arduino Nano, the Micro, and the ESP32 DevKit.
+
+49
+00:03:58.937 --> 00:04:03.556
+The simulator's in beta, so check your circuit on real hardware, too.
+
+50
+00:04:03.833 --> 00:04:10.103
+It's free, and it runs in your browser. Place a Nano, press U, and see what it does.

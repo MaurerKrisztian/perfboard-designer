@@ -20,7 +20,7 @@ export interface PublishedPost {
 export const fetchOwnPosts = () => call<OwnPosts>("GET", "/account/builds");
 export const fetchOwnPost = (id: string) => call<{post: EditablePost}>("GET", `/account/builds/${encodeURIComponent(id)}`).then(answer => answer.post);
 export const deleteOwnPost = (id: string) => call<unknown>("DELETE", `/account/builds/${encodeURIComponent(id)}`);
-export const markReactionsSeen = () => call<unknown>("POST", "/account/builds/seen");
+export const markNewsSeen = () => call<unknown>("POST", "/account/builds/seen");
 
 // Publishes a post, or with an `id` changes that one.
 export function sendPost(post: SentPost, files: PostFiles, {id, ...sending}: {id?: string; onProgress?: (sent: number) => void; signal?: AbortSignal} = {}): Promise<PublishedPost> {

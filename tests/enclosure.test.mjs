@@ -241,3 +241,123 @@ test("Fit includes off-board parts and rejects unsafe panel cuts", () => {
   assert.ok(plan.depth > board.depth + 20);
   assert.ok(plan.errors.every(Boolean));
 });
+
+const {editPanels} = await vite.ssrLoadModule("/src/project-file/edit-panels.ts");
+const {enclosureBoard} = await vite.ssrLoadModule("/src/viewer-3d/enclosure/panel.ts");
+const {breadboardProject} = await vite.ssrLoadModule("/src/project-file/layouts.ts");
+const addDisplay = project => editPanels(project, {action: "add", name: "Display", type: "stripboard", x: 34, y: 3, cols: 14, rows: 11});
+const controllerCase = {...DEFAULT_ENCLOSURE, wall: 2.6};
+const displayCase = {...DEFAULT_ENCLOSURE, widthOffset: 3, depthOffset: 1, color: "#123456", openings: [
+  {face: "lid", shape: "rectangle", width: 8, height: 6, u: 2, v: -1},
+  {face: "right", shape: "round", width: 4, height: 4, u: 1, v: 6},
+]};
+
+test("Board designs follow panel IDs through renaming, moving, rotating, removal and reuse", () => {
+  const pair = addDisplay({...stock, enclosure: controllerCase});
+  assert.equal(pair.enclosure, undefined);
+  assert.deepEqual(pair.enclosures, {A: controllerCase});
+  pair.enclosures.B = displayCase;
+  const moved = editPanels(pair, {action: "update", id: "B", x: 52, name: "Screen"});
+  assert.deepEqual(moved.enclosures, pair.enclosures);
+  const rotate = p => editPanels(p, {action: "update", id: "B", rotate: true});
+  const rotated = rotate(moved);
+  assert.equal(rotated.enclosures.B.widthOffset, 1);
+  assert.deepEqual(rotated.enclosures.B.openings, [
+    {face: "lid", shape: "rectangle", width: 6, height: 8, u: 1, v: 2},
+    {face: "front", shape: "round", width: 4, height: 4, u: -1, v: 6},
+  ]);
+  assert.deepEqual(rotate(rotate(rotate(rotated))).enclosures, pair.enclosures);
+  const single = editPanels(pair, {action: "remove", id: "A"});
+  assert.equal(single.enclosures, undefined);
+  assert.deepEqual(single.enclosure, displayCase);
+  assert.deepEqual(addDisplay(single).enclosures, {A: displayCase});
+  const three = editPanels(pair, {action: "add"});
+  const removed = editPanels(three, {action: "remove", id: "B"});
+  assert.deepEqual(addDisplay(removed).enclosures, {A: controllerCase});
+  assert.deepEqual(pair.enclosures, {A: controllerCase, B: displayCase});
+});
+
+test("The reader keeps only valid panel designs, migrates legacy files and excludes breadboard views", () => {
+  const pair = addDisplay(stock);
+  const read = raw => readProjectFile(JSON.parse(JSON.stringify(raw))).project;
+  assert.deepEqual(read({...pair, enclosure: controllerCase}).enclosures, {A: controllerCase});
+  assert.equal(read({...pair, enclosures: {A: null, B: [1], C: controllerCase}}).enclosures, undefined);
+  const opened = read({...pair, enclosures: {A: {wall: 500}, B: displayCase, C: controllerCase}});
+  assert.equal(opened.version, 19);
+  assert.deepEqual(opened.enclosures, {A: {...DEFAULT_ENCLOSURE, wall: 6}, B: displayCase});
+  assert.deepEqual(read(opened).enclosures, opened.enclosures);
+  assert.equal(breadboardProject(opened).enclosures, undefined);
+  assert.equal(read({...stock, enclosures: opened.enclosures}).enclosures, undefined);
+});
+
+test("Preview and printable solids use only the selected panel, with local parts, cuts and bends", () => {
+  const pair = addDisplay(stock);
+  const [a, b] = pair.board.panels;
+  b.cuts.push([3, 5]);
+  pair.pads.push({at: [36, 4], note: "Input"});
+  pair.placedStandardComponents.push(
+    {ref: "D1", instanceId: "led-a", definitionId: "led", from: [2, 1], to: [3, 1]},
+    {ref: "D2", instanceId: "led-b", definitionId: "led", from: [40, 8], to: [41, 8]});
+  pair.placedAdvancedComponents.push({ref: "J1", definitionId: "header-pins", at: [35, 10], cols: 3, rows: 1, rotation: 0});
+  pair.placedIcs.push({ref: "U1", name: "test", instanceId: "ic", at: [35, 4], pinDescription: {}, widthPin: 4, heightPin: 4, rotation: 0});
+  pair.wires.push({from: [2, 2], to: [36, 4]}, {from: [35, 3], via: [[36, 3]], to: [36, 4], side: "bottom"});
+  const left = enclosureBoard(pair, a);
+  const right = enclosureBoard(pair, b);
+  assert.equal(left.external, 1);
+  assert.equal(right.external, 1);
+  assert.deepEqual(left.board.wires, []);
+  assert.deepEqual(right.board.wires, [{from: [1, 0], via: [[2, 0]], to: [2, 1], side: "bottom"}]);
+  assert.deepEqual(right.board.pads, [{at: [2, 1], note: "Input"}]);
+  assert.deepEqual(right.board.board.cuts, [[3, 5]]);
+  assert.deepEqual(right.board.placedIcs[0].at, [1, 1]);
+  assert.deepEqual(right.board.placedAdvancedComponents[0].at, [1, 7]);
+  assert.deepEqual(right.board.placedStandardComponents[0].from, [6, 5]);
+  assert.deepEqual(pair.placedIcs[0].at, [35, 4]);
+  for (const [view, id] of [[left, "led-a"], [right, "led-b"]]) {
+    const layout = measure(view.board);
+    assert.deepEqual(layout.ports.map(port => port.id), [id]);
+    const plan = planCase(layout, DEFAULT_ENCLOSURE);
+    const parts = buildCase(cad, plan);
+    checkMesh(printSTL(parts, plan, "both"), parts.volume);
+    parts.base.dispose();
+    parts.lid.dispose();
+  }
+});
+
+test("The editor saves a session in one undo step and restores both designs on undoing board removal", async () => {
+  Object.defineProperty(globalThis, "localStorage", {configurable: true, value: {getItem: () => null, setItem() {}, removeItem() {}}});
+  globalThis.matchMedia = () => ({matches: false});
+  globalThis.window = {clearTimeout, setTimeout};
+  const load = name => vite.ssrLoadModule(`/src/features/${name}.ts`);
+  const {loadProject} = await load("project/load-project");
+  const {getSaveJson, boardSnapshot} = await load("project/save-project");
+  const {saveEnclosures} = await load("project/enclosure");
+  const {undo, redo} = await load("project/undo-redo");
+  const {changePanels} = await load("panels");
+  const {switchLayout} = await load("layouts");
+  const designs = {A: controllerCase, B: displayCase};
+  loadProject(addDisplay(stock));
+  saveEnclosures(designs);
+  undo();
+  assert.equal(getSaveJson().enclosures, undefined);
+  redo();
+  assert.deepEqual(getSaveJson().enclosures, designs);
+  assert.equal(changePanels({action: "remove", id: "A"}), undefined);
+  assert.deepEqual(getSaveJson().enclosure, displayCase);
+  assert.equal(getSaveJson().enclosures, undefined);
+  undo();
+  assert.deepEqual(getSaveJson().enclosures, designs);
+  assert.equal(getSaveJson().enclosure, undefined);
+  switchLayout("breadboard");
+  assert.equal(boardSnapshot().enclosures, undefined);
+  assert.deepEqual(getSaveJson().enclosures, designs);
+  saveEnclosures({B: displayCase});
+  assert.deepEqual(getSaveJson().enclosures, {B: displayCase});
+  undo();
+  const saved = JSON.parse(JSON.stringify(getSaveJson()));
+  loadProject(stock);
+  assert.equal(getSaveJson().enclosures, undefined);
+  assert.equal(getSaveJson().enclosure, undefined);
+  loadProject(saved);
+  assert.deepEqual(getSaveJson().enclosures, designs);
+});

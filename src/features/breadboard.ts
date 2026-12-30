@@ -138,6 +138,7 @@ export function otherLayoutProject(): ProjectFile | undefined {
   const project: ProjectFile = {...boardSnapshot(), ...savedLayout(held)};
   delete project.build;
   delete project.enclosure;
+  delete project.enclosures;
   return {...project, version: fileVersionFor(project)};
 }
 

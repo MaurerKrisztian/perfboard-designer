@@ -16,15 +16,18 @@ import {usePhoneLayout} from "../hooks/use-media-query";
 import {cx} from "../lib/class-names";
 import {activeLayoutName} from "../../features/layouts";
 import {datasheetFor} from "../../parts/datasheets";
+import {selectedMicrocontroller} from "../../features/programs";
 import {openDatasheet} from "../lib/open-datasheet";
+import {openProgram} from "../program/program-store";
 
 // What can be done to what's selected on the schematic, as a bar floating over its bottom edge,
 // as the board's selection bar: only what applies, so a finger has every action a key gives.
 
-type Action = "edit" | "unlock" | "turn" | "mirror" | "place" | "show" | "datasheet" | "duplicate" | "delete";
+type Action = "program" | "edit" | "unlock" | "turn" | "mirror" | "place" | "show" | "datasheet" | "duplicate" | "delete";
 
 // `short`: the label under the icon on a phone, where the bar is narrow.
 const ACTIONS: Record<Action, {icon: IconName; label: string; short?: string; title: string}> = {
+  program: {icon: "code", label: "Program", title: "Write what it does, as an Arduino sketch, and run it in the circuit (U)"},
   edit: {icon: "pencil", label: "Edit", title: "Its value, ref and pins (double-click)"},
   unlock: {icon: "unlock", label: "Unlock", title: "Unlock this part to move it"},
   turn: {icon: "rotate", label: "Turn", title: "A quarter turn (R)"},
@@ -60,7 +63,7 @@ function selection(): {label: string; actions: Action[]} {
     const onBoard = PartState.parts.some(part => part.instanceId === symbol.id);
     return {
       label: `${symbol.ref} ${value ?? planName(symbol.part)}`,
-      actions: ["edit", ...(symbol.locked ? ["unlock"] : ["turn", "mirror"]) as Action[], onBoard ? "show" : "place",
+      actions: [...(selectedMicrocontroller() ? ["program"] : []) as Action[], "edit", ...(symbol.locked ? ["unlock"] : ["turn", "mirror"]) as Action[], onBoard ? "show" : "place",
         ...(selectedDatasheet() ? ["datasheet"] : []) as Action[], "duplicate", "delete"],
     };
   }
@@ -76,6 +79,8 @@ function selection(): {label: string; actions: Action[]} {
 function run(action: Action) {
   const [item] = SchematicState.selected;
   switch (action) {
+    case "program":
+      return openProgram(selectedMicrocontroller());
     case "edit":
       if (item) void editSchematicItem(item);
       return;

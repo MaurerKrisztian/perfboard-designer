@@ -1,3 +1,4 @@
+import {savedEnclosures} from "../../project-file/enclosure";
 import {withPanelCuts} from "../../project-file/panels";
 import {DotState} from "../../state/DotState";
 import {LineState} from "../../state/LineState";
@@ -12,9 +13,11 @@ import {BoardState} from "../../state/BoardState";
 import {LayoutContents, LayoutState} from "../../state/LayoutState";
 import {hasLayoutItems, LayoutEntries} from "../../project-file/layouts";
 import {breadboardBoard, DEFAULT_BREADBOARD_SIZE} from "../../project-file/breadboard";
+import {partRefs, savedPrograms} from "../../project-file/programs";
 import {ProjectState} from "../../state/ProjectState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
+import {ProgramState} from "../../state/ProgramState";
 import {RequirementsState} from "../../state/RequirementsState";
 import {SchematicState} from "../../state/SchematicState";
 import type {ILine} from "../../interfaces/line.interface";
@@ -125,11 +128,10 @@ function circuit() {
 // Use only the layouts and circuit going into this file when checking the catalog's links.
 function asProject(entries: LayoutEntries, withBuild: boolean, breadboard?: SavedBreadboardLayout): ProjectFile {
   const build = withBuild ? BuildState.plan : undefined;
-  const enclosure = withBuild ? ProjectState.enclosure : undefined;
   const project = {
     ...circuit(),
     ...(build ? {build} : {}),
-    ...(enclosure ? {enclosure} : {}),
+    ...(withBuild ? savedEnclosures(entries.board, ProjectState.enclosures) : {}),
     ...entries,
     ...(breadboard ? {breadboard} : {}),
   };
@@ -155,8 +157,19 @@ export function getSaveJson(): ProjectFile {
   const held = LayoutState.held && savedLayout(LayoutState.held);
   const board = LayoutState.active === "board" || !held ? active : held;
   const breadboard = LayoutState.active === "breadboard" ? active : held;
-  if (!breadboard || breadboard === board || breadboard.board.type !== "breadboard" || !keepsBreadboard(breadboard)) return asProject(board, true);
-  return asProject(board, true, {...breadboard, board: breadboard.board});
+  const second = breadboard && breadboard !== board && breadboard.board.type === "breadboard" && keepsBreadboard(breadboard)
+    ? {...breadboard, board: breadboard.board} : undefined;
+  const project = asProject(board, true, second);
+  // Only a full project carries source code. Drawing, routing and net checks use boardSnapshot()
+  // and should not have to process a large sketch on each redraw or keystroke.
+  if (ProgramState.programs.size) {
+    const programs = savedPrograms(ProgramState.programs, partRefs(project));
+    if (programs) {
+      project.programs = programs;
+      project.version = fileVersionFor(project);
+    }
+  }
+  return project;
 }
 
 // The layout open as a project file of its own (layouts.ts's layoutProject()): the board or the

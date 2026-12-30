@@ -71,9 +71,12 @@ export interface Post extends PostCard {
   details: BoardDetails;
 }
 
+// Whether the author `a` looks after the site's builds.
+export const IS_MODERATOR = "EXISTS (SELECT 1 FROM buildModerators m WHERE m.sub = a.sub)";
+
 const CARD_COLUMNS = `p.id, p.slug, p.status, p.title, p.summary, p.tags, p.built, p.boardType, p.parts, p.wires, p.createdAt, p.updatedAt,
   p.publishedAt, p.reviewedAt, p.featuredAt, p.reactions, p.reactionTotal, p.opened, p.photos, p.files, a.name AS authorName, a.handle AS authorHandle,
-  EXISTS (SELECT 1 FROM buildModerators m WHERE m.sub = a.sub) AS authorModerator`;
+  ${IS_MODERATOR} AS authorModerator`;
 const POST_COLUMNS = `${CARD_COLUMNS}, p.hidden, p.authorId, p.boardHash, p.projectId, p.note, p.flags, p.reports, p.seenReactions, p.views, p.story, p.details`;
 const FROM = "FROM posts p JOIN authors a ON a.id = p.authorId";
 // What the site lists: approved, by nobody blocked.
@@ -225,6 +228,8 @@ export class Posts {
       ["DELETE FROM postTags WHERE postId = ?", id],
       ["DELETE FROM reactions WHERE postId = ?", id],
       ["DELETE FROM reports WHERE postId = ?", id],
+      ["DELETE FROM commentReports WHERE commentId IN (SELECT id FROM comments WHERE postId = ?)", id],
+      ["DELETE FROM comments WHERE postId = ?", id],
       ["DELETE FROM posts WHERE id = ?", id],
     ];
   }

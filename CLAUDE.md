@@ -270,6 +270,9 @@ after them on the dev server, so a rule there changing a shared class names that
 - `moderate/index.html` — looking after published builds, for the site's maintainers, `noindex`
   (`src/moderate-page/`, Build posts below). ESLint lets it import the editor's account, ask dialog and plain
   components, nothing that knows a board.
+- `sign-in/index.html` — where the builds site's readers sign in, in a small window it opens, or sign out, `noindex`
+  (`src/sign-in-page/`, Build posts below). It tells only the builds site, and goes back only there. ESLint keeps the
+  editor out of it, but for the account API and Google's button.
 - `privacy/index.html` — the privacy policy, JS-free but for the consent banner (on the landing's
   and the guide's styles), linked from every page's footer, the editor's Help menu and the Sign in
   dialog, and named in the Google sign-in's consent screen. When a change alters what the site
@@ -920,7 +923,7 @@ running Claude session keeps the old build until it reconnects.
 
 **Build posts** (optional, `docs/build-posts.md`: setup, moderating, rules, API, costs): a signed-in user
 publishes what they built as a page with photos, its story and a copy of the board, on
-`https://builds.perfboarddesigner.com`, for readers to react to and search engines to find. "Build post" in the
+`https://builds.perfboarddesigner.com`, for readers to react to and comment on and search engines to find. "Build post" in the
 code, so it isn't mistaken for the build guide; "community build" or "build" on screen. What the editor and
 the Worker agree on is pure, in `src/project-file/build-post.ts` (limits, `postProblem()`, `boardProblem()`, tags, addresses,
 suggested words, `publicBoard()`, the shapes sent; tested by `tests/build-post.test.mjs`) and
@@ -945,8 +948,15 @@ size in D1. Only live posts are in the gallery, the sitemap and search engines; 
 work by link, `noindex`; removed and deleted ones answer 410. A page nobody would search for (a tag with fewer
 than 3 posts) stays `noindex`. **Moderating** is the `moderate/` page over `/admin/builds…` (`moderation.ts`),
 for `ADMIN_EMAILS`: every post waits until it's approved, or, by its Settings, only those with something
-suspicious (`flags.ts`); a trusted author's go live at once; every change can be undone. Readers react and
-report without an account (`readers.ts`, `visitors.ts`: counted by hashes that say nothing of who they are). What a post
+suspicious (`flags.ts`); a trusted author's go live at once; every change can be undone. Readers report
+without an account (`readers.ts`, `visitors.ts`: a hash that says nothing of who they are). **Reactions and comments** take
+one: the site knows it by the identity cookie (`siteVisitor()`, good for that and nothing else), and whoever isn't signed
+in gets the main site's `sign-in/` page in a small window. A reaction is one per account and kind (`reactions.ts`). A page is
+the same for everyone, so its script asks which are the reader's. It has the comments as everyone
+sees them and the script gets the list and form again for whoever's signed in (`comment-requests.ts`,
+`site/comments-section.ts` making both). Comments go live at once (the Settings can
+have suspicious ones or all of them wait), any moderator approves or takes down others' (`comment-moderation.ts`, `moderate/`'s Comments), and a build's
+author sees how many are new in My Builds. Whoever comments has a row in `authors`, published or not. What a post
 keeps about people is in the privacy policy: change the two together.
 
 **Nets** (`src/project-file/nets.ts`): which pins the board connects, computed from a project file
@@ -1067,13 +1077,32 @@ canvases, scope, sound), shared by the editor's `src/features/simulation/` and `
 those and `mcp/` (the simulator only, its `simulate` tool, `mcp/src/tools/simulate-tool.ts`): ESLint holds it.
 Nothing of it is in the file; settings are this browser's (`project-simulation:<id>`). It's loaded when it's
 first asked for, so `simulate-mode.ts` and `simulation-state.ts` import only its types. The live 3D layer is
-`src/viewer-3d/live-circuit.ts`, which knows nothing of simulation. Not simulated: a dev board's program (its
-pins are set by hand), data between modules, what displays show. A new catalog part gets a model in
+`src/viewer-3d/live-circuit.ts`, which knows nothing of simulation. An AVR or ESP32 dev board runs its sketch (Programs below); the other 32-bit ones' pins are set by hand. A new catalog part gets a model in
 `models/` and a test. The circuits to try it on are the example projects (File › Open Example Project,
 `ExampleProjectsDialog.tsx`; a card's Run opens one running): every `examples/*.json`, taken in by
 `src/features/project/example-projects.ts` when they're asked for, so a new one is a file put there, with its
 order, group, name and line in `examples/index.json` (else it's under More, by its file name). Those in `BUILT` (`tests/simulation-examples.test.mjs`) have a schematic, a board and a breadboard, wired the same and
 drawn tidily by hand: keep them so.
+
+**Programs** (Code, U; ARCHITECTURE.md, Programs): a microcontroller part holds an Arduino sketch, compiled in the
+page and run inside the simulated circuit. Which parts take one, and their pins, is `src/parts/microcontrollers.ts`'s
+alone to say. In the file it's the optional `programs` (`src/project-file/programs.ts`: code, more files, clock,
+registry libraries, by the part's `instanceId`; requires version 20 when present). `src/arduino/` is the compiler: GCC,
+its assembler and its linker built to WebAssembly (`assets/arduino/`, made only by `tools/arduino/`, never by hand;
+GPL and LGPL, so `assets/arduino/README.txt` must go on saying where the sources are), with no server; `src/sketch-worker/` runs it
+in a worker and keeps what it made. `src/emulator/` is the chips, pure: `avr/` (ATmega328P, 2560, 32U4, ATtiny) runs
+sketches compiled for them; `rv32/` is one virtual RISC-V chip that stands for every ESP32. Its Arduino core is ours (`tools/arduino/rv32/`,
+packs by `make-packs.mjs`'s `rv32` step): Espressif's names, versions 2 and 3, over calls numbered in `emulator/rv32/calls.ts` and
+`rv32/chip/chip.h` (keep them the same). Its WiFi is simulated (any network name, no internet, nothing ever fetched for real), and the pages a sketch
+serves open in the Web page tab (`simulation-player/network.ts`, `web-page/`): in a sandboxed frame inside another, as they're
+anyone's, never with `allow-same-origin`. In the circuit (`src/simulation/models/programs.ts`,
+`engine/quick.ts`) programs run ahead to the end of each solver step, each change on a pin at its own time: a model that
+alters the circuit (`Pull.set`, `alter`) stops them for a step, so alter only what really changes. What a program talks
+to is a model that watches the lines and pulls them (`models/buses.ts`; a byte on hardware SPI or I2C goes whole when
+nobody unknown listens, `whole-bytes.ts`), and what displays show is `simulation-view/draw-screens.ts`. The UI is
+`src/ui/program/` (lazy but for `ProgramDock.tsx` and `ProgramButton.tsx`), the starters and examples fitted to what's
+wired `src/sketches/`, and the shared board page shows, runs and downloads sketches too (`src/view-page/sketches.ts`,
+`run/run-programs.ts`, `run/run-parts.ts`). Not done: programs through MCP, the other 32-bit boards (Pico, STM32, ESP8266…: `canCompile()` false).
 
 **Component list** (`src/project-file/part-list.ts`): the parts as a bill of materials, from a
 project file alone like the nets: each part's ref, catalog name, value with its unit (an LED's

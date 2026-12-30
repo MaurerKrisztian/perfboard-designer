@@ -71,8 +71,8 @@ const quoted = (volts: number) => `${Number(volts.toFixed(2))} V`;
 
 /** The circuit's supplies, those `added` by hand among them, so that nothing is taken to be there for
  *  what they feed. */
-export function findPower(netlist: SimNetlist, added: SimSupply[] = []): CircuitPower {
-  return new PowerFinder(netlist, added).find();
+export function findPower(netlist: SimNetlist, added: SimSupply[] = [], programs?: ReadonlyMap<string, unknown>): CircuitPower {
+  return new PowerFinder(netlist, added, programs).find();
 }
 
 class PowerFinder {
@@ -86,15 +86,16 @@ class PowerFinder {
   // The nets a signal generator is on: a connector there is where a signal comes in.
   private readonly signals: ReadonlySet<number>;
 
-  constructor(private readonly netlist: SimNetlist, private readonly added: SimSupply[]) {
+  constructor(private readonly netlist: SimNetlist, private readonly added: SimSupply[], programs?: ReadonlyMap<string, unknown>) {
     const {nets, parts} = netlist;
     this.signals = new Set(added.filter(supply => supply.wave).map(supply => supply.plus.net));
-    // A chip or a dev board nothing is wired to has no part in the circuit: it neither asks for a supply
-    // nor gives one by its USB. A battery still to be wired is a supply all the same.
+    // A sketch can use a board's USB supply, serial port and LEDs without any external wiring.
+    // Leave unused boards and bare chips out of the supply search as before.
     const wired = (part: SimPart) => part.pins.some(pin => nets[pin.net].pins.length > 1);
     this.roles = parts.map(part => {
       const role = modelFor(part)?.power?.(part) ?? {};
-      return wired(part) || (role.source && !role.source.spare) ? role : {};
+      const standalone = role.source?.kind === "usb" && programs?.has(part.id);
+      return wired(part) || standalone || (role.source && !role.source.spare) ? role : {};
     });
     this.onward = nets.map(() => []);
     this.roles.forEach(({passes = [], gives = []}, i) => {

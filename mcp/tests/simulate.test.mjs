@@ -153,3 +153,18 @@ test("only an explicit server opt-in exposes simulate, its instructions and its 
   assert.deepEqual(await check({simulationFlag: "1"}, true), usual);
   assert.deepEqual(await check({simulationFlag: "0", autoplaceEffort: "fast"}, false), usual);
 });
+
+test("an MCP board edit preserves a microcontroller's sketch and its extra files", async () => {
+  const programs = [{part: "nano-1", ref: "U1", code: '#include "pins.h"\nvoid setup() {}\nvoid loop() {}', files: [{name: "pins.h", code: "#define LED 13"}]}];
+  const project = {
+    version: 18, board: {type: "perfboard", cols: 30, rows: 24}, pads: [], wires: [], programs,
+    placedIcs: [{ref: "U1", instanceId: "nano-1", name: "Arduino Nano", widthPin: 7, heightPin: 15, rotation: 0, pinDescription: {}, at: [3, 3]}],
+    placedStandardComponents: [], placedAdvancedComponents: [], customIcs: [],
+  };
+  const ops = [{op: "add_part", ref: "R1", part: "resistor", from: [16, 3], to: [20, 3], value: "220"}];
+  const projectId = idIn(await call("edit_project", {project, ops}));
+  const {project: edited} = JSON.parse(await call("get_project", {projectId}));
+  assert.equal(edited.placedStandardComponents[0].ref, "R1");
+  assert.equal(edited.version, 20);
+  assert.deepEqual(edited.programs, programs);
+});

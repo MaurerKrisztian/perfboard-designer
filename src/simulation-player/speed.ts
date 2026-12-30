@@ -57,10 +57,15 @@ export function speedAdvice(circuit: SimulationCircuit, frame: SimulationFrame, 
   return undefined;
 }
 
-// The net that goes round the fastest of those the scope is on, else of all.
+// The net that goes round the fastest of those the scope is on, else of all. What a program does fast is
+// meant to be, so its nets count only when they were picked to be looked at.
 function fastestNet(circuit: SimulationCircuit, frame: SimulationFrame, {ranges}: Lookout, channels: ScopeChannel[]): {net: number; hertz: number} | undefined {
   const moves = (net: number) => frame.hertz[net] > 0 && (frame.high[net] - frame.low[net] > MOVES || ranges.high[net] - ranges.low[net] > MOVES);
-  const onScope = channels.flatMap(channel => channelNet(circuit, channel) ?? []);
-  const nets = onScope.some(moves) ? onScope : circuit.nets.map((_, i) => i);
+  const programs = (net: number) => circuit.nets[net].pins.some(([part]) => circuit.parts[part].program === "runs");
+  const onScope = channels.flatMap(channel => {
+    const net = channelNet(circuit, channel);
+    return net === undefined || (channel.auto && programs(net)) ? [] : [net];
+  });
+  const nets = onScope.some(moves) ? onScope : circuit.nets.flatMap((_, i) => programs(i) ? [] : [i]);
   return nets.filter(moves).map(net => ({net, hertz: frame.hertz[net]})).sort((a, b) => b.hertz - a.hertz)[0];
 }

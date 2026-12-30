@@ -68,6 +68,12 @@ export const REACTIONS = [
 export type ReactionId = typeof REACTIONS[number]["id"];
 export type ReactionCounts = Partial<Record<ReactionId, number>>;
 export const isReaction = (value: unknown): value is ReactionId => REACTIONS.some(({id}) => id === value);
+// How a build's reactions stand, for whoever looks at its page: `mine` are their own.
+export interface BuildStanding {
+  reactions: ReactionCounts;
+  mine: ReactionId[];
+  signedIn: boolean;
+}
 
 // Why a reader reports a post.
 export const REPORT_REASONS = [
@@ -79,6 +85,34 @@ export const REPORT_REASONS = [
 ] as const;
 export type ReportReason = typeof REPORT_REASONS[number]["id"];
 export const isReportReason = (value: unknown): value is ReportReason => REPORT_REASONS.some(({id}) => id === value);
+
+// A comment on a post, by whoever is signed in. Its text is the small part of Markdown a story uses (description.ts),
+// where a part's name finds that part on the board's picture.
+export const COMMENT_LIMITS = {
+  text: {min: 2, max: 2000},
+  images: 3, imageSide: 1280, imageBytes: 400_000,
+  // The latest a post's page shows.
+  shown: 200,
+  // For one account, in 24 hours.
+  perDay: 30,
+} as const;
+
+// What has become of a comment.
+//   waiting   only its writer sees it, until a moderator has looked
+//   live      on the post's page
+//   removed   taken down by a moderator: only its writer sees that it was
+export type CommentStatus = "waiting" | "live" | "removed";
+
+// Made of the same letters as a post's id.
+export const COMMENT_ID = /^[a-km-np-z2-9]{8}$/;
+
+// Why a reader reports a comment.
+export const COMMENT_REPORT_REASONS: readonly {id: ReportReason; label: string}[] = [
+  {id: "spam", label: "Spam or advertising"},
+  {id: "rude", label: "Rude or not suitable"},
+  {id: "unsafe", label: "Dangerous advice"},
+  {id: "other", label: "Something else"},
+];
 
 // A picture on a post: its two copies are files under <site>/media/<post id>/.
 export interface PostPhoto {
@@ -133,6 +167,9 @@ export interface OwnPost {
   reactions: ReactionCounts;
   // Reactions since the author last looked at their list.
   newReactions: number;
+  // Other people's comments on its page, and how many of them came since then. An older server says neither.
+  comments?: number;
+  newComments?: number;
   views: number;
   // How often a copy was opened in the editor.
   opened: number;
@@ -298,6 +335,12 @@ const oneLine = (value: unknown, max: number) =>
   // eslint-disable-next-line no-control-regex
   typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim() : "";
 
+// Text of several lines as it's kept: characters nobody can see taken out, no more than two empty lines together.
+const severalLines = (value: unknown) => typeof value === "string"
+  // eslint-disable-next-line no-control-regex
+  ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, "").replace(/\n{4,}/g, "\n\n\n").trim()
+  : "";
+
 // A caption as it's kept.
 export const keptCaption = (value: unknown) => oneLine(value, POST_LIMITS.caption) || undefined;
 
@@ -307,14 +350,24 @@ export function tidyPostText(raw: Partial<Record<keyof PostText, unknown>>): Pos
   return {
     title: oneLine(raw.title, POST_LIMITS.title.max),
     summary: oneLine(raw.summary, POST_LIMITS.summary.max),
-    story: typeof raw.story === "string"
-      // eslint-disable-next-line no-control-regex
-      ? raw.story.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, "").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, POST_LIMITS.story.max)
-      : "",
+    story: severalLines(raw.story).slice(0, POST_LIMITS.story.max),
     tags: keptTags(raw.tags),
-    author: oneLine(raw.author, POST_LIMITS.author.max),
+    author: keptAuthorName(raw.author),
     built: raw.built === true,
   };
+}
+
+// The public name on an account's posts and comments, as it's kept.
+export const keptAuthorName = (value: unknown) => oneLine(value, POST_LIMITS.author.max);
+
+// A comment as it's kept. Not cut to its limit, as a story is: half an answer is worse than being asked for a shorter one.
+export const keptComment = severalLines;
+
+// Why a comment can't be posted as it is; undefined when it can.
+export function commentProblem(text: string): string | undefined {
+  const {min, max} = COMMENT_LIMITS.text;
+  if (storyText(text).length < min) return "Write something first.";
+  return text.length > max ? `That's ${text.length.toLocaleString("en")} characters. A comment can have up to ${max.toLocaleString("en")}.` : undefined;
 }
 
 export type PostField = "title" | "summary" | "story" | "author" | "photos" | "tags" | "board";

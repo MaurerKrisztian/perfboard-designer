@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DatabaseSync} from "node:sqlite";
 import {after, test} from "node:test";
 import {createServer} from "vite";
+import {storageOf} from "./fixtures/builds-storage.mjs";
 
 // The rules of a published build, which the editor and the server share, and how the builds site writes what people
 // send it (docs/build-posts.md).
@@ -94,7 +94,7 @@ test("nothing anybody writes can become markup", () => {
   assert.ok(!scriptJson({name: "</script><b>"}).text.includes("<"));
 });
 
-const {editDraft, draftBoard} = await vite.ssrLoadModule("/src/features/build-posts/post-draft.ts");
+const {editDraft, draftBoard, sendsBoard} = await vite.ssrLoadModule("/src/features/build-posts/post-draft.ts");
 const {robots, sitemap} = await vite.ssrLoadModule("/mcp/src/build-posts/site/feeds.ts");
 const {galleryPage, searchPage} = await vite.ssrLoadModule("/mcp/src/build-posts/site/gallery-pages.ts");
 const {postPage} = await vite.ssrLoadModule("/mcp/src/build-posts/site/post-page.ts");
@@ -120,9 +120,30 @@ test("editing another project keeps its snapshot and never attaches a different 
   assert.deepEqual(editDraft(published, "original", {}, {...open, projectId: "original"}).photos, open.photos);
 });
 
+test("updating from a copy requires opt-in and keeps the post and project separate", () => {
+  const copy = example("perfboard-555-blinker");
+  const draft = editDraft(published, "copy", {});
+  assert.equal(sendsBoard(draft, copy), false);
+  const selected = {...draft, updateBoard: true};
+  assert.equal(draftBoard(selected, copy), copy);
+  assert.equal(sendsBoard(selected, copy), true);
+  assert.equal(selected.projectId, undefined);
+  assert.equal(selected.post.id, published.id);
+  assert.equal(editDraft(published, "other", {}, selected).updateBoard, false);
+});
+
+test("board updates compare against the published snapshot and ignore private descriptions", () => {
+  const board = post.publicBoard(published.board);
+  const draft = editDraft({...published, board}, "original", {});
+  assert.equal(sendsBoard(draft, {...board, description: "Private"}), false);
+  const changed = {...board, wires: []};
+  assert.equal(sendsBoard(draft, changed), true);
+  assert.equal(sendsBoard({...draft, updateBoard: false}, changed), false);
+});
+
 // Only the Worker bundle has the asset fingerprints. Use predictable URLs in rendered HTML.
 const site = {
-  url: path => "https://builds.example" + path, page: path => "https://example/" + path,
+  editor: "/app/", url: path => "https://builds.example" + path, page: path => "https://example/" + path, signIn: () => "https://editor.example/sign-in/",
   asset: name => "/assets/" + name, author: name => "/by/" + name + "/", tag: name => "/tag/" + name + "/",
   publish: () => "/app/#publish", openCopy: () => "/app/", board: () => "/boards/", threeD: () => "/embed/", buildGuide: () => "/view/",
 };
@@ -150,9 +171,17 @@ test("first submission links to its author only when they have a gallery page", 
   assert.match(pending, /noindex, follow/);
   assert.doesNotMatch(pending, /\/by\/ada\//);
   const live = postPage(site, {post: published, related: [], authorPosts: 1});
+  assert.ok(live.includes('href="/app/#edit-build=z2w6em"'));
   assert.match(live, /href="\/by\/ada\/"/);
   assert.match(live, /article:modified_time" content="1970-01-01T00:00:02.000Z"/);
   assert.equal(graph(live)[0]["@type"], "BlogPosting");
+});
+
+test("readers can skip the parts list whenever the build has a comments section", () => {
+  const view = {post: published, related: [], authorPosts: 1};
+  const page = postPage(site, {...view, comments: {total: 0, comments: []}});
+  assert.match(page, /<h3 id="parts-heading">Parts .*href="#comments">Jump to comments<\/a>.*<table class="parts">.*id="comments"/s);
+  assert.doesNotMatch(postPage(site, view), /href="#comments"/);
 });
 
 test("only opening a copy counts towards a build's copy total", () => {
@@ -190,29 +219,3 @@ test("files are stored until the site's limit, and deleting some makes room", as
   assert.equal(await storedBytes(env), 300);
   assert.equal([...bucket.keys()].filter(key => key.startsWith("eeeeee")).length, 0);
 });
-
-// The two bindings as far as storing files goes: SQLite in memory, and a map.
-function storageOf(vars) {
-  const sqlite = new DatabaseSync(":memory:");
-  const prepare = (sql, values = []) => ({
-    bind: (...bound) => prepare(sql, bound),
-    first: async () => sqlite.prepare(sql).get(...values) ?? null,
-    all: async () => ({results: sqlite.prepare(sql).all(...values), meta: {}}),
-    run: async () => ({results: [], meta: {changes: Number(sqlite.prepare(sql).run(...values).changes)}}),
-  });
-  const bucket = new Map();
-  const files = {
-    put: async (key, value) => {
-      if (key.endsWith("/broken")) throw new Error("The upload failed.");
-      bucket.set(key, value);
-    },
-    delete: async keys => keys.forEach(key => bucket.delete(key)),
-    list: async ({prefix}) => ({objects: [...bucket.keys()].filter(key => key.startsWith(prefix)).map(key => ({key})), truncated: false}),
-  };
-  const batch = async statements => {
-    const results = [];
-    for (const statement of statements) results.push(await statement.run());
-    return results;
-  };
-  return {env: {...vars, BUILDS_DB: {prepare, batch}, BUILDS_FILES: files}, bucket};
-}

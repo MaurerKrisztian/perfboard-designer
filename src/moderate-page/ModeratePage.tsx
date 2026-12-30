@@ -9,13 +9,14 @@ import {renderGoogleButton} from "../ui/lib/google-sign-in";
 import {useStore} from "../ui/lib/store";
 import {Authors} from "./Authors";
 import {BuildList} from "./BuildList";
+import {Comments} from "./Comments";
 import {addressOf, checkAccess, desk, DeskView, followAddress, isList, signIn, undoLast} from "./desk";
 import {Log} from "./Log";
 import {Settings} from "./Settings";
 
 // Looking after the builds people publish (docs/build-posts.md, "Moderation"), for the site's maintainers: what waits
-// for them, what readers reported, everything on the site, its authors, the settings and what was done. The server
-// refuses anyone else, whatever this page shows.
+// for them, what readers reported, everything on the site, what's written under it, its authors, the settings and what
+// was done. The server refuses anyone else, whatever this page shows.
 
 const LISTS: {view: ModerationList; label: string}[] = [
   {view: "queue", label: "To look at"},
@@ -127,6 +128,12 @@ function Desk() {
             {counts && <b>{counts[list].toLocaleString("en")}</b>}
           </a>
         ))}
+        <hr/>
+        <a href={addressOf("comments")} aria-current={view === "comments" ? "page" : undefined}>
+          <i className={cx("is-comments", !!counts?.comments && "is-lit")}/>
+          <span>Comments</span>
+          {counts?.comments !== undefined && <b title="To look at">{counts.comments.toLocaleString("en")}</b>}
+        </a>
         {admin && <hr/>}
         {admin && PAGES.map(page => <a key={page.view} href={addressOf(page.view)} aria-current={view === page.view ? "page" : undefined}><span>{page.label}</span></a>)}
         {isList(view) && (
@@ -136,7 +143,7 @@ function Desk() {
         )}
       </nav>
       <main className="desk-main">
-        {isList(view) ? <BuildList key={view} list={view}/> : view === "authors" ? <Authors/> : view === "settings" ? <Settings/> : <Log/>}
+        {isList(view) ? <BuildList key={view} list={view}/> : view === "comments" ? <Comments/> : view === "authors" ? <Authors/> : view === "settings" ? <Settings/> : <Log/>}
       </main>
       <Done/>
     </div>

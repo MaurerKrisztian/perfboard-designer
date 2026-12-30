@@ -9,3 +9,15 @@ declare module "*.wasm?url" {
   const url: string;
   export default url;
 }
+
+// A script to be put in a page of its own (src/simulation-player/web-page/).
+declare module "*.js?raw" {
+  const text: string;
+  export default text;
+}
+
+// An Arduino sketch's text (src/sketches/examples/).
+declare module "*.ino?raw" {
+  const text: string;
+  export default text;
+}

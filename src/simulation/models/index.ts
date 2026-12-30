@@ -1,6 +1,6 @@
 import type {SimPart} from "../netlist/netlist";
 import {LM339, LM386, LM393, OP_AMP, POWER_AMPLIFIERS} from "./amplifiers";
-import {BOARD_CHIPS, BOARDS} from "./boards";
+import {boardModel} from "./boards";
 import {CURRENT_LOOP} from "./current-loop";
 import {DIODES} from "./diodes";
 import {DRIVER_CHIPS, DRIVERS} from "./drivers";
@@ -22,7 +22,6 @@ import {TRANSISTORS} from "./transistors";
 
 const BY_ID: Record<string, PartModel> = {
   ...PASSIVES, ...DIODES, ...TRANSISTORS, ...SWITCHES, ...SOURCES, ...REGULATORS, ...POWER_AMPLIFIERS, ...OUTPUTS, ...DRIVERS, ...SENSORS, ...CURRENT_LOOP, ...MODULES,
-  ...BOARDS,
 };
 
 // The first that fits: "NE555P", "TLC555", "LM358N"; for some, only with as many pins as the chip has,
@@ -41,12 +40,11 @@ const BY_NAME: [RegExp, PartModel, number?][] = [
   ...DRIVER_CHIPS,
   ...OPTOCOUPLERS,
   ...MODULE_CHIPS,
-  ...BOARD_CHIPS,
 ];
 
 /** How a part behaves; undefined for one the simulator has no model of. */
 export function modelFor(part: SimPart): PartModel | undefined {
   if (part.definitionId !== undefined && part.definitionId in BY_ID) return BY_ID[part.definitionId];
   // A chip, or a module someone made and named after one.
-  return BY_NAME.find(([name, , pins]) => name.test(part.name) && (pins === undefined || part.pins.length === pins))?.[1];
+  return BY_NAME.find(([name, , pins]) => name.test(part.name) && (pins === undefined || part.pins.length === pins))?.[1] ?? boardModel(part);
 }
