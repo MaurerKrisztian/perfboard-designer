@@ -28,6 +28,12 @@ export function setWireColor(color: string, applyToSelection = true) {
   redrawCanvas();
 }
 
+// Only affects new jumpers. Moving an existing wire is a separate, undoable action.
+export function setWireSide(side: typeof ToolState.wireSide) {
+  ToolState.wireSide = side;
+  redrawCanvas();
+}
+
 // The thickness new wires get; the selected wires take it too. A solder path has no thickness.
 export function setWireWidth(width: number) {
   ToolState.selectedWireWidth = width;

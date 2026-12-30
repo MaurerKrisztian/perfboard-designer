@@ -21,7 +21,7 @@ import {cancelReshape} from "./wire-reshape";
 // The solder side view: the board from below, mirrored, with every joint to solder marked (drawn
 // by the board renderer, view.solderSide). It's edited there as from above, by the same code, since
 // Canvas.toDrawingCoordinates gives the board's own point under a pointer whichever way it's shown:
-// a wire drawn goes on the solder side (wire-tool.ts's drawsOnSolderSide), solder paths and cuts are
+// new wires default to the solder side, solder paths and cuts are
 // made where they show, and any wire can be selected, bent, moved and erased. The parts on the
 // board's other side can't be picked up through it (placed-parts.ts's isWithinReach), and a tool that
 // works from above turns the view off when it's picked, as the 3D board does, which it turns off in

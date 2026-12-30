@@ -3,7 +3,8 @@ import {DEFAULT_WIRE_WIDTH, WIRE_GAUGES, wireGauge} from "../../../project-file/
 import {BoardState} from "../../../state/BoardState";
 import {SelectionState} from "../../../state/SelectionState";
 import {ToolState} from "../../../state/ToolState";
-import {setWireWidth} from "../../../features/wire";
+import {SegmentedControl} from "../../components/SegmentedControl";
+import {setWireSide, setWireWidth} from "../../../features/wire";
 import {useEditor} from "../../hooks/use-editor";
 import {cx} from "../../lib/class-names";
 import {SidebarSection} from "../SidebarSection";
@@ -28,6 +29,7 @@ function breadboardHint(awg: number | undefined) {
 export function WireSection() {
   const color = useEditor(() => ToolState.activeWireColor);
   const width = useEditor(displayedWidth);
+  const side = useEditor(() => ToolState.wireSide);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   const hint = breadboard && width !== undefined ? breadboardHint(wireGauge(width)?.awg) : undefined;
   const [customColorOpen, setCustomColorOpen] = useState(false);
@@ -36,6 +38,16 @@ export function WireSection() {
 
   return (
     <SidebarSection id="wire" bodyId="wireSection" icon="wire" title="Wire" extra={badge} remember>
+      {!breadboard && (
+        <div role="group" aria-label="New wire side" title="Auto draws on the side you’re viewing">
+          <div className="wire-side-label">New wire side</div>
+          <SegmentedControl id="wireSideSelector" value={side} onChange={setWireSide} options={[
+            {value: "auto", label: "Auto"},
+            {value: "top", label: "Top"},
+            {value: "bottom", label: "Solder side"},
+          ]}/>
+        </div>
+      )}
       <div className="gauge-selector" id="wireGaugeSelector" role="group" aria-label="Wire gauge (AWG)">
         {WIRE_GAUGES.map((gauge, index) => (
           <button key={gauge.width} className={cx("gauge-btn", width === gauge.width && "active-mode")} aria-pressed={width === gauge.width}

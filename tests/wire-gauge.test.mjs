@@ -66,3 +66,38 @@ test("The cut list separates gauges of one colour and leaves custom widths and s
   const csv = wireListCsv(byIndex).trim().split("\r\n").map(line => line.split(",")[2]);
   assert.deepEqual(csv, ["AWG", "30", "28", "26", "24", "22", "20", "24", "", ""]);
 });
+
+test("New jumpers follow the view unless a side is chosen, and stay on top on breadboards", async () => {
+  const {BoardState} = await vite.ssrLoadModule("/src/state/BoardState.ts");
+  const {ToolState} = await vite.ssrLoadModule("/src/state/ToolState.ts");
+  const {ViewState} = await vite.ssrLoadModule("/src/state/ViewState.ts");
+  const setup = BoardState.setup;
+  const {solderSide, board3d, board3dFromBelow} = ViewState;
+  const {wireSide} = ToolState;
+  try {
+    BoardState.setup = {...setup, type: "perfboard"};
+    assert.equal(ToolState.wireSide, "auto");
+    assert.equal(ToolState.newWireSide, "top");
+    ToolState.wireSide = "bottom";
+    assert.equal(ToolState.newWireSide, "bottom");
+    ViewState.solderSide = true;
+    ToolState.wireSide = "top";
+    assert.equal(ToolState.newWireSide, "top");
+    ToolState.wireSide = "auto";
+    assert.equal(ToolState.newWireSide, "bottom");
+    ViewState.solderSide = false;
+    ViewState.board3d = true;
+    ViewState.board3dFromBelow = true;
+    assert.equal(ToolState.newWireSide, "bottom");
+    ViewState.board3dFromBelow = false;
+    assert.equal(ToolState.newWireSide, "top");
+    ToolState.wireSide = "bottom";
+    assert.equal(ToolState.newWireSide, "bottom");
+    BoardState.setup = {...setup, type: "breadboard"};
+    assert.equal(ToolState.newWireSide, "top");
+  } finally {
+    BoardState.setup = setup;
+    ToolState.wireSide = wireSide;
+    Object.assign(ViewState, {solderSide, board3d, board3dFromBelow});
+  }
+});

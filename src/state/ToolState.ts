@@ -4,6 +4,8 @@ import type {PlacedStandardComponent} from "../features/standard-components/plac
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {GridPos} from "../project-file/grid";
 import {NEW_WIRE_WIDTH} from "../project-file/wire-gauge";
+import type {WireSide} from "../project-file/project-file";
+import {ViewState} from "./ViewState";
 import {BoardState} from "./BoardState";
 import type {RequiredPart, RequiredPin} from "../project-file/requirements";
 
@@ -72,6 +74,14 @@ export function isPlacementTool(tool: ActiveTool): boolean {
 export class ToolState {
   static active: ActiveTool = {kind: "select"};
   static activeWireColor = "#3b82f6";
+  static wireSide: WireSide | "auto" = "auto";
+
+  static get newWireSide(): WireSide {
+    if (BoardState.isBreadboard) return "top";
+    if (ToolState.wireSide !== "auto") return ToolState.wireSide;
+    const fromBelow = ViewState.board3d ? ViewState.board3dFromBelow : ViewState.solderSide;
+    return fromBelow ? "bottom" : "top";
+  }
 
   // Keep the last choice for each board type. This only affects new wires, never how an
   // existing wire with no saved width is interpreted.

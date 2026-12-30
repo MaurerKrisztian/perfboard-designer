@@ -1,8 +1,8 @@
 import {ReactNode, useEffect, useId, useRef} from "react";
 
 // A dialog over the editor: a dimmed backdrop, a card with a title and a close button, and whatever
-// body and footer the dialog brings. A click on the backdrop closes it, and so does Escape, which
-// goes to the topmost dialog only (`onEscape` may step back within it first). A field that handles
+// body and footer the dialog brings. Ignore backdrop clicks, including drags out of a field.
+// Escape goes to the topmost dialog only (`onEscape` may step back within it first). A field that handles
 // Escape itself stops it before it gets here.
 //
 // While a dialog is open, the keyboard is the dialog's: no key reaches the board's shortcuts, which
@@ -56,7 +56,7 @@ export function Modal({title, onClose, onEscape: escape, className = "", titleCl
   const cardClass = `modal-card ${className}`.trim();
 
   return (
-    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="modal-overlay">
       {onSubmit ? (
         <form className={cardClass} role="dialog" aria-modal="true" aria-labelledby={titleId}
           onSubmit={e => {
