@@ -28,6 +28,7 @@ function mergePieces(material: Material, pieces: Piece[]): Mesh {
   const uvs = textured ? new Float32Array(total * 2) : undefined;
   const indices: number[] = [];
   const outlined: [number, number][] = [];
+  const solids: [number, number][] = [];
   const p = new Vector3(), low = new Vector3(), high = new Vector3();
   const normalMatrix = new Matrix3();
   let base = 0;
@@ -52,6 +53,7 @@ function mergePieces(material: Material, pieces: Piece[]): Mesh {
       else indices.push(corner(i), corner(i + 1), corner(i + 2));
     }
     if (geometry.userData.outline !== false && high.distanceTo(low) >= OUTLINED_FROM) outlined.push([from, indices.length - from]);
+    solids.push([base, position.count]);
     base += position.count;
   }
   const merged = new BufferGeometry();
@@ -63,7 +65,14 @@ function mergePieces(material: Material, pieces: Piece[]): Mesh {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.userData.outlined = outlined;
+  mesh.userData.solids = solids;
   return mesh;
+}
+
+/** The solids a mesh was made of, each its own run [first, count] of the mesh's vertices: all of them for a
+ *  mesh that wasn't merged. */
+export function solidsOf(mesh: Mesh): [number, number][] {
+  return mesh.userData.solids as [number, number][] | undefined ?? [[0, mesh.geometry.getAttribute("position").count]];
 }
 
 /** The big solids a merged mesh was made of, for outlining: each its own triangles of the mesh's. */

@@ -1,3 +1,4 @@
+import type {Enclosure, Enclosures} from "./enclosure";
 import type {BoardAppearance} from "./board-appearance";
 import {GridPos} from "./grid";
 import {type CustomPartSpec, modelIdFor} from "../parts/custom-parts";
@@ -12,7 +13,7 @@ import type {BreadboardSetup} from "./breadboard";
 // The project file format, version 20. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
-// - version 19: the same as 20, without microcontroller sketches.
+// - version 19: the same, minus microcontroller sketches and the optional enclosure designs.
 // - version 18: one soldered board.
 // - version 17: the same as 18, minus parts with a corrected footprint (a placed part's `footprint`).
 // - version 16: one breadboard only.
@@ -57,7 +58,8 @@ export const PROJECT_FILE_VERSION = 20;
 // breadboardProject() in layouts.ts) is 16: no older reader knows that board. Several breadboards
 // (version 17) do raise it: an older reader would keep only the first one's circuit. A corrected footprint
 // (version 18) raises it only when its pins moved: an older reader would connect the wrong holes. One
-// whose body alone changed connects the same there, so it doesn't.
+// whose body alone changed connects the same there, so it doesn't. Nor does the enclosure (version 20): older
+// readers skip it, and the board is the same without it.
 export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18 | 19 | 20;
 
 export function fileVersionFor(
@@ -362,6 +364,11 @@ export interface SavedBreadboardLayout {
 }
 
 export interface ProjectFile {
+  // The enclosure of the soldered board (version 20). As with the build order this does not
+  // raise the minimum reader version.
+  enclosure?: Enclosure;
+  // With multiple boards, each design belongs to a panel by ID instead.
+  enclosures?: Enclosures;
   requirements?: CircuitRequirements;
   // The circuit drawn as a schematic, when its maker drew one (version 15): symbols, wires, net
   // labels and power ports on a sheet of its own (schematic/schematic-file.ts). While there is one,

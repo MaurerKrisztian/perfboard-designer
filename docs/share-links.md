@@ -290,6 +290,10 @@ editors open too. It's documented field by field in
     {"id":"B","x":20,"y":0,"type":"stripboard","cols":10,"rows":8,"strips":"horizontal","cuts":[[4,2]]}
   ]},"wires":[{"from":[11,0],"to":[20,0]}]}
   ```
+- A single soldered board can have a top-level `enclosure`. For several boards, use
+  `enclosures` keyed by panel ID, such as `"enclosures":{"A":{"wall":2.5},"B":{"vents":0}}`.
+  Omit boards without a design. The [enclosure settings](../src/project-file/enclosure.ts)
+  use millimetres and follow the selected board's local axes. They do not raise the file version.
 - `pads`: holes with a `note` (like `+9V` or `GND`), as `{"at": [c, r], "note": "+9V"}`. Purely
   a label: it doesn't connect anything.
 - `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`.

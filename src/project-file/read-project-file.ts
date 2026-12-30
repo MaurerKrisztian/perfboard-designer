@@ -20,6 +20,7 @@ import {keptPinNames, MAX_PIN_NAME_LENGTH, PinNames} from "../parts/pin-names";
 import {ensureComponentIds} from "./component-ids";
 import {readRequirements, RequiredPart} from "./requirements";
 import {getComponentDefinition, samePartAnyPackage} from "../parts/component-definitions";
+import {readEnclosures} from "./enclosure";
 import {readDescription} from "./description";
 import {readBuildPlan} from "./build-order";
 import {MAX_OFF_BOARD_SPACE} from "./off-board";
@@ -365,7 +366,7 @@ function offBoardSpaceOf(entry: Entry): number {
 }
 
 // Versions 2 to 20: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards, version 20 microcontroller sketches. A version 2 board
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards, version 20 microcontroller sketches and the enclosure. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
 type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
 
@@ -414,7 +415,8 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const {schematic, skipped: schematicSkipped} = readSchematic(data.schematic, readRequiredPart);
   const result = r.result(board, {
     pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
-    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
+    ...(requirements ? {requirements} : {}), ...(description ? {description} : {}),
+    ...readEnclosures(board, data), ...(build ? {build} : {}),
     ...(schematic ? {schematic} : {}),
   });
   // Any version may have one as well (version 16), older readers skipping it.

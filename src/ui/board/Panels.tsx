@@ -13,6 +13,7 @@ import {GRID_PITCH_PX as pitch} from "../../project-file/grid";
 import {assembly, MAX_PANELS, panelTitle} from "../../project-file/panels";
 import type {Panel} from "../../project-file/project-file";
 import {BoardState} from "../../state/BoardState";
+import {ProjectState} from "../../state/ProjectState";
 import {BuildState} from "../../state/BuildState";
 import {Canvas} from "../../state/Canvas";
 import {ViewState} from "../../state/ViewState";
@@ -73,7 +74,9 @@ function PanelForm({panel}: {panel?: Panel}) {
   const remove = async () => {
     if (!panel) return;
     close();
-    if (!await askConfirm("Remove " + panelTitle(panel) + "?", "Only an empty board can be removed. Undo brings it back.", "Remove")) return;
+    const warning = ProjectState.enclosures[panel.id] ? "This also removes its saved enclosure. Undo restores both."
+      : "Only an empty board can be removed. Undo brings it back.";
+    if (!await askConfirm("Remove " + panelTitle(panel) + "?", warning, "Remove")) return;
     const message = changePanels({action: "remove", id: panel.id});
     if (message) void tell("Board in use", message);
   };

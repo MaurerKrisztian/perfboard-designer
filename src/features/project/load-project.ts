@@ -1,3 +1,4 @@
+import {enclosuresOf} from "../../project-file/enclosure";
 import {initialLayout, projectParts} from "../../project-file/layouts";
 import {placedPartPlan} from "../../project-file/part-plans";
 import {programsByPart} from "../../project-file/programs";
@@ -7,6 +8,7 @@ import {resetForNewBoard} from "../reset-interaction";
 import {readProjectFile} from "../../project-file/read-project-file";
 import {CustomParts} from "../custom-parts";
 import {layoutFromEntries, openLayouts, rememberedLayout} from "../layouts";
+import {ProjectState} from "../../state/ProjectState";
 import {DescriptionState} from "../../state/DescriptionState";
 import {BuildState} from "../../state/BuildState";
 import {ProgramState} from "../../state/ProgramState";
@@ -30,6 +32,7 @@ export function loadProject(raw: unknown): {skipped: number} {
   }
   RequirementsState.current = project.requirements;
   DescriptionState.current = project.description;
+  ProjectState.enclosures = enclosuresOf(project);
   BuildState.plan = project.build;
   ProgramState.programs = programsByPart(project);
   schematicOpened(project.schematic);

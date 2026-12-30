@@ -134,9 +134,11 @@ function questionFor(action: BreadboardAction, size: BreadboardSize, removed?: s
 export function otherLayoutProject(): ProjectFile | undefined {
   const held = LayoutState.held;
   if (!held) return undefined;
-  // The project's circuit as it is (a board's build order is the board's own: left out).
+  // Only the circuit crosses between layouts. The build order and enclosure belong to the board.
   const project: ProjectFile = {...boardSnapshot(), ...savedLayout(held)};
   delete project.build;
+  delete project.enclosure;
+  delete project.enclosures;
   return {...project, version: fileVersionFor(project)};
 }
 

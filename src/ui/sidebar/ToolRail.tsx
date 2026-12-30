@@ -2,6 +2,7 @@ import {ActiveTool, ToolState} from "../../state/ToolState";
 import {BoardState} from "../../state/BoardState";
 import {setActiveTool} from "../../features/active-tool";
 import {toggleRouteTool} from "../../features/wire";
+import {openDialog} from "../dialogs/dialog-store";
 import {Icon, IconName} from "../components/Icon";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
@@ -80,6 +81,9 @@ function BoardToolRail() {
           <Icon name="settings"/><span>Setup</span>
         </button>
       </>}
+      {!breadboard && <button className="rail-btn" title="Design a printable 3D enclosure" onClick={() => openDialog({kind: "enclosure"})}>
+        <Icon name="enclosure"/><span>Case</span>
+      </button>}
     </nav>
   );
 }

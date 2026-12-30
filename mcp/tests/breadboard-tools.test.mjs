@@ -354,3 +354,21 @@ test("Panel edits keep off-board resistor leads and their attached jumpers toget
   assert.deepEqual(project.placedStandardComponents[0].to, [30, 11]);
   assert.deepEqual(project.wires[0].to, [30, 11]);
 });
+
+test("Panel operations keep the surviving design and never restore a deleted board's enclosure", async () => {
+  const {applyEdits} = await vite.ssrLoadModule("/mcp/src/edit-project.ts");
+  const {DEFAULT_ENCLOSURE} = await vite.ssrLoadModule("/src/project-file/enclosure.ts");
+  const {data: {projectId}} = await call("new_project", {cols: 12, rows: 10});
+  const {data: {project}} = await call("get_project", {projectId});
+  project.enclosure = DEFAULT_ENCLOSURE;
+  const add = {op: "set_panel", action: "add", cols: 10, rows: 8};
+  const pair = applyEdits(project, [add]).project;
+  assert.equal(pair.enclosure, undefined);
+  assert.deepEqual(pair.enclosures, {A: DEFAULT_ENCLOSURE});
+  const second = {...DEFAULT_ENCLOSURE, wall: 3};
+  pair.enclosures.B = second;
+  const single = applyEdits(pair, [{op: "set_panel", action: "remove", id: "A"}]).project;
+  assert.equal(single.enclosures, undefined);
+  assert.deepEqual(single.enclosure, second);
+  assert.deepEqual(applyEdits(single, [add]).project.enclosures, {A: second});
+});

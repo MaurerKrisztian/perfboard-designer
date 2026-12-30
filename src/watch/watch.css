@@ -210,7 +210,7 @@
 @media (min-width: 980px) {
   .watch-list .watch-featured {
     grid-column: 1;
-    grid-row: span 3;
+    grid-row: span 4;
     flex-wrap: wrap;
     padding: .5rem;
     gap: .4rem;
@@ -218,7 +218,7 @@
 
   .watch-featured img {
     width: 100%;
-    height: 126px;
+    height: 178px;
   }
 }
 

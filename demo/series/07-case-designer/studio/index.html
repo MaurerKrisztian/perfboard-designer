@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <!-- The set for the video's 3D shots (../scenes/studio.cjs films it; it's not a page of the site). -->
+  <head>
+    <meta charset="utf-8" />
+    <title>Case studio</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1210; font-family: Barlow, system-ui, sans-serif; color: #edf2ec; }
+      canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+      #hud { position: fixed; inset: 0; pointer-events: none; }
+      #hud * { box-sizing: border-box; }
+
+      .big::before { content: ""; position: absolute; inset: -90px -160px -80px -120px; z-index: -1; background: radial-gradient(closest-side, rgba(8,15,13,.82), rgba(8,15,13,.5) 55%, rgba(8,15,13,0)); }
+      .big.low { top: auto; bottom: 60px; }
+      .big.gone { transition-duration: .12s; }
+      .big { position: absolute; z-index: 1; left: 64px; top: 56px; opacity: 0; transform: translateX(-30px); transition: opacity .35s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+      .big.on { opacity: 1; transform: none; }
+      .big .kicker { font-size: 17px; font-weight: 600; color: #eaa96a; letter-spacing: .02em; }
+      .big .name { font-size: 62px; font-weight: 700; line-height: 1.02; margin-top: 4px; }
+      .big .sub { font-size: 23px; font-weight: 500; color: #a5b4ab; margin-top: 10px; max-width: 420px; line-height: 1.25; }
+
+      .matrix { position: absolute; left: 44px; bottom: 118px; padding: 10px 12px 8px 8px; border-radius: 14px; background: rgba(10,19,16,.88); opacity: 0; transition: opacity .4s ease; }
+      .matrix.on { opacity: 1; }
+      .matrix table { border-spacing: 5px; }
+      .matrix th { font-size: 13px; font-weight: 600; color: #7d8f85; padding: 0 6px; transition: color .3s ease; }
+      .matrix th.row { text-align: right; }
+      .matrix th.lit { color: #eaa96a; }
+      .matrix td { width: 74px; height: 25px; border-radius: 6px; background: rgba(38,58,50,.55); border: 1px solid #2c4038; transition: background .3s ease, border-color .3s ease; }
+      .matrix td.lit { background: rgba(208,140,76,.5); border-color: #eaa96a; }
+      .matrix td.now { background: #d08c4c; border-color: #f6d2a8; }
+
+      .tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-weight: 600; font-size: 18px; padding: 5px 12px; border-radius: 8px;
+        background: rgba(12,22,19,.9); border: 1px solid #35493f; opacity: 0; transition: opacity .35s ease; }
+      .tag.on { opacity: 1; }
+      .tag.plain { background: none; border: none; font-size: 20px; color: #c6d2ca; }
+      .tag.hot { color: #1f1206; background: #eaa96a; border-color: #f6d2a8; }
+      .tag.bad { color: #ffb3a5; border-color: #d9634f; }
+      .tag.good { color: #8ff0c0; border-color: #3fae7c; }
+
+      .sheet { position: absolute; left: 50px; right: 50px; bottom: 40px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+      .sheet .line { border-radius: 14px; background: rgba(14,25,21,.94); border: 1px solid #2c4038; padding: 13px 18px 12px; opacity: 0; transform: translateY(40px);
+        transition: opacity .4s ease, transform .6s cubic-bezier(.2,.8,.2,1), border-color .3s ease, background .3s ease; }
+      .sheet.on .line { opacity: 1; transform: none; }
+      .sheet .name { font-size: 17px; font-weight: 600; color: #a5b4ab; }
+      .sheet .is { font-size: 38px; font-weight: 700; line-height: 1.15; color: #3d5248; font-variant-numeric: tabular-nums; }
+      .sheet .is small { font-size: 18px; font-weight: 600; margin-left: 5px; }
+      .sheet .was { font-size: 15px; font-weight: 500; color: #7d8f85; }
+      .sheet .line.on { border-color: #d08c4c; background: rgba(48,36,24,.95); }
+      .sheet .line.on .name { color: #edf2ec; }
+      .sheet .line.on .is { color: #f0ae6e; }
+      .steps { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); display: grid; gap: 20px; }
+      .step { display: flex; align-items: center; gap: 20px; font-size: 40px; font-weight: 700; opacity: 0; transform: translateX(-40px); transition: opacity .4s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+      .step.on { opacity: 1; transform: none; }
+      .step b { width: 56px; height: 56px; border-radius: 14px; background: #d08c4c; color: #1f1206; display: grid; place-items: center; font-size: 32px; }
+      svg#lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud"><svg id="lines"></svg></div>
+    <script type="module" src="./studio.js"></script>
+  </body>
+</html>

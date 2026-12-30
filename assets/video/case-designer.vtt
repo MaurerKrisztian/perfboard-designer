@@ -1,0 +1,229 @@
+WEBVTT
+
+1
+00:00:00.500 --> 00:00:04.290
+You built the board. Now it needs somewhere to live.
+
+2
+00:00:05.200 --> 00:00:08.248
+This is the case designer in Perfboard Designer.
+
+3
+00:00:08.258 --> 00:00:10.987
+It fits a printable case around your board.
+
+4
+00:00:10.997 --> 00:00:13.950
+And there are quite a few ways to build one.
+
+5
+00:00:14.467 --> 00:00:16.701
+Open your board, and click Case.
+
+6
+00:00:16.711 --> 00:00:21.190
+It already knows every part, every wire, and how tall it all is.
+
+7
+00:00:21.200 --> 00:00:24.647
+So you start with a case that fits the drawing.
+
+8
+00:00:24.833 --> 00:00:33.023
+The drawing. Not the board in your hand. So before you touch anything else, do this.
+
+9
+00:00:33.800 --> 00:00:37.020
+Get your calipers, and measure the real board.
+
+10
+00:00:37.100 --> 00:00:37.930
+Its width.
+
+11
+00:00:39.333 --> 00:00:40.403
+Its depth.
+
+12
+00:00:41.500 --> 00:00:45.050
+The mounting holes, from center to center, both ways.
+
+13
+00:00:45.266 --> 00:00:47.126
+And how thick it is.
+
+14
+00:00:48.166 --> 00:00:51.566
+Real boards are rarely exactly the size you drew.
+
+15
+00:00:51.576 --> 00:00:56.423
+This one is almost a millimeter wider, and thinner than the usual 1.6.
+
+16
+00:00:56.433 --> 00:01:02.063
+Now find the section called Your board, right at the top, and type in what you measured.
+
+17
+00:01:02.333 --> 00:01:06.222
+The walls move. The standoffs move. The height changes.
+
+18
+00:01:06.232 --> 00:01:09.643
+Now the case fits the board you actually have.
+
+19
+00:01:10.200 --> 00:01:13.505
+Skip this, and a millimeter or two is all it takes.
+
+20
+00:01:13.515 --> 00:01:17.110
+The posts miss the holes, and you print it all again.
+
+21
+00:01:19.700 --> 00:01:23.890
+Now the fun part. There are four ways to close it.
+
+22
+00:01:23.933 --> 00:01:29.793
+M3 screws. Four posts in the corners, four screws. Solid, and it stays shut.
+
+23
+00:01:30.066 --> 00:01:36.156
+Inset rim. A small lip drops inside the walls, and you decide how tight it is.
+
+24
+00:01:36.433 --> 00:01:38.860
+And snap-fit. Here it is, cut in half.
+
+25
+00:01:38.870 --> 00:01:42.933
+The hook bends on the way down, finds its window, and clicks.
+
+26
+00:01:44.166 --> 00:01:47.796
+To open it, squeeze both tabs, and lift.
+
+27
+00:01:47.866 --> 00:01:49.820
+Or the sliding lid.
+
+28
+00:01:49.830 --> 00:01:56.849
+It runs in from the front, on two rails, and stops at the back wall.
+
+29
+00:01:56.859 --> 00:02:00.936
+Nothing to bend, and nothing to screw.
+
+30
+00:02:01.500 --> 00:02:06.970
+There are three ways to hold the board, too. Standoffs, right under its mounting holes.
+
+31
+00:02:07.200 --> 00:02:14.456
+Pick the screws you have for the board. That's M2, M2.5, or M3. Or set a size of your own.
+
+32
+00:02:14.466 --> 00:02:19.771
+And if a hole isn't where the drawing says, drag that post to where it really is.
+
+33
+00:02:19.781 --> 00:02:21.046
+Or switch it off.
+
+34
+00:02:21.066 --> 00:02:22.031
+Edge supports.
+
+35
+00:02:22.041 --> 00:02:27.460
+The board rests on ledges at its corners, and pegs under the lid keep it down.
+
+36
+00:02:27.470 --> 00:02:30.056
+It doesn't need any mounting holes.
+
+37
+00:02:30.500 --> 00:02:35.160
+Or none at all, if you have your own idea.
+
+38
+00:02:36.200 --> 00:02:37.999
+Four lids, three mounts.
+
+39
+00:02:38.009 --> 00:02:44.870
+That makes twelve different cases, and you can switch between them in a couple of clicks.
+
+40
+00:02:45.000 --> 00:02:49.350
+But look at this one. Edge supports, and a snap-fit lid.
+
+41
+00:02:49.466 --> 00:02:56.296
+The board drops onto the ledges. The lid clicks on. The pegs hold everything in place.
+
+42
+00:02:56.933 --> 00:03:02.883
+No screws. No screwdriver. No hardware at all. Just two printed parts.
+
+43
+00:03:04.266 --> 00:03:07.097
+Don't like clips? Take the sliding lid instead.
+
+44
+00:03:07.107 --> 00:03:12.696
+A small frame drops in on top of the board, and the lid slides over it, and holds it down.
+
+45
+00:03:13.766 --> 00:03:18.916
+Three printed parts. And still, not a single screw.
+
+46
+00:03:19.966 --> 00:03:26.066
+Then make it yours. Thin walls, or thick ones. Square corners, or round.
+
+47
+00:03:26.666 --> 00:03:32.936
+Vents, or a solid lid. More room at the sides, above, or underneath.
+
+48
+00:03:33.532 --> 00:03:37.162
+Try it in any color you like. The real one is up to your filament.
+
+49
+00:03:37.499 --> 00:03:39.805
+Cutouts can find their own place.
+
+50
+00:03:39.815 --> 00:03:44.809
+Pick the LED, a knob, or the terminal, and the hole lines up with it.
+
+51
+00:03:44.932 --> 00:03:51.164
+Or add your own. Round, rectangle or slot, on any wall, or on the lid.
+
+52
+00:03:51.174 --> 00:03:54.802
+Drag it around, or type the exact size.
+
+53
+00:03:54.999 --> 00:03:59.341
+Going for the snap lid? Print the little test box first.
+
+54
+00:03:59.351 --> 00:04:05.019
+It uses your settings, so you can tune the click before the real thing.
+
+55
+00:04:05.232 --> 00:04:08.932
+Then download the STL, and print the base and the lid.
+
+56
+00:04:14.265 --> 00:04:19.335
+So. Measure the real board. Type it into Your board. Then pick your case.
+
+57
+00:04:20.099 --> 00:04:25.809
+It's free, and it runs in your browser. perfboarddesigner.com

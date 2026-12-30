@@ -57,6 +57,7 @@ share them or choose to sign in.
 - [Circuit view](#circuit-view)
 - [Stripboard (Veroboard) layout](#stripboard-veroboard-layout)
 - [3D board preview](#3d-board-preview)
+- [3D enclosure designer](#3d-enclosure-designer)
 - [Build it step by step](#build-it-step-by-step)
 - [How to plan a perfboard layout](#how-to-plan-a-perfboard-layout)
 - [Keyboard shortcuts and mouse controls](#keyboard-shortcuts-and-mouse-controls)
@@ -383,6 +384,37 @@ Component variants use the board's 2.54 mm hole grid. Check the
 [component footprint notes](docs/component-footprints.md) for package details, pin labels,
 and parts whose leads must be formed to fit the grid. The models are layout previews, not
 manufacturing drawings.
+
+## 3D enclosure designer
+
+Open **Case** or **View › 3D Enclosure Designer** to fit an enclosure around your
+perfboard or stripboard, on standoffs under its mounting holes or held by its edges. Adjust clearance, supports, vents and lid fastening, add panel
+cutouts and inspect the assembly in 3D. Linked openings follow supported parts when you
+edit the board. **Save to project** keeps these choices in the project file.
+
+On boards with mounting holes, choose **Board mounting › Standoffs**. Select M2, M2.5,
+M3 or a custom pilot diameter and adjust the post diameter. Drag each numbered post,
+enter its centre from the left and back edges or disable it. The PCB layout and lid
+screws stay unchanged. Verify the positions against the actual board before printing.
+
+For a removable lid without screws, choose **Design › Lid › Snap-fit**. Use **Download
+snap test STL** to try a small box with the same clips and wall thickness. Press down to
+latch, then squeeze the two grooved side tabs and lift to open. If the rim sticks, increase
+**Snap clearance**. If the tabs are stiff, reduce **Hook depth**. Test the empty enclosure
+before installing the board.
+
+Choose **Sliding lid** for a screwless case without flexible clips. With **Edge supports**,
+place the board on its ledges, drop the removable frame in feet first and slide the lid
+in from the front. The grooved end stays at the front. Adjust **Rail clearance** to
+suit your printer. Standoff mounting skips the frame.
+
+For projects with several soldered boards, select a board in the designer’s toolbar.
+Each board has its own enclosure and undo history. Switch freely, then use **Save all**
+to keep your edits together. Each STL download includes the selected board’s name.
+
+**Print** shows the parts as **Download STL** lays them out in millimetres.
+You can also download each piece separately. Check the model dimensions against the actual
+hardware before printing. See the [enclosure guide](guide/index.html#enclosure).
 
 ## Build it step by step
 

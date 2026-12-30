@@ -5,6 +5,11 @@ declare module "*?worker" {
   export default WorkerConstructor;
 }
 
+declare module "*.wasm?url" {
+  const url: string;
+  export default url;
+}
+
 // A script to be put in a page of its own (src/simulation-player/web-page/).
 declare module "*.js?raw" {
   const text: string;

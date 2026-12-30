@@ -1,0 +1,31 @@
+1
+00:00:00,100 --> 00:00:02,600
+This little blinker needs a case.
+
+2
+00:00:02,680 --> 00:00:04,590
+Perfboard Designer sizes it
+
+3
+00:00:04,590 --> 00:00:06,840
+around the board and its components.
+
+4
+00:00:06,910 --> 00:00:08,940
+I’ll switch to an inset lid
+
+5
+00:00:08,970 --> 00:00:11,560
+and line up a hole with the LED.
+
+6
+00:00:11,720 --> 00:00:14,530
+In X-ray view, I can check the fit.
+
+7
+00:00:14,720 --> 00:00:17,130
+Then I’ll export the base and lid
+
+8
+00:00:17,130 --> 00:00:19,410
+together as one STL file.

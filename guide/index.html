@@ -152,6 +152,7 @@
           <li><a href="#autoplace">Auto-place</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
+          <li><a href="#enclosure">Design a 3D enclosure</a></li>
           <li><a href="#saving">Save, share and export</a></li>
           <li><a href="#publish">Publish your build</a></li>
           <li><a href="#ai">Design with AI</a></li>
@@ -1355,6 +1356,96 @@
             <figcaption>The 3D view shows how tall parts and wires sit on the finished board.</figcaption>
           </figure>
           <p>The 3D view needs WebGL. If it doesn't open, turn on hardware acceleration in your browser's settings or try another browser.</p>
+        </section>
+
+        <section id="enclosure">
+          <h2>Design a 3D enclosure</h2>
+          <p><a href="../watch/3d-enclosure-designer/">Watch the 3D enclosure walkthrough</a> to follow the 555 blinker from board layout to STL export, or <a href="../watch/case-designer/">see every lid and mount</a> in the case designer video.</p>
+          <p>
+            Choose <strong>Case</strong> on the tool rail, <strong>Enclosure</strong> in the 3D board
+            or <strong>View › 3D Enclosure Designer</strong>. The case fits the project's
+            perfboard or stripboard, even if you're looking at the breadboard. It includes overhanging
+            parts and wires on both sides. With a single board, it also includes off-board parts where you placed them.
+          </p>
+          <p>
+            <strong>Several soldered boards?</strong> Pick one in the top toolbar to design its own case.
+            Switch boards at any time. Each keeps its edits and its own Undo and Redo history while
+            the designer is open. To keep the starting design unchanged, choose <strong>Keep defaults</strong>.
+            <strong>Save all</strong> saves the edited designs together. Opening a board to look at it leaves
+            it unchanged. To delete just one design, select its board, choose <strong>Remove saved enclosure</strong>
+            under Design, then save.
+          </p>
+          <p>
+            Each preview and STL covers the selected board alone. The file name includes its letter and name.
+            For these projects, the designer leaves out off-board parts and wires running to other boards or
+            external parts. Allow room for plugs and add cable cutouts where needed.
+          </p>
+          <ol>
+            <li><strong>Design</strong> sets the walls, corner radius and space around and above the assembly
+              in millimetres. Board lift is the space under the board, increased if needed for parts
+              underneath. <strong>Your board</strong> starts with the
+              size and mounting hole spacing from your layout and a thickness of 1.6 mm. Compare them with
+              the real board and correct what differs. The holes and parts stay centred on the board.
+              Under <strong>Board mounting</strong>, <strong>Standoffs</strong> use the board's
+              free corner drills. With <strong>Edge supports</strong> the board rests on ledges at its edges
+              and pegs under the lid hold it down. A board without mounting holes, such as a stripboard,
+              gets these by default. They keep clear of joints, wires, parts and cutouts. <strong>Edge clearance</strong>
+              is the gap around the board. Raise it for a board cut by hand.</li>
+            <li>With <strong>Standoffs</strong>, choose the board screws separately from the lid screws.
+              M2, M2.5 and M3 start with plain pilot holes of 1.6, 2.05 and 2.5 mm respectively.
+              Use <strong>Custom</strong> for another pilot diameter. Adjust <strong>Post diameter</strong>
+              for the outside of each post. Test the tap and screw fit on your printer.</li>
+            <li>Under <strong>Standoff positions</strong>, drag a numbered post or select it and enter
+              its centre in millimetres from the left and back edges. The front is at the bottom of the map.
+              Clear <strong>Enabled</strong> to omit a post. <strong>Reset this position</strong> returns
+              it to the measured hole pattern. The editor skips posts obstructed by underside parts or joints.
+              Moving a post leaves the board layout unchanged. Match your physical holes before printing.</li>
+            <li>Choose <strong>M3 screws</strong> for four lid screws with 3.4 mm clearance holes
+              and 2.5 mm pilot holes in posts beside the board. <strong>Inset rim</strong> uses
+              a 2 mm locating lip instead. Set the clearance per side to suit your printer.
+              Set vent slots to zero for a solid lid.</li>
+            <li>Choose <strong>Sliding lid</strong> to use a flat panel on 45° rails. With
+              <strong>Edge supports</strong>, rest the board on its ledges, then lower the gold
+              retaining frame with its feet on the board. Slide the panel in from the front,
+              smooth end first. Pull the grooved end to reopen. The rear wall stops the lid.
+              The lid relies on friction to stay closed. Start with 0.25 mm of <strong>Rail clearance</strong>
+              per side and test the fit before installing electronics. Keep the entire path clear.
+              Components cannot project through a sliding lid. Standoffs omit the frame.</li>
+            <li>For a removable lid without fasteners, choose <strong>Snap-fit</strong>. Align the clips
+              with the two recessed windows and press down. To open, press both grooved tabs inward
+              and lift the lid. The designer places the tabs on opposite walls, moving them to clear cutouts.
+              Check their locations in <strong>Closed</strong> before printing. If the tabs cannot fit,
+              move a cutout, increase side clearance or choose another lid. The case reserves at least
+              4.8 mm beside the assembly for the tabs and their stops. The clips extend 19 mm below the lid.</li>
+            <li>Use <strong>Download snap test STL</strong> to try a small box with the same wall,
+              rim and clips. Print it in the supplied orientation with the filament and settings you plan
+              to use. For PLA, start with <strong>Snap clearance</strong> at 0.25 mm per side and
+              <strong>Hook depth</strong> at 0.5 mm. If the rim binds, raise clearance in 0.05 mm steps.
+              If the buttons take too much force, reduce hook depth. If the lid comes off too easily,
+              check for sideways play before increasing hook depth. Change one setting at a time.
+              The upright tabs rely on good layer adhesion. Stop if you see whitening or cracks.
+              Check the full case empty before installing the board.</li>
+            <li>Under <strong>Cutouts</strong> add a round hole, rectangle or slot on a wall or the lid.
+              Drag the crosshair to move it and the dots to resize it, or enter exact values in
+              millimetres. Front is the bottom edge of the
+              flat layout. Right and front offsets start at the centre, wall heights at the outside bottom.</li>
+            <li>For supported parts, <strong>Align to a part</strong> links the opening to the part,
+              including after you move or rotate it. Offsets now start at the part axis. A linked
+              round opening can let a shaft or lens project through the panel. Check the reported
+              reach. The designer leaves out vent slots that would cross an opening and marks
+              cutouts that need fixing before export.</li>
+            <li>Drag to turn, scroll or pinch to zoom, and right-drag or use two fingers to pan.
+              Inspect the assembly in <strong>Open</strong>, <strong>Closed</strong> or <strong>X-ray</strong>.
+              Choose <strong>Print</strong> to preview the pieces on the bed. <strong>Download STL</strong>
+              saves individual parts or the whole set. Print the sliding lid with the grooves up and
+              the frame with its feet up. Other lids print upside down. Import the file into a slicer in millimetres. Preview colour stays in the project.</li>
+          </ol>
+          <p>
+            <strong>Save to project</strong> keeps the design with the board. The editor's Undo takes back
+            that save in one step. Reopen the designer after changing the board to check the fit.
+            The 3D parts are estimates. Measure the actual board, components, cable plugs and fasteners
+            and check your printer's tolerances before printing.
+          </p>
         </section>
 
         <section id="saving">

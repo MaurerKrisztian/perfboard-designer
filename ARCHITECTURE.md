@@ -433,6 +433,7 @@ at https://perfboarddesigner.com.
 | `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board (and its schematic, if it has one) with its description, parts, wire lengths and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
 | `/watch/` | `watch/index.html`, `src/watch/` | Video gallery and full designer demo with chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web --series 00` (the series' complete tour, `demo/series/`) writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
 | `/watch/simulator-tour/` | `watch/simulator-tour/index.html`, `src/watch/` | The three-and-a-half-minute tour of the circuit simulator (`assets/video/circuit-simulator-tour.*`, the web copy of `demo/series/05-circuit-simulator.mp4`), beside the one-minute 555 demo at `/watch/circuit-simulator/`. Both pages, their captions and sitemap entries are maintained by hand. The notice shown before a simulation starts (`src/simulation-notice.ts`) links to the tour. |
+| `/watch/case-designer/` | `watch/case-designer/index.html`, `src/watch/` | Every lid and mount of the enclosure designer (`assets/video/case-designer.*`, the web copy of `demo/series/07-case-designer.mp4`), beside the older click-by-click `/watch/3d-enclosure-designer/`. `node demo/make.cjs web --series 07` writes its copy, captions, chapters, transcript, structured data and sitemap entry. |
 | `/watch/multi-board/` | `watch/multi-board/index.html`, `src/watch/` | The 57-second multi-board tour links to the two-board blinker. Keep `assets/video/multi-board.*`, the transcript and the sitemap in sync with `demo/multi-board-demo.mp4` and its captions. |
 | `/watch/breadboards/` | `watch/breadboards/index.html`, `src/watch/` | The 25-second breadboard demo (`assets/video/breadboards.*`) links to the LED chaser shown in the video. The page, captions and sitemap entry are maintained by hand. |
 | `/watch/community-builds/` | `watch/community-builds/index.html`, `src/watch/` | The short video on publishing a build (`assets/video/community-builds.*`), on the same styles and script. Written by hand, its chapters, captions, structured data and sitemap entry too: `demo/make.cjs` doesn't make it. |
@@ -1296,7 +1297,8 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 20 (microcontroller sketches, version 19 multiple soldered boards, above, version 18 a corrected footprint, `footprint`: section 6, Part geometry;
+- `project-file.ts` defines version 20 (microcontroller sketches and the soldered board's optional `enclosure` or `enclosures` settings: section 11;
+  version 19 several soldered boards, above; version 18 a corrected footprint, `footprint`: section 6, Part geometry;
   version 17 several breadboards; version 16 added the
   breadboard, version 15 the schematic, both under Requirements above, and the board's own hole
   names, `holeNames`: section 6;
@@ -1316,8 +1318,8 @@ MCP server.
   13 with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a custom module, else 5 with a solder path, else 4 if
   a wire bends, else 3. So a board without them still opens in editors and MCP servers from before.
   The description doesn't raise it (nor do part identities, a part's own pin names, the build
-  order, version 14's parts to place and nets' names, version 15's hole names or schematic or version 16's one
-  breadboard): older readers skip
+  order, version 14's parts to place and nets' names, version 15's hole names or schematic, version 16's one
+  breadboard or version 20's enclosure): older readers skip
   the field, and the board is the same without it, its pins going by the part's own names, its build
   by the automatic order and its holes by the usual names. Nor does an empty off-board space. The hosted Worker stores projects as its reader reads them, so the editor, the MCP server
   and the Worker are released together for these (and for versions 13, 17 and 18, which older readers refuse).
@@ -2620,6 +2622,60 @@ wall, drawn here only as seen from inside, which glTF can't say. three.js's GLTF
 loaded only when it's used. Each part is its own object, named as the component list names it ("R1
 Resistor 10kΩ", from `partList()`), beside Board, Wires, Solder paths and Solder joints, so other
 programs' outliners read like the board.
+
+### Enclosure designer
+
+`src/ui/dialogs/EnclosureDialog.tsx` opens the lazy-loaded `src/ui/enclosure/` workspace with
+a snapshot of `getSaveJson()` so it always uses the soldered layout. `src/project-file/enclosure.ts`
+owns the optional settings, their limits and their reader. Only choices go into the file.
+Single boards keep `enclosure`. Assemblies use `enclosures` keyed by panel ID. In memory,
+`ProjectState.enclosures` uses A for a single board, its ID on adding the second board. The
+reader also gives A any legacy single design stored with an assembly. `editPanels()` turns
+cutouts and physical offsets with a board, drops removed designs and keeps the remaining
+board's design on a return to one board. These changes share the board edit's undo step.
+
+The designer keeps draft history per board. `saveEnclosures()` records all changes as one
+project undo step. `viewer-3d/enclosure/panel.ts` puts the selected board’s parts and local
+wires in its own coordinates for both preview and printing. Inter-board wires and shared
+off-board hardware stay in the assembly. Only the active board has a model and the preview
+reuses its WebGL renderer when switching.
+
+`src/viewer-3d/enclosure/` reads the project and builds the case in mm. In `fit.ts`,
+`measureBoard()` takes bounds from the existing `BoardModel` before it moves into the preview.
+`planCase()` places the board, mounts, closure and cutouts. The design keeps how the real board differs
+from its layout (`widthOffset` and the like), which `realBoard()` applies. A linked cutout follows a part's
+instance ID, on the side its own definition opens to (an older footprint may open the other way). For
+a round opening, solids that fit through it can extend outside the shell (`solidsOf()` tells them
+apart in a part's merged meshes).
+`edge-supports.ts` holds a board by its edges (one without mounting holes, or any with `edges` set):
+ledges in the base and pegs under the lid,
+each slid along the edge from a corner to the first place clear of joints, wires, parts and cutouts.
+
+`standoffs.ts` measures post offsets from the four mounting holes in board coordinates.
+Disabled and occupied sites keep their identity when omitted from the base. Rotating a
+panel remaps the corners and rotates each offset. The standoff map edits the enclosure
+only. A named `boardScrew` selects a tap pilot preset, a number is a custom pilot in mm.
+The lid hardware has independent dimensions.
+
+For `closure: "snap"`, `snap-fit.ts` finds two opposing walls with space for aligned
+release windows outside the cutouts. The plan reserves room for the clips and their
+travel stops and keeps their tips above the board supports. `tolerance` sets per-side
+clearance and `engagement` sets how far a relaxed hook projects into its window.
+`snapProfiles()` defines the tapered arm, rounded root, stop and matching wall relief.
+`solids.ts` breaks the locating lip around each cantilever and builds the release recess.
+Both the UI and the STL exporter check `snapError` before exporting the enclosure.
+`snapTestPlan()` uses the same geometry and print layout on a small empty case.
+
+For `closure: "slide"`, the base includes two 45° rails and a rear stop. The panel
+slides in from the front. A linked lid cutout never reduces the necessary headroom.
+With edge supports, the pegs belong to a separate retaining frame. The frame fits
+through the rail opening and prints feet up. `slideError` blocks export when fewer
+than three corners or three feet are available.
+
+`solids.ts` uses Manifold (WebAssembly, loaded on demand) for solid unions and differences,
+then frees the native objects. The preview and STL export share the meshes and
+`printLayout()`. The solids are Z-up with positive Y towards the back. `preview.ts` rotates
+them into the 3D board's Y-up frame. The STL contains only the requested printable parts.
 
 ## 12. MCP server
 

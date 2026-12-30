@@ -29,6 +29,12 @@ const SMALL: PotSize = {
   axis: 6.76, can: 5.7, wafer: 5.84, plate: 5.05, back: -3.6, deep: {can: 2.4, wafer: 1, plate: 1}, bushingEnd: 2.3 * PITCH + 3.6,
 };
 const SHAFT = 7;
+
+const sizeOf = (definition?: AdvancedComponentDefinition) => (definition && bodyBounds(definition).width < 14 ? SMALL : RK163);
+
+/** How high above the board its shaft is. */
+export const potShaftHeight = (definition: AdvancedComponentDefinition) => sizeOf(definition).axis;
+
 // Where the can's tabs are folded over the plate: degrees round it, 90 pointing down at the board.
 const TABS = [-140, -40, 28, 152];
 
@@ -62,7 +68,7 @@ function terminal(axis: number, pinX: number, x: number, y: number): Outline {
 }
 
 export function buildPotentiometer(kit: SceneKit, value?: string, definition?: AdvancedComponentDefinition): Group {
-  const size = definition && bodyBounds(definition).width < 14 ? SMALL : RK163;
+  const size = sizeOf(definition);
   const {axis: AXIS_Y, can: CAN_RADIUS, plate: PLATE_RADIUS, back: BACK_Z, bushingEnd: BUSHING_END, deep: {can: CAN, wafer: WAFER, plate: PLATE}} = size;
   const PLATE_FRONT = CAN + WAFER + PLATE;
   const group = new Group();

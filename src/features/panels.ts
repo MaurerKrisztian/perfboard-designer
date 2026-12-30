@@ -1,3 +1,5 @@
+import {enclosuresOf} from "../project-file/enclosure";
+import {ProjectState} from "../state/ProjectState";
 import {movedBuildTicks} from "../project-file/build-order";
 import {editPanels, PanelEdit} from "../project-file/edit-panels";
 import {BuildState} from "../state/BuildState";
@@ -17,6 +19,8 @@ export function changePanels(edit: PanelEdit): string | undefined {
     return (error as Error).message;
   }
   const changes: IChange[] = [{type: "set", kind: "layout", from: activeLayout(), to: layoutFromEntries(next)}];
+  const from = ProjectState.enclosures, to = enclosuresOf(next);
+  if (JSON.stringify(from) !== JSON.stringify(to)) changes.push({type: "set", kind: "enclosure", from, to});
   if (project.build) changes.push({type: "set", kind: "build", from: BuildState.plan, to: next.build});
   const ticks = movedBuildTicks(project, next);
   if (ticks.from.length) changes.push({type: "set", kind: "build-ticks", ...ticks});

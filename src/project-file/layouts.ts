@@ -53,6 +53,8 @@ export function layoutProject(project: ProjectFile, kind: LayoutKind): ProjectFi
   if (kind === "board") return project;
   const view: ProjectFile = {...project, ...layoutEntries(project, kind)};
   delete view.build;
+  delete view.enclosure;
+  delete view.enclosures;
   delete view.breadboard;
   return {...view, version: fileVersionFor(view)};
 }

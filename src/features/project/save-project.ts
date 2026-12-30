@@ -1,3 +1,4 @@
+import {savedEnclosures} from "../../project-file/enclosure";
 import {withPanelCuts} from "../../project-file/panels";
 import {DotState} from "../../state/DotState";
 import {LineState} from "../../state/LineState";
@@ -130,6 +131,7 @@ function asProject(entries: LayoutEntries, withBuild: boolean, breadboard?: Save
   const project = {
     ...circuit(),
     ...(build ? {build} : {}),
+    ...(withBuild ? savedEnclosures(entries.board, ProjectState.enclosures) : {}),
     ...entries,
     ...(breadboard ? {breadboard} : {}),
   };
