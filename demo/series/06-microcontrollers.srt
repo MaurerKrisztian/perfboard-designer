@@ -139,25 +139,61 @@ And when you make a mistake, it tells you what's wrong, in plain words.
 Here, it's a missing semicolon. It's always a semicolon. One click, and it's fixed.
 
 36
-00:02:59,666 --> 00:03:06,566
-There's also GPS, Bluetooth, memory cards, infrared remotes, and plenty more to try.
+00:02:59,479 --> 00:03:06,629
+Remember the weather station? This one's got an ESP32. And it's hosting its own website.
 
 37
-00:03:07,099 --> 00:03:08,086
-It's in beta.
+00:03:06,830 --> 00:03:09,030
+Here's the page, served by the sketch.
 
 38
-00:03:08,096 --> 00:03:12,379
-For now it runs the Nano, the Micro and their relatives,
+00:03:09,040 --> 00:03:12,620
+Same temperature, same humidity. Now watch the little lamp.
 
 39
-00:03:12,389 --> 00:03:14,986
-but not the ESP32 or the Pico yet.
+00:03:12,821 --> 00:03:15,611
+Click here, and it lights up on the board.
 
 40
-00:03:14,996 --> 00:03:17,369
-So check the real board, too.
+00:03:15,621 --> 00:03:19,571
+Press the button on the board, and the page updates, too.
 
 41
-00:03:17,599 --> 00:03:23,869
+00:03:20,714 --> 00:03:25,304
+Here's a puzzle. Which line of code makes these lights chase each other?
+
+42
+00:03:26,056 --> 00:03:28,417
+Trick question. It's two chips.
+
+43
+00:03:28,427 --> 00:03:34,006
+A 555 timer makes the pulses, and a 4017 counter moves the light along.
+
+44
+00:03:34,207 --> 00:03:35,508
+Slow it down.
+
+45
+00:03:35,518 --> 00:03:41,759
+Each time the orange trace goes high, the next light comes on.
+
+46
+00:03:41,769 --> 00:03:44,237
+That's the whole trick.
+
+47
+00:03:45,933 --> 00:03:52,833
+There's also GPS, Bluetooth, memory cards, infrared remotes, and plenty more to try.
+
+48
+00:03:53,366 --> 00:03:58,927
+You can run sketches on boards like the Arduino Nano, the Micro, and the ESP32 DevKit.
+
+49
+00:03:58,937 --> 00:04:03,556
+The simulator's in beta, so check your circuit on real hardware, too.
+
+50
+00:04:03,833 --> 00:04:10,103
 It's free, and it runs in your browser. Place a Nano, press U, and see what it does.

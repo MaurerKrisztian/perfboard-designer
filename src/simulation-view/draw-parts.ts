@@ -43,8 +43,13 @@ export class Motion {
   }
 }
 
+/** Its model in 3D has an arm of its own that turns (a servo's horn), so none is drawn over it there. */
+export const turnsIn3d = ({actions, parts}: SimulationCircuit, action: number) =>
+  actions[action].kind === "angle" && parts[actions[action].part].definitionId === "servo-sg90";
+
 export function drawActions(surface: Surface, scene: SimulationScene, circuit: SimulationCircuit, frame: SimulationFrame, motion: Motion) {
   scene.actions.forEach((place, i) => {
+    if (surface.view.seen && turnsIn3d(circuit, i)) return;
     if (!surface.shows({x: place.at.x, y: place.at.y, w: 0, h: 0}, place.radius * 3)) return;
     const value = frame.actions[i];
     surface.about(place.at, place.part);

@@ -1,12 +1,12 @@
-# 6 · Your Arduino sketch, without the Arduino
+# 6 · Arduino, ESP32 and the LED chase
 
-**About 3½ minutes** · everyone · on its own, not a part of Hole by Hole.
+**4:14** · everyone · on its own, not a part of Hole by Hole.
 **Projects:** made for this video, each a perfboard with its sketch (`06-microcontrollers/boards/`,
 `06-microcontrollers/sketches/`): a desk gadget, a Nano on its own, a knob and a servo, a weather station, a
-parking sensor, a radio remote, a code lock and a greenhouse alarm.
+parking sensor, a radio remote, a code lock and a greenhouse alarm. The last two demos use the WiFi weather station from examples/ and the LED chaser from the simulator tour.
 **Covers:** the program editor, Blink, a first sketch written for what's wired, libraries, sensors worked by
 hand, displays, smart LEDs, a buzzer, the plotter, two boards talking by radio, a keypad, a phone module,
-mistakes and their fixes.
+mistakes and their fixes, an ESP32 web server, a 555 timer and a 4017 counter.
 
 ## What it's for
 
@@ -27,21 +27,36 @@ The times are in [`06-microcontrollers.chapters.txt`](06-microcontrollers.chapte
 - **Guess the code.** A keypad and an LCD: a wrong code, then the right one, read in the sketch.
 - **It sends texts.** A DS18B20 and a SIM800L: the greenhouse gets hot, and the message arrives.
 - **Plain words.** A missing semicolon, and its one-click fix.
-- **What else.** More to try, what doesn't run yet, and where to find it.
+- **An ESP32 web server.** Switch a lamp from the weather station’s web page, then switch it back on the board.
+- **The LED chase.** Follow the pulses from a 555 timer to a 4017 decade counter in slow motion.
+- **What else.** More boards and peripherals to try, and where to start.
 
 ## Publishing
 
-**Title:** Real Arduino Code, Simulated Circuit (Free, in Your Browser)
+**Title:** Simulate Arduino, ESP32 and Other ICs in Your Browser for Free
 
 **Description:**
 
 ```text
-This is a real Arduino sketch, running in a simulated circuit. The board, the display, the servo and the lights don't exist outside the browser. A tour of the new microcontroller simulation in Perfboard Designer: Blink on a bare Nano, a sketch written for what you've wired, a weather station, a parking sensor, two boards talking by radio, a code lock, and a greenhouse that sends you a text.
+Can a simulated ESP32 serve a web page that switches a lamp on its own circuit? Try it in Perfboard Designer, then see if you can work out what makes a row of LEDs chase each other.
 
-Sketches are compiled in your browser and run inside your circuit, with the libraries you'd use on the real board. It's in beta: for now it runs the Arduino Nano, the Micro and their relatives, not the ESP32 or the Pico yet, and its results are estimates, so check the real board too.
+Start with Blink on an Arduino Nano. Turn a knob to move a servo, park by ear, send a radio signal between two boards and make a greenhouse send a text. Then slow down a 555 timer and a 4017 decade counter to follow each pulse on the oscilloscope.
+
+Sketches compile in your browser. Supported boards include the Arduino Nano, Micro and ESP32 DevKit. The simulator is in beta, so check your circuit on real hardware too.
 
 Chapters
-{{chapters}}
+0:00 A desk gadget running a real sketch
+0:19 Blink on an Arduino Nano
+0:44 A sketch based on your wiring
+1:09 A weather station with Arduino libraries
+1:28 A parking sensor you can hear
+1:57 Two boards talking by radio
+2:11 Can you guess the keypad code?
+2:34 A greenhouse that sends texts
+2:47 Fix a sketch in one click
+2:59 Switch a lamp from an ESP32 web page
+3:20 The LED chase puzzle
+3:45 More boards and peripherals to try
 
 Try it, free, no sign-up: https://perfboarddesigner.com/app/
 How to use it: https://perfboarddesigner.com/guide/#simulate
@@ -51,10 +66,10 @@ The parking sensor's beeps are the simulated circuit's own sound. The narration 
 Source code: https://github.com/MaurerKrisztian/perfboard-designer
 Questions, builds and ideas: https://discord.gg/tYYMgDhYC2
 
-#arduino #circuitsimulator #electronics
+#arduino #esp32 #circuitsimulator
 ```
 
-**Tags:** arduino simulator, free arduino simulator, online arduino simulator, arduino nano, arduino without
+**Tags:** ESP32 simulator, 555 timer, 4017 counter, LED chaser, arduino simulator, free arduino simulator, online arduino simulator, arduino nano, arduino without
 hardware, circuit simulator, perfboard designer, servo, OLED, BME280, HC-SR04, nRF24L01, SIM800L, keypad, LCD 1602,
 WS2812, DIY electronics
 
@@ -69,11 +84,11 @@ node demo/make.cjs record --series 06 06      # a scene again
 node demo/make.cjs cut --series 06            # the video from what's filmed
 ```
 
-It needs what the first demo needs ([`demo/README.md`](../README.md)), and stays off the site: `web` refuses it.
+It needs what the first demo needs ([`demo/README.md`](../README.md)), and `node demo/make.cjs web --series 06` refreshes the site copy.
 
 - **The circuits** are checked without a browser by `node demo/series/06-microcontrollers/bench.mjs`, which compiles
   each sketch, runs it and prints what every part says.
 - **The dials and keys** on the boards are pressed where `06-microcontrollers/places.json` says they are. After moving a part, run
   `node demo/series/06-microcontrollers/places.mjs` again.
 - **The live scenes** are filmed one at a time, with nothing else busy, as the sketches run in real time. The 3D ones
-  (`00-intro`, `05-radio`, `09-outro`) are filmed frame by frame.
+  (`00-intro`, `05-radio`, `11-outro`) are filmed frame by frame.

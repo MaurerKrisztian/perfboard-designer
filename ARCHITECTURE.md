@@ -2024,7 +2024,7 @@ schematic's) makes of its parts. Nothing of it is saved in the file, and nothing
 | `src/simulation-player/` | `PlayedCircuit` (a worker running it, `host.ts` inside it, told by `messages.ts`), `SimulationPicture`, `Scope`, sound, speeds, working a control by hand |
 | `src/features/simulation/`, `src/ui/simulation/` | the editor's Simulate mode (O): each side showing runs (`simulation-sides.ts`), follows edits, and carries on from where it was. Settings are this browser's (`project-simulation:<id>`) |
 | `src/view-page/run/` | the shared board's See it run (`run=1` in the link), loaded when it's asked for |
-| `src/viewer-3d/live-circuit.ts` | the light and colours on the 3D board: a layer of its own over the model, which knows nothing of simulation |
+| `src/viewer-3d/live-circuit.ts` | the light and colours on the 3D board, and the parts of a model that move (a motor's shaft, a servo's horn, a slide switch's handle, each a `movable` group found by its name): a layer of its own over the model, which knows nothing of simulation |
 
 It's `import()`ed when it's first asked for, so none of it is in a page's main bundle: `simulate-mode.ts` and
 `simulation-state.ts`, which are, import only types from it. ESLint holds all of these borders.

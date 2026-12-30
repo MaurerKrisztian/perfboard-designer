@@ -88,8 +88,8 @@ node demo/make.cjs all --series 00
 three and a half minutes, from an LED chaser to a guitar through two diodes (`--series 05`). Its page
 on the site is `watch/simulator-tour/`, beside the shorter simulator video's own.
 
-[`06-microcontrollers.mp4`](series/06-microcontrollers.md) does too: Arduino sketches running inside simulated
-circuits, from Blink to a greenhouse that sends a text (`--series 06`). Run `node demo/make.cjs web --series 06` to refresh its web copy, captions and `watch/microcontrollers/` page.
+[`06-microcontrollers.mp4`](series/06-microcontrollers.md) does too: Arduino and ESP32 sketches running inside simulated
+circuits, plus an LED chaser built with a 555 timer and a 4017 counter (`--series 06`). Run `node demo/make.cjs web --series 06` to refresh its web copy, captions and `watch/microcontrollers/` page.
 
 **The complete tour is the site's demo**: `node demo/make.cjs web --series 00` (also the last step
 of `all --series 00`) writes its copy to `assets/video/perfboard-designer-demo.*` and brings the

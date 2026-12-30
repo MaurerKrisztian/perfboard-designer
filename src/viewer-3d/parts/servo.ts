@@ -165,9 +165,12 @@ export function buildServo(kit: SceneKit, definition: AdvancedComponentDefinitio
   // The output spline, up out of the turret into the horn.
   const spline = prism(toothed(2.35, 21, 0.25), HORN.bottom - LEVEL.top - TURRET.cup + 1.4, {chamfer: 0});
   spline.userData.outline = false;
-  body.add(kit.solid(spline, white, shaft, LEVEL.top + TURRET.cup - 1.2, 0));
+  // The horn turns on it, as a running circuit has it: here it's halfway, at 90°.
   const arm = horn(kit, white);
+  arm.name = "Servo horn";
+  arm.userData.movable = true;
   arm.position.set(shaft, HORN.bottom, 0);
+  arm.add(kit.solid(spline, white, 0, LEVEL.top + TURRET.cup - 1.2 - HORN.bottom, 0));
   body.add(arm);
 
   // The cable: three wires side by side out of the case's end, near its bottom.

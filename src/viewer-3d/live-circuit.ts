@@ -59,6 +59,7 @@ export interface LiveScreen {
 
 export interface LiveCircuit {
   motors: readonly {ref: string; action: number}[];
+  servos: readonly {ref: string; action: number}[];
   slides: readonly {ref: string; control: number}[];
   metal: readonly LiveMetal[];
   pins: readonly LivePlace[];
@@ -68,6 +69,8 @@ export interface LiveCircuit {
 
 export interface LiveFrame {
   turned: ArrayLike<number>;
+  // How far round each servo is, in degrees, by its action: halfway is 90.
+  actions: ArrayLike<number>;
   controls: ArrayLike<number>;
   // The colour of each stretch of metal and each pin; nothing while they aren't to show.
   metal?: readonly LiveRgb[];
@@ -161,6 +164,7 @@ export class LiveCircuitLayer {
   private stretches: Stretch[] = [];
   private lamps: Lamp[] = [];
   private motors: {shaft: Object3D; action: number}[] = [];
+  private servos: {horn: Object3D; action: number}[] = [];
   private slides: {handle: Object3D; control: number}[] = [];
   private screens: (Screen | undefined)[] = [];
   private rings?: InstancedMesh;
@@ -222,6 +226,10 @@ export class LiveCircuitLayer {
       const shaft = model.partObject(ref)?.getObjectByName("Motor shaft");
       if (shaft) this.motors.push({shaft, action});
     }
+    for (const {ref, action} of circuit.servos) {
+      const horn = model.partObject(ref)?.getObjectByName("Servo horn");
+      if (horn) this.servos.push({horn, action});
+    }
     for (const {ref, control} of circuit.slides) {
       const handle = model.partObject(ref)?.getObjectByName("Slide handle");
       if (handle) this.slides.push({handle, control});
@@ -241,6 +249,9 @@ export class LiveCircuitLayer {
   private clear() {
     for (const {shaft} of this.motors) shaft.rotation.y = 0;
     this.motors = [];
+    for (const {horn} of this.servos) horn.rotation.y = 0;
+    if (this.servos.length) this.stage.boardChanged();
+    this.servos = [];
     for (const {handle} of this.slides) handle.position.x = 0;
     this.slides = [];
     for (const mesh of this.worn) mesh.removeFromParent();
@@ -466,6 +477,14 @@ export class LiveCircuitLayer {
     this.faces.above.visible = !fromBelow;
     this.faces.below.visible = fromBelow;
     for (const {shaft, action} of this.motors) shaft.rotation.y = frame.turned[action] * 2 * Math.PI;
+    // Clockwise seen from above, as the flat board's arm goes.
+    for (const {horn, action} of this.servos) {
+      const turn = (90 - frame.actions[action]) * Math.PI / 180;
+      if (horn.rotation.y === turn) continue;
+      horn.rotation.y = turn;
+      // Its shadow goes round with it.
+      this.stage.boardChanged();
+    }
     for (const {handle, control} of this.slides) handle.position.x = frame.controls[control] * handle.userData.travel;
     this.paintMetal(frame, fromBelow);
     this.paintRings(frame, fromBelow);

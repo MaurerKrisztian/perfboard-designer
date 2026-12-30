@@ -7,4 +7,6 @@
 2:11 Guess the code
 2:34 It sends texts
 2:47 Plain words
-2:59 What else
+2:59 An ESP32 web server
+3:20 The LED chase
+3:45 What else

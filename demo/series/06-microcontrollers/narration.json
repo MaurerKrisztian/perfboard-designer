@@ -178,13 +178,39 @@
       "text": "Here, it's a missing semicolon. It's always a semicolon. One click, and it's fixed."
     },
     {
+      "id": "wifi_1",
+      "text": "Remember the weather station? This one's got an E S P thirty-two. And it's hosting its own website.",
+      "subtitle": "Remember the weather station? This one's got an ESP32. And it's hosting its own website."
+    },
+    {
+      "id": "wifi_2",
+      "text": "Here's the page, served by the sketch. Same temperature, same humidity. Now watch the little lamp."
+    },
+    {
+      "id": "wifi_3",
+      "text": "Click here, and it lights up on the board. Press the button on the board, and the page updates, too."
+    },
+    {
+      "id": "chips_1",
+      "text": "Here's a puzzle. Which line of code makes these lights chase each other?"
+    },
+    {
+      "id": "chips_2",
+      "text": "Trick question. It's two chips. A five five five timer makes the pulses, and a forty seventeen counter moves the light along.",
+      "subtitle": "Trick question. It's two chips. A 555 timer makes the pulses, and a 4017 counter moves the light along."
+    },
+    {
+      "id": "chips_3",
+      "text": "Slow it down. Each time the orange trace goes high, the next light comes on. That's the whole trick."
+    },
+    {
       "id": "outro_1",
       "text": "There's also GPS, Bluetooth, memory cards, infrared remotes, and plenty more to try."
     },
     {
       "id": "outro_2",
-      "text": "It's in beta. For now it runs the Nano, the Micro and their relatives, but not the E S P thirty-two or the Pico yet. So check the real board, too.",
-      "subtitle": "It's in beta. For now it runs the Nano, the Micro and their relatives, but not the ESP32 or the Pico yet. So check the real board, too."
+      "text": "You can run sketches on boards like the Arduino Nano, the Micro, and the E S P thirty-two DevKit. The simulator's in beta, so check your circuit on real hardware, too.",
+      "subtitle": "You can run sketches on boards like the Arduino Nano, the Micro, and the ESP32 DevKit. The simulator's in beta, so check your circuit on real hardware, too."
     },
     {
       "id": "outro_3",

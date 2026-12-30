@@ -16,8 +16,8 @@ and what making it needs.
 
 Beside them, on its own: [Power it up before you solder it](05-circuit-simulator.md) (05, 3½ minutes,
 made), a demo of the circuit simulator, and
-[Your Arduino sketch, without the Arduino](06-microcontrollers.md) (06, 3½ minutes, made), a demo of the
-microcontrollers in it.
+[Arduino, ESP32 and the LED chase](06-microcontrollers.md) (06, about 4 minutes, made), a demo of
+microcontrollers, a 555 timer and a 4017 decade counter.
 
 About an hour and a quarter in all. The complete tour stands on its own as the editor's demo (it is
 the site's demo video: `watch/`, the landing page and the editor's first visit, published with

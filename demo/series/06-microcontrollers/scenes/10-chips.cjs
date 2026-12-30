@@ -1,0 +1,30 @@
+const { narrator } = require("../../../lib/narrator.cjs");
+const { options, chaser, start, cam, zoomable, slide, probe, panel } = require("./code.cjs");
+
+module.exports = async (d) => {
+  const { page } = d;
+  await zoomable(d);
+  await d.open("LED chaser", chaser());
+  await start(d);
+  await probe(d, [[10, 8], [23, 15]]);
+  await d.glideTo(620, 690, 1);
+  await d.wait(900);
+  d.rollCamera();
+  const n = narrator(d, "10-chips");
+  await n.chapter("The LED chase", { num: 10, sub: "Can you spot the trick?", showFor: 3400 });
+  await d.wait(300);
+  await n.line("chips_1", { gap: 900 });
+  await n.leaving(1900);
+  await cam(d, { ...(await d.hole(17, 12)), scale: 1.45, ms: 1200 });
+  await n.line("chips_2");
+  await n.leaving(2300);
+  await cam(d);
+  const speed = page.locator(".sim-speed input");
+  await d.glideToElement(speed, 16);
+  await n.line("chips_3");
+  await slide(d, speed, 5, 950);
+  if (!/10× slower/.test(await panel(d))) throw new Error("Check the simulation speed");
+  await d.glideTo(700, 730, 18);
+  await n.finish(1500);
+};
+module.exports.options = options;
