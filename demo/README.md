@@ -99,6 +99,11 @@ on the site is `watch/simulator-tour/`, beside the shorter simulator video's own
 [`06-microcontrollers.mp4`](series/06-microcontrollers.md) does too: Arduino and ESP32 sketches running inside simulated
 circuits, plus an LED chaser built with a 555 timer and a 4017 counter (`--series 06`). Run `node demo/make.cjs web --series 06` to refresh its web copy, captions and `watch/microcontrollers/` page.
 
+[`07-case-designer.mp4`](series/07-case-designer.md) too: every lid and mount of the enclosure designer, the screwless
+setup, and measuring the real board first (`--series 07`). `node demo/make.cjs web --series 07` refreshes its
+web copy, captions and `watch/case-designer/` page. Its 3D shots are filmed in a set of their own,
+`series/07-case-designer/studio/`.
+
 **The complete tour is the site's demo**: `node demo/make.cjs web --series 00` (also the last step
 of `all --series 00`) writes its copy to `assets/video/perfboard-designer-demo.*` and brings the
 landing page, `watch/` and the sitemap up to date with it; the editor's first-visit dialog
@@ -160,6 +165,8 @@ scene's clip (`clips/`) and timeline (`timeline/`: when each line starts, where 
   frame for each picture it takes, where a live recording drops frames the page can't draw in time.
 - **What the page plays** (a simulated buzzer): `lib/sound-tap.cjs` records it as the scene is filmed, and the
   narrator's `sounds()` puts it in the video, the music stopping for it.
+- **Sounds** (a click, a tick, a whoosh): `lib/effects.cjs` makes the ones a scene's timeline lists under `effects`,
+  mixed in well under the voice.
 - **A mood of its own**: `music` in a series video's `narration.json` sets the music's pace, chords and
   loudness (`music.cjs` lists them).
 - **The board built on camera**: `lib/blinker.cjs` builds `examples/perfboard-555-blinker.json` from

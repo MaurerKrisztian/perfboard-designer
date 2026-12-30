@@ -168,12 +168,14 @@ function Workspace({project, cutouts, setCutouts, onDownload, model, board, exte
     if (scroll.current) scroll.current.scrollTop = 0;
   }, [model]);
   const selected = Math.min(Math.max(0, selection), settings.openings.length - 1);
-  const {parts} = display;
+
   const [webgl, setWebgl] = useState(true);
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<CasePreview | undefined>(undefined);
   const focus = useRef<Face | undefined>(undefined);
   const plan = useMemo(() => planCase(board, settings), [board, settings]);
+  const parts = display.parts === "frame" && !plan.frame ? "both" : display.parts;
+  const error = plan.mountError || plan.slideError || plan.snapError;
   const solids = useMemo(() => {
     try { return buildCase(cad, plan); }
     catch (error) { console.error(error); return undefined; }
@@ -195,11 +197,11 @@ function Workspace({project, cutouts, setCutouts, onDownload, model, board, exte
   }, []);
   useEffect(() => {
     if (!solids) return;
-    preview.current?.update(model, plan, solids, {...display, editing: cutouts ? selected : undefined});
+    preview.current?.update(model, plan, solids, {...display, parts, editing: cutouts ? selected : undefined});
     if (focus.current) preview.current?.fit(focus.current);
     focus.current = undefined;
-  }, [model, plan, solids, display, selected, cutouts]);
-  useEffect(() => () => { solids?.base.dispose(); solids?.lid.dispose(); }, [solids]);
+  }, [model, plan, solids, display, selected, cutouts, parts]);
+  useEffect(() => () => { solids?.base.dispose(); solids?.lid.dispose(); solids?.frame?.dispose(); }, [solids]);
 
   const select = (i: number, face: Face) => {
     setSelection(i);
@@ -271,17 +273,18 @@ function Workspace({project, cutouts, setCutouts, onDownload, model, board, exte
         </div>
         <div className="case-print">
           {!solids && <p role="alert" className="case-warning">Couldn’t build this shape. Undo the last change or reset.</p>}
-          {plan.snapError && <p role="alert" className="case-warning">{plan.snapError}</p>}
+          {error && <p role="alert" className="case-warning">{error}</p>}
           {errorIndex >= 0 && <button className="case-warning" onClick={() => {
             setCutouts(true); select(errorIndex, plan.openings[errorIndex].face);
           }}>Fix cutout {errorIndex + 1} before export <Icon name="chevron-right"/></button>}
           <div>
             <select aria-label="Parts to print" value={parts} onChange={e => setDisplay({...display, parts: e.target.value as PrintParts})}>
-              <option value="both">Base + lid</option>
+              <option value="both">{plan.frame ? "All 3 parts" : "Base + lid"}</option>
               <option value="base">Base only</option>
               <option value="lid">Lid only</option>
+              {plan.frame && <option value="frame">Frame only</option>}
             </select>
-            <button disabled={!solids || errorIndex >= 0 || !!plan.snapError} onClick={() => solids && onDownload(parts, printSTL(solids, plan, parts))}>
+            <button disabled={!solids || errorIndex >= 0 || !!error} onClick={() => solids && onDownload(parts, printSTL(solids, plan, parts))}>
               <Icon name="download"/>Download STL
             </button>
           </div>

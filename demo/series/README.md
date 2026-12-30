@@ -18,6 +18,8 @@ Beside them, on its own: [Power it up before you solder it](05-circuit-simulator
 made), a demo of the circuit simulator, and
 [Arduino, ESP32 and the LED chase](06-microcontrollers.md) (06, about 4 minutes, made), a demo of
 microcontrollers, a 555 timer and a 4017 decade counter.
+[A 3D-printed case for your board](07-case-designer.md) (07, about 4½ minutes, made) shows every combination of the
+enclosure designer.
 
 About an hour and a quarter in all. The complete tour stands on its own as the editor's demo (it is
 the site's demo video: `watch/`, the landing page and the editor's first visit, published with

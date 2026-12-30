@@ -1,7 +1,8 @@
 import {useEffect, useState} from "react";
-import {Enclosure, limit, LIMITS} from "../../project-file/enclosure";
+import {editStandoff, Enclosure, limit, LIMITS, MOUNT_CORNERS, pilotDiameter, type Standoff} from "../../project-file/enclosure";
 import {SNAP} from "../../viewer-3d/enclosure/snap-fit";
-import type {BoardMeasurements, CasePlan} from "../../viewer-3d/enclosure/fit";
+import {SLIDE, type BoardMeasurements, type CasePlan} from "../../viewer-3d/enclosure/fit";
+import {StandoffMap} from "./StandoffMap";
 import {Icon} from "../components/Icon";
 import {SegmentedControl} from "../components/SegmentedControl";
 
@@ -94,14 +95,15 @@ export function Settings({board, plan, change, downloadTest}: PanelProps & {down
     </section>
     <section>
       <h3>Lid</h3>
-      <SegmentedControl options={[{value: "screws", label: "M3 screws"}, {value: "rim", label: "Inset rim"}, {value: "snap", label: "Snap-fit"}]}
-        value={s.closure} onChange={closure => change({closure})}/>
+      <SegmentedControl options={[{value: "screws", label: "M3 screws"}, {value: "rim", label: "Inset rim"}, {value: "snap", label: "Snap-fit"}, {value: "slide", label: "Sliding lid"}]}
+        value={s.closure} onChange={closure => change(closure === "slide" ? {closure, supports: true, edges: true} : {closure})}/>
       <div className="case-pair">
         {s.closure === "snap" && <>
           {field("tolerance", "Snap clearance", 0.05)}
           {field("engagement", "Hook depth", 0.05)}
         </>}
         {field("vents", "Vent slots", 1)}
+        {s.closure === "slide" && field("tolerance", "Rail clearance", 0.05)}
         {s.closure === "rim" && field("tolerance", "Rim clearance", 0.05)}
         {s.closure === "screws" && <p>Four Ø3.4 mm holes over Ø2.5 mm pilot holes.</p>}
       </div>
@@ -117,6 +119,11 @@ export function Settings({board, plan, change, downloadTest}: PanelProps & {down
         }}><Icon name="download"/>Download snap test STL</button>
         {failedTest === s && <p role="alert" className="case-warning">Couldn’t create the snap test. Check the lid settings and try again.</p>}
       </>}
+      {s.closure === "slide" && <>
+        <p>Slide the lid in from the front, smooth end first. Pull the grooved end to open. Increase rail clearance if it binds.</p>
+        <p>{plan.frame ? "Seat the board on its ledges, then lower the gold frame feet first. The lid holds the frame down." : "Select Edge supports for a removable retaining frame."}</p>
+        <p>Allow at least {plan.frame ? SLIDE.frameClearance : SLIDE.railClearance} mm beside the assembly. Keep components and cables below the sliding lid.</p>
+      </>}
       {s.closure === "rim" && <p>The lip extends 2 mm inside the base. Allow at least 2.5 mm above parts for the lip.</p>}
     </section>
     <section>
@@ -131,14 +138,61 @@ export function Settings({board, plan, change, downloadTest}: PanelProps & {down
         {edges && field("clearance", "Edge clearance", 0.05)}
       </div>
       {plan.lift > s.lift && <p>Lift increased to {plan.lift} mm to clear the underside.</p>}
-      {mounting === "standoffs" && plan.mounts.length < board.holes && <p>Skipped {board.holes - plan.mounts.length} occupied mounting holes.</p>}
-      <p>{plan.mounts.length ? `${plan.mounts.length} ${plan.mounts.length === 1 ? "standoff" : "standoffs"} with Ø2.5 mm pilot holes, under the board’s mounting holes.`
-        : mounting === "standoffs" ? "No mounting hole is free. Try edge supports."
-        : mounting === "none" ? "Provide separate board supports."
+      {mounting !== "standoffs" && <p>{mounting === "none" ? "Provide separate board supports."
+          : plan.frame ? `${plan.corners} supported corners · ${plan.pegs.length} frame feet`
           : plan.corners ? "The board rests on ledges at its edges. Pegs under the lid hold it down."
-            : "Joints, parts or cutouts are in the way all along the edges. Provide separate board supports."}</p>
+            : "Joints, parts or cutouts are in the way all along the edges. Provide separate board supports."}</p>}
       {edges && plan.corners > 0 && plan.corners < 4 && <p>Only {plan.corners} of 4 corners have a clear edge to rest on.</p>}
-      {edges && plan.corners > 0 && plan.pegs.length < 3 && <p>{plan.pegs.length ? `Only ${plan.pegs.length} lid ${plan.pegs.length === 1 ? "peg fits" : "pegs fit"}.` : "No room for lid pegs."} Check the board can’t lift.</p>}
+      {edges && !plan.frame && plan.corners > 0 && plan.pegs.length < 3 && <p>{plan.pegs.length ? `Only ${plan.pegs.length} lid ${plan.pegs.length === 1 ? "peg fits" : "pegs fit"}.` : "No room for lid pegs."} Check the board can’t lift.</p>}
+    </section>
+    {mounting === "standoffs" && <Standoffs plan={plan} change={change}/>}
+  </>;
+}
+
+function Standoffs({plan, change}: Pick<PanelProps, "plan" | "change">) {
+  const {settings: s, sites, mounts} = plan;
+  const [selected, select] = useState(3);
+  const post = s.standoffs[selected], site = sites[selected];
+  const pilot = pilotDiameter(s.boardScrew);
+  const update = (index: number, patch: Partial<Standoff>) => change(editStandoff(s, index, patch));
+  const skipped = sites.flatMap((item, i) => item.enabled && item.occupied ? [4 - i] : []).reverse();
+  const fromLeft = plan.boardWidth / 2 + site.homeX;
+  const fromBack = plan.boardDepth / 2 + site.homeZ;
+  return <>
+    <section>
+      <h3>Board screws</h3>
+      <SegmentedControl options={[{value: "M2", label: "M2"}, {value: "M2.5", label: "M2.5"},
+        {value: "M3", label: "M3"}, {value: "custom", label: "Custom"}]}
+        value={typeof s.boardScrew === "number" ? "custom" : s.boardScrew}
+        onChange={value => change({boardScrew: value === "custom" ? pilot : value})}/>
+      <div className="case-pair">
+        <Field label="Post diameter" field="postDiameter" value={s.postDiameter} onEdit={postDiameter => change({postDiameter})}/>
+        <Field label="Pilot diameter" field="pilot" step={0.05} value={pilot} onEdit={boardScrew => change({boardScrew})}/>
+      </div>
+      <p>All board posts use these sizes. Presets make plain pilot holes for tapping. Test the fit on your printer.</p>
+      {s.postDiameter > pilot && s.postDiameter - pilot < 1.6 - 1e-6 &&
+        <p className="case-warning">Less than 0.8 mm of material surrounds the pilot. Consider a wider post.</p>}
+    </section>
+    <section>
+      <h3>Standoff positions <span>{mounts.length} of {sites.length} active</span></h3>
+      <p>Drag a numbered post or enter its centre from the board edges. Dotted lines point to the original holes. Check against your physical board.</p>
+      <StandoffMap plan={plan} selected={selected} select={select} update={update}/>
+      <div className="case-post-select">
+        <select aria-label="Standoff" value={selected} onChange={e => select(Number(e.target.value))}>
+          {sites.map((_, i) => <option key={i} value={i}>{4 - i} · {MOUNT_CORNERS[i]}{!sites[i].enabled ? " (off)"
+            : sites[i].occupied ? " (occupied)" : sites[i].error ? " (!)" : ""}</option>).reverse()}
+        </select>
+        <label><input type="checkbox" checked={post.enabled} onChange={e => update(selected, {enabled: e.target.checked})}/>Enabled</label>
+      </div>
+      <div className="case-pair" key={selected}>
+        <Field label="From left" field="mountOffset" value={Number((fromLeft + post.dx).toFixed(2))}
+          base={fromLeft} onEdit={dx => update(selected, {dx})}/>
+        <Field label="From back" field="mountOffset" value={Number((fromBack + post.dz).toFixed(2))}
+          base={fromBack} onEdit={dz => update(selected, {dz})}/>
+      </div>
+      {(!!post.dx || !!post.dz) && <button className="btn-quiet" onClick={() => update(selected, {dx: 0, dz: 0})}>Reset this position</button>}
+      {!!skipped.length && <p className="case-warning">Skipped occupied {skipped.length === 1 ? "post" : "posts"} {skipped.join(", ")}. Check the underside for parts or joints.</p>}
+      {!plan.mountError && mounts.length < 3 && <p>Fewer than three posts are active. Check stability or use edge supports.</p>}
     </section>
   </>;
 }

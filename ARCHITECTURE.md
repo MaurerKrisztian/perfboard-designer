@@ -433,6 +433,7 @@ at https://perfboarddesigner.com.
 | `/view/` | `view/index.html`, `src/view-page/` | A shared board for reading: a share link's board (and its schematic, if it has one) with its description, parts, wire lengths and nets, and a way into the editor for a copy. Takes the same fragment as the editor. `noindex`, as what it shows is in the fragment. |
 | `/watch/` | `watch/index.html`, `src/watch/` | Video gallery and full designer demo with chapters, its transcript and its `VideoObject`, each chapter a `Clip` whose `?t=` link `watch.ts` plays from (the page's one script beside the consent banner; without it the links just open the page). `node demo/make.cjs web --series 00` (the series' complete tour, `demo/series/`) writes everything that follows from the video: between the page's `<!-- demo:… -->` markers the chapters, transcript, structured data, length and size (the landing page's length and size too), and the sitemap's video entry. The title, heading and lead are written by hand, and the video's name and description are taken from them. |
 | `/watch/simulator-tour/` | `watch/simulator-tour/index.html`, `src/watch/` | The three-and-a-half-minute tour of the circuit simulator (`assets/video/circuit-simulator-tour.*`, the web copy of `demo/series/05-circuit-simulator.mp4`), beside the one-minute 555 demo at `/watch/circuit-simulator/`. Both pages, their captions and sitemap entries are maintained by hand. The notice shown before a simulation starts (`src/simulation-notice.ts`) links to the tour. |
+| `/watch/case-designer/` | `watch/case-designer/index.html`, `src/watch/` | Every lid and mount of the enclosure designer (`assets/video/case-designer.*`, the web copy of `demo/series/07-case-designer.mp4`), beside the older click-by-click `/watch/3d-enclosure-designer/`. `node demo/make.cjs web --series 07` writes its copy, captions, chapters, transcript, structured data and sitemap entry. |
 | `/watch/multi-board/` | `watch/multi-board/index.html`, `src/watch/` | The 57-second multi-board tour links to the two-board blinker. Keep `assets/video/multi-board.*`, the transcript and the sitemap in sync with `demo/multi-board-demo.mp4` and its captions. |
 | `/watch/breadboards/` | `watch/breadboards/index.html`, `src/watch/` | The 25-second breadboard demo (`assets/video/breadboards.*`) links to the LED chaser shown in the video. The page, captions and sitemap entry are maintained by hand. |
 | `/watch/community-builds/` | `watch/community-builds/index.html`, `src/watch/` | The short video on publishing a build (`assets/video/community-builds.*`), on the same styles and script. Written by hand, its chapters, captions, structured data and sitemap entry too: `demo/make.cjs` doesn't make it. |
@@ -2650,6 +2651,12 @@ apart in a part's merged meshes).
 ledges in the base and pegs under the lid,
 each slid along the edge from a corner to the first place clear of joints, wires, parts and cutouts.
 
+`standoffs.ts` measures post offsets from the four mounting holes in board coordinates.
+Disabled and occupied sites keep their identity when omitted from the base. Rotating a
+panel remaps the corners and rotates each offset. The standoff map edits the enclosure
+only. A named `boardScrew` selects a tap pilot preset, a number is a custom pilot in mm.
+The lid hardware has independent dimensions.
+
 For `closure: "snap"`, `snap-fit.ts` finds two opposing walls with space for aligned
 release windows outside the cutouts. The plan reserves room for the clips and their
 travel stops and keeps their tips above the board supports. `tolerance` sets per-side
@@ -2659,8 +2666,14 @@ clearance and `engagement` sets how far a relaxed hook projects into its window.
 Both the UI and the STL exporter check `snapError` before exporting the enclosure.
 `snapTestPlan()` uses the same geometry and print layout on a small empty case.
 
+For `closure: "slide"`, the base includes two 45° rails and a rear stop. The panel
+slides in from the front. A linked lid cutout never reduces the necessary headroom.
+With edge supports, the pegs belong to a separate retaining frame. The frame fits
+through the rail opening and prints feet up. `slideError` blocks export when fewer
+than three corners or three feet are available.
+
 `solids.ts` uses Manifold (WebAssembly, loaded on demand) for solid unions and differences,
-then frees the native objects. The preview and STL export share those two meshes and
+then frees the native objects. The preview and STL export share the meshes and
 `printLayout()`. The solids are Z-up with positive Y towards the back. `preview.ts` rotates
 them into the 3D board's Y-up frame. The STL contains only the requested printable parts.
 

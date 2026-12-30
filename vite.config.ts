@@ -109,6 +109,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         multiBoardVideo: "watch/multi-board/index.html",
         breadboardsVideo: "watch/breadboards/index.html",
         schematicShowcase: "watch/schematic-editor/index.html",
+        caseDesignerVideo: "watch/case-designer/index.html",
         enclosureWalkthrough: "watch/3d-enclosure-designer/index.html",
         communityBuildsVideo: "watch/community-builds/index.html",
       },

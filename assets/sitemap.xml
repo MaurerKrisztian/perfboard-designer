@@ -96,6 +96,19 @@
     </video:video>
   </url>
   <url>
+    <loc>https://perfboarddesigner.com/watch/case-designer/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://perfboarddesigner.com/video/case-designer.jpg</video:thumbnail_loc>
+      <video:title>Every way to build a case for your board</video:title>
+      <video:description>Measure your real board, then choose from four lids and three mounts for a 3D-printable case, including setups that need no screws at all.</video:description>
+      <video:content_loc>https://perfboarddesigner.com/video/case-designer.mp4</video:content_loc>
+      <video:duration>269</video:duration>
+      <video:publication_date>2026-12-30</video:publication_date>
+    </video:video>
+  </url>
+  <url>
     <loc>https://perfboarddesigner.com/watch/3d-enclosure-designer/</loc>
     <lastmod>2026-12-22</lastmod>
     <priority>0.8</priority>

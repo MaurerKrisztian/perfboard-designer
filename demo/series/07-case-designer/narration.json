@@ -1,0 +1,249 @@
+{
+  "defaults": {
+    "speaker": "Ryan",
+    "language": "English",
+    "instruct": "Calm, natural and conversational, laid-back, with a little dry humour, like a friendly engineer showing a colleague something cool; warm, clear, relaxed medium pace",
+    "temperature": 0.6
+  },
+  "music": {
+    "about": "The microcontroller video's, so the series sounds like one: about 20 dB under the voice, in the pauses too.",
+    "bpm": 96,
+    "level": -38,
+    "duck": -3,
+    "drums": -9,
+    "toTheEnd": true,
+    "chords": [
+      {
+        "pad": [
+          53,
+          57,
+          60,
+          64
+        ],
+        "arp": [
+          69,
+          72,
+          76,
+          81,
+          84
+        ],
+        "bass": 29
+      },
+      {
+        "pad": [
+          55,
+          59,
+          62,
+          67
+        ],
+        "arp": [
+          67,
+          71,
+          74,
+          79,
+          83
+        ],
+        "bass": 31
+      },
+      {
+        "pad": [
+          57,
+          60,
+          64,
+          67
+        ],
+        "arp": [
+          69,
+          72,
+          76,
+          79,
+          84
+        ],
+        "bass": 33
+      },
+      {
+        "pad": [
+          55,
+          60,
+          64,
+          67
+        ],
+        "arp": [
+          67,
+          72,
+          76,
+          79,
+          84
+        ],
+        "bass": 36
+      }
+    ]
+  },
+  "lines": [
+    {
+      "id": "open_1",
+      "text": "You built the board. Now it needs somewhere to live."
+    },
+    {
+      "id": "open_2",
+      "text": "This is the case designer in Perfboard Designer. It fits a printable case around your board. And there are quite a few ways to build one."
+    },
+    {
+      "id": "fit_1",
+      "text": "Open your board, and click Case. It already knows every part, every wire, and how tall it all is. So you start with a case that fits the drawing."
+    },
+    {
+      "id": "fit_2",
+      "text": "The drawing. Not the board in your hand. So before you touch anything else, do this."
+    },
+    {
+      "id": "meas_1",
+      "text": "Get your calipers, and measure the real board."
+    },
+    {
+      "id": "meas_2",
+      "text": "Its width."
+    },
+    {
+      "id": "meas_3",
+      "text": "Its depth."
+    },
+    {
+      "id": "meas_4",
+      "text": "The mounting holes, from centre to centre, both ways.",
+      "subtitle": "The mounting holes, from center to center, both ways."
+    },
+    {
+      "id": "meas_5",
+      "text": "And how thick it is."
+    },
+    {
+      "id": "meas_6",
+      "text": "Real boards are rarely exactly the size you drew. This one is almost a millimetre wider, and thinner than the usual one point six.",
+      "subtitle": "Real boards are rarely exactly the size you drew. This one is almost a millimeter wider, and thinner than the usual 1.6."
+    },
+    {
+      "id": "set_1",
+      "text": "Now find the section called Your board, right at the top, and type in what you measured."
+    },
+    {
+      "id": "set_2",
+      "text": "The walls move. The standoffs move. The height changes. Now the case fits the board you actually have."
+    },
+    {
+      "id": "why_1",
+      "text": "Skip this, and a millimetre or two is all it takes. The posts miss the holes, and you print it all again.",
+      "subtitle": "Skip this, and a millimeter or two is all it takes. The posts miss the holes, and you print it all again."
+    },
+    {
+      "id": "lid_1",
+      "text": "Now the fun part. There are four ways to close it."
+    },
+    {
+      "id": "lid_2",
+      "text": "M three screws. Four posts in the corners, four screws. Solid, and it stays shut.",
+      "subtitle": "M3 screws. Four posts in the corners, four screws. Solid, and it stays shut."
+    },
+    {
+      "id": "lid_3",
+      "text": "Inset rim. A small lip drops inside the walls, and you decide how tight it is."
+    },
+    {
+      "id": "lid_4",
+      "text": "And snap fit. Here it is, cut in half. The hook bends on the way down, finds its window, and clicks.",
+      "subtitle": "And snap-fit. Here it is, cut in half. The hook bends on the way down, finds its window, and clicks."
+    },
+    {
+      "id": "lid_5",
+      "text": "To open it, squeeze both tabs, and lift."
+    },
+    {
+      "id": "lid_6",
+      "text": "Or the sliding lid. It runs in from the front, on two rails, and stops at the back wall. Nothing to bend, and nothing to screw."
+    },
+    {
+      "id": "hold_1",
+      "text": "There are three ways to hold the board, too. Standoffs, right under its mounting holes."
+    },
+    {
+      "id": "screw_1",
+      "text": "Pick the screws you have for the board. That's M two, M two point five, or M three. Or set a size of your own.",
+      "subtitle": "Pick the screws you have for the board. That's M2, M2.5, or M3. Or set a size of your own."
+    },
+    {
+      "id": "screw_2",
+      "text": "And if a hole isn't where the drawing says, drag that post to where it really is. Or switch it off."
+    },
+    {
+      "id": "hold_2",
+      "text": "Edge supports. The board rests on ledges at its corners, and pegs under the lid keep it down. It doesn't need any mounting holes."
+    },
+    {
+      "id": "hold_3",
+      "text": "Or none at all, if you have your own idea."
+    },
+    {
+      "id": "nine_1",
+      "text": "Four lids, three mounts. That makes twelve different cases, and you can switch between them in a couple of clicks."
+    },
+    {
+      "id": "free_1",
+      "text": "But look at this one. Edge supports, and a snap fit lid.",
+      "subtitle": "But look at this one. Edge supports, and a snap-fit lid."
+    },
+    {
+      "id": "free_2",
+      "text": "The board drops onto the ledges. The lid clicks on. The pegs hold everything in place."
+    },
+    {
+      "id": "free_3",
+      "text": "No screws. No screwdriver. No hardware at all. Just two printed parts."
+    },
+    {
+      "id": "free_4",
+      "text": "Don't like clips? Take the sliding lid instead. A small frame drops in on top of the board, and the lid slides over it, and holds it down."
+    },
+    {
+      "id": "free_5",
+      "text": "Three printed parts. And still, not a single screw."
+    },
+    {
+      "id": "shape_1",
+      "text": "Then make it yours. Thin walls, or thick ones. Square corners, or round."
+    },
+    {
+      "id": "shape_2",
+      "text": "Vents, or a solid lid. More room at the sides, above, or underneath."
+    },
+    {
+      "id": "shape_3",
+      "text": "Try it in any colour you like. The real one is up to your filament.",
+      "subtitle": "Try it in any color you like. The real one is up to your filament."
+    },
+    {
+      "id": "cut_1",
+      "text": "Cutouts can find their own place. Pick the LED, a knob, or the terminal, and the hole lines up with it."
+    },
+    {
+      "id": "cut_2",
+      "text": "Or add your own. Round, rectangle or slot, on any wall, or on the lid. Drag it around, or type the exact size."
+    },
+    {
+      "id": "print_1",
+      "text": "Going for the snap lid? Print the little test box first. It uses your settings, so you can tune the click before the real thing."
+    },
+    {
+      "id": "print_2",
+      "text": "Then download the STL, and print the base and the lid."
+    },
+    {
+      "id": "out_1",
+      "text": "So. Measure the real board. Type it into Your board. Then pick your case."
+    },
+    {
+      "id": "out_2",
+      "text": "It's free, and it runs in your browser. Perfboard designer dot com.",
+      "subtitle": "It's free, and it runs in your browser. perfboarddesigner.com"
+    }
+  ]
+}

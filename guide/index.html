@@ -1360,7 +1360,7 @@
 
         <section id="enclosure">
           <h2>Design a 3D enclosure</h2>
-          <p><a href="../watch/3d-enclosure-designer/">Watch the 3D enclosure walkthrough</a> to follow the 555 blinker from board layout to STL export.</p>
+          <p><a href="../watch/3d-enclosure-designer/">Watch the 3D enclosure walkthrough</a> to follow the 555 blinker from board layout to STL export, or <a href="../watch/case-designer/">see every lid and mount</a> in the case designer video.</p>
           <p>
             Choose <strong>Case</strong> on the tool rail, <strong>Enclosure</strong> in the 3D board
             or <strong>View › 3D Enclosure Designer</strong>. The case fits the project's
@@ -1391,10 +1391,26 @@
               and pegs under the lid hold it down. A board without mounting holes, such as a stripboard,
               gets these by default. They keep clear of joints, wires, parts and cutouts. <strong>Edge clearance</strong>
               is the gap around the board. Raise it for a board cut by hand.</li>
+            <li>With <strong>Standoffs</strong>, choose the board screws separately from the lid screws.
+              M2, M2.5 and M3 start with plain pilot holes of 1.6, 2.05 and 2.5 mm respectively.
+              Use <strong>Custom</strong> for another pilot diameter. Adjust <strong>Post diameter</strong>
+              for the outside of each post. Test the tap and screw fit on your printer.</li>
+            <li>Under <strong>Standoff positions</strong>, drag a numbered post or select it and enter
+              its centre in millimetres from the left and back edges. The front is at the bottom of the map.
+              Clear <strong>Enabled</strong> to omit a post. <strong>Reset this position</strong> returns
+              it to the measured hole pattern. The editor skips posts obstructed by underside parts or joints.
+              Moving a post leaves the board layout unchanged. Match your physical holes before printing.</li>
             <li>Choose <strong>M3 screws</strong> for four lid screws with 3.4 mm clearance holes
               and 2.5 mm pilot holes in posts beside the board. <strong>Inset rim</strong> uses
               a 2 mm locating lip instead. Set the clearance per side to suit your printer.
               Set vent slots to zero for a solid lid.</li>
+            <li>Choose <strong>Sliding lid</strong> to use a flat panel on 45° rails. With
+              <strong>Edge supports</strong>, rest the board on its ledges, then lower the gold
+              retaining frame with its feet on the board. Slide the panel in from the front,
+              smooth end first. Pull the grooved end to reopen. The rear wall stops the lid.
+              The lid relies on friction to stay closed. Start with 0.25 mm of <strong>Rail clearance</strong>
+              per side and test the fit before installing electronics. Keep the entire path clear.
+              Components cannot project through a sliding lid. Standoffs omit the frame.</li>
             <li>For a removable lid without fasteners, choose <strong>Snap-fit</strong>. Align the clips
               with the two recessed windows and press down. To open, press both grooved tabs inward
               and lift the lid. The designer places the tabs on opposite walls, moving them to clear cutouts.
@@ -1421,8 +1437,8 @@
             <li>Drag to turn, scroll or pinch to zoom, and right-drag or use two fingers to pan.
               Inspect the assembly in <strong>Open</strong>, <strong>Closed</strong> or <strong>X-ray</strong>.
               Choose <strong>Print</strong> to preview the pieces on the bed. <strong>Download STL</strong>
-              saves the base, lid or both, with the lid upside down for printing and the two pieces
-              5 mm apart. Import the file into a slicer in millimetres. Preview colour stays in the project.</li>
+              saves individual parts or the whole set. Print the sliding lid with the grooves up and
+              the frame with its feet up. Other lids print upside down. Import the file into a slicer in millimetres. Preview colour stays in the project.</li>
           </ol>
           <p>
             <strong>Save to project</strong> keeps the design with the board. The editor's Undo takes back

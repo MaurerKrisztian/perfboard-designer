@@ -13,6 +13,7 @@
 //   node demo/make.cjs record [scene...]   film every scene, or these ("03" or "03-check")
 //   node demo/make.cjs cut                 the music and the final video, from what's filmed
 //   node demo/make.cjs web --series 00     the site's copy of the demo (assets/video/), and the pages showing it
+//   node demo/make.cjs web --series 07     likewise a series video's own watch page (06 and 07 have one)
 //   node demo/make.cjs web --enclosure     the enclosure watch page, from its finished MP4 and SRT
 //
 // Options: --browser <chromium>  --url <editor url, else a dev server of its own>
@@ -23,6 +24,7 @@ const path = require("path");
 const { readWav, writeWav, trimSilence, levelSpeech } = require("./lib/wav.cjs");
 const { dropoutFrames } = require("./lib/steady-shot.cjs");
 const { videoTime } = require("./lib/narrator.cjs");
+const { effectsTrack } = require("./lib/effects.cjs");
 
 const DEMO = __dirname;
 const REPO = path.resolve(DEMO, "..");
@@ -51,11 +53,17 @@ const videos = {
 // watch/ and the editor's welcome): the series' complete tour. The first demo (no flags) is made as
 // before, but stays off the site. `web` is the name the site's copy goes by.
 const SITE_DEMO = "00-complete-tour";
-const microcontrollers = SERIES === "06-microcontrollers";
+// The series' videos with a watch page of their own: the site's copy goes by `web`, the page is
+// watch/<web>/, and `poster` is the second of the video its preview picture is taken from.
+const SERIES_PAGES = {
+  "06-microcontrollers": { web: "microcontrollers", poster: 10 },
+  "07-case-designer": { web: "case-designer", poster: 172 },
+};
+const seriesPage = SERIES_PAGES[SERIES];
 const video = opts.enclosure
   ? { file: "3d-enclosure-designer-full", web: "3d-enclosure-designer" }
   : SERIES
-    ? { file: SERIES, title: seriesTitle(SERIES), web: microcontrollers ? "microcontrollers" : SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
+    ? { file: SERIES, title: seriesTitle(SERIES), web: seriesPage ? seriesPage.web : SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
     : videos[opts.schematic] ?? { file: "perfboard-designer-demo", title: "Perfboard Designer demo" };
 if (showcase) video.web = video.file;
 const OUT = SERIES ? path.join(DEMO, "series", SERIES) : path.join(DEMO, video.file);
@@ -230,7 +238,7 @@ function filmedScenes() {
     const raw = path.join(CLIPS, `${name}.mp4`);
     const timeline = path.join(BUILD, "timeline", `${name}.json`);
     if (!fs.existsSync(raw) || !fs.existsSync(timeline)) throw new Error(`${name} isn't filmed yet: make.cjs record ${name.slice(0, 2)}`);
-    const { speeds, lines, chapters, sounds = [] } = JSON.parse(fs.readFileSync(timeline, "utf8"));
+    const { speeds, lines, chapters, sounds = [], effects = [] } = JSON.parse(fs.readFileSync(timeline, "utf8"));
     const clip = timedClip(name, raw, speeds);
     const duration = probeDuration(clip);
     const start = at;
@@ -243,6 +251,7 @@ function filmedScenes() {
       start,
       lines: lines.map((l) => ({ id: l.id, at: toVideo(l.at) })),
       sounds: sounds.map((s) => ({ ...s, at: start + toVideo(s.at), end: start + duration, switches: (s.switches ?? []).map((t) => start + toVideo(t)) })),
+      effects: effects.map((e) => ({ sound: e.sound, at: start + toVideo(e.at) })),
       // A chapter at a scene's very start begins as the scene comes in, halfway through the crossfade.
       chapters: chapters.map((c) => ({ title: c.title, at: start + Math.max(toVideo(c.at), start ? CROSSFADE / 2 : 0) })),
     };
@@ -403,6 +412,10 @@ function cut(opts) {
   const narrationWav = path.join(BUILD, "narration.wav");
   narrationTrack(lines, total, narrationWav);
   const played = soundTrack(scenes, total, path.join(BUILD, "sounds.wav"));
+  // What moves makes a quiet sound (lib/effects.cjs), mixed into the voice's track.
+  const effects = scenes.flatMap((s) => s.effects);
+  const effectsWav = path.join(BUILD, "effects.wav");
+  if (effects.length) writeWav(effectsWav, effectsTrack(effects, total));
   fs.writeFileSync(`${OUT}.srt`, subtitles(lines));
 
   // Chapters: in the file (ffmetadata) and as a list for a video page's description.
@@ -468,6 +481,14 @@ function cut(opts) {
     ...["-af", "aresample=48000,acompressor=threshold=-24dB:ratio=3:attack=6:release=160:knee=6", "-c:a", "pcm_f32le", voiceWav],
   ]);
   const voiceGain = (-16 - loudness(voiceWav)).toFixed(2);
+  // The effects go in after the voice is measured, so they don't change its level.
+  const saidWav = effects.length ? path.join(BUILD, "narration-effects.wav") : voiceWav;
+  if (effects.length)
+    execFileSync("ffmpeg", [
+      ...["-loglevel", "error", "-y", "-i", voiceWav, "-i", effectsWav],
+      ...["-filter_complex", `[1:a]volume=${(-voiceGain).toFixed(2)}dB[e];[0:a][e]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0`],
+      ...["-c:a", "pcm_f32le", saidWav],
+    ]);
   const subsIndex = n + (opts.noMusic ? 1 : 2) + (played.file ? 1 : 0);
   const stereo = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
   const a = [
@@ -485,7 +506,7 @@ function cut(opts) {
     [
       ...["-loglevel", "error", "-stats", "-y"],
       ...inputs,
-      ...["-i", voiceWav],
+      ...["-i", saidWav],
       ...(opts.noMusic ? [] : ["-i", musicWav]),
       ...(played.file ? ["-i", played.file] : []),
       ...["-i", `${OUT}.srt`, "-i", meta],
@@ -504,7 +525,7 @@ function cut(opts) {
 // ---- Web copy ----------------------------------------------------------------------------------
 
 const SITE = "https://perfboarddesigner.com";
-const watchRoute = opts.enclosure ? "/watch/3d-enclosure-designer/" : microcontrollers ? "/watch/microcontrollers/" : showcase ? "/watch/schematic-editor/" : "/watch/";
+const watchRoute = opts.enclosure ? "/watch/3d-enclosure-designer/" : seriesPage ? `/watch/${seriesPage.web}/` : showcase ? "/watch/schematic-editor/" : "/watch/";
 const WATCH_PAGE = path.join(REPO, watchRoute, "index.html");
 const LANDING_PAGE = path.join(REPO, "index.html");
 const SITEMAP = path.join(REPO, "assets", "sitemap.xml");
@@ -551,7 +572,7 @@ function web() {
   fs.writeFileSync(`${base}.vtt`, "WEBVTT\n\n" + srt.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, "$1.$2"));
   const intro = path.join(BUILD, "timeline", "00-intro.json");
   const tags = watchRoute === "/watch/" && fs.existsSync(intro) && JSON.parse(fs.readFileSync(intro, "utf8")).lines.find((l) => l.id === "intro_3");
-  const at = opts.enclosure ? 2.45 : showcase ? 1.8 : tags ? tags.at / 1000 + 1.6 : 10;
+  const at = opts.enclosure ? 2.45 : showcase ? 1.8 : tags ? tags.at / 1000 + 1.6 : seriesPage?.poster ?? 10;
   // Keep the enclosure's caption bar out of the title image.
   const poster = opts.enclosure ? "crop=1920:960:0:0,pad=1920:1080:0:60:0x0c1716,scale=1280:-2" : "scale=1280:-2";
   for (const [ext, codec] of [["webp", ["-c:v", "libwebp", "-quality", "80"]], ["jpg", ["-q:v", "3"]]])
@@ -559,7 +580,7 @@ function web() {
       ...["-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", `${OUT}.mp4`, "-frames:v", "1"],
       ...["-vf", poster, ...codec, `${base}.${ext}`],
     ]);
-  const plan = opts.enclosure ? finishedPlan(srt) : microcontrollers ? publishedPlan(srt) : videoPlan();
+  const plan = opts.enclosure ? finishedPlan(srt) : seriesPage ? publishedPlan(srt) : videoPlan();
   if (showcase) {
     const trace = plan.scenes.find((scene) => scene.name === "04-trace");
     const preview = trace.start + trace.duration - 1.6;
@@ -673,7 +694,7 @@ function pages({ total, lines, chapters }, size) {
     writeBetween(file, "size", size);
   }
 
-  if (microcontrollers) writeBetween(path.join(REPO, "watch/index.html"), "microcontrollers-length", mmss(length));
+  if (seriesPage) writeBetween(path.join(REPO, "watch/index.html"), `${seriesPage.web}-length`, mmss(length));
 
   // The sitemap's entry for the watch page: the video's title, description and length as the page has
   // them, and the page's date, today's if this changed it.

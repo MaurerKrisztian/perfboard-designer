@@ -72,7 +72,8 @@ export interface Room {left: number; right: number; back: number; front: number}
 
 // From each corner, the first clear stretch along both of its edges. Two at the corner itself make
 // an L. Where something's in the way they slide along, up to the middle of the edge.
-export function edgeSupports(width: number, depth: number, clearance: number, room: Room, {below, above}: Obstacles) {
+export function edgeSupports(width: number, depth: number, clearance: number, room: Room, {below, above}: Obstacles,
+  canPlacePeg?: (peg: Peg) => boolean) {
   const w = width / 2, d = depth / 2;
   // Join the wall or post when the slit left beside it would be too narrow to print.
   const outward = (free: number) => free < clearance + SUPPORT_WALL + 0.8 ? free + 0.3 : clearance + SUPPORT_WALL;
@@ -102,7 +103,7 @@ export function edgeSupports(width: number, depth: number, clearance: number, ro
     const px = Math.max(0, w - PEG_RADIUS), pz = Math.max(0, d - PEG_RADIUS);
     for (let s = 0; s <= Math.max(px, pz); s += STEP) {
       const spot = [{x: px - s, z: pz}, {x: px, z: pz - s}].map(p => ({x: sx * p.x, z: sz * p.z}))
-        .find((p, i) => s <= (i ? pz : px) && free(around(p.x, p.z, PEG_RADIUS), above));
+        .find((p, i) => s <= (i ? pz : px) && free(around(p.x, p.z, PEG_RADIUS), above) && (!canPlacePeg || canPlacePeg(p)));
       if (!spot) continue;
       // One is enough where a small board's corners share it.
       if (!pegs.some(p => Math.hypot(p.x - spot.x, p.z - spot.z) < 2 * PEG_RADIUS + 1)) pegs.push(spot);

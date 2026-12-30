@@ -12,8 +12,9 @@ import {BOARD_THICKNESS, LEAD_TIP_Y, PITCH} from "../scene-kit";
 import {solidsOf} from "../merge-meshes";
 import {bodyBounds} from "../parts/part-geometry";
 import {potShaftHeight} from "../parts/potentiometer";
+import {planStandoffs} from "./standoffs";
 import {placeSnaps, SNAP, snapWindow} from "./snap-fit";
-import {edgeSupports, measureObstacles, Obstacles, PEG_RADIUS} from "./edge-supports";
+import {edgeSupports, measureObstacles, Obstacles, overlaps, PEG_RADIUS, Rect} from "./edge-supports";
 
 export type Point = {x: number; z: number};
 export type Port = Point & {id: string; ref: string; name: string; y: number; face: Face; width: number; height: number};
@@ -133,6 +134,9 @@ export type BoardMeasurements = ReturnType<typeof measureBoard>;
 export const isEnd = (face: Face) => face === "left" || face === "right";
 export const openingHeight = (hole: Opening) => hole.shape === "round" ? hole.width : hole.height;
 export const POST_RADIUS = 3.4;
+// Side rails project into the box. The retaining frame drops through the
+// narrowest opening and sits just below the floor of the sliding channel.
+export const SLIDE = {rail: 2, frameGap: 0.2, band: 3, frameThickness: 2, fit: 0.35, frameClearance: 6, railClearance: 3};
 export const RIM_DEPTH = 2;
 export const RIM_WIDTH = 1.4;
 
@@ -144,27 +148,43 @@ function realBoard(layout: BoardMeasurements, settings: Enclosure) {
     width: size(layout.width, settings.widthOffset, 5), depth: size(layout.depth, settings.depthOffset, 5),
     holeWidth: size(layout.holeWidth, settings.holeWidthOffset, 0), holeDepth: size(layout.holeDepth, settings.holeDepthOffset, 0),
   };
-  const {width, depth, holeWidth, holeDepth} = board;
-  const drills = layout.holes ? [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => ({x: sx * holeWidth / 2, z: sz * holeDepth / 2})) : [];
-  return {
-    ...board, drills,
-    fixed: layout.fixed.clone().union(new Box3(new Vector3(-width / 2, LEAD_TIP_Y, -depth / 2), new Vector3(width / 2, 0, depth / 2))),
-    free: drills.filter(({x, z}) => !layout.underneath.some(box =>
-      Math.hypot(Math.max(box.min.x - x, 0, x - box.max.x), Math.max(box.min.z - z, 0, z - box.max.z)) < 2.6)),
-  };
+  const {width, depth} = board;
+  board.fixed = layout.fixed.clone().union(new Box3(new Vector3(-width / 2, LEAD_TIP_Y, -depth / 2), new Vector3(width / 2, 0, depth / 2)));
+  return board;
+}
+
+// Connect each foot to the nearest side of the removable ring. Work in
+// case coordinates so the same rectangles can reserve space under lid cuts.
+function frameArm(width: number, depth: number, {x, z}: Point): Rect {
+  const half = SLIDE.band / 2;
+  const arm = {x0: x - half, x1: x + half, z0: z - half, z1: z + half};
+  if (width / 2 - Math.abs(x) < depth / 2 - Math.abs(z)) {
+    if (x < 0) arm.x0 = -width / 2;
+    else arm.x1 = width / 2;
+  } else if (z < 0) arm.z0 = -depth / 2;
+  else arm.z1 = depth / 2;
+  return arm;
+}
+
+function lidArea(hole: Opening): Rect {
+  const w = hole.width / 2 + 0.6, d = openingHeight(hole) / 2 + 0.6;
+  return {x0: hole.u - w, x1: hole.u + w, z0: hole.v - d, z1: hole.v + d};
 }
 
 export function planCase(layout: BoardMeasurements, settings: Enclosure) {
   const board = realBoard(layout, settings);
   const {wall, closure, tolerance} = settings;
   const window = closure === "snap" ? snapWindow(wall, tolerance) : undefined;
-  const gap = window ? Math.max(SNAP.gap, settings.gap) : settings.gap;
+  const sliding = closure === "slide";
+  const byEdges = settings.supports && (settings.edges || !board.holes);
+  const needsFrame = sliding && byEdges;
+  const gap = sliding ? Math.max(needsFrame ? SLIDE.frameClearance : SLIDE.railClearance, settings.gap) : window ? Math.max(SNAP.gap, settings.gap) : settings.gap;
   const screws = closure === "screws";
   const bounds = board.fixed;
   for (const port of board.ports) {
     const box = port.bounds.clone();
     const hole = settings.openings.find(item => item.follow === port.id);
-    if (hole?.shape === "round") {
+    if (hole?.shape === "round" && !(sliding && port.face === "lid")) {
       const clearance = hole.width / 2 - Math.hypot(hole.u, hole.v) - 0.15;
       const {axis} = port;
       let inside = port[axis] * port.sign;
@@ -182,14 +202,15 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
   // Keep the entire stroke of both clips outside the assembly. Their tips
   // clear the board supports, and even a flared window stays above the floor.
   const up = (n: number) => Math.ceil(n * 100 - 1e-6) / 100;
-  const minimum = window ? Math.max(20, 2 * window.margin + 1) : 16;
+  const minimum = sliding ? 24 : window ? Math.max(20, 2 * window.margin + 1) : 16;
   const width = up(Math.max(minimum, bounds.max.x - bounds.min.x + 2 * (gap + (screws ? 6.6 : 0))) + 2 * wall);
   const depth = up(Math.max(minimum, bounds.max.z - bounds.min.z + 2 * gap) + 2 * wall);
-  const top = boardY + Math.max(5, Math.ceil(bounds.max.y * 10) / 10) + Math.max(screws ? 0 : RIM_DEPTH + 0.5, settings.headroom);
+  const top = boardY + Math.max(5, Math.ceil(bounds.max.y * 10) / 10) + Math.max(sliding ? 3 : screws ? 0 : RIM_DEPTH + 0.5, settings.headroom);
   const seam = up(window ? Math.max(top, boardY + SNAP.drop + 0.8, wall + window.bottom + window.flare + 1.5) : top);
-  const height = up(seam + wall);
+  const height = up(seam + (sliding ? Math.max(3, wall) : wall));
   // A rounded inner corner cuts into the available rectangle on the 45 degree diagonal.
-  const radius = Math.min(settings.radius, wall + (screws ? 5 : gap * 3), Math.min(width, depth) / 2 - 0.1,
+  // Leave a flat at the rail entrance. A tangent cut can collapse to zero width in an STL.
+  const radius = Math.min(settings.radius, sliding ? wall - 0.4 : wall + (screws ? 5 : gap * 3), Math.min(width, depth) / 2 - 0.1,
     window ? Math.max(width, depth) / 2 - window.margin - 0.1 : Infinity);
   const posts: Point[] = [];
   if (screws) {
@@ -197,9 +218,10 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
       posts.push({x: sx * (width / 2 - wall - 3.1), z: sz * (depth / 2 - wall - 3.1)});
     }
   }
-  const byEdges = settings.supports && (settings.edges || !board.holes);
-  const mounts = settings.supports && !byEdges ? board.free.map(hole => ({x: x + hole.x, z: z + hole.z})) : [];
-  const rim = screws ? 0 : (window ? SNAP.stopDepth : RIM_WIDTH) + tolerance;
+  const mounting = planStandoffs(board, settings, {width, depth, radius, x, z, posts, postRadius: POST_RADIUS});
+  const frameWidth = width - 2 * (wall + SLIDE.rail + SLIDE.fit);
+  const frameDepth = depth - 2 * (wall + SLIDE.fit);
+  const rim = sliding ? SLIDE.rail + SLIDE.fit + SLIDE.band : screws ? 0 : (window ? SNAP.stopDepth : RIM_WIDTH) + tolerance;
   const slots: Opening[] = [];
   const count = Math.max(0, Math.min(settings.vents, Math.floor((width - 2 * (wall + (screws ? 8 : rim + 2))) / 4)));
   for (let i = 0; i < count; i++) {
@@ -220,6 +242,7 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
 
   // Preserve the structural edges, screw bores and lid seat. Invalid edits remain selectable
   // and repairable, but never silently yield a partial STL.
+  const lidSeat = sliding ? SLIDE.frameThickness + SLIDE.frameGap : screws ? 0 : RIM_DEPTH;
   const errors = openings.map((hole, index) => {
     const {face, u, v} = hole;
     const w = hole.width / 2, h = openingHeight(hole) / 2;
@@ -237,7 +260,7 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
     } else {
       const edge = Math.max(radius, wall + (screws ? 6.6 : 0)) + 0.8;
       if (Math.abs(u) + w > (end ? depth : width) / 2 - edge) return "Move away from the corner or screw post.";
-      if (v - h < wall + 0.8 || v + h > seam - (screws ? 0 : RIM_DEPTH) - 0.8) return "Leave space above the floor and below the lid.";
+      if (v - h < wall + 0.8 || v + h > seam - lidSeat - 0.8) return "Leave space above the floor and below the lid.";
     }
     if (openings.some((other, i) => index !== i && face === other.face &&
       Math.abs(u - other.u) < w + other.width / 2 + 0.6 && Math.abs(v - other.v) < h + openingHeight(other) / 2 + 0.6)) {
@@ -248,23 +271,34 @@ export function planCase(layout: BoardMeasurements, settings: Enclosure) {
   const valid = openings.filter((_, i) => !errors[i]);
   const snaps = window ? placeSnaps(width, depth, radius, wall, seam, window, valid) : [];
   const snapError = window && !snaps.length ? "No room for opposing tabs. Move wall cutouts, increase side clearance or choose another lid." : "";
-  // Held by its edges, the board rests on ledges and the lid's pegs hold it down. Both keep
-  // clear of the cutouts, and of what a cutout lets in.
+  // The ledges support the board. The feet come down from the lid or from
+  // a stationary frame whose arms must also clear the lid openings.
+  const lidCuts = valid.filter(hole => hole.face === "lid").map(lidArea);
+  const armFits = (peg: Point) => {
+    const arm = frameArm(frameWidth, frameDepth, {x: peg.x + x, z: peg.z + z});
+    return !lidCuts.some(cut => overlaps(arm, cut));
+  };
   const edges = byEdges
     ? edgeSupports(board.width, board.depth, settings.clearance, {
       left: width / 2 - wall - (screws ? 6.5 : 0) - board.width / 2 + x,
       right: width / 2 - wall - (screws ? 6.5 : 0) - board.width / 2 - x,
       back: depth / 2 - wall - board.depth / 2 + z, front: depth / 2 - wall - board.depth / 2 - z,
-    }, withOpenings(board, valid, {x, z, width, depth, boardY})) : undefined;
+    }, withOpenings(board, valid, {x, z, width, depth, boardY}), needsFrame ? armFits : undefined) : undefined;
   const supports = (edges?.supports ?? []).map(r => ({x0: r.x0 + x, x1: r.x1 + x, z0: r.z0 + z, z1: r.z1 + z}));
   const pegs = (edges?.pegs ?? []).map(p => ({x: p.x + x, z: p.z + z}));
+
+  const frame = needsFrame ? {width: frameWidth, depth: frameDepth,
+    arms: pegs.map(peg => frameArm(frameWidth, frameDepth, peg))} : undefined;
+  const slideError = frame && ((edges?.corners ?? 0) < 3 || pegs.length < 3)
+    ? "The frame needs three clear support corners and three feet. Move parts or cutouts, or change board mounting." : "";
 
   // Suppress individual slots around panel openings, preserving a printable web between them.
   const vents = slots.filter(slot => !openings.some((hole, index) => !errors[index] && hole.face === "lid"
     && Math.abs(slot.u - hole.u) < hole.width / 2 + 1.8 && Math.abs(hole.v) < (openingHeight(hole) + slot.height) / 2 + 0.8)
+    && !frame?.arms.some(arm => overlaps(arm, lidArea(slot)))
     && !pegs.some(p => Math.abs(slot.u - p.x) < PEG_RADIUS + 1.8 && Math.abs(p.z) < PEG_RADIUS + slot.height / 2 + 0.8));
-  return {settings, width, depth, height, boardWidth: board.width, boardDepth: board.depth, holeWidth: board.holeWidth, holeDepth: board.holeDepth, radius, seam, boardY, lift, x, z, posts, mounts, supports, pegs, corners: edges?.corners ?? 0,
-    openings, vents, errors, reach, snaps, snapError};
+  return {settings, width, depth, height, boardWidth: board.width, boardDepth: board.depth, holeWidth: board.holeWidth, holeDepth: board.holeDepth, radius, seam, boardY, lift, x, z, posts, ...mounting, supports, pegs, corners: edges?.corners ?? 0,
+    openings, vents, errors, reach, snaps, snapError, frame, slideError};
 }
 
 // The cutouts as things in the way, in from the board's centre like the rest: a wall's from the wall
@@ -304,8 +338,8 @@ export function snapTestPlan(settings: Enclosure): CasePlan {
   return {
     settings: {...settings, closure: "snap", openings: [], vents: 0, supports: false},
     width, depth, radius, seam, height: seam + wall,
-    snaps: placeSnaps(width, depth, radius, wall, seam, window, []), snapError: "",
+    snaps: placeSnaps(width, depth, radius, wall, seam, window, []), snapError: "", frame: undefined, slideError: "",
     boardWidth: 0, boardDepth: 0, holeWidth: 0, holeDepth: 0, boardY: 0, x: 0, z: 0, lift: 0,
-    corners: 0, posts: [], mounts: [], supports: [], pegs: [], openings: [], vents: [], errors: [], reach: [],
+    corners: 0, posts: [], mounts: [], sites: [], mountError: "", supports: [], pegs: [], openings: [], vents: [], errors: [], reach: [],
   };
 }

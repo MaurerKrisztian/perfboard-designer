@@ -19,6 +19,13 @@ function camera(density) {
     if (!on() || !inside(this)) return box;
     return new DOMRect((box.x - cam.x) / cam.s, (box.y - cam.y) / cam.s, box.width / cam.s, box.height / cam.s);
   };
+  // (An SVG's way from its own units to the page goes with them.)
+  const matrixOf = SVGGraphicsElement.prototype.getScreenCTM;
+  SVGGraphicsElement.prototype.getScreenCTM = function () {
+    const matrix = matrixOf.call(this);
+    if (!matrix || !on() || !inside(this)) return matrix;
+    return new DOMMatrix([1 / cam.s, 0, 0, 1 / cam.s, -cam.x / cam.s, -cam.y / cam.s]).multiply(matrix);
+  };
   const real = {};
   for (const axis of ["x", "y"]) {
     for (const name of [axis, `client${axis.toUpperCase()}`]) {

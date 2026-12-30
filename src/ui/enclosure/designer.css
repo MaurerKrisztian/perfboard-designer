@@ -293,3 +293,11 @@
   .case-boards { flex: 1; }
   .case-boards select { width: 100%; padding-inline: .35rem; }
 }
+
+.case-scroll .board-switch:has(> button:nth-child(4)) { display: grid; grid-template-columns: repeat(2, 1fr); }
+
+.case-post-map { width: 100%; background: var(--ink-0); border-radius: .5rem; touch-action: none; user-select: none; }
+.case-post-select { display: flex; align-items: center; gap: .75rem; }
+.case-post-select select { flex: 1; min-width: 0; }
+.case-post-select label { display: flex; align-items: center; gap: .35rem; font-size: .86rem; }
+.case-post-select input { accent-color: var(--copper); }

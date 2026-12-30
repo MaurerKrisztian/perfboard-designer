@@ -9,7 +9,7 @@ import {BoardStage} from "../board-stage";
 import type {BoardModel} from "../board-model";
 import {disposeObject} from "../dispose";
 import {BOARD_THICKNESS} from "../scene-kit";
-import {CasePlan, isEnd, openingHeight} from "./fit";
+import {CasePlan, isEnd, openingHeight, SLIDE} from "./fit";
 import {SNAP} from "./snap-fit";
 import {CaseSolids, printLayout, PrintParts} from "./solids";
 
@@ -71,6 +71,7 @@ export class CasePreview {
   private material = new MeshStandardMaterial({roughness: 0.64, metalness: 0.08, envMapIntensity: 0.4, flatShading: true});
   private base = new Mesh(undefined, this.material);
   private lid = new Mesh(undefined, this.material);
+  private frame = new Mesh(undefined, new MeshStandardMaterial({color: "#e9a356", roughness: 0.7, flatShading: true}));
   private marks = document.createElement("canvas");
   private plan?: CasePlan;
   private display?: Display;
@@ -93,8 +94,8 @@ export class CasePreview {
     scene.background = new Color("#0c1716");
     const rim = new DirectionalLight("#d3eaff", 1.7);
     rim.position.set(-1, 1, -1);
-    scene.add(this.base, this.lid, this.ground, rim);
-    for (const mesh of [this.base, this.lid]) {
+    scene.add(this.base, this.lid, this.frame, this.ground, rim);
+    for (const mesh of [this.base, this.lid, this.frame]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.receiveShadow = true;
     }
@@ -167,7 +168,9 @@ export class CasePreview {
     const previous = this.display?.view;
     const changeView = previous !== display.view;
     const bed = display.view === "Print" ? printLayout(plan, display.parts) : undefined;
-    const refit = changeView || (bed && this.display?.parts !== display.parts) || this.plan?.height !== plan.height || this.plan?.width !== plan.width || this.plan.depth !== plan.depth;
+    const refit = changeView || !!this.plan?.frame !== !!plan.frame || this.plan?.height !== plan.height ||
+      this.plan?.width !== plan.width || this.plan.depth !== plan.depth ||
+      (bed && (this.display?.parts !== display.parts || bed.width !== this.footprint.width || bed.depth !== this.footprint.depth));
     this.plan = plan;
     this.display = display;
     const {view} = display;
@@ -183,18 +186,25 @@ export class CasePreview {
     this.base.castShadow = !glass;
     this.lid.castShadow = !glass && !exploded;
     model.root.visible = !bed && display.board;
-    this.base.visible = !bed || display.parts !== "lid";
-    this.lid.visible = bed ? display.parts !== "base" : view !== "Open";
+    const slide = settings.closure === "slide";
+    this.frame.visible = !!solids.frame && (!bed || display.parts === "both" || display.parts === "frame");
+    if (solids.frame) this.frame.geometry = solids.frame;
+    this.base.visible = !bed || display.parts === "both" || display.parts === "base";
+    this.lid.visible = bed ? display.parts === "both" || display.parts === "lid" : view !== "Open";
     this.resizeSlab(plan);
     model.root.getObjectByName("Board")?.scale.setY(settings.boardThickness / BOARD_THICKNESS);
     for (const {object, y} of this.underside) object.position.y = y + BOARD_THICKNESS - settings.boardThickness;
     const gap = Math.max(plan.snaps.length ? SNAP.drop + 4 : 12, Math.min(0.65 * depth, 0.45 * width));
     const rise = exploded ? seam - boardY + gap : 0;
     model.root.position.set(plan.x, boardY + rise, plan.z);
-    this.base.position.set(-(bed?.x ?? 0), 0, bed?.z ?? 0);
-    this.lid.rotation.x = bed ? Math.PI / 2 : -Math.PI / 2;
-    this.lid.position.set(bed?.x ?? 0, bed ? height : exploded ? rise + gap : 0, -(bed?.z ?? 0));
-    this.totalHeight = bed ? bed.height : this.lid.visible ? height + this.lid.position.y : seam;
+    this.base.position.set(bed?.base.x ?? 0, 0, -(bed?.base.y ?? 0));
+    this.frame.rotation.x = bed ? Math.PI / 2 : -Math.PI / 2;
+    const frameRise = exploded && plan.frame ? rise + gap : 0;
+    this.frame.position.set(bed?.frame.x ?? 0, bed ? seam - SLIDE.frameGap : frameRise, -(bed?.frame.y ?? 0));
+    this.lid.rotation.x = bed && !slide ? Math.PI / 2 : -Math.PI / 2;
+    const lidRise = exploded ? (plan.frame ? frameRise : rise) + gap : 0;
+    this.lid.position.set(bed?.lid.x ?? 0, bed ? slide ? -seam : height : lidRise, -(bed?.lid.y ?? 0));
+    this.totalHeight = bed ? bed.height : this.lid.visible ? height + lidRise : slide ? height : seam;
     this.footprint = bed ?? plan;
     this.size = Math.hypot(this.footprint.width, this.footprint.depth, this.totalHeight);
     this.ground.scale.setScalar(this.size * 3);
@@ -399,6 +409,7 @@ export class CasePreview {
   dispose() {
     this.observer.disconnect();
     this.controls.dispose();
+    this.frame.material.dispose();
     this.material.dispose();
     disposeObject(this.ground);
     this.stage.dispose();

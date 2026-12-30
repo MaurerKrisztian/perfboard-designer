@@ -475,3 +475,175 @@ test("Snap closures, clearances and hook depths round-trip independently, includ
   assert.equal(readEnclosure({engagement: 50}).engagement, 0.7);
   assert.equal(readEnclosure({closure: "unknown"}).closure, "screws");
 });
+
+test("Sliding lid clears the removable frame throughout travel and prints three closed parts", () => {
+  const board = measure(stock);
+  for (const options of [{}, {widthOffset: 29.9, depthOffset: 1.57}, {wall: 1.2, tolerance: 0.05}, {wall: 6, tolerance: 0.8, radius: 20}]) {
+    const settings = {...DEFAULT_ENCLOSURE, closure: "slide", edges: true, ...options};
+    assert.deepEqual(readEnclosure(settings), settings);
+    const plan = planCase(board, settings);
+    assert.equal(plan.slideError, "");
+    if (!options.widthOffset) {
+      const bed = printLayout(plan, "both");
+      assert.ok(Math.max(bed.width, bed.depth) < 200);
+    }
+    assert.equal(plan.pegs.length, 4);
+    assert.equal(plan.mounts.length, 0);
+    const parts = buildCase(cad, plan);
+    const all = [];
+    const keep = item => { all.push(item); return item; };
+    try {
+      checkMesh(printSTL(parts, plan, "both"), parts.volume);
+      const [base, lid, frame] = ["base", "lid", "frame"].map(key => {
+        const mesh = parts[key];
+        assert.ok(Math.abs(checkMesh(printSTL(parts, plan, key)) - printLayout(plan, key).height) < 0.001);
+        const solid = keep(new cad.Manifold(new cad.Mesh({
+          numProp: 3, vertProperties: mesh.attributes.position.array, triVerts: mesh.index.array,
+        })));
+        assert.equal(solid.decompose().map(keep).length, 1);
+        return solid;
+      });
+      const overlap = (a, b) => Math.abs(keep(a.intersect(b)).volume());
+      for (const fraction of [0, 0.1, 0.5, 0.9, 1]) {
+        const moving = keep(lid.translate(0, -plan.depth * fraction, 0));
+        assert.ok(overlap(base, moving) < 0.001);
+        assert.ok(overlap(frame, moving) < 0.001);
+        assert.ok(overlap(base, keep(frame.translate(0, 0, plan.height * fraction))) < 0.001);
+      }
+      assert.ok(overlap(base, keep(lid.translate(0, 0, 1.9))) > 1, "rails capture the panel");
+      assert.ok(overlap(base, keep(lid.translate(0, 1, 0))) > 1, "rear wall stops the panel");
+      assert.ok(overlap(lid, keep(frame.translate(0, 0, 0.5))) > 1, "panel captures the frame");
+    } finally {
+      all.forEach(item => item.delete());
+      parts.base.dispose(); parts.lid.dispose(); parts.frame.dispose();
+    }
+  }
+});
+
+test("Sliding cases skip the frame on standoffs and reject an unsupported frame", () => {
+  const board = measure(stock);
+  const settings = {...DEFAULT_ENCLOSURE, closure: "slide"};
+  const plan = planCase(board, settings);
+  assert.equal(plan.frame, undefined);
+  assert.equal(plan.mounts.length, 4);
+  const parts = buildCase(cad, plan);
+  checkMesh(printSTL(parts, plan, "both"), parts.volume);
+  assert.throws(() => printSTL(parts, plan, "frame"), /No retaining frame/);
+  const blocked = planCase({...board, obstacles: {...board.obstacles,
+    above: [{x0: -100, x1: 100, z0: -100, z1: 100}]}}, {...settings, edges: true});
+  assert.match(blocked.slideError, /feet/);
+  assert.throws(() => printSTL(parts, blocked, "both"), /feet/);
+  parts.base.dispose(); parts.lid.dispose();
+});
+
+test("Frame arms move around lid holes and linked lenses stay below the sliding panel", () => {
+  const board = measure({...stock, placedStandardComponents: [
+    {definitionId: "led", ref: "D1", instanceId: "lamp", from: [10, 8], to: [11, 8]},
+  ]});
+  const settings = {...DEFAULT_ENCLOSURE, closure: "slide", edges: true, gap: 12, headroom: 1};
+  const empty = planCase(board, settings);
+  const lens = {face: "lid", shape: "round", u: 0, v: 0, width: 5.5, height: 5.5, follow: "lamp"};
+  const cut = {face: "lid", shape: "round", u: 39, v: 22.5, width: 2, height: 2};
+  const fitted = planCase(board, {...settings, openings: [lens, cut]});
+  assert.deepEqual(fitted.errors, ["", ""]);
+  assert.equal(fitted.slideError, "");
+  assert.equal(fitted.seam, empty.seam);
+  assert.ok(fitted.seam >= fitted.boardY + board.above + 3 - 0.001);
+  assert.equal(fitted.pegs.length, 4);
+  const blocks = arm => arm.x0 < cut.u + 1 && arm.x1 > cut.u - 1 && arm.z0 < cut.v + 1 && arm.z1 > cut.v - 1;
+  assert.ok(empty.frame.arms.some(blocks));
+  assert.ok(!fitted.frame.arms.some(blocks));
+});
+
+test("Sliding print preview matches the exact STL footprint for individual and combined parts", () => {
+  for (const [cols, rows] of [[24, 18], [50, 8], [8, 50]]) {
+    const board = measure({...stock, board: {type: "stripboard", cols, rows}});
+    const plan = planCase(board, {...DEFAULT_ENCLOSURE, closure: "slide", edges: true});
+    const parts = buildCase(cad, plan);
+    try {
+      for (const key of ["both", "base", "lid", "frame"]) {
+        const bed = printLayout(plan, key);
+        const data = new DataView(printSTL(parts, plan, key));
+        for (const [axis, size] of [[0, bed.width], [4, bed.depth]]) {
+          let min = Infinity, max = -Infinity;
+          for (let t = 0; t < data.getUint32(80, true); t++) {
+            for (const offset of [12, 24, 36]) {
+              const value = data.getFloat32(84 + 50 * t + offset + axis, true);
+              min = Math.min(min, value);
+              max = Math.max(max, value);
+            }
+          }
+          assert.ok(Math.abs(max - min - size) < 0.001);
+          assert.ok(Math.abs(max + min) < 0.001);
+        }
+      }
+    } finally {
+      parts.base.dispose(); parts.lid.dispose(); parts.frame.dispose();
+    }
+  }
+});
+
+test("Board screw presets and custom pilots cut the selected diameters, with an intact floor", () => {
+  const board = measure(stock);
+  const design = {...DEFAULT_ENCLOSURE, postDiameter: 6, lift: 7};
+  const empty = buildCase(cad, planCase(board, {...design, supports: false}));
+  for (const [boardScrew, pilot] of [["M2", 1.6], ["M2.5", 2.05], ["M3", 2.5], [2.28, 2.28]]) {
+    const plan = planCase(board, {...design, boardScrew});
+    assert.equal(plan.mountError, "");
+    assert.equal(plan.mounts.length, 4);
+    const parts = buildCase(cad, plan);
+    const added = parts.volume - empty.volume;
+    // The modeller uses inscribed 40-sided cylinders for both bores.
+    const expected = 4 * plan.lift * 20 * Math.sin(Math.PI / 20) * (3 ** 2 - (pilot / 2) ** 2);
+    assert.ok(Math.abs(added - expected) < 0.001);
+    assert.deepEqual(parts.lid.attributes.position.array, empty.lid.attributes.position.array);
+    checkMesh(printSTL(parts, plan, "both"), parts.volume);
+    parts.base.dispose(); parts.lid.dispose();
+  }
+  empty.base.dispose(); empty.lid.dispose();
+});
+
+test("Standoffs move and disable independently, follow measured spacing and rotate with their board", () => {
+  const board = measure(stock);
+  const standoffs = DEFAULT_ENCLOSURE.standoffs.map((post, i) => ({
+    enabled: i !== 1, dx: i === 3 ? 5 : 0, dz: i === 3 ? 4 : 0,
+  }));
+  const design = {...DEFAULT_ENCLOSURE, standoffs, boardScrew: 2.1, postDiameter: 5.2, closure: "slide"};
+  const plan = planCase(board, design);
+  assert.deepEqual(plan.mounts, [{x: 32.6, z: 22.6}, {x: 32.6, z: -22.6}, {x: -27.6, z: -18.6}]);
+  assert.equal(planCase(board, {...design, holeWidthOffset: -2}).mounts[2].x, -26.6);
+  assert.equal(planCase(board, {...design, edges: true}).mounts.length, 0);
+  const parts = buildCase(cad, plan);
+  checkMesh(printSTL(parts, plan, "base"));
+  parts.base.dispose(); parts.lid.dispose();
+  const pair = addDisplay({...stock, enclosure: design});
+  pair.enclosures.B = {...DEFAULT_ENCLOSURE, boardScrew: "M2.5"};
+  assert.deepEqual(readProjectFile(JSON.parse(JSON.stringify(pair))).project.enclosures, pair.enclosures);
+  const rotate = p => editPanels(p, {action: "update", id: "A", rotate: true});
+  const turned = rotate(pair);
+  assert.deepEqual(turned.enclosures.A.standoffs[2], {enabled: true, dx: -4, dz: 5});
+  assert.equal(turned.enclosures.A.standoffs[3].enabled, false);
+  assert.deepEqual(rotate(rotate(rotate(turned))).enclosures, pair.enclosures);
+});
+
+test("Post validation blocks invalid geometry, respects occupied locations and ignores disabled posts", () => {
+  const board = measure(stock);
+  const custom = (dx, dz, enabled = true) => DEFAULT_ENCLOSURE.standoffs.map((p, i) => i ? p : {dx, dz, enabled});
+  for (const patch of [{postDiameter: 4, boardScrew: 4}, {standoffs: custom(-65.2, 0)},
+    {standoffs: custom(6, 0)}, {postDiameter: 10, gap: 0.5}]) {
+    const plan = planCase(board, {...DEFAULT_ENCLOSURE, ...patch});
+    assert.ok(plan.mountError);
+    assert.throws(() => printSTL({}, plan, "both"), /standoff|diameter/);
+  }
+  const off = planCase(board, {...DEFAULT_ENCLOSURE, standoffs: custom(6, 0, false)});
+  assert.equal(off.mountError, "");
+  assert.equal(off.mounts.length, 3);
+  const near = {...board, obstacles: {above: [], below: [{x0: 29.6, x1: 29.8, z0: 22, z1: 23}]}};
+  assert.equal(planCase(near, DEFAULT_ENCLOSURE).mounts.length, 4);
+  assert.equal(planCase(near, {...DEFAULT_ENCLOSURE, postDiameter: 6}).mounts.length, 3);
+  assert.equal(planCase(near, {...DEFAULT_ENCLOSURE, standoffs: custom(-3, 0)}).sites[0].occupied, true);
+  assert.deepEqual(readEnclosure({closure: "screws"}), DEFAULT_ENCLOSURE);
+  const parsed = readEnclosure({boardScrew: 100, postDiameter: -5, standoffs: [null, {enabled: false, dx: 9000, dz: NaN}, {}, {}, {}]});
+  assert.deepEqual([parsed.boardScrew, parsed.postDiameter, parsed.standoffs.length], [8, 3, 4]);
+  assert.deepEqual(parsed.standoffs[1], {enabled: false, dx: 1500, dz: 0});
+});
