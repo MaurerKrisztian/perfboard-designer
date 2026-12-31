@@ -1,8 +1,10 @@
+import {snapBend} from "./wire-grid";
+import {findDotAt} from "./dot-lookup";
 import {placingSpacer, spacerMountAt} from "./spacer-mounts";
 import {cornerName} from "../project-file/mounting-holes";
 import {breadboardHoleName} from "../project-file/breadboard";
 import {BoardState} from "../state/BoardState";
-import {toGridPos} from "../project-file/grid";
+import {gridToPx, toGridPos} from "../project-file/grid";
 import {Net, pinRole} from "../project-file/nets";
 import {connectionsAt} from "./board-nets";
 import {DotState} from "../state/DotState";
@@ -19,7 +21,7 @@ import {isSeeThrough} from "./part-see-through";
 import type {Part} from "../interfaces/placed-part.interface";
 import {SeeThroughState} from "../state/SeeThroughState";
 import {wireDragFrom, wireDragStartDot} from "./wire-drag";
-import {isReshaping, reshapeTo, wireGripAt} from "./wire-reshape";
+import {isReshaping, reshapingJumperBend, reshapeTo, wireGripAt} from "./wire-reshape";
 import {notifyEditorChanged} from "./editor-events";
 import {buildHoverAt, buildModeHasBoard, setBuildHovered} from "./build-mode";
 import {currentBuildGuide} from "./build-guide";
@@ -91,6 +93,7 @@ export function hoverReadout(): string {
   const detail = dot?.description || ViewState.hoverValue;
   if (!dot) return detail ?? "";
   const hole = BoardState.isBreadboard && !dot.offBoard && !dot.noHole ? breadboardHoleName(BoardState.breadboard, toGridPos(dot)) : "";
+  if (dot.noHole && !BoardState.isBreadboard) return "Between pads";
   const connections = connectionsAt(toGridPos(dot));
   // A place off the board says so, till something there says more.
   if (!connections) return [hole, detail ?? (dot.offBoard ? "Off the board" : "")].filter(Boolean).join(" · ");
@@ -125,6 +128,15 @@ export function hoverAt(e: MouseEvent) {
     const dx = x - dot.x, dy = y - dot.y;
     return dx * dx + dy * dy < GridConfig.dotSelectionRadius * GridConfig.dotSelectionRadius;
   });
+
+  const tool = ToolState.active;
+  const routing = tool.kind === "wire" && tool.start && !wireDragFrom();
+  if (ToolState.halfGridBends && !BoardState.isBreadboard && (routing || reshapingJumperBend())) {
+    const bend = snapBend(x, y, ([c, r]) => findDotAt(gridToPx(c), gridToPx(r)), tool.kind === "wire" ? tool.via : []);
+    if (bend && !(ViewState.solderSide && bend.offBoard)) {
+      DotState.hoverTarget = previousHoverDot?.x === bend.x && previousHoverDot.y === bend.y ? previousHoverDot : bend;
+    }
+  }
 
   LineState.hoverLine = wireAtPointer(x, y);
 

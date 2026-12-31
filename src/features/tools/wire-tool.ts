@@ -10,7 +10,7 @@ import {ILine} from "../../interfaces/line.interface";
 import {IDot} from "../../interfaces/dot.interface";
 import {type Painter, roundedWireLine, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "../../board-render";
 import {connectsAt, mergeNewWire, splitWiresAt} from "../wire-merge";
-import {lineThrough} from "../line-path";
+import {distinctRoutePoints, lineThrough} from "../line-path";
 import {drawRefusal, drawStartMarker, REFUSED_COLOR, START_MARKER_COLOR, ToolBehavior} from "./tool";
 import {wireEndHole, wireEndRefusal} from "../breadboard-holes";
 
@@ -36,7 +36,7 @@ export function newWireStyle(tool: RouteTool["kind"]): WireStyle {
 }
 
 // Whether the wire `tool` would draw ends at `dot` by connecting there (connectsAt, on its face).
-const connectsHere = (tool: RouteTool, dot: IDot) => connectsAt(dot, newWireStyle(tool.kind).side);
+const connectsHere = (tool: RouteTool, dot: IDot) => !dot.noHole && connectsAt(dot, newWireStyle(tool.kind).side);
 
 // The style a wire keeps when it's rerouted.
 export function styleOf(line: ILine): WireStyle {
@@ -66,15 +66,15 @@ export interface NewEnds {
 // in the same step and the new one takes its place in the drawing order. A route that starts and
 // ends in one hole places nothing (and `replacing` stays as it was).
 export function routeWire(points: IDot[], style: WireStyle, replacing?: ILine, newEnds: NewEnds = {start: true, end: true}): ILine | undefined {
-  const route = points.filter((dot, i) => i === 0 || dot !== points[i - 1]);
+  const route = distinctRoutePoints(points);
   const [start, end] = [route[0], route[route.length - 1]];
-  if (route.length < 2 || start === end) return undefined;
+  if (route.length < 2 || start === end || start.noHole || end.noHole) return undefined;
   if (BoardState.isBreadboard && (style.kind === "solder" || style.side === "bottom"
     || wireEndHole(start, replacing) !== start || wireEndHole(end, replacing) !== end)) return undefined;
 
   const panels = BoardState.setup.panels;
-  if (panels && (start.noHole || end.noHole || (style.kind === "solder" &&
-    route.some(dot => dot.offBoard || panelAt(panels, toGridPos(dot)) !== panelAt(panels, toGridPos(start)))))) return undefined;
+  if (panels && style.kind === "solder" &&
+    route.some(dot => dot.offBoard || panelAt(panels, toGridPos(dot)) !== panelAt(panels, toGridPos(start)))) return undefined;
   const removed: ILine[] = [];
   const added: ILine[] = [];
   let at = LineState.lines.length;
@@ -201,7 +201,7 @@ const routeTool: ToolBehavior<RouteTool> = {
     }
     if (sofar.includes(hoverDot)) {
       // On the last hole: the wire as it would end there.
-      if (hoverDot === sofar[sofar.length - 1] && sofar.length > 1) drawWirePreview(painter, sofar, true, tool.kind);
+      if (hoverDot === sofar[sofar.length - 1] && sofar.length > 1) drawWirePreview(painter, sofar, !hoverDot.noHole, tool.kind);
       return;
     }
     // With Shift held a click there bends the wire, so no ring.
@@ -214,7 +214,7 @@ const routeTool: ToolBehavior<RouteTool> = {
     if (!sofar.length) return {ring: {dot: hoverDot, color: START_MARKER_COLOR}};
     if (sofar.includes(hoverDot)) {
       const last = hoverDot === sofar[sofar.length - 1] && sofar.length > 1;
-      return last ? {route: {points: sofar, ringEnd: true, kind: tool.kind}} : undefined;
+      return last ? {route: {points: sofar, ringEnd: !hoverDot.noHole, kind: tool.kind}} : undefined;
     }
     return {route: {points: [...sofar, hoverDot], ringEnd: !ViewState.shiftHeld && connectsHere(tool, hoverDot), kind: tool.kind}};
   },
@@ -231,7 +231,9 @@ const routeTool: ToolBehavior<RouteTool> = {
     // On a stripboard every hole but a cut one is on a strip, so a click there connects; on a
     // breadboard every hole is on one.
     const strips = BoardState.hasStrips || BoardState.isBreadboard;
-    const bendHint = strips ? "Drag hole to hole for an L" : "Click empty holes to bend";
+    const half = tool.kind === "wire" && ToolState.halfGridBends && !BoardState.isBreadboard;
+    if (half && tool.via?.[bends - 1]?.noHole) return `${names.drawing}${side} [Click between pads to bend • Finish on a pad • Esc takes back a bend]`;
+    const bendHint = half ? "Click between pads to bend" : strips ? "Drag hole to hole for an L" : "Click empty holes to bend";
     const shiftHint = strips ? "Shift-click to bend" : "Shift-click to bend over a pin or wire";
     return bends
       ? `${names.drawing}${side}, ${bends} bend${bends === 1 ? "" : "s"} [Click a pin or wire to connect • ${shiftHint} • Click the last hole again or press Enter to end there • Esc takes back a bend]`

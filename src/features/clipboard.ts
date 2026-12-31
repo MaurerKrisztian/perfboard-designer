@@ -8,7 +8,7 @@ import {LineState} from "../state/LineState";
 import {PartState} from "../state/PartState";
 import {SelectionState} from "../state/SelectionState";
 import {ToolState} from "../state/ToolState";
-import {GridPos, gridToPx, holesAlong, toGridPos} from "../project-file/grid";
+import {GridPos, gridToPx, holesAlong, toGridPos, wireGridPos} from "../project-file/grid";
 import {SavedWire} from "../project-file/project-file";
 import {buildDotIndex, dotPositionKey} from "./dot-lookup";
 import {linePoints} from "./line-path";
@@ -93,10 +93,10 @@ function shiftedWire(wire: SavedWire, [dc, dr]: GridPos): SavedWire {
 function copyOf(parts: Part[], lines: ILine[]): Copy | undefined {
   if (!parts.length && !lines.length) return undefined;
   const boxes = parts.map(partBox);
-  const wireHoles = lines.flatMap(line => linePoints(line).map(toGridPos));
+  const wireHoles = lines.flatMap(line => linePoints(line).map(wireGridPos));
   const corners = [...boxes.flat(), ...wireHoles];
-  const left = Math.min(...corners.map(([col]) => col)), top = Math.min(...corners.map(([, row]) => row));
-  const right = Math.max(...corners.map(([col]) => col)), bottom = Math.max(...corners.map(([, row]) => row));
+  const left = Math.floor(Math.min(...corners.map(([col]) => col))), top = Math.floor(Math.min(...corners.map(([, row]) => row)));
+  const right = Math.ceil(Math.max(...corners.map(([col]) => col))), bottom = Math.ceil(Math.max(...corners.map(([, row]) => row)));
   const back: GridPos = [-left, -top];
   const copied = parts.map(part => {
     // A copy of its own: a part's nested fields (a custom part's spec) mustn't be shared.
@@ -153,7 +153,7 @@ function fits(copy: Copy, [col, row]: GridPos, check?: ReturnType<typeof contact
 function usedHoles(): Set<string> {
   const used = new Set<string>();
   for (const part of PartState.parts) for (const hole of holesBetween(...partBox(part))) used.add(holeKey(hole));
-  for (const line of LineState.lines) for (const dot of linePoints(line)) used.add(holeKey(toGridPos(dot)));
+  for (const line of LineState.lines) for (const dot of linePoints(line)) used.add(holeKey(wireGridPos(dot)));
   return used;
 }
 

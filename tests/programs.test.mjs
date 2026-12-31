@@ -104,7 +104,7 @@ test("a program changed as a file goes to its part, or out of it", () => {
   assert.equal(cleared.version, 3);
   assert.equal(read(project({programs: []})).project.version, 3);
   assert.equal(read(project({programs: [{part: "missing", code: BLINK}]})).project.version, 3);
-  assert.throws(() => read({...loaded, version: 21}), /newer version/);
+  assert.throws(() => read({...loaded, version: 22}), /newer version/);
   assert.equal("programs" in withProgram(opened, "gone", {code: BLINK}), false);
 });
 

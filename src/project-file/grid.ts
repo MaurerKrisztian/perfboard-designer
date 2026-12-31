@@ -22,6 +22,11 @@ export function toGridPos(point: {x: number; y: number}): GridPos {
   return [Math.round((point.x - FIRST_HOLE_PX) / GRID_PITCH_PX), Math.round((point.y - FIRST_HOLE_PX) / GRID_PITCH_PX)];
 }
 
+// Jumper bends can also lie halfway between holes.
+export function wireGridPos({x, y}: {x: number; y: number}): GridPos {
+  return [(x - FIRST_HOLE_PX) / GRID_PITCH_PX, (y - FIRST_HOLE_PX) / GRID_PITCH_PX];
+}
+
 // How many holes fit along a board edge this many pixels long.
 export function holesAlong(px: number): number {
   return Math.max(0, Math.ceil((px - FIRST_HOLE_PX) / GRID_PITCH_PX));

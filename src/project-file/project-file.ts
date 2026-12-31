@@ -9,9 +9,10 @@ import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
 import type {BreadboardSetup} from "./breadboard";
 
-// The project file format, version 20. Positions are grid [column, row] pairs counted from the
+// The project file format, version 21. Positions are grid [column, row] pairs counted from the
 // top-left hole (column = left to right, row = top to bottom), not pixels, and only holes with a
 // note are listed. Older files are still read, see read-project-file.ts:
+// - version 20: whole-hole bends only. Version 21 allows half steps on jumpers.
 // - version 19: the same as 20, without microcontroller sketches.
 // - version 18: one soldered board.
 // - version 17: the same as 18, minus parts with a corrected footprint (a placed part's `footprint`).
@@ -34,9 +35,9 @@ import type {BreadboardSetup} from "./breadboard";
 // - version 3: the same as 4, minus bent wires (a wire's `via`).
 // - version 2: the same as 3, minus the board type (always a perfboard) and part refs.
 // - version 1 (no `version` field): pixel coordinates, every hole listed, the whole IC catalog.
-export const PROJECT_FILE_VERSION = 20;
+export const PROJECT_FILE_VERSION = 21;
 
-// A file says the oldest version that holds everything in it: 20 with sketches, 19 with several soldered boards,
+// A file says the oldest version that holds everything in it: 21 with half-grid bends, 20 with sketches, 19 with several soldered boards,
 // else 18 with a part whose corrected footprint
 // has its pins in other holes than before (`footprint`), else 17 with several breadboards, else 13
 // with a part or wire off the board, else 9 with a wire on the solder side, else 8 with requirements, else 6 with a
@@ -58,11 +59,12 @@ export const PROJECT_FILE_VERSION = 20;
 // (version 17) do raise it: an older reader would keep only the first one's circuit. A corrected footprint
 // (version 18) raises it only when its pins moved: an older reader would connect the wrong holes. One
 // whose body alone changed connects the same there, so it doesn't.
-export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18 | 19 | 20;
+export type FileVersion = 3 | 4 | 5 | 6 | 8 | 9 | 13 | 16 | 17 | 18 | 19 | 20 | 21;
 
 export function fileVersionFor(
   project: Pick<ProjectFile, "board" | "wires" | "placedIcs" | "placedStandardComponents" | "placedAdvancedComponents" | "requirements" | "breadboard" | "programs">,
 ): FileVersion {
+  if ([project, project.breadboard].some(layout => layout?.wires.some(w => w.via?.some(at => !at.every(Number.isInteger))))) return 21;
   if (project.programs?.length) return 20;
   if (project.board.panels) return 19;
   if ([project, project.breadboard].some(layout => layout?.placedAdvancedComponents.some(hasMovedPins))) return 18;
@@ -200,7 +202,7 @@ export interface SavedWire {
   from: GridPos;
   to: GridPos;
   // Where it bends on its way from `from` to `to`, in order (version 4): it runs straight from
-  // hole to hole through these. A jumper's corner is a bend over a hole, never a joint; a solder
+  // hole to hole through these. A jumper can bend over or between holes without joining them. A solder
   // path's joins that hole like the rest of its holes. Absent: straight.
   via?: GridPos[];
   // Absent: "jumper". Only solder paths say it.

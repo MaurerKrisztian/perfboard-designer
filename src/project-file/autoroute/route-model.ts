@@ -462,7 +462,8 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     const steps = gcd(Math.abs(dx), Math.abs(dy));
     if (!steps) return;
     const sx = dx / steps, sy = dy / steps;
-    const dir = dirOf(sx, sy);
+    // Between-pad legs can cross routing edges even when horizontal or vertical.
+    const dir = leg.from.every(Number.isInteger) && leg.to.every(Number.isInteger) ? dirOf(sx, sy) : -1;
     if (dir >= 0) {
       for (let k = 0; k < steps; k++) {
         const a = holeAt([x1 + k * sx, y1 + k * sy]);
@@ -476,8 +477,8 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
       return;
     }
     // At an angle that isn't a multiple of 45°: it crosses steps between their holes.
-    const left = Math.max(0, Math.min(x1, leg.to[0]) - 1), right = Math.min(cols - 1, Math.max(x1, leg.to[0]) + 1);
-    const top = Math.max(0, Math.min(y1, leg.to[1]) - 1), bottom = Math.min(rows - 1, Math.max(y1, leg.to[1]) + 1);
+    const left = Math.max(0, Math.floor(Math.min(x1, leg.to[0])) - 1), right = Math.min(cols - 1, Math.max(x1, leg.to[0]) + 1);
+    const top = Math.max(0, Math.floor(Math.min(y1, leg.to[1])) - 1), bottom = Math.min(rows - 1, Math.max(y1, leg.to[1]) + 1);
     for (let r = top; r <= bottom; r++) {
       for (let c = left; c <= right; c++) {
         for (let d = 0; d < 4; d++) {
@@ -509,7 +510,7 @@ export function prepareRoute(project: ProjectFile, options: AutorouteOptions, ne
     // A lead hangs in the air: only its ends count.
     if (isLead(wire, board)) return;
     const face = isBottomWire(wire) ? BOTTOM : TOP;
-    for (const at of wire.via ?? []) if (holeAt(at) >= 0) pass[face][holeAt(at)] |= BEND;
+    for (const at of wire.via ?? []) if (at.every(Number.isInteger) && holeAt(at) >= 0) pass[face][holeAt(at)] |= BEND;
     for (const leg of wireLegs(wire)) {
       for (const {at} of holesAlong(leg)) if (holeAt(at) >= 0) pass[face][holeAt(at)] |= legClass(leg);
       markLeg(leg, face, wireOwner);

@@ -1,7 +1,7 @@
 import {previewDot} from "../spacer-mounts";
 import type {BoardItem} from "../../board-render";
 import type {BoardLabel, BoardMarks, PinLabel} from "../../viewer-3d/board-editor-3d";
-import {GridPos, gridToPx, toGridPos} from "../../project-file/grid";
+import {GridPos, gridToPx, toGridPos, wireGridPos} from "../../project-file/grid";
 import {partList, PartListRow} from "../../project-file/part-list";
 import {partPins, PartPins} from "../../project-file/pin-positions";
 import type {ProjectFile, SavedWire} from "../../project-file/project-file";
@@ -36,7 +36,7 @@ const sameWire = (a: SavedWire, b: SavedWire) => JSON.stringify(a) === JSON.stri
 
 function route(points: IDot[], kind: "wire" | "solder", ringEnd: boolean): BoardMarks["route"] {
   return {
-    points: points.map(toGridPos), kind, ringEnd,
+    points: points.map(wireGridPos), kind, ringEnd,
     ...(kind === "wire" ? {color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth} : {}),
   };
 }
@@ -98,7 +98,7 @@ export function marks3d(project: ProjectFile): BoardMarks {
   if (box) marks.box = box;
   // The one selected wire's handles, to bend it by.
   const line = SelectionState.line;
-  if (line && tool.kind === "select") marks.handles = linePoints(line).map(toGridPos);
+  if (line && tool.kind === "select") marks.handles = linePoints(line).map(wireGridPos);
   return marks;
 }
 
@@ -168,7 +168,7 @@ export function pinFocus3d(project: ProjectFile): PinFocus {
   const seenPart = pick?.hit?.item.kind === "part" ? pick.hit.item.ref : undefined;
   // The hole under the pointer: the one the editor hovers, else (a wire over it, as a solder path
   // covers joints from below) the hole of the board's face under the pointer, where no part is seen.
-  const pin = partWithPinAt(DotState.hoverDot && toGridPos(DotState.hoverDot)) ?? (seenPart ? undefined : partWithPinAt(holeAt(pick?.board)));
+  const pin = partWithPinAt(DotState.hoverHole && toGridPos(DotState.hoverHole)) ?? (seenPart ? undefined : partWithPinAt(holeAt(pick?.board)));
   focus.hovered = seenPart ?? pin?.ref;
   if (pin && (pin.ref === focus.hovered || pin.ref === focus.selected)) focus.pin = pin;
   return focus;

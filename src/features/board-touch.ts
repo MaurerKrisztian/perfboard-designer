@@ -6,7 +6,6 @@ import {canPickUpParts, hoverAt, isOverPlacedPart} from "./hover";
 import {clickBoard, endReshape, endWireDrag, openContextMenuAt, panTo, pressBoard, startPan, stopPan} from "./select";
 import {hideBoardMenus} from "./board-menus";
 import {cancelReshape, removeBend, startReshape, WireGrip, wireGripAt} from "./wire-reshape";
-import {DotState} from "../state/DotState";
 import {SelectionState} from "../state/SelectionState";
 import {axisOf, cancelWireDrag, flipWireDrag, startWireDrag, wireDragStartDot} from "./wire-drag";
 import {IDot} from "../interfaces/dot.interface";
@@ -154,8 +153,8 @@ function onFingerDown(e: PointerEvent) {
 
 // Starts bending the selected wire by `grip`, from the hole under the finger at e.
 function beginReshape(e: PointerEvent, grip: WireGrip) {
+  startReshape(grip, undefined);
   hoverAt(e);
-  startReshape(grip, DotState.hoverDot);
   gesture = {kind: "reshape"};
   redrawCanvas();
 }

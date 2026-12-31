@@ -4,7 +4,7 @@ import {BoardState} from "../../../state/BoardState";
 import {SelectionState} from "../../../state/SelectionState";
 import {ToolState} from "../../../state/ToolState";
 import {SegmentedControl} from "../../components/SegmentedControl";
-import {setWireSide, setWireWidth} from "../../../features/wire";
+import {setWireGrid, setWireSide, setWireWidth} from "../../../features/wire";
 import {useEditor} from "../../hooks/use-editor";
 import {cx} from "../../lib/class-names";
 import {SidebarSection} from "../SidebarSection";
@@ -29,6 +29,7 @@ function breadboardHint(awg: number | undefined) {
 export function WireSection() {
   const color = useEditor(() => ToolState.activeWireColor);
   const width = useEditor(displayedWidth);
+  const halfGrid = useEditor(() => ToolState.halfGridBends);
   const side = useEditor(() => ToolState.wireSide);
   const breadboard = useEditor(() => BoardState.isBreadboard);
   const hint = breadboard && width !== undefined ? breadboardHint(wireGauge(width)?.awg) : undefined;
@@ -45,6 +46,15 @@ export function WireSection() {
             {value: "auto", label: "Auto"},
             {value: "top", label: "Top"},
             {value: "bottom", label: "Solder side"},
+          ]}/>
+        </div>
+      )}
+      {!breadboard && (
+        <div role="group" aria-label="Wire bend grid" title="Click between pads to bend a wire. Ends still snap to pads.">
+          <div className="wire-side-label">Wire bend grid</div>
+          <SegmentedControl id="wireGridSelector" value={halfGrid ? "half" : "full"} onChange={setWireGrid} options={[
+            {value: "full", label: "2.54 mm"},
+            {value: "half", label: "1.27 mm"},
           ]}/>
         </div>
       )}

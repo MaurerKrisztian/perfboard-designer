@@ -31,10 +31,11 @@ export function isOnBoard(board: BoardSize, [col, row]: GridPos): boolean {
   return col >= 0 && row >= 0 && col < board.cols && row < board.rows;
 }
 
-// A place on the board or in the space round it.
+// A place on the board or in the space round it. A half-grid bend needs both
+// surrounding dots, so the last valid coordinate is the last dot's centre.
 export function isInWorkspace(board: BoardWithSpace, [col, row]: GridPos): boolean {
   const space = offBoardSpace(board);
-  return col >= -space && row >= -space && col < board.cols + space && row < board.rows + space;
+  return col >= -space && row >= -space && col <= board.cols - 1 + space && row <= board.rows - 1 + space;
 }
 
 // A place in the space round the board.
@@ -143,7 +144,7 @@ export function resizedPlaces(
 
   const wires = project.wires.map(wire => {
     const moved = wirePoints(wire).map((at): GridPos | undefined => {
-      if (onOld(at)) return onNew(at) ? at : undefined;
+      if (onOld(at)) return onNew(at) && isInWorkspace(board, at) ? at : undefined;
       const next = plus(at, pinShifts.get(key(at)) ?? shiftPast([at]));
       return fitsOff(next) ? next : undefined;
     });

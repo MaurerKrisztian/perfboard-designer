@@ -1,3 +1,4 @@
+import {wireDotAt} from "./wire-grid";
 import type {IChange} from "../interfaces/change.interface";
 import {correctFootprint, FootprintFix, outdatedFootprints} from "../project-file/footprint-fix";
 import {GridPos, toGridPos} from "../project-file/grid";
@@ -57,7 +58,7 @@ function changesBetween(before: ProjectFile, after: ProjectFile): IChange[] | un
   const changes: IChange[] = [];
   for (const [i, wire] of after.wires.entries()) {
     if (wire === before.wires[i]) continue;
-    const to = wirePoints(wire).map(dotAt);
+    const to = wirePoints(wire).map(at => wireDotAt(at, dotAt));
     if (!to.every(dot => dot !== undefined)) return undefined;
     changes.push({kind: "line", type: "move", line: lines[i], from: linePoints(lines[i]), to});
   }

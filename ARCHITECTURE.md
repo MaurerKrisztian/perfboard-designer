@@ -1300,7 +1300,7 @@ redraw. History is cleared whenever the board is replaced (load, reset, resize) 
 **The format** lives in `src/project-file/`, pure code shared by the editor, the 3D viewer and the
 MCP server.
 
-- `project-file.ts` defines version 20 (microcontroller sketches, version 19 multiple soldered boards, above, version 18 a corrected footprint, `footprint`: section 6, Part geometry;
+- `project-file.ts` defines version 21 (half-grid jumper bends, version 20 microcontroller sketches, version 19 multiple soldered boards, above, version 18 a corrected footprint, `footprint`: section 6, Part geometry;
   version 17 several breadboards; version 16 added the
   breadboard, version 15 the schematic, both under Requirements above, and the board's own hole
   names, `holeNames`: section 6;

@@ -1,6 +1,7 @@
+import {wireDotAt} from "./wire-grid";
 import {mountOccupied, spacerMountAt} from "./spacer-mounts";
 import {BoardState} from "../state/BoardState";
-import {toGridPos} from "../project-file/grid";
+import {gridToPx, toGridPos, wireGridPos} from "../project-file/grid";
 import {contactCheck, landingDot} from "./breadboard-holes";
 import {pinsFrom} from "./pins-from";
 import {IDot} from "../interfaces/dot.interface";
@@ -138,10 +139,12 @@ export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY
     if (!contactCheck(parts, lines)(contacts.map(point => toGridPos(moved(point))))) return false;
   }
 
-  // Anchors and wire points have to be the shared DotState.dots objects: save/load re-links by
-  // them and the grid drawing compares dots by reference.
+  // Keep the shared dots for whole holes. Only a jumper bend can fall between them.
   const shifted = (dots: IDot[]): IDot[] | undefined => {
-    const moved = dots.map(dot => dotIndex.get(dotPositionKey(dot.x + deltaX, dot.y + deltaY)));
+    const lookup = (x: number, y: number) => dotIndex.get(dotPositionKey(x + deltaX, y + deltaY));
+    const moved = dots.map(dot => dot.noHole
+      ? wireDotAt(wireGridPos(dot), ([col, row]) => lookup(gridToPx(col), gridToPx(row)))
+      : lookup(dot.x, dot.y));
     return moved.every(dot => dot !== undefined) ? moved as IDot[] : undefined;
   };
   const partMoves = parts.map(part => shifted(part.getAnchorDots()));

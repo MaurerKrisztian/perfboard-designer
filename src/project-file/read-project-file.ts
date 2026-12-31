@@ -239,6 +239,12 @@ class Reader {
     return Array.isArray(value) && value.length === 2 ? this.inWorkspace(value[0], value[1]) : undefined;
   }
 
+  bend(value: unknown): GridPos | undefined {
+    if (!Array.isArray(value) || value.length !== 2 || !value.every(n => typeof n === "number" && Number.isInteger(2 * n))) return undefined;
+    const [c, r] = value;
+    return this.inWorkspace(Math.floor(c), Math.floor(r)) && this.inWorkspace(Math.ceil(c), Math.ceil(r)) ? [c, r] : undefined;
+  }
+
   // Version 1: pixel coordinates, which must sit exactly on a hole.
   pxPos(x: unknown, y: unknown): GridPos | undefined {
     if (typeof x !== "number" || typeof y !== "number") return undefined;
@@ -364,10 +370,10 @@ function offBoardSpaceOf(entry: Entry): number {
   return Number.isFinite(space) && space > 0 ? Math.min(space, MAX_OFF_BOARD_SPACE) : 0;
 }
 
-// Versions 2 to 20: grid positions. Version 3 added the board type (with a stripboard's cuts) and
-// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards, version 20 microcontroller sketches. A version 2 board
+// Versions 2 to 21: grid positions. Version 3 added the board type (with a stripboard's cuts) and
+// part refs, version 4 bent wires, version 5 solder paths, version 6 custom parts, version 9 wires on the solder side, version 10 the description, version 11 parts' own pin names, version 12 the build order, version 13 parts and wires off the board, version 14 parts to place and nets' names in the requirements, version 15 the board's own hole names and the schematic, version 16 the breadboard, version 17 several breadboards, version 18 corrected footprints, version 19 multiple soldered boards, version 20 microcontroller sketches, version 21 half-grid jumper bends. A version 2 board
 // is always a perfboard, and its parts are given refs on reading.
-type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
+type GridVersion = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21;
 
 function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const boardEntry = asEntry(data.board);
@@ -469,7 +475,7 @@ function readLayout(r: Reader, data: Entry, version: GridVersion, board: SavedBo
     const from = at(entry.from);
     const to = at(entry.to);
     if (!from || !to) return undefined;
-    const via = version >= 4 ? r.corners(entry.via, from, at) : [];
+    const via = version >= 4 ? r.corners(entry.via, from, version >= 21 && !solder ? value => r.bend(value) : at) : [];
     if (!via) return undefined;
     // The last corner can't be the end hole either.
     const last = via[via.length - 1];

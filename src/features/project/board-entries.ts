@@ -1,3 +1,4 @@
+import {wireDotAt} from "../wire-grid";
 import type {Part} from "../../interfaces/placed-part.interface";
 import {IDot} from "../../interfaces/dot.interface";
 import {ILine} from "../../interfaces/line.interface";
@@ -66,7 +67,7 @@ export function partFromEntry(saved: PartEntry, dotAt: (at: GridPos) => IDot): P
 export function lineFromWire(wire: SavedWire, dotAt: (at: GridPos) => IDot): ILine {
   return {
     start: dotAt(wire.from), end: dotAt(wire.to),
-    ...(wire.via ? {via: wire.via.map(dotAt)} : {}),
+    ...(wire.via ? {via: wire.via.map(at => wireDotAt(at, dotAt))} : {}),
     ...(wire.kind === "solder" ? {kind: "solder" as const} : {color: wire.color, width: wire.width, ...(wire.side === "bottom" ? {side: "bottom" as const} : {})}),
   };
 }

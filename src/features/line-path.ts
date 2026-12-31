@@ -24,8 +24,14 @@ export function lineLegs(line: ILine): [IDot, IDot][] {
   return points.slice(1).map((end, i) => [points[i], end]);
 }
 
-function samePlace(a: Point, b: Point): boolean {
+export function samePlace(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y;
+}
+
+// Unlike real holes, a half-grid bend can have several dot objects at the same
+// position. Dragging one onto the next must not leave a zero-length leg.
+export function distinctRoutePoints(points: IDot[]): IDot[] {
+  return points.filter((dot, i) => i === 0 || !samePlace(dot, points[i - 1]));
 }
 
 // Distance from (x, y) to the nearest point of the wire.

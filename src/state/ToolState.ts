@@ -74,6 +74,7 @@ export function isPlacementTool(tool: ActiveTool): boolean {
 export class ToolState {
   static active: ActiveTool = {kind: "select"};
   static activeWireColor = "#3b82f6";
+  static halfGridBends = false;
   static wireSide: WireSide | "auto" = "auto";
 
   static get newWireSide(): WireSide {

@@ -8,7 +8,7 @@ import {ToolState} from "../state/ToolState";
 import {ViewState} from "../state/ViewState";
 import {breadboardCount} from "../project-file/breadboard";
 import {panelPlaceNamed} from "../project-file/hole-names";
-import {GridPos, gridToPx, toGridPos} from "../project-file/grid";
+import {GridPos, gridToPx, toGridPos, wireGridPos} from "../project-file/grid";
 import {computeNets, pinId, pinName} from "../project-file/nets";
 import {PartPins, partPins} from "../project-file/pin-positions";
 import {ProjectFile, SavedBreadboard, SavedWire} from "../project-file/project-file";
@@ -260,7 +260,7 @@ export function installTestHandle() {
     hover: () => {
       const text = hoverReadout();
       return {
-        ...(DotState.hoverDot ? {at: toGridPos(DotState.hoverDot)} : {}),
+        ...(DotState.hoverDot ? {at: wireGridPos(DotState.hoverDot)} : {}),
         ...(text ? {text} : {}),
       };
     },

@@ -261,7 +261,7 @@ export function preparePlacement(
     else for (const leg of wireLegs(wire)) for (const {at: [c, r]} of holesAlong(leg)) if (Number.isInteger(c) && Number.isInteger(r)) mark(c, r, false);
     mark(wire.from[0], wire.from[1], true);
     mark(wire.to[0], wire.to[1], true);
-    for (const [c, r] of wire.via ?? []) mark(c, r, false);
+    for (const [c, r] of wire.via ?? []) if (Number.isInteger(c) && Number.isInteger(r)) mark(c, r, false);
   });
 
   // The strips: a stripboard's runs between its cuts, a breadboard's terminal strips of five.

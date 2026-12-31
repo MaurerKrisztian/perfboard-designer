@@ -265,7 +265,7 @@ doesn't need a newer version on its own. A top-level `schematic` of another shap
 older editors, is ignored.
 
 A share link carries the same project file as **File → Save Project to File**. Every version
-opens. Write the oldest version that holds your board. Use version 20 for any project with microcontroller sketches (`programs`). Older readers refuse these files so edits cannot silently erase source code. Otherwise use version 19 with several soldered boards, else 18 with a part
+opens. Write the oldest version that holds your board. Use version 21 for jumper bends on the half grid (only jumper `via` coordinates may use half steps). Otherwise use version 20 for any project with microcontroller sketches (`programs`). Older readers refuse these files so edits cannot silently erase source code. Otherwise use version 19 with several soldered boards, else 18 with a part
 whose corrected footprint has other holes than before (`footprint` below), else 17 with several breadboards, else
 version 13 with a part or wire off the board, else version 9 with a wire on the solder side, else version 8 with requirements, else version 6 with a custom module, else 5
 with a solder path, else 4 if a wire bends, else 3 (the same without any of them), which older
@@ -297,7 +297,9 @@ editors open too. It's documented field by field in
   20 AWG respectively. Omitted widths still mean 24 AWG on all boards. New breadboard wires
   default to an explicit width of `5` (22 AWG). Other positive widths have no assigned gauge.
   A wire joins only its two end holes. With `"via": [[c, r], ...]` (version 4) it bends at those
-  holes on its way, in order; a bend joins nothing. With `"kind": "solder"` (version 5) it's a
+  holes in order. A bend joins nothing. Version 21 also accepts half steps for jumper bends.
+  For example, `"via": [[2, 3.5], [7, 3.5]]` routes a jumper halfway between rows 3 and 4.
+  Both ends and all solder path coordinates still use whole grid positions. With `"kind": "solder"` (version 5) it's a
   solder path instead: a trail of solder on the copper side, with no `color` or `width`, that
   joins every hole it runs over (ends, bends and the holes between) and any solder path it
   touches. With `"side": "bottom"` (version 9) a jumper lies on the solder side of the board: it

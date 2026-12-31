@@ -6,7 +6,7 @@ import {endDrag, isDragging} from "./component-drag";
 import {findPartAt} from "./placed-parts";
 import {SelectionState} from "../state/SelectionState";
 import {resetInteraction} from "./reset-interaction";
-import {canPickUpParts, isOverPlacedPart} from "./hover";
+import {canPickUpParts, hoverAt, isOverPlacedPart} from "./hover";
 import {ViewState} from "../state/ViewState";
 import {selectAt, selectedLineAt, selectLine, setSelection, toggleAt} from "./board-selection";
 import {boxTo, cancelBox, finishBox, isBoxSelecting, startBox} from "./box-select";
@@ -218,6 +218,7 @@ function onPointerMove(e: PointerEvent) {
   if (pendingReshape && movedFar(pendingReshape, e)) {
     startReshape(pendingReshape.grip, DotState.hoverDot);
     pendingReshape = undefined;
+    if (ToolState.halfGridBends) hoverAt(e);
     redrawCanvas();
   }
   if (pendingWire && movedFar(pendingWire, e)) {

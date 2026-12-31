@@ -1,3 +1,4 @@
+import {wireDotAt} from "./wire-grid";
 import type {IChange} from "../interfaces/change.interface";
 import {icDefinitionByName} from "../parts/ic-definitions";
 import {resolveEsp32Width} from "../project-file/esp32-width";
@@ -40,7 +41,7 @@ export function fixEsp32Width(id: string, columns: 10 | 11) {
     for (const [i, wire] of to.wires.entries()) {
       if (wire === from.wires[i]) continue;
       const line = layout.lines[i];
-      const points = wirePoints(wire).map(dotAt);
+      const points = wirePoints(wire).map(at => wireDotAt(at, dotAt));
       if (!points.every(dot => dot !== undefined)) return void blocked();
       changes.push({kind: "line", type: "move", line, from: linePoints(line), to: points});
     }

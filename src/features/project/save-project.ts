@@ -7,7 +7,7 @@ import {Ic} from "../ic";
 import type {PlacedStandardComponent} from "../standard-components/placed-standard-component";
 import type {PlacedAdvancedComponent} from "../advanced-components/placed-advanced-component";
 import {fileVersionFor, ProjectFile, projectIcEntries, SavedBoard, SavedBreadboardLayout, SavedPad, SavedWire} from "../../project-file/project-file";
-import {holesAlong, toGridPos} from "../../project-file/grid";
+import {holesAlong, toGridPos, wireGridPos} from "../../project-file/grid";
 import {BoardState} from "../../state/BoardState";
 import {LayoutContents, LayoutState} from "../../state/LayoutState";
 import {hasLayoutItems, LayoutEntries} from "../../project-file/layouts";
@@ -76,7 +76,7 @@ export function savedWire(line: ILine): SavedWire {
   return {
     from: toGridPos(line.start),
     to: toGridPos(line.end),
-    ...(line.via?.length ? {via: line.via.map(toGridPos)} : {}),
+    ...(line.via?.length ? {via: line.via.map(wireGridPos)} : {}),
     ...(line.kind === "solder" ? {kind: "solder" as const} : {
       ...(line.color ? {color: line.color} : {}),
       ...(line.width ? {width: line.width} : {}),

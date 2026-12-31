@@ -10,6 +10,11 @@ import {LineState} from "../state/LineState";
 import type {ILine} from "../interfaces/line.interface";
 import type {WireSide} from "../project-file/project-file";
 
+export function setWireGrid(grid: "full" | "half") {
+  ToolState.halfGridBends = grid === "half";
+  redrawCanvas();
+}
+
 // The wire tool and the solder path tool, and how wires look: the colour and thickness new wires
 // get, and the selected wire's.
 

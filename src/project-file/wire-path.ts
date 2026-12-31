@@ -43,9 +43,12 @@ const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
 export function holesAlong(leg: WireLeg): {at: GridPos; along: number}[] {
   const [x1, y1] = leg.from;
   const [x2, y2] = leg.to;
-  const steps = gcd(Math.abs(x2 - x1), Math.abs(y2 - y1));
+  const steps = gcd(Math.abs(x2 - x1) * 2, Math.abs(y2 - y1) * 2);
   const holes: {at: GridPos; along: number}[] = [];
-  for (let k = 1; k < steps; k++) holes.push({at: [x1 + (x2 - x1) / steps * k, y1 + (y2 - y1) / steps * k], along: k / steps});
+  for (let k = 1; k < steps; k++) {
+    const at: GridPos = [x1 + (x2 - x1) / steps * k, y1 + (y2 - y1) / steps * k];
+    if (at.every(Number.isInteger)) holes.push({at, along: k / steps});
+  }
   return holes;
 }
 
@@ -55,7 +58,7 @@ export function solderPathHoles(wire: WireRoute): GridPos[] {
   const holes = new Map<string, GridPos>();
   for (const leg of wireLegs(wire)) {
     for (const at of [leg.from, ...holesAlong(leg).map(hole => hole.at), leg.to]) {
-      if (!holes.has(key(at))) holes.set(key(at), at);
+      if (at.every(Number.isInteger) && !holes.has(key(at))) holes.set(key(at), at);
     }
   }
   return [...holes.values()];

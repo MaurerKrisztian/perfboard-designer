@@ -132,9 +132,8 @@ export function editPanels(project: ProjectFile, edit: PanelEdit): ProjectFile {
   const moveBend = (at: GridPos, from: GridPos, to: GridPos) => {
     // A passing board cannot pick up a bend on an unrelated jumper.
     const p = owner(at);
-    if (p && (p === owner(from) || p === owner(to))) return move(at);
     const [dx, dy] = edgeShift(project.board, board, [at]);
-    const bend: GridPos = [at[0] + dx, at[1] + dy];
+    const bend: GridPos = p && (p === owner(from) || p === owner(to)) ? move(at) : [at[0] + dx, at[1] + dy];
     if (!isInWorkspace(board, bend)) throw new Error("Move the wire bend closer to the boards first.");
     return bend;
   };

@@ -5,7 +5,7 @@ import {Canvas} from "../state/Canvas";
 import {GridConfig} from "../state/GridConfig";
 import {SelectionState} from "../state/SelectionState";
 import {ToolState} from "../state/ToolState";
-import {lineLegs, linePoints} from "./line-path";
+import {lineLegs, linePoints, samePlace} from "./line-path";
 import {NewEnds, routeWire, styleOf} from "./tools/wire-tool";
 
 // Bending a selected wire by its handles, in Select mode (the board draws them: layers/wires.ts):
@@ -52,11 +52,18 @@ export function wireGripAt(x: number, y: number, finger: boolean): WireGrip | un
   const line = SelectionState.line;
   if (!line || ToolState.active.kind !== "select") return undefined;
   const reach = (finger ? REACH.finger : REACH.mouse) * Canvas.drawingPerCssPx();
-  const near = (dot: IDot) => Math.hypot(dot.x - x, dot.y - y) <= reach;
-  if (near(line.start)) return {kind: "end", at: "start"};
-  if (near(line.end)) return {kind: "end", at: "end"};
-  const bend = (line.via ?? []).findIndex(near);
-  if (bend > -1) return {kind: "bend", index: bend};
+  // Touch targets overlap at low zoom, especially a bend half a step from an end.
+  // Choose the closest handle so a bend can never steal a press on a pad or vice versa.
+  let nearest: WireGrip | undefined;
+  let best = Infinity;
+  const consider = (dot: IDot, grip: WireGrip) => {
+    const distance = Math.hypot(dot.x - x, dot.y - y);
+    if (distance <= reach && distance < best) [nearest, best] = [grip, distance];
+  };
+  consider(line.start, {kind: "end", at: "start"});
+  consider(line.end, {kind: "end", at: "end"});
+  line.via?.forEach((dot, index) => consider(dot, {kind: "bend", index}));
+  if (nearest) return nearest;
   let leg: number | undefined;
   let closest = Math.max(reach * 0.8, GridConfig.lineSelectTolerance);
   lineLegs(line).forEach((ends, i) => {
@@ -64,6 +71,10 @@ export function wireGripAt(x: number, y: number, finger: boolean): WireGrip | un
     if (distance <= closest) [leg, closest] = [i, distance];
   });
   return leg === undefined ? undefined : {kind: "leg", index: leg};
+}
+
+export function reshapingJumperBend(): boolean {
+  return reshape?.grip.kind === "bend" && reshape.line.kind !== "solder";
 }
 
 export function isReshaping(): boolean {
@@ -100,7 +111,7 @@ export function reshapeTo(dot: IDot | undefined): boolean {
     return true;
   }
   const via = line.via ?? [];
-  if (via[grip.index] === dot) return false;
+  if (samePlace(via[grip.index], dot)) return false;
   via[grip.index] = dot;
   return true;
 }
@@ -125,7 +136,8 @@ export function finishReshape() {
   reshape = undefined;
   const points = linePoints(held.line);
   putBack(held);
-  const same = points.length === linePoints(held.line).length && points.every((dot, i) => dot === linePoints(held.line)[i]);
+  const original = linePoints(held.line);
+  const same = points.length === original.length && points.every((dot, i) => samePlace(dot, original[i]));
   if (same) return;
   reroute(held.line, points, {start: points[0] !== held.original.start, end: points[points.length - 1] !== held.original.end});
 }
