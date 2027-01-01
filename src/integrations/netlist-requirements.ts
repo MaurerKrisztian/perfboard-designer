@@ -1,10 +1,9 @@
 import type {NetlistRead} from "./netlist-format";
-import type {PartImport} from "./match-parts";
+import {importBoard, PartImport} from "./match-parts";
 import type {PartChoice} from "./part-choices";
 import type {ProjectFile} from "../project-file/project-file";
 import {CircuitRequirements, includeRequiredComponents, RequiredComponent, RequiredNet, RequiredPin, requiredPinKey} from "../project-file/requirements";
-import {PlacedEntry, placedPartPlan, requiredPartName} from "../project-file/part-plans";
-import {partPins} from "../project-file/pin-positions";
+import {placedPartPlan, requiredPartName} from "../project-file/part-plans";
 import {componentId} from "../project-file/component-ids";
 import {BoardRefs, isValidRef} from "../project-file/part-refs";
 import {mapPads, requiredPartPins} from "./part-pins";
@@ -23,6 +22,8 @@ export interface NetlistImportResult {
   toPlace: number;
   onBoard: number;
   leftOut: string[];
+  // The actual pin assignment behind each row of the preview, including reused parts.
+  padMaps: Map<string, {component: RequiredComponent; map: Record<string, number>}>;
   nets: number;
   // Pads whose connections couldn't come through ("Q1.4"): the part chosen has no pin for them.
   lost: string[];
@@ -44,17 +45,18 @@ export function importRequirements(
   project: ProjectFile,
 ): NetlistImportResult {
   // The board's parts by ref, which is unique on the board ignoring case.
-  const placed = new Map<string, PlacedEntry>();
-  for (const entry of project.placedIcs) placed.set(entry.ref.toUpperCase(), {kind: "ic", entry});
-  for (const entry of project.placedStandardComponents) placed.set(entry.ref.toUpperCase(), {kind: "standard-component", entry});
-  for (const entry of project.placedAdvancedComponents) placed.set(entry.ref.toUpperCase(), {kind: "advanced-component", entry});
-  const board = new Map(partPins(project).map(part => [part.ref.toUpperCase(), part]));
+  const {inventory, placed, board} = importBoard(project);
   const polarizedPads = format.polarizedPads;
 
   const components: RequiredComponent[] = [];
-  const padMaps = new Map<string, {id: string; map: Record<string, number>}>();
-  // Refs taken: the board's, and the new parts' as they're given theirs.
-  const refs = new BoardRefs([...board.values()].map(part => part.ref));
+  const padMaps: NetlistImportResult["padMaps"] = new Map();
+  // Reserve the schematic's own refs before numbering collisions. Replacing an unrelated
+  // U1 must not claim U2 when U2 is another part later in the file.
+  const refs = new BoardRefs(board.keys());
+  const reserved = new Set<string>();
+  for (const {ref, suggested} of imports) {
+    if ((picks[ref] ?? suggested).part && refs.claim(ref)) reserved.add(ref);
+  }
   const leftOut: string[] = [];
   let toPlace = 0;
   let onBoard = 0;
@@ -66,8 +68,9 @@ export function importRequirements(
       const id = boardEntry.entry.instanceId ?? boardEntry.entry.ref;
       const pins = boardPart.pins.map(({pin, label}) => ({pin, ...(label ? {label} : {})}));
       const definitionId = boardEntry.kind === "ic" ? undefined : boardEntry.entry.definitionId;
-      components.push({id, ref: boardPart.ref, name: boardPart.part, pins, part: placedPartPlan(boardEntry)});
-      padMaps.set(imported.ref, {id, map: mapPads(imported.pads, pins, {definitionId, chip: boardPart.kind === "ic", polarizedPads})});
+      const component = {id, ref: boardPart.ref, name: boardPart.part, pins, part: placedPartPlan(boardEntry)};
+      components.push(component);
+      padMaps.set(imported.ref, {component, map: pick.pads ?? mapPads(imported.pads, pins, {definitionId, chip: boardPart.kind === "ic", polarizedPads})});
       onBoard++;
       continue;
     }
@@ -83,48 +86,53 @@ export function importRequirements(
     const id = componentId();
     const definitionId = pick.part.kind === "ic" ? undefined : pick.part.definitionId;
     const wanted = usableRef(imported.ref);
-    const ref = refs.claim(wanted) ? wanted : refs.claimNext(wanted.match(/^[A-Za-z]+/)?.[0] ?? "X");
-    components.push({id, ref, name: requiredPartName(pick.part).slice(0, 200), pins, part: pick.part});
+    const ref = reserved.has(imported.ref) || refs.claim(wanted) ? wanted : refs.claimNext(wanted.match(/^[A-Za-z]{1,10}/)?.[0] ?? "X");
+    const component = {id, ref, name: requiredPartName(pick.part).slice(0, 200), pins, part: pick.part};
+    components.push(component);
     toPlace++;
-    padMaps.set(imported.ref, {id, map: pick.pads ?? mapPads(imported.pads, pins, {definitionId, chip: pick.part.kind === "ic", polarizedPads})});
+    padMaps.set(imported.ref, {component, map: pick.pads ?? mapPads(imported.pads, pins, {definitionId, chip: pick.part.kind === "ic", polarizedPads})});
   }
 
   const nets: RequiredNet[] = [];
-  const unusedPins: RequiredPin[] = [];
+  const unusedPins = new Map<string, RequiredPin>();
   const assigned = new Set<string>();
   const lost = new Set<string>();
   for (const net of netlist.nets) {
     const pins: RequiredPin[] = [];
+    const seen = new Set<string>();
     for (const node of net.nodes) {
       const part = padMaps.get(node.ref);
       if (!part) continue;
       const pin = part.map[node.pad];
-      if (pin === undefined) {
+      if (!Number.isInteger(pin)) {
         if (net.nodes.length > 1) lost.add(`${node.ref}.${node.pad}`);
         continue;
       }
-      const key = requiredPinKey({componentId: part.id, pin});
-      if (pins.some(other => requiredPinKey(other) === key)) continue;
+      const key = requiredPinKey({componentId: part.component.id, pin});
+      if (net.nodes.length === 1 || node.noConnect) {
+        unusedPins.set(key, {componentId: part.component.id, pin});
+        continue;
+      }
+      if (seen.has(key)) continue;
+      seen.add(key);
       // Two of the schematic's nets on one pin here (two pads on one pin): the first keeps it.
       if (assigned.has(key)) {
         lost.add(`${node.ref}.${node.pad}`);
         continue;
       }
-      pins.push({componentId: part.id, pin});
+      pins.push({componentId: part.component.id, pin});
     }
     if (pins.length > 1) {
       for (const pin of pins) assigned.add(requiredPinKey(pin));
       const name = format.netName(net.name);
       nets.push({id: `net-${nets.length + 1}`, ...(name ? {name} : {}), pins});
-    } else if (pins.length === 1 && (net.nodes.length === 1 || net.nodes[0].noConnect)) {
-      unusedPins.push(pins[0]);
     }
   }
-  const unused = unusedPins.filter(pin => !assigned.has(requiredPinKey(pin)));
+  const unused = [...unusedPins.values()].filter(pin => !assigned.has(requiredPinKey(pin)));
 
-  const requirements = includeRequiredComponents({validate: true, components, nets, unused}, project);
+  const requirements = includeRequiredComponents({validate: true, components, nets, unused}, inventory);
   return {
-    requirements, toPlace, onBoard, leftOut, nets: nets.length,
+    requirements, toPlace, onBoard, leftOut, padMaps, nets: nets.length,
     lost: [...lost].sort(natural),
   };
 }

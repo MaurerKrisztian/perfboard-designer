@@ -24,6 +24,7 @@ import {isPlacementTool, ToolState} from "../state/ToolState";
 import {reportUsage} from "./analytics";
 import {askConfirm, tell} from "./ask-dialog";
 import {routeRequiredNets} from "./autoroute";
+import {syncWithBoard} from "./schematic/schematic-document";
 import {setActiveTool} from "./active-tool";
 import {buildDotIndex, dotPositionKey} from "./dot-lookup";
 import {redrawCanvas} from "./draw-canvas";
@@ -249,6 +250,9 @@ async function runAutoplace(scope: string[] | "whole" | undefined, seed: number)
     place_spacing: result.stats.spacing,
     place_route: route ? "yes" : "no",
   });
+  // A turned header can change its schematic plan. Sync before the router snapshots
+  // the board so the delayed schematic sync won't invalidate the run.
+  if (route) syncWithBoard(boardSnapshot());
   redrawCanvas();
   if (breadboards) fitToScreen(true);
   if (route) await routeRequiredNets();

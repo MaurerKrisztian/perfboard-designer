@@ -1200,7 +1200,7 @@
             <li>Each KiCad part is listed beside the part it becomes here, matched by its footprint: an
               axial resistor becomes a resistor with its value, an electrolytic the can of its size, a
               DIP-8 an 8-pin chip (the NE555 from the catalog, if that's its value), a TO-92 a transistor
-              with KiCad's pin names. Parts marked <strong>Check this</strong> are guesses: pick another
+              with KiCad's pin names. Parts marked <strong>Check match</strong> are guesses. Pick another
               from its list if it's wrong, or leave it out. Mounting holes and the like, with nothing to
               place, are left out. Then <strong>Import</strong>.</li>
             <li>The parts wait in <strong>To place</strong>, at the top of Required connections.
@@ -1213,8 +1213,18 @@
               shows what to wire, or <a href="#autoroute">Autoroute</a> wires it for you. Each net is
               ticked once the board joins its pins.</li>
           </ol>
-          <p>A part the board already has, by its ref, is used as it is, so importing the schematic
-            again after changing it keeps your layout and brings the new connections to check. A
+          <p>For a part you made, choose <strong>Use this part</strong> beside the suggested module
+            or find it under <strong>Custom parts</strong> in the list. Click the pad count
+            (<strong>Pin map</strong> on a phone) to check the layout, pin labels and nets.
+            A module keeps its size and pin order. KiCad pad 1 goes to pin 1, pad 2 to pin 2, and so on.</p>
+          <p>If several parts share a footprint, you can apply your choice to the others in this file.
+            Tick <strong>Remember</strong> to pick it automatically for the same footprint next time
+            in this browser. Untick it and import again to forget the choice.</p>
+          <p>If a module on either the board or the breadboard has the same ref and matching pins,
+            the editor reuses it. If the module has more pins than the netlist shows, choose
+            <strong>Reuse</strong> to keep it. A new part that needs a different ref shows its
+            new ref before you import.</p>
+          <p>Importing the schematic again keeps your layout and brings the new connections to check. A
             resistor, or any part whose two leads are alike, can go in either way round. A part you
             delete goes back to To place, and its <strong>✕</strong> leaves it out. Only KiCad's own
             netlist format is read, not its schematic or board files.</p>

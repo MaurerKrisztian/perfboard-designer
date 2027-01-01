@@ -1,4 +1,6 @@
 import type {SchematicPart} from "./netlist";
+import {MAX_PLANNED_PINS_A_SIDE} from "../project-file/read-project-file";
+import type {PartsLibrary} from "../project-file/parts-library";
 import type {RequiredPart} from "../project-file/requirements";
 import {ComponentDefinition, ComponentUnit, getComponentDefinition, LED_COLORS} from "../parts/component-definitions";
 import {getAdvancedComponentDefinition} from "../parts/advanced-component-definitions";
@@ -25,7 +27,7 @@ export interface PartChoice {
   // Tells it apart from a part's other choices.
   key: string;
   label: string;
-  group: "suggested" | "made" | "two-lead" | "parts" | "chips" | "none";
+  group: "suggested" | "custom" | "made" | "two-lead" | "parts" | "chips" | "none";
   part?: RequiredPart;
   // The schematic's pad → this part's pin, for a part made from its pads (or wired its own way).
   pads?: Record<string, number>;
@@ -128,7 +130,8 @@ export function advancedChoice(f: PartFacts, id: string, group: PartChoice["grou
 // A pin block (header pins, a female header) `cols` pins across and `rows` down, numbered row by
 // row as schematics number a header's pads: a 2×5 header's odd pads down its left side, even down
 // its right.
-export function blockChoice(id: "header-pins" | "female-header", cols: number, rows: number, group: PartChoice["group"] = "suggested"): PartChoice {
+export function blockChoice(id: "header-pins" | "female-header", cols: number, rows: number, group: PartChoice["group"] = "suggested"): PartChoice | undefined {
+  if (cols < 1 || rows < 1 || cols > MAX_PLANNED_PINS_A_SIDE || rows > MAX_PLANNED_PINS_A_SIDE) return undefined;
   const name = id === "header-pins" ? "Header Pins" : "Female Header";
   return {
     key: `${id}:${cols}x${rows}`, label: `${name} ${cols}×${rows}`, group,
@@ -143,6 +146,28 @@ export function catalogChipChoice(def: IcDefinition, group: PartChoice["group"] 
   };
 }
 
+// Build the catalog once per import. Only the choice key needs a custom IC's catalog id.
+type LibraryChoice = PartChoice & {part: RequiredPart};
+export function libraryChoices(library: Pick<PartsLibrary, "customParts" | "customIcs">): LibraryChoice[] {
+  const choices: LibraryChoice[] = [];
+  for (const custom of library.customParts) {
+    const count = custom.pins.length;
+    choices.push({
+      key: `custom:${custom.id}`, group: "custom",
+      label: `${custom.name} (${count} ${count === 1 ? "pin" : "pins"}, ${custom.cols}×${custom.rows})`,
+      part: {kind: "advanced-component", definitionId: "custom", custom},
+    });
+  }
+  for (const {id, ...ic} of library.customIcs) {
+    if (ic.widthPin > MAX_PLANNED_PINS_A_SIDE || ic.heightPin > MAX_PLANNED_PINS_A_SIDE) continue;
+    choices.push({
+      key: `custom-ic:${id}`, label: `${ic.name} (${ic.heightPin * 2} pins, ${ic.widthPin}×${ic.heightPin})`, group: "custom",
+      part: {kind: "ic", ...ic},
+    });
+  }
+  return choices;
+}
+
 const partName = (f: PartFacts) => (keptValue(f) ?? f.part.symbol ?? f.part.ref).slice(0, 60);
 const pinLabel = (name: string | undefined) => name?.slice(0, MAX_PIN_NAME_LENGTH);
 const numericPads = (f: PartFacts) => f.pads.every(pad => /^\d+$/.test(pad.pad));
@@ -150,10 +175,10 @@ const numericPads = (f: PartFacts) => f.pads.every(pad => /^\d+$/.test(pad.pad))
 // A chip made from the schematic's pads: a DIP with its pins named as the schematic names them.
 // Only for pads numbered 1 to n, as a DIP's are; `widthPin` is the holes across it (a 0.3" DIP's 4).
 export function madeChipChoice(f: PartFacts, widthPin = 4, group: PartChoice["group"] = "made"): PartChoice | undefined {
-  if (!numericPads(f)) return undefined;
+  if (!numericPads(f) || widthPin > MAX_PLANNED_PINS_A_SIDE) return undefined;
   const highest = Math.max(f.pins, ...f.pads.map(pad => Number(pad.pad)));
   const pins = highest + (highest % 2);
-  if (pins < 4 || pins > 200) return undefined;
+  if (pins < 4 || !Number.isFinite(pins) || pins > MAX_PLANNED_PINS_A_SIDE * 2) return undefined;
   const pinDescription: Record<number, string> = {};
   for (const pad of f.pads) {
     const label = pinLabel(pad.name);
@@ -278,6 +303,6 @@ export function fallbackSuggestion(f: PartFacts): Suggestion {
   }
   if (count === 3 && ["RV", "VR", "POT"].includes(prefix)) return guess(advancedChoice(f, "potentiometer"));
   if (["U", "IC"].includes(prefix) && count >= 4 && count % 2 === 0) return guess(madeChipChoice(f, 4, "suggested") ?? madeRowChoice(f, "suggested"));
-  if (["J", "P", "CN", "CON", "X", "JP"].includes(prefix)) return guess(count === 1 ? blockChoice("header-pins", 1, 1) : blockChoice("header-pins", 1, count));
+  if (["J", "P", "CN", "CON", "X", "JP"].includes(prefix)) return guess(blockChoice("header-pins", 1, count) ?? madeRowChoice(f, "suggested"));
   return guess(madeRowChoice(f, "suggested"));
 }

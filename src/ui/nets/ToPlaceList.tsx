@@ -1,11 +1,11 @@
 import {useMemo} from "react";
 import type {ProjectFile} from "../../project-file/project-file";
 import {partsToPlace, placedIds, RequiredPart} from "../../project-file/requirements";
-import {partIcons} from "../../board-render";
+import {planIcon} from "../lib/plan-icon";
 import {plannedPartValue} from "../../project-file/part-list";
 import {planForLayout} from "../../project-file/part-plans";
 import {getComponentDefinition} from "../../parts/component-definitions";
-import {newFootprint, plannedDefinitionFor} from "../../parts/custom-parts";
+import {plannedDefinitionFor} from "../../parts/custom-parts";
 import {placeRequiredParts, placingRequiredPart} from "../../features/parts-to-place";
 import {forgetRequiredPart} from "../../features/required-nets";
 import {autoplaceParts, redoWholeLayout, setPlacementBoard, shownAutoplaceOutcome} from "../../features/autoplace";
@@ -42,17 +42,6 @@ function planName(plan: RequiredPart): string {
   const name = plan.custom?.name ?? def?.name ?? plan.definitionId;
   const size = plan.rows && plan.cols && def?.gridSizable ? ` ${plan.cols}×${plan.rows}` : "";
   return `${name}${size}${value ? ` ${value}` : ""}`;
-}
-
-// Its catalog artwork, as the parts list would show it placed.
-function planIcon(ref: string, plan: RequiredPart): string | undefined {
-  const none = {placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: []};
-  const board = plan.kind === "standard-component"
-    ? {...none, placedStandardComponents: [{ref, definitionId: plan.definitionId, from: [0, 0], to: [1, 0]}]}
-    : plan.kind === "ic"
-      ? {...none, placedIcs: [{ref, name: plan.name, widthPin: plan.widthPin, heightPin: plan.heightPin, rotation: 0, pinDescription: plan.pinDescription, at: [0, 0], category: plan.category}]}
-      : {...none, placedAdvancedComponents: [{ref, definitionId: plan.definitionId, at: [0, 0], rotation: 0, rows: plan.rows ?? 1, cols: plan.cols ?? 1, ...newFootprint(plan), ...(plan.custom ? {custom: plan.custom} : {})}]};
-  return partIcons(board as unknown as ProjectFile).get(ref);
 }
 
 export function ToPlaceList({project}: {project: ProjectFile}) {

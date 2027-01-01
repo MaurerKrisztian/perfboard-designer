@@ -1,5 +1,5 @@
 import {
-  advancedChoice, blockChoice, catalogChip, catalogChipChoice, chip, guess, leaveOut, packageChoice, PartFacts, regulator,
+  advancedChoice, blockChoice, catalogChip, catalogChipChoice, chip, guess, leaveOut, madeRowChoice, packageChoice, PartFacts, regulator,
   standard, Suggestion, sure,
 } from "../part-choices";
 import {CATALOG_ICS} from "../../parts/ic-definitions";
@@ -130,6 +130,7 @@ export function suggestKicadPart(f: PartFacts): Suggestion | undefined {
   const header = fp.match(/^pin(header|socket)_(\d+)x(\d+)_p(\d+(?:\.\d+)?)mm/);
   if (header) {
     const block = blockChoice(header[1] === "header" ? "header-pins" : "female-header", Number(header[2]), Number(header[3]));
+    if (!block) return guess(madeRowChoice(f, "suggested"));
     return Number(header[4]) === 2.54 ? sure(block) : guess(block, `${header[4]} mm pitch in KiCad: placed at 2.54 mm.`);
   }
   if (fp.includes("jst_xh") && count >= 2 && count <= 5) return sure(advancedChoice(f, `jst-xh-${count}`));
@@ -145,7 +146,7 @@ export function suggestKicadPart(f: PartFacts): Suggestion | undefined {
     return guess(advancedChoice(f, `rca-jack-${colour}`));
   }
   const conn = sym.match(/^conn_(\d+)x(\d+)/);
-  if (conn && (conn[1] === "01" || sym.includes("odd_even"))) return guess(blockChoice("header-pins", Number(conn[1]), Number(conn[2])));
+  if (conn && (conn[1] === "01" || sym.includes("odd_even"))) return guess(blockChoice("header-pins", Number(conn[1]), Number(conn[2])) ?? madeRowChoice(f, "suggested"));
 
   // Switches.
   if (is("button_switch_tht", /^sw_(push|tact)/) || sym.startsWith("sw_")) {

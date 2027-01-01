@@ -1,191 +1,240 @@
-/* Import a netlist (NetlistImportDialog.tsx): the schematic, then a row per schematic part with what it
-   becomes here, those to check first in amber, those left out faded. Colours are style.css's
-   tokens. */
-.netlist-card {
-  max-width: 760px;
+/* Import a netlist. Keep the status, match and pad count aligned while details open below. */
+.modal-card.netlist-card {
+  max-width: 800px;
+  --match-columns: minmax(0, 0.85fr) minmax(0, 1.4fr) 6.1rem;
 }
 
+.netlist-card:has(.netlist-search) { height: min(90vh, 58rem); }
 .netlist-card .modal-body {
-  gap: 0.75rem;
+  flex: 1 1 auto;
+  padding-block: 1rem 0.75rem;
+  gap: 0.7rem;
 }
 
-.netlist-source {
+.netlist-heading, .netlist-source, .netlist-remember, .netlist-alternative, .netlist-shortcut {
   display: flex;
   align-items: center;
   gap: 0.65rem;
 }
 
-.netlist-source > div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
+.netlist-heading { justify-content: space-between; }
+@media (min-width: 641px) and (min-height: 540px) {
+  .netlist-heading:has(.netlist-search) {
+    position: sticky;
+    top: -1rem;
+    z-index: 1;
+    padding-block: 1rem 0.7rem;
+    margin-block: -1rem -0.7rem;
+    background: var(--ink-1);
+  }
 }
-
-.netlist-source strong {
-  color: var(--silk);
-  font-size: 1rem;
-  overflow-wrap: anywhere;
-}
-
-.netlist-source span {
-  color: var(--silk-faint);
+.netlist-source, .netlist-source > div, .netlist-shortcut > div { min-width: 0; }
+.netlist-source strong { font-size: 1rem; overflow-wrap: anywhere; }
+.netlist-source span, .netlist-shortcut span {
+  display: block;
   font-size: 0.8rem;
+  color: var(--silk-dim);
 }
 
 svg.icon.netlist-source-icon {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: 1.8rem;
+  height: 1.8rem;
   color: var(--copper);
 }
 
-.netlist-parts {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
+.netlist-search { position: relative; flex-shrink: 0; }
+.netlist-search .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.65rem;
+  transform: translateY(-50%);
+  color: var(--silk-dim);
+}
+.netlist-search input[type="search"] {
+  width: 100%;
+  padding-left: 2rem;
+  color-scheme: dark;
 }
 
-.netlist-part {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr);
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.35rem 0.5rem 0.6rem;
-  border-bottom: 1px solid var(--line);
-  border-left: 2px solid transparent;
+.netlist-help, .netlist-empty {
+  color: var(--silk-dim);
+  font-size: 0.86rem;
+  margin: 0;
 }
+.netlist-empty { text-align: center; padding: 1rem; }
+.netlist-parts { margin: 0; padding: 0; list-style: none; }
+.netlist-columns, .netlist-part {
+  display: grid;
+  grid-template-columns: var(--match-columns);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0.6rem;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--line);
+}
+
+.netlist-columns {
+  color: var(--silk-dim);
+  font-size: 0.77rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding-block: 0.38rem;
+  margin-bottom: -0.7rem;
+  background: var(--ink-2);
+}
+.netlist-columns span:last-child { text-align: center; }
 
 .netlist-part.is-check {
-  background-color: var(--warn-wash);
+  background: var(--warn-wash);
   border-left-color: var(--warn);
 }
+.netlist-part.has-loss { border-left-color: var(--danger); }
+.netlist-part.is-out .netlist-from, .netlist-part.is-out select { opacity: 0.7; }
 
-.netlist-part.is-out .netlist-from,
-.netlist-part.is-out select {
-  opacity: 0.6;
-}
-
-.netlist-from {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.1rem 0.5rem;
-  min-width: 0;
-}
-
-.netlist-ref {
-  color: var(--silk);
-  font-weight: 700;
-}
-
-.netlist-value {
-  color: var(--silk-dim);
-  overflow-wrap: anywhere;
-}
-
-.netlist-footprint {
-  flex-basis: 100%;
+.netlist-from { min-width: 0; color: var(--silk-dim); overflow-wrap: anywhere; }
+.netlist-from strong { color: var(--silk); margin-right: 0.4rem; font-size: 0.97rem; }
+.netlist-from > span {
+  display: block;
+  font-size: 0.79rem;
   overflow: hidden;
-  color: var(--silk-faint);
-  font-size: 0.72rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-svg.icon.netlist-arrow {
-  width: 16px;
-  height: 16px;
-  color: var(--silk-faint);
-}
-
 .netlist-to {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: 0.2rem 0.6rem;
   align-items: center;
-  gap: 0.3rem 0.5rem;
-  min-width: 0;
 }
-
+.netlist-to img, .netlist-shortcut img {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+}
+.netlist-to > .icon { justify-self: center; color: var(--silk-dim); }
 .netlist-to select {
-  flex: 1 1 12rem;
   min-width: 0;
-  max-width: 100%;
-  padding: 0.35rem 0.5rem;
-  font-size: 0.85rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.89rem;
+  text-overflow: ellipsis;
+  color-scheme: dark;
 }
 
 .netlist-state {
-  display: inline-flex;
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem;
-  color: var(--silk-faint);
-  font-size: 0.72rem;
+  gap: 0.25rem;
+  color: var(--silk-dim);
+  font-size: 0.77rem;
   font-weight: 600;
-  white-space: nowrap;
 }
+.netlist-state svg.icon, .netlist-pin-toggle svg.icon { width: 0.9rem; height: 0.9rem; }
+.netlist-state.is-board, .netlist-state .icon { color: var(--copper-hi); }
+.netlist-state.is-check, .netlist-state.is-check .icon, .netlist-rename, .netlist-summary strong { color: var(--warn); }
 
-.netlist-state svg.icon {
-  width: 12px;
-  height: 12px;
+button.netlist-pin-toggle {
+  align-self: start;
+  border: 1px solid var(--line-strong);
+  background: var(--ink-1);
+  font-size: 0.82rem;
+  padding: 0.5rem 0.35rem;
+  font-variant-numeric: tabular-nums;
 }
+.netlist-pin-toggle span:last-of-type { display: none; }
 
-.netlist-state.is-sure,
-.netlist-state.is-board {
+.netlist-shortcut, .netlist-note, .netlist-alternative, .netlist-pin-map {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.netlist-shortcut {
+  background: var(--ink-1);
+  border: 1px solid var(--copper-line);
+  border-radius: var(--radius-m);
+  padding: 0.5rem 0.7rem;
+}
+.netlist-shortcut button, .netlist-alternative button {
+  margin-left: auto;
+  flex-shrink: 0;
   color: var(--copper-hi);
+  border-color: var(--copper-line);
+  font-weight: 600;
 }
+.netlist-alternative, .netlist-note {
+  color: var(--silk-dim);
+  font-size: 0.82rem;
+}
+.netlist-remember { cursor: pointer; gap: 0.5rem; }
+.netlist-remember input { color-scheme: dark; accent-color: var(--copper); width: 1rem; height: 1rem; flex-shrink: 0; cursor: pointer; }
+.netlist-remember strong { color: var(--silk); font-weight: 500; }
+.netlist-shortcut button:hover, .netlist-alternative button:hover,
+button.netlist-pin-toggle:hover, button.netlist-pin-toggle[aria-expanded="true"] {
+  background: var(--copper-wash);
+  color: var(--copper-hi);
+  border-color: var(--copper-line);
+}
+.has-loss button.netlist-pin-toggle, .netlist-pin-table .is-missing { color: var(--danger); }
 
-.netlist-state.is-check {
-  color: var(--warn);
+.netlist-pin-map {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem;
+  border-radius: var(--radius-m);
+  background: var(--ink-0);
+  font-size: 0.82rem;
+  color: var(--silk-dim);
+  font-variant-numeric: tabular-nums;
 }
-
-.netlist-note {
-  flex-basis: 100%;
-  color: var(--silk-faint);
-  font-size: 0.75rem;
-  line-height: 1.35;
-}
+.netlist-layout { width: 30%; text-align: center; margin: 0; }
+.netlist-layout svg { width: 100%; height: 11.5rem; margin-bottom: 0.4rem; }
+.netlist-layout g rect { fill: var(--ink-0); stroke: var(--copper-hi); stroke-width: 0.06; }
+.netlist-layout text { fill: var(--silk); font-weight: 600; }
+.netlist-layout g.is-active rect { fill: var(--copper-hi); }
+.netlist-layout g.is-active text { fill: var(--copper-ink); }
+.netlist-pin-table { flex: 1; min-width: 0; max-height: 14rem; overflow: auto; }
+.netlist-pin-table table { width: 100%; table-layout: fixed; text-align: left; }
+.netlist-pin-table td, .netlist-pin-table th { padding: 0.25rem 0.55rem; border-bottom: 1px solid var(--line); }
+.netlist-pin-table th { position: sticky; top: 0; color: var(--silk); background: var(--ink-2); }
+.netlist-pin-table b { color: var(--silk); margin-right: 0.2rem; }
+.netlist-pin-table tbody tr:hover { background: var(--copper-wash); }
 
 .netlist-warning {
   margin: 0;
-  padding: 0.45rem 0.6rem;
-  background-color: var(--warn-wash);
-  border-left: 2px solid var(--warn);
-  border-radius: var(--radius-s);
-  color: var(--silk-dim);
-  font-size: 0.8rem;
-  line-height: 1.4;
+  padding: 0.45rem 1.25rem;
+  background: var(--danger-wash);
+  color: var(--silk);
+  overflow-wrap: anywhere;
+  max-height: 15vh;
+  overflow-y: auto;
+  font-size: 0.82rem;
 }
+.netlist-footer { align-items: center; }
+.netlist-summary { margin-right: auto; color: var(--silk-dim); font-size: 0.83rem; }
 
-.netlist-footer {
-  align-items: center;
-}
-
-.netlist-summary {
-  margin-right: auto;
-  color: var(--silk-faint);
-  font-size: 0.8rem;
-}
-
-/* A narrow screen: each part's schematic side above what it becomes. */
-@media (max-width: 560px) {
-  .netlist-part {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.35rem;
-  }
-
-  svg.icon.netlist-arrow {
-    display: none;
-  }
-
-  .netlist-footer {
-    flex-wrap: wrap;
-  }
-
-  .netlist-summary {
-    flex-basis: 100%;
-  }
+@media (max-width: 640px) {
+  .netlist-card .modal-body { padding: 0.8rem; }
+  .netlist-heading { align-items: stretch; flex-direction: column; }
+  .netlist-columns { display: none; }
+  .netlist-parts { border-top: 1px solid var(--line); }
+  .netlist-part { grid-template-columns: minmax(0, 1fr) auto; gap: 0.55rem; padding-inline: 0.45rem; }
+  .netlist-to { grid-column: 1 / -1; }
+  .netlist-to select, .netlist-search input[type="search"] { font-size: 1rem; }
+  button.netlist-pin-toggle { grid-row: 1; grid-column: 2; padding-inline: 0.55rem; }
+  .netlist-pin-toggle span:first-of-type { display: none; }
+  .netlist-pin-toggle span:last-of-type { display: inline; }
+  .netlist-shortcut, .netlist-alternative { flex-wrap: wrap; }
+  .netlist-shortcut > div { flex: 1; }
+  .netlist-shortcut button { width: 100%; }
+  .netlist-pin-map { flex-direction: column; gap: 0.5rem; padding: 0.45rem; }
+  .netlist-layout { width: 100%; }
+  .netlist-layout svg { height: 8.5rem; }
+  .netlist-pin-table { width: 100%; flex: auto; max-height: 11rem; }
+  .netlist-pin-table td, .netlist-pin-table th { padding: 0.3rem; }
+  .netlist-card .netlist-footer { flex-wrap: wrap; padding: 0.7rem 0.9rem; }
+  .netlist-summary { flex-basis: 100%; }
 }

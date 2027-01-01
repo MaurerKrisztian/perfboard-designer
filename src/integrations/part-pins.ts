@@ -1,3 +1,4 @@
+import {transposedPinNumber} from "../parts/part-geometry";
 import type {ImportedPad} from "./part-choices";
 import {PlanPin, requiredPartPins} from "../project-file/part-plans";
 
@@ -78,10 +79,44 @@ export function mapPads(pads: ImportedPad[], pins: PinInfo[], {definitionId, chi
     return map;
   }
 
-  // By number.
+  return mapByNumber(pads, pins);
+}
+
+function mapByNumber(pads: ImportedPad[], pins: PinInfo[]): Record<string, number> {
+  const map: Record<string, number> = {};
   for (const pad of pads) {
     const n = Number(pad.pad);
     if (/^\d+$/.test(pad.pad) && n >= 1 && n <= pins.length) map[pad.pad] = n;
   }
+  return map;
+}
+
+// A saved part can have spare pins (some netlists omit unused pads), but every known pad must
+// have a distinct pin. Free-form modules number pins in the order the user chose, independently
+// of their labels and locations. Parts in a named package still use its usual name matching.
+export function customPadMap(pads: ImportedPad[], pins: PinInfo[], numbered: boolean, polarizedPads?: [string, string]): Record<string, number> | undefined {
+  if (!pads.length || pads.length > pins.length) return undefined;
+  const map = numbered ? mapByNumber(pads, pins) : mapPads(pads, pins, {polarizedPads});
+  // A nonnumeric pad (A1, B2, ...) may be a pin label itself. Fall back to the
+  // signal name only if unambiguous. Never let that reorder the numbered pads.
+  if (numbered) {
+    for (const {pad, name} of pads) {
+      if (/^\d+$/.test(pad)) continue;
+      const matching = (label: string) => pins.filter(pin => pin.label?.toUpperCase() === label.toUpperCase());
+      let found = matching(pad);
+      if (!found.length && name) found = matching(name);
+      if (found.length !== 1) return undefined;
+      map[pad] = found[0].pin;
+    }
+  }
+  const assigned = pads.map(({pad}) => map[pad]);
+  return assigned.every(Number.isInteger) && new Set(assigned).size === pads.length ? map : undefined;
+}
+
+// The editor turns a header by swapping rows and columns. Follow the same renumbering
+// as transposePlannedBlock() when the netlist is imported again.
+export function turnedBlockPads(pads: ImportedPad[], pins: PinInfo[], rows: number, cols: number) {
+  const map = mapByNumber(pads, pins);
+  for (const pad of Object.keys(map)) map[pad] = transposedPinNumber(map[pad], rows, cols);
   return map;
 }

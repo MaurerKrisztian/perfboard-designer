@@ -131,15 +131,24 @@ rest of the UI reaches them only through `src/ui/integrations/`.
     pads in a row), marking guesses `sure: false`.
   - `match-parts.ts`: `matchParts()` gathers each part's pads and matches it (the format's rules,
     then the fallback), using a board part with its ref as it is if it could be the same part (same
-    kind and pin count); `partChoices()` lists what else it could be, for the dialog.
+    kind and pin count). `importBoard()` looks across both layouts and counts each identity once.
+    A custom part with that ref can match across kinds when each pad maps to
+    a distinct pin. If it has spare pins, reuse is an explicit choice. `partChoices()` includes
+    compatible entries from the user's library. `customSuggestion()` offers a single name match
+    or, for a guess, a single exact pin count match. `matchingFootprintPicks()` applies a choice
+    to other undecided refs with the same footprint, using each one's own pad mapping.
+    `rememberedPicks()` preselects a saved choice
+    only while it still fits, giving placed parts and exclusions priority.
   - `part-pins.ts`: `requiredPartPins()` and `mapPads()`, a part's pads to its pins: by name where
     every pad's name is one of the part's, by the format's `polarizedPads`, by a leading number in
     the pin's name (a relay's "4 COM"), else by number; a 6 mm tactile switch drawn as two pins
-    takes diagonally opposite legs.
+    takes diagonally opposite legs. For a custom module or chip with numbered pads,
+    `customPadMap()` uses the saved pin order regardless of labels or geometry. Nonnumeric
+    pads use unique labels. Reimporting a turned header follows `transposedPinNumber()`.
   - `netlist-requirements.ts`: `importRequirements()` builds the requirements with the parts as
     picked: each net of two or more pins a required net named as the format says, each pin alone or
-    marked no-connect an unused pin, a new part's ref the schematic's unless the board has it, a
-    board part used as it is given its own entry as what to place (`boardPartPlan()`), so it goes
+    marked no-connect an unused pin, a new part's ref the schematic's unless the project has it
+    (the dialog reads the final ref from `padMaps`), a reused part given its own entry as what to place (`placedPartPlan()`), so it goes
     back to To place if it's deleted as a placed part does, and the pads that couldn't come through
     (`lost`).
   - `kicad/`: KiCad's format (`KICAD` in `index.ts`). `kicad-netlist.ts` reads KiCad's own netlist
@@ -154,9 +163,11 @@ rest of the UI reaches them only through `src/ui/integrations/`.
 - **`src/features/integrations/netlist-import.ts`** is the editor's side: read a file and match it
   against the board, preview the result for picks, and apply it as one undoable `set` of the
   requirements (`replaceRequirements()`), asking first when it replaces required connections and
-  turning the ratsnest on; the `import_netlist` analytics event says which format.
-- **`src/ui/integrations/`**: `NetlistImportDialog.tsx` (each part beside a picker of what it
-  becomes, the guesses first in amber, the summary of what's left out), and `import-netlist.ts`,
+  turning the ratsnest on. After a successful import it saves opted-in custom choices in
+  localStorage by format and full footprint name. The `import_netlist` analytics event says which format.
+- **`src/ui/integrations/`**: `NetlistImportDialog.tsx` (searchable list of matches and alternatives,
+  guesses first in amber), `NetlistPinMap.tsx` (the preview's actual pad assignments, nets and
+  custom module pin locations), and `import-netlist.ts`,
   the ways in that the rest of the UI calls (File › Import … Netlist, Required connections, the
   empty board's card, a netlist file dropped on the page in `ProjectFileDrop.tsx`), worded from the
   formats there are (`importSources()`: "KiCad").

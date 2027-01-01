@@ -153,7 +153,7 @@ export function readCustomPart(value: unknown): CustomPartSpec | undefined {
 }
 
 // Bigger than any chip or pin block a board could hold: a plan asking for more is corrupt.
-const MAX_PLANNED_PINS_A_SIDE = 100;
+export const MAX_PLANNED_PINS_A_SIDE = 100;
 
 // What to place for a required part not on the board yet (requirements.ts's RequiredPart), read as
 // strictly as a placed part's entry, so placing it can't put anything on the board a file couldn't.
