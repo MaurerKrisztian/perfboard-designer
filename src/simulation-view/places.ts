@@ -102,6 +102,10 @@ const LITTLE: Record<string, Record<string, Shape>> = {
   "ds3231-module": {power: {dot: [0.338, 0.275], radius: 0.021}},
   "hc-05": {power: {dot: [0, -0.338], radius: 0.03}},
   "was-hc-05": {power: {dot: [0, 0.338], radius: 0.03}},
+  "max485-module": {power: {dot: [0.123, 0.2], radius: 0.02}},
+  "max3232-module": {power: {dot: [0.25, 0.246], radius: 0.028}},
+  "rc522-module": {power: {dot: [0.375, 0.41], radius: 0.022}},
+  "pn532-v3": {power: {dot: [-0.089, 0.057], radius: 0.021}},
   "sim800l-evb": {power: {dot: [0.04, -0.408], radius: 0.024}},
 };
 

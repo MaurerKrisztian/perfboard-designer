@@ -80,6 +80,11 @@ export class BoardPrint {
     this.path(points, ink(SILK), 0.16);
   }
 
+  /** A line of print `width` mm across: a band, or an arc's. */
+  band(width: number, ...points: (readonly [x: number, z: number])[]) {
+    this.path(points, ink(SILK), width);
+  }
+
   disc(x: number, z: number, radius: number, color = ink(SILK)) {
     this.ctx.fillStyle = color;
     this.ctx.beginPath();

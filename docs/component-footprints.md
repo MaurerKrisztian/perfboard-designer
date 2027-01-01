@@ -170,7 +170,7 @@ Each has 2.54 mm pin pitch and 7.62 mm between its rows. Pinouts were checked ag
 | Gates and logic | 74HC00, 74HC02, 74HC04, 74HC08, 74HC32, 74HC86, 74HC74, 74HC138, 74HC165, CD4013, CD4051, CD4060, CD4093, CD4511 |
 | Op amps and comparators | LM324, TL074, NE5532, MCP6002, LM741, LM339 |
 | Drivers | ULN2003A, MAX7219 |
-| Interface and memory | MCP23017, PCF8574, MCP3008, 24LC256, DS1307, MAX232 |
+| Interface and memory | MCP23017, PCF8574, MCP3008, 24LC256, DS1307, MAX232, MAX485 |
 | Microcontrollers | ATtiny84, ATtiny2313 |
 
 The ATmega328P now has all 28 pins named, by port with the Arduino name where it says more (`PC4/SDA`, `PB5/SCK`). Port D's `PD0`–`PD7` are Arduino D0–D7 and port B's `PB0`–`PB5` are D8–D13.
@@ -233,6 +233,10 @@ These stand on header pins, drawn top view. Their holes aren't covered: wires ca
 | nRF24L01 | Two rows of four, numbered row by row: `GND`, `VCC`, `CE`, `CSN`, `SCK`, `MOSI`, `MISO`, `IRQ` | 29 × 15.25 mm | [KiCad footprint](https://gitlab.com/kicad/libraries/kicad-footprints), [pinout](https://components101.com/wireless/nrf24l01-pinout-features-datasheet). `VCC` is 3.3 V; the signal pins take 5 V. |
 | HC-05 | `EN`, `VCC`, `GND`, `TXD`, `RXD`, `STATE` | about 15.5 × 37 mm | Header along the top edge. `RXD` is 3.3 V logic: divide a 5 V signal down. |
 | NEO-6M | `VCC`, `RX`, `TX`, `GND` | about 25 × 35 mm | Header along the top edge. The antenna hangs from the U.FL socket on a lead. |
+| RFID Reader (RC522) | `SDA`, `SCK`, `MOSI`, `MISO`, `IRQ`, `GND`, `RST`, `3.3V` | 40 × 60 mm | The [eight-pin header](https://github.com/miguelbalboa/rfid/tree/8894b3aed3/doc/fritzing) sits along the bottom edge opposite the antenna. Use 3.3 V power and logic. `SDA` selects the reader on SPI. |
+| NFC Module V3 (PN532) | Left, top to bottom – `GND`, `VCC`, `SDA`, `SCL`. Top, left to right – `SCK`, `MISO`, `MOSI`, `SS`, `VCC`, `GND`, `IRQ`, `RSTO` | 42.7 × 40.4 mm | [Elechouse V3 manual](https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf#page=3) and [header positions](https://github.com/suf-KiCAD/suf_module.pretty/blob/9299b5be48/PN532.kicad_mod). Supply 3.3–5 V. Switches 1 and 2 select HSU (off/off), I²C (on/off) or SPI (off/on). In HSU mode, `SDA` is TXD and `SCL` is RXD. |
+| RS-485 Transceiver (MAX485) | Left, top to bottom – `RO`, `RE`, `DE`, `DI`. Right, top to bottom – `VCC`, `B`, `A`, `GND` | 44 × 14 mm | The [header rows](https://github.com/bisteris/KiCAD/blob/4335fdefc7/RS485_module.kicad_mod) are 40.64 mm apart on this [5 V module](https://www.altronics.com.au/product/z6364-ttl-to-rs485-breakout-module). The screw terminal also connects to `A` and `B`. Drive `DE` high to transmit and `RE` low to receive. Check that the input connected to `RO` tolerates 5 V. |
+| RS-232 Serial (MAX3232, DB9) | `GND`, `TXD`, `RXD`, `VCC` | 32 × 29 mm PCB with 6 mm of socket overhang | With the DB9 at the top, the header runs left to right along the bottom. The simulator follows the [HW-044 wiring](https://github.com/Bwooce/ZebSerialWifi#wiring), with `TXD` as the module input and `RXD` as its output. Check your board's markings and signal directions because variants differ. |
 | DS3231 (ZS-042) | `32K`, `SQW`, `SCL`, `SDA`, `VCC`, `GND` | 38 × 22 mm | Choose **Mounting → Upright** for right-angle pins or **Flat** for straight pins. It charges its cell: with a non-rechargeable CR2032, remove the charging resistor. |
 | MicroSD card | `GND`, `VCC`, `MISO`, `MOSI`, `SCK`, `CS` | 42 × 24 mm | The Catalex-style board, which runs from 5 V. |
 | A4988 | `EN`, `MS1`, `MS2`, `MS3`, `RST`, `SLP`, `STEP`, `DIR`; `VMOT`, `GND`, `2B`, `2A`, `1A`, `1B`, `VDD`, `GND` | 15.2 × 20.3 mm | [KiCad symbol and footprint](https://gitlab.com/kicad/libraries/kicad-footprints), rows 12.7 mm apart. `RST` and `SLP` are usually tied together. |

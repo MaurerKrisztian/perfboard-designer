@@ -1,3 +1,4 @@
+import type {Watch} from "../engine/circuit";
 import type {LogicChip} from "./logic";
 import {endsOf} from "./whole-bytes";
 
@@ -27,6 +28,8 @@ export interface TwoWireDevice {
 
 /** What went on on the bus, for a chip's status. */
 export interface TwoWireBus {
+  /** Release SDA and ignore the bus when the module switches to another interface. */
+  holds(on: boolean): void;
   /** It has been called by its address. */
   readonly heard: boolean;
   /** The last address nobody answered, if it never was called itself: a program that means it may have
@@ -44,7 +47,7 @@ export function twoWire(chip: LogicChip, {sda, scl}: {sda: number; scl: number},
   const memory = chip.remember({bus: {phase: "idle" as Phase, count: 0, byte: 0, to: -1, low: false, answered: false, heard: false, missed: -1, odd: 0}});
   const out = chip.output(sda, {opens: true, ohms: 40, amps: 0.02, delay: 0.1e-6});
   // Whether what's on the bus now came whole.
-  let whole = false;
+  let whole = false, holding = true;
   const pull = (down: boolean) => {
     memory.bus.low = down;
     if (whole) out.put(!down);
@@ -104,7 +107,7 @@ export function twoWire(chip: LogicChip, {sda, scl}: {sda: number; scl: number},
   };
   // While the clock is high, the data line going low is a start, and going high a stop.
   const data = chip.input(sda, high => {
-    if (!clock.high) return;
+    if (!holding || !clock.high) return;
     const {bus} = memory;
     const {to} = bus;
     if (bus.low) pull(false);
@@ -142,6 +145,12 @@ export function twoWire(chip: LogicChip, {sda, scl}: {sda: number; scl: number},
     },
   });
   return {
+    holds(on) {
+      holding = on;
+      if (on) return;
+      Object.assign(memory.bus, {phase: "idle", count: 0, to: -1, heard: false, missed: -1, odd: 0});
+      pull(false);
+    },
     get heard() { return memory.bus.heard; },
     get missed() { return memory.bus.heard || memory.bus.missed < 0 ? undefined : memory.bus.missed; },
     get crossed() { return !memory.bus.heard && memory.bus.odd > 5; },
@@ -164,6 +173,7 @@ export interface SpiDevice {
  *  and 3) both have it. */
 export function spi(chip: LogicChip, pins: {clock: number; into: number; select: number; out?: number}, device: SpiDevice) {
   const memory = chip.remember({spi: {on: false, count: 0, byte: 0, sends: 0}});
+  let holding = true;
   // Whoever reads what it sends does so half a beat later: that it takes it some 20 ns doesn't show.
   const out = pins.out === undefined ? undefined : chip.output(pins.out, {ohms: 60, amps: 0.02});
   const into = chip.input(pins.into);
@@ -177,7 +187,7 @@ export function spi(chip: LogicChip, pins: {clock: number; into: number; select:
     spi.count = 0;
     spi.sends = device.takes(spi.byte) ?? 0;
   });
-  const select = chip.input(pins.select, high => choose(!high));
+  const select = chip.input(pins.select, high => choose(holding && !high));
   const choose = (on: boolean) => {
     const {spi} = memory;
     if (on === spi.on) return;
@@ -203,7 +213,14 @@ export function spi(chip: LogicChip, pins: {clock: number; into: number; select:
     },
   });
   // A select line tied low never goes down: it's selected from the start.
-  chip.starts(() => chip.b.circuit.after(SELECTED_AFTER, () => { if (chip.powered && !select.high) choose(true); }));
+  chip.starts(() => chip.b.circuit.after(SELECTED_AFTER, () => { if (holding && chip.powered && !select.high) choose(true); }));
+  return {
+    // Releasing MISO also ends a transfer with select still low.
+    holds(on: boolean) {
+      holding = on;
+      if (!on || chip.hears) choose(on && !select.high);
+    },
+  };
 }
 const SELECTED_AFTER = 50e-6;
 
@@ -329,6 +346,9 @@ export interface SerialLine {
   send(bytes: Iterable<number>): void;
   /** How many of them are still to go. */
   readonly waiting: number;
+  /** Takes its two lines, as it does from the start, or lets go of them, where those pins may be for something
+   *  else: it neither hears nor says anything then. */
+  holds(on: boolean): void;
 }
 
 /** `baud`: how many bits a second it goes by now, or 0 as long as it doesn't know: then the first byte it
@@ -337,14 +357,18 @@ export function serialLine(
   chip: LogicChip, {rx, tx}: {rx?: number; tx?: number}, baud: () => number, hears: (byte: number) => void, found?: (baud: number) => void,
 ): SerialLine {
   const {b: {circuit}} = chip;
+  let holding = true, busy = false, generation = 0;
+  let heard: Watch | undefined;
   if (rx !== undefined) {
-    let started = 0, bit = 0, byte = 0, busy = false;
+    let started = 0, bit = 0, byte = 0;
     // Each bit is what the line was in its middle.
     const fill = (until: number, high: boolean) => {
       for (const rate = baud(); bit < 8 && started + (1.5 + bit) / rate <= until; bit++) if (high) byte |= 1 << bit;
     };
     const ends = () => {
+      const current = generation;
       circuit.at(started + 9.5 / baud(), now => {
+        if (current !== generation) return;
         fill(now, line.high);
         busy = false;
         // Without its last bit high it wasn't one at all.
@@ -352,6 +376,7 @@ export function serialLine(
       });
     };
     const line = chip.input(rx, high => {
+      if (!holding) return;
       const {time} = circuit;
       if (busy) {
         if (baud()) return fill(time, !high);
@@ -367,8 +392,10 @@ export function serialLine(
       bit = byte = 0;
       if (baud()) ends();
     });
+    heard = line.watch;
   }
   const out = tx === undefined ? undefined : chip.output(tx, {ohms: 100, amps: 0.02});
+  if (heard) endsOf(circuit).serial.push({clock: heard, data: heard, out: out?.driver, get on() { return holding; }, had: 0});
   const queue: number[] = [];
   let sending = false;
   const next = () => {
@@ -376,8 +403,9 @@ export function serialLine(
     sending = byte !== undefined;
     if (byte === undefined || !out) return;
     // A low bit, the byte's own from the smallest up, and a high one. What's alike goes in one.
-    const frame = byte << 1 | 0x200;
+    const frame = byte << 1 | 0x200, current = generation;
     const send = (from: number) => {
+      if (current !== generation) return;
       if (from > 9) return next();
       const high = (frame >> from & 1) === 1;
       let to = from + 1;
@@ -387,13 +415,22 @@ export function serialLine(
     };
     send(0);
   };
-  out?.drive(true);
-  chip.starts(() => {
+  // A cable or interface change cancels the bits already scheduled in both directions.
+  const reset = () => {
+    generation++;
+    busy = sending = false;
     queue.length = 0;
-    out?.drive(true);
-  });
+    out?.drive(holding ? true : undefined);
+  };
+  out?.drive(true);
+  chip.starts(reset);
   return {
+    holds(on) {
+      holding = on;
+      reset();
+    },
     send(bytes) {
+      if (!holding) return;
       queue.push(...bytes);
       if (!sending) next();
     },

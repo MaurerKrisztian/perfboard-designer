@@ -1046,6 +1046,24 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     front: {side: "up", what: "SIM card slot underneath"}
   },
   {
+    // RFID-RC522, 40 × 60 mm, its header along a short edge and the antenna at the far end. Runs from 3.3 V.
+    id: "rc522-module", breakout: true, refPrefix: "M", category: "modules.wireless", name: "RFID Reader (RC522, MFRC522)", fallbackLabel: "RC522",
+    uprightBody: {depthMm: 3.5, widthMm: 10, color: "#bbc3cd"},
+    keywords: ["rfid", "rc522", "mfrc522", "rfid-rc522", "mifare", "nfc", "13.56 mhz", "card reader", "key fob", "tag", "spi", "module"],
+    pinOffsets: inlinePins(8), pinLabels: ["SDA", "SCK", "MOSI", "MISO", "IRQ", "GND", "RST", "3.3V"], bodyColor: "#1a4fa0",
+    ...moduleBoardMm(40, 60, 11.11, 57.94), pinLabelOffset: LABEL_ABOVE_PINS
+  },
+  {
+    // Elechouse's PN532 NFC Module V3, 42.7 × 40.4 mm. Pins 1 to 4 are its I2C header, which is the serial one
+    // too (SDA its TXD, SCL its RXD), 5 to 12 its SPI header: the two switches choose between them.
+    id: "pn532-v3", breakout: true, refPrefix: "M", category: "modules.wireless", name: "NFC Module V3 (PN532)", fallbackLabel: "PN532",
+    keywords: ["nfc", "pn532", "rfid", "mifare", "ntag", "13.56 mhz", "card reader", "elechouse", "i2c", "spi", "hsu", "uart", "module"],
+    pinOffsets: [...Array.from({length: 4}, (_, dy) => ({dx: 0, dy})), ...Array.from({length: 8}, (_, i) => ({dx: 4 + i, dy: -4}))],
+    pinLabels: ["GND", "VCC", "SDA", "SCL", "SCK", "MISO", "MOSI", "SS", "VCC", "GND", "IRQ", "RSTO"], bodyColor: "#b3242b",
+    ...moduleBoardMm(42.7, 40.4, 6.745, 16.39),
+    pinLabelOffsets: [...Array.from({length: 4}, () => ({dx: 0.8, dy: 0})), ...Array.from({length: 8}, () => LABEL_BELOW_PINS)]
+  },
+  {
     // 23 × 25 mm PCB plus the 3 mm RJ45 overhang. Number both rows from the jack end.
     id: "w5500-lite", breakout: true, refPrefix: "M", category: "modules.networking", name: "W5500 Lite Ethernet (SPI)", fallbackLabel: "W5500",
     keywords: ["w5500", "wiznet", "ethernet", "rj45", "spi", "lan", "tcp/ip", "hw-884", "module"],
@@ -1053,6 +1071,24 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabels: ["GND", "GND", "MOSI", "SCK", "CS", "INT", "GND", "3V3", "3V3", "NC", "RST", "MISO"], bodyColor: "#18764e",
     ...moduleBoardMm(23, 28, 1.34, 9.5), pinLabelOffsets: dualRowLabelSpots(6),
     front: {side: "up", what: "RJ45 socket"}
+  },
+  {
+    // The common MAX485 board, 44 × 14 mm, its two rows 16 holes apart and numbered as the chip's pins are.
+    // A and B are on its screw terminal too, which opens toward the VCC, B, A and GND pins.
+    id: "max485-module", breakout: true, refPrefix: "M", category: "modules.networking", name: "RS-485 Transceiver Module (MAX485)", fallbackLabel: "RS485",
+    keywords: ["rs485", "rs-485", "max485", "ttl to rs485", "modbus", "dmx", "differential", "half duplex", "serial", "uart", "module"],
+    pinOffsets: dualRowOffsets(16, 4), pinLabels: dualRowLabels(["RO", "RE", "DE", "DI"], ["VCC", "B", "A", "GND"]), bodyColor: "#17489a",
+    ...moduleBoardMm(44, 14, 1.68, 3.19), pinLabelOffsets: dualRowLabelSpots(4),
+    front: {side: "right", what: "wire openings"}
+  },
+  {
+    // HW-044: a 32 × 29 mm PCB, the DB9 socket's shell 6 mm out past its edge. Each of TXD and RXD goes to
+    // the microcontroller's pin of the same name.
+    id: "max3232-module", breakout: true, refPrefix: "M", category: "modules.networking", name: "RS-232 Serial Module (MAX3232, DB9)", fallbackLabel: "RS232",
+    keywords: ["rs232", "rs-232", "max3232", "max232", "ttl to rs232", "db9", "de-9", "com port", "serial port", "uart", "hw-044", "module"],
+    pinOffsets: inlinePins(4), pinLabels: ["GND", "TXD", "RXD", "VCC"], bodyColor: "#15509c",
+    ...moduleBoardMm(32, 35, 12.19, 33.5), pinLabelOffset: LABEL_ABOVE_PINS,
+    front: {side: "up", what: "DB9 socket"}
   },
   {
     // ZS-042 module, 38 × 22 mm, with straight or right-angle pins.

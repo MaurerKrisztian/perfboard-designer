@@ -95,6 +95,10 @@ export class BoardArt {
     this.art.line(points, SILK, 0.16, {op: 0.9});
   }
 
+  band(width, ...points) {
+    this.art.line(points, SILK, width, {op: 0.95});
+  }
+
   disc(x, z, radius, color = SILK) {
     this.art.circle(x, z, radius, {fill: color});
   }

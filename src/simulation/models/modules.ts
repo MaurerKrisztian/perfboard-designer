@@ -4,6 +4,7 @@ import type {Terminal} from "../engine/circuit";
 import {Diode, Regulator} from "../engine/devices";
 import type {SimPart} from "../netlist/netlist";
 import {junction} from "./diodes";
+import {pn532, rc522} from "./cards";
 import {ads1115, bme280, bmp280, mpu6050} from "./data-sensors";
 import {characterLcd, oledOnSpi, oledOnTwoWires} from "./displays";
 import {mcp23017, mcp3008, pcf8574} from "./expanders";
@@ -16,13 +17,14 @@ import {joinedPins, mainOf, type PartBuilder, type PartModel, pinsBy, type Power
 import {hc05, sim800l} from "./phones";
 import {dfPlayer} from "./players";
 import {nrf24} from "./radios";
+import {serialCable} from "./serial-cable";
 
 // Boards and chips that only do something once a program talks to them: displays, sensors that send
 // numbers, radios, clocks, memories. Here is what each is to the circuit, whether a program does or not,
 // and what goes wrong first on a real board: whether each gets the supply it needs, what it takes from it,
 // whether 5 V comes in where only 3.3 V may, and what holds their bus lines up. What they do as they're
 // talked to is in files of their own, by what they are: displays.ts, data-sensors.ts, memories.ts (clocks
-// and cards too), expanders.ts, light-chips.ts, radios.ts, phones.ts, gps.ts, players.ts. One without that
+// and cards too), expanders.ts, light-chips.ts, radios.ts, cards.ts, phones.ts, serial-cable.ts, gps.ts, players.ts. One without that
 // only says what it waits for.
 
 type Volts = Float64Array;
@@ -97,6 +99,13 @@ const BOARDS: Record<string, Module> = {
     note: "takes up to 2 A for moments as it sends, which its supply has to give",
   },
   "w5500-lite": {plus: "3V3", least: 3, most: 3.6, usual: 3.3, amps: 0.13, up: ["INT RST", 10e3], waits: "answers no program: there's no network in the simulation"},
+  "rc522-module": {
+    plus: "3.3V", least: 2.5, most: 3.6, usual: 3.3, amps: 0.03, up: ["RST", 10e3], low3: "SDA SCK MOSI RST", light: RED, does: rc522, waits: "needs a program to look for cards",
+  },
+  // Its chip runs on 3.3 V, but 5 V may come in at all its pins, as its maker says: SDA and SCL have a level shifter
+  // before them, and the ones for SPI 100 Ω each.
+  "pn532-v3": {plus: "VCC", least: 3, most: 5.5, usual: 5, amps: 0.06, own: true, light: RED, does: pn532, waits: "needs a program to look for cards"},
+  "max3232-module": {plus: "VCC", least: 3, most: 5.5, usual: 5, amps: 3e-3, light: RED, does: serialCable, waits: "nothing has come over its cable yet"},
   // It has a regulator and a level shifter for its card, so it wants 5 V. The small one has neither.
   "microsd-module": {plus: "VCC", least: 4.5, most: 5.5, usual: 5, amps: 5e-3, own: true, does: sdCard("SCK"), waits: "needs a program to read its card"},
   "microsd-mini": {plus: "3V3", least: 2.7, most: 3.6, usual: 3.3, amps: 5e-3, up: ["CS MOSI CLK MISO", 10e3], low3: "CS MOSI CLK", does: sdCard("CLK"), waits: "needs a program to read its card"},

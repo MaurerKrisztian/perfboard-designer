@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {Bench, between, load, near, on} from "./simulation-bench.mjs";
+import {Bench, between, chip, load, near, on} from "./simulation-bench.mjs";
 
 // What a beginner's board is built round: dev boards and bare microcontrollers, whose pins are set by
 // hand to what a program would set them to, and what's wired to them (drivers, optocouplers, sensors,
@@ -316,4 +316,36 @@ test("An overloaded HLK-PM01 limits its current and reports the overload", () =>
   const b = new Bench({M1: "hlk-pm01", R1: "resistor 1"}, {OUT: "M1.4 R1.1", GND: "M1.3 R1.2"}).run(3);
   between(b.amps("R1", 1), 0.6, 0.76);
   assert.ok(b.notices().some(({kind}) => kind === "overload"));
+});
+
+test("An RS-485 pair carries what one sends to the other, a chip or a module, and only while DE is high", () => {
+  for (const [part, pins] of [["max485", {RO: 1, RE: 2, DE: 3, DI: 4, GND: 5, A: 6, B: 7, VCC: 8}], ["max485-module", {RO: "RO", RE: "RE", DE: "DE", DI: "DI", GND: "GND", A: "A", B: "B", VCC: "VCC"}]]) {
+    const pin = (ref, name) => `${ref}.${pins[name]}`;
+    const pair = (data, sends) => on(5, {U1: part, U2: part, R1: "resistor 120", R2: "resistor 10k"}, {
+      P: `J1.1 ${pin("U1", "VCC")} ${pin("U2", "VCC")}${data ? ` ${pin("U1", "DI")}` : ""}${sends ? ` ${pin("U1", "DE")} ${pin("U1", "RE")}` : ""}`,
+      GND: `J1.2 ${pin("U1", "GND")} ${pin("U2", "GND")} ${pin("U2", "RE")} ${pin("U2", "DE")} ${pin("U2", "DI")} R2.2${data ? "" : ` ${pin("U1", "DI")}`}${sends ? "" : ` ${pin("U1", "DE")} ${pin("U1", "RE")}`}`,
+      A: `${pin("U1", "A")} ${pin("U2", "A")} R1.1`, B: `${pin("U1", "B")} ${pin("U2", "B")} R1.2`, OUT: `${pin("U2", "RO")} R2.1`,
+    }).run(0.01);
+    for (const data of [0, 1]) {
+      const b = pair(data, true);
+      between((b.volts("A") - b.volts("B")) * (data ? 1 : -1), 1.5, 4, `${part} sends ${data}`);
+      between(b.volts("OUT"), data ? 4.5 : 0, data ? 5 : 0.3, `${part} hears ${data}`);
+    }
+    // Nobody sends: a line at rest, whatever is at its input.
+    const rests = pair(0, false);
+    between(Math.abs(rests.volts("A") - rests.volts("B")), 0, 0.1, `${part} lets go of its line`);
+    assert.match(rests.status("U1"), /^listens/);
+  }
+  const low = on(3.3, {M1: "max485-module", R1: "resistor 10k"}, {P: "J1.1 M1.VCC R1.1", GND: "J1.2 M1.GND R1.2"}).run(0.5);
+  assert.match(wrong(low)[0], /gets 3\.3 V and needs 4\.5 V/);
+});
+
+test("An RS-485 chip made for 3.3 V works there, and takes what a 5 V microcontroller sends it", () => {
+  for (const name of ["SP3481", "SP3485", "MAX3485"]) {
+    const b = on(3.3, {U1: chip(name, 8), J2: "screw-terminal-2", R1: "resistor 120"}, {P: "J1.1 U1.8", V5: "J2.1 U1.2 U1.3 U1.4", GND: "J1.2 J2.2 U1.5", A: "U1.6 R1.1", B: "U1.7 R1.2"}, {
+      added: [{plus: ["id-J2", 1], minus: ["id-J2", 2], volts: 5}],
+    }).run(0.01);
+    between(b.volts("A") - b.volts("B"), 1.5, 3.3, `${name} sends a 1`);
+    assert.deepEqual(wrong(b), [], name);
+  }
 });

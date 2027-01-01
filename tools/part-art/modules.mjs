@@ -91,6 +91,47 @@ const EXTRAS = {
     }
     art.rect(0, z + 2.2, 11.6, 8, {stroke: "#9aa2aa", w: 0.1, op: 0.8}, 0.5);
   },
+  "max485-module"(art, on, api) {
+    // Turned to open toward its row of pins.
+    art.group({x: 12.4, turn: -90}, () => api.terminal(art, 0, 0, 2, "#1f9d68"));
+  },
+  "max3232-module"(art) {
+    // The DB9 socket, its shell and jack posts past the board's back edge.
+    art.group({y: -11.5}, () => {
+      const across = angle => art.linear([[0, "#8d959d"], [0.06, "#eceff1"], [0.35, "#c9cfd5"], [0.55, "#f3f5f6"], [0.9, "#a9b1b9"], [1, "#6d757d"]], angle);
+      for (const side of [-1, 1]) {
+        art.rect(side * 12.5, 5.1, 5, 9.4, {fill: art.metal("nickel", 50), stroke: "#4e555c", w: 0.08}, 0.3);
+        art.circle(side * 12.5, 6.4, 1.1, {fill: "#b9c0c7", stroke: "#7d858d", w: 0.08});
+        art.rect(side * 9.9, 3.9, 0.6, 7, {fill: "#dfe3e7", stroke: "#4e555c", w: 0.06});
+        // The post, two of its six faces showing.
+        art.rect(side * 12.5, -2.3, 5.5, 4.6, {fill: across(0), stroke: "#4e555c", w: 0.08}, 0.15);
+        art.line([[side * 12.5 - 1.4, -4.5], [side * 12.5 - 1.4, 0]], "#7d858d", 0.1);
+        art.line([[side * 12.5 + 1.4, -4.5], [side * 12.5 + 1.4, 0]], "#7d858d", 0.1);
+      }
+      // Its pins, back out of the plastic and down to the board.
+      for (const [count, back] of [[4, 8.8], [5, 12]]) for (let i = 0; i < count; i++) {
+        const x = (i - (count - 1) / 2) * 2.77;
+        art.rect(x, 6.6 + (back - 6.6) / 2, 0.66, back - 6.6, {fill: art.metal("tin", 0), stroke: "#565e66", w: 0.05}, 0.15);
+      }
+      art.shade(0, 3.6, 17.2, 6.3, 9, 0.3);
+      art.block(0, 3.6, 17.2, 6.3, "#26292d", {r: 0.3, bevel: 0.3, gloss: 0.14});
+      art.rect(0, -3, 16.9, 6, {fill: across(0), stroke: "#4e555c", w: 0.1}, 0.5);
+      art.rect(0, -5.75, 16.6, 0.3, {fill: "#fff", op: 0.5});
+      for (const x of [-5.5, 0, 5.5]) art.rect(x, -2.6, 1.3, 1.9, {fill: "#8d959d", op: 0.55}, 0.3);
+      art.rect(0, 0.3, 30.8, 0.6, {fill: across(0), stroke: "#4e555c", w: 0.08}, 0.1);
+    });
+  },
+  "pn532-v3"(art) {
+    // The two switches that set how it's talked to, both off.
+    art.group({x: -10.2, y: 9}, () => {
+      for (const side of [-1, 1]) for (const way of [-1, 1]) art.rect(side * 3.7, way * 1.27, 1.5, 0.6, {fill: art.metal("tin", 90), stroke: "#565e66", w: 0.05}, 0.08);
+      art.block(0, 0, 6.2, 4.9, "#26292d", {r: 0.2, bevel: 0.25, height: 2.5, gloss: 0.16});
+      for (const way of [-1, 1]) {
+        art.rect(-0.7, way * 0.64, 2.6, 1, {fill: "#08090a", stroke: "#4b5157", w: 0.05}, 0.1);
+        art.block(-1.4, way * 0.64, 1, 0.9, "#e8c52f", {r: 0.1, bevel: 0.12, height: 0.3, gloss: 0.3});
+      }
+    });
+  },
   "gps-neo6m": art => clockCell(art, 4.4, -5),
   "was-gps-neo6m": art => clockCell(art, -4.4, 5),
   "sim800l-evb"(art) {

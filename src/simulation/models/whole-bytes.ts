@@ -55,11 +55,13 @@ export interface TwoWireEnd extends BusEnd {
 interface Ends {
   spi: SpiEnd[];
   twoWire: TwoWireEnd[];
+  // Serial lines, which no byte goes whole on: only some are let go of, for another bus on the same pins.
+  serial: BusEnd[];
 }
 
 /** The chips on the buses of a circuit. */
 export function endsOf(circuit: Circuit): Ends {
-  const ends = known.get(circuit) ?? {spi: [], twoWire: []};
+  const ends = known.get(circuit) ?? {spi: [], twoWire: [], serial: []};
   known.set(circuit, ends);
   return ends;
 }
@@ -167,7 +169,7 @@ export class SpiCarrier extends Carrier<SpiEnd> {
   }
 
   protected mine({spi}: Ends) { return spi; }
-  protected theirs({twoWire}: Ends) { return twoWire; }
+  protected theirs({twoWire, serial}: Ends) { return [...twoWire, ...serial]; }
 
   begins(byte: number, half: number): boolean {
     const quick = this.ready(), {clock, data, back, heard, told, joined: [clockPin, dataPin, backPin]} = this;
@@ -238,7 +240,7 @@ export class TwoWireCarrier extends Carrier<TwoWireEnd> {
   }
 
   protected mine({twoWire}: Ends) { return twoWire; }
-  protected theirs({spi}: Ends) { return spi; }
+  protected theirs({spi, serial}: Ends) { return [...spi, ...serial]; }
 
   begins(bits: number, half: number, up = false): boolean {
     const quick = this.ready(), {clock, data, heard, told, joined: [clockPin, dataPin]} = this;

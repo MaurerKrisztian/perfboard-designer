@@ -207,6 +207,9 @@ const NUMBERED: NumberedSheet[] = [
   {numbers: ["TB6612"], sheet: {url: "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf", from: "Toshiba", page: 2}},
   {numbers: ["MAX7219", "MAX7221"], sheet: "max7219"},
   {numbers: ["MAX232"], sheet: "max232", not: /^[AE]/},
+  {numbers: ["MAX3232"], sheet: ti("max3232", 3), not: /^E/},
+  // The ESD-protected MAX485E has its own sheet. MAX485ESA uses E for the temperature range.
+  {numbers: ["MAX481", "MAX483", "MAX485", "MAX487", "MAX1487"], sheet: "max485", not: /^E($|[CEM][SPU])/},
 
   // Logic
   ...["00", "02", "04", "08", "14", "32", "74", "86", "595"].map(type => ({numbers: [`74HC${type}`, `SN74HC${type}`], sheet: `74hc${type}`})),
@@ -236,6 +239,8 @@ const NUMBERED: NumberedSheet[] = [
   {numbers: ["MCP3204", "MCP3208"], sheet: microchip("21298e")},
   {numbers: ["24LC256", "24AA256", "24FC256"], sheet: "24lc256"},
   {numbers: ["DS1307"], sheet: "ds1307"},
+  {numbers: ["MFRC522"], sheet: "rc522-module"},
+  {numbers: ["PN532"], sheet: {url: "https://www.nxp.com/docs/en/nxp/data-sheets/PN532_C1.pdf", from: "NXP", page: 7}},
   {numbers: ["ATMEGA48", "ATMEGA88", "ATMEGA168", "ATMEGA328"], sheet: "atmega328p", not: /^PB/},
   {numbers: ["ATTINY25", "ATTINY45", "ATTINY85"], sheet: "attiny85"},
   {numbers: ["ATTINY24", "ATTINY44", "ATTINY84"], sheet: "attiny84", not: /^A/},

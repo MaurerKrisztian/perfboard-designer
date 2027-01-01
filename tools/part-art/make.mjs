@@ -21,7 +21,7 @@ const DRAWINGS = {...THROUGH_HOLE_ART, ...DISCRETE_ART, ...PACKAGES, ...CONNECTO
 
 // The definitions and the 3D models' looks are TypeScript: Vite reads them as the editor's build does.
 const vite = await createServer({
-  root, configFile: false, logLevel: "error", server: {middlewareMode: true, hmr: false, watch: null}, optimizeDeps: {noDiscovery: true},
+  root, configFile: false, logLevel: "error", server: {middlewareMode: true, hmr: false, watch: null}, optimizeDeps: {disabled: true},
 });
 const load = file => vite.ssrLoadModule(`/src/${file}`);
 const [{ADVANCED_COMPONENT_DEFINITIONS}, {getIconFile}, {uncorrectedDefinitions}, {advancedPartShape}, {IC_DEFINITIONS}, {DEV_BOARD_EDGE, PIN_NAME_ROOM, PIN_NAMES_IN}, {BREAKOUT_LOOKS}, {DEV_BOARD_LOOKS}, {leadPartIcons}, {dipIconSvg}, {moduleIconSvg}] = await Promise.all([

@@ -332,6 +332,11 @@ export const IC_DEFINITIONS: IcDefinition[] = [
       ["VCC", "GND", "T1OUT", "R1IN", "R1OUT", "T1IN", "T2IN", "R2OUT"]
     )
   },
+  {
+    id: "max485", category: "ics.interface", name: "MAX485 RS-485 Transceiver", keywords: ["rs485", "rs-485", "rs422", "modbus", "dmx", "differential", "half duplex", "uart", "serial", "sn75176", "dip-8"],
+    widthPin: 4, heightPin: 4,
+    pinDescription: dualRowPins(["RO", "/RE", "DE", "DI"], ["VCC", "B", "A", "GND"])
+  },
   // Pins named after their ports, with the Arduino name where it says more (A0-A3, the serial and
   // SPI pins). Port D's PD0-PD7 are Arduino D0-D7, port B's PB0-PB5 are D8-D13.
   {

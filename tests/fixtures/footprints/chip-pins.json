@@ -41,6 +41,7 @@
   "24lc256": {"symbol": "Memory_EEPROM:24LC256", "pins": ["A0", "A1", "A2", "GND", "SDA", "SCL", "WP", "VCC"]},
   "ds1307": {"symbol": "Timer_RTC:DS1307+", "pins": ["X1", "X2", "VBAT", "GND", "SDA", "SCL", "SQW/OUT = SQW", "VCC"]},
   "max232": {"symbol": "Interface_UART:MAX232", "pins": ["C1+", "VS+", "C1-", "C2+", "C2-", "VS-", "T2OUT", "R2IN", "R2OUT", "T2IN", "T1IN", "R1OUT", "R1IN", "T1OUT", "GND", "VCC"]},
+  "max485": {"symbol": "Interface_UART:MAX485E", "pins": ["RO", "~{RE} = /RE", "DE", "DI", "GND", "A", "B", "VCC"]},
   "atmega328p": {"symbol": "MCU_Microchip_ATmega:ATmega328P-P", "pins": ["~{RESET}/PC6 = PC6/RST", "PD0 = PD0/RX", "PD1 = PD1/TX", "PD2", "PD3", "PD4", "VCC", "GND", "XTAL1/PB6 = PB6/XT1", "XTAL2/PB7 = PB7/XT2", "PD5", "PD6", "PD7", "PB0", "PB1", "PB2", "PB3 = PB3/MOSI", "PB4 = PB4/MISO", "PB5 = PB5/SCK", "AVCC", "AREF", "GND", "PC0 = PC0/A0", "PC1 = PC1/A1", "PC2 = PC2/A2", "PC3 = PC3/A3", "PC4 = PC4/SDA", "PC5 = PC5/SCL"]},
   "attiny85": {"symbol": "MCU_Microchip_ATtiny:ATtiny85-20P", "pins": ["~{RESET}/PB5 = PB5/RST", "XTAL1/PB3 = PB3", "XTAL2/PB4 = PB4", "GND", "AREF/PB0 = PB0", "PB1", "PB2", "VCC"]},
   "attiny84": {"symbol": "MCU_Microchip_ATtiny:ATtiny84A-P", "pins": ["VCC", "XTAL1/PB0 = PB0", "XTAL2/PB1 = PB1", "~{RESET}/PB3 = PB3/RST", "PB2", "PA7", "PA6", "PA5", "PA4", "PA3", "PA2", "PA1", "AREF/PA0 = PA0", "GND"]},

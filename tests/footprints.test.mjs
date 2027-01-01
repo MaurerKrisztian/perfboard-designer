@@ -127,7 +127,8 @@ function kicadPart({id, footprint, turns, pads}) {
 }
 
 test("Parts match their makers' drawings in all four orientations", () => {
-  for (const {id, pins, body, size, order, ...rest} of DRAWINGS) {
+  for (const {id, labels, pins, body, size, order, ...rest} of DRAWINGS) {
+    if (labels) assert.deepEqual(definitions.get(id).pinLabels, labels, id);
     // Where the drawing only says where the holes are, whichever pin is in each: its names have their own test.
     const real = order === "any" ? nearestOrder(placed(id, 0).pins, pins) : pins;
     check(id, {pins: real, body, size}, rest);
@@ -154,8 +155,13 @@ test("Modules have their boards' real size and their headers' order in all four 
       const box = boxOf(pins);
       assert.ok(box[0] >= body[0] - 0.1 && box[1] >= body[1] - 0.1 && box[2] <= body[2] + 0.1 && box[3] <= body[3] + 0.1, `${where}: pins off its board`);
       if (across) assert.ok(Math.abs((rotation % 180 ? box[3] - box[1] : box[2] - box[0]) - across) < 0.1, where);
-      // Seen from above with its header along the top, the board is below it.
-      if (header === "top") assert.ok(Math.abs(turnBox(body, 4 - rotation / 90)[1] - turn(pins, 4 - rotation / 90)[0][1]) < 3, `${where}: its header's edge`);
+      // Check every pin along the named edge, in order from left to right.
+      if (header) {
+        const [first, ...rest] = turn(pins, 4 - rotation / 90);
+        const edge = turnBox(body, 4 - rotation / 90)[header === "top" ? 1 : 3];
+        assert.ok(Math.abs(edge - first[1]) < 3, `${where}: its header's edge`);
+        rest.forEach(([x, y], i) => assert.ok(Math.hypot(x - first[0] - (i + 1) * 2.54, y - first[1]) < 0.01, `${where}: pin ${i + 2}`));
+      }
     }
   }
 });

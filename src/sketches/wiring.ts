@@ -116,6 +116,7 @@ const PLAIN: Record<string, string> = {
   "oled-ssd1306-i2c": "OLED", "oled-ssd1306-spi": "OLED", "lcd-1602": "LCD", "mpu6050-gy521": "MPU6050", "bme280-i2c": "BME280", "bmp280-6pin": "BMP280", "ds3231-module": "DS3231",
   "ads1115-module": "ADS1115", "relay-module": "relay", "dc-motor-130": "motor", "stepper-28byj48": "stepper motor", "keypad-4x4": "keypad", "keypad-3x4": "keypad", photodiode: "photodiode",
   phototransistor: "phototransistor", "electret-mic": "microphone", transistor: "transistor", mosfet: "MOSFET", "reed-switch": "reed switch", "limit-switch": "limit switch", nrf24l01: "nRF24L01",
+  "rc522-module": "RC522", "pn532-v3": "PN532", "max485-module": "RS-485 module", "max3232-module": "RS-232 module",
 };
 const BUTTONS = /^(?:push-button|tactile|panel-button|footswitch)/;
 const SWITCHES = /^(?:slide-switch|toggle|latching|rocker|dip-switch)/;

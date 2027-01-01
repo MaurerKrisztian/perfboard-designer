@@ -110,9 +110,10 @@ test("what a maker adds to a number is let by, and a number that's nearly anothe
     ["2n3904", "2N3904"], ["BC547CTA", "BC547"], ["LM358N dual op amp", "LM358"], ["(TIP120)", "TIP120"], ["1N4733A", "1N4733"],
     ["BZX79C5V1", "BZX79C5V1"], ["IRF540NPBF", "IRF540N"], ["IRF540PBF", "IRF540"], ["LM317T", "LM317"], ["LM317LZ", "LM317L"],
     ["1N4148W-7-F", "1N4148W"], ["LM35DZ", "LM35"], ["SN74HC138N", "SN74HC138"], ["TSOP38238", "TSOP38238"], ["ULN2003AN", "ULN2003"],
+    ["MAX485CPA", "MAX485"], ["MAX485ESA", "MAX485"], ["MAX3232CPE", "MAX3232"], ["MFRC522", "MFRC522"], ["PN532", "PN532"],
   ]) assert.equal(found(text), number, text);
   // Another die, package or voltage, with a datasheet of its own.
-  for (const text of ["LM317MDT", "LM350", "IRF540NS", "IRF5405", "1N4148WS", "LM358LV", "MAX232A", "ULN2003V12", "BC5470", "2N39", "constructor"]) {
+  for (const text of ["LM317MDT", "LM350", "IRF540NS", "IRF5405", "1N4148WS", "LM358LV", "MAX232A", "MAX485E", "MAX485EESA", "MAX3232E", "ULN2003V12", "BC5470", "2N39", "constructor"]) {
     assert.equal(found(text), undefined, text);
   }
   for (const text of ["", "  ", "10k", "100nF", "5V", "B10K", "4.7kΩ", "Custom Chip", "LED"]) assert.equal(found(text), undefined, text);

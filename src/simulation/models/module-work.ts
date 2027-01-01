@@ -84,6 +84,24 @@ export function onTwoWires(chip: LogicChip, name: string, answers: (address: num
   };
 }
 
+/** A device that exchanges frames over I²C. Count response bytes from the start of each transaction. */
+export function onTwoWiresFrames(
+  chip: LogicChip, name: string, answers: (address: number) => boolean, {takes, gives, ends}: {takes(byte: number): void; gives(at: number): number; ends(given: number): void},
+): TwoWireDevice {
+  const memory = chip.remember({[name]: {given: 0}});
+  return {
+    answers,
+    begins() { memory[name].given = 0; },
+    takes(byte) { takes(byte); },
+    gives: () => gives(memory[name].given++) & 255,
+    ends() {
+      const {given} = memory[name];
+      memory[name].given = 0;
+      ends(given);
+    },
+  };
+}
+
 /** The high and the low byte of a number, which may be below 0. */
 export const highOf = (value: number) => value >> 8 & 255;
 export const lowOf = (value: number) => value & 255;

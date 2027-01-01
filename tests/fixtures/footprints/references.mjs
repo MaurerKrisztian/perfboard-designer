@@ -111,6 +111,14 @@ export const DRAWINGS = [
   {id: "transformer-ei30", source: "http://www.eratransformers.com/downloads/030-7585.0.pdf", pins: [[0, 0], [0, -20], [20, -15], [20, -5]], size: [27.6, 32.6], formed: 0.5},
   {id: "dfplayer-mini", source: "https://wiki.dfrobot.com/dfr0299", pins: [...column(8), ...column(8, 18.03).reverse()], order: "any", body: [-1.145, -1.27, 19.175, 19.05], formed: 0.3},
   {id: "arduino-pro-mini", source: "https://cdn.sparkfun.com/datasheets/Dev/Arduino/Boards/ProMini16MHzv1.pdf", pins: [...column(12), ...column(12, 15.24)], order: "any", size: [18, 33]},
+  // Elechouse V3 manual, pp. 2–3. Header positions from https://github.com/suf-KiCAD/suf_module.pretty/blob/9299b5be48/PN532.kicad_mod
+  {id: "pn532-v3", source: "https://www.elechouse.com/elechouse/images/product/PN532_module_V3/PN532_%20Manual_V3.pdf",
+    labels: ["GND", "VCC", "SDA", "SCL", "SCK", "MISO", "MOSI", "SS", "VCC", "GND", "IRQ", "RSTO"],
+    pins: [...column(4), ...row(8).map(([x]) => [x + 10.16, -10.16])], body: [-6.745, -16.39, 35.955, 24.01], formed: 0.01},
+  // The two headers follow the DIP pin order. Board size from https://www.altronics.com.au/product/z6364-ttl-to-rs485-breakout-module
+  {id: "max485-module", source: "https://github.com/bisteris/KiCAD/blob/4335fdefc7/RS485_module.kicad_mod",
+    labels: ["RO", "RE", "DE", "DI", "GND", "A", "B", "VCC"],
+    pins: [...column(4), ...column(4, 40.64).reverse()], size: [44, 14]},
   // Pololu's drawings: the header's holes from the board's edges.
   ...["b0505s-1wr3", "b0512s-1wr3"].map(id => ({id, source: "https://www.radiomag.com.de/datasheets/B05_S-1WR3.pdf#page=4", pins: row(4), body: [-1.99, -5.1, 9.61, 0.9]})),
   {id: "pololu-d24v22f5", source: "https://www.pololu.com/file/0J1031/d24v22fx-step-down-voltage-regulator-dimension-diagram.pdf", pins: row(5), body: [-1.27, -16.53, 16.53, 1.27]},
@@ -136,6 +144,9 @@ export const MODULES = [
   {id: "microsd-mini", source: PROTO + "microsd-card-module/", size: [18, 20]},
   {id: "micro-usb-breakout", source: PROTO + "usb-micro-b-to-2-54mm-header-breakout/", labels: ["VCC", "D-", "D+", "ID", "GND"], size: [16, 13], header: "top", loose: 2.3},
   {id: "w5500-lite", source: PROTO + "ethernet-module-w5500/", size: [23, 28], across: 20.32},
+  // An HW-044, its names off the board in the photo there. Its size takes in the 6 mm its DB9 socket is out past the PCB's 29.
+  {id: "max3232-module", source: "https://github.com/Bwooce/ZebSerialWifi/blob/534138fcfb/docs/images/max3232_pins.jpg", labels: ["GND", "TXD", "RXD", "VCC"], size: [32, 35], header: "bottom"},
+  {id: "rc522-module", source: "https://github.com/miguelbalboa/rfid/tree/8894b3aed3/doc/fritzing", labels: ["SDA", "SCK", "MOSI", "MISO", "IRQ", "GND", "RST", "3.3V"], size: [40, 60], header: "bottom"},
   {id: "pam8403-module", source: PROTO + "pam8403-mini-stereo-audio-amp/", labels: ["R-", "R+", "L+", "L-", "GND", "VCC", "IN L", "IN G", "IN R"], size: [20, 29]},
   {id: "mp2315-module", source: PROTO + "mp2315-mini-adjustable-dc-dc-step-down-module/", labels: ["EN", "IN+", "GND", "VO+"], size: [11, 20], loose: 0.5},
   // Bare pads off the 2.54 mm grid, so only the board is held to its source, and which
@@ -204,4 +215,6 @@ export const FRONTS = {
   // Upright, its transducers away from the pins' bend.
   "hc-sr04": "down",
   "micro-usb-breakout": "down", "w5500-lite": "up", "microsd-module": "up", "microsd-mini": "up", "dfplayer-mini": "up", "pam8403-module": "right",
+  // Its screw terminal opens toward its bus pins, and the DB9 is at the far end from its header.
+  "max485-module": "right", "max3232-module": "up",
 };

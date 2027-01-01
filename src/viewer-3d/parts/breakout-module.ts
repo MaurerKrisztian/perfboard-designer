@@ -3,7 +3,7 @@ import {AdvancedComponentDefinition, getAdvancedComponentDefinition} from "../..
 import {getIconFile} from "../../parts/component-definitions";
 import {MODULE_BOARD_THICKNESS, uprightProfile} from "../../parts/part-geometry";
 import {ink, SceneKit} from "../scene-kit";
-import {drum, lathe, loft, outline, pipe, prism, rectangle, sheet, strip} from "../shapes";
+import {arc, circle, drum, hexNut, lathe, loft, outline, pipe, prism, rectangle, roundCorners, sheet, strip} from "../shapes";
 import {buildModuleBoard, ModuleLook} from "./custom-module";
 import {CHARACTER_LCD, OLED} from "./display-module";
 import {FEATHER_LOOKS} from "./feather";
@@ -25,6 +25,11 @@ const holes = (r: number, ...at: [x: number, z: number][]): Drill[] => at.map(([
 // Both sides of the middle.
 const pair = (r: number, x: number, z: number) => holes(r, [-x, z], [x, z]);
 
+// Extrude a socket's face along the board from z to z + length.
+function upright(points: ReturnType<typeof outline>, length: number, z: number, options?: Parameters<typeof prism>[2]) {
+  return prism(points, length, options).rotateX(-Math.PI / 2).translate(0, 0, z + length);
+}
+
 // An RJ45 socket with its transformers inside, 13.6 mm high, its opening `front` mm behind the middle: the
 // steel shell, sprung fingers in its sides, and in its mouth the contacts and a light at each top corner.
 function ethernetJack(on: BoardParts, front: number) {
@@ -32,7 +37,6 @@ function ethernetJack(on: BoardParts, front: number) {
   const [width, height, depth] = [16.1, 13.4, 25.2];
   const jack = on.at(0, front);
   const steel = kit.metal("nickel", 0.3), plastic = kit.paint(DARK, 0.5);
-  const upright = (points: ReturnType<typeof outline>, length: number, z: number, options?: Parameters<typeof prism>[2]) => prism(points, length, options).rotateX(-Math.PI / 2).translate(0, 0, z + length);
   const outside = rectangle(width, height, 0.4, {z: height / 2 + 0.1}), inside = rectangle(width - 0.7, height - 0.7, 0.2, {z: height / 2 + 0.1});
   jack.add(kit.solid(upright(outside, depth, 0, {chamfer: 0.08, holes: [inside]}), steel));
   jack.add(kit.solid(upright(rectangle(width - 0.4, height - 0.4, 0, {z: height / 2 + 0.1}), 0.3, depth - 0.4, {chamfer: 0}), steel));
@@ -58,6 +62,57 @@ function ethernetJack(on: BoardParts, front: number) {
   }
   on.mark("HanRun", 0, front + 13, height + 0.1, 10, 2.6, {color: "#40464e"});
   on.mark("HR961160C", 0, front + 16, height + 0.1, 9, 1.6, {color: "#40464e"});
+}
+
+// A right-angle DB9 socket, its flange's face `front` mm behind the middle and its shell 6 mm out past that: the
+// flange with its two jack posts, the sockets in the shell, and behind it the pins bent down to the board.
+function serialSocket(on: BoardParts, front: number) {
+  const {kit} = on;
+  const jack = on.at(0, front);
+  const steel = kit.metal("nickel", 0.3), plastic = kit.paint(DARK, 0.5);
+  // Wider along the top, where pins 1 to 5 are.
+  const shell = (by: number) => roundCorners(outline([-6.97 + by, 2.05 + by], [6.97 - by, 2.05 + by], [8.45 - by, 10.45 - by], [-8.45 + by, 10.45 - by]), 2.1 - by, 5);
+  const rows = [[5, 7.67, 12], [4, 4.83, 8.8]] as const;
+  const pins = rows.flatMap(([count, y, back]) => Array.from({length: count}, (_, i) => ({x: (i - (count - 1) / 2) * 2.77, y, back})));
+  const sockets = pins.map(({x, y}) => circle(0.65, 12).map(p => p.set(p.x + x, p.y + y)));
+  jack.add(kit.solid(upright(rectangle(30.8, 12.5, 1.6, {z: 6.25}), 0.5, 0, {chamfer: 0.08}), steel));
+  jack.add(kit.solid(upright(shell(0), 6, -6, {chamfer: 0.12, holes: [shell(0.45)]}), steel));
+  jack.add(kit.solid(upright(shell(0.45), 5.7, -5.7, {chamfer: 0, holes: sockets}), plastic));
+  jack.add(kit.solid(upright(rectangle(17.2, 10.4, 0.4, {z: 6.25}), 6.3, 0.5, {chamfer: 0.15}), plastic));
+  for (const side of [-1, 1]) {
+    jack.add(kit.solid(hexNut(4.8, 4.6, 1.3, {double: false}).rotateX(-Math.PI / 2), steel, side * 12.5, 6.25, 0));
+    // What holds it down: a bracket from the flange back along the board, soldered through it.
+    jack.add(kit.box(5, 0.5, 9.4, steel, new Vector3(side * 12.5, 0.27, 5.1), 0.08));
+    jack.add(kit.box(0.5, 6.5, 7, steel, new Vector3(side * 9.9, 3.3, 3.9), 0.08));
+  }
+  const contact = pipe(0.64, 0.47, 5.55, {segments: 12}).rotateX(-Math.PI / 2);
+  for (const {x, y, back} of pins) {
+    jack.add(kit.solid(contact, kit.metal("tin"), x, y, 0));
+    jack.add(kit.solid(strip([
+      [new Vector3(x, y, 6.6), 0.6], [new Vector3(x, y, back - 0.6), 0.6], [new Vector3(x, y - 0.6, back), 0.6], [new Vector3(x, 0, back), 0.6],
+    ], 0.5, new Vector3(1, 0, 0), 0.5), kit.metal("tin")));
+  }
+}
+
+// A surface-mount DIP switch of two ways one above the other, each slid along x, toward +x for on.
+function modeSwitch(on: BoardParts, x: number, z: number) {
+  const {kit} = on;
+  const part = on.at(x, z);
+  part.add(kit.solid(prism(rectangle(6.2, 4.9, 0.15), 2.5, {chamfer: 0.15}), kit.paint(DARK, 0.5)));
+  for (const way of [-1, 1]) {
+    part.add(kit.box(2.6, 0.03, 1, kit.paint("#08090a", 0.8), new Vector3(-0.7, 2.51, way * 0.64), 0));
+    part.add(kit.box(1, 0.7, 0.9, kit.paint("#e8c52f", 0.45), new Vector3(-1.4, 2.6, way * 0.64), 0.08));
+    for (const side of [-1, 1]) part.add(kit.box(1.5, 0.2, 0.6, kit.metal("tin"), new Vector3(side * 3.7, 0.12, way * 1.27), 0.05));
+  }
+  on.mark("ON", x + 2.1, z, 2.51, 1.9, 1.2, {turn: 90});
+}
+
+// Points round an arc, for print.
+const bow = (x: number, z: number, radius: number, from: number, to: number) => arc(x, z, radius, from, to, 14).map(p => [p.x, p.y] as const);
+// A rectangle with its corners cut by `corner`, closed.
+function cutCorners(x: number, z: number, corner: number): [number, number][] {
+  const [a, b] = [x - corner, z - corner];
+  return [[-a, -z], [a, -z], [x, -b], [x, b], [a, z], [-a, z], [-x, b], [-x, -b], [-a, -z]];
 }
 
 // The radio's shield label on the SIM800L, with a stylised code in place of a device identifier.
@@ -276,6 +331,66 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
       under.cardSocket(2.5, -5, [15.6, 16, 1.5], {contacts: 6});
     },
   },
+  // Its header at the bottom here, the antenna's loop round the far end.
+  "rc522-module": {
+    drills: holes(1.6, [-17, 14], [17, 14], [-13, -23], [13, -23]),
+    print(print) {
+      for (let turn = 0; turn < 3; turn++) {
+        const [x, top, bottom] = [18.7 - turn * 1.3, -28.7 + turn * 1.3, -0.4 - turn * 1.3];
+        const loop = [[-1.6 - turn, bottom], [-x + 2, bottom], [-x, bottom - 2], [-x, top + 2], [-x + 2, top], [x - 2, top], [x, top + 2], [x, bottom - 2], [x - 2, bottom], [1.6 + turn, bottom]] as const;
+        for (const width of [0.9, 0.6]) print.track(width, ...loop);
+      }
+      print.text("RFID-RC522", 0, -22.8, 18, 2.6, {weight: "700"});
+      for (const [i, radius] of [2, 4, 6, 8, 10].entries()) for (const way of [0, 180]) print.band(0.55, ...bow(0, -11, radius, way - 32 - i * 2, way + 32 + i * 2));
+      print.disc(0, -11, 0.5);
+    },
+    parts(on) {
+      on.canCrystal(-16.9, 22.4, 90, "27.120", [10, 4, 3.4]);
+      on.flatChip(0, 19.3, 5, {pads: 8, mark: "MFRC522"});
+      on.small("cc", 90, [-12.6, 25.1], [-12.6, 19.8]);
+      on.small("crrc", 0, [-7.6, 15.6], [-7.6, 18.1], [-7.6, 20.6], [-7.6, 23.1]);
+      on.small("crcc", 0, [7.6, 15.6], [7.6, 18.1], [7.6, 20.6], [7.6, 23.1]);
+      on.small("cccccc", 90, ...[-6.5, -3.9, -1.3, 1.3, 3.9, 6.5].map(x => [x, 5.4] as const));
+      on.led(15, 24.6, RED);
+      on.resistor(15, 22.2);
+      for (const z of [19.6, 17.2]) on.resistor(15, z, 0, 1.8);
+    },
+  },
+  // Placed from Elechouse's own photo of it, turned to lie as its drawing does. The loop is under the white band.
+  "pn532-v3": {
+    corner: 1.5,
+    drills: [{x: -13.1, z: -12.8, r: 1.5, ring: 1.5}, {x: 14.5, z: 12.8, r: 1.5, ring: 1.5}, {x: 18.75, z: 0, r: 0.3, ring: 0.35},
+      ...Array.from({length: 10}, (_, i) => ({x: -3.3 + i * 1.27, z: 10.6, r: 0.3, ring: 0.3}))],
+    print(print) {
+      print.band(2.6, ...cutCorners(18.75, 17.7, 2.2));
+      print.text("PWR", -3.8, 3.9, 3, 1.1);
+      // Which way the two switches go.
+      [["HSU", "0", "0"], ["I2C", "1", "0"], ["SPI", "0", "1"]].forEach((row, i) => row.forEach((text, k) => {
+        const [x, z, width] = [[-12.2, -10, -8.3][k], 12.9 + i * 1.15, k ? 1.7 : 2.7];
+        print.frame(x, z, width, 1.15, 0, 0.1);
+        print.text(text, x, z + 0.03, width - 0.3, 0.85);
+      }));
+    },
+    parts(on) {
+      on.flatChip(5.7, 0, 6, {pads: 10, turn: 180, mark: "PN532"});
+      on.crystal(6, -6.4);
+      modeSwitch(on, -10.2, 9);
+      on.chip(-6.7, -0.2, {size: [1.3, 2.1], height: 0.95, legs: 3, pitch: 0.65, reach: 0.5, legWidth: 0.26, turn: 90});
+      on.led(-3.8, 2.3, RED);
+      on.small("rrr", 0, [-3.8, 0.8], [-6.5, -2.4], [-6.5, 2.2]);
+      on.small("rrrrr", 90, [-4.9, -6.6], [-3.6, -6.6], [-2.3, -6.6], [-1, -6.6], [0.3, -6.6]);
+      on.small("ccc", 90, [3.2, -6.6], [8.7, -6.6], [0.8, -2.6]);
+      on.small("rrcc", 90, [2, 5.9], [5.9, 5.9], [7.2, 5.9], [10.2, 5.9]);
+      on.capacitor(8.7, 6.1, 90, 1.8);
+      on.small("rcccr", 90, [10.3, -4.9], [11.5, -4.9], [12.7, -4.9], [13.9, -4.9], [15.3, -4.9]);
+      on.small("cc", 90, [10.5, 0], [11.7, 0]);
+      on.small("cc", 0, [13.8, -0.7], [13.8, 0.7]);
+      for (const side of [-1, 1]) {
+        on.resistor(13.8, side * 2.4, 0, 1.8);
+        on.small("cc", 90, [15.9, side * 2], [16.9, side * 1.6]);
+      }
+    },
+  },
   "w5500-lite": {
     overhang: 3, socketWidth: 16.1, unnamed: true,
     print: print => print.text("W5500 Lite", 0, 12.4, 12, 1.6, {weight: "700"}),
@@ -285,6 +400,42 @@ export const BREAKOUT_LOOKS: Record<string, ModuleLook> = {
       under.chip(0, 0, {size: [6.8, 6.8], height: 1.2, legs: 12, pitch: 0.48, four: true, reach: 0.8, legWidth: 0.24, turn: 45, mark: "W5500"});
       under.crystal(6.1, 3.3, 90);
       under.finish("w5500:under");
+    },
+  },
+  // Its chip and its row of pins in the chip's own order, two sides of it.
+  "max485-module": {
+    covers: {left: 8, right: 16.7, top: -7, bottom: 7},
+    print(print) {
+      print.text("RS-485", -7.4, 5.6, 7, 1.3, {weight: "700"});
+    },
+    parts(on) {
+      const {kit} = on;
+      const terminal = getAdvancedComponentDefinition("screw-terminal-2");
+      if (terminal) {
+        const block = buildScrewTerminal(kit, terminal), middle = bodyBounds(terminal);
+        block.position.set(-middle.centerX, 0, -middle.centerZ);
+        on.at(12.4, 0, -90).add(block);
+      }
+      on.small("rrrr", 0, [-13.6, -3.8], [-13.6, -1.3], [-13.6, 1.3], [-13.6, 3.8]);
+      on.chip(-7.2, -1.5, {size: [3.9, 4.9], legs: 4, pitch: 1.27, turn: 180, mark: "MAX485"});
+      on.capacitor(-7.2, 3.3, 0, 2.6);
+      on.small("crrr", 0, [1, -4.2], [1, -1.5], [1, 1.2], [1, 3.9]);
+      on.resistor(5.4, -2.8, 90);
+      on.led(5.4, 2.8, RED, 90);
+    },
+  },
+  // Placed from photos of an HW-044 and its board's measurements.
+  "max3232-module": {
+    overhang: 6, socketWidth: 30.8,
+    drills: holes(1.2, [-13.25, 15.5], [13.25, 15.5]),
+    print: print => print.text("TTL-RS232", -7.5, 13.1, 6.8, 1.2, {weight: "700"}),
+    parts(on) {
+      serialSocket(on, -11.5);
+      on.chip(-0.2, 8, {size: [3.9, 9.9], legs: 8, pitch: 1.27, turn: -90, mark: "MAX3232"});
+      on.small("cccc", 0, [-10, 11.5], [-10, 9.6], [-10, 7.1], [-10, 5.2]);
+      on.capacitor(8, 11.7);
+      on.led(8, 8.6, RED);
+      on.resistor(8, 5.7);
     },
   },
   "ds3231-module": {
