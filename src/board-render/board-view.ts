@@ -24,6 +24,8 @@ export interface BoardView {
   // "realistic" unless it says "circuit". Everything below applies to both, but the solder side has
   // a look of its own.
   style?: BoardStyle;
+  // The circuit view's symbols the US (ANSI) way: resistors and potentiometers with a zigzag.
+  usSymbols?: boolean;
   // "mono" draws it for a black and white printer (ink.ts): white, its empty holes faint, its wires
   // black. Not the circuit view, whose colours are what it shows, nor a breadboard.
   ink?: "mono";

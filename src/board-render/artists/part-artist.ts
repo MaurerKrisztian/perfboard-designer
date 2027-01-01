@@ -25,6 +25,8 @@ export interface PartLook {
   pinsMarked?: boolean;
   // Drawn as its schematic symbol (drawSymbol), as the circuit view shows parts: drawPart() goes by it.
   symbol?: boolean;
+  // Its symbol the US (ANSI) way (BoardView.usSymbols).
+  usSymbols?: boolean;
   // The colour of pin `pin`'s net, which a symbol's lead to that pin is drawn in (the circuit view's).
   pinColor?: (pin: number) => string | undefined;
   // A chip not plugged in yet, as a build guide's step shows it: its empty socket.

@@ -17,6 +17,7 @@ import {inAccount, liveLinkOf} from "../../features/account/account";
 import {keepInAccount} from "../../features/account/account-sync";
 import {tell} from "../../features/ask-dialog";
 import {AccountState} from "../../state/AccountState";
+import {ViewState} from "../../state/ViewState";
 import {projectBuild} from "../../features/build-posts/build-posts";
 import {useEditor} from "../hooks/use-editor";
 
@@ -194,11 +195,12 @@ function CardMenuItem({icon, label, className, muted, onClick}: {icon: string; l
 
 export function ProjectThumbnail({file}: {file: ProjectFile}) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const usSymbols = useEditor(() => ViewState.usSymbols);
   useEffect(() => {
     if (canvas.current) drawProjectThumbnail(canvas.current, layoutProject(file, initialLayout(file)));
   }, [file]);
   if (file.schematic && schematicOnly(file)) {
-    const svg = renderSchematicSvg(file.schematic, {view: {theme: "dark"}});
+    const svg = renderSchematicSvg(file.schematic, {view: {theme: "dark", usSymbols}});
     return <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}/>;
   }
   return <canvas ref={canvas}/>;

@@ -60,6 +60,8 @@ export interface ProjectPdf {
   scale?: number;
   // "mono" draws the board's pictures for a black and white printer.
   ink?: PrintInk;
+  // The schematic and circuit view with the US (ANSI) symbols.
+  usSymbols?: boolean;
   iconFor: IconFor;
 }
 
@@ -249,7 +251,7 @@ export function pdfSections(file: ProjectFile, layout: LayoutKind) {
     && (layout === "board" || (id !== "board" && id !== "build" && id !== "true-size")));
 }
 
-export function projectDocument({project: file, layout = initialLayout(file), name, sections, paper, scale = 1, ink = "color", iconFor}: ProjectPdf, icons: SvgIcons): string {
+export function projectDocument({project: file, layout = initialLayout(file), name, sections, paper, scale = 1, ink = "color", usSymbols, iconFor}: ProjectPdf, icons: SvgIcons): string {
   const project = layoutProject(file, layout);
   const wanted = new Set(pdfSections(file, layout).map(section => section.id).filter(id => sections.includes(id)));
   const netlist = computeNets(project);
@@ -302,7 +304,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   if (wanted.has("schematic") && project.schematic) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("schematic"), "Schematic", "The circuit as it's drawn: each part as its symbol, joined by wires, and by labels wherever two have one name. The board is built to it.")}
-      <figure class="frame schematic">${renderSchematicSvg(project.schematic, {idPrefix: "sch-"})}</figure>
+      <figure class="frame schematic">${renderSchematicSvg(project.schematic, {idPrefix: "sch-", view: {usSymbols}})}</figure>
     </section>`);
   }
   if (wanted.has("breadboard")) {
@@ -321,7 +323,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   if (wanted.has("circuit")) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("circuit"), "Circuit view", `The board drawn to check its wiring: every net in a colour of its own, on its wires, strips and holes and on the leads of the parts it reaches, and the parts as their schematic symbols. Pins in different colours are never connected.${wanted.has("nets") ? " The nets table gives each net's colour." : ""}`)}
-      <figure class="frame circuit">${boardPicture(project, CIRCUIT_VIEW, icons, "s-")}</figure>
+      <figure class="frame circuit">${boardPicture(project, {...CIRCUIT_VIEW, usSymbols}, icons, "s-")}</figure>
     </section>`);
   }
   if (wanted.has("components")) {

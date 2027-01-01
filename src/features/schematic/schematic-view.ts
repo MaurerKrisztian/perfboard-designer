@@ -5,6 +5,7 @@ import {pinEndAt} from "./schematic-hit";
 import {schematicPinKey} from "../../project-file/schematic/schematic-nets";
 import {itemKey} from "../../project-file/schematic/schematic-edit";
 import {SchematicState} from "../../state/SchematicState";
+import {ViewState} from "../../state/ViewState";
 import {WorkspaceState} from "../../state/WorkspaceState";
 import {SimulationState} from "../simulation/simulation-state";
 import {requestRedraw} from "../redraw-request";
@@ -155,6 +156,7 @@ function view(): SchematicView {
     ...(highlight ? {highlight} : {}),
     openPins: true,
     pinNumbers: SchematicState.pinNumbers,
+    usSymbols: ViewState.usSymbols,
     switchPosition: SimulationState.on ? id => SimulationState.settings.controls?.[id]?.position ?? 0 : undefined,
   };
 }
@@ -179,7 +181,7 @@ export function drawSchematicView() {
     ctx.save();
     ctx.globalAlpha = 0.68;
     ctx.translate((Math.round(pointer.x) - tool.at[0]) * G, (Math.round(pointer.y) - tool.at[1]) * G);
-    drawSchematic(painter, tool.drawing, {theme: SchematicState.theme, pinNumbers: SchematicState.pinNumbers}, connectionsOf(tool.drawing));
+    drawSchematic(painter, tool.drawing, {theme: SchematicState.theme, pinNumbers: SchematicState.pinNumbers, usSymbols: ViewState.usSymbols}, connectionsOf(tool.drawing));
     ctx.restore();
   } else drawSchematicPreview(painter, sheetReach(10), dragPreview);
   const box = SchematicState.box;

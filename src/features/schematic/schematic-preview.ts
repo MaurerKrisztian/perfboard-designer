@@ -4,6 +4,7 @@ import type {SchematicPoint} from "../../project-file/schematic/schematic-file";
 import {insertInWire} from "../../project-file/schematic/schematic-edit";
 import {symbolPins} from "../../project-file/schematic/schematic-symbols";
 import {SchematicState} from "../../state/SchematicState";
+import {ViewState} from "../../state/ViewState";
 import {armedLabelAt, snapPoint, symbolAt, wireLeg, wireToolAcross} from "./schematic-tools";
 import {joinsAt, pinEndAt} from "./schematic-hit";
 import {emptySchematic} from "../../project-file/schematic/schematic-file";
@@ -57,7 +58,7 @@ export function drawSchematicPreview(painter: Painter, reach: number, drag?: Sch
   } else if (tool.kind === "symbol") {
     const sheet = current ?? emptySchematic();
     const symbol = symbolAt(sheet, tool.symbol, at);
-    drawSchematicGhost(painter, {symbol}, SchematicState.theme);
+    drawSchematicGhost(painter, {symbol}, SchematicState.theme, ViewState.usSymbols);
     const inserted = insertInWire(sheet, symbol);
     if (inserted) for (const pin of symbolPins(symbol)) ring(pin.at, inserted === "blocked" ? palette.noConnect : palette.selected);
   } else if (tool.kind === "label") {

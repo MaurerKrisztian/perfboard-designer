@@ -8,6 +8,8 @@ export class ViewState {
   static showRatsnest = true;
   // How the board is drawn: as it will look, or the circuit view's net colours (board-style.ts).
   static boardStyle: BoardStyle = "realistic";
+  // Schematic symbols the US (ANSI) way, on the schematic and the circuit view (us-symbols.ts).
+  static usSymbols = false;
   // Space is held down: any left-drag on the board pans it (see select.ts).
   static spacePanHeld = false;
   // Shift is held down: a click of the wire or solder path tool bends it even on a hole it would

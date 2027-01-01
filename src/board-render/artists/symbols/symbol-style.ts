@@ -24,6 +24,8 @@ export interface SymbolPaint {
   fill: string;
   // A box's edge.
   edge: string;
+  // The US (ANSI) symbols: a resistor as a zigzag, not a box.
+  usSymbols?: boolean;
   // Pin `pin`'s lead: its net's colour (the circuit view's), else the symbol's own.
   lead(pin: number): string;
 }
@@ -34,6 +36,7 @@ export function symbolPaint(look: PartLook): SymbolPaint {
     line: selected ? SELECTION_COLOR : SYMBOL_COLOR,
     fill: selected ? SELECTED_FILL : BOX_FILL,
     edge: selected ? SELECTION_COLOR : BOX_EDGE,
+    usSymbols: look.usSymbols,
     lead: pin => selected ? SELECTION_COLOR : look.pinColor?.(pin) ?? SYMBOL_COLOR,
   };
 }
@@ -42,6 +45,12 @@ export function symbolPaint(look: PartLook): SymbolPaint {
 export function withGhost(painter: Painter, look: PartLook, draw: () => void) {
   if (look.ghost) painter.group({opacity: GHOST_OPACITY}, draw);
   else draw();
+}
+
+// The US (ANSI) resistor's zigzag, three peaks each way: `length` long along x round (0, 0),
+// reaching `rise` either side of it.
+export function zigzag(length: number, rise: number): Point[] {
+  return [0, 1, 3, 5, 7, 9, 11, 12].map((step, i) => ({x: length * (step / 12 - 0.5), y: i % 7 ? (i % 2 ? -rise : rise) : 0}));
 }
 
 // A line with an arrowhead at `to`.

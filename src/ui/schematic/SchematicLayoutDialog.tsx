@@ -5,6 +5,7 @@ import {fitSchematic} from "../../features/schematic/schematic-view";
 import type {SavedSchematic} from "../../project-file/schematic/schematic-file";
 import {LayoutOptions, relayoutSchematic} from "../../project-file/schematic/schematic-layout";
 import {SchematicState} from "../../state/SchematicState";
+import {ViewState} from "../../state/ViewState";
 import {Modal} from "../components/Modal";
 import {useEditor} from "../hooks/use-editor";
 import "./schematic-layout.css";
@@ -53,6 +54,7 @@ export function SchematicLayoutDialog({onClose}: {onClose: () => void}) {
   const sheet = useEditor(() => SchematicState.current);
   const theme = useEditor(() => SchematicState.theme);
   const pinNumbers = useEditor(() => SchematicState.pinNumbers);
+  const usSymbols = useEditor(() => ViewState.usSymbols);
   const [preservePositions, setPreserve] = useState(true);
   const [direction, setDirection] = useState<LayoutOptions["direction"]>("left-to-right");
   const [connections, setConnections] = useState<LayoutOptions["connections"]>("auto");
@@ -63,7 +65,7 @@ export function SchematicLayoutDialog({onClose}: {onClose: () => void}) {
   // Keep the original visible while typing a group so the user can read part references.
   const drawing = next ?? sheet;
   const src = useMemo(() => drawing && "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
-    renderSchematicSvg(drawing, {view: {theme, pinNumbers}})), [drawing, theme, pinNumbers]);
+    renderSchematicSvg(drawing, {view: {theme, pinNumbers, usSymbols}})), [drawing, theme, pinNumbers, usSymbols]);
   if (!sheet) return null;
   const locked = sheet.symbols.filter(symbol => symbol.locked).length;
   const unchanged = next && JSON.stringify(sheet) === JSON.stringify(next);

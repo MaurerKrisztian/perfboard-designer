@@ -2,6 +2,7 @@ import {useState} from "react";
 import {LayoutState} from "../../state/LayoutState";
 import {initialLayout, layoutProject} from "../../project-file/layouts";
 import {ProjectState} from "../../state/ProjectState";
+import {ViewState} from "../../state/ViewState";
 import {getSaveJson} from "../../features/project/save-project";
 import {exportProjectPdf, PDF_SECTIONS, pdfSections, PdfSection} from "../../features/project/project-document";
 import {CHECK_BAR_MM, CHECK_BAR_RANGE, PrintInk, printScale} from "../../features/project/print-board";
@@ -88,6 +89,7 @@ export function ExportPdfDialog({onClose}: {onClose: () => void}) {
         sections,
         paper,
         ink,
+        usSymbols: ViewState.usSymbols,
         scale: printScale(barMeasured),
         iconFor: ref => icons.get(ref)?.icon,
       });

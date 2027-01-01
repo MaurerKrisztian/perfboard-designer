@@ -7,7 +7,7 @@ import type {BoardPart, PartLook, Painter} from "../../board-render";
 
 // How a placement tool previews its part: see-through, and as its symbol in the circuit view.
 export function previewLook(): PartLook {
-  return {ghost: true, symbol: ViewState.boardStyle === "circuit"};
+  return {ghost: true, symbol: ViewState.boardStyle === "circuit", usSymbols: ViewState.usSymbols};
 }
 
 export interface BoardClick {

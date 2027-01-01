@@ -45,7 +45,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
   if (building) {
     return ViewState.solderSide
       ? {solderSide: true, holeLabels: true, build: building.build}
-      : {style: ViewState.boardStyle, partLabels: ViewState.showPartLabels, holeLabels: true, build: building.build};
+      : {style: ViewState.boardStyle, usSymbols: ViewState.usSymbols, partLabels: ViewState.showPartLabels, holeLabels: true, build: building.build};
   }
   const start = ToolState.pendingStart;
   const tool = ToolState.active;
@@ -57,7 +57,7 @@ export function editorView(project: ProjectFile, building?: BuildDrawing): Board
   const seeThrough = PartState.parts.filter(isSeeThrough).map(part => part.ref);
   return {
     ...(ViewState.solderSide ? {solderSide: true} : {}),
-    zoom: ViewState.zoom, style: ViewState.boardStyle,
+    zoom: ViewState.zoom, style: ViewState.boardStyle, usSymbols: ViewState.usSymbols,
     partLabels: ViewState.showPartLabels,
     holeLabels: true,
     ...(BoardState.offBoardSpace ? {offBoardSpace: true} : {}),
