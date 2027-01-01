@@ -211,7 +211,9 @@ after them on the dev server, so a rule there changing a shared class names that
   `watch/simulator-tour/` (the simulator's tour, `demo/series/05-circuit-simulator`'s web copy, kept by hand) and
   `watch/circuit-simulator/` (its one-minute 555 demo) are pages like it.
   `watch/community-builds/` is the same kind of page for the short video on publishing a build, all of it
-  (chapters, captions, structured data, sitemap entry) written by hand: no script makes it.
+  (chapters, captions, structured data, sitemap entry) written by hand: no script makes it. `watch/share-your-build/`
+  is the longer one on Community Builds (series 08, `node demo/make.cjs web --series 08`), which the Share dialog's
+  Community tab links to.
 - `app/index.html` — the editor itself (everything below). Static assets in `assets/` (the Vite
   publicDir) are served from the site root, so from the editor they're `../icons/...` etc.
 - `guide/index.html` — static SEO user guide, JS-free but for the consent banner: how to use the editor, feature by feature

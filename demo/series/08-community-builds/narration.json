@@ -1,0 +1,60 @@
+{
+  "defaults": {
+    "speaker": "Ryan",
+    "language": "English",
+    "instruct": "Calm, natural and conversational, laid-back, with a little dry humour, like a friendly engineer showing a colleague something cool; warm, clear, relaxed medium pace",
+    "temperature": 0.6
+  },
+  "music": {
+    "about": "100 BPM, as fast as the heart beats (R2 is 39k). About 20 dB under the voice, in the pauses too.",
+    "bpm": 100,
+    "level": -38,
+    "duck": -3,
+    "drums": -7,
+    "toTheEnd": true,
+    "chords": [
+      { "pad": [53, 57, 60, 64], "arp": [69, 72, 76, 81, 84], "bass": 29 },
+      { "pad": [55, 60, 64, 67], "arp": [67, 72, 76, 79, 84], "bass": 36 },
+      { "pad": [55, 59, 62, 67], "arp": [67, 71, 74, 79, 83], "bass": 31 },
+      { "pad": [57, 60, 64, 69], "arp": [69, 72, 76, 81, 84], "bass": 33 }
+    ]
+  },
+  "lines": [
+    {"id": "open_1", "text": "I made this little heart. And so far, nobody's seen it but me."},
+    {"id": "open_2", "text": "Meanwhile, these people hit Publish."},
+    {"id": "open_3", "text": "A robot car's power supply. A night light. A screen with a knob. Real boards, from real people. Some are finished, and some are still getting there."},
+    {"id": "open_4", "text": "This is Community Builds. So let's get that heart out of the drawer."},
+    {"id": "share_1", "text": "Here it is in the editor. It started as a schematic."},
+    {"id": "share_1b", "text": "There's a breadboard version, for trying it out first."},
+    {"id": "share_1c", "text": "And this is the real one. Eighteen LEDs, one timer chip, and a lot of solder I haven't melted yet."},
+    {"id": "share_2", "text": "Click Share, then Community. Nothing goes public yet. This is just a private preview."},
+    {"id": "status_1", "text": "First, where are you with it? Work in progress, ready to build, or built and working. They're all welcome. Mine's ready to build."},
+    {"id": "status_2", "text": "And if you'd like a second opinion, say so, and ask. Makers love being asked."},
+    {"id": "story_1", "text": "Then tell its story. Why you made it, how it works, what went wrong. That last part is usually the best one."},
+    {"id": "story_2", "text": "Got photos? Add them. If you don't, it's already made you a 3D picture. Just turn the board to its good side.", "subtitle": "Got photos? Add them. If you don't, it's already made you a 3D picture. Just turn the board to its good side."},
+    {"id": "story_3", "text": "And the tags come from your parts."},
+    {"id": "prev_1", "text": "That's your page over there, changing as you type. Here it is on a phone. And here's its card in the gallery."},
+    {"id": "pub_1", "text": "Looks good to me. So, publish it."},
+    {"id": "page_1", "text": "And just like that, the heart has a page of its own."},
+    {"id": "page_2", "text": "It's not just a picture, either. Anyone can spin it around."},
+    {"id": "page_3", "text": "They can follow every connection by its colour, flip it over to the solder side, or look at the schematic and the breadboard version."},
+    {"id": "page_4", "text": "Point at a part, and it lights up on the board. And all the steps to build it are here too, written for you."},
+    {"id": "talk_1", "text": "Then somebody stops by. This is Mira, and Mira has an idea."},
+    {"id": "talk_2", "text": "It gets pinned right on the part it's about. Swap this resistor for a knob, and you could set the heart rate."},
+    {"id": "talk_3", "text": "That's a lot more useful than, nice project.", "subtitle": "That's a lot more useful than “nice project”."},
+    {"id": "fix_1", "text": "From my own page, one click opens the original project. And honestly? It's a good idea."},
+    {"id": "fix_2", "text": "So on the schematic, the resistor comes out, and a knob goes in."},
+    {"id": "fix_2b", "text": "Then the same on the board, right where it was."},
+    {"id": "fix_3", "text": "Power it up, give it a turn, and now you can make its heart race."},
+    {"id": "diff_1", "text": "The public page hasn't moved. The editor just lets you know: unpublished changes."},
+    {"id": "diff_2", "text": "Compare them, and there it is, side by side. What went out, and what came in."},
+    {"id": "diff_3", "text": "Add a short note, and publish version two."},
+    {"id": "hist_1", "text": "Version one isn't gone. Anyone can look back, and see how it got here."},
+    {"id": "hist_2", "text": "And Mira's comment stays with the board it was about. Mark it as fixed, and everyone can see that it helped."},
+    {"id": "life_1", "text": "From here, your build gets a life of its own. People light up its LEDs, save it, and follow it for the next version."},
+    {"id": "life_2", "text": "Or they open a copy, with the schematic and the breadboard in it too. The editor knows it's a copy, so yours stays as it was. This one went green, and its page says where it came from."},
+    {"id": "end_1", "text": "So. That board on your desk. The one you keep meaning to finish."},
+    {"id": "end_2", "text": "Your build doesn't have to be finished to be worth sharing."},
+    {"id": "end_3", "text": "Click Share, then Community. We'd love to see it."}
+  ]
+}

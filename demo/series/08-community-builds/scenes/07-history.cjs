@@ -1,0 +1,41 @@
+// Version one is still there, and so is Mira's comment on it, marked as fixed.
+const { narrator } = require("../../../lib/narrator.cjs");
+const { site, options, ready, go, editorReady, press, scrollTo, toFoot, closer } = require("./community.cjs");
+
+module.exports = async (d) => {
+  const { page } = d;
+  await ready(d, "sam", { camera: false });
+  await go(d, `${site.EDITOR}/app/`);
+  await editorReady(d);
+  const post = await site.heart(page, { version: 2, likes: { nice: 5, clever: 2 } });
+  await go(d, post.url);
+  await page.evaluate(() => { for (const img of document.images) img.loading = "eager"; });
+  await page.waitForSelector("[data-original]:visible");
+  await d.wait(700);
+  await d.glideTo(700, 620, 1);
+  d.rollCamera();
+  const n = narrator(d, "07-history");
+  await n.chapter("Version history", { num: 9, sub: "Every board it has been", showFor: 3600, atEdge: true });
+  await d.wait(300);
+  await n.line("hist_1");
+  await press(d, "#versions summary", 26);
+  await d.wait(500);
+  await press(d, page.locator("[data-compare]").first(), 16);
+  await page.waitForSelector(".comparison .compare-pair img");
+  await d.wait(500);
+  await toFoot(d, ".comparison .compare-pair", { ms: 1000, room: 150 });
+  await n.done(1700);
+  await page.keyboard.press("Escape");
+  await n.line("hist_2");
+  const comment = page.locator(".comment", { hasText: "knob" });
+  await scrollTo(d, comment, { at: 300, ms: 1100 });
+  await closer(d, { x: 150, y: 290, scale: 1.5, ms: 700 });
+  await d.wait(740);
+  await d.glideToElement(comment.getByText(/On version 1/), 18);
+  await n.leaving(4300);
+  await press(d, comment.locator("[data-resolve]").first(), 18);
+  await comment.getByText(/Fixed in version 2/).waitFor();
+  await d.glideToElement(comment.getByText(/Fixed in version 2/), 18);
+  await n.finish(900);
+};
+module.exports.options = options;

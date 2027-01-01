@@ -116,6 +116,7 @@ const config = ({command, mode}: ConfigEnv): UserConfig => ({
         breadboardsVideo: "watch/breadboards/index.html",
         schematicShowcase: "watch/schematic-editor/index.html",
         communityBuildsVideo: "watch/community-builds/index.html",
+        shareYourBuildVideo: "watch/share-your-build/index.html",
       },
     },
   },

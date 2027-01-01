@@ -91,6 +91,11 @@ on the site is `watch/simulator-tour/`, beside the shorter simulator video's own
 [`06-microcontrollers.mp4`](series/06-microcontrollers.md) does too: Arduino and ESP32 sketches running inside simulated
 circuits, plus an LED chaser built with a 555 timer and a 4017 counter (`--series 06`). Run `node demo/make.cjs web --series 06` to refresh its web copy, captions and `watch/microcontrollers/` page.
 
+[`08-community-builds.mp4`](series/08-community-builds.md) shows Community Builds: an LED heart published before it's
+soldered, improved by a reader's idea and published again (`--series 08`). It's filmed on a copy of the builds site on this
+computer with made-up people, which its plan says how to start. `node demo/make.cjs web --series 08` refreshes its web copy,
+captions and `watch/share-your-build/` page.
+
 **The complete tour is the site's demo**: `node demo/make.cjs web --series 00` (also the last step
 of `all --series 00`) writes its copy to `assets/video/perfboard-designer-demo.*` and brings the
 landing page, `watch/` and the sitemap up to date with it; the editor's first-visit dialog

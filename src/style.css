@@ -3732,7 +3732,9 @@ button.account-builds:hover {
 .share-board { flex: 0 0 34%; transform: rotate(-5deg); }
 .share-board :is(canvas,img) { display: block; width: 100%; max-height: 120px; object-fit: contain; filter: drop-shadow(0 7px 7px #0006); }
 .share-perks { display: grid; gap: .55rem; padding: .35rem 0; font-size: .89rem; }
-.share-perks span { display: flex; gap: .65rem; align-items: center; }
+.share-perks :is(span, a) { display: flex; gap: .65rem; align-items: center; }
+.share-perks a { justify-self: start; color: #84efb1; font-weight: 600; text-decoration: none; }
+.share-perks a:hover { text-decoration: underline; }
 .share-perks .icon { flex: none; color: var(--copper-hi); width: 1.1rem; height: 1.1rem; }
 .share-perks + .share-facts { padding: .85rem 0; border-block: 1px solid var(--line); gap: .32rem .9rem; }
 .share-facts dd.has-history { color: #84efb1; font-weight: 600; }

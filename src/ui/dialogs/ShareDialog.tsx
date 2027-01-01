@@ -204,6 +204,7 @@ function PublishCard({signedIn, onGuest}: {signedIn: boolean; onGuest: () => voi
         <span><Icon name="camera"/>Show real photos and tell your story.</span>
         <span><Icon name="comment"/>Get feedback on specific parts and wires.</span>
         <span><Icon name="duplicate"/>Track progress and mark issues fixed.</span>
+        <a href="../watch/share-your-build/" target="_blank" rel="noopener"><Icon name="play"/>Watch how it works (4 min)</a>
       </div>
       <KindFactsList facts={KIND_FACTS.community}/>
       <div className="share-preview-action">

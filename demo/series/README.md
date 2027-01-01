@@ -15,9 +15,10 @@ and what making it needs.
 | 4   | [Finish it](04-finish-it.md)                   | ~17 min | The metronome built, in 3D and shared; one designed by an AI |
 
 Beside them, on its own: [Power it up before you solder it](05-circuit-simulator.md) (05, 3½ minutes,
-made), a demo of the circuit simulator, and
+made), a demo of the circuit simulator,
 [Arduino, ESP32 and the LED chase](06-microcontrollers.md) (06, about 4 minutes, made), a demo of
-microcontrollers, a 555 timer and a 4017 decade counter.
+microcontrollers, a 555 timer and a 4017 decade counter, and
+[Your build is worth sharing](08-community-builds.md) (08, about 4 minutes, made), a demo of Community Builds.
 
 About an hour and a quarter in all. The complete tour stands on its own as the editor's demo (it is
 the site's demo video: `watch/`, the landing page and the editor's first visit, published with

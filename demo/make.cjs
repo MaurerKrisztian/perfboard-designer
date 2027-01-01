@@ -48,11 +48,16 @@ const videos = {
 };
 // The video the site plays as its demo (assets/video/perfboard-designer-demo.*, on the landing page,
 // watch/ and the editor's welcome): the series' complete tour. The first demo (no flags) is made as
-// before, but stays off the site. `web` is the name the site's copy goes by.
-const SITE_DEMO = "00-complete-tour";
-const microcontrollers = SERIES === "06-microcontrollers";
+// before, but stays off the site. `web` is the name the site's copy goes by. A video with a page of its
+// own there (`route`) says when its `poster` is taken, in seconds, and its length goes on its card in
+// the gallery too (watch/index.html's <!-- demo:<web>-length -->).
+const SITE_VIDEOS = {
+  "00-complete-tour": { web: "perfboard-designer-demo" },
+  "06-microcontrollers": { web: "microcontrollers", route: "/watch/microcontrollers/", poster: 10 },
+  "08-community-builds": { web: "share-your-build", route: "/watch/share-your-build/", poster: 237 },
+};
 const video = SERIES
-  ? { file: SERIES, title: seriesTitle(SERIES), web: microcontrollers ? "microcontrollers" : SERIES === SITE_DEMO ? "perfboard-designer-demo" : undefined }
+  ? { file: SERIES, title: seriesTitle(SERIES), ...SITE_VIDEOS[SERIES] }
   : videos[opts.schematic] ?? { file: "perfboard-designer-demo", title: "Perfboard Designer demo" };
 if (showcase) video.web = video.file;
 const OUT = SERIES ? path.join(DEMO, "series", SERIES) : path.join(DEMO, video.file);
@@ -500,7 +505,7 @@ function cut(opts) {
 // ---- Web copy ----------------------------------------------------------------------------------
 
 const SITE = "https://perfboarddesigner.com";
-const watchRoute = microcontrollers ? "/watch/microcontrollers/" : showcase ? "/watch/schematic-editor/" : "/watch/";
+const watchRoute = video.route ?? (showcase ? "/watch/schematic-editor/" : "/watch/");
 const WATCH_PAGE = path.join(REPO, watchRoute, "index.html");
 const LANDING_PAGE = path.join(REPO, "index.html");
 const SITEMAP = path.join(REPO, "assets", "sitemap.xml");
@@ -530,13 +535,13 @@ function web() {
   fs.writeFileSync(`${base}.vtt`, "WEBVTT\n\n" + srt.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, "$1.$2"));
   const intro = path.join(BUILD, "timeline", "00-intro.json");
   const tags = fs.existsSync(intro) && JSON.parse(fs.readFileSync(intro, "utf8")).lines.find((l) => l.id === "intro_3");
-  const at = microcontrollers ? 10 : showcase ? 1.8 : tags ? tags.at / 1000 + 1.6 : 10;
+  const at = video.poster ?? (showcase ? 1.8 : tags ? tags.at / 1000 + 1.6 : 10);
   for (const [ext, codec] of [["webp", ["-c:v", "libwebp", "-quality", "80"]], ["jpg", ["-q:v", "3"]]])
     execFileSync("ffmpeg", [
       ...["-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", `${OUT}.mp4`, "-frames:v", "1"],
       ...["-vf", "scale=1280:-2", ...codec, `${base}.${ext}`],
     ]);
-  const plan = microcontrollers ? publishedPlan(srt) : videoPlan();
+  const plan = video.route ? publishedPlan(srt) : videoPlan();
   if (showcase) {
     const trace = plan.scenes.find((scene) => scene.name === "04-trace");
     const preview = trace.start + trace.duration - 1.6;
@@ -650,7 +655,7 @@ function pages({ total, lines, chapters }, size) {
     writeBetween(file, "size", size);
   }
 
-  if (microcontrollers) writeBetween(path.join(REPO, "watch/index.html"), "microcontrollers-length", mmss(length));
+  if (video.route) writeBetween(path.join(REPO, "watch/index.html"), `${video.web}-length`, mmss(length));
 
   // The sitemap's entry for the watch page: the video's title, description and length as the page has
   // them, and the page's date, today's if this changed it.
