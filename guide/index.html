@@ -1599,36 +1599,47 @@
         <section id="publish">
           <h2>Publish your build</h2>
           <p>
-            <strong>File › Publish Build…</strong> (also in <strong>Share</strong>, and at the end of the
+            <strong>Share › Community › Preview my build</strong> (also in <strong>File › Publish Build…</strong>, and at the end of the
             <a href="#build-mode">build guide</a>) gives your board a page of its own among the
             <a href="https://builds.perfboarddesigner.com/">community builds</a>: your photos and your
             story, with the board in 3D, its wiring, its parts list, its wire lengths and its build steps
             made for you from the project. People light up its LEDs to say what they think, and can open
-            a copy to build it themselves.
+            a copy to build it themselves. Publishing a copy from this browser credits the original public build.
+          </p>
+          <p>
+            On the build page, open <strong>Version history</strong> to compare layouts. Use <strong>Pin feedback</strong>
+            to ask about a part or wire. Choose <strong>I built this</strong> to confirm a working copy and optionally attach a photo.
+            <strong>Save</strong> keeps builds in private collections. <strong>Follow build</strong> adds revisions and comments
+            from the author to your <strong>Library</strong>. Follow a builder from their profile for new projects.
           </p>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Publish your build</span></div>
-            <img src="../images/publish-build.webp" width="1080" height="810" loading="lazy" decoding="async"
-                 alt="The Publish your build dialog with an LM386 amplifier: its pictures, title, one-line summary and story on the left, and on the right the card it becomes in the gallery with a checklist of what it needs" />
-            <figcaption>The words start from your project's name and description. The card on the right shows how it will look.</figcaption>
+            <img src="../images/publish-build.webp" width="1440" height="940" loading="lazy" decoding="async"
+                 alt="Publishing a 555 LED blinker with Ready to build and Looking for feedback selected, and a private page preview beside the fields" />
+            <figcaption>Check the page, the mobile layout or the gallery card before publishing.</figcaption>
           </figure>
           <ol>
-            <li><strong>Add photos</strong> of the real thing: drop them anywhere on the dialog, paste them, or pick up to six. The first is the cover. The board's 3D picture is there already; <strong>Turn it</strong> picks its best side.</li>
-            <li><strong>Say what it is:</strong> a title and one line for the gallery and search results.</li>
-            <li><strong>Tell its story:</strong> how it works, what went wrong, what you'd do differently. It takes the same Markdown as a <a href="#description">description</a>, and a part's name, like <code>R1</code> or <code>U1.8</code>, lights it up on the page's picture of the board.</li>
-            <li><strong>Sign in and publish it.</strong> You choose the name shown with your builds. Your Google name and email never are.</li>
+            <li>Check the suggested title and summary. The editor uses your project name, description and board details.</li>
+            <li>Choose <strong>Work in progress</strong>, <strong>Ready to build</strong> for an untested design, or <strong>Built and working</strong> for a board you’ve assembled and tested. Turn on <strong>Looking for feedback</strong> at any stage and add a question for readers.</li>
+            <li>Open <strong>Customize post</strong> to review the story and tags, turn the 3D cover or add photos. Photos and a story are optional. The first picture is the cover.</li>
+            <li>Use <strong>Full preview</strong> or <strong>Preview</strong> on a phone. Check any text from your project description before sharing.</li>
+            <li>Choose your public name, sign in and publish. Your Google name and email stay private.</li>
           </ol>
           <p>
-            A build needs a photo of it, or a few sentences about it if nobody has soldered it yet.
-            What you write is kept in this browser until you publish, so you can close the dialog and
-            come back to it.
+            Drafts and pictures are saved in this browser. You can close the editor and come back later.
+            The gallery lets readers filter by project status and feedback requests alongside board type and tags.
           </p>
           <h3 id="publish-after">After you publish</h3>
           <ul>
-            <li>The link works right away, for anyone you send it to. A new build joins the gallery and search engines once it's been checked, which usually takes a maintainer's quick look.</li>
+            <li>The link works right away, for anyone you send it to. Most builds appear in the gallery immediately. Some need a moderator’s review first.</li>
             <li><strong>File › My Builds…</strong> has all your builds: the reactions and comments they've had, how often they were read and copied, and <strong>Edit</strong> and <strong>Delete</strong>. When there are new ones, your initial at the top right shows how many.</li>
             <li>Anyone signed in can comment at the end of a build's page, you too: your answers there are marked <strong>Builder</strong>. Choose, drop or paste up to three images into a comment. Select an image to enlarge it. A part's name in a comment, like <code>R1</code>, finds it on the picture of the board. If something doesn't belong, <strong>Report</strong> it and a moderator will look.</li>
-            <li>The page keeps its own copy of the board, so what you change in the project afterwards doesn't show there. To bring it up to date, open the project, choose <strong>File › Publish Build…</strong> again and save the changes with <strong>Update the board too</strong> on. The link stays the same.</li>
+            <li>Use <strong>My Builds › Edit build</strong> to change the status or request feedback. Leave the board update switch off to keep the current public layout.</li>
+            <li>The page keeps its own copy of the board, so what you change in the project afterwards doesn't show there. To bring it up to date, open the project, choose <strong>File › Publish Build…</strong> again and save the changes with the board update switch on. The link stays the same.</li>
+            <li>When signed in, look beside the project name for the published version. Click the badge to open the build, see comments, browse earlier versions or review changes before publishing. <strong>Unpublished changes</strong> means the board differs from the public version. Choose <strong>Compare with published version</strong> to see changes beside the last published layout. The comparison runs in your browser and leaves the public build unchanged. Published projects also have a badge in the project list.</li>
+            <li>Changing the published board creates a new version. Add an optional note about what changed. On the build page, <strong>Version history</strong> opens earlier public layouts. Changes to the story, photos or status alone keep the same version.</li>
+            <li>If someone saved changes in another tab or device, the editor keeps your draft open. Copy any text you want to keep before choosing <strong>Load latest</strong>. Confirming loads the published post and leaves your local circuit unchanged. Check the board update switch before saving.</li>
+            <li>Earlier comments link to the board they describe when that layout is available. Sign in as the builder to mark a suggestion fixed in the current version or undo that mark.</li>
             <li>Whoever opens a copy of your board gets a project of their own, with your name and a link back to your page in its description.</li>
           </ul>
           <p>
