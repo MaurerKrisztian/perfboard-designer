@@ -1117,6 +1117,8 @@ button.publish-btn {
 
 .my-build-actions {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 17rem;
   gap: 0.35rem;
 }
 
@@ -1160,6 +1162,7 @@ button.publish-btn {
   }
 
   .my-build-actions {
+    max-width: none;
     grid-column: 1 / -1;
   }
 

@@ -133,7 +133,7 @@ function startReactions(post: string, panel: HTMLElement) {
         now = await tell<BuildStanding>(kind ? "react" : "reactions", {post, kind, on});
       } catch (err) {
         if (kind && err instanceof Refused && err.status === 401) {
-          now = {...now, mine: [], signedIn: false};
+          now = {...now, mine: [], signedIn: false, owner: false};
           askToSignIn(kind);
         } else if (kind) {
           toast(words(err));
@@ -141,6 +141,13 @@ function startReactions(post: string, panel: HTMLElement) {
       }
       // While there's more to send, what they clicked meanwhile stays on show.
       if (--left) return;
+      const original = one("[data-original]");
+      if (original) {
+        original.hidden = !now.owner;
+        one("[data-opened]")?.classList.toggle("primary", !now.owner);
+        const prompt = one("[data-owner-prompt]");
+        if (prompt) prompt.hidden = !!now.owner;
+      }
       for (const button of buttons) show(button, now.mine.includes(kindOf(button)), now.reactions[kindOf(button)] ?? 0);
     });
     return sent;

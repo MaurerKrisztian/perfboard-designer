@@ -8,6 +8,12 @@ import {openPublishDialog} from "./PublishDialog";
 
 function openAsked() {
   if (!PUBLISHING) return;
+  const original = location.hash.match(/^#open-build=(.+)$/)?.[1];
+  if (original && POST_ID.test(original)) {
+    history.replaceState(null, "", location.pathname + location.search);
+    openDialog({kind: "original-build", postId: original});
+    return;
+  }
   const id = location.hash.match(/^#edit-build=(.+)$/)?.[1];
   const edit = id && POST_ID.test(id) ? id : undefined;
   if (!edit && location.hash !== "#publish" && location.hash !== "#my-builds") return;

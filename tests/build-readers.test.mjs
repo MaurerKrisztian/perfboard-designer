@@ -73,6 +73,8 @@ test("only somebody signed in reacts, once for each kind, wherever they are", as
   assert.equal(guest.status, 401);
   assert.deepEqual((await site.read(undefined, "reactions")).data, {reactions: {}, mine: [], signedIn: false});
 
+  assert.equal((await site.read("sub-ada", "reactions")).data.owner, true);
+  assert.equal((await site.read("sub-bo", "reactions")).data.owner, undefined);
   const nice = {reactions: {nice: 1}, mine: ["nice"], signedIn: true};
   assert.deepEqual((await site.read("sub-bo", "react", {kind: "nice", on: true})).data, nice);
   assert.deepEqual((await site.read("sub-bo", "react", {kind: "nice", on: true}, "9.9.9.9")).data, nice, "another device is the same person");

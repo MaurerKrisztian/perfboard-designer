@@ -31,6 +31,7 @@ export type OpenDialog =
   // every step of its build guide is ticked off, so it says so.
   | {kind: "publish"; postId?: string; built?: boolean}
   // The builds this account has published.
+  | {kind: "original-build"; postId: string}
   | {kind: "compare-build"; postId: string}
   | {kind: "my-builds"}
   // The project's description; `fromShare`: opened from the Share dialog, so it goes back there.

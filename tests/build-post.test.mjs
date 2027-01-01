@@ -213,10 +213,37 @@ test("a quick post shows its board facts once and links a feedback request to it
   assert.doesNotMatch(postPage(site, view), /href="#comments"/);
 });
 
+test("restoring a published board reuses its project ID without overwriting local work or pending sync", async () => {
+  const {createStoredProject, readStoredProjectFile} = await vite.ssrLoadModule("/src/features/project/project-store.ts");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const files = new Map();
+  Object.defineProperty(globalThis, "localStorage", {configurable: true, value: {
+    getItem: key => files.get(key) ?? null, setItem: (key, value) => files.set(key, value), removeItem: key => files.delete(key),
+  }});
+  try {
+    const id = "board123";
+    const copy = createStoredProject("My copy", "copy");
+    assert.equal(createStoredProject("Recovered", "published", id).id, id);
+    assert.throws(() => createStoredProject("Duplicate", "other", id), /already exists/);
+    assert.equal(readStoredProjectFile(id), "published");
+    assert.equal(readStoredProjectFile(copy.id), "copy");
+    for (const prefix of ["project-deleted:", "project-sync:", "project-meta:", "project:"]) {
+      files.clear();
+      files.set(prefix + id, "pending");
+      assert.throws(() => createStoredProject("Recovered", "published", id), /still syncing/);
+      assert.equal(files.get(prefix + id), "pending");
+    }
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  }
+});
+
 test("only opening a copy counts towards a build's copy total", () => {
   const live = postPage(site, {post: published, related: [], authorPosts: 1});
   assert.match(live, /href="\/app\/" data-opened/);
   assert.equal(live.match(/data-opened/g)?.length, 1);
+  assert.match(live, /#open-build=[^"]+" data-original hidden/);
 });
 
 test("files are stored until the site's limit, and deleting some makes room", async () => {

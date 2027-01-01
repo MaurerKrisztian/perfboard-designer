@@ -71,6 +71,7 @@ export type ReactionCounts = Partial<Record<ReactionId, number>>;
 export const isReaction = (value: unknown): value is ReactionId => REACTIONS.some(({id}) => id === value);
 // How a build's reactions stand, for whoever looks at its page: `mine` are their own.
 export interface BuildStanding {
+  owner?: boolean;
   reactions: ReactionCounts;
   mine: ReactionId[];
   signedIn: boolean;

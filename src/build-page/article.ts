@@ -49,10 +49,11 @@ export function postArticle(site: Site, post: Article, authorPosts: number, comm
     <aside class="post-side">
       ${reactions(post)}
       <div class="side-card">
+        <a class="button primary wide" href="${site.editor}#open-build=${post.id}" data-original hidden>${icon("open")}Open original project</a>
         <a class="button primary wide" href="${site.openCopy(post)}" data-opened>${icon("open")}Open a copy in the designer</a>
         <a class="button wide" href="${site.buildGuide(post)}">${icon("steps")}Build it step by step</a>
         <p class="side-links"><button type="button" class="text-button" data-share hidden>${icon("share")}Share</button><a class="text-button" href="${site.board(post)}" download="${post.slug}.json">${icon("download")}Project file</a></p>
-        <p class="side-links">Your build? <a href="${site.editor}#edit-build=${post.id}">Update board or edit post</a></p>
+        <p class="side-links"><span data-owner-prompt>Your build?</span> <a href="${site.editor}#edit-build=${post.id}">Update board or edit post</a></p>
       </div>
       ${post.story && about}
     </aside>

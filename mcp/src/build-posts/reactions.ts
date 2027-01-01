@@ -16,10 +16,11 @@ const recounted = (but = "") => {
 // How a post's reactions stand, and which are those of the account `sub`.
 export async function standing(posts: Posts, id: string, sub: string | undefined): Promise<BuildStanding> {
   const [post, mine] = await Promise.all([
-    posts.db.first<{reactions: string}>("SELECT reactions FROM posts WHERE id = ?", id),
+    posts.db.first<{reactions: string; owner: number}>(
+      "SELECT reactions, authorId = (SELECT id FROM authors WHERE sub = ?) AS owner FROM posts WHERE id = ?", sub ?? null, id),
     sub ? posts.db.all<{kind: ReactionId}>("SELECT kind FROM reactions WHERE postId = ? AND visitor = ?", id, sub) : [],
   ]);
-  return {reactions: JSON.parse(post?.reactions ?? "{}") as ReactionCounts, mine: mine.map(({kind}) => kind), signedIn: !!sub};
+  return {...(post?.owner ? {owner: true} : {}), reactions: JSON.parse(post?.reactions ?? "{}") as ReactionCounts, mine: mine.map(({kind}) => kind), signedIn: !!sub};
 }
 
 export async function react(posts: Posts, id: string, sub: string, kind: ReactionId, on: boolean): Promise<void> {

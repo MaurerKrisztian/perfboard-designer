@@ -1,3 +1,4 @@
+import {OriginalBuildDialog} from "../posts/OriginalBuildDialog";
 import {CompareBuildDialog} from "../posts/CompareBuildDialog";
 import {MountingDialog} from "./MountingDialog";
 import {useStore} from "../lib/store";
@@ -38,6 +39,7 @@ export function Dialogs() {
       {open?.kind === "share" && <ShareDialog selection={open.selection} onClose={closeDialog}/>}
       {open?.kind === "examples" && <ExampleProjectsDialog onClose={closeDialog}/>}
       {open?.kind === "publish" && <PublishDialog key={open.postId} postId={open.postId} built={open.built} onClose={closeDialog}/>}
+      {open?.kind === "original-build" && <OriginalBuildDialog key={open.postId} postId={open.postId} onClose={closeDialog}/>}
       {open?.kind === "compare-build" && <CompareBuildDialog postId={open.postId} onClose={closeDialog}/>}
       {open?.kind === "my-builds" && <MyBuildsDialog onClose={closeDialog}/>}
       {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share", selection: open.fromShare}) : closeDialog}/>}

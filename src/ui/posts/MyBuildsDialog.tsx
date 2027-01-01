@@ -7,6 +7,7 @@ import {AccountState} from "../../state/AccountState";
 import {BuildPostState} from "../../state/BuildPostState";
 import {ProjectState} from "../../state/ProjectState";
 import {Icon} from "../components/Icon";
+import {openDialog} from "../dialogs/dialog-store";
 import {Modal} from "../components/Modal";
 import {GoogleButton} from "../dialogs/SignInDialog";
 import {useEditor} from "../hooks/use-editor";
@@ -126,6 +127,7 @@ function MyBuild({post, news}: {post: OwnPost; news?: {reactions: number; commen
         </div>
       </div>
       <div className="my-build-actions">
+        {!gone && <button type="button" className="btn-primary" onClick={() => openDialog({kind: "original-build", postId: post.id})}>Open project</button>}
         <button type="button" className="btn" onClick={() => openPublishDialog("my_builds", post.id)}><Icon name="pencil"/>Edit build</button>
         {!gone && <button type="button" className="btn" onClick={() => void copyText(post.url).then(setCopied)}><Icon name="link"/>{copied ? "Copied" : "Copy link"}</button>}
         <button type="button" className="btn btn-quiet" title="Delete this build" aria-label={`Delete "${post.title}"`} onClick={() => void remove()}><Icon name="trash"/></button>

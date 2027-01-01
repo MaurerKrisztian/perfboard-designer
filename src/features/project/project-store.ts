@@ -101,8 +101,13 @@ export function writeStoredProjectFile(id: string, json: string, name: string) {
   markChanged(id);
 }
 
-export function createStoredProject(name: string, json: string): StoredProject {
-  const project = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name, updatedAt: Date.now()};
+export function createStoredProject(name: string, json: string, restoredId?: string): StoredProject {
+  // A restored build keeps its original ID so it stays linked across devices. Never replace a file or a pending sync.
+  if (restoredId && (!/^[a-z0-9]{4,40}$/.test(restoredId) ||
+    [DATA_PREFIX, META_PREFIX, SYNC_PREFIX, DELETED_PREFIX].some(prefix => localStorage.getItem(prefix + restoredId) !== null))) {
+    throw new Error("This project already exists or is still syncing. Try opening it again.");
+  }
+  const project = {id: restoredId || Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name, updatedAt: Date.now()};
   try {
     localStorage.setItem(DATA_PREFIX + project.id, json);
     writeMeta(project);

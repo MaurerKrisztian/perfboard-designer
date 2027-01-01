@@ -6185,6 +6185,8 @@ button.ask-chip:hover {
   flex: none;
   --build-color: #80dfac;
 }
+.build-menu.build-copy { --build-color: #a4d5ff; }
+.build-copy button.menu-trigger { background: #152733; border-color: #35556a; }
 .build-menu.changed { --build-color: var(--copper-hi); }
 .build-menu button.menu-trigger,
 .project-badge.project-published {

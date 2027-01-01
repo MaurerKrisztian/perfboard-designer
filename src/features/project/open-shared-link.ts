@@ -1,6 +1,7 @@
 import {askConfirm, tell} from "../ask-dialog";
 import {ProjectFileError} from "../../project-file/read-project-file";
 import {decodeEmbeddedProject, linkedProjectName, readShareFragment, ShareLink} from "../../project-file/share-link";
+import {notifyEditorChanged} from "../editor-events";
 import {ProjectState} from "../../state/ProjectState";
 import {writeProjectPost} from "./project-store";
 import {importSharedProject} from "./current-project";
@@ -88,8 +89,10 @@ async function openLinkedProject() {
     const url = hostedProjectAddress(link);
     const source = isPublishedBoard(url) && /\/boards\/([a-z0-9]{6})(?:\/v\d+)?\.json$/.exec(url.pathname)?.[1];
     if (source) {
-      try { writeProjectPost(project, {remixOf: source}); }
-      catch { /* The project's credit also stays in its description. */ }
+      try {
+        writeProjectPost(project, {remixOf: source});
+        notifyEditorChanged();
+      } catch { /* The project's credit also stays in its description. */ }
     }
   }
   // Someone else's board may not fit the view at the zoom it was left at: show all of it.
