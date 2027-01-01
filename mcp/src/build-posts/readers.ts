@@ -1,5 +1,7 @@
 import {COMMENT_LIMITS, isReaction, isReportReason, POST_ID, REPORT_REASONS} from "../editor";
 import {failure, json, readBody} from "../accounts/replies";
+import {compare} from "./compare";
+import {handleLibrary} from "./library";
 import {handleComments} from "./comment-requests";
 import {BuildPostsOn, buildsUrl, Later, WhoIsHere} from "./env";
 import {forgetPages} from "./page-cache";
@@ -38,10 +40,12 @@ export async function handleReader(request: Request, env: BuildPostsOn, action: 
   const body = await readBody(request, MAX_BODY + imageBytes);
   if (body instanceof Response) return body;
   const posts = new Posts(env);
+  if (["library", "follow", "bookmark", "mark-read"].includes(action)) return handleLibrary(posts, await whoIsHere(), action, body);
   const id = typeof body.post === "string" && POST_ID.test(body.post) ? body.post : undefined;
   const seen = id ? await posts.whereabouts(id) : undefined;
   if (!id || !seen || seen.status === "removed" || seen.hidden) return failure(404, "There's no such build.");
 
+  if (action === "compare") return compare(env, posts, id, body.from, body.to);
   if (action === "comments" || action.startsWith("comment-") || action === "comment") {
     return handleComments(request, env, posts, (await posts.post(id))!, action, body, whoIsHere, later);
   }

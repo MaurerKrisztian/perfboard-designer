@@ -1,36 +1,43 @@
-import {ComponentProps, DragEvent, ReactNode, useEffect, useMemo, useRef, useState} from "react";
+import {lazy, Suspense, ComponentProps, DragEvent, ReactNode, useEffect, useMemo, useRef, useState} from "react";
 import {PublishOpenedFrom, reportUsage} from "../../features/analytics";
+import {AccountError} from "../../features/account/account-api";
 import {askConfirm} from "../../features/ask-dialog";
 import {
-  addPhotos, changeDraft, discardDraft, draftProblem, openDraft, postOf, publishDraft, publishedAlready, realPhotos,
+  addPhotos, changeDraft, discardDraft, draftProblem, loadLatestBuild, openDraft, postOf, publishDraft, publishedAlready, realPhotos,
 } from "../../features/build-posts/build-posts";
 import {boardChanged, draftBoard} from "../../features/build-posts/post-draft";
 import type {PublishedPost} from "../../features/build-posts/build-posts-api";
 import {openProject} from "../../features/project/current-project";
-import {listStoredProjects} from "../../features/project/project-store";
+import {listStoredProjects, readProjectPost} from "../../features/project/project-store";
 import {getSaveJson} from "../../features/project/save-project";
-import {boardFacts, boardProblem, POST_LIMITS, postChecks, PostField, tidyPostText} from "../../project-file/build-post";
+import {boardFacts, boardProblem, BUILD_STAGES, FEEDBACK_LABEL, POST_LIMITS, STAGE_LABELS, postChecks, PostField, tidyPostText} from "../../project-file/build-post";
 import type {ProjectFile} from "../../project-file/project-file";
 import {AccountState} from "../../state/AccountState";
 import {BuildPostState, PostDraft} from "../../state/BuildPostState";
 import {ProjectState} from "../../state/ProjectState";
 import {Icon} from "../components/Icon";
 import {Modal} from "../components/Modal";
+import {SegmentedControl} from "../components/SegmentedControl";
 import {openDialog} from "../dialogs/dialog-store";
 import {GoogleButton} from "../dialogs/SignInDialog";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {BoardPoser} from "./BoardPoser";
 import {ChooseProject} from "./ChooseProject";
-import {PostCard} from "./PostCard";
+import type {PreviewMode} from "./BuildPreview";
 import {PostPictures} from "./PostPictures";
 import {PostStory} from "./PostStory";
 import {PostTags} from "./PostTags";
 import {PublishedBuild} from "./PublishedBuild";
 import "./posts.css";
 
+const Preview = lazy(() => import("./BuildPreview").then(module => ({default: module.BuildPreview})));
+const VIEWS: {value: PreviewMode; label: string}[] = [
+  {value: "page", label: "Page"}, {value: "mobile", label: "Mobile"}, {value: "card", label: "Gallery card"},
+];
+
 // Publish build (docs/build-posts.md): the open project's board, with photos and a story, as a page of its own on the
-// builds site. Written on the left; on the right the card it becomes and what it still needs. Everything is a draft
+// builds site. The preview shares the site's article and gallery card templates. Everything is a draft
 // (src/features/build-posts/build-posts.ts) that stays when the dialog closes, so nothing asks before it does.
 // Anyone can write one; signing in is the last step.
 
@@ -45,8 +52,7 @@ const FIELD_IDS: Record<PostField, string> = {
 };
 
 function showField(field: PostField) {
-  const element = document.getElementById(FIELD_IDS[field]) ??
-    (field === "story" ? document.querySelector<HTMLButtonElement>("#postStoryMode button") : null);
+  const element = document.getElementById(FIELD_IDS[field]);
   element?.scrollIntoView({block: "center", behavior: "smooth"});
   element?.focus({preventScroll: true});
 }
@@ -74,7 +80,7 @@ export function PublishDialog({postId, built, onClose}: {postId?: string; built?
     openDraft(postId).then(() => {
       if (!current) return;
       setProblem("");
-      if (built) changeDraft({built: true});
+      if (built && !BuildPostState.draft?.post && BuildPostState.saveStatus === "idle") changeDraft({stage: "built"});
     }, (err: unknown) => {
       if (current) setProblem(err instanceof Error ? err.message : String(err));
     }).finally(() => { if (current) setLoading(false); });
@@ -115,7 +121,7 @@ export function PublishDialog({postId, built, onClose}: {postId?: string; built?
   const shown = draftBoard(draft, board);
   return (
     <PublishForm draft={draft} board={shown} current={board} title={title} onClose={onClose}
-      onProjectOpened={openAnother} onPublished={answer => setPublished({...answer, board: shown, summary: tidyPostText(draft).summary, built: draft.built, updated: !!draft.post})}/>
+      onProjectOpened={openAnother} onPublished={answer => setPublished({...answer, board: shown, summary: tidyPostText(draft).summary, updated: !!draft.post})}/>
   );
 }
 
@@ -128,13 +134,22 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
   onProjectOpened: () => void;
   onPublished: (answer: PublishedPost) => void;
 }) {
+  const [full, setFull] = useState(false);
+  const [mode, setMode] = useState<PreviewMode>(() => matchMedia("(max-width: 860px)").matches ? "mobile" : "page");
+  const [custom, setCustom] = useState(false);
+  const expand = () => {
+    setCustom(true);
+    requestAnimationFrame(() => document.getElementById("postExtras")?.scrollIntoView({block: "start"}));
+  };
   const [posing, setPosing] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [photoProblems, setPhotoProblems] = useState<string[]>([]);
   // How much of it has been sent, while it's being published.
   const [sent, setSent] = useState<number>();
   const [problem, setProblem] = useState("");
-  const busy = sent !== undefined;
+  const [conflict, setConflict] = useState<string>();
+  const [refreshing, setRefreshing] = useState(false);
+  const busy = sent !== undefined || refreshing;
   const sending = useRef<AbortController | null>(null);
   const words = tidyPostText(draft);
   const facts = boardFacts(board);
@@ -147,18 +162,37 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
       const pictures = [...(e.clipboardData?.files ?? [])].filter(file => file.type.startsWith("image/"));
       if (!pictures.length) return;
       e.preventDefault();
+      expand();
+      setFull(false);
       void addPhotos(pictures).then(setPhotoProblems);
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, []);
 
+  const loadLatest = async () => {
+    if (!conflict || !await askConfirm("Load the latest build?", "This replaces your unsaved post edits and photos with the published copy. Your project in the designer stays as it is.", "Load latest", true)) return;
+    setRefreshing(true);
+    try {
+      await loadLatestBuild(conflict);
+      setConflict(undefined);
+      setProblem("");
+      setPhotoProblems([]);
+      setFull(false);
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const publish = async () => {
     const missing = draftProblem(draft, parts);
     if (missing) {
       setProblem(missing);
       const check = postChecks(words, {photos: realPhotos(draft), parts}).find(each => each.needed && !each.done);
-      if (check) showField(check.field);
+      setFull(false);
+      if (check) requestAnimationFrame(() => showField(check.field));
       return;
     }
     setProblem("");
@@ -168,7 +202,9 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
       onPublished(await publishDraft(current, setSent, stop.signal));
     } catch (err) {
       if (!stop.signal.aborted) {
-        console.error(err);
+        if (err instanceof AccountError && err.status === 409 && typeof err.body?.conflictId === "string") {
+          setConflict(err.body.conflictId);
+        } else console.error(err);
         setProblem(err instanceof Error ? err.message : String(err));
       }
       setSent(undefined);
@@ -177,6 +213,7 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
 
   // Closed while it's on its way, nobody would see that it's published, or that it wasn't.
   const close = async () => {
+    if (refreshing) return;
     if (!busy) return onClose();
     if (await askConfirm("Stop publishing?", "It's still being sent. Your words and photos stay here, so you can publish it later.", "Stop", true)) sending.current?.abort();
   };
@@ -202,50 +239,83 @@ function PublishForm({draft, board, current, title, onClose, onProjectOpened, on
       e.preventDefault();
       e.stopPropagation();
       setDropping(false);
+      expand();
+      setFull(false);
       void addPhotos([...e.dataTransfer.files]).then(setPhotoProblems);
     },
   };
 
   return (
     <div className={cx("publish-drop", dropping && "is-dropping")} {...dropped}>
-      <Modal title={title} className="publish-card is-wide" onClose={() => void close()} onEscape={posing ? () => setPosing(false) : undefined}>
+      <Modal title={title} className={cx("publish-card is-wide", full && "is-previewing")} onClose={() => void close()}
+        onEscape={posing ? () => setPosing(false) : full ? () => setFull(false) : undefined}>
         {posing && <BoardPoser board={board} pose={draft.photos.find(photo => photo.render)?.render?.pose} onDone={() => setPosing(false)}/>}
         <div className="publish-body" hidden={posing} inert={busy}>
           <div className="publish-form">
             <BoardOfPost changed={changed} draft={draft} board={current} onProjectOpened={onProjectOpened}/>
-            <section className="post-field">
-              <div className="post-field-head">
-                <h3>Pictures</h3>
-                <span className="share-note">The first is the cover. Nothing beats a photo of the real thing.</span>
-              </div>
-              <PostPictures photos={draft.photos} problems={photoProblems} onProblems={setPhotoProblems} onPose={() => setPosing(true)}/>
-            </section>
             <TextField id="postTitle" label="Title" value={draft.title} limit={POST_LIMITS.title} className="is-title"
               placeholder="Stereo amplifier that doesn't hum" onChange={title => changeDraft({title})}/>
             <TextField id="postSummary" label="In one line" hint="What it does, for the gallery and search results." value={draft.summary} limit={POST_LIMITS.summary}
               placeholder="Two channels of 14 W on one perfboard, with a star ground." onChange={summary => changeDraft({summary})}/>
-            <section className="post-field"><PostStory story={draft.story} board={board} needsStory={!realPhotos(draft)}/></section>
-            <section className="post-field">
-              <label htmlFor="postTags">Tags</label>
-              <PostTags draft={draft} board={board}/>
-            </section>
-            <label className={cx("post-built", draft.built && "is-on")}>
-              <input type="checkbox" checked={draft.built} onChange={e => changeDraft({built: e.target.checked})}/>
+            <fieldset className="post-stages">
+              <legend>Project status</legend>
+              {BUILD_STAGES.map(stage => (
+                <label key={stage} className={`stage-${stage}`}>
+                  <input type="radio" name="postStage" checked={draft.stage === stage} onChange={() => changeDraft({stage})}/>
+                  <span>{STAGE_LABELS[stage]}</span>
+                  <small>{stage === "progress" ? "Still designing" : stage === "ready" ? "Design complete, untested" : "Assembled and tested"}</small>
+                </label>
+              ))}
+            </fieldset>
+            <label className={cx("post-built", "stage-feedback", draft.feedback && "is-on")}>
+              <input type="checkbox" checked={draft.feedback} onChange={e => changeDraft({feedback: e.target.checked})}/>
               <i aria-hidden="true"/>
-              <span><strong>I've built it and it works</strong><span>Leave it off for a design nobody has soldered yet.</span></span>
+              <span><strong>{FEEDBACK_LABEL}</strong><span>Invite suggestions at any stage.</span></span>
             </label>
-            <TextField id="postAuthor" label="Your name" hint="Shown with your builds. Your Google name and email never are." value={draft.author}
+            {draft.feedback && <TextField id="postQuestion" label="What would you like help with?" hint="Optional"
+              limit={{min: 0, max: POST_LIMITS.question}} value={draft.question ?? ""} placeholder="Is the grounding around U1 correct?"
+              onChange={question => changeDraft({question})}/>}
+            {!draft.post && draft.projectId && readProjectPost(draft.projectId).remixOf &&
+              <p className="share-note">This copy will credit the original community build if it’s still public.</p>}
+            <TextField id="postAuthor" label="Your name" hint="Public on all your builds." value={draft.author}
               limit={POST_LIMITS.author} placeholder="Ada" onChange={author => changeDraft({author})}/>
+            <button type="button" className="post-customize" aria-expanded={custom} aria-controls="postExtras" onClick={() => custom ? setCustom(false) : expand()}>
+              <Icon name="pencil"/>
+              <span><strong>Customize post</strong>
+                <small>{draft.photos.length} {draft.photos.length === 1 ? "picture" : "pictures"} · {draft.story.trim() ? "Story included" : "Add a story"} · {draft.tags.length} {draft.tags.length === 1 ? "tag" : "tags"}</small>
+              </span>
+              <Icon name={custom ? "chevron-up" : "chevron-down"}/>
+            </button>
+            <div className="post-extras" id="postExtras" hidden={!custom}>
+              <section className="post-field">
+                <div className="post-field-head">
+                  <h3>Pictures</h3>
+                  <span className="share-note">The first is the cover. Photos are optional.</span>
+                </div>
+                <PostPictures photos={draft.photos} problems={photoProblems} onProblems={setPhotoProblems} onPose={() => setPosing(true)}/>
+              </section>
+              <section className="post-field"><PostStory story={draft.story} photos={draft.photos}/></section>
+              <section className="post-field">
+                <label htmlFor="postTags">Tags</label>
+                <PostTags draft={draft} board={board}/>
+              </section>
+            </div>
+            <p className="share-note">Publishing shares a copy of the project, including its wiring, parts list and build guide.</p>
           </div>
           <aside className="publish-aside">
-            <PostCard cover={draft.photos[0]?.url} boardType={facts.type} built={draft.built} title={words.title} summary={words.summary} author={words.author}/>
-            <Checklist draft={draft} parts={parts}/>
-            <p className="share-note">
-              The page also has the board in 3D, its wiring, its parts list and step by step build guide, all made for you.
-            </p>
+            <div className="preview-tools">
+              <strong>Private preview</strong>
+              <SegmentedControl options={VIEWS} value={mode} onChange={setMode}/>
+              <button type="button" className="btn expand-preview" onClick={() => setFull(!full)}>
+                <Icon name={full ? "pencil" : "eye"}/>{full ? "Back to edit" : "Full preview"}
+              </button>
+            </div>
+            <Suspense fallback={<p role="status">Loading preview…</p>}>
+              <Preview revising={draft.updateBoard && changed} full={full} draft={draft} board={board} mode={mode}/>
+            </Suspense>
           </aside>
         </div>
-        <PublishFooter updatingBoard={draft.updateBoard && changed} draft={draft} sent={sent} problem={problem} hidden={posing} onPublish={() => void publish()} onRestart={onProjectOpened}/>
+        <PublishFooter reload={conflict ? () => void loadLatest() : undefined} refreshing={refreshing} full={full} onToggle={() => setFull(!full)} onClose={() => void close()} updatingBoard={draft.updateBoard && changed} draft={draft} sent={sent} problem={problem} hidden={posing} onPublish={() => void publish()} onRestart={onProjectOpened}/>
       </Modal>
     </div>
   );
@@ -275,25 +345,6 @@ function TextField({id, label, hint, value, limit, placeholder, className, onCha
   );
 }
 
-// What it needs to be published, and what would make it better: LEDs that light up as it's done.
-function Checklist({draft, parts}: {draft: PostDraft; parts: number}) {
-  const checks = postChecks(tidyPostText(draft), {photos: realPhotos(draft), parts}).filter(check => check.field !== "board");
-  return (
-    <ul className="post-checks">
-      {checks.map(check => (
-        <li key={check.label}>
-          <button type="button" className={cx(check.done && "is-done", check.needed && "is-needed")} onClick={() => showField(check.field)}>
-            <i aria-hidden="true"/>
-            <span>{check.label}</span>
-            <span className="sr-only">{check.done ? "done" : "to do"}</span>
-            {!check.needed && !check.done && <em>makes it better</em>}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 // A build that's published already: whether its board is replaced by the project's as it is now.
 function BoardOfPost({draft, changed, board, onProjectOpened}: {changed: boolean; draft: PostDraft; board: ProjectFile; onProjectOpened: () => void}) {
   const {post, projectId, updateBoard} = draft;
@@ -303,7 +354,7 @@ function BoardOfPost({draft, changed, board, onProjectOpened}: {changed: boolean
   const {parts, wires} = boardFacts(board);
   const canReplace = changed && current && parts >= POST_LIMITS.parts && !boardProblem(board);
   if (projectId && !changed) {
-    return <p className="share-note post-board-note"><Icon name="check"/>The published board is up to date.</p>;
+    return <p className="share-note post-board-note"><Icon name="check"/>The published board is up to date (version {post.revision ?? 1}).</p>;
   }
   return (
     <section className="post-field">
@@ -326,11 +377,25 @@ function BoardOfPost({draft, changed, board, onProjectOpened}: {changed: boolean
           </span>
         </label>
       )}
+      {changed && updateBoard && (
+        <div className="post-revision">
+          <label htmlFor="postRevision">Version {(post.revision ?? 1) + 1} · What changed? <small>Optional</small></label>
+          <input id="postRevision" className="post-input" type="text" maxLength={POST_LIMITS.revisionNote}
+            placeholder="Moved R1 and corrected the LED polarity" value={draft.revisionNote ?? ""}
+            onChange={event => changeDraft({revisionNote: event.target.value})}/>
+          <p className="share-note">Comments stay with their original version. {post.status === "live" && "The previous board will remain public in version history."}</p>
+        </div>
+      )}
     </section>
   );
 }
 
-function PublishFooter({draft, updatingBoard, sent, problem, hidden, onPublish, onRestart}: {
+function PublishFooter({draft, updatingBoard, sent, problem, hidden, onPublish, onRestart, full, onToggle, onClose, reload, refreshing}: {
+  reload?: () => void;
+  refreshing: boolean;
+  full: boolean;
+  onToggle: () => void;
+  onClose: () => void;
   draft: PostDraft;
   updatingBoard: boolean;
   sent?: number;
@@ -340,8 +405,9 @@ function PublishFooter({draft, updatingBoard, sent, problem, hidden, onPublish, 
   onRestart: () => void;
 }) {
   const status = useEditor(() => AccountState.status);
+  const saveStatus = useEditor(() => BuildPostState.saveStatus);
   const preparing = useEditor(() => BuildPostState.preparing > 0);
-  const busy = sent !== undefined;
+  const busy = sent !== undefined || refreshing;
 
   const startOver = async () => {
     if (await askConfirm("Start again?", draft.post ? "What you've changed here will be gone. The published build stays as it is." : "What you've written and the photos here will be gone.", "Start again", true)) {
@@ -352,18 +418,23 @@ function PublishFooter({draft, updatingBoard, sent, problem, hidden, onPublish, 
 
   return (
     <div className="modal-footer publish-footer" hidden={hidden}>
-      {busy ? (
+      {!busy && <button type="button" className="btn btn-quiet back-designer" onClick={onClose}><Icon name="chevron-left"/>Back to designer</button>}
+      {refreshing ? <span role="status">Loading the latest build…</span> : sent !== undefined ? (
         <div className="publish-progress" role="status">
           <span>{sent < 1 ? `Sending your build… ${Math.round(sent * 100)}%` : "Making its page…"}</span>
           <i><b style={{width: `${Math.max(4, sent * 100)}%`}}/></i>
         </div>
       ) : problem ? <span className="share-note is-warning" role="alert">{problem}</span> : (
         <span className="share-note">
-          {!draft.projectId ? "Save your changes before leaving this build. " : status === "signed-in" ? "Draft text is saved here. Photos stay until you switch builds or reload. " : "It's all kept here while you sign in. "}
+          {!draft.projectId && !draft.post ? "Draft stays in this tab. " : saveStatus === "error" ? "Couldn’t save this draft locally. "
+            : saveStatus === "saving" ? "Saving… " : saveStatus === "saved" ? "Draft saved on this device. " : "Private draft. "}
           <button type="button" className="share-text-btn" onClick={() => void startOver()}>Start again</button>
         </span>
       )}
-      {status === "signed-out" ? <GoogleButton source="publish"/> : (
+      {!busy && <button className="btn narrow-preview" type="button" onClick={onToggle}><Icon name={full ? "pencil" : "eye"}/>{full ? "Edit" : "Preview"}</button>}
+      {status === "signed-out" ? <GoogleButton source="publish"/> : reload ? (
+        <button type="button" className="btn-primary publish-btn" disabled={busy || preparing} onClick={reload}>Load latest</button>
+      ) : (
         <button type="button" className="btn-primary publish-btn" disabled={busy || preparing || status === "checking"} onClick={onPublish}>
           {!draft.post ? "Publish it" : updatingBoard ? "Update board and post" : "Save post"}
         </button>

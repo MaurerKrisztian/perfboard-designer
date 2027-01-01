@@ -137,7 +137,13 @@ async function apply(env: BuildPostsOn, posts: Posts, before: Row[], status: Com
   const now = Date.now();
   if (before.length) {
     await posts.db.batch(before.flatMap((comment): Statement[] => [
-      ["UPDATE comments SET status = ?, reviewedAt = ?, reports = 0, publishedAt = CASE WHEN ? = 'live' THEN coalesce(publishedAt, ?) ELSE publishedAt END WHERE id = ?",
+      // A newer confirmation may have replaced a removed one. Restore the comment without counting the reader twice.
+      [`UPDATE comments SET status = ?1, reviewedAt = ?2, reports = 0,
+        publishedAt = CASE WHEN ?3 = 'live' THEN coalesce(publishedAt, ?4) ELSE publishedAt END,
+        made = CASE WHEN made = 1 AND status = 'removed' AND ?1 = 'live' AND EXISTS (
+          SELECT 1 FROM comments other WHERE other.postId = comments.postId AND other.authorId = comments.authorId
+            AND other.made = 1 AND other.status != 'removed'
+        ) THEN 0 ELSE made END WHERE id = ?5`,
         status, now, status, now, comment.id],
       ["UPDATE commentReports SET closedAt = ? WHERE commentId = ? AND closedAt IS NULL", now, comment.id],
       entry(who, ACTIONS[comment.status][status], comment),

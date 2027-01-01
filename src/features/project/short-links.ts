@@ -9,7 +9,10 @@ import {readShortLinks, SavedShortLink, writeShortLinks} from "./project-store";
 // catalog of them rather than anything about this board. FNV-1a: a mistake here would only mislabel
 // a link, so it needn't be a cryptographic hash (and those are asynchronous, and need https).
 export function boardFingerprint(project: ProjectFile): string {
-  const text = JSON.stringify({...project, customIcs: undefined});
+  return textFingerprint(JSON.stringify({...project, customIcs: undefined}));
+}
+
+export function textFingerprint(text: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);

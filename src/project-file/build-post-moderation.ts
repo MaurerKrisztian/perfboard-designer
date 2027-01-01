@@ -1,4 +1,4 @@
-import {CommentStatus, PostPhoto, PostStatus, ReactionCounts, ReportReason} from "./build-post";
+import {BuildLabels, CommentStatus, PostPhoto, PostStatus, ReactionCounts, ReportReason} from "./build-post";
 
 // Looking after build posts (docs/build-posts.md): what the moderation page (moderate/) and the server
 // send each other. Pure, like the rest of this folder, and separate from build-post.ts as only the
@@ -80,12 +80,13 @@ export interface ModeratedAuthor {
   comments: number;
 }
 
-export interface ModeratedPost {
+export interface ModeratedPost extends BuildLabels {
   id: string;
   url: string;
   title: string;
   summary: string;
   story: string;
+  revisionNote?: string;
   tags: string[];
   built: boolean;
   photos: (PostPhoto & {url: string; smallUrl: string})[];

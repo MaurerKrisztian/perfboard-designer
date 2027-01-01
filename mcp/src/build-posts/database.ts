@@ -75,6 +75,42 @@ const VERSIONS: string[][] = [[
 ], [
   "ALTER TABLE comments ADD COLUMN images TEXT NOT NULL DEFAULT '[]'",
   "ALTER TABLE comments ADD COLUMN imageHash TEXT NOT NULL DEFAULT ''",
+], [
+  // The old built flag stays readable by older clients. No other board was explicitly marked ready.
+  "ALTER TABLE posts ADD COLUMN stage TEXT NOT NULL DEFAULT 'progress'",
+  "ALTER TABLE posts ADD COLUMN feedback INTEGER NOT NULL DEFAULT 0",
+  "UPDATE posts SET stage = 'built' WHERE built = 1",
+], [
+  "ALTER TABLE posts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1",
+  "ALTER TABLE posts ADD COLUMN revisionAt INTEGER",
+  "ALTER TABLE posts ADD COLUMN revisionNote TEXT NOT NULL DEFAULT ''",
+  `CREATE TABLE boardRevisions (
+    postId TEXT NOT NULL, revision INTEGER NOT NULL, board TEXT NOT NULL, revisionAt INTEGER NOT NULL, revisionNote TEXT NOT NULL,
+    PRIMARY KEY (postId, revision)
+  ) WITHOUT ROWID`,
+  "ALTER TABLE comments ADD COLUMN revision INTEGER NOT NULL DEFAULT 1",
+  "ALTER TABLE comments ADD COLUMN fixedIn INTEGER",
+  // Before versioning, a newer edit could already have replaced the board a comment referred to.
+  "UPDATE comments SET revision = 0 WHERE createdAt < (SELECT updatedAt FROM posts WHERE posts.id = comments.postId)",
+], [
+  "ALTER TABLE posts ADD COLUMN question TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE posts ADD COLUMN remixOf TEXT",
+  "CREATE INDEX remixSource ON posts(remixOf)",
+  "ALTER TABLE comments ADD COLUMN replyTo TEXT",
+  "ALTER TABLE comments ADD COLUMN pin TEXT",
+  "ALTER TABLE comments ADD COLUMN made INTEGER NOT NULL DEFAULT 0",
+  "CREATE INDEX communityMakes ON comments(postId, made, status, authorId)",
+  "CREATE UNIQUE INDEX oneMake ON comments(postId, authorId) WHERE made = 1 AND status != 'removed'",
+  `CREATE TABLE follows (
+    sub TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, since INTEGER NOT NULL, seen INTEGER NOT NULL,
+    PRIMARY KEY (sub, kind, target)
+  ) WITHOUT ROWID`,
+  "CREATE INDEX followsByTarget ON follows(kind, target)",
+  `CREATE TABLE bookmarks (
+    sub TEXT NOT NULL, postId TEXT NOT NULL, collection TEXT NOT NULL, added INTEGER NOT NULL,
+    PRIMARY KEY (sub, postId)
+  ) WITHOUT ROWID`,
+  "CREATE INDEX bookmarksByPost ON bookmarks(postId)",
 ]];
 
 export type SqlValue = string | number | null;
@@ -136,7 +172,7 @@ export class PostsDatabase {
     try {
       return await question();
     } catch (err) {
-      if (!/no such (table|column)|has no column/i.test(message(err))) throw err;
+      if (!/no such (table|column)|has no column|no such index/i.test(message(err))) throw err;
       await updateTables(this.db);
       return question();
     }

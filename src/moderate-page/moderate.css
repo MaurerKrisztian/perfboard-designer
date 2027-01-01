@@ -1,5 +1,5 @@
 /* Looking after the builds people publish (moderate/index.html), on the editor's own styles (src/style.css). The
-   reactions' and statuses' colours are the builds site's (mcp/src/build-posts/site/site.css). */
+   reactions' and statuses' colours are the builds site's (src/build-page/site.css). */
 .desk-page {
   --nice: 255 178 58;
   --clean: 74 232 128;

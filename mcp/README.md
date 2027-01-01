@@ -578,7 +578,7 @@ also need resvg's WebAssembly, which the build copies beside them as `dist/resvg
 with the Worker), and fonts, since resvg can't use the system's: Noto Sans and Noto Sans Mono,
 cut down to the characters boards use, in `fonts/` (SIL Open Font License; `fonts/README.md`
 says how to remake them). The Worker's bundle also has the builds site's style, script and fonts
-(`fonts/site/`), so it serves them itself.
+(`../src/build-page/fonts/`), so it serves them itself.
 
 | Command | What it does |
 | --- | --- |

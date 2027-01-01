@@ -65,9 +65,9 @@ const {outputFiles: [siteScript]} = await build({
   target: "es2022",
   logLevel: "warning",
 });
-const {code: siteStyle} = await transform(read("./src/build-posts/site/site.css"), {loader: "css", minify: true, target: ["chrome111", "safari16.4", "firefox113"]});
+const {code: siteStyle} = await transform(read("../src/build-page/site.css"), {loader: "css", minify: true, target: ["chrome111", "safari16.4", "firefox113"]});
 const {code: consentScript} = await transform(read("../assets/consent.js"), {loader: "js", minify: true, target: "es2020"});
-const SITE_FONT_DIR = "./fonts/site/";
+const SITE_FONT_DIR = "../src/build-page/fonts/";
 const fingerprint = content => createHash("sha256").update(content).digest("hex").slice(0, 10);
 const textAsset = (type, text) => ({hash: fingerprint(text), type: `${type}; charset=utf-8`, text});
 const fileAsset = (type, path) => {

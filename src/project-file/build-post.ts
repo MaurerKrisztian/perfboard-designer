@@ -20,14 +20,15 @@ export const POST_LIMITS = {
   // Shown on cards and as the page's description in search results, which cut it off about here.
   summary: {min: 20, max: 170},
   story: {max: 20_000},
-  // A story this long stands without a photo: a page with neither says nothing a reader or a search
-  // engine would come for.
-  storyWithoutPhoto: 200,
+  // Informational moderation flag only. A story and a real photo are both optional.
+  shortStory: 200,
   author: {min: 2, max: 40},
   tags: 5,
   tagLength: 24,
   photos: 6,
   caption: 140,
+  revisionNote: 240,
+  question: 220,
   // The longest side of a photo as it's kept, and of its small copy for cards, in px.
   photoSide: 1600,
   smallPhotoSide: 800,
@@ -131,9 +132,31 @@ export interface PostPhoto {
 // request's `photo-<file>` and `small-<file>` parts.
 export type SentPhoto = {caption?: string; render?: true} & ({name: string} | {file: number});
 
-// What an author writes, sent as the `post` part of a multipart request, with the board's project
-// file as its `board` part and the picture shown with links as its `preview` part.
-export interface PostText {
+// The author's project status is independent of the post's moderation status.
+export const BUILD_STAGES = ["progress", "ready", "built"] as const;
+export type BuildStage = typeof BUILD_STAGES[number];
+export const STAGE_LABELS: Record<BuildStage, string> = {
+  progress: "Work in progress", ready: "Ready to build", built: "Built and working",
+};
+export const FEEDBACK_LABEL = "Looking for feedback";
+
+export function isBuildStage(value: unknown): value is BuildStage {
+  return BUILD_STAGES.some(stage => stage === value);
+}
+
+// Never infer readiness from an older post that didn't claim to work.
+export function buildStage(raw: {stage?: unknown; built?: unknown}): BuildStage {
+  return isBuildStage(raw.stage) ? raw.stage : raw.built === true ? "built" : "progress";
+}
+
+export interface BuildLabels {
+  question?: string;
+  stage: BuildStage;
+  feedback: boolean;
+}
+
+// What an author writes, sent as the `post` part of a multipart request.
+export interface PostText extends BuildLabels {
   title: string;
   summary: string;
   // The small part of Markdown descriptions use (description.ts).
@@ -141,18 +164,30 @@ export interface PostText {
   tags: string[];
   // The public name on every post of this account.
   author: string;
-  // The board was soldered and works, rather than only designed.
+  // Legacy clients read the stage as a boolean. Always derived from stage when sending.
   built: boolean;
 }
 
+export interface BoardRevision {
+  revision: number;
+  revisionAt: number;
+  revisionNote: string;
+}
+
 export interface SentPost extends PostText {
+  // Both are required when editing. Text, status and photo edits only advance updatedAt.
+  baseRevision?: number;
+  baseUpdatedAt?: number;
+  remixOf?: string;
+  revisionNote?: string;
   photos: SentPhoto[];
   // The editor's id of the project it was made from, so any device can offer to update the post.
   projectId?: string;
 }
 
 // A post as its author's own list shows it (GET /account/builds).
-export interface OwnPost {
+export interface OwnPost extends BuildLabels {
+  revision?: number;
   id: string;
   url: string;
   title: string;
@@ -177,6 +212,7 @@ export interface OwnPost {
 
 // One of them with everything it takes to change it (GET /account/builds/<id>).
 export interface EditablePost extends OwnPost, PostText {
+  revisions?: BoardRevision[];
   // The published snapshot, even if a different project is open in the editor.
   board: ProjectFile;
   photos: (PostPhoto & {url: string; smallUrl: string})[];
@@ -341,6 +377,8 @@ const severalLines = (value: unknown) => typeof value === "string"
   ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, "").replace(/\n{4,}/g, "\n\n\n").trim()
   : "";
 
+export const keptRevisionNote = (value: unknown) => oneLine(value, POST_LIMITS.revisionNote);
+
 // A caption as it's kept.
 export const keptCaption = (value: unknown) => oneLine(value, POST_LIMITS.caption) || undefined;
 
@@ -353,7 +391,10 @@ export function tidyPostText(raw: Partial<Record<keyof PostText, unknown>>): Pos
     story: severalLines(raw.story).slice(0, POST_LIMITS.story.max),
     tags: keptTags(raw.tags),
     author: keptAuthorName(raw.author),
-    built: raw.built === true,
+    stage: buildStage(raw),
+    feedback: raw.feedback === true,
+    question: raw.feedback === true ? oneLine(raw.question, POST_LIMITS.question) : "",
+    built: buildStage(raw) === "built",
   };
 }
 
@@ -390,10 +431,6 @@ export function postChecks(text: PostText, {photos, parts}: {photos: number; par
     {field: "board", label: `A board with at least ${POST_LIMITS.parts} parts`, done: parts >= POST_LIMITS.parts, needed: true},
     {field: "title", label: "A title", done: text.title.length >= title.min, needed: true},
     {field: "summary", label: "One line that says what it does", done: text.summary.length >= summary.min, needed: true},
-    {
-      field: story ? "story" : "photos", label: `A real photo or ${POST_LIMITS.storyWithoutPhoto} characters of story`,
-      done: photos > 0 || story >= POST_LIMITS.storyWithoutPhoto, needed: true,
-    },
     {field: "author", label: "The name to show with it", done: text.author.length >= author.min, needed: true},
     {field: "photos", label: "A photo of the finished build", done: photos > 0, needed: false},
     {field: "story", label: "How it works and what you learned", done: story >= 400, needed: false},
@@ -411,7 +448,7 @@ export function postProblem(text: PostText, on: {photos: number; parts: number})
     case "title": return `Give it a title of at least ${POST_LIMITS.title.min} characters.`;
     case "summary": return `Say in one line what it does, in at least ${POST_LIMITS.summary.min} characters.`;
     case "author": return `Add the name to show with it, at least ${POST_LIMITS.author.min} characters long.`;
-    default: return `Add a real photo or write at least ${POST_LIMITS.storyWithoutPhoto} characters of story. The 3D picture doesn't count as a photo.`;
+    default: return missing.label;
   }
 }
 

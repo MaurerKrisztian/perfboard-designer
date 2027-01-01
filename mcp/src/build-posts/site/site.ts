@@ -30,6 +30,10 @@ export class Site {
   openCopy = (post: Pick<PostCard, "id" | "title">) => `${this.editor}#${this.fragment(post)}`;
   buildGuide = (post: Pick<PostCard, "id" | "title">) => `${this.page("view/")}#${this.fragment(post)}&guide=1`;
   threeD = (post: Pick<PostCard, "id" | "title">) => `${this.page("embed/")}#${this.fragment(post)}`;
+  revision = (post: Pick<PostCard, "id" | "title">, version: number) => {
+    const file = this.url(`/boards/${post.id}/v${version}.json`);
+    return this.page("view/") + "#" + makeHostedShareFragment(file, `${post.title} · Version ${version}`);
+  };
   // Where a build is published from.
   publish = () => `${this.editor}#publish`;
   // Where readers sign in and out, to react and comment, as this site has no accounts of its own; and the page of it to

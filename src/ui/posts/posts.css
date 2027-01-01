@@ -1,5 +1,5 @@
 /* Publishing a build, and the builds published (src/ui/posts/). The card and its LEDs look as they do on the builds
-   site (mcp/src/build-posts/site/site.css), whose light colours these are. */
+   site (src/build-page/site.css), whose light colours these are. */
 .publish-card,
 .my-builds-card {
   --nice: 255 178 58;
@@ -23,42 +23,205 @@
   display: contents;
 }
 
-.publish-card.is-wide {
-  max-width: 1080px;
-  height: min(90vh, 960px);
+.modal-overlay:has(> .publish-card.is-wide) {
+  padding: 0;
 }
 
-/* Written on the left, seen on the right: each scrolls by itself. */
+.publish-card.is-wide {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+
 .publish-body {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) 21rem;
+  grid-template-columns: clamp(410px, 35%, 560px) minmax(0, 1fr);
   min-height: 0;
 }
 
 .publish-body[hidden],
-.publish-footer[hidden] {
+.publish-footer[hidden],
+.publish-footer .narrow-preview,
+.is-previewing .publish-form {
   display: none;
 }
 
 .publish-form,
-.publish-aside {
+.publish-aside,
+.post-extras:not([hidden]) {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
-  padding: 1.25rem;
+  min-width: 0;
+}
+
+.publish-form, .post-extras {
+  gap: 1rem;
 }
 
 .publish-form {
-  gap: 1.35rem;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem;
+}
+
+.post-extras {
+  flex: none;
+  scroll-margin-top: 1.25rem;
 }
 
 .publish-aside {
-  gap: 1rem;
   border-left: 1px solid var(--line);
-  background-color: var(--ink-0);
+  background: var(--ink-0);
 }
+
+.preview-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.7rem 1.2rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--ink-1);
+}
+
+.preview-tools strong {
+  margin-right: auto;
+  font-size: 0.94rem;
+  color: var(--silk-dim);
+}
+
+.preview-tools .board-switch button {
+  flex: auto;
+  white-space: nowrap;
+  padding-inline: 0.7rem;
+}
+
+.preview-frame {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  text-align: center;
+}
+
+.preview-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  border: 0;
+}
+
+.preview-frame iframe[hidden] { display: none; }
+
+.preview-frame.is-mobile {
+  padding: 0.85rem;
+  background: var(--holes) 0 0 / 18px 18px;
+}
+
+.preview-frame.is-mobile iframe {
+  max-width: 390px;
+  border-radius: 1.2rem;
+  outline: 1px solid var(--line-strong);
+}
+
+.is-previewing .publish-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.is-previewing .preview-frame.is-page iframe {
+  min-width: 1050px;
+}
+
+.stage-progress { --stage-color: #82bfff; }
+.stage-ready { --stage-color: #cbadff; }
+.stage-built { --stage-color: #72ed9c; }
+.stage-feedback { --stage-color: #ffda73; }
+
+.post-stages {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.post-stages legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.post-stages label, button.post-customize {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.65rem 0.8rem;
+  color: var(--silk);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.post-stages label:has(:checked) {
+  border-color: var(--stage-color);
+  background: color-mix(in srgb, var(--stage-color) 8%, transparent);
+}
+
+.post-stages input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--stage-color);
+  width: 1rem;
+  height: 1rem;
+}
+
+.post-stages label > span {
+  color: var(--stage-color);
+  font-weight: 600;
+}
+
+.post-stages small, .post-customize small {
+  margin-left: auto;
+  color: var(--silk-dim);
+  font-size: 0.82rem;
+}
+
+button.post-customize {
+  background: var(--ink-2);
+  text-align: left;
+}
+
+.post-customize span { flex: 1; }
+.post-customize small { display: block; margin-top: 0.2rem; }
+.post-customize .icon { color: var(--copper-hi); }
+.post-customize:hover { border-color: var(--copper-line); }
+.post-built.stage-feedback.is-on { --clean: 255 218 115; }
+
+.story-tools {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.story-tools button, .story-tools select {
+  padding: 0.35rem 0.55rem;
+  font-size: 0.85rem;
+  color: var(--silk);
+  border: 1px solid var(--line-strong);
+  background: var(--ink-2);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.story-tools select { width: 5rem; }
+.story-tools button:hover { border-color: var(--copper-line); }
 
 .is-dropping .publish-form {
   box-shadow: inset 0 0 0 2px var(--copper);
@@ -91,14 +254,6 @@
   color: var(--silk-dim);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
-}
-
-#postStoryMode {
-  margin-left: auto;
-}
-
-#postStoryMode button {
-  padding: 0.2rem 0.7rem;
 }
 
 input.post-input,
@@ -134,14 +289,6 @@ textarea.post-story {
   max-height: 60vh;
   border-radius: var(--radius-m);
   field-sizing: content;
-}
-
-.post-story-read {
-  min-height: 11rem;
-  max-height: none;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
 }
 
 .publish-form code {
@@ -587,32 +734,35 @@ input.post-input:focus {
   height: 2.5rem;
 }
 
-.post-card-board,
-.post-card-built {
-  position: absolute;
-  bottom: 0.7rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+.post-card-board, .build-labels > span {
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
-  background-color: rgb(7 14 11 / 0.82);
+  background-color: rgb(7 14 11 / 0.92);
   font-size: 0.8rem;
   font-weight: 600;
 }
 
 .post-card-board {
+  position: absolute;
+  top: 0.7rem;
   left: 0.7rem;
 }
 
-.post-card-built {
-  right: 0.7rem;
-  color: rgb(var(--clean));
+.build-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
-.post-card-built .icon {
-  width: 14px;
-  height: 14px;
+.build-labels > span {
+  color: var(--stage-color);
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--stage-color) 40%, transparent);
+}
+
+.post-card-picture .build-labels {
+  position: absolute;
+  inset: auto 0.7rem 0.7rem;
 }
 
 .post-card-text {
@@ -704,73 +854,6 @@ input.post-input:focus {
 .led-clean { --glow: var(--clean); }
 .led-clever { --glow: var(--clever); }
 .led-want { --glow: var(--want); }
-
-/* ---- What it still needs ---- */
-
-.post-checks {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.post-checks button {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.6rem;
-  width: 100%;
-  padding: 0.3rem 0.35rem;
-  background: none;
-  border: 0;
-  color: var(--silk-dim);
-  font-size: 0.9rem;
-  font-weight: 400;
-  text-align: left;
-  cursor: pointer;
-}
-
-.post-checks button > span {
-  flex: 1;
-}
-
-.post-checks button:hover {
-  background-color: var(--ink-2);
-  color: var(--silk);
-}
-
-.post-checks i {
-  flex: none;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  background-color: #2b332f;
-}
-
-.post-checks .is-needed i {
-  background-color: rgb(var(--nice));
-  box-shadow: 0 0 8px 1px rgb(var(--nice) / 0.45);
-}
-
-.post-checks .is-needed {
-  color: var(--silk);
-}
-
-.post-checks .is-done i {
-  background-color: rgb(var(--clean));
-  box-shadow: 0 0 9px 1px rgb(var(--clean) / 0.6);
-}
-
-.post-checks .is-done {
-  color: var(--silk-dim);
-}
-
-.post-checks em {
-  color: var(--silk-faint);
-  font-size: 0.78rem;
-  font-style: normal;
-}
 
 /* ---- Sending it ---- */
 
@@ -1043,30 +1126,21 @@ button.publish-btn {
 
 /* ---- On a phone: one column, all of the screen ---- */
 
+@media (max-width: 1110px) {
+  .preview-tools strong { display: none; }
+  .preview-tools { justify-content: space-between; }
+}
+
 @media (max-width: 860px) {
-  .publish-card.is-wide {
-    height: auto;
-  }
-
-  .publish-body {
-    display: block;
-    overflow-y: auto;
-  }
-
-  .publish-form,
-  .publish-aside {
-    overflow: visible;
-  }
-
-  .publish-aside {
-    border-top: 1px solid var(--line);
-    border-left: 0;
-  }
-
-  .publish-aside .post-card {
-    width: min(100%, 21rem);
-    margin: 0 auto;
-  }
+  .preview-frame.is-mobile { padding: 0; background: var(--ink-0); }
+  .preview-frame.is-mobile iframe { border-radius: 0; }
+  .publish-body { grid-template-columns: minmax(0, 1fr); }
+  .publish-card:not(.is-previewing) .publish-aside,
+  .preview-tools .expand-preview { display: none; }
+  .publish-footer .narrow-preview { display: inline-flex; }
+  .preview-tools { justify-content: center; }
+  .publish-form { padding: 1rem; }
+  .publish-footer .back-designer { display: none; }
 
   .published {
     grid-template-columns: minmax(0, 1fr);
@@ -1095,17 +1169,8 @@ button.publish-btn {
 }
 
 @media (max-width: 580px) {
-  .modal-overlay:has(> .publish-card.is-wide) {
-    padding: 0;
-  }
-
-  .publish-card.is-wide {
-    height: 100dvh;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-  }
-
+  .post-stages label { flex-wrap: wrap; gap: 0.3rem 0.5rem; }
+  .post-stages small { margin-left: 1.5rem; flex-basis: 100%; }
   .post-pictures {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1139,9 +1204,7 @@ button.publish-btn {
     justify-content: center;
   }
 
-  .publish-footer > .share-note {
-    flex-basis: 100%;
-  }
+  .publish-footer > .share-note { font-size: 0.78rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1154,3 +1217,11 @@ button.publish-btn {
     animation: none;
   }
 }
+
+.post-revision {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.post-revision label { font-weight: 600; }
+.post-revision small { color: var(--silk-dim); font-weight: 400; }

@@ -250,9 +250,9 @@ one too: the same circuit and the same parts, checked against the same schematic
   A separate optional guide covers bare wire for solder paths.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
   share one by a live link that always shows its latest version. You never need one.
-- 🏆 **Publish your build**: show it off on [Community builds](https://builds.perfboarddesigner.com/) with
-  your photos, its story and the board itself, which others can spin in 3D, react to, build step by step
-  or open a copy of. You choose the name on it, and can change or delete it at any time.
+- 🏆 **Publish your build** on [Community builds](https://builds.perfboarddesigner.com/).
+  Preview your page and gallery card, choose a project status and ask for feedback at any stage.
+  Readers can spin the board in 3D, build it step by step or open a copy.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the
   [MCP server](#design-boards-with-ai-mcp-server), describe a circuit, and get back a link that
   opens the finished board in the editor.
@@ -548,10 +548,10 @@ schematic as you wire them.
 
 ### Can I show other people what I built?
 
-Yes. Send a share link, or sign in and choose **Share → Publish build** to give it a page of its own
-on [Community builds](https://builds.perfboarddesigner.com/): your photos, how you made it and the
-board, in 3D and to build step by step. Readers can react to it and open a copy of the board. You
-pick the name shown with it, and can change or delete it whenever you like.
+Yes. Send a share link, or choose **Share → Community → Preview my build** to preview a public page
+on [Community builds](https://builds.perfboarddesigner.com/). You can share a work in progress,
+a finished design or a board you’ve tested. Photos and a story are optional. Pick your public name
+and sign in to publish. You can edit or remove your post from **My Builds**.
 
 ### Is there a guide?
 

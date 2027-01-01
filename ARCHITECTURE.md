@@ -515,7 +515,7 @@ src/
     integrations/      the schematic import's dialog and its ways in, for the rest of the UI
     schematic/         the schematic editor's UI: its workspace, panel, palette and dialogs
     simulation/        Simulate mode's UI: its button, what lies over the picture, its panel
-    posts/             publishing a build: the Publish dialog, the card's preview, My builds
+    posts/             publishing a build, live previews and My builds
   state/               the editor core's state, as static fields on plain classes (the "stores")
   interfaces/          shared editor types: dots, lines, placed parts, undo changes
   features/            the editor core: one concern per module, as plain functions
@@ -1509,8 +1509,10 @@ isn't taken for the build guide; on screen it's a *community build*, or just a b
 - Its first picture is the board in 3D, by `src/viewer-3d/turntable.ts`: a board on a stage of its own, also
   the `embed/` page's, and posed by hand in the dialog (`BoardPoser.tsx`). `makerMark()`
   (`src/board-render/maker-mark.ts`) draws an author's mark from their name, on the site and in the preview.
-- The UI is `src/ui/posts/`: `PublishDialog.tsx`, with the card as the gallery will show it beside the
-  fields, and `MyBuildsDialog.tsx`. It's opened from the Share dialog, the File menu, a finished build guide,
+- The UI is `src/ui/posts/`. The full-screen publishing editor shows a private preview of the article or
+  gallery card using `src/build-page/`, shared with the public site. `draft-store.ts` keeps drafts and
+  compressed photos in IndexedDB, keyed by project for new posts and by post for updates.
+  `PublishDialog.tsx` is opened from the Share dialog, the File menu, a finished build guide,
   a project's card and the builds site's links (`open-from-address.ts`: `#publish`, `#my-builds`).
 - Readers react and comment with an account, signing in on the main site's `sign-in/` page, which the builds site opens
   in a small window (`src/sign-in-page/`).

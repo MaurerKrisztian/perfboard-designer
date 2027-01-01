@@ -13,7 +13,7 @@ import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {copyText} from "../lib/copy-text";
 import {Icon3dBoard} from "./ChooseProject";
-import {Leds} from "./PostCard";
+import {Leds, StageBadges} from "./PostCard";
 import {openPublishDialog} from "./PublishDialog";
 import "./posts.css";
 
@@ -113,8 +113,10 @@ function MyBuild({post, news}: {post: OwnPost; news?: {reactions: number; commen
       <div className="my-build-text">
         {gone ? <strong>{post.title}</strong> : <a className="my-build-title" href={post.url} target="_blank" rel="noopener">{post.title}</a>}
         <span className={cx("my-build-status", `is-${post.status}`)} title={about}><i/>{label}</span>
+        {post.stage && <StageBadges stage={post.stage} feedback={post.feedback}/>}
         {post.note && <p className="my-build-note">{post.note}</p>}
         <div className="my-build-counts">
+          {post.revision && post.revision > 1 && <span>Version {post.revision}</span>}
           <span><Leds reactions={post.reactions}/>{!total && "No reactions yet"}{!!news?.reactions && <em>{news.reactions} new</em>}</span>
           {!!post.comments && !gone && (
             <span><a href={`${post.url}#comments`} target="_blank" rel="noopener" title="What readers wrote under it"><Icon name="comment"/>{post.comments.toLocaleString()} {post.comments === 1 ? "comment" : "comments"}</a>{!!news?.comments && <em>{news.comments} new</em>}</span>

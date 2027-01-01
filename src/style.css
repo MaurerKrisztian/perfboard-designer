@@ -3377,7 +3377,7 @@ button.modal-back {
 }
 
 .share-card {
-  max-width: 500px;
+  max-width: 554px;
 }
 
 .share-note {
@@ -3670,7 +3670,6 @@ button.share-another {
 
 /* The way to a page of the board's own (src/ui/posts/), its four reactions lit under the pointer. The same
    in the account dialog, to the builds published. */
-button.share-publish,
 button.account-builds {
   display: flex;
   align-items: center;
@@ -3685,13 +3684,11 @@ button.account-builds {
   cursor: pointer;
 }
 
-button.share-publish:hover,
 button.account-builds:hover {
   background-color: transparent;
   border-color: var(--copper);
 }
 
-.share-publish > span:not(.share-publish-leds),
 .account-builds > span {
   display: flex;
   flex: 1;
@@ -3699,7 +3696,6 @@ button.account-builds:hover {
   gap: 0.1rem;
 }
 
-.share-publish > span > span,
 .account-builds > span > span {
   color: var(--silk-dim);
   font-size: 0.85rem;
@@ -3712,12 +3708,44 @@ button.account-builds:hover {
   font-weight: 600;
 }
 
-.share-publish .icon,
 .account-builds .icon {
   flex-shrink: 0;
   width: 16px;
   height: 16px;
   color: var(--copper-hi);
+}
+
+.share-feature {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid #29674f;
+  border-radius: 12px;
+  background: linear-gradient(110deg,#133f31 0%,#10291f 75%,#123d2e);
+  color: #f1fbf6;
+}
+.share-feature a { color: #84efb1; font-weight: 600; font-size: .86rem; text-decoration: none; }
+.share-feature a:hover { text-decoration: underline; }
+.share-feature h3 { margin: .3rem 0; font-size: 1.26rem; line-height: 1.18; color: inherit; }
+.share-feature p { margin: 0; color: #c6ddd1; font-size: .9rem; line-height: 1.4; }
+.share-board { flex: 0 0 34%; transform: rotate(-5deg); }
+.share-board :is(canvas,img) { display: block; width: 100%; max-height: 120px; object-fit: contain; filter: drop-shadow(0 7px 7px #0006); }
+.share-perks { display: grid; gap: .55rem; padding: .35rem 0; font-size: .89rem; }
+.share-perks span { display: flex; gap: .65rem; align-items: center; }
+.share-perks .icon { flex: none; color: var(--copper-hi); width: 1.1rem; height: 1.1rem; }
+.share-perks + .share-facts { padding: .85rem 0; border-block: 1px solid var(--line); gap: .32rem .9rem; }
+.share-facts dd.has-history { color: #84efb1; font-weight: 600; }
+.share-preview-action { display: grid; justify-items: center; gap: .45rem; text-align: center; }
+.share-preview-action .btn-primary { display: flex; justify-content: center; width: 100%; gap: .6rem; align-items: center; }
+@media (max-width: 510px) {
+  #shareKind:has(button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .share-board { display: none; }
+  .share-feature { padding: .65rem; }
+  .share-feature h3 { font-size: 1.08rem; }
+  .share-card .modal-body { gap: .6rem; padding: .9rem; }
+  .share-perks { font-size: .84rem; gap: .3rem; }
+  .share-perks + .share-facts { padding: .55rem 0; gap: .25rem .55rem; }
 }
 
 .share-publish-leds {
@@ -3739,7 +3767,7 @@ button.account-builds:hover {
 .share-publish-leds i:nth-child(3) { --glow: 84 168 255; }
 .share-publish-leds i:nth-child(4) { --glow: 255 92 84; }
 
-.share-publish:hover .share-publish-leds i {
+.share-feature:hover .share-publish-leds i {
   box-shadow: 0 0 14px 4px rgb(var(--glow) / 0.75);
 }
 
@@ -6150,4 +6178,98 @@ button.ask-chip:hover {
     top: 54px;
     left: auto;
   }
+}
+
+/* The build published from the open project. */
+.build-menu {
+  flex: none;
+  --build-color: #80dfac;
+}
+.build-menu.changed { --build-color: var(--copper-hi); }
+.build-menu button.menu-trigger,
+.project-badge.project-published {
+  color: var(--build-color, #80dfac);
+  background: #11291f;
+  border: 1px solid #305744;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.project-badge.project-published {
+  top: auto;
+  bottom: 0.55rem;
+  box-shadow: none;
+}
+.build-menu button.menu-trigger {
+  display: flex;
+  align-items: center;
+  font-size: 0.79rem;
+  padding: 0.28rem 0.52rem;
+  margin-left: 0.2rem;
+}
+.build-menu.changed button.menu-trigger {
+  background: #30261b;
+  border-color: var(--copper-line);
+}
+.build-menu button.menu-trigger:is(:hover, [aria-expanded=true]) { border-color: currentColor; }
+.build-menu button.menu-trigger::before {
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.32rem;
+}
+.build-menu svg { width: 0.85rem; height: 0.85rem; margin-left: 0.3rem; }
+.build-label { margin-right: 0.2rem; }
+.build-news {
+  background: #a4d5ff;
+  color: var(--ink-0);
+  font-weight: 700;
+  padding: 0 0.32rem;
+  border-radius: 999px;
+  margin-left: 0.35rem;
+}
+.build-menu-info {
+  display: grid;
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 0.85rem;
+  max-width: 15rem;
+  overflow-wrap: anywhere;
+}
+.build-menu-info span { color: var(--build-color); font-size: 0.78rem; }
+@media (max-width: 1930px) {
+  .app-header:has(.build-menu) .brand-title { display: none; }
+}
+@media (max-width: 1730px) {
+  .app-header:has(.build-menu) .workspace-switch .btn-label { display: none; }
+}
+@media (max-width: 1430px) {
+  .app-header:has(.build-menu) .btn-label { display: none; }
+}
+@media (max-width: 1120px) {
+  .build-label { position: absolute; clip-path: inset(50%); }
+  .app-header:has(.build-menu) .header-actions { gap: 0.25rem; }
+  .app-header:has(.build-menu) .header-actions button { padding-inline: 0.4rem; }
+}
+@media (max-width: 950px) {
+  .app-header:has(.build-menu) .brand-logo { display: none; }
+  .app-header:has(.build-menu) .menu-bar { margin-left: 0; }
+  .app-header:has(.build-menu) button.menu-trigger { padding-inline: 0.35rem; }
+  .build-menu button.menu-trigger { padding: 0.25rem 0.36rem; }
+  .build-menu .menu-trigger svg { display: none; }
+}
+@media (max-width: 768px) {
+  .build-menu .menu-panel { left: auto; right: 0; }
+}
+@media (max-width: 520px) {
+  .build-menu .menu-panel { position: fixed; top: 46px; left: 0.5rem; right: 0.5rem; width: auto; }
+  .app-header:has(.build-menu) .header-actions button { padding-inline: 0.28rem; }
+  .app-header:has(.build-menu) button.project-name-btn { padding-inline: 0.3rem; }
+  .build-menu-info { max-width: none; }
+}
+@media (max-width: 355px) {
+  .app-header:has(.build-menu) { padding-inline: 0.2rem; }
+  .app-header:has(.build-menu) button.menu-trigger { padding-inline: 0.18rem; }
+  .app-header:has(.build-menu) .header-actions { gap: 0.08rem; }
 }

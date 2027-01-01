@@ -608,27 +608,27 @@ i[class^="led-"].is-lit {
   transform: scale(1.045);
 }
 
-.card-board, .card-built {
+.card-board, .card-labels {
   position: absolute;
-  bottom: 0.7rem;
+  left: 0.7rem;
+}
+
+.card-board {
+  top: 0.7rem;
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
-  background: rgb(7 14 11 / 0.82);
+  background: rgb(7 14 11 / 0.88);
   color: var(--silk);
   font-size: 0.82rem;
   font-weight: 600;
 }
 
-.card-board {
-  left: 0.7rem;
-}
-
-.card-built {
+.card-labels {
   right: 0.7rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: rgb(var(--clean));
+  bottom: 0.7rem;
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
 }
 
 .card-text {
@@ -916,10 +916,40 @@ a.by:hover span {
   font-weight: 600;
 }
 
-.badge.is-built {
-  border-color: rgb(var(--clean) / 0.45);
-  background: rgb(var(--clean) / 0.09);
-  color: rgb(var(--clean));
+.label-progress { --label: #82bfff; }
+.label-ready { --label: #cbadff; }
+.label-built { --label: #72ed9c; }
+.label-feedback { --label: #ffda73; }
+
+.stage-filters {
+  margin: -0.75rem 0 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.stage-filters .chip:not(:first-child)::before, .badge[class*="label-"]::before {
+  content: "";
+  background: var(--label);
+  border-radius: 50%;
+  width: 0.52rem;
+  height: 0.52rem;
+}
+
+.badge[class*="label-"], .stage-filters .chip[aria-current]:not(:first-child) {
+  color: var(--label);
+  border-color: color-mix(in srgb, var(--label) 40%, transparent);
+  background: color-mix(in srgb, var(--label) 9%, transparent);
+}
+
+.stage-filters .label-feedback[aria-current]::after {
+  content: "×";
+}
+
+.card-labels .badge {
+  padding: 0.18rem 0.55rem;
+  font-size: 0.82rem;
+  gap: 0.35rem;
+  background: rgb(7 14 11 / 0.93);
 }
 
 .badge.is-reviewed {
@@ -1186,6 +1216,11 @@ code {
 
 .part-ref.is-lit, .part-ref:hover {
   color: var(--lit);
+}
+
+.post-overview {
+  display: grid;
+  gap: 1rem;
 }
 
 .post-tags {
@@ -2406,4 +2441,177 @@ dialog::backdrop {
 .comment-form[data-sending] .comment-attachments {
   pointer-events: none;
   opacity: 0.6;
+}
+
+.story pre {
+  padding: 1rem;
+  overflow: auto;
+  background: var(--ink-1);
+  border-radius: 10px;
+}
+
+.story figure {
+  margin: 1.5rem 0;
+}
+
+.story figure img {
+  display: block;
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.story figcaption {
+  margin-top: 0.4rem;
+  color: var(--silk-dim);
+}
+
+/* Board revisions sit with the status. Their links open the read-only board viewer. */
+.revision-history {
+  margin-top: 1.15rem;
+  background: var(--ink-1);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.revision-history summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  align-items: baseline;
+  padding: 0.9rem 1.15rem;
+  cursor: pointer;
+}
+.revision-history summary span {
+  flex: 1 1 14rem;
+  color: var(--silk-dim);
+}
+.revision-history summary b {
+  margin-left: auto;
+  color: var(--copper-hi);
+}
+.revision-history summary b::after { content: "  ＋"; }
+.revision-history[open] summary b::after { content: "  −"; }
+.revision-history[open] summary span { display: none; }
+.revision-history ol {
+  margin: 0;
+  padding: 0 1.15rem;
+  list-style: none;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.revision-history li {
+  border-top: 1px solid var(--line-strong);
+  padding: 0.9rem 0;
+}
+.revision-history li time, .comment-version {
+  font-size: 0.92rem;
+  color: var(--silk-dim);
+}
+.revision-history li time { margin-left: 1rem; }
+.revision-history li p { margin: 0.3rem 0 0; }
+a.comment-version, .comment-actions [data-resolve] { color: var(--copper-hi); }
+.comment-actions [data-resolve] { margin-right: 1rem; }
+.comment-fixed {
+  border-radius: 0.4rem;
+  color: #72ed9c;
+  background: rgb(114 237 156 / 0.1);
+  padding: 0.12rem 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* Build activity, discussions and personal collections. */
+.explore + .bar { margin-top: 0.9rem; }
+.build-tools, .pin-tools:not([hidden]), .card-stats, .comment-context:not([hidden]), .library-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.8rem;
+  align-items: center;
+}
+.build-tools, .author-head button { margin-top: 1rem; }
+.build-tools .button, .pin-tools .button, .author-head button {
+  padding: 0.42rem 0.88rem;
+  font-size: 0.96rem;
+}
+.button[aria-pressed="true"], .card-text .card-question, .feedback-question strong, .library-row strong { color: rgb(var(--clean)); }
+.build-tools > span, .card-stats, .remix-credit { color: var(--silk-dim); font-size: 0.94rem; }
+.card-question, .card-stats { font-size: 0.91rem; line-height: 1.35; overflow-wrap: anywhere; }
+.card-stats { justify-content: space-between; }
+.feedback-question {
+  margin-block: 1.8rem;
+  padding: 1.2rem 1.5rem;
+  border-left: 3px solid rgb(var(--clean));
+  background: var(--ink-2);
+  border-radius: 0 14px 14px 0;
+  overflow-wrap: anywhere;
+}
+.feedback-question p { margin: 0.35rem 0; font-size: 1.2rem; }
+.comment.is-reply { margin-left: clamp(1rem, 5vw, 3.2rem); border-left: 2px solid var(--line-strong); padding-left: 1rem; }
+.reply-origin, .pin-link, .comment-context, .pin-tools { color: var(--copper-hi); font-size: 0.94rem; }
+.pin-link { cursor: pointer; margin-right: 0.65rem; background: var(--ink-2); padding: 0.1rem 0.55rem; border-radius: 6px; border: 0; }
+.reply-origin { display: inline-block; margin-right: 0.65rem; }
+.comment-form .made-check { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }
+.made-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--copper); }
+.pin-tools { margin-bottom: 0.85rem; }
+.pin-tools select, .compare-options select, .collection input {
+  border-radius: 0.55rem;
+  border: 1px solid var(--line-strong);
+  background: var(--ink-0);
+  font: inherit;
+  color: var(--silk);
+  padding: 0.5rem;
+  max-width: 100%;
+}
+.view-frame.picking, .view-frame.picking img { cursor: crosshair; }
+.pin-highlight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--warn);
+}
+.pin-highlight > * {
+  stroke: currentColor;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  fill: currentColor;
+  fill-opacity: 0.2;
+}
+.pin-highlight polyline { fill: none; stroke-width: 5px; stroke-linecap: round; opacity: 0.88; }
+.library { max-width: 50rem; margin-block: 3rem; overflow-wrap: anywhere; }
+.library h2 { margin: 2rem 0 0.75rem; }
+.library h2 button { margin-left: 1rem; font-size: 1rem; }
+.library p, .library-row strong { font-size: 1rem; }
+.library-row { border-bottom: 1px solid var(--line-strong); padding: 0.8rem 0; }
+.library-row a { flex: 1 1 12rem; }
+.library-row button { color: var(--silk-dim); }
+.collection label { flex-direction: column; align-items: stretch; }
+.collection input { width: 100%; height: auto; }
+.revision-history [data-compare] { margin: 0 1.15rem 1rem; }
+.comparison {
+  background: var(--ink-1);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  color: var(--silk);
+  width: min(94vw, 72rem);
+  max-height: 90dvh;
+  padding: clamp(0.9rem, 2vw, 1.6rem);
+}
+.comparison header, .compare-options { display: flex; gap: 0.65rem; align-items: center; margin-bottom: 0.9rem; }
+.comparison header { justify-content: space-between; }
+.comparison h2 { margin: 0; font-size: 1.4rem; }
+.compare-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
+.compare-pair figure { margin: 0; padding: 0.8rem; border-radius: 10px; background: var(--ink-0); }
+.compare-pair figcaption { margin-bottom: 0.5rem; color: var(--silk-dim); }
+.compare-pair figure div { position: relative; }
+.compare-pair img { width: 100%; height: auto; display: block; }
+.comparison ul { list-style: none; padding: 0; }
+.comparison .added { color: rgb(var(--clean)); }
+.comparison .removed { color: #ff8282; }
+.comparison .changed { color: var(--warn); }
+.comparison li strong { display: inline-block; width: 5.4rem; text-transform: capitalize; }
+@media (max-width: 425px) {
+  .top-nav a:first-child { display: none; }
+  .compare-options select { min-width: 0; font-size: 0.92rem; }
 }

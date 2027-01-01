@@ -50,12 +50,12 @@ export const commentFlags = (text: string, author: string): PostFlag[] =>
 // `board` is its file as text, whose links are for whoever opens a copy: to the datasheets of the author's own parts,
 // or in a note.
 export function postFlags(text: PostText, on: {captions: string[]; photos: number; firstPost: boolean; duplicateOf?: string; board?: string}): PostFlag[] {
-  const written = [text.title, text.summary, text.story, text.author, ...text.tags, ...on.captions].join("\n");
+  const written = [text.title, text.summary, text.story, text.question, text.author, ...text.tags, ...on.captions].join("\n");
   const flags = textFlags(written, text.author, on.board);
   if (on.duplicateOf) flags.push({kind: "duplicate", detail: on.duplicateOf});
   if (shouts(text.title)) flags.push({kind: "shouting"});
   if (!on.photos) flags.push({kind: "no-photo"});
-  if (storyText(text.story).length < POST_LIMITS.storyWithoutPhoto) flags.push({kind: "short"});
+  if (storyText(text.story).length < POST_LIMITS.shortStory) flags.push({kind: "short"});
   if (on.firstPost) flags.push({kind: "new-author"});
   return flags;
 }

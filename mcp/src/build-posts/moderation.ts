@@ -164,7 +164,7 @@ async function withDetails(posts: Posts, found: Post[], emailsOf?: EmailsOf): Pr
   return found.map(post => {
     const board = boardPictureName(post.files);
     return {
-      id: post.id, url: posts.url(post), title: post.title, summary: post.summary, story: post.story, tags: post.tags, built: post.built,
+      id: post.id, url: posts.url(post), title: post.title, summary: post.summary, story: post.story, revisionNote: post.revisionNote, tags: post.tags, built: post.built, stage: post.stage, feedback: post.feedback, question: post.question,
       photos: post.photos.map(photo => ({...photo, url: posts.fileUrl(post.id, photo.name), smallUrl: posts.fileUrl(post.id, photo.small)})),
       ...(board ? {board: posts.fileUrl(post.id, board)} : {}), ...(post.files.preview ? {preview: posts.fileUrl(post.id, post.files.preview)} : {}),
       boardText: post.details.board, parts: post.parts, wires: post.wires, status: post.status, ...(post.note ? {note: post.note} : {}), flags: post.flags,

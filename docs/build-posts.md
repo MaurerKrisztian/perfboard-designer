@@ -6,7 +6,7 @@ others to find, react to, comment on and open a copy of. The site calls them **c
 
 - **The builds site**, `https://builds.perfboarddesigner.com`, shows them: a gallery, a page for each build,
   lists by tag, board type and author. The Worker in `mcp/` serves it as whole HTML pages.
-- **Publishing** is in the editor: **Share › Publish build**, **File › Publish Build…**, or the build
+- **Publishing** is in the editor: **Share › Community › Preview my build**, **File › Publish Build…**, or the build
   guide's *Show it off* once every step is ticked. It needs an account ([accounts](accounts.md)).
 - **Moderating** is at `https://perfboarddesigner.com/moderate/` for admins and the moderators they appoint.
 
@@ -122,13 +122,16 @@ is what the server takes. The server checks everything again.
 
 - A title of 5 to 90 characters, a summary of 20 to 170, a public name of 2 to 40, up to 5 tags, a board with
   at least 2 parts.
-- At least one real photo, or a story of 200 characters: a page with neither is of no use to a reader or a
-  search engine. (The editor's own 3D picture is offered as the cover, but isn't a photo.)
+- Photos and stories are optional. The editor offers a 3D cover, with the layout as a fallback.
+- The author selects Work in progress (`progress`), Ready to build (`ready`) or Built and working (`built`).
+  The separate `feedback` flag can be turned on at any stage. Neither field changes the moderator's
+  visibility rules. Older posts with `built` set keep that stage. Others start at Work in progress.
+  Authors can change these labels in My builds without replacing their published board.
 - At most 40,000 holes, 1,000 parts and 1,000 wires, and pictures of 5 MB each: far more than anybody solders.
   Past that, drawing the board takes the Worker too long and showing it takes a reader's browser too long.
 - Up to 6 photos. The browser makes each 1600 px at most, with a copy of 800 px for cards.
 - 5 new builds and 60 changes a day, and 100 builds, for one account.
-- One project is one build: publishing it again changes the build that's there.
+- One project has one build per account. The editor opens the existing build for updates.
 
 A build keeps **a copy of the board as it was published**. Changing the project changes nothing on the site
 until its author presses *Update*; the dialog says when the two differ.
@@ -151,11 +154,46 @@ switch between board pictures, reactions, comments, reports and the counts.
 | `/media/<id>/<file>`, `/boards/<id>.json` | a build's pictures, and its board (CORS `*`) |
 | `/sitemap.xml`, `/feed.xml`, `/robots.txt` | for programs |
 
+Gallery links keep the selected board and tag, `?stage=ready` and `feedback=1` across pages.
+Stage counts include the current board, tag and feedback selection. The feedback count includes the
+selected stage. Filtered lists bypass the shared path cache. `?show=unanswered` selects requests
+without a visible reader comment on the current revision. `?show=updated` orders revised boards
+by their most recent circuit change. The difficulty estimate uses parts, solder joints, wire
+routes, bends and board density.
+
+Opening a copy records its source in this browser’s project metadata. Publishing it as a new build
+links back to the original when both are listed. Builders’ profiles include their public projects,
+comment and follower counts, and other builds they’ve confirmed working.
+
+The Library page loads private collections and follows separately from the public page cache.
+Following a build shows new revisions and public comments from its author. Following a builder
+shows new listings. Notifications appear in the site navigation and Library. Marking them read
+uses the time the list was requested so newer events remain unread.
+
 **What search engines get**: a title, description and canonical address for every page; `BlogPosting`,
 `BreadcrumbList`, `CollectionPage` and `ProfilePage` structured data; a 1200 × 630 picture for links; image
 entries in the sitemap; and plain links between everything. Pages with nothing much to find are `noindex` and
 left out of the sitemap: builds that aren't live, searches, tags with fewer than 3 builds, authors with fewer
 than 2. A deleted build answers 410 for good, and its id is never used again.
+
+**Board versions.** A post starts at version 1. Changing its public project snapshot increments
+`revision`. Every update must include the `baseRevision` and `baseUpdatedAt` from the copy opened
+for editing. The timestamp advances even when the circuit stays the same. A stale or missing
+value returns HTTP 409. A board update may include a `revisionNote` of up to 240 characters. Editing post text, labels or pictures alone keeps the same version. Only a
+previously live board is archived. Its JSON stays in R2, counted towards the storage limit, while
+`boardRevisions` in D1 records its file name, version, note and date. The read-only viewer loads
+`/boards/<id>/v<number>.json` with a fresh visibility check. Deleting a build removes the history.
+
+Comments store the version the reader saw. Old part references do not highlight parts on the new
+layout. Comments predating the last edit at migration are labeled “Before version history” because
+their exact circuit is unknown. A stale comment form gets HTTP 409. Only the builder can mark
+feedback on earlier versions as fixed in the current version or undo the mark.
+The comparison dialog renders the two selected main layouts side by side. It marks parts and
+wires and lists changes to other sections such as the schematic or programs.
+
+A feedback request can include a question of up to 220 characters. A comment can reference
+a visible parent on the same post or pin a part or wire on the main layout. A reader can
+confirm a successful build once per post. Confirmations use the normal comment moderation flow.
 
 **Comment images.** A comment can include up to three images alongside its text. The browser resizes them to
 1,280 pixels on the longest side and compresses each to at most 400 KB. The server checks the files, strips
@@ -188,15 +226,17 @@ with `&guide=1`, and *Spin it in 3D* loads `embed/` in a frame only when it's pr
   that folder.
 - **The editor**: `src/features/build-posts/` (`build-posts.ts` drafts and publishing, `build-posts-api.ts`
   the HTTP API, `photos.ts` shrinking them, `link-picture.ts` the picture for links), `BuildPostState`, and the
-  UI in `src/ui/posts/`. What's written for a project and not sent yet stays in the browser, beside the
-  project (`project-post:<id>`), without its photos.
+  UI in `src/ui/posts/`. Drafts and their compressed pictures stay in IndexedDB on this device.
+  New project drafts also keep text in `project-post:<id>`. Publishing and starting over clear the draft.
+- **The preview** uses the public article, card, board drawings, controls and styles from
+  `src/build-page/` in a sandboxed frame. It does not publish or count views.
 - **The moderation page**: `moderate/index.html` and `src/moderate-page/`.
 - **The Worker**: `mcp/src/build-posts/`. `publish.ts`, `moderation.ts` and `readers.ts` are the three ways in
   (authors, maintainers, readers), with comments in `comment-requests.ts` (readers) and `comment-moderation.ts`
   (maintainers), `posts.ts` reads posts and `comments.ts` comments, `database.ts` makes the tables, `files.ts` keeps the
   files, and `site/` makes the pages.
 
-**Where things are kept.** Posts, authors (whoever has published or commented), comments, reactions, reports, settings
+**Where things are kept.** Posts, authors (whoever has published or commented), comments, reactions, bookmarks, follows, reports, settings
 and the log are rows in D1. Photos,
 the board file and its pictures are in R2, as `<post id>/<kind>-<random>.<type>`. A file never changes: a
 changed build gets files with new names, so a browser may keep one for good. Board pictures are drawn once, when
@@ -214,7 +254,7 @@ that's taken down can linger for 10 minutes. Counts on a page are brought up to 
 **Safety.**
 - The site is an origin of its own, and the account cookie belongs to `projects.perfboarddesigner.com`, so a
   page there can't open or change anyone's account. It knows who's signed in by the identity cookie
-  ([accounts](accounts.md)), which is good there for that account's reactions and comments and nothing else. Its Content-Security-Policy lets only its own script run, and Google
+  ([accounts](accounts.md)), which is good there for that account’s reactions, comments, follows and saved builds. Its Content-Security-Policy lets only its own script run, and Google
   Analytics' once a visitor allows it.
 - What people write is a small part of Markdown (`description.ts`), escaped, with links marked
   `nofollow ugc noopener`. There's no HTML in it.
@@ -239,10 +279,10 @@ account API ([accounts](accounts.md), HTTP API): JSON, the session cookie, and o
 | Request | Body | Answer |
 |---|---|---|
 | `GET /account/builds` | | `{author?: {name, url}, posts}`: their own builds (`OwnPost`), with reactions, others' comments and views |
-| `POST /account/builds` | multipart: `post` (a `SentPost`), `board` (the project file), `preview` (the picture for links), and `photo-0`, `small-0`, `photo-1`… | `{post, author}`. A project published before changes its build |
+| `POST /account/builds` | multipart: `post` (a `SentPost`), `board` (the project file), `preview` (the picture for links), and `photo-0`, `small-0`, `photo-1`… | `{post, author}`. Create only. A duplicate project returns HTTP 409 |
 | `POST /account/builds/seen` | | they've looked at their new reactions and comments |
 | `GET /account/builds/<id>` | | `{post}`: everything it takes to change it (`EditablePost`) |
-| `PUT /account/builds/<id>` | as for `POST`; `board` and `preview` only when they're new | `{post, author}` |
+| `PUT /account/builds/<id>` | as for `POST`, plus `baseRevision` and `baseUpdatedAt`. Include `board` and `preview` only when they change | `{post, author}` |
 | `DELETE /account/builds/<id>` | | `{deleted: true}` |
 
 **Moderation** (see `build-post-moderation.ts`). Moderators can list and update builds and comments and fetch builds'
@@ -265,9 +305,11 @@ files. Only admins can set `trust`, receive an undo record or use the other rout
 
 **Readers**, on the builds site itself, only from its own pages: `POST /api/seen`, `/api/opened`,
 `/api/reactions`, `/api/react` and `/api/report` (`mcp/src/build-posts/readers.ts`), and for comments `/api/comments`, `/api/comment`,
-`/api/comment-delete` and `/api/comment-report` (`comment-requests.ts`). Reacting, and writing and deleting a
+`/api/comment-resolve`, `/api/comment-delete` and `/api/comment-report` (`comment-requests.ts`). Reacting, and writing and deleting a
 comment, take the identity cookie, or on a local Worker the session's. The optional `images` field on
 `POST /api/comment` holds an array of base64 strings without data URL prefixes.
+`POST /api/compare` takes a post ID and two revision numbers, `from` and `to`.
+`/api/library`, `/api/follow`, `/api/bookmark` and `/api/mark-read` return private JSON.
 
 ## Costs
 

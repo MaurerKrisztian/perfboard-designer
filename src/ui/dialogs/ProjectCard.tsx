@@ -17,6 +17,7 @@ import {inAccount, liveLinkOf} from "../../features/account/account";
 import {keepInAccount} from "../../features/account/account-sync";
 import {tell} from "../../features/ask-dialog";
 import {AccountState} from "../../state/AccountState";
+import {projectBuild} from "../../features/build-posts/build-posts";
 import {useEditor} from "../hooks/use-editor";
 
 // One project in the Projects dialog: a picture of its board, its name, size and contents, and when
@@ -118,10 +119,12 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
     if (json !== null) downloadProjectFile(json, project.name);
   };
 
+  const build = useEditor(() => projectBuild(project.id));
   const thumb = (
     <div className="project-thumb">
       {file ? <ProjectThumbnail file={file}/> : <span className="project-thumb-missing">?</span>}
       {isOpen && <span className="project-badge">Open</span>}
+      {build && build.status !== "removed" && <span className="project-badge project-published">Published · v{build.revision ?? 1}</span>}
     </div>
   );
   const body = (

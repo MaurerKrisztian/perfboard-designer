@@ -19,11 +19,20 @@ export function commentsSection(site: Site, post: Post, list: PostComments): Htm
   </section>`;
 }
 
-export function commentItems(site: Site, post: Post, {comments, total}: PostComments): Html {
+export function commentItems(site: Site, post: Post, {comments, total}: PostComments, owner = false): Html {
   if (!comments.length) return html`<p class="comments-none">Nobody has said anything yet. Built one too, or wondering about something?</p>`;
   const find = mentions(post.details);
+  const visible = new Map(comments.filter(comment => comment.status === "live").map(comment => [comment.id, comment]));
+  const children = new Map<string, PageComment[]>();
+  const roots: PageComment[] = [];
+  for (const comment of comments) {
+    if (!comment.replyTo || !visible.has(comment.replyTo)) roots.push(comment);
+    else children.set(comment.replyTo, [...children.get(comment.replyTo) ?? [], comment]);
+  }
+  const thread = (comment: PageComment): Html => html`${item(site, post, find, comment, owner, visible.get(comment.replyTo ?? ""))}
+    ${children.get(comment.id)?.map(thread)}`;
   return html`${total > COMMENT_LIMITS.shown && html`<p class="comments-none">The latest ${COMMENT_LIMITS.shown} of ${total.toLocaleString("en")}.</p>`}
-    <ol class="comment-list">${comments.map(comment => item(site, find, comment))}</ol>`;
+    <ol class="comment-list">${roots.map(thread)}</ol>`;
 }
 
 const STANDING = {
@@ -31,25 +40,41 @@ const STANDING = {
   removed: "A moderator took this down. Only you still see it.",
 };
 
-function item(site: Site, find: FindMention, comment: PageComment): Html {
-  const {id, status} = comment;
+function item(site: Site, post: Post, find: FindMention, comment: PageComment, owner: boolean, parent?: PageComment): Html {
+  const {id, status, revision, fixedIn} = comment;
+  const older = revision < post.revision;
+  const label = revision ? `On version ${revision}` : "Before version history";
+  const version = older && comment.archived
+    ? html`<a class="comment-version" href="${site.revision(post, revision)}" target="_blank" rel="noopener">${label} ↗</a>`
+    : html`<span class="comment-version">${label}</span>`;
   const name = html`<b>${comment.authorName}</b>`;
-  return html`<li class="comment${status !== "live" ? " is-unseen" : ""}" id="comment-${id}" data-comment="${id}">
+  return html`<li class="comment${parent ? " is-reply" : ""}${status !== "live" ? " is-unseen" : ""}" id="comment-${id}" data-comment="${id}" data-name="${comment.authorName}">
       ${avatar(comment.authorHandle)}
       <div class="comment-body">
         <p class="comment-head">${comment.published ? html`<a href="${site.author(comment.authorHandle)}">${name}</a>` : name}${comment.builder && html`<small class="builder-badge">Builder</small>`}${comment.authorModerator && moderatorBadge}
+          ${!!comment.made && html`<span class="comment-fixed">Built and working</span>`}
+          ${(older || post.revision > 1) && version}
+          ${fixedIn && html`<span class="comment-fixed">Fixed in version ${fixedIn}</span>`}
           <a class="comment-date" href="#comment-${id}">${date(comment.createdAt)}</a></p>
         ${status !== "live" && html`<p class="comment-standing">${icon(status === "waiting" ? "clock" : "flag")}${STANDING[status]}</p>`}
-        <div class="comment-text">${commentHtml(comment.text, find)}</div>
+        ${parent && html`<a class="reply-origin" href="#comment-${parent.id}">Reply to ${parent.authorName}</a>`}
+        ${comment.pin && (older ? html`<span class="comment-version">${pinLabel(comment.pin)}</span>`
+          : html`<button class="pin-link" data-pin-link="${comment.pin}">${pinLabel(comment.pin)} ↗</button>`)}
+        <div class="comment-text">${commentHtml(comment.text, older ? () => undefined : find)}</div>
         ${comment.images.length > 0 && html`<div class="comment-images">${comment.images.map((image, i) => {
           const url = site.url(`/comment-images/${id}/${image}`);
           return html`<a href="${url}" data-zoom><img src="${url}" loading="lazy" alt="Image ${i + 1} from ${comment.authorName}"></a>`;
         })}</div>`}
-        <p class="comment-actions">${comment.own
+        <p class="comment-actions">
+          ${status === "live" && html`<button type="button" class="text-button" data-reply hidden>Reply</button>`}
+          ${owner && older && status === "live" && html`<button type="button" class="text-button" data-resolve="${fixedIn ? "undo" : "fix"}">${fixedIn ? "Undo fix" : `Mark fixed in version ${post.revision}`}</button>`}
+          ${comment.own
           ? html`<button type="button" class="text-button" data-delete-comment>Delete</button>`
           : html`<button type="button" class="text-button" data-report-comment hidden>Report</button>`}</p>
       </div></li>`;
 }
+
+const pinLabel = (pin: string) => pin.replace(/^wire:/, "Wire ");
 
 // Whoever looks at the page, as the form is made for them.
 export type Commenter = "closed" | "signed-out" | "blocked" | {
@@ -57,7 +82,7 @@ export type Commenter = "closed" | "signed-out" | "blocked" | {
   name?: string;
 };
 
-export function commentForm(site: Site, post: Post, who: Commenter): Html {
+export function commentForm(site: Site, post: Post, who: Commenter, hideConfirmation = false): Html {
   if (who === "closed") return html`<p class="comments-none">Comments are closed for now.</p>`;
   if (who === "blocked") return html`<p class="comments-none">This account can't comment any more.</p>`;
   if (who === "signed-out") {
@@ -68,6 +93,8 @@ export function commentForm(site: Site, post: Post, who: Commenter): Html {
   return html`<form class="comment-form">
       ${who.name ? html`<p class="comment-as">Commenting as <b>${who.name}</b></p>`
         : html`<label>Your name, as everyone will see it<input name="name" required minlength="${author.min}" maxlength="${author.max}" autocomplete="nickname"></label>`}
+      <div class="comment-context" data-context hidden><span></span><button type="button" class="text-button" data-clear-context>Clear</button></div>
+      ${!hideConfirmation && html`<label class="made-check"><input type="checkbox" name="made"> I built this version and it works</label>`}
       <label>Your comment<textarea name="text" rows="4" maxlength="${COMMENT_LIMITS.text.max}" required aria-describedby="comment-help"></textarea></label>
       <p class="comment-help" id="comment-help">A part's name, like R1 or U1.8, finds it on the board. **Bold**, \`code\`, lists and links work too. <a href="${site.url("/rules/")}">What belongs here</a></p>
       <div class="comment-attachments">

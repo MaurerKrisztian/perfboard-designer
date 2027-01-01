@@ -15,10 +15,11 @@ import {notifyEditorChanged, subscribeEditor} from "../editor-events";
 import {BUILDS_SITE} from "../project/hosted-project";
 import {readProjectPost, writeProjectPost} from "../project/project-store";
 import {getSaveJson} from "../project/save-project";
-import {boardFingerprint} from "../project/short-links";
+import {boardFingerprint, textFingerprint} from "../project/short-links";
 import {deleteOwnPost, fetchOwnPost, fetchOwnPosts, markNewsSeen, PublishedPost, sendPost} from "./build-posts-api";
+import {draftKey, restoreDraft, writeDraft} from "./draft-store";
 import {linkPicture} from "./link-picture";
-import {draftBoard, editDraft, sendsBoard} from "./post-draft";
+import {boardSnapshot, draftBoard, editDraft, sendsBoard} from "./post-draft";
 import {readyPhoto} from "./photos";
 
 // Publishing a build (docs/build-posts.md): the open project's board with a story and photos, as a page of its own
@@ -39,7 +40,7 @@ const ASK_AGAIN_MS = 3 * 24 * 60 * 60 * 1000;
 // Names a project has until somebody gives it one: no title for a post.
 const UNNAMED = /^(untitled|shared|my) project( \d+)?( copy)?$/i;
 
-const TEXT_FIELDS = ["title", "summary", "story", "tags", "author", "built"] as const;
+const TEXT_FIELDS = ["title", "summary", "story", "tags", "author", "built", "stage", "feedback", "question"] as const;
 
 const signedIn = () => AccountState.status === "signed-in";
 const request = <T>(action: () => Promise<T>) => accountRequest(action, "Sign in to publish builds.");
@@ -121,7 +122,14 @@ export async function seeNews() {
 
 // The build published from a project, as far as this browser or the account knows.
 export function postOf(projectId: string): string | undefined {
-  return readProjectPost(projectId).id ?? BuildPostState.own?.posts.find(post => post.projectId === projectId)?.id;
+  return projectBuild(projectId)?.id ?? readProjectPost(projectId).id;
+}
+
+// Only show links confirmed by the signed-in account. Local hints can outlive a sign-out.
+export function projectBuild(projectId: string): OwnPost | undefined {
+  if (!signedIn() || !BuildPostState.own) return;
+  const {posts} = BuildPostState.own;
+  return posts.find(post => post.projectId === projectId) ?? posts.find(post => !post.projectId && post.id === readProjectPost(projectId).id);
 }
 
 export async function deletePost(post: OwnPost) {
@@ -136,10 +144,11 @@ export async function deletePost(post: OwnPost) {
 }
 
 function forgetPost(id: string, projectId: string | undefined) {
+  void writeDraft("post:" + id).catch(() => undefined);
   for (const project of [projectId, ProjectState.current?.id]) {
     if (!project) continue;
     const known = readProjectPost(project);
-    if (known.id === id) keepProjectPost(project, known.draft ? {draft: known.draft} : {});
+    if (known.id === id) keepProjectPost(project, {remixOf: known.remixOf, draft: known.draft});
   }
   if (BuildPostState.draft?.post?.id === id) clearDraft();
   const own = BuildPostState.own;
@@ -171,17 +180,46 @@ function saveDraft() {
   window.clearTimeout(pendingSave);
   pendingSave = undefined;
   const draft = BuildPostState.draft;
-  // The words of a build being changed are kept too, unless it's another project's: it has no place here.
-  if (!draft?.projectId) return;
-  const words = Object.fromEntries(TEXT_FIELDS.map(field => [field, draft[field]]));
-  keepProjectPost(draft.projectId, {...readProjectPost(draft.projectId), draft: words});
+  if (!draft) return;
+  const key = draftKey(draft);
+  if (!key) return;
+  if (draft.projectId && !draft.post) {
+    const words = Object.fromEntries(TEXT_FIELDS.map(field => [field, draft[field]]));
+    keepProjectPost(draft.projectId, {...readProjectPost(draft.projectId), draft: words});
+  }
+  const done = (status: "saved" | "error") => {
+    if (draft !== BuildPostState.draft) return;
+    BuildPostState.saveStatus = status;
+    notifyEditorChanged();
+  };
+  void writeDraft(key, draft).then(() => done("saved"), () => done("error"));
+}
+
+async function resume(draft: PostDraft, turn: number) {
+  const restored = await restoreDraft(draft).catch(() => {
+    if (turn === opening) BuildPostState.saveStatus = "error";
+    return draft;
+  });
+  if (turn !== opening) {
+    restored.photos.forEach(photo => { if (!draft.photos.includes(photo)) release(photo); });
+    return;
+  }
+  if (restored !== draft) BuildPostState.saveStatus = "saved";
+  setDraft(restored);
+  return restored;
+}
+
+function eraseSavedDraft(draft: PostDraft) {
+  const key = draftKey(draft);
+  if (key) void writeDraft(key).catch(() => undefined);
 }
 
 // Changes what's written, and keeps it shortly after.
-export function changeDraft(change: Partial<PostText> & {updateBoard?: boolean}) {
+export function changeDraft(change: Partial<PostText> & {updateBoard?: boolean; revisionNote?: string}) {
   const draft = BuildPostState.draft;
   if (!draft) return;
-  setDraft({...draft, ...change});
+  BuildPostState.saveStatus = "saving";
+  setDraft({...draft, ...change, built: (change.stage ?? draft.stage) === "built"});
   if (change.updateBoard !== undefined && change.updateBoard !== draft.updateBoard) {
     pictureVersion++;
     void retakeBoardPicture(getSaveJson());
@@ -195,6 +233,7 @@ function clearDraft(keepPhotos: DraftPhoto[] = []) {
   BuildPostState.draft?.photos.forEach(photo => {
     if (!keepPhotos.includes(photo)) release(photo);
   });
+  BuildPostState.saveStatus = "idle";
   drafts++;
   pictureVersion++;
   setDraft(undefined);
@@ -209,9 +248,15 @@ function firstDraft(projectId: string | undefined, file: ProjectFile): PostDraft
   const kept = projectId ? readProjectPost(projectId).draft : undefined;
   const name = ProjectState.current?.name.trim() ?? "";
   const description = DescriptionState.current;
+  const {type, parts, wires} = boardFacts(file);
+  const title = suggestedTitle(UNNAMED.test(name) ? "" : name, description);
+  const summary = suggestedSummary(description);
   const words: PostText = kept ? tidyPostText(kept) : {
-    title: suggestedTitle(UNNAMED.test(name) ? "" : name, description), summary: suggestedSummary(description), story: suggestedStory(description),
-    tags: suggestedTags(file).slice(0, 3), author: "", built: false,
+    title: title.length >= POST_LIMITS.title.min ? title : `${title || BOARD_NAMES[type]} project`,
+    summary: summary.length >= POST_LIMITS.summary.min ? summary :
+      `${summary ? summary + " · " : ""}${BOARD_NAMES[type]} layout with ${parts} parts and ${wires} ${wires === 1 ? "wire" : "wires"}.`,
+    story: suggestedStory(description),
+    tags: suggestedTags(file).slice(0, 3), author: "", built: false, stage: "progress", feedback: false,
   };
   return {...words, author: words.author || ownName(), ...(projectId ? {projectId} : {}), photos: [], updateBoard: true};
 }
@@ -241,8 +286,10 @@ export async function openDraft(postId?: string): Promise<void> {
   if (pendingSave !== undefined) saveDraft();
   if (!id) {
     clearDraft();
-    setDraft(firstDraft(project, file));
-    if (boardFacts(file).parts >= POST_LIMITS.parts) void takeBoardPicture(undefined, file);
+    const first = firstDraft(project, file);
+    const next = await resume(first, turn);
+    if (next === first && boardFacts(file).parts >= POST_LIMITS.parts) void takeBoardPicture(undefined, file);
+    else if (next) void retakeBoardPicture(file);
     return;
   }
   if (!signedIn()) {
@@ -254,7 +301,8 @@ export async function openDraft(postId?: string): Promise<void> {
     if (turn !== opening) return;
     const next = editDraft(post, project, project ? readProjectPost(project) : {}, open);
     clearDraft(next.photos);
-    setDraft(next);
+    if (open?.post?.id === id || next.photos.some(photo => "file" in photo.sent)) setDraft(next);
+    else if (!await resume(next, turn)) return;
     void retakeBoardPicture(file);
   } catch (err) {
     if (turn !== opening) return;
@@ -276,8 +324,29 @@ export function publishedAlready(): boolean {
 // The dialog reloads through its usual loading, error and retry states after this.
 export function discardDraft() {
   const projectId = BuildPostState.draft?.projectId;
+  if (BuildPostState.draft) eraseSavedDraft(BuildPostState.draft);
   clearDraft();
   if (projectId) keepProjectPost(projectId, {...readProjectPost(projectId), draft: undefined});
+}
+
+// Explicit conflict recovery. Keep the current draft intact until the fresh copy arrives.
+// The local circuit may be older than the published one, so replacing it needs an opt-in.
+export async function loadLatestBuild(id: string) {
+  const draft = BuildPostState.draft;
+  const turn = ++opening;
+  const post = await request(() => fetchOwnPost(id));
+  if (!draft || turn !== opening || draft !== BuildPostState.draft) {
+    throw new Error("Your draft changed while loading. Try again when it’s ready.");
+  }
+  const project = ProjectState.current?.id;
+  const known = project ? readProjectPost(project) : {};
+  const next = editDraft(post, project, {...known, draft: undefined});
+  next.updateBoard = false;
+  discardDraft();
+  if (project && next.projectId) {
+    keepProjectPost(project, {...known, draft: undefined, id: post.id, revision: post.revision, board: publicFingerprint(post.board)});
+  }
+  setDraft(next);
 }
 
 // ---- Its pictures
@@ -298,7 +367,22 @@ async function preparing<T>(work: () => Promise<T>): Promise<T> {
 // Changes the pictures of the draft as it is by now: a photo may take a while to be ready.
 function changePhotos(change: (photos: DraftPhoto[]) => DraftPhoto[]) {
   const draft = BuildPostState.draft;
-  if (draft) setDraft({...draft, photos: change(draft.photos)});
+  if (!draft) return;
+  BuildPostState.saveStatus = "saving";
+  const photos = change(draft.photos);
+  // Keep inline picture references attached to their photos after a cover change or a removal.
+  let inCode = false;
+  const story = draft.story.split("\n").map(line => {
+    if (/^```[\w+-]*\s*$/.test(line)) inCode = !inCode;
+    const reference = !inCode && /^!\[photo ([1-6])\]$/.exec(line);
+    if (!reference) return line;
+    const old = draft.photos[Number(reference[1]) - 1];
+    if (!old) return line;
+    const at = photos.findIndex(photo => photo.key === old.key || (old.render && photo.render));
+    return at < 0 ? "" : `![photo ${at + 1}]`;
+  }).join("\n");
+  setDraft({...draft, story, photos});
+  saveDraft();
 }
 
 export const photoRoom = () => POST_LIMITS.photos - (BuildPostState.draft?.photos.length ?? 0);
@@ -320,7 +404,7 @@ export function addPhotos(files: Blob[]): Promise<string[]> {
         const {file, small, width, height} = await readyPhoto(source);
         // Another draft was opened or a concurrent upload filled the last slot.
         if (about !== drafts || full()) break;
-        const photo: DraftPhoto = {key: newKey(), url: URL.createObjectURL(small), width, height, caption: "", sent: {file, small}};
+        const photo: DraftPhoto = {key: newKey(), url: URL.createObjectURL(file), width, height, caption: "", sent: {file, small}};
         changePhotos(photos => {
           const board = photos.findIndex(each => each.render);
           const at = board < 0 ? photos.length : board;
@@ -383,7 +467,7 @@ export async function setBoardPicture(picture: Blob, board: string, pose?: Board
     const at = photos.findIndex(photo => photo.render);
     if (at < 0 && photos.length >= POST_LIMITS.photos) return photos;
     const taken: DraftPhoto = {
-      key: photos[at]?.key ?? newKey(), url: URL.createObjectURL(small), width, height, caption: photos[at]?.caption ?? "",
+      key: photos[at]?.key ?? newKey(), url: URL.createObjectURL(file), width, height, caption: photos[at]?.caption ?? "",
       render: {board, ...(pose ? {pose} : {})}, sent: {file, small},
     };
     if (at < 0) return [...photos, taken];
@@ -457,19 +541,20 @@ export async function publishDraft(file: ProjectFile, onProgress?: (sent: number
   const preview = await draftLinkPicture(draft, words, withBoard || !post ? file : post.board);
 
   const answer = await request(() => sendPost(
-    {...words, photos, ...(projectId ? {projectId} : {})},
+    {...words, photos, ...(!post && projectId ? {remixOf: readProjectPost(projectId).remixOf} : {}), ...(projectId ? {projectId} : {}), baseRevision: post?.revision, baseUpdatedAt: post?.updatedAt,
+      ...(withBoard && post ? {revisionNote: draft.revisionNote} : {})},
     {...(withBoard ? {board: JSON.stringify(publicBoard(file))} : {}), ...(preview ? {preview} : {}), photos: files},
     {id: post?.id, onProgress, signal}));
 
   if (projectId) {
     const known = readProjectPost(projectId);
     const pose = draft.photos.find(photo => photo.render)?.render?.pose;
-    keepProjectPost(projectId, {id: answer.post.id, board: withBoard ? boardFingerprint(file) : known.board, ...(pose ? {pose} : {})});
+    keepProjectPost(projectId, {remixOf: known.remixOf, id: answer.post.id, revision: answer.post.revision, board: publicFingerprint(withBoard || !post ? file : post.board), ...(pose ? {pose} : {})});
   }
   if (withBoard && !projectId && post?.projectId) {
     // Replacing from a copy keeps the original association, but its cached snapshot is stale.
     const known = readProjectPost(post.projectId);
-    if (known.id === post.id) keepProjectPost(post.projectId, {...known, board: boardFingerprint(file)});
+    if (known.id === post.id) keepProjectPost(post.projectId, {...known, revision: answer.post.revision, board: publicFingerprint(file)});
   }
   const others = (BuildPostState.own?.posts ?? []).filter(each => each.id !== answer.post.id);
   const had = BuildPostState.own?.posts.find(each => each.id === answer.post.id);
@@ -480,14 +565,39 @@ export async function publishDraft(file: ProjectFile, onProgress?: (sent: number
     name: "publish_build", publish_action: post ? "update" : "publish",
     publish_photos: real > 1 ? "several" : real ? "one" : draft.photos.length ? "3d" : "none",
   });
+  eraseSavedDraft(draft);
   clearDraft();
   return answer;
 }
 
-// Whether the project's board has changed since it was published, when this browser published it.
-export function boardMovedOn(projectId: string): boolean {
-  const {id, board} = readProjectPost(projectId);
-  return !!id && !!board && board !== boardFingerprint(getSaveJson());
+const publicFingerprint = (file: ProjectFile) => textFingerprint(boardSnapshot(file));
+
+export const loadPublishedBuild = (id: string) => request(() => fetchOwnPost(id));
+
+// On another device, or after a newer publication, fetch the snapshot once for this revision.
+export async function publishedFingerprint(projectId: string, post: OwnPost) {
+  const known = readProjectPost(projectId);
+  if (known.id === post.id && known.board && known.revision === post.revision && post.revision) return known.board;
+  const latest = await loadPublishedBuild(post.id);
+  if (latest.revision !== post.revision) {
+    await loadOwnPosts();
+    return;
+  }
+  const board = publicFingerprint(latest.board);
+  if (projectBuild(projectId) === post) {
+    keepProjectPost(projectId, {...readProjectPost(projectId), id: post.id, revision: post.revision, board});
+  }
+  return board;
+}
+
+export function boardMovedOn(projectId: string, fingerprint?: string): boolean {
+  if (!fingerprint) {
+    const known = readProjectPost(projectId);
+    const post = projectBuild(projectId);
+    if (!known.revision || !post || known.id !== post.id || known.revision !== post.revision) return false;
+    fingerprint = known.board;
+  }
+  return !!fingerprint && fingerprint !== publicFingerprint(getSaveJson());
 }
 
 // The tags offered for a board, but those taken already.

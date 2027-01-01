@@ -79,6 +79,7 @@
           <li><a href="#emails">Emails</a></li>
           <li><a href="#sharing">Share links</a></li>
           <li><a href="#builds">Builds you publish</a></li>
+          <li><a href="#library">Saved builds and follows</a></li>
           <li><a href="#comments">Comments</a></li>
           <li><a href="#reacting">Reactions and reports</a></li>
           <li><a href="#assistant">The AI assistant</a></li>
@@ -114,7 +115,7 @@
             server, your cookie choice) are saved in your
             browser's own storage, and so is how far you've got building a board with its build guide,
             in the editor or on a shared board's page (which keeps the ticks of the last 30 boards you
-            built there), and what you've written about a build you haven't published yet and which projects you've
+            built there), your unpublished build drafts (including photos) and which projects you've
             published. They're never sent anywhere unless you share or publish a board, sign in or
             send a message to the <a href="#assistant">AI assistant</a>, which includes details of your
             circuit unless you turn that off.
@@ -156,13 +157,13 @@
             <code>pd_session</code>, on projects.perfboarddesigner.com, keeps you signed in.
             <code>pd_identity</code>, shared by perfboarddesigner.com and its subdomains, tells the
             site's other services which account is asking, such as the community builds when you
-            react or comment there, and can't open or change your projects.
+            react, comment, save or follow there, and can't open or change your projects.
             They're needed for the account to work and aren't used for anything else.
           </p>
           <p>
             Your account is kept until you delete it. <strong>Delete account</strong> (click your
             initial at the top right of the designer, then <strong>More</strong>) deletes the account,
-            its projects, its live links, the builds it published and its reactions and comments from the server at once; copies may remain in the hosting
+            its projects, its live links, the builds it published and its reactions, comments, saved collections and follows from the server at once; copies may remain in the hosting
             provider's backups for up to 30 days. The projects in your browser stay there. A live link
             stops working as soon as you make the project private. The
             <a href="#assistant">AI assistant's</a> record of your account is deleted separately, when you ask.
@@ -231,8 +232,9 @@
           <p>
             When you're signed in, you can publish a build as a page of its own on
             <a href="https://builds.perfboarddesigner.com/">builds.perfboarddesigner.com</a>. The page is
-            public. It shows what you send for it: the title, what you write, your photos, the name you
+            public. It shows your title, project status, any request for feedback, what you write, your photos, the name you
             choose and a copy of the board. Your Google name, email address and picture are never on it.
+            Updating a public board keeps its earlier layouts and change notes available in version history.
             Anyone with its link can read it from the start. Most builds appear in the gallery immediately
             and can appear in search results. Builds awaiting review stay out of both.
             If you're a community moderator, a badge appears next to your public name.
@@ -254,7 +256,7 @@
           </p>
           <p>
             You can change or delete a build at any time: open <strong>File › My Builds</strong> in the
-            designer. Deleting one deletes its page, its photos, its board and its reactions, comments and reports
+            designer. Deleting one deletes its page, its photos, all board versions and its reactions, comments and reports
             from the server at once, and deleting your account deletes all of yours. Pictures can stay in
             the server's caches for up to ten minutes, and copies in the hosting provider's backups for up
             to 30 days. Search engines drop the page after they next visit it, and whoever made a copy of
@@ -267,11 +269,24 @@
           </p>
         </section>
 
+        <section id="library">
+          <h2>Saved builds and follows</h2>
+          <p>
+            Your library stores the builds you save, collection names, builds and builders you follow,
+            and when you saved them or marked updates as read. These records are linked to your account.
+            Only you can browse your library. Builder profiles show a follower count without listing followers.
+            Remove saves and follows in your library. Deleting your account removes them all.
+          </p>
+        </section>
+
         <section id="comments">
           <h2>Comments</h2>
           <p>
             When you're signed in, you can comment on a published build. A comment is public: it shows what
             you wrote, any images you attach, the date and the name you choose, which is the one on your builds if you have any.
+            Comments show which board version they refer to, any part or wire you pin, and which comment you replied to.
+            Your public profile shows your recent public discussions, your comment count and the builds you’ve confirmed working.
+            If you publish a remix of a listed build, the two public pages link to each other. The builder can mark a suggestion as fixed in a later version.
             Your Google name, email address and picture are never shown. Search engines can find it with the
             build's page.
           </p>

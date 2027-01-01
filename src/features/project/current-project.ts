@@ -29,6 +29,9 @@ const SAVE_DELAY_MS = 500;
 let pendingSave: number | undefined;
 // The open project's file as last written or opened, to tell a real change from a redraw.
 let lastSaved: string | undefined;
+// Let the publication badge compare boards only after a real edit, never on hover.
+let savedVersion = 0;
+export const projectSaveVersion = () => savedVersion;
 
 const changeListeners: (() => void)[] = [];
 
@@ -53,6 +56,8 @@ export function saveNow() {
   try {
     writeStoredProjectFile(project.id, json, project.name);
     lastSaved = json;
+    savedVersion++;
+    notifyEditorChanged();
   } catch (e) {
     console.error("Can't autosave the project to local storage.", e);
   }

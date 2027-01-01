@@ -45,7 +45,7 @@ async function server(vars = {}) {
   const moderate = async (method, path, body, sub) => done(await handleModeration(new Request(`https://projects.perfboarddesigner.com/admin/${path}`, {method, body: body && JSON.stringify(body)}),
     env, sub ?? "admin", sub ? {admin: false, sub} : {admin: true, emailsOf: async subs => Object.fromEntries(subs.map(sub => [sub, `${sub}@example.test`]))}, later));
   return {
-    db, kept, sent, bucket,
+    env, db, kept, sent, bucket,
     image: (path, sub) => handleBuildsRequest(new Request(SITE + path), env, path, later, async () => sub),
     // Something a reader does on the build's page, signed in as `sub`.
     read: async (sub, action, body = {}, ip = "1.2.3.4") => done(await handleBuildsRequest(new Request(`${SITE}/api/${action}`, {
@@ -393,4 +393,65 @@ test("comment uploads enforce image and storage limits, and are deleted with com
   const full = await server({BUILDS_STORAGE_GB: "0"});
   assert.equal((await full.read("sub-bo", "comment", body)).status, 507);
   assert.equal(full.bucket.size, 0);
+});
+
+test("saves and follows are private, updates are readable and deletion removes the library", async () => {
+  const site = await server();
+  const target = "z2w6em";
+  const bo = (action, body) => site.read("sub-bo", action, body);
+  assert.equal((await site.read(undefined, "bookmark", {target, on: true})).status, 401);
+  assert.equal((await bo("follow", {target: "xxxxxx", on: true})).status, 404);
+  const added = await bo("bookmark", {target, on: true, collection: "Try <later>"});
+  assert.equal(added.data.saved[target], "Try <later>");
+  assert.match(added.data.panel, /Try &lt;later&gt;/);
+  assert.deepEqual((await site.read("sub-cy", "library")).data.saved, {});
+  assert.doesNotMatch(await (await site.image("/library/")).text(), /Try &lt;later&gt;/);
+  await bo("follow", {target, on: true});
+  await bo("follow", {kind: "author", target: "ada", on: true});
+  assert.equal((await bo("library")).data.unread, 0);
+  await site.db.run("UPDATE follows SET seen = 2");
+  await site.db.run("UPDATE posts SET revision = 2, revisionAt = 3");
+  const inbox = (await bo("library")).data;
+  assert.equal(inbox.unread, 1);
+  assert.match(inbox.panel, /Version 2/);
+  assert.equal((await bo("mark-read", {asOf: inbox.asOf})).data.unread, 0);
+  await site.db.run("UPDATE follows SET seen = 4");
+  await site.read("sub-ada", "comment", {text: "Updated the schematic.", revision: 2});
+  assert.match((await bo("library")).data.panel, /New author comment/);
+  await site.db.run("UPDATE posts SET hidden = 1");
+  assert.doesNotMatch((await bo("library")).data.panel, /A blinker/);
+  await site.forget("sub-bo");
+  assert.deepEqual((await bo("library")).data.following, []);
+  assert.equal((await site.db.first("SELECT count(*) AS n FROM bookmarks")).n, 0);
+});
+
+test("feedback pins, replies, confirmations and discovery follow visible reader comments", async () => {
+  const site = await server();
+  const bo = body => site.read("sub-bo", "comment", {...say("Check this part."), ...body});
+  await site.db.run("UPDATE posts SET feedback = 1, question = 'Check R1?'");
+  const view = async show => (await handleBuildsRequest(new Request(SITE + "/?show=" + show), site.env, "/", () => {})).text();
+  assert.match(await view("unanswered"), /A blinker/);
+  assert.equal((await bo({pin: "R2"})).status, 400);
+  assert.equal((await bo({pin: "wire:22"})).status, 400);
+  assert.equal((await bo({replyTo: "zzzzzzzz"})).status, 400);
+  assert.match((await bo({pin: "R1"})).data.list, /data-pin-link="R1"/);
+  assert.doesNotMatch(await view("unanswered"), /A blinker/);
+  const replyTo = await idOf(site, "Check this part.");
+  const answer = await site.read("sub-ada", "comment", {replyTo, text: "Thanks, I will."});
+  assert.match(answer.data.list, /Reply to Bo/);
+  assert.equal((await site.read("sub-ada", "comment", {made: true})).status, 400);
+  const confirmed = await bo({made: true, text: ""});
+  assert.match(confirmed.data.list, /I built this and it works/);
+  assert.equal((await bo({made: true, text: "Another!"})).status, 409);
+  const confirmation = await idOf(site, "I built this and it works.");
+  await site.moderate("POST", "build-comments", {ids: [confirmation], status: "removed"});
+  assert.equal((await bo({made: true, text: "Built and tested!"})).status, 200);
+  assert.equal((await site.moderate("POST", "build-comments", {ids: [confirmation], status: "live"})).status, 200);
+  assert.equal((await site.db.first("SELECT count(*) AS n FROM comments WHERE made = 1")).n, 1);
+  const {handle} = await site.db.first("SELECT handle FROM authors WHERE sub = 'sub-bo'");
+  assert.match(await (await site.image("/by/" + handle + "/")).text(), /Built successfully by Bo/);
+  await site.db.run("UPDATE posts SET revision = 2, revisionAt = 100");
+  assert.match(await view("unanswered"), /A blinker/);
+  assert.match(await view("updated"), /A blinker/);
+  assert.doesNotMatch((await site.read("sub-bo", "comments", {revision: 2})).data.list, /data-pin-link/);
 });

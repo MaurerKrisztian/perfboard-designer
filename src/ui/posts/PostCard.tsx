@@ -1,6 +1,6 @@
 import {makerMark} from "../../board-render";
 import {BOARD_NAMES} from "../../features/build-posts/build-posts";
-import {postSlug, REACTIONS, ReactionCounts, reactionTotal} from "../../project-file/build-post";
+import {BuildLabels, FEEDBACK_LABEL, postSlug, REACTIONS, STAGE_LABELS, ReactionCounts, reactionTotal} from "../../project-file/build-post";
 import type {BoardType} from "../../project-file/project-file";
 import {BuildPostState} from "../../state/BuildPostState";
 import {Icon} from "../components/Icon";
@@ -9,11 +9,10 @@ import {cx} from "../lib/class-names";
 // A build as the builds site's gallery shows it (mcp/src/build-posts/site/cards.ts, whose look posts.css has too), to
 // see what's being published while it's written.
 
-interface PostCardProps {
+interface PostCardProps extends BuildLabels {
   // The cover: a photo, or the board drawn flat ("board") where there's none.
   cover?: string;
   boardType: BoardType | "breadboard";
-  built: boolean;
   title: string;
   summary: string;
   author: string;
@@ -28,13 +27,13 @@ function markOf(author: string): string {
   return makerMark(handle ?? "", "post-mark");
 }
 
-export function PostCard({cover, boardType, built, title, summary, author, celebrate}: PostCardProps) {
+export function PostCard({cover, boardType, stage, feedback, title, summary, author, celebrate}: PostCardProps) {
   return (
     <article className={cx("post-card", celebrate && "is-celebrating")}>
       <div className="post-card-picture">
         {cover ? <img src={cover} alt=""/> : <span className="post-card-nothing"><Icon name="camera"/></span>}
         <span className="post-card-board">{BOARD_NAMES[boardType]}</span>
-        {built && <span className="post-card-built"><Icon name="check"/>Built</span>}
+        <StageBadges stage={stage} feedback={feedback}/>
       </div>
       <div className="post-card-text">
         <strong className={cx("post-card-title", !title && "is-missing")}>{title || "Your title"}</strong>
@@ -57,6 +56,15 @@ export function Leds({reactions}: {reactions?: ReactionCounts}) {
       {REACTIONS.map(({id}) => <i key={id} className={cx(`led-${id}`, !!reactions?.[id] && "is-lit")}/>)}
       {total > 0 && <b>{total.toLocaleString()}</b>}
       {reactions && <span className="sr-only">{total === 1 ? "reaction" : "reactions"}</span>}
+    </span>
+  );
+}
+
+export function StageBadges({stage, feedback}: BuildLabels) {
+  return (
+    <span className="build-labels">
+      <span className={`stage-${stage}`}>{STAGE_LABELS[stage]}</span>
+      {feedback && <span className="stage-feedback">{FEEDBACK_LABEL}</span>}
     </span>
   );
 }

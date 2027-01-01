@@ -11,13 +11,19 @@ import {IS_MODERATOR, Posts} from "./posts";
 export interface PageComment {
   id: string;
   text: string;
+  revision: number;
+  pin: string | null;
+  replyTo: string | null;
+  made: number;
+  fixedIn: number | null;
+  archived: number;
   images: string[];
   status: CommentStatus;
   createdAt: number;
   authorName: string;
   authorHandle: string;
   authorModerator: boolean;
-  // Its writer has builds on the site, so a page there.
+  // Whether to link the writer’s public profile.
   published: boolean;
   // By the build's own author.
   builder: boolean;
@@ -40,8 +46,9 @@ export async function commentsOn(posts: Posts, post: {id: string; authorId: stri
   type Row = {images: string} & Omit<PageComment, "images" | "authorModerator" | "published" | "builder" | "own"> & Record<"authorModerator" | "published" | "builder" | "own", number>;
   const [rows, count] = await Promise.all([
     posts.db.all<Row>(
-      `SELECT c.id, c.text, c.images, c.status, c.createdAt, a.name AS authorName, a.handle AS authorHandle, ${IS_MODERATOR} AS authorModerator,
-          EXISTS (SELECT 1 FROM posts p WHERE p.authorId = a.id AND p.status = 'live' AND p.hidden = 0) AS published, a.id = ? AS builder, a.id = ? AS own
+      `SELECT c.id, c.text, c.images, c.pin, c.replyTo, c.made, c.revision, c.fixedIn,
+          EXISTS (SELECT 1 FROM boardRevisions r WHERE r.postId = c.postId AND r.revision = c.revision) AS archived, c.status, c.createdAt, a.name AS authorName, a.handle AS authorHandle, ${IS_MODERATOR} AS authorModerator,
+          c.status = 'live' AND a.blocked = 0 AND a.banned = 0 AS published, a.id = ? AS builder, a.id = ? AS own
         ${FROM} WHERE c.postId = ? AND ((${SEEN}) OR a.id = ?) ORDER BY c.createdAt DESC, c.rowid DESC LIMIT ?`,
       post.authorId, viewer, post.id, viewer, COMMENT_LIMITS.shown),
     posts.db.first<{n: number}>(`SELECT count(*) AS n ${FROM} WHERE c.postId = ? AND ${SEEN}`, post.id),

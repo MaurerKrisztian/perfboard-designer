@@ -1,6 +1,8 @@
 import {askConfirm, tell} from "../ask-dialog";
 import {ProjectFileError} from "../../project-file/read-project-file";
 import {decodeEmbeddedProject, linkedProjectName, readShareFragment, ShareLink} from "../../project-file/share-link";
+import {ProjectState} from "../../state/ProjectState";
+import {writeProjectPost} from "./project-store";
 import {importSharedProject} from "./current-project";
 import {downloadHostedProject, hostedProjectAddress, isPublishedBoard} from "./hosted-project";
 import {loadExampleProjects, openExample, runExample} from "./open-example";
@@ -79,7 +81,17 @@ async function openLinkedProject() {
   }
   if (raw === undefined) return;
   reportUsage({name: "open_shared_link", link_type: linkType(link)});
+  const previous = ProjectState.current?.id;
   importSharedProject(raw, linkedProjectName(link));
+  const project = ProjectState.current?.id;
+  if (project && project !== previous && link.kind === "hosted") {
+    const url = hostedProjectAddress(link);
+    const source = isPublishedBoard(url) && /\/boards\/([a-z0-9]{6})(?:\/v\d+)?\.json$/.exec(url.pathname)?.[1];
+    if (source) {
+      try { writeProjectPost(project, {remixOf: source}); }
+      catch { /* The project's credit also stays in its description. */ }
+    }
+  }
   // Someone else's board may not fit the view at the zoom it was left at: show all of it.
   fitToScreen(true);
 }

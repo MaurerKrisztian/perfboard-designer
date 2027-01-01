@@ -1,4 +1,4 @@
-import {tagName} from "../../editor";
+import {BUILD_STAGES, type BuildStage, FEEDBACK_LABEL, STAGE_LABELS, tagName} from "../../editor";
 import type {BoardType, PostCard, PostOrder} from "../posts";
 import {BOARD_NAMES, avatar, card, date, grid, moderatorBadge, plural} from "./cards";
 import {Html, html, raw} from "./html";
@@ -24,6 +24,8 @@ export interface TagCount {
 // What a list is of, for its links: the chips and the paging keep to it.
 export interface ListPlace {
   order: PostOrder;
+  stage?: BuildStage;
+  feedback?: boolean;
   board?: BoardType;
   tag?: string;
 }
@@ -36,6 +38,7 @@ export interface GalleryView {
   path: string;
   page: number;
   total: number;
+  counts: Record<BuildStage | "all" | "feedback", number>;
   cards: PostCard[];
   // What there is to pick from: tags, and what builds are made on.
   tags: TagCount[];
@@ -52,6 +55,8 @@ const BOARD_WORDS: Record<BoardType, string> = {
 
 function galleryWords({place, page}: GalleryView): {title: string; heading: string; lead: string} {
   const after = page > 1 ? `, page ${page}` : "";
+  if (place.order === "unanswered") return {title: "Needs feedback", heading: "Needs feedback", lead: "Be the first to respond to a builder’s question about the current version."};
+  if (place.order === "updated") return {title: "Recently updated", heading: "Recently updated", lead: "New board revisions, with notes and earlier layouts to compare."};
   if (place.tag) {
     const name = tagName(place.tag);
     return {
@@ -74,6 +79,30 @@ function galleryWords({place, page}: GalleryView): {title: string; heading: stri
 
 const pagePath = (path: string, page: number) => page > 1 ? `${path}page/${page}/` : path;
 
+// Keep the existing canonical paths for a single category, with the other filters in the query.
+export function listing(place: ListPlace, page = 1): string {
+  const {order, board, tag, stage, feedback} = place;
+  const path = order === "loved" ? "/top/" : tag ? `/tag/${tag}/` : board ? `/${board}/` : "/";
+  const params = new URLSearchParams();
+  if (board && (order === "loved" || tag)) params.set("board", board);
+  if (tag && order === "loved") params.set("tag", tag);
+  if (order === "updated" || order === "unanswered") params.set("show", order);
+  if (stage) params.set("stage", stage);
+  if (feedback) params.set("feedback", "1");
+  const query = params.toString();
+  return pagePath(path, page) + (query ? "?" + query : "");
+}
+
+function stages(site: Site, {place, counts}: GalleryView): Html {
+  const chip = (label: string, count: number, value?: BuildStage) =>
+    html`<a class="chip${value ? " label-" + value : ""}" href="${site.url(listing({...place, stage: value}))}"${place.stage === value && raw(' aria-current="page"')}>${label} <span>${count}</span></a>`;
+  return html`<nav class="chips stage-filters" aria-label="Project status">
+    ${chip("All stages", counts.all)}
+    ${BUILD_STAGES.map(stage => chip(STAGE_LABELS[stage], counts[stage], stage))}
+    <a class="chip label-feedback" href="${site.url(listing({...place, feedback: !place.feedback}))}"${place.feedback && raw(' aria-current="true"')}>${FEEDBACK_LABEL} <span>${counts.feedback}</span></a>
+  </nav>`;
+}
+
 function chips(site: Site, {place, tags, boards}: GalleryView): Html {
   const here = raw(' aria-current="page"');
   // Where one is stands among them even when there's too little of it to be offered.
@@ -83,9 +112,9 @@ function chips(site: Site, {place, tags, boards}: GalleryView): Html {
   const chip = (name: string, url: string, current: boolean, count?: number) =>
     html`<a class="chip" href="${url}"${current && here}>${name}${count !== undefined && html` <span>${count}</span>`}</a>`;
   return html`<nav class="chips" aria-label="Kinds of builds">
-    ${chip("All", site.url("/"), !place.tag && !place.board)}
-    ${kinds.map(board => chip(BOARD_NAMES[board], site.url(`/${board}/`), place.board === board))}
-    ${named.map(({tag, posts}) => chip(tagName(tag), site.tag(tag), picked === tag, posts))}
+    ${chip("All boards & tags", site.url(listing({...place, board: undefined, tag: undefined})), !place.tag && !place.board)}
+    ${kinds.map(board => chip(BOARD_NAMES[board], site.url(listing({...place, board: place.board === board ? undefined : board})), place.board === board))}
+    ${named.map(({tag, posts}) => chip(tagName(tag), site.url(listing({...place, tag: picked === tag ? undefined : tag})), picked === tag, posts))}
   </nav>`;
 }
 
@@ -93,15 +122,15 @@ const searchBox = (site: Site, query = "") => html`<form class="search" action="
     ${icon("search")}<input type="search" name="q" value="${query}" placeholder="Search builds" aria-label="Search builds" maxlength="80">
   </form>`;
 
-function paging(site: Site, path: string, page: number, total: number): Html {
+function paging(site: Site, place: ListPlace, page: number, total: number): Html {
   const pages = Math.ceil(total / PAGE_SIZE);
   if (pages < 2) return html``;
   const near = [...new Set([1, page - 1, page, page + 1, pages])].filter(number => number >= 1 && number <= pages);
   return html`<nav class="paging" aria-label="Pages">
-    ${page > 1 && html`<a class="button" rel="prev" href="${site.url(pagePath(path, page - 1))}">${icon("left")}Newer</a>`}
+    ${page > 1 && html`<a class="button" rel="prev" href="${site.url(listing(place, page - 1))}">${icon("left")}Newer</a>`}
     ${near.map((number, i) => html`${i > 0 && number - near[i - 1] > 1 && html`<span class="paging-gap">…</span>`}${number === page
-      ? html`<span class="paging-here" aria-current="page">${number}</span>` : html`<a class="paging-number" href="${site.url(pagePath(path, number))}">${number}</a>`}`)}
-    ${page < pages && html`<a class="button" rel="next" href="${site.url(pagePath(path, page + 1))}">Older${icon("right")}</a>`}
+      ? html`<span class="paging-here" aria-current="page">${number}</span>` : html`<a class="paging-number" href="${site.url(listing(place, number))}">${number}</a>`}`)}
+    ${page < pages && html`<a class="button" rel="next" href="${site.url(listing(place, page + 1))}">Older${icon("right")}</a>`}
   </nav>`;
 }
 
@@ -109,34 +138,36 @@ function paging(site: Site, path: string, page: number, total: number): Html {
 const lights = html`<div class="hero-lights" aria-hidden="true">${Array.from({length: 14}, (_, i) => html`<i class="led-${["nice", "clean", "clever", "want"][i % 4]}"></i>`)}</div>`;
 
 const steps: [SiteIcon, string, string][] = [
-  ["board", "Open your board", "Any board you made in the designer will do. Finished ones get the most love."],
-  ["camera", "Add a photo and its story", "What it does, what went wrong, what you'd do differently. The parts list, the pictures of the board and the build steps are made for you."],
+  ["board", "Open your board", "Share a work in progress, a finished design or a board you’ve tested."],
+  ["camera", "Preview your post", "Pick a status and tell readers if you want feedback. The board pictures, parts list and build steps are made for you."],
   ["bolt", "Publish it", "It gets a page of its own to share. Readers light up its LEDs, and can open a copy to build it themselves."],
 ];
 
 const callToPublish = (site: Site) => html`<section class="call">
     <div class="call-text">
       <h2>Made something? Show it off</h2>
-      <p>It takes about five minutes, and it's free.</p>
+      <p>Photos and a story are optional.</p>
       <a class="button primary" href="${site.publish()}">${icon("plus")}Publish your build</a>
     </div>
     <ol class="call-steps">${steps.map(([name, title, text]) => html`<li>${icon(name)}<div><h3>${title}</h3><p>${text}</p></div></li>`)}</ol>
   </section>`;
 
 // What asks for a build comes right after it.
-const nothingYet = (view: GalleryView) => html`<div class="empty">
+const nothingYet = (site: Site, view: GalleryView) => view.place.order === "updated" || view.place.order === "unanswered" || view.place.stage || view.place.feedback || (view.place.board && view.place.tag)
+  ? html`<div class="empty"><h2>No builds match these filters</h2><a class="button" href="${site.url("/")}">Clear filters</a></div>`
+  : html`<div class="empty">
     <div class="empty-board" aria-hidden="true">${lights}</div>
     <h2>${view.place.tag || view.place.board ? "Nothing here yet" : "The first spot is still free"}</h2>
-    <p>Yours could be the first one people see. Open your board in the designer, add a photo, and publish it from Share.</p>
+    <p>Yours could be the first one people see. Open your board in the designer, preview it and publish it from Share.</p>
   </div>`;
 
 export function galleryPage(site: Site, view: GalleryView): string {
   const {title, heading, lead} = galleryWords(view);
   const {place, path, page, total, cards} = view;
-  const front = path === "/" && page === 1;
+  const front = listing(place, page) === "/";
   const {large} = view;
   const pages = Math.ceil(total / PAGE_SIZE);
-  const here = pagePath(path, page);
+  const here = listing(place, page);
   const body = html`
 <section class="hero${front ? " is-front" : ""}">
   ${front && lights}
@@ -152,16 +183,21 @@ export function galleryPage(site: Site, view: GalleryView): string {
   </div>
 </section>
 <div class="wrap">
+  <nav class="chips explore" aria-label="Discover builds">
+    ${([["new", "Newest"], ["loved", "Most loved"], ["unanswered", "Needs feedback"], ["updated", "Recently updated"]] as const).map(([order, label]) =>
+      html`<a class="chip" href="${site.url(listing({...place, order}))}"${place.order === order && raw(' aria-current="page"')}>${label}</a>`)}
+  </nav>
   ${view.boards.length > 0 && html`<div class="bar">${chips(site, view)}${searchBox(site)}</div>`}
-  ${cards.length ? grid(cards.map((post, i) => card(site, post, {first: !large && i < 2}))) : nothingYet(view)}
-  ${paging(site, path, page, total)}
+  ${view.boards.length > 0 && stages(site, view)}
+  ${cards.length ? grid(cards.map((post, i) => card(site, post, {first: !large && i < 2}))) : nothingYet(site, view)}
+  ${paging(site, place, page, total)}
   ${callToPublish(site)}
 </div>`;
   const words: Page = {
     title: `${title} | Perfboard Designer`, heading: title, description: lead, path: here,
-    noindex: !cards.length || (!!place.tag && total < TAG_WORTH_FINDING),
+    noindex: here.includes("?") || !cards.length || (!!place.tag && total < TAG_WORTH_FINDING),
     section: place.order === "loved" ? "top" : path === "/" ? "builds" : undefined,
-    ...(page > 1 ? {previous: site.url(pagePath(path, page - 1))} : {}), ...(page < pages ? {next: site.url(pagePath(path, page + 1))} : {}),
+    ...(page > 1 ? {previous: site.url(listing(place, page - 1))} : {}), ...(page < pages ? {next: site.url(listing(place, page + 1))} : {}),
     data: [
       ...(front ? [{"@type": "WebSite", name: "Perfboard Designer builds", url: site.url("/")}] : [breadcrumbs([{name: "Builds", url: site.url("/")}, {name: heading, url: site.url(path)}])]),
       listData(site, site.url(here), heading, lead, large ? [large.post, ...cards] : cards),
@@ -173,9 +209,9 @@ export function galleryPage(site: Site, view: GalleryView): string {
 
 // ---- An author
 
-export function authorPage(site: Site, author: {name: string; handle: string; createdAt: number}, cards: PostCard[], total: number): string {
+export function authorPage(site: Site, author: {name: string; handle: string; createdAt: number}, cards: PostCard[], total: number, made: PostCard[], stats: {comments: number; followers: number; discussions: {id: string; slug: string; title: string; at: number}[]}): string {
   const reactions = cards.reduce((sum, post) => sum + post.reactionTotal, 0);
-  const first = cards.at(-1);
+
   const body = html`
 <section class="hero">
   <div class="hero-inner">
@@ -184,12 +220,20 @@ export function authorPage(site: Site, author: {name: string; handle: string; cr
       <div>
         <p class="crumbs"><a href="${site.url("/")}">Builds</a></p>
         <h1>${author.name} ${cards[0]?.authorModerator && moderatorBadge}</h1>
-        <p class="count">${plural(total, "build")}${reactions > 0 && html` · ${plural(reactions, "reaction")}`}${first && html` · here since ${date(first.publishedAt ?? first.createdAt)}`}</p>
+        <p class="count">${plural(total, "build")}${reactions > 0 && html` · ${plural(reactions, "reaction")}`} · ${plural(stats.comments, "comment")} · ${plural(stats.followers, "follower")} · here since ${date(author.createdAt)}</p>
+        <button class="button" type="button" data-follow-author="${author.handle}">Follow builder</button>
       </div>
     </div>
   </div>
 </section>
-<div class="wrap">${grid(cards.map((post, i) => card(site, post, {first: i < 2})))}${callToPublish(site)}</div>`;
+<div class="wrap">
+  ${total > 0 && html`<h2 class="row-title">Published builds</h2>${grid(cards.map((post, i) => card(site, post, {first: i < 2})))}`}
+  ${made.length > 0 && html`<h2 class="row-title">Built successfully by ${author.name}</h2>${grid(made.map(post => card(site, post)))}`}
+  ${stats.discussions.length > 0 && html`<h2 class="row-title">Recent discussions</h2>
+    ${stats.discussions.map(item => html`<div class="library-row">
+      <a href="${site.url(`/${item.slug}-${item.id}/#comments`)}">${item.title}</a>${date(item.at)}
+    </div>`)}`}
+  ${callToPublish(site)}</div>`;
   return layout(site, {
     title: `${author.name}'s perfboard and stripboard builds | Perfboard Designer`, heading: `Builds by ${author.name}`,
     description: `${plural(total, "board")} designed, built and written up by ${author.name}: ${cards.slice(0, 3).map(post => post.title).join(", ")}.`.slice(0, 170),
@@ -227,7 +271,7 @@ export function rulesPage(site: Site): string {
   <h2>A good post</h2>
   <ul>
     <li><strong>Is about a board you made.</strong> If it's based on someone else's circuit, say whose and link to it.</li>
-    <li><strong>Has a photo of the real thing.</strong> If you haven't built it yet, say what it does and how it works instead.</li>
+    <li><strong>Shows where you are.</strong> Choose Work in progress, Ready to build or Built and working. You can ask for feedback at any stage. Photos and stories are optional.</li>
     <li><strong>Says what went wrong, too.</strong> That's the part people learn the most from.</li>
   </ul>
   <h2>What isn't</h2>

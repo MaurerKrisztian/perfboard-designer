@@ -21,9 +21,8 @@ function whatNext(status: PostStatus, updated: boolean): string {
     : "Anyone with the link can see it now. It joins the gallery and search engines after a quick look by a maintainer.";
 }
 
-export function PublishedBuild({post, author, summary, built, board, updated, onClose}: PublishedPost & {
+export function PublishedBuild({post, author, summary, board, updated, onClose}: PublishedPost & {
   summary: string;
-  built: boolean;
   board: ProjectFile;
   // Changes to a build that was published before.
   updated: boolean;
@@ -34,7 +33,7 @@ export function PublishedBuild({post, author, summary, built, board, updated, on
   return (
     <Modal title={updated ? "Changes saved" : "Published"} className="publish-card is-published" onClose={onClose}>
       <div className="modal-body published">
-        <PostCard celebrate={!updated} cover={post.cover} boardType={boardFacts(board).type} built={built} title={title} summary={summary} author={author.name}/>
+        <PostCard celebrate={!updated} cover={post.cover} boardType={boardFacts(board).type} stage={post.stage} feedback={post.feedback} title={title} summary={summary} author={author.name}/>
         <div className="published-side">
           <h2>{updated ? "Your build is up to date" : "Your build is out there!"}</h2>
           <p>{updated ? "Your previous links still work." : "Share this link with someone who'd like your build."}</p>

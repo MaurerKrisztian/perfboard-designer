@@ -32,7 +32,7 @@ export interface MenuControl {
   close(): void;
 }
 
-export function Menu({label, control, className = "menu", children}: {label: string; control: MenuControl; className?: string; children: ReactNode}) {
+export function Menu({label, trigger, control, className = "menu", children}: {label: string; trigger?: ReactNode; control: MenuControl; className?: string; children: ReactNode}) {
   const open = control.isOpen(label);
   const panel = useRef<HTMLDivElement>(null);
   // On short screens a long menu scrolls. Reopen it at the first command.
@@ -45,7 +45,7 @@ export function Menu({label, control, className = "menu", children}: {label: str
   return (
     <div className={className}>
       <button className="menu-trigger" aria-haspopup="true" aria-expanded={open} onClick={() => control.toggle(label)}>
-        {label}
+        {trigger ?? label}
       </button>
       <div ref={panel} className="menu-panel" role="menu" hidden={!open} onClick={closeOnChoice}>
         {children}

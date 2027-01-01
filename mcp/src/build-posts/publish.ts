@@ -1,5 +1,5 @@
 import {
-  type BuildSettings, boardFacts, boardLikeness, boardProblem, type EditablePost, isSuspicious, keptCaption, type OwnPost, type OwnPosts, POST_LIMITS, postProblem, postSlug,
+  type BuildSettings, boardFacts, boardLikeness, boardProblem, type EditablePost, isSuspicious, keptCaption, keptRevisionNote, type OwnPost, type OwnPosts, POST_LIMITS, POST_ID, postProblem, postSlug,
   type PostFlag, type PostPhoto, type PostStatus, type PostText, type ProjectFile, ProjectFileError, publicBoard, readProjectFile, type SentPhoto,
   tidyPostText,
 } from "../editor";
@@ -40,7 +40,7 @@ const NO_ROOM = "Publishing is paused for now, as the site's storage is full. Yo
 
 // What a request was refused for, in words for the author.
 class Refusal extends Error {
-  constructor(message: string, readonly status = 400) {
+  constructor(message: string, readonly status = 400, readonly conflictId?: string) {
     super(message);
   }
 }
@@ -70,7 +70,7 @@ export async function handleOwnBuilds(request: Request, env: BuildPostsOn, sub: 
     if (method === "GET") {
       const board = await readTextFile(env, post.id, post.files.board);
       if (!board) return failure(500, "The published board couldn't be loaded. Try again later.");
-      return json(200, {post: editable(posts, post, JSON.parse(board))});
+      return json(200, {post: {...editable(posts, post, JSON.parse(board)), revisions: await posts.revisions(post)}});
     }
     if (method === "PUT") return json(200, await change(request, env, posts, author, post, later));
     if (method === "DELETE") {
@@ -79,7 +79,7 @@ export async function handleOwnBuilds(request: Request, env: BuildPostsOn, sub: 
     }
     return failure(405, "GET, PUT or DELETE a build.");
   } catch (err) {
-    if (err instanceof Refusal) return failure(err.status, err.message);
+    if (err instanceof Refusal) return failure(err.status, err.message, err.conflictId ? {conflictId: err.conflictId} : {});
     throw err;
   }
 }
@@ -99,7 +99,7 @@ async function ownPosts(posts: Posts, author: Author | null): Promise<OwnPosts> 
 function ownPost(posts: Posts, post: Post): OwnPost {
   const cover = post.photos[0]?.small ?? boardPictureName(post.files);
   return {
-    id: post.id, url: posts.url(post), title: post.title, status: post.status, ...(post.note ? {note: post.note} : {}),
+    id: post.id, url: posts.url(post), title: post.title, status: post.status, revision: post.revision, question: post.question, stage: post.stage, feedback: post.feedback, ...(post.note ? {note: post.note} : {}),
     createdAt: post.createdAt, updatedAt: post.updatedAt, ...(post.projectId ? {projectId: post.projectId} : {}),
     ...(cover ? {cover: posts.fileUrl(post.id, cover)} : {}),
     reactions: post.reactions, newReactions: Math.max(0, post.reactionTotal - post.seenReactions), views: post.views, opened: post.opened,
@@ -117,6 +117,8 @@ function editable(posts: Posts, post: Post, board: ProjectFile): EditablePost {
 
 interface Sent {
   text: PostText;
+  revisionNote: string;
+  remixOf?: string;
   photos: SentPhoto[];
   projectId?: string;
   board?: ProjectFile;
@@ -126,7 +128,7 @@ interface Sent {
 
 const bytesOf = async (part: File) => new Uint8Array(await part.arrayBuffer());
 
-async function readSent(request: Request): Promise<Sent> {
+async function readSent(request: Request, previous?: Post): Promise<Sent> {
   const length = Number(request.headers.get("Content-Length"));
   if (!length) throw new Refusal("The size of what's sent must be known.", 411);
   if (length > MAX_REQUEST_BYTES) throw new Refusal(`That's more than ${Math.floor(MAX_REQUEST_BYTES / MB)} MB in all. Leave out a photo.`, 413);
@@ -139,9 +141,23 @@ async function readSent(request: Request): Promise<Sent> {
   }
   if (typeof sent !== "object" || sent === null) throw new Refusal("What was sent couldn't be read.");
   const projectId = typeof sent.projectId === "string" && /^[a-z0-9]{4,40}$/.test(sent.projectId) ? sent.projectId : undefined;
+  // Check the snapshot the editor actually opened, before processing uploads or changing the author.
+  if (previous) {
+    if (sent.baseRevision === undefined || sent.baseUpdatedAt === undefined) {
+      throw new Refusal("Refresh the editor and reopen this build before saving. Copy your unsaved changes first.", 409, previous.id);
+    }
+    if (sent.baseRevision !== previous.revision || sent.baseUpdatedAt !== previous.updatedAt) throw new Refusal(STALE, 409, previous.id);
+    // Keep existing labels if a client omits these fields.
+    if (!("question" in sent)) sent.question = previous.question;
+    if (!("feedback" in sent)) sent.feedback = previous.feedback;
+    if (!("stage" in sent) && sent.built === previous.built) sent.stage = previous.stage;
+  } else if (sent.baseRevision !== undefined || sent.baseUpdatedAt !== undefined) {
+    throw new Refusal("Open the published build to update it.", 409);
+  }
   const preview = form.get("preview");
   return {
-    text: tidyPostText(sent), photos: Array.isArray(sent.photos) ? sent.photos.slice(0, POST_LIMITS.photos) as SentPhoto[] : [],
+    remixOf: typeof sent.remixOf === "string" && POST_ID.test(sent.remixOf) ? sent.remixOf : undefined,
+    revisionNote: keptRevisionNote(sent.revisionNote), text: tidyPostText(sent), photos: Array.isArray(sent.photos) ? sent.photos.slice(0, POST_LIMITS.photos) as SentPhoto[] : [],
     ...(projectId ? {projectId} : {}), ...(form.has("board") ? {board: await readBoard(form.get("board"))} : {}),
     ...(preview instanceof File ? {preview: await readPreview(preview)} : {}), form,
   };
@@ -234,16 +250,19 @@ async function freeHandle(posts: Posts, name: string, own?: string): Promise<str
 }
 
 // Whoever publishes or comments, under the public name they give: a row of its own the first time.
-export async function savedAuthor(posts: Posts, author: Author | null, sub: string, name: string): Promise<Author> {
-  if (!author) {
-    const [id, handle] = [randomId(10), await freeHandle(posts, name)];
-    await posts.db.run("INSERT INTO authors (id, sub, name, handle, createdAt) VALUES (?, ?, ?, ?, ?) ON CONFLICT (sub) DO NOTHING", id, sub, name, handle, Date.now());
-    return (await posts.author(sub))!;
-  }
-  if (author.name === name) return author;
+export async function savedAuthor(posts: Posts, sub: string, name: string): Promise<Author> {
+  const [id, handle] = [randomId(10), await freeHandle(posts, name)];
+  await posts.db.run("INSERT INTO authors (id, sub, name, handle, createdAt) VALUES (?, ?, ?, ?, ?) ON CONFLICT (sub) DO NOTHING", id, sub, name, handle, Date.now());
+  return (await posts.author(sub))!;
+}
+
+// A losing edit must not rename the author across all their other builds. Gate the rename
+// in the same transaction as the write, using the same condition as the tags and history.
+async function renameAuthor(posts: Posts, author: Author, name: string, match: string, values: (string | number)[]): Promise<Statement[]> {
+  if (name === author.name) return [];
   const handle = await freeHandle(posts, name, author.id);
-  await posts.db.run("UPDATE authors SET name = ?, handle = ? WHERE id = ?", name, handle, author.id);
-  return {...author, name, handle};
+  return [[`UPDATE authors SET name = ?, handle = ? WHERE id = ? AND EXISTS (SELECT 1 FROM posts WHERE ${match})`,
+    name, handle, author.id, ...values]];
 }
 
 // Counts one more of today's posts or changes, or refuses it.
@@ -266,23 +285,26 @@ function checkOpen(settings: BuildSettings, author: Author | null): void {
 
 // ---- Publishing
 
+async function rejectDuplicate(posts: Posts, author: Author, projectId: string) {
+  const existing = await posts.db.first<{id: string}>(
+    "SELECT id FROM posts WHERE authorId = ? AND projectId = ? ORDER BY createdAt DESC LIMIT 1", author.id, projectId);
+  if (existing) throw new Refusal("This project already has a published build. Your draft is still here.", 409, existing.id);
+}
+
 async function publish(request: Request, env: BuildPostsOn, posts: Posts, found: Author | null, sub: string, later: Later) {
   const settings = await posts.settings();
   checkOpen(settings, found);
   const sent = await readSent(request);
   if (!sent.board) throw new Refusal("The board is missing.");
-  // Sent twice, as the first answer was lost on its way, or published from another device: one project is one build.
-  if (found && sent.projectId) {
-    const [already] = await posts.posts("p.authorId = ? AND p.projectId = ?", [found.id, sent.projectId], "p.createdAt DESC", 1);
-    if (already) return saveChange(sent, settings, env, posts, found, already, later);
-  }
+  // A retry or a stale tab cannot turn a create request into an unguarded edit.
+  if (found && sent.projectId) await rejectDuplicate(posts, found, sent.projectId);
   const {photos, files: photoFiles} = await readPhotos(sent, []);
   const problem = postProblem(sent.text, {photos: realPhotos(photos), parts: boardFacts(sent.board).parts});
   if (problem) throw new Refusal(problem);
 
   // Looked at before it counts as one of today's; putFiles() has the last word.
   if (await storedBytes(env) >= storageLimit(env)) throw new Refusal(NO_ROOM, 503);
-  const author = await savedAuthor(posts, found, sub, sent.text.author);
+  const author = found ?? await savedAuthor(posts, sub, sent.text.author);
   const had = (await posts.db.first<{n: number}>("SELECT count(*) AS n FROM posts WHERE authorId = ?", author.id))?.n ?? 0;
   if (had >= POST_LIMITS.postsPerAccount) throw new Refusal(`An account holds up to ${POST_LIMITS.postsPerAccount} builds. Delete one first.`, 409);
   await takeTurn(posts, author, "dayPosts");
@@ -291,25 +313,39 @@ async function publish(request: Request, env: BuildPostsOn, posts: Posts, found:
   const now = Date.now();
   const flags = await flagsOf(posts, sent.text, photos, author, {hash: board.boardHash, text: JSON.stringify(sent.board)}, now, had === 0);
   const status: PostStatus = author.trusted || (settings.approval === "flagged" && !isSuspicious(flags)) ? "live" : "waiting";
+  const source = sent.remixOf && await posts.whereabouts(sent.remixOf);
+  const remix = source && source.status === "live" && !source.hidden ? sent.remixOf : undefined;
   const id = await freeId(posts);
   const files: PostFiles = {...board.files, ...(sent.preview ? {preview: newFileName("preview", "jpg")} : {})};
-  const stored = await putFiles(env, id, [...board.newFiles, ...photoFiles, ...(files.preview && sent.preview ? [{name: files.preview, data: sent.preview}] : [])]);
-  if (!stored) throw new Refusal(NO_ROOM, 503);
   const {text} = sent;
-  await posts.db.batch([
-    [`INSERT INTO posts (id, authorId, slug, status, title, summary, tags, built, boardType, parts, wires, boardHash, projectId, createdAt, updatedAt, publishedAt,
-        reviewedAt, flags, photos, files, story, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, author.id, postSlug(text.title), status, text.title, text.summary, JSON.stringify(text.tags), Number(text.built), board.type, board.parts, board.wires,
+  const rename = await renameAuthor(posts, author, text.author, "id = ?", [id]);
+  const added = [...board.newFiles, ...photoFiles, ...(files.preview && sent.preview ? [{name: files.preview, data: sent.preview}] : [])];
+  if (!await putFiles(env, id, added)) throw new Refusal(NO_ROOM, 503);
+  // Two tabs may both have passed the early check. Only the winner inserts a row,
+  // and only that row can supply tags or authorize a profile change.
+  const [created] = await posts.db.batch([
+    [`INSERT INTO posts (question, remixOf, id, authorId, slug, status, title, summary, tags, built, stage, feedback, boardType, parts, wires, boardHash, projectId, createdAt, updatedAt, publishedAt,
+        reviewedAt, flags, photos, files, story, details)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM posts WHERE authorId = ? AND projectId = ?)`,
+      text.question ?? "", remix ?? null, id, author.id, postSlug(text.title), status, text.title, text.summary, JSON.stringify(text.tags), Number(text.built), text.stage, Number(text.feedback), board.type, board.parts, board.wires,
       board.boardHash, sent.projectId ?? null, now, now, status === "live" ? now : null, null, JSON.stringify(flags),
-      JSON.stringify(photos), JSON.stringify(files), text.story, JSON.stringify(board.details)],
-    ...tagRows(id, text.tags),
+      JSON.stringify(photos), JSON.stringify(files), text.story, JSON.stringify(board.details), author.id, sent.projectId ?? null],
+    ["INSERT INTO postTags (postId, tag) SELECT p.id, t.value FROM posts p, json_each(?) t WHERE p.id = ?", JSON.stringify(text.tags), id],
+    ...rename,
   ]);
+  if (!created) {
+    await deleteFiles(env, id, added.map(file => file.name));
+    if (sent.projectId) await rejectDuplicate(posts, author, sent.projectId);
+    throw new Refusal(STALE, 409);
+  }
   const post = (await posts.post(id))!;
   forgetPages(env, later, post);
+  if (source && remix) forgetPostPage(env, later, {id: remix, slug: source.slug});
   if (!author.trusted) {
     tellMaintainers(env, later, `${status === "live" ? "New build" : "A build is waiting for you"}: "${post.title}" by ${post.authorName}\n${posts.url(post)}\nModerate: ${moderationUrl(env)}`);
   }
-  return {post: ownPost(posts, post), author: {name: author.name, url: posts.authorUrl(author.handle)}};
+  return {post: ownPost(posts, post), author: {name: post.authorName, url: posts.authorUrl(post.authorHandle)}};
 }
 
 async function freeId(posts: Posts): Promise<string> {
@@ -318,8 +354,6 @@ async function freeId(posts: Posts): Promise<string> {
     if (!await posts.whereabouts(id) && !await posts.isGone(id)) return id;
   }
 }
-
-const tagRows = (id: string, tags: string[]): Statement[] => tags.map(tag => ["INSERT INTO postTags (tag, postId) VALUES (?, ?)", tag, id]);
 
 // `createdAt`: when the post was first published. Somebody else's with the same board counts only if it was there before.
 async function flagsOf(posts: Posts, text: PostText, photos: PostPhoto[], author: Author, board: {hash: string; text: string}, createdAt: number, firstPost: boolean): Promise<PostFlag[]> {
@@ -330,42 +364,65 @@ async function flagsOf(posts: Posts, text: PostText, photos: PostPhoto[], author
 
 // ---- Changing
 
+const STALE = "This build changed elsewhere. Your edits are still here.";
+
 async function change(request: Request, env: BuildPostsOn, posts: Posts, author: Author, post: Post, later: Later) {
   const settings = await posts.settings();
   checkOpen(settings, author);
-  return saveChange(await readSent(request), settings, env, posts, author, post, later);
-}
-
-async function saveChange(sent: Sent, settings: BuildSettings, env: BuildPostsOn, posts: Posts, author: Author, post: Post, later: Later) {
+  const sent = await readSent(request, post);
   const {photos, files: photoFiles} = await readPhotos(sent, post.photos);
   const problem = postProblem(sent.text, {photos: realPhotos(photos), parts: sent.board ? boardFacts(sent.board).parts : post.parts});
   if (problem) throw new Refusal(problem);
   await takeTurn(posts, author, "dayEdits");
-  const {name, handle} = await savedAuthor(posts, author, author.sub, sent.text.author);
 
-  const board = sent.board ? await boardParts(env, sent.board) : undefined;
+  // The duplicate detector ignores part values and names. A revision compares the entire public snapshot.
+  const previous = await readTextFile(env, post.id, post.files.board);
+  if (!previous) throw new Refusal("The previous board couldn't be loaded. Try again later.", 503);
+  const same = sent.board && JSON.stringify(sent.board) === JSON.stringify(publicBoard(readProjectFile(JSON.parse(previous)).project));
+  const board = sent.board && !same ? await boardParts(env, sent.board) : undefined;
+  const archive = !!board && post.status === "live";
+  const revision = post.revision + (board ? 1 : 0);
+  const revisionNote = board ? sent.revisionNote : post.revisionNote;
   const preview = sent.preview ? newFileName("preview", "jpg") : post.files.preview;
   const files: PostFiles = {...(board?.files ?? {board: post.files.board, pictures: post.files.pictures}), ...(preview ? {preview} : {})};
-  const stored = await putFiles(env, post.id, [...(board?.newFiles ?? []), ...photoFiles, ...(sent.preview && preview ? [{name: preview, data: sent.preview}] : [])]);
+  const added = [...(board?.newFiles ?? []), ...photoFiles, ...(sent.preview && preview ? [{name: preview, data: sent.preview}] : [])];
+  const stored = await putFiles(env, post.id, added);
   if (!stored) throw new Refusal("The site has no room for new photos or a changed board for now. Your build stays as it was.", 503);
 
   const {text} = sent;
   const boardHash = board?.boardHash ?? post.boardHash;
-  const boardText = sent.board ? JSON.stringify(sent.board) : await readTextFile(env, post.id, post.files.board) ?? "";
-  const flags = await flagsOf(posts, text, photos, author, {hash: boardHash, text: boardText}, post.createdAt, post.flags.some(flag => flag.kind === "new-author"));
+  const boardText = board ? JSON.stringify(sent.board) : previous;
+  const flags = await flagsOf(posts, {...text, story: text.story + "\n" + revisionNote}, photos, author, {hash: boardHash, text: boardText}, post.createdAt, post.flags.some(flag => flag.kind === "new-author"));
   const status = changedStatus(post, author, flags, settings);
   const now = Math.max(Date.now(), post.updatedAt + 1, (post.reviewedAt ?? 0) + 1);
-  await posts.db.batch([
-    [`UPDATE posts SET slug = ?, status = ?, title = ?, summary = ?, tags = ?, built = ?, boardType = ?, parts = ?, wires = ?, boardHash = ?, projectId = ?, updatedAt = ?,
-        publishedAt = ?, reviewedAt = ?, note = ?, flags = ?, photos = ?, files = ?, story = ?, details = ? WHERE id = ?`,
-      postSlug(text.title), status, text.title, text.summary, JSON.stringify(text.tags), Number(text.built), board?.type ?? post.boardType,
-      board?.parts ?? post.parts, board?.wires ?? post.wires, boardHash, sent.projectId ?? post.projectId, now,
-      post.publishedAt ?? (status === "live" ? now : null), post.reviewedAt, status === "removed" ? post.note : null,
-      JSON.stringify(flags), JSON.stringify(photos), JSON.stringify(files), text.story, JSON.stringify(board?.details ?? post.details), post.id],
-    ["DELETE FROM postTags WHERE postId = ?", post.id],
-    ...tagRows(post.id, text.tags),
+  // Apply every write against the same snapshot inside one D1 transaction. A concurrent edit
+  // must not replace the board behind a revision link or remove files needed by the winner.
+  const match = "id = ? AND updatedAt = ? AND status = ? AND hidden = 0";
+  const before = [post.id, post.updatedAt, post.status];
+  const updates = await renameAuthor(posts, author, text.author, match, before);
+  if (archive) updates.push([
+    `INSERT INTO boardRevisions (postId, revision, board, revisionAt, revisionNote)
+       SELECT id, revision, ?, coalesce(revisionAt, createdAt), revisionNote FROM posts WHERE ${match}`,
+    post.files.board, ...before,
   ]);
+  const results = await posts.db.batch([
+    ...updates,
+    [`DELETE FROM postTags WHERE postId IN (SELECT id FROM posts WHERE ${match})`, ...before],
+    [`INSERT INTO postTags (postId, tag) SELECT p.id, t.value FROM (SELECT id FROM posts WHERE ${match}) p, json_each(?) t`,
+      ...before, JSON.stringify(text.tags)],
+    [`UPDATE posts SET question = ?, revision = ?, revisionAt = ?, revisionNote = ?, slug = ?, status = ?, title = ?, summary = ?, tags = ?, built = ?, stage = ?, feedback = ?, boardType = ?, parts = ?, wires = ?, boardHash = ?, updatedAt = ?,
+        publishedAt = ?, reviewedAt = ?, note = ?, flags = ?, photos = ?, files = ?, story = ?, details = ? WHERE ${match}`,
+      text.question ?? "", revision, board ? now : post.revisionAt, revisionNote, postSlug(text.title), status, text.title, text.summary, JSON.stringify(text.tags), Number(text.built), text.stage, Number(text.feedback), board?.type ?? post.boardType,
+      board?.parts ?? post.parts, board?.wires ?? post.wires, boardHash, now,
+      post.publishedAt ?? (status === "live" ? now : null), post.reviewedAt, status === "removed" ? post.note : null,
+      JSON.stringify(flags), JSON.stringify(photos), JSON.stringify(files), text.story, JSON.stringify(board?.details ?? post.details), ...before],
+  ]);
+  if (!results.at(-1)) {
+    await deleteFiles(env, post.id, added.map(file => file.name));
+    throw new Refusal(STALE, 409, post.id);
+  }
   const kept = new Set([...fileNames(files), ...photoNames(photos)]);
+  if (archive) kept.add(post.files.board);
   later(deleteFiles(env, post.id, [...fileNames(post.files), ...photoNames(post.photos)].filter(file => !kept.has(file))));
   const changed = (await posts.post(post.id))!;
   forgetPages(env, later, post, changed);
@@ -373,7 +430,7 @@ async function saveChange(sent: Sent, settings: BuildSettings, env: BuildPostsOn
   const news = status === "waiting" ? post.status !== "waiting" && "A changed build is waiting for you"
     : !author.trusted && post.reviewedAt !== null && post.updatedAt <= post.reviewedAt && "A build you've looked at was changed";
   if (news) tellMaintainers(env, later, `${news}: "${changed.title}" by ${changed.authorName}\n${posts.url(changed)}\nModerate: ${moderationUrl(env)}`);
-  return {post: ownPost(posts, changed), author: {name, url: posts.authorUrl(handle)}};
+  return {post: ownPost(posts, changed), author: {name: changed.authorName, url: posts.authorUrl(changed.authorHandle)}};
 }
 
 // An approved build stays where it is when its author changes it, and shows in the queue as changed; but one that
@@ -400,13 +457,14 @@ export async function deletePosts(env: BuildPostsOn, posts: Posts, gone: Post[],
 // The account is being deleted: everything it published or wrote goes with it.
 export async function deleteAuthor(env: BuildPostsOn, sub: string, later: Later): Promise<void> {
   const posts = new Posts(env);
-  await posts.db.batch([["DELETE FROM buildModerators WHERE sub = ?", sub], ...reactionDeletion(sub)]);
+  await posts.db.batch([["DELETE FROM buildModerators WHERE sub = ?", sub], ["DELETE FROM follows WHERE sub = ?", sub],
+    ["DELETE FROM bookmarks WHERE sub = ?", sub], ...reactionDeletion(sub)]);
   const author = await posts.author(sub);
   if (!author) return;
   const own = await posts.posts("p.authorId = ?", [author.id], "p.createdAt", 1000);
   if (own.length) await deletePosts(env, posts, own, later);
   const commented = await commentedOn(posts, author);
-  await deleteComments(env, posts, "authorId", author.id, [["DELETE FROM moderationLog WHERE authorId = ?", author.id], ["DELETE FROM authors WHERE id = ?", author.id]]);
+  await deleteComments(env, posts, "authorId", author.id, [["DELETE FROM follows WHERE kind = 'author' AND target = ?", author.id], ["DELETE FROM moderationLog WHERE authorId = ?", author.id], ["DELETE FROM authors WHERE id = ?", author.id]]);
   forgetPostPage(env, later, ...commented);
 }
 

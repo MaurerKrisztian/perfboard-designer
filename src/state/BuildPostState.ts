@@ -19,6 +19,7 @@ export interface DraftPhoto {
 }
 
 export interface PostDraft extends PostText {
+  revisionNote?: string;
   // The published build being changed; absent for a new one.
   post?: EditablePost;
   // The project it's about, when that's the one that's open: its board goes with the post.
@@ -34,6 +35,7 @@ export class BuildPostState {
   // Why it couldn't be asked last time.
   static problem?: string;
   static draft?: PostDraft;
+  static saveStatus: "idle" | "saving" | "saved" | "error" = "idle";
   // A picture being made ready, or the 3D one being taken.
   static preparing = 0;
 }

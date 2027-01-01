@@ -20,6 +20,7 @@ import {moderationUrl, tellMaintainers} from "./webhook";
 // who's asking and that the build is there). Writing one takes an account:
 //   /api/comments         {post}                          the comments and the form, for whoever is signed in
 //   /api/comment          {post, text, name, images}      writes one (`name`: only for a new author)
+//   /api/comment-resolve  {post, comment, revision, fixed}  the builder marks a fix or undoes it
 //   /api/comment-delete   {post, comment}                 takes back one of their own
 //   /api/comment-report   {post, comment, reason, note}   something's wrong with one; no need to sign in
 // All but the last answer with the list and the form as HTML, made by what makes them for the page.
@@ -29,9 +30,22 @@ export async function handleComments(request: Request, env: BuildPostsOn, posts:
   if (action === "comment-report") return report(request, env, posts, post, comment, body, later);
   const sub = await whoIsHere();
   const author = sub ? await posts.author(sub) : null;
+  // Older pages have no version in their form. They can only have loaded version one.
+  if ((action === "comment" || body.revision !== undefined) && (body.revision ?? 1) !== post.revision) return failure(409, BOARD_CHANGED);
   if (action === "comments") return json(200, await parts(env, posts, post, sub, author));
   if (!sub) return failure(401, "You're signed out. Sign in again, then post it: what you wrote stays here.");
   if (action === "comment") return write(env, posts, post, sub, author, body, later);
+  if (action === "comment-resolve") {
+    if (!author || author.id !== post.authorId || author.blocked || author.banned) return failure(403, "Only the builder can mark a fix.");
+    if (typeof body.fixed !== "boolean" || body.revision !== post.revision) return failure(400, "Choose a version and a fix.");
+    const changed = await posts.db.run(
+      `UPDATE comments SET fixedIn = ? WHERE id = ? AND postId = ? AND status = 'live' AND revision < ?
+       AND EXISTS (SELECT 1 FROM posts WHERE id = ? AND revision = ? AND hidden = 0 AND status != 'removed')`,
+      body.fixed ? post.revision : null, comment, post.id, post.revision, post.id, post.revision);
+    if (!changed) return failure(409, "Only feedback on a previous board can be marked fixed. Refresh the page.");
+    forgetPostPage(env, later, post);
+    return json(200, await parts(env, posts, post, sub, author));
+  }
   if (action === "comment-delete") {
     const own = author && await posts.db.first("SELECT 1 AS own FROM comments WHERE id = ? AND postId = ? AND authorId = ?", comment, post.id, author.id);
     if (own) {
@@ -43,10 +57,15 @@ export async function handleComments(request: Request, env: BuildPostsOn, posts:
   return failure(404, "There's nothing here.");
 }
 
+const BOARD_CHANGED = "The board has changed. Copy any unsent comment and reload to see the latest version.";
+
 async function parts(env: BuildPostsOn, posts: Posts, post: Post, sub: string | undefined, author: Author | null) {
   const site = new Site(env);
   const [list, who] = await Promise.all([commentsOn(posts, post, author?.id), commenter(posts, sub, author)]);
-  return {list: commentItems(site, post, list).text, count: list.total, form: commentForm(site, post, who).text};
+  const owner = author?.id === post.authorId;
+  const confirmed = author && !owner && await posts.db.first(
+    "SELECT 1 FROM comments WHERE postId = ? AND authorId = ? AND made = 1 AND status != 'removed'", post.id, author.id);
+  return {list: commentItems(site, post, list, owner).text, count: list.total, form: commentForm(site, post, who, owner || !!confirmed).text};
 }
 
 async function commenter(posts: Posts, sub: string | undefined, author: Author | null): Promise<Commenter> {
@@ -79,7 +98,18 @@ async function write(env: BuildPostsOn, posts: Posts, post: Post, sub: string, f
   const settings = await posts.settings();
   if (settings.comments === "off") return failure(503, "Comments are closed for now.");
   if (found?.blocked || found?.banned) return failure(403, "This account can't comment any more.");
-  const text = keptComment(body.text);
+  const made = body.made === true;
+  if (made && found?.id === post.authorId) return failure(400, "Mark your own build as Built and working in the editor.");
+  const replyTo = typeof body.replyTo === "string" && COMMENT_ID.test(body.replyTo) ? body.replyTo : "";
+  if (body.replyTo && (!replyTo || !await posts.db.first(
+    `SELECT 1 FROM comments c JOIN authors a ON a.id = c.authorId WHERE c.postId = ? AND c.id = ?
+      AND c.status = 'live' AND a.blocked = 0 AND a.banned = 0`, post.id, replyTo))) return failure(400, "That comment is no longer available.");
+  const pin = typeof body.pin === "string" ? body.pin : "";
+  const wire = /^wire:([1-9]\d{0,3})$/.exec(pin);
+  if (pin && !(wire ? post.details.paths?.[Number(wire[1]) - 1] : Object.hasOwn(post.details.boxes, pin))) {
+    return failure(400, "Choose a part or wire on the current board.");
+  }
+  const text = keptComment(body.text) || (made ? "I built this and it works." : "");
   const problem = commentProblem(text);
   if (problem) return failure(400, problem);
   // A new comment must not rename earlier, already moderated comments.
@@ -90,14 +120,15 @@ async function write(env: BuildPostsOn, posts: Posts, post: Post, sub: string, f
   if (!files) return failure(400, `Attach up to ${COMMENT_LIMITS.images} JPEG, PNG or WebP images, each at most ${COMMENT_LIMITS.imageSide}px and ${COMMENT_LIMITS.imageBytes / 1000} KB.`);
   const hash = files.length ? await sha256(JSON.stringify(body.images)) : "";
   const now = Date.now();
-  const author = found ?? await savedAuthor(posts, null, sub, name);
+  const author = found ?? await savedAuthor(posts, sub, name);
   const flags = commentFlags(text, author.name);
   const waits = settings.comments === "all" || (settings.comments === "flagged" && (files.length > 0 || isSuspicious(flags)));
   const status: CommentStatus = waits && !author.trusted ? "waiting" : "live";
   const id = randomId(8);
   const since = now - 24 * 60 * 60 * 1000;
   const priorComment = () => posts.db.first<{status: CommentStatus}>(
-    "SELECT status FROM comments WHERE postId = ? AND authorId = ? AND text = ? AND imageHash = ?", post.id, author.id, text, hash);
+    "SELECT status FROM comments WHERE postId = ? AND authorId = ? AND text = ? AND imageHash = ? AND revision = ? AND made = ? AND coalesce(pin, '') = ? AND coalesce(replyTo, '') = ?",
+    post.id, author.id, text, hash, post.revision, Number(made), pin, replyTo);
   const existing = async (prior: {status: CommentStatus}) => json(200, {...await parts(env, posts, post, sub, author), status: prior.status});
   const tooMany = () => failure(429, `That's ${COMMENT_LIMITS.perDay} comments in 24 hours. Try again later.`);
   // Skip storage writes for retries and exhausted accounts. The insert repeats these checks atomically.
@@ -113,20 +144,25 @@ async function write(env: BuildPostsOn, posts: Posts, post: Post, sub: string, f
   let inserted = 0;
   try {
     inserted = await posts.db.run(
-      `INSERT INTO comments (id, postId, authorId, status, text, flags, createdAt, publishedAt, images, imageHash)
-        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
-        WHERE NOT EXISTS (SELECT 1 FROM comments WHERE postId = ?2 AND authorId = ?3 AND text = ?5 AND imageHash = ?10)
+      `INSERT OR IGNORE INTO comments (id, postId, authorId, status, text, flags, createdAt, publishedAt, images, imageHash, revision, made, pin, replyTo)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?13, ?14, ?15, ?16
+        WHERE NOT EXISTS (SELECT 1 FROM comments WHERE postId = ?2 AND authorId = ?3 AND text = ?5 AND imageHash = ?10 AND revision = ?13 AND made = ?14 AND pin IS ?15 AND replyTo IS ?16)
           AND (SELECT count(*) FROM comments WHERE authorId = ?3 AND createdAt > ?11) < ?12
-          AND EXISTS (SELECT 1 FROM posts WHERE id = ?2 AND hidden = 0 AND status != 'removed')
+          AND EXISTS (SELECT 1 FROM posts WHERE id = ?2 AND revision = ?13 AND hidden = 0 AND status != 'removed')
           AND EXISTS (SELECT 1 FROM authors WHERE id = ?3 AND blocked = 0 AND banned = 0)`,
       id, post.id, author.id, status, text, JSON.stringify(flags), now, status === "live" ? now : null,
-      JSON.stringify(names), hash, since, COMMENT_LIMITS.perDay);
+      JSON.stringify(names), hash, since, COMMENT_LIMITS.perDay, post.revision, Number(made), pin || null, replyTo || null);
   } finally {
     if (!inserted) await deleteFiles(env, post.id, names);
   }
   if (!inserted) {
+    if (!await posts.db.first("SELECT 1 FROM posts WHERE id = ? AND revision = ?", post.id, post.revision)) return failure(409, BOARD_CHANGED);
     const prior = await priorComment();
-    return prior ? existing(prior) : tooMany();
+    if (prior) return existing(prior);
+    if (made && await posts.db.first("SELECT 1 FROM comments WHERE postId = ? AND authorId = ? AND made = 1 AND status != 'removed'", post.id, author.id)) {
+      return failure(409, "You already confirmed this build. You can share more photos in a regular comment.");
+    }
+    return tooMany();
   }
   if (status === "live") forgetPostPage(env, later, post);
   if (!author.trusted) tell(env, later, posts, post, id, `${status === "live" ? "New comment" : "A comment is waiting for you"} on "${post.title}" by ${author.name}: "${excerpt(text)}"`);

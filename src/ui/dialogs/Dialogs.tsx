@@ -1,3 +1,4 @@
+import {CompareBuildDialog} from "../posts/CompareBuildDialog";
 import {MountingDialog} from "./MountingDialog";
 import {useStore} from "../lib/store";
 import {closeDialog, dialogStore, openDialog} from "./dialog-store";
@@ -34,11 +35,12 @@ export function Dialogs() {
   return (
     <>
       {open?.kind === "projects" && <ProjectsDialog startNew={open.startNew} onClose={closeDialog}/>}
-      {open?.kind === "share" && <ShareDialog onClose={closeDialog}/>}
+      {open?.kind === "share" && <ShareDialog selection={open.selection} onClose={closeDialog}/>}
       {open?.kind === "examples" && <ExampleProjectsDialog onClose={closeDialog}/>}
       {open?.kind === "publish" && <PublishDialog key={open.postId} postId={open.postId} built={open.built} onClose={closeDialog}/>}
+      {open?.kind === "compare-build" && <CompareBuildDialog postId={open.postId} onClose={closeDialog}/>}
       {open?.kind === "my-builds" && <MyBuildsDialog onClose={closeDialog}/>}
-      {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share"}) : closeDialog}/>}
+      {open?.kind === "description" && <DescriptionDialog onClose={open.fromShare ? () => openDialog({kind: "share", selection: open.fromShare}) : closeDialog}/>}
       {open?.kind === "part-list" && <PartListDialog onClose={closeDialog}/>}
       {open?.kind === "export-pdf" && <ExportPdfDialog onClose={closeDialog}/>}
       {open?.kind === "video" && <VideoDialog onClose={closeDialog}/>}

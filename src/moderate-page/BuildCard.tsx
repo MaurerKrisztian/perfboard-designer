@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {makerMark} from "../board-render";
-import {PostStatus, REACTIONS, reactionTotal, REPORT_REASONS, ReportReason, tagName} from "../project-file/build-post";
+import {buildStage, FEEDBACK_LABEL, STAGE_LABELS, PostStatus, REACTIONS, reactionTotal, REPORT_REASONS, ReportReason, tagName} from "../project-file/build-post";
 import {ModeratedAuthor, ModeratedPost, POST_FLAGS, PostFlag, PostReport, SUSPICIOUS_FLAGS} from "../project-file/build-post-moderation";
 import {descriptionHtml} from "../project-file/description";
 import {Icon} from "../ui/components/Icon";
@@ -52,7 +52,7 @@ export function BuildCard({post, full, current, follow, picked, busy}: BuildCard
           <span title={exactly(post.createdAt)}>Sent {ago(post.createdAt)}</span>
           {post.changed && <strong title={exactly(post.updatedAt)}>Changed {ago(post.updatedAt)}, after you looked</strong>}
           <span>{post.boardText}</span><span>{count(post.parts, "part")}, {count(post.wires, "wire")}</span>
-          <span>{post.built ? "Says it's built and works" : "A design, not built yet"}</span>
+          <span>{STAGE_LABELS[buildStage(post)]}{post.feedback && " · " + FEEDBACK_LABEL}</span>
           {(post.views > 0 || total > 0) && (
             <span title={REACTIONS.map(({id, label}) => `${label}: ${post.reactions[id] ?? 0}`).join("\n")}>{count(post.views, "visit")}, {count(total, "reaction")}, {count(post.opened, "copy", "copies")}</span>
           )}
@@ -63,6 +63,8 @@ export function BuildCard({post, full, current, follow, picked, busy}: BuildCard
         {open ? (
           <>
             <p className="desk-summary">{post.summary}</p>
+            {post.question && <p className="desk-summary"><b>Feedback request</b> {post.question}</p>}
+            {post.revisionNote && <p className="desk-summary"><b>Board changes</b> {post.revisionNote}</p>}
             <Story text={post.story}/>
             {post.tags.length > 0 && <p className="desk-tags">{post.tags.map(tag => <span key={tag}>{tagName(tag)}</span>)}</p>}
             <Author author={post.author}/>

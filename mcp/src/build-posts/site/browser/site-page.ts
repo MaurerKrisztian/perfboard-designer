@@ -1,3 +1,7 @@
+import {type Boxes, startBoard, startStage} from "../../../../../src/build-page/inspect";
+import {startComparison} from "./comparison";
+import {startLibrary} from "./library";
+import {commentTools} from "./feedback";
 import {attachImages} from "./comment-images";
 import type {BuildStanding, CommentStatus, ReactionId} from "../../../../../src/project-file/build-post";
 
@@ -7,6 +11,16 @@ import type {BuildStanding, CommentStatus, ReactionId} from "../../../../../src/
 const site = document.body.dataset.site ?? location.origin;
 const all = <T extends Element = HTMLElement>(selector: string, within: ParentNode = document) => [...within.querySelectorAll<T>(selector)];
 const one = <T extends Element = HTMLElement>(selector: string, within: ParentNode = document) => within.querySelector<T>(selector);
+
+function revealVersions() {
+  const history = one<HTMLDetailsElement>("#versions");
+  if (history && location.hash === "#versions") {
+    history.open = true;
+    history.scrollIntoView();
+  }
+}
+revealVersions();
+window.addEventListener("hashchange", revealVersions);
 
 // What the server wouldn't do, in its own words.
 class Refused extends Error {
@@ -156,82 +170,6 @@ function startReactions(post: string, panel: HTMLElement) {
   void refresh();
 }
 
-// ---- The pictures at the top
-
-function startStage(stage: HTMLElement, threeD: string) {
-  const strip = one("[data-slides]", stage)!;
-  const slides = all("[data-slide]", strip);
-  const thumbs = all<HTMLAnchorElement>("[data-thumb]", stage);
-  const arrows = all<HTMLButtonElement>("[data-step]", stage);
-  let shown = 0;
-  const goTo = (index: number, smooth = true) => {
-    shown = (index + slides.length) % slides.length;
-    // The strip alone scrolls: scrollIntoView would take the page along.
-    strip.scrollTo({left: slides[shown].offsetLeft - strip.offsetLeft, behavior: smooth ? "smooth" : "instant"});
-    mark();
-  };
-  const mark = () => {
-    for (const [i, thumb] of thumbs.entries()) {
-      if (i === shown) thumb.setAttribute("aria-current", "true");
-      else thumb.removeAttribute("aria-current");
-    }
-  };
-  for (const [i, thumb] of thumbs.entries()) {
-    thumb.addEventListener("click", event => {
-      event.preventDefault();
-      close3d();
-      goTo(i);
-    });
-  }
-  for (const arrow of arrows) {
-    arrow.hidden = slides.length < 2;
-    arrow.addEventListener("click", () => goTo(shown + Number(arrow.dataset.step)));
-  }
-  strip.addEventListener("keydown", event => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step || slides.length < 2) return;
-    event.preventDefault();
-    goTo(shown + step);
-  });
-  // Swiped by hand.
-  let settled: number | undefined;
-  strip.addEventListener("scroll", () => {
-    clearTimeout(settled);
-    settled = window.setTimeout(() => {
-      const next = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
-      if (next !== shown && slides[next]) {
-        shown = next;
-        mark();
-      }
-    }, 90);
-  }, {passive: true});
-
-  const room = one("[data-three-d]", stage)!;
-  const button = one<HTMLButtonElement>("[data-open-3d]", stage)!;
-  const label = one("span", button)!;
-  const words = label.textContent;
-  button.hidden = false;
-  // The board in 3D is a page of the main site, loaded only when it's asked for.
-  const open3d = () => {
-    const frame = document.createElement("iframe");
-    frame.src = threeD;
-    frame.title = "The board in 3D";
-    frame.allow = "fullscreen";
-    room.replaceChildren(frame);
-    room.hidden = false;
-    stage.classList.add("is-3d");
-    label.textContent = "Back to the pictures";
-  };
-  const close3d = () => {
-    if (room.hidden) return;
-    room.replaceChildren();
-    room.hidden = true;
-    stage.classList.remove("is-3d");
-    label.textContent = words;
-  };
-  button.addEventListener("click", () => room.hidden ? open3d() : close3d());
-}
-
 // ---- A picture as big as the window
 
 function startZoom() {
@@ -264,73 +202,6 @@ function startZoom() {
       dialog.append(words);
     }
     dialog.showModal();
-  });
-}
-
-// ---- The board's views, and its parts lit up on it
-
-type Boxes = Record<string, [number, number, number, number]>;
-
-function startBoard(boxes: Boxes) {
-  const views = one("[data-views]");
-  if (!views) return;
-  const tabs = all<HTMLButtonElement>("[data-view]", views);
-  const pictures = all(".view", views);
-  const show = (kind: string | undefined, focus = false) => {
-    for (const tab of tabs) {
-      const on = tab.dataset.view === kind;
-      tab.setAttribute("aria-selected", String(on));
-      tab.tabIndex = on ? 0 : -1;
-      if (on && focus) tab.focus();
-    }
-    for (const picture of pictures) picture.hidden = picture.dataset.kind !== kind;
-  };
-  if (tabs.length) {
-    views.classList.add("is-live");
-    show(tabs[0].dataset.view);
-  }
-  for (const [i, tab] of tabs.entries()) {
-    tab.addEventListener("click", () => show(tab.dataset.view));
-    tab.addEventListener("keydown", event => {
-      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-      if (step) show(tabs[(i + step + tabs.length) % tabs.length].dataset.view, true);
-    });
-  }
-
-  const spot = one("[data-spot]", views);
-  const first = pictures[0]?.dataset.kind;
-  let held: string | undefined;
-  const light = (ref: string | undefined) => {
-    const box = ref ? boxes[ref] : undefined;
-    for (const button of all("[data-ref]")) button.classList.toggle("is-lit", !!box && button.dataset.ref === ref);
-    if (!spot) return;
-    spot.hidden = !box;
-    if (!box) return;
-    if (tabs.length) show(first);
-    const [x, y, width, height] = box;
-    spot.style.cssText = `left:${x}%;top:${y}%;width:${width}%;height:${height}%`;
-    spot.dataset.name = ref;
-  };
-  const refOf = (event: Event) => event.target instanceof Element ? event.target.closest<HTMLElement>("[data-ref]")?.dataset.ref : undefined;
-  // Pointed at, it's lit while it is; clicked, until something else is.
-  document.addEventListener("pointerover", event => {
-    if (event.pointerType === "mouse") light(refOf(event) ?? held);
-  });
-  const pick = (ref: string) => {
-    held = held === ref ? undefined : ref;
-    light(held);
-    const box = views.getBoundingClientRect();
-    if (held && (box.bottom < 120 || box.top > innerHeight - 120)) views.scrollIntoView({behavior: "smooth", block: "center"});
-  };
-  document.addEventListener("click", event => {
-    const ref = refOf(event);
-    if (ref) pick(ref);
-  });
-  document.addEventListener("keydown", event => {
-    const ref = refOf(event);
-    if (!ref || (event.key !== "Enter" && event.key !== " ") || event.target instanceof HTMLButtonElement) return;
-    event.preventDefault();
-    pick(ref);
   });
 }
 
@@ -402,13 +273,15 @@ interface CommentParts {
   status?: CommentStatus;
 }
 
-function startComments(post: string) {
+function startComments(post: string, boxes: Boxes, paths: [number, number][][]) {
+  const revision = Number(one("[data-post]")?.dataset.revision ?? 1);
   const section = one("[data-comments]");
   if (!section) return;
   const list = one("[data-comment-list]", section)!;
   const room = one("[data-comment-form]", section)!;
   const count = one("[data-comment-count]", section)!;
   let reported: string | undefined;
+  const tools = commentTools(section, list, room, boxes, paths, toast);
   const openReport = reportDialog("[data-comment-report-dialog]", what => tell("comment-report", {post, comment: reported, ...what}));
 
   const showReport = () => {
@@ -423,21 +296,45 @@ function startComments(post: string) {
       room.innerHTML = parts.form;
       const editor = one<HTMLFormElement>("form", room);
       if (editor) images = attachImages(editor);
+    } else {
+      // Deleting a confirmation makes its checkbox available again. Keep the rest of the draft.
+      const editor = one<HTMLFormElement>("form", room);
+      if (editor && !one(".made-check", editor)) {
+        const updated = document.createElement("template");
+        updated.innerHTML = parts.form;
+        const check = one(".made-check", updated.content);
+        if (check) one("[data-context]", editor)?.after(check);
+      }
     }
     count.textContent = parts.count ? parts.count.toLocaleString("en") : "";
     const link = one("[data-comment-link]");
     if (link) link.textContent = parts.count ? `${count.textContent} ${parts.count === 1 ? "comment" : "comments"}` : "Add a comment";
     showReport();
+    tools.refresh();
   };
 
   // Come for one comment, which may not be in the page yet.
   let aimed = /^#comment-[a-z0-9]+$/.test(location.hash) ? location.hash : undefined;
 
   // The page has the comments of a few minutes ago, for nobody in particular: brought up to date once they're near.
+  let loading = false;
   const load = async () => {
+    // The toolbar can request the form before it scrolls into view. Never replace a draft twice.
+    if (loading) return;
+    loading = true;
+    near.disconnect();
     try {
-      show(await tell<CommentParts>("comments", {post}));
-    } catch {
+      show(await tell<CommentParts>("comments", {post, revision}));
+    } catch (err) {
+      if (err instanceof Refused && err.status === 409) {
+        const refresh = document.createElement("button");
+        refresh.type = "button";
+        refresh.className = "text-button";
+        refresh.textContent = "The board has changed. Reload to see the latest version.";
+        refresh.addEventListener("click", () => location.reload());
+        room.replaceChildren(refresh);
+        return;
+      }
       const again = document.createElement("button");
       again.type = "button";
       again.className = "text-button";
@@ -445,16 +342,18 @@ function startComments(post: string) {
       again.addEventListener("click", () => void load());
       room.replaceChildren(again);
       return;
+    } finally {
+      loading = false;
     }
     const found = aimed ? one(aimed, list) : null;
     found?.classList.add("is-aimed");
     found?.scrollIntoView({block: "center", behavior: "instant"});
     aimed = undefined;
   };
+  tools.activate(load);
   const near = new IntersectionObserver(entries => {
     if (!entries.some(entry => entry.isIntersecting)) return;
-    near.disconnect();
-    void load();
+    if (!room.children.length) void load();
   }, {rootMargin: "600px"});
   if (aimed) void load();
   else near.observe(section);
@@ -479,7 +378,8 @@ function startComments(post: string) {
     form.dataset.sending = "true";
     problem.textContent = "";
     try {
-      const parts = await tell<CommentParts>("comment", {post, text: answers.get("text"), name: answers.get("name"), images: images()});
+      const parts = await tell<CommentParts>("comment", {post, revision, ...tools.fields(), text: answers.get("text"), name: answers.get("name"), images: images()});
+      tools.clear();
       show(parts);
       toast(parts.status === "waiting" ? "Sent. A moderator looks at it first."
         : parts.status === "removed" ? "A moderator already removed this comment." : "Comment posted");
@@ -505,6 +405,20 @@ function startComments(post: string) {
       reported = id;
       openReport?.();
     }
+    const resolve = target.closest<HTMLButtonElement>("[data-resolve]");
+    if (resolve) {
+      resolve.disabled = true;
+      const fixed = resolve.dataset.resolve === "fix";
+      try {
+        show(await tell<CommentParts>("comment-resolve", {post, revision, comment: id, fixed}), false);
+        one(`[data-comment="${id}"] [data-resolve]`, list)?.focus({preventScroll: true});
+        toast(fixed ? `Marked fixed in version ${revision}` : "Fix undone");
+      } catch (err) {
+        resolve.disabled = false;
+        toast(words(err));
+      }
+      return;
+    }
     const button = target.closest<HTMLButtonElement>("[data-delete-comment]");
     if (!button) return;
     // Asked once more, where the button is.
@@ -521,7 +435,7 @@ function startComments(post: string) {
     button.disabled = true;
     try {
       // Not the form: something may be written in it.
-      show(await tell<CommentParts>("comment-delete", {post, comment: id}), false);
+      show(await tell<CommentParts>("comment-delete", {post, revision, comment: id}), false);
       toast("Comment deleted");
     } catch (err) {
       button.disabled = false;
@@ -533,15 +447,22 @@ function startComments(post: string) {
 // ---- A build's page
 
 function startPost(post: string) {
-  const data = JSON.parse(one("#post-data")?.textContent ?? "{}") as {boxes: Boxes; threeD: string; title: string; text: string};
+  const data = JSON.parse(one("#post-data")?.textContent ?? "{}") as {versions?: number[]; boxes: Boxes; paths?: [number, number][][]; threeD: string; title: string; text: string};
   const panel = one("[data-leds]");
   if (panel) startReactions(post, panel);
   const stage = one("[data-stage]");
-  if (stage) startStage(stage, data.threeD);
-  startBoard(data.boxes);
+  if (stage) startStage(stage, room => {
+    const frame = document.createElement("iframe");
+    frame.src = data.threeD;
+    frame.title = "The board in 3D";
+    frame.allow = "fullscreen";
+    room.replaceChildren(frame);
+  });
+  startBoard(one("[data-post]")!, data.boxes);
   startShare(data.title, data.text);
   startReport(post);
-  startComments(post);
+  startComparison(post, data.versions ?? [], tell);
+  startComments(post, data.boxes, data.paths ?? []);
   for (const link of all("[data-opened]")) link.addEventListener("click", () => void tell("opened", {post}).catch(() => undefined), {once: true});
 
   // Counted once somebody has really looked, and only the first time they load it.
@@ -554,3 +475,4 @@ function startPost(post: string) {
 startZoom();
 const post = one("[data-post]")?.dataset.post;
 if (post) startPost(post);
+startLibrary(post, tell, signIn, toast, onBack);

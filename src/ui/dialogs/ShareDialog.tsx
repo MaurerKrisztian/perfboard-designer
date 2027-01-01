@@ -1,4 +1,7 @@
 import {ReactNode, RefObject, useEffect, useRef, useState} from "react";
+import {ProjectThumbnail} from "./ProjectCard";
+import {BUILDS_SITE} from "../../features/project/hosted-project";
+import {boardFacts, POST_LIMITS} from "../../project-file/build-post";
 import {DescriptionState} from "../../state/DescriptionState";
 import {ProjectState} from "../../state/ProjectState";
 import {makeLiveShareFragment, makeShareFragment, makeStoredShareFragment, readingPageUrl} from "../../project-file/share-link";
@@ -14,7 +17,7 @@ import {SegmentedControl} from "../components/SegmentedControl";
 import {useEditor} from "../hooks/use-editor";
 import {cx} from "../lib/class-names";
 import {copyText} from "../lib/copy-text";
-import {openDialog} from "./dialog-store";
+import {openDialog, type ShareSelection} from "./dialog-store";
 import {ACCOUNTS, OwnedSnapshot} from "../../features/account/account-api";
 import {createSnapshot, deleteSnapshot, inAccount, listSnapshots, liveLinkOf, shareProject} from "../../features/account/account";
 import {GoogleButton} from "./SignInDialog";
@@ -22,7 +25,7 @@ import {boardMovedOn, postOf, PUBLISHING} from "../../features/build-posts/build
 import {openPublishDialog} from "../posts/PublishDialog";
 import {AccountState} from "../../state/AccountState";
 
-// The Share dialog. Up to three kinds of link, one tab each, each a link with a Copy button:
+// Community opens a private preview before publishing. The other tabs create links:
 // - Self-contained link: the board as it is now, carried in the link itself. Always there, needs no server.
 // - Snapshot link: a copy stored on Perfboard Designer's project storage, with pictures of it (SVG and
 //   PNG). The snapshot links made for a project are kept in this browser and listed (short-links.ts),
@@ -42,7 +45,7 @@ interface Note {
 }
 
 // What a link opens: the board in the receiver's editor, or a page to read about it.
-type LinkTarget = "editor" | "page";
+type LinkTarget = ShareSelection["target"];
 
 const TARGETS: {value: LinkTarget; label: string}[] = [
   {value: "page", label: "View page"},
@@ -61,25 +64,29 @@ const LIVE_TARGET_NOTES: Record<LinkTarget, string> = {
   editor: "Their own copy of your latest version, which won't follow later edits.",
 };
 
-type LinkKind = "full" | "short" | "live";
+type LinkKind = "community" | ShareSelection["tab"];
 
 const KINDS: {value: LinkKind; label: string}[] = [
+  ...(PUBLISHING ? [{value: "community" as const, label: "Community"}] : []),
   ...(ACCOUNTS ? [{value: "live" as const, label: "Live link"}] : []),
   ...(SHORT_LINKS ? [{value: "short" as const, label: "Snapshot link"}] : []),
   {value: "full", label: "Self-contained"},
 ];
 
 // What each kind of link shares, where that's kept and whether later edits reach it, said the same
-// way for all three so they can be told apart at a glance.
+// way for all options so they can be told apart at a glance.
 interface KindFacts {
   shares: string;
   kept: string;
   edits: string;
   // Whether later edits reach whoever has the link.
   live: boolean;
+  history?: string;
 }
 
 const KIND_FACTS: Record<LinkKind, KindFacts> = {
+  community: {shares: "A public build page with your layout and parts list", kept: "Until you remove the build",
+    edits: "Only when you publish an update", history: "Compare versions and revisit feedback", live: false},
   live: {shares: "Your latest saved version", kept: "In your account", edits: "Visible until you stop sharing", live: true},
   short: {shares: "A fixed copy of this version", kept: "Publicly listed. Expires after a year unopened.", edits: "Never included", live: false},
   full: {shares: "A copy of this version", kept: "In the link itself, with no upload or sign-in", edits: "Create a new link to share changes", live: false},
@@ -91,6 +98,7 @@ function KindFactsList({facts}: {facts: KindFacts}) {
       <dt>Shares</dt><dd>{facts.shares}</dd>
       <dt>Kept</dt><dd>{facts.kept}</dd>
       <dt>Later edits</dt><dd className={facts.live ? "is-live" : undefined}>{facts.edits}</dd>
+      <dt>Version history</dt><dd className={facts.history ? "has-history" : undefined}>{facts.history || "No version history"}</dd>
     </dl>
   );
 }
@@ -109,11 +117,11 @@ function selectLink(input: HTMLInputElement | null) {
   input.scrollLeft = 0;
 }
 
-export function ShareDialog({onClose}: {onClose: () => void}) {
+export function ShareDialog({onClose, selection}: {onClose: () => void; selection?: ShareSelection}) {
   const hasDescription = useEditor(() => !!DescriptionState.current);
   const status = useEditor(() => AccountState.status);
-  const [kind, setKind] = useState<LinkKind>(ACCOUNTS ? "live" : "full");
-  const [chosenTarget, setTarget] = useState<LinkTarget>();
+  const [kind, setKind] = useState<LinkKind>(selection?.tab ?? (PUBLISHING ? "community" : ACCOUNTS ? "live" : "full"));
+  const [chosenTarget, setTarget] = useState<LinkTarget | undefined>(selection?.target);
   const target = chosenTarget ?? (kind === "live" || hasDescription ? "page" : "editor");
   const canCreate = status === "signed-in";
 
@@ -125,47 +133,48 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
             <SegmentedControl id="shareKind" options={KINDS} value={kind} onChange={setKind}/>
           </div>
         )}
-        <KindFactsList facts={KIND_FACTS[kind]}/>
-        <div className="share-opens">
-          <span className="share-label">Opens</span>
-          <SegmentedControl id="shareTarget" options={TARGETS} value={target} onChange={value => setTarget(value)}/>
-          <span className="share-note">{(kind === "live" ? LIVE_TARGET_NOTES : TARGET_NOTES)[target]}</span>
-        </div>
-        {kind !== "full" && !canCreate && (
-          <div className="share-signin">
-            {status === "checking" ? <span>Checking your account…</span> : ACCOUNTS ? (
-              <>
-                <strong>Sign in to create a {kind === "live" ? "live" : "snapshot"} link</strong>
-                <span className="share-note">Anyone with the link can open it.</span>
-                <GoogleButton key={kind} source={kind === "live" ? "live" : "snapshot"}/>
-              </>
-            ) : <span>Snapshot creation requires an editor with sign-in enabled.</span>}
-            <button type="button" className="share-text-btn" onClick={() => {
-              if (ACCOUNTS) reportUsage({name: "login_prompt", sign_in_source: kind === "live" ? "live" : "snapshot", prompt_action: "guest"});
-              setKind("full");
-            }}>Share without an account</button>
+        {kind === "community" ? <PublishCard signedIn={canCreate} onGuest={() => setKind("full")}/> : <>
+          <KindFactsList facts={KIND_FACTS[kind]}/>
+          <div className="share-opens">
+            <span className="share-label">Opens</span>
+            <SegmentedControl id="shareTarget" options={TARGETS} value={target} onChange={value => setTarget(value)}/>
+            <span className="share-note">{(kind === "live" ? LIVE_TARGET_NOTES : TARGET_NOTES)[target]}</span>
           </div>
-        )}
-        {kind === "full" && <FullLink target={target}/>}
-        {kind === "short" && <ShortLinks target={target} canCreate={canCreate}/>}
-        {kind === "live" && canCreate && <LiveLink target={target}/>}
-        {PUBLISHING && <PublishCard/>}
+          {kind !== "full" && !canCreate && (
+            <div className="share-signin">
+              {status === "checking" ? <span>Checking your account…</span> : ACCOUNTS ? (
+                <>
+                  <strong>Sign in to create a {kind === "live" ? "live" : "snapshot"} link</strong>
+                  <span className="share-note">Anyone with the link can open it.</span>
+                  <GoogleButton key={kind} source={kind === "live" ? "live" : "snapshot"}/>
+                </>
+              ) : <span>Snapshot creation requires an editor with sign-in enabled.</span>}
+              <button type="button" className="share-text-btn" onClick={() => {
+                if (ACCOUNTS) reportUsage({name: "login_prompt", sign_in_source: kind === "live" ? "live" : "snapshot", prompt_action: "guest"});
+                setKind("full");
+              }}>Share without an account</button>
+            </div>
+          )}
+          {kind === "full" && <FullLink target={target}/>}
+          {kind === "short" && <ShortLinks target={target} canCreate={canCreate}/>}
+          {kind === "live" && canCreate && <LiveLink target={target}/>}
+        </>}
         <div className="share-extras">
-        <p className="share-note share-description">
-          <Icon name="note"/>
-          {hasDescription ? "The description goes with it." : "No description yet."}{" "}
-          <button type="button" className="share-text-btn" onClick={() => openDialog({kind: "description", fromShare: true})}>
-            {hasDescription ? "Edit" : "Add one"}
-          </button>
-        </p>
-        {/* For chat apps that cut long links off, or someone who'd rather open a file. */}
-        <p className="share-note share-description">
-          <Icon name="to-bottom"/>
-          Or send the project file.{" "}
-          <button type="button" className="share-text-btn" onClick={() => downloadProjectFile(JSON.stringify(getSaveJson()), ProjectState.current?.name)}>
-            Download it
-          </button>
-        </p>
+          {kind !== "community" && <p className="share-note share-description">
+            <Icon name="note"/>
+            {hasDescription ? "The description goes with it." : "No description yet."}{" "}
+            <button type="button" className="share-text-btn" onClick={() => openDialog({kind: "description", fromShare: {tab: kind, target}})}>
+              {hasDescription ? "Edit" : "Add one"}
+            </button>
+          </p>}
+          {/* For chat apps that cut long links off, or someone who'd rather open a file. */}
+          <p className="share-note share-description">
+            <Icon name="to-bottom"/>
+            Or send the project file.{" "}
+            <button type="button" className="share-text-btn" onClick={() => downloadProjectFile(JSON.stringify(getSaveJson()), ProjectState.current?.name)}>
+              Download it
+            </button>
+          </p>
         </div>
       </div>
     </Modal>
@@ -173,21 +182,39 @@ export function ShareDialog({onClose}: {onClose: () => void}) {
 }
 
 // Beyond a link: a page of the board's own that people and search engines can find.
-function PublishCard() {
+function PublishCard({signedIn, onGuest}: {signedIn: boolean; onGuest: () => void}) {
   const published = useEditor(() => (ProjectState.current ? postOf(ProjectState.current.id) : undefined));
   // The board can't change while the dialog is open.
   const [changed] = useState(() => (ProjectState.current ? boardMovedOn(ProjectState.current.id) : false));
+  const [file] = useState(getSaveJson);
+  const ready = boardFacts(file).parts >= POST_LIMITS.parts;
   return (
-    <button type="button" className="share-publish" onClick={() => openPublishDialog("share")}>
-      <span className="share-publish-leds" aria-hidden="true"><i/><i/><i/><i/></span>
-      <span>
-        <strong>{published ? "Update published build" : "Built it? Give it a page of its own"}</strong>
-        <span>{published
-          ? changed ? "The board has changed since. Update it, or add photos." : "Add photos or change its story."
-          : "Add photos and its story. Others can find it, react to it and build it too."}</span>
-      </span>
-      <Icon name="chevron-right"/>
-    </button>
+    <>
+      <section className="share-feature">
+        <div>
+          <a href={`${BUILDS_SITE}/`} target="_blank" rel="noopener">Community Builds ↗</a>
+          <h3>{published ? "Share your progress" : "Give your circuit a home"}</h3>
+          <p>{published && changed ? "Your layout has changed. Publish a new version on the same page." :
+            "Share a work in progress, a finished design or a board you’ve tested."}</p>
+        </div>
+        {ready ? <div className="share-board"><ProjectThumbnail file={file}/></div> :
+          <span className="share-publish-leds" aria-hidden="true"><i/><i/><i/><i/></span>}
+      </section>
+      <div className="share-perks">
+        <span><Icon name="camera"/>Show real photos and tell your story.</span>
+        <span><Icon name="comment"/>Get feedback on specific parts and wires.</span>
+        <span><Icon name="duplicate"/>Track progress and mark issues fixed.</span>
+      </div>
+      <KindFactsList facts={KIND_FACTS.community}/>
+      <div className="share-preview-action">
+        <button type="button" className="btn-primary" onClick={() => openPublishDialog("share")}>
+          <Icon name="eye"/>{published ? "Review and update build" : ready ? "Preview my build" : "Choose a project"}
+        </button>
+        <p className="share-note">{published ? "Only the updates you publish appear on your build page." :
+          signedIn ? "Your preview stays private until you publish." : "Private preview. Sign in to publish."}</p>
+        {!signedIn && <button type="button" className="share-text-btn" onClick={onGuest}>Share a link without an account</button>}
+      </div>
+    </>
   );
 }
 

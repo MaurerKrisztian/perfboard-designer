@@ -126,6 +126,14 @@ export {
 // Build posts (src/build-posts/): the rules the editor and the site share, and what a post's page says of
 // its board.
 export * from "../../src/project-file/build-post";
+export * from "../../src/build-page/board-details";
+export {changesBetween} from "../../src/build-page/comparison";
+export {pageFrame} from "../../src/build-page/frame";
+export {postArticle} from "../../src/build-page/article";
+export * from "../../src/build-page/cards";
+export * from "../../src/build-page/html";
+export * from "../../src/build-page/icons";
+export * from "../../src/build-page/written";
 export * from "../../src/project-file/build-post-moderation";
 export {partMentions} from "../../src/project-file/part-mentions";
 export {billOfMaterials, groupPartList, partList} from "../../src/project-file/part-list";

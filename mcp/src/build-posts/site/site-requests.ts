@@ -1,4 +1,4 @@
-import {COMMENT_ID, MAX_DESCRIPTION_LENGTH, POST_ID, postIdInPath, postTag, type ProjectFile, readProjectFile} from "../../editor";
+import {isBuildStage, COMMENT_ID, MAX_DESCRIPTION_LENGTH, POST_ID, postIdInPath, postTag, type ProjectFile, readProjectFile} from "../../editor";
 import {boardDetails, DETAILS_VERSION} from "../board-details";
 import {commentsOn} from "../comments";
 import {BuildPostsEnv, buildPostsOn, BuildPostsOn, Later, sitePage, WhoIsHere} from "../env";
@@ -8,6 +8,8 @@ import {type BoardType, Post, type PostOrder, Posts} from "../posts";
 import {handleReader} from "../readers";
 import {feed, robots, sitemap} from "./feeds";
 import {AUTHOR_WORTH_FINDING, authorPage, galleryPage, type ListPlace, missingPage, PAGE_SIZE, rulesPage, searchPage, TAG_WORTH_FINDING} from "./gallery-pages";
+import {layout} from "./layout";
+import {html} from "./html";
 import {postPage} from "./post-page";
 import {assetFile, Site} from "./site";
 
@@ -26,7 +28,7 @@ const HTML = "text/html; charset=utf-8";
 const FOR_GOOD = "public, max-age=31536000, immutable";
 const BOARDS: BoardType[] = ["perfboard", "stripboard", "breadboard"];
 // The pages but a build's, whose slash was left out.
-const PAGE = /^(?:\/(?:top|perfboard|stripboard|breadboard|tag\/[^/]+))?(?:\/page\/\d+)?$|^\/(?:by\/[^/]+|search|rules)$/;
+const PAGE = /^(?:\/(?:top|perfboard|stripboard|breadboard|tag\/[^/]+))?(?:\/page\/\d+)?$|^\/(?:by\/[^/]+|search|library|rules)$/;
 // How long a browser may show a page without asking whether it's still the one.
 const BROWSER_SECONDS = 30;
 const PICTURE_SECONDS = 600;
@@ -51,6 +53,8 @@ async function answer(request: Request, env: BuildPostsOn, path: string, later: 
   if (path.startsWith("/assets/") || path === "/favicon.png" || path === "/favicon.ico") return asset(path);
   if (path.startsWith("/media/")) return kept(env, later, path, PICTURE_SECONDS, () => picture(env, path));
   if (path === "/robots.txt") return new Response(robots(site), {headers: {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600"}});
+  // Archived layouts always recheck post visibility, even after moderation or deletion.
+  if (path.startsWith("/boards/") && path.split("/").length > 3) return board(env, site, path);
   if (path.startsWith("/boards/")) return kept(env, later, path, PAGE_SECONDS, () => board(env, site, path));
 
   if (path === "/sitemap.xml") return kept(env, later, path, 600, async () => xml("application/xml", await sitemapText(env, site)));
@@ -60,14 +64,23 @@ async function answer(request: Request, env: BuildPostsOn, path: string, later: 
   const url = new URL(request.url);
   if (/\.\w{2,5}$/.test(path)) return plain(404, "There's no such file.");
   if (!path.endsWith("/") && PAGE.test(path)) return redirect(site.url(`${path}/`) + url.search);
+  if (path === "/library/") return page(request, site, document(layout(site, {
+    title: "My library | Community builds", heading: "My library", description: "Private collections and updates from the builds and makers you follow.", path, noindex: true,
+    body: html`<section class="wrap library"><h1>My library</h1><p>Your collections and updates are private.</p>
+      <div data-library-panel aria-live="polite">Loading your library…</div></section>`,
+  })));
   if (path === "/search/") return page(request, site, await searchFor(env, site, url.searchParams.get("q")));
-  const response = await keptPage(env, later, path, PAGE_SECONDS, () => makePage(env, site, path, later));
+  // Only unfiltered pages share the path cache. A filter must never prime the default gallery.
+  const filters = url.searchParams;
+  const filtered = ["stage", "feedback", "board", "tag", "show"].some(key => filters.has(key));
+  const response = filtered ? await makePage(env, site, path, later, filters)
+    : await keptPage(env, later, path, PAGE_SECONDS, () => makePage(env, site, path, later));
   return response.headers.get("Content-Type") === HTML ? page(request, site, response) : response;
 }
 
 // ---- Pages
 
-async function makePage(env: BuildPostsOn, site: Site, path: string, later: Later): Promise<Response> {
+async function makePage(env: BuildPostsOn, site: Site, path: string, later: Later, filters?: URLSearchParams): Promise<Response> {
   const posts = new Posts(env);
   if (path === "/rules/") return document(rulesPage(site));
 
@@ -76,7 +89,7 @@ async function makePage(env: BuildPostsOn, site: Site, path: string, later: Late
     // The first page has no number.
     if (number && Number(number) < 2) return redirect(site.url(list));
     if (number?.startsWith("0")) return redirect(site.url(`${list}page/${Number(number)}/`));
-    return await gallery(posts, site, list, number ? Number(number) : 1) ?? missing(posts, site, false);
+    return await gallery(posts, site, list, number ? Number(number) : 1, filters) ?? missing(posts, site, false);
   }
   if (/^\/tag\/[^/]+\/$/.test(path)) {
     const tag = postTag(decoded(path.slice("/tag/".length, -1)));
@@ -85,8 +98,19 @@ async function makePage(env: BuildPostsOn, site: Site, path: string, later: Late
   const [, handle] = /^\/by\/([a-z0-9-]{1,60})\/$/.exec(path) ?? [];
   if (handle) {
     const author = await posts.authorByHandle(handle);
-    const cards = author ? await posts.cards({author: author.id}, 100) : [];
-    return author && cards.length ? document(authorPage(site, author, cards, cards.length)) : missing(posts, site, false);
+    if (!author || author.blocked || author.banned) return missing(posts, site, false);
+    const [cards, total, made, stats, discussions] = await Promise.all([
+      posts.cards({author: author.id}, 100), posts.count({author: author.id}), posts.cards({madeBy: author.id}, 100),
+      posts.db.first<{comments: number; followers: number}>(`SELECT count(*) AS comments,
+        (SELECT count(*) FROM follows WHERE kind = 'author' AND target = ?1) AS followers
+        FROM comments c JOIN posts p ON p.id = c.postId
+        WHERE c.authorId = ?1 AND c.status = 'live' AND p.status = 'live' AND p.hidden = 0`, author.id),
+      posts.db.all<{id: string; slug: string; title: string; at: number}>(`SELECT p.id, p.slug, p.title, max(c.publishedAt) AS at
+        FROM comments c JOIN posts p ON p.id = c.postId
+        WHERE c.authorId = ? AND c.status = 'live' AND c.made = 0 AND p.status = 'live' AND p.hidden = 0
+        GROUP BY p.id ORDER BY at DESC LIMIT 5`, author.id),
+    ]);
+    return stats && (total || stats.comments) ? document(authorPage(site, author, cards, total, made, {...stats, discussions})) : missing(posts, site, false);
   }
   const id = postIdInPath(path);
   return id ? buildPage(env, posts, site, id, path, later) : missing(posts, site, false);
@@ -100,9 +124,9 @@ const decoded = (text: string) => {
   }
 };
 
-async function gallery(posts: Posts, site: Site, path: string, page: number): Promise<Response | undefined> {
-  const board = BOARDS.find(name => path === `/${name}/`);
-  const tag = /^\/tag\/(.+)\/$/.exec(path)?.[1];
+async function gallery(posts: Posts, site: Site, path: string, page: number, filters?: URLSearchParams): Promise<Response | undefined> {
+  const board = BOARDS.find(name => path === `/${name}/`) ?? BOARDS.find(name => name === filters?.get("board"));
+  const tag = /^\/tag\/(.+)\/$/.exec(path)?.[1] ?? (path === "/top/" ? postTag(filters?.get("tag") ?? "") : "");
   if (tag) {
     // A tag in its one spelling, and the boards have lists of their own.
     if (BOARDS.includes(tag as BoardType)) return redirect(site.url(`/${tag}/`));
@@ -110,17 +134,21 @@ async function gallery(posts: Posts, site: Site, path: string, page: number): Pr
     if (normalized.length < 2) return undefined;
     if (normalized !== tag) return redirect(site.tag(normalized));
   }
-  const order: PostOrder = path === "/top/" ? "loved" : "new";
-  const place: ListPlace = {order, ...(board ? {board} : {}), ...(tag ? {tag} : {})};
-  const front = path === "/" && page === 1;
-  const [total, cards, tags, boards, featured] = await Promise.all([
-    posts.count(place), posts.cards(place, PAGE_SIZE, (page - 1) * PAGE_SIZE), posts.tags(2, 14), posts.boards(), front ? posts.featured(1) : [],
+  const show = filters?.get("show");
+  const order: PostOrder = path === "/top/" ? "loved" : show === "updated" || show === "unanswered" ? show : "new";
+  const stage = filters?.get("stage");
+  const feedback = filters?.get("feedback") === "1";
+  const place: ListPlace = {order, board, tag: tag || undefined, stage: isBuildStage(stage) ? stage : undefined, feedback};
+  const front = order === "new" && path === "/" && page === 1 && !place.stage && !feedback && !board;
+  const [counts, cards, tags, boards, featured] = await Promise.all([
+    posts.stageCounts(place), posts.cards(place, PAGE_SIZE, (page - 1) * PAGE_SIZE), posts.tags(2, 14), posts.boards(), front ? posts.featured(1) : [],
   ]);
-  if ((tag || page > 1) && !cards.length) return undefined;
+  const total = counts[place.stage ?? "all"];
+  if ((page > 1 || (tag && !board && !place.stage && !feedback && order === "new")) && !cards.length) return undefined;
   // The front page shows one large: a moderator's pick, else the newest, once there are enough to show others too.
   const large = cards.length > 1 ? featured[0] ?? (front && cards.length > 3 ? cards[0] : undefined) : undefined;
   return document(galleryPage(site, {
-    place, path, page, total, tags, boards: boards.map(({board}) => board), cards: cards.filter(card => card.id !== large?.id), ...(large ? {large: {post: large, picked: !!featured[0]}} : {}),
+    place, path, page, total, counts, tags, boards: boards.map(({board}) => board), cards: cards.filter(card => card.id !== large?.id), ...(large ? {large: {post: large, picked: !!featured[0]}} : {}),
   }));
 }
 
@@ -131,10 +159,12 @@ async function buildPage(env: BuildPostsOn, posts: Posts, site: Site, id: string
   const right = `/${post.slug}-${post.id}/`;
   if (path !== right) return redirect(site.url(right));
   await refreshDetails(env, posts, post, later);
-  const [related, authorPosts, comments, settings] = await Promise.all([
-    posts.related(post, 3), posts.count({author: post.authorId}), commentsOn(posts, post), posts.settings(),
+  const [related, authorPosts, comments, settings, revisions, source, remixes] = await Promise.all([
+    posts.related(post, 3), posts.count({author: post.authorId}), commentsOn(posts, post), posts.settings(), posts.revisions(post),
+    post.remixOf ? posts.post(post.remixOf) : undefined, posts.cards({source: post.id}, 12),
   ]);
-  return document(postPage(site, {post, related, authorPosts, ...(comments.total || settings.comments !== "off" ? {comments} : {})}));
+  const original = source && source.status === "live" && !source.hidden ? source : undefined;
+  return document(postPage(site, {post: {...post, revisions, original}, remixes, related: related.filter(card => !remixes.some(other => other.id === card.id)), authorPosts, ...(comments.total || settings.comments !== "off" ? {comments} : {})}));
 }
 
 // What the page says of the board, worked out again when an older Worker did it.
@@ -143,7 +173,7 @@ async function refreshDetails(env: BuildPostsOn, posts: Posts, post: Post, later
   const text = await readTextFile(env, post.id, post.files.board);
   if (!text) return;
   post.details = boardDetails(readProjectFile(JSON.parse(text)).project, sitePage(env, ""));
-  later(posts.db.run("UPDATE posts SET details = ? WHERE id = ?", JSON.stringify(post.details), post.id));
+  later(posts.db.run("UPDATE posts SET details = ? WHERE id = ? AND revision = ?", JSON.stringify(post.details), post.id, post.revision));
 }
 
 async function missing(posts: Posts, site: Site, gone: boolean): Promise<Response> {
@@ -206,17 +236,20 @@ async function picture(env: BuildPostsOn, path: string): Promise<Response> {
 // The board of a build as anyone opens it: its story and whose it is go with it as the project's description, so a
 // copy still says where it came from.
 async function board(env: BuildPostsOn, site: Site, path: string): Promise<Response> {
-  const id = /^\/boards\/([a-z0-9]{6})\.json$/.exec(path)?.[1];
+  const [, id, version] = /^\/boards\/([a-z0-9]{6})(?:\/v([1-9]\d{0,8}))?\.json$/.exec(path) ?? [];
   const posts = new Posts(env);
   const post = id && POST_ID.test(id) ? await posts.post(id) : undefined;
   if (!post || post.hidden || post.status === "removed") return new Response("There's no such board.\n", {status: post ? 410 : 404, headers: {...ANY_SITE, "Content-Type": "text/plain; charset=utf-8"}});
-  const text = await readTextFile(env, post.id, post.files.board);
+  const archived = version && await posts.db.first<{board: string; revisionNote: string}>(
+    "SELECT board, revisionNote FROM boardRevisions WHERE postId = ? AND revision = ?", post.id, Number(version));
+  const name = version ? archived && archived.board : post.files.board;
+  const text = name && await readTextFile(env, post.id, name);
   if (!text) return new Response("There's no such board.\n", {status: 404, headers: ANY_SITE});
   const credit = `Copied from [${post.title.replace(/[[\]]/g, " ")}](${site.url(`/${post.slug}-${post.id}/`)}) by ${post.authorName}.`;
-  const words = [post.story, post.summary].find(words => words && words.length + credit.length + 2 <= MAX_DESCRIPTION_LENGTH);
+  const words = archived ? `Version ${version}${archived.revisionNote ? " · " + archived.revisionNote : ""}` : [post.story, post.summary].find(words => words && words.length + credit.length + 2 <= MAX_DESCRIPTION_LENGTH);
   const project: ProjectFile = {...JSON.parse(text) as ProjectFile, description: words ? `${words}\n\n${credit}` : credit};
   return new Response(JSON.stringify(project), {
-    headers: {...ANY_SITE, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${BROWSER_SECONDS}`, "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff"},
+    headers: {...ANY_SITE, "Content-Type": "application/json; charset=utf-8", "Cache-Control": version ? "no-store" : `public, max-age=${BROWSER_SECONDS}`, "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff"},
   });
 }
 

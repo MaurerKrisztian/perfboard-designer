@@ -1,14 +1,14 @@
 import {
-  type BuildSettings, DEFAULT_BUILD_SETTINGS, type PostFlag, type PostPhoto, type PostStatus, postPath, type ReactionCounts, type SolderedBoardType,
+  type BoardRevision, type BuildStage, type BuildSettings, DEFAULT_BUILD_SETTINGS, type PostFlag, type PostPhoto, type PostStatus, postPath,
 } from "../editor";
-import type {BoardDetails, PictureKind} from "./board-details";
+import type {BoardType, PostCard, PostFiles} from "./site/cards";
+export type {BoardType, PostCard, PostFiles} from "./site/cards";
+import type {BoardDetails} from "./board-details";
 import {PostsDatabase, SqlValue, Statement} from "./database";
 import {BuildPostsOn, buildsUrl} from "./env";
 
 // Build posts as the database holds them, and the questions the site, the authors' and the moderators' routes
 // ask about them (tables: database.ts).
-
-export type BoardType = SolderedBoardType | "breadboard";
 
 export interface Author {
   id: string;
@@ -21,43 +21,11 @@ export interface Author {
   createdAt: number;
 }
 
-// The names of a post's files that aren't photos.
-export interface PostFiles {
-  // The project file, as anyone can open it.
-  board: string;
-  pictures: {kind: PictureKind; name: string; width: number; height: number}[];
-  // The picture shown where the post's link is pasted.
-  preview?: string;
-}
-
-// What a card shows of a post.
-export interface PostCard {
-  id: string;
-  slug: string;
-  status: PostStatus;
-  title: string;
-  summary: string;
-  tags: string[];
-  built: boolean;
-  boardType: BoardType;
-  parts: number;
-  wires: number;
-  createdAt: number;
-  updatedAt: number;
-  publishedAt: number | null;
-  reviewedAt: number | null;
-  featuredAt: number | null;
-  reactions: ReactionCounts;
-  reactionTotal: number;
-  opened: number;
-  photos: PostPhoto[];
-  files: PostFiles;
-  authorName: string;
-  authorHandle: string;
-  authorModerator: boolean;
-}
-
 export interface Post extends PostCard {
+  remixOf: string | null;
+  revision: number;
+  revisionAt: number | null;
+  revisionNote: string;
   hidden: boolean;
   authorId: string;
   boardHash: string;
@@ -74,10 +42,12 @@ export interface Post extends PostCard {
 // Whether the author `a` looks after the site's builds.
 export const IS_MODERATOR = "EXISTS (SELECT 1 FROM buildModerators m WHERE m.sub = a.sub)";
 
-const CARD_COLUMNS = `p.id, p.slug, p.status, p.title, p.summary, p.tags, p.built, p.boardType, p.parts, p.wires, p.createdAt, p.updatedAt,
+const CARD_COLUMNS = `p.id, p.slug, p.status, p.title, p.summary, p.tags, p.built, p.stage, p.feedback, p.question, p.boardType,
+  (SELECT count(*) FROM comments c JOIN authors maker ON maker.id = c.authorId WHERE c.postId = p.id AND c.made = 1 AND c.status = 'live' AND maker.blocked = 0 AND maker.banned = 0) AS makes,
+  json_extract(p.details, '$.difficulty') AS difficulty, p.parts, p.wires, p.createdAt, p.updatedAt,
   p.publishedAt, p.reviewedAt, p.featuredAt, p.reactions, p.reactionTotal, p.opened, p.photos, p.files, a.name AS authorName, a.handle AS authorHandle,
   ${IS_MODERATOR} AS authorModerator`;
-const POST_COLUMNS = `${CARD_COLUMNS}, p.hidden, p.authorId, p.boardHash, p.projectId, p.note, p.flags, p.reports, p.seenReactions, p.views, p.story, p.details`;
+const POST_COLUMNS = `${CARD_COLUMNS}, p.remixOf, p.revision, p.revisionAt, p.revisionNote, p.hidden, p.authorId, p.boardHash, p.projectId, p.note, p.flags, p.reports, p.seenReactions, p.views, p.story, p.details`;
 const FROM = "FROM posts p JOIN authors a ON a.id = p.authorId";
 // What the site lists: approved, by nobody blocked.
 const LISTED = "p.status = 'live' AND p.hidden = 0";
@@ -86,19 +56,23 @@ const JSON_COLUMNS = ["tags", "reactions", "photos", "files", "flags", "details"
 
 // A row with its JSON read and its 0s and 1s as they're meant.
 function fromRow<T extends PostCard>(row: Record<string, unknown>): T {
-  const post: Record<string, unknown> = {...row, built: !!row.built};
+  const post: Record<string, unknown> = {...row, built: !!row.built, feedback: !!row.feedback};
   if ("hidden" in row) post.hidden = !!row.hidden;
   if ("authorModerator" in row) post.authorModerator = !!row.authorModerator;
   for (const column of JSON_COLUMNS) if (typeof row[column] === "string") post[column] = JSON.parse(row[column] as string);
   return post as unknown as T;
 }
 
-export type PostOrder = "new" | "loved";
+export type PostOrder = "new" | "loved" | "updated" | "unanswered";
 export interface CardFilter {
   order?: PostOrder;
+  stage?: BuildStage;
+  feedback?: boolean;
   tag?: string;
   board?: BoardType;
   author?: string;
+  source?: string;
+  madeBy?: string;
   // Words, all of which its title, summary, tags or author have.
   search?: string;
 }
@@ -113,6 +87,14 @@ function filterSql(filter: CardFilter): {where: string; values: SqlValue[]} {
     where.push(sql);
     values.push(...given);
   };
+  if (filter.source) add("p.remixOf = ?", filter.source);
+  if (filter.madeBy) add("EXISTS (SELECT 1 FROM comments c WHERE c.postId = p.id AND c.authorId = ? AND c.status = 'live' AND c.made = 1)", filter.madeBy);
+  if (filter.order === "updated") add("p.revision > 1");
+  if (filter.order === "unanswered") add(`p.feedback = 1 AND NOT EXISTS (
+    SELECT 1 FROM comments c JOIN authors reader ON reader.id = c.authorId WHERE c.postId = p.id AND c.authorId != p.authorId
+    AND c.status = 'live' AND reader.blocked = 0 AND reader.banned = 0 AND c.revision = p.revision)`);
+  if (filter.stage) add("p.stage = ?", filter.stage);
+  if (filter.feedback) add("p.feedback = 1");
   if (filter.tag) add("p.id IN (SELECT postId FROM postTags WHERE tag = ?)", filter.tag);
   if (filter.board) add("p.boardType = ?", filter.board);
   if (filter.author) add("p.authorId = ?", filter.author);
@@ -138,14 +120,31 @@ export class Posts {
 
   async cards(filter: CardFilter, limit: number, offset = 0): Promise<PostCard[]> {
     const {where, values} = filterSql(filter);
-    const order = filter.order === "loved" ? "p.reactionTotal DESC, p.publishedAt DESC" : "p.publishedAt DESC";
-    const rows = await this.db.all<Record<string, unknown>>(`SELECT ${CARD_COLUMNS} ${FROM} WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`, ...values, limit, offset);
+    const order = filter.order === "loved" ? "p.reactionTotal DESC, p.publishedAt DESC"
+      : filter.order === "updated" ? "p.revisionAt DESC" : "p.publishedAt DESC";
+    const rows = await this.db.all<Record<string, unknown>>(`SELECT ${CARD_COLUMNS} ${FROM} WHERE ${where} ORDER BY ${order}, p.id LIMIT ? OFFSET ?`, ...values, limit, offset);
     return rows.map(row => fromRow<PostCard>(row));
   }
 
   async count(filter: CardFilter): Promise<number> {
     const {where, values} = filterSql(filter);
     return (await this.db.first<{n: number}>(`SELECT count(*) AS n ${FROM} WHERE ${where}`, ...values))?.n ?? 0;
+  }
+
+  // Stage counts respect the feedback toggle. The feedback count respects the selected stage.
+  async stageCounts(filter: CardFilter) {
+    const {where, values} = filterSql({...filter, stage: undefined, feedback: false});
+    const rows = await this.db.all<{stage: BuildStage; feedback: number; n: number}>(
+      `SELECT p.stage, p.feedback, count(*) AS n ${FROM} WHERE ${where} GROUP BY p.stage, p.feedback`, ...values);
+    const counts = {all: 0, progress: 0, ready: 0, built: 0, feedback: 0};
+    for (const row of rows) {
+      if (row.feedback && (!filter.stage || row.stage === filter.stage)) counts.feedback += row.n;
+      if (!filter.feedback || row.feedback) {
+        counts.all += row.n;
+        counts[row.stage] += row.n;
+      }
+    }
+    return counts;
   }
 
   async featured(limit: number): Promise<PostCard[]> {
@@ -209,7 +208,7 @@ export class Posts {
   }
 
   async posts(where: string, values: SqlValue[], order: string, limit: number, offset = 0): Promise<Post[]> {
-    const rows = await this.db.all<Record<string, unknown>>(`SELECT ${POST_COLUMNS} ${FROM} WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`, ...values, limit, offset);
+    const rows = await this.db.all<Record<string, unknown>>(`SELECT ${POST_COLUMNS} ${FROM} WHERE ${where} ORDER BY ${order}, p.id LIMIT ? OFFSET ?`, ...values, limit, offset);
     return rows.map(row => fromRow<Post>(row));
   }
 
@@ -221,10 +220,22 @@ export class Posts {
     return this.db.first<Author>("SELECT id, sub, name, handle, trusted, blocked, banned, createdAt FROM authors WHERE handle = ?", handle);
   }
 
+  async revisions(post: Post): Promise<BoardRevision[]> {
+    const current = {revision: post.revision, revisionAt: post.revisionAt ?? post.createdAt, revisionNote: post.revisionNote};
+    if (post.revision === 1) return [current];
+    const earlier = await this.db.all<BoardRevision>(
+      "SELECT revision, revisionAt, revisionNote FROM boardRevisions WHERE postId = ? AND revision < ? ORDER BY revision DESC", post.id, post.revision);
+    return [current, ...earlier];
+  }
+
   // Everything of a post but its files, its address kept as one that's gone.
   deletion(id: string, at: number): Statement[] {
     return [
       ["INSERT OR IGNORE INTO gone (id, at) VALUES (?, ?)", id, at],
+      ["DELETE FROM bookmarks WHERE postId = ?", id],
+      ["DELETE FROM follows WHERE kind = 'post' AND target = ?", id],
+      ["UPDATE posts SET remixOf = NULL WHERE remixOf = ?", id],
+      ["DELETE FROM boardRevisions WHERE postId = ?", id],
       ["DELETE FROM postTags WHERE postId = ?", id],
       ["DELETE FROM reactions WHERE postId = ?", id],
       ["DELETE FROM reports WHERE postId = ?", id],

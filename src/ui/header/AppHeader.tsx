@@ -1,5 +1,6 @@
 import {Icon} from "../components/Icon";
 import {Menu, MenuBar, MenuCheckbox, MenuControl, MenuDivider, MenuItem, MenuLink} from "./Menu";
+import {ProjectBuildMenu} from "./ProjectBuildMenu";
 import {ProjectNameButton} from "./ProjectNameButton";
 import {AccountButton} from "./AccountButton";
 import {AssistantButton} from "../assistant/Assistant";
@@ -114,6 +115,7 @@ export function AppHeader() {
               {hasConsentSettings() && <MenuItem onClick={openConsentSettings}>Cookie Settings...</MenuItem>}
             </Menu>
             <ProjectNameButton/>
+            {PUBLISHING && <ProjectBuildMenu control={menu}/>}
           </>
         )}
       </MenuBar>

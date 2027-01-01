@@ -178,7 +178,7 @@ module.exports = {
     {files: ["src/simulation-player/**"], rules: {"no-restricted-imports": imports({
       group: [...EDITOR.group, "**/view-page/**"], message: "The simulation player knows nothing of the editor or the page it's on: hand it what it needs.",
     })}},
-    {files: ["src/board-render/**"], rules: {"no-restricted-imports": imports(EDITOR), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
+    {files: ["src/board-render/**", "src/build-page/**"], rules: {"no-restricted-imports": imports(EDITOR), "no-restricted-globals": ["error", ...BROWSER_GLOBALS]}},
     // The editor core works without React: the UI drives it, not the other way round.
     {files: ["src/features/**", "src/state/**", "src/interfaces/**", "src/utils/**"], rules: {"no-restricted-imports": imports(UI)}},
     // The 3D viewer reads project files only, never the editor's state.

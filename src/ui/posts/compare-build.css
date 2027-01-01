@@ -1,0 +1,43 @@
+.modal-card.build-diff { max-width: 72rem; }
+.build-diff-summary {
+  display: flex;
+  gap: 0.6rem 1.3rem;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.build-diff-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.8rem;
+}
+.build-diff figure {
+  margin: 0;
+  padding: 0.85rem;
+  border-radius: var(--radius-m);
+  background: var(--ink-0);
+  border: 1px solid var(--line);
+}
+.build-diff figcaption { margin-bottom: 0.75rem; font-weight: 600; }
+.build-diff-image { position: relative; }
+.build-diff-image img { width: 100%; display: block; }
+.build-diff .pin-highlight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.build-diff .pin-highlight > * {
+  stroke: currentColor;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  fill: currentColor;
+  fill-opacity: 0.2;
+}
+.build-diff .pin-highlight polyline { fill: none; stroke-width: 5px; stroke-linecap: round; }
+.build-diff .added { color: #80dfac; }
+.build-diff .removed { color: #ff8282; }
+.build-diff .changed { color: var(--warn); }
+.build-diff ul { list-style: none; margin: 0; padding: 0; }
+.build-diff li { padding: 0.35rem 0; overflow-wrap: anywhere; }
+.build-diff li strong { display: inline-block; width: 5rem; text-transform: capitalize; }
