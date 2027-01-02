@@ -24,6 +24,7 @@ import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
 import {DescriptionState} from "../../state/DescriptionState";
 import {toggleWheelZoomModifier} from "../../features/wheel-zoom";
+import {toggleUsSymbols} from "../../features/us-symbols";
 import {ViewState} from "../../state/ViewState";
 import {toggleBoard3d} from "../../features/board-3d/board-3d";
 import {showBoardView} from "../../features/board-style";
@@ -209,6 +210,11 @@ function SimulateMenuItem() {
   return <MenuCheckbox id="toggleSimulationBtn" checked={on} onClick={toggleSimulation}>Simulate the Circuit</MenuCheckbox>;
 }
 
+function UsSymbolsMenuItem() {
+  const usSymbols = useEditor(() => ViewState.usSymbols);
+  return <MenuCheckbox id="toggleUsSymbolsBtn" checked={usSymbols} onClick={toggleUsSymbols}>US (ANSI) Symbols</MenuCheckbox>;
+}
+
 function ViewMenu({control}: {control: MenuControl}) {
   const requireAlt = useEditor(() => ViewState.requireAltForZoom);
   const {sidebars, focusMode} = useStore(layoutStore, layout => layout);
@@ -221,6 +227,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
       <SimulateMenuItem/>
       <BuildModeMenuItem/>
+      <UsSymbolsMenuItem/>
       <MenuDivider/>
       <MenuCheckbox id="toggleWheelZoomModifier" checked={requireAlt} onClick={toggleWheelZoomModifier}>Require Option/Alt for Wheel Zoom</MenuCheckbox>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>

@@ -2,6 +2,7 @@ import {drawSchematic, renderSchematicSvg, schematicBounds, schematicPalette} fr
 import type {SchematicView} from "../../board-render";
 import {SCHEMATIC_GRID_PX} from "../../project-file/schematic/schematic-file";
 import {SchematicState} from "../../state/SchematicState";
+import {ViewState} from "../../state/ViewState";
 import {ProjectState} from "../../state/ProjectState";
 import {CanvasPainter} from "../board-canvas/canvas-painter";
 import {downloadFileName} from "../project/save-project";
@@ -15,7 +16,7 @@ const PNG_SCALE = 2;
 // Grid steps of space round the drawing.
 const MARGIN = 2;
 
-const exportView = (): SchematicView => ({theme: SchematicState.theme, pinNumbers: SchematicState.pinNumbers});
+const exportView = (): SchematicView => ({theme: SchematicState.theme, pinNumbers: SchematicState.pinNumbers, usSymbols: ViewState.usSymbols});
 
 function download(href: string, extension: string) {
   const link = document.createElement("a");

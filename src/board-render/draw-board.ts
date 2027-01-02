@@ -307,6 +307,7 @@ function drawCircuitBoard(painter: Painter, project: ProjectFile, view: BoardVie
     showRef: view.partLabels,
     ...(isGlass(part) ? {glass: true} : {}),
     ...(view.build?.sockets?.includes(part.entry.ref) ? {socket: true} : {}),
+    usSymbols: view.usSymbols,
     pinsMarked: true,
     pinColor: pin => coloring.pinColor(part.entry.ref, pin),
   });

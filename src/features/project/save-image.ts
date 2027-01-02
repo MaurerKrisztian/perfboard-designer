@@ -18,7 +18,7 @@ const EXPORT_SCALE = 2;
 // What's on screen: the board's printed edge, part labels if they're on, the circuit view if it's on, or the
 // solder side if that's showing.
 const exportView = (): BoardView => ({
-  style: ViewState.boardStyle, partLabels: ViewState.showPartLabels, holeLabels: true, solderSide: ViewState.solderSide,
+  style: ViewState.boardStyle, usSymbols: ViewState.usSymbols, partLabels: ViewState.showPartLabels, holeLabels: true, solderSide: ViewState.solderSide,
 });
 
 function download(href: string, extension: string, suffix = "") {

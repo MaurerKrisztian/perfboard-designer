@@ -15,6 +15,7 @@ import {restoreRatsnest} from "./ratsnest-view";
 import {restoreAutorouteSettings} from "./autoroute";
 import {restoreAutoplaceSettings} from "./autoplace";
 import {restoreBoardStyle} from "./board-style";
+import {restoreUsSymbols} from "./us-symbols";
 import {trackSolderSide} from "./solder-view";
 import {restoreBoard3d, trackBoard3d} from "./board-3d/board-3d";
 import {trackBoardNets} from "./board-nets";
@@ -65,6 +66,7 @@ export function startEditor() {
   restoreAutorouteSettings();
   restoreAutoplaceSettings();
   restoreBoardStyle();
+  restoreUsSymbols();
   restoreBoard3d();
   watchDevicePixelRatio();
   keepFitAsMarginChanges();

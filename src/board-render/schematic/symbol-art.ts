@@ -2,6 +2,7 @@ import {SCHEMATIC_GRID_PX, SchematicSymbol} from "../../project-file/schematic/s
 import {sheetDirection, symbolShape, symbolTextPlaces, toSheetPoint, pinVector} from "../../project-file/schematic/schematic-symbols";
 import {Painter, Point, Stroke} from "../painter/painter";
 import {drawTwoTerminal} from "../artists/symbols/two-terminal";
+import {zigzag} from "../artists/symbols/symbol-style";
 import {SCHEMATIC_FONTS, SCHEMATIC_LINE} from "./schematic-palette";
 
 // A schematic symbol's drawing (schematic-symbols.ts says where its pins are and what its body
@@ -17,6 +18,7 @@ export interface SymbolStyle {
   pinName: string;
   ref: string;
   title: string;
+  usSymbols?: boolean;
 }
 
 const G = SCHEMATIC_GRID_PX;
@@ -44,7 +46,7 @@ export function drawSymbolArt(painter: Painter, symbol: SchematicSymbol, style: 
 
   switch (body.kind) {
     case "two-terminal": {
-      const paint = {line: style.line, fill: style.fill, edge: style.edge, lead: () => style.line};
+      const paint = {line: style.line, fill: style.fill, edge: style.edge, usSymbols: style.usSymbols, lead: () => style.line};
       const [a, b] = [at(-2, 0), at(2, 0)];
       const options = {...(body.label ? {label: body.label} : {}), ...(body.tint ? {tint: body.tint} : {})};
       if (symbol.mirror) drawTwoTerminal(painter, body.symbol, b, a, paint, {...options, reversed: true});
@@ -54,7 +56,8 @@ export function drawSymbolArt(painter: Painter, symbol: SchematicSymbol, style: 
     case "pot":
       line([[-2, 0], [-1, 0]]);
       line([[1, 0], [2, 0]]);
-      painter.polygon([at(-1, -0.35), at(1, -0.35), at(1, 0.35), at(-1, 0.35)], {fill: style.fill, stroke: stroke()});
+      if (style.usSymbols) line(zigzag(2, 0.4).map(p => [p.x, p.y]));
+      else painter.polygon([at(-1, -0.35), at(1, -0.35), at(1, 0.35), at(-1, 0.35)], {fill: style.fill, stroke: stroke()});
       line([[0, 2], [0, 0.5]]);
       head(0, 0.42, 0, 2);
       break;

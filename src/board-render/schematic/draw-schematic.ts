@@ -28,6 +28,8 @@ export interface SchematicView {
   openPins?: boolean;
   // Pin numbers on boxes' pins. Default: shown.
   pinNumbers?: boolean;
+  // The US (ANSI) symbols: resistors and potentiometers with a zigzag.
+  usSymbols?: boolean;
 }
 
 export interface SchematicHighlight {
@@ -78,7 +80,7 @@ export function drawSchematic(
   for (const symbol of schematic.symbols) {
     const key = itemKey({kind: "symbol", id: symbol.id});
     const state = selected.has(key) ? "selected" : view.hovered === key ? "hovered" : litSymbols.has(symbol.id) ? "lit" : "plain";
-    drawSymbolArt(painter, symbol, symbolStyle(palette, state), view.pinNumbers ?? true, view.switchPosition?.(symbol.id));
+    drawSymbolArt(painter, symbol, {...symbolStyle(palette, state), usSymbols: view.usSymbols}, view.pinNumbers ?? true, view.switchPosition?.(symbol.id));
   }
 
   schematic.labels.forEach((label, i) => {
@@ -175,10 +177,10 @@ export function drawNoConnect(painter: Painter, mark: SchematicPoint, color: str
 }
 
 // A symbol about to be placed, or a label: see-through, as the board's placement previews are.
-export function drawSchematicGhost(painter: Painter, item: {symbol?: SchematicSymbol; label?: SchematicLabel}, theme: SchematicTheme = "dark") {
+export function drawSchematicGhost(painter: Painter, item: {symbol?: SchematicSymbol; label?: SchematicLabel}, theme: SchematicTheme = "dark", usSymbols?: boolean) {
   const palette = schematicPalette(theme);
   painter.group({opacity: GHOST_OPACITY}, () => {
-    if (item.symbol) drawSymbolArt(painter, item.symbol, symbolStyle(palette, "plain"));
+    if (item.symbol) drawSymbolArt(painter, item.symbol, {...symbolStyle(palette, "plain"), usSymbols});
     if (item.label) drawLabel(painter, item.label, palette);
   });
 }

@@ -1,6 +1,6 @@
 import {TwoTerminalSymbol} from "../../../parts/part-symbols";
 import {Painter, Point} from "../../painter/painter";
-import {drawArrow, drawPlus, LEAD_WIDTH, SYMBOL_WIDTH, SymbolPaint} from "./symbol-style";
+import {drawArrow, drawPlus, LEAD_WIDTH, SYMBOL_WIDTH, SymbolPaint, zigzag} from "./symbol-style";
 
 // A two-terminal part's schematic symbol (a resistor's box, a capacitor's plates, a diode's
 // triangle and bar...) between its two terminals, pins 1 and 2, each joined to it by a lead in its
@@ -28,8 +28,14 @@ function resistorBox(painter: Painter, paint: SymbolPaint) {
   painter.rect(-20, -7, 40, 14, {fill: paint.fill, stroke: stroke(paint, 2)}, 2);
 }
 
+// A resistor's body, in either standard. The box also stands in for parts without a symbol.
+function resistorBody(painter: Painter, paint: SymbolPaint) {
+  if (paint.usSymbols) painter.line(zigzag(40, 8), {...stroke(paint, 2), join: "round"});
+  else resistorBox(painter, paint);
+}
+
 const SHAPES: Record<TwoTerminalSymbol, Shape> = {
-  resistor: {length: 40, draw: resistorBox},
+  resistor: {length: 40, draw: resistorBody},
   capacitor: {
     length: 12,
     draw(painter, paint) {
@@ -115,7 +121,7 @@ const SHAPES: Record<TwoTerminalSymbol, Shape> = {
   photoresistor: {
     length: 40,
     draw(painter, paint) {
-      resistorBox(painter, paint);
+      resistorBody(painter, paint);
       drawArrow(painter, {x: -14, y: -27}, {x: -6, y: -11}, paint.line, 1.8, 4.5);
       drawArrow(painter, {x: -3, y: -27}, {x: 5, y: -11}, paint.line, 1.8, 4.5);
     },
@@ -124,7 +130,7 @@ const SHAPES: Record<TwoTerminalSymbol, Shape> = {
   thermistor: {
     length: 40,
     draw(painter, paint) {
-      resistorBox(painter, paint);
+      resistorBody(painter, paint);
       painter.line([{x: -24, y: 14}, {x: -16, y: 14}, {x: 16, y: -14}], {...stroke(paint, 1.8), join: "round"});
     },
   },

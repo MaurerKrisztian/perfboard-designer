@@ -2,7 +2,7 @@ import {InlineThreeSymbol} from "../../../parts/part-symbols";
 import {rotateOffset} from "../../../parts/rotate-offset";
 import {Rotation} from "../../../project-file/project-file";
 import {Painter, Point} from "../../painter/painter";
-import {drawArrow, LEAD_WIDTH, SYMBOL_WIDTH, SymbolPaint} from "./symbol-style";
+import {drawArrow, LEAD_WIDTH, SYMBOL_WIDTH, SymbolPaint, zigzag} from "./symbol-style";
 
 // A potentiometer's or a changeover switch's symbol across its three pins in a row, the middle one
 // the wiper or the common contact: drawn into the body, on the side away from the pins the way the
@@ -37,12 +37,14 @@ export function drawInlineThree(painter: Painter, symbol: InlineThreeSymbol, pin
   return true;
 }
 
-// The resistor's box between the outer pins, the wiper's arrow coming up to it from the middle pin.
+// The resistor's body between the outer pins, the wiper's arrow coming up to it from the middle pin.
 function drawPot(painter: Painter, half: number, paint: SymbolPaint, left: number, right: number) {
   const box = Math.min(40, Math.max(16, 2 * half - 20));
   painter.line([{x: -half, y: 0}, {x: -half, y: -POT_RISE}, {x: -box / 2, y: -POT_RISE}], lead(paint.lead(left)));
   painter.line([{x: half, y: 0}, {x: half, y: -POT_RISE}, {x: box / 2, y: -POT_RISE}], lead(paint.lead(right)));
-  painter.rect(-box / 2, -POT_RISE - 7, box, 14, {fill: paint.fill, stroke: {paint: paint.line, width: 2}}, 2);
+  if (paint.usSymbols) {
+    painter.line(zigzag(box, 8).map(p => ({x: p.x, y: p.y - POT_RISE})), {paint: paint.line, width: 2, cap: "round", join: "round"});
+  } else painter.rect(-box / 2, -POT_RISE - 7, box, 14, {fill: paint.fill, stroke: {paint: paint.line, width: 2}}, 2);
   drawArrow(painter, {x: 0, y: 0}, {x: 0, y: -POT_RISE + 8}, paint.lead(2), LEAD_WIDTH, 6);
 }
 
