@@ -9,7 +9,7 @@ import {billOfMaterials, groupPartList, partList} from "../project-file/part-lis
 import {partPins} from "../project-file/pin-positions";
 import type {ProjectFile} from "../project-file/project-file";
 import {supplyRails} from "../project-file/rails";
-import {SCHEMATIC_GRID_PX} from "../project-file/schematic/schematic-file";
+import {hasSchematicItems, SCHEMATIC_GRID_PX} from "../project-file/schematic/schematic-file";
 import {wireColorText, wireList, wireListNote, wireListSum, wireTotalLength} from "../project-file/wire-list";
 import {isSolderPath} from "../project-file/wire-path";
 
@@ -17,11 +17,12 @@ import {isSolderPath} from "../project-file/wire-path";
 const SCHEMATIC_MARGIN = 2;
 
 // The project's schematic as SVG, as on paper (the editor's light theme, its download), with its
-// size; undefined without a schematic.
+// size; undefined without a drawing.
 export function schematicSvg(project: ProjectFile): {svg: string; width: number; height: number} | undefined {
   const schematic = project.schematic;
   if (!schematic) return undefined;
-  const bounds = schematicBounds(schematic) ?? {x: 0, y: 0, w: 20, h: 12};
+  const bounds = schematicBounds(schematic);
+  if (!bounds) return undefined;
   return {
     svg: renderSchematicSvg(schematic, {view: {theme: "light", pinNumbers: true}, margin: SCHEMATIC_MARGIN}),
     width: (bounds.w + 2 * SCHEMATIC_MARGIN) * SCHEMATIC_GRID_PX,
@@ -36,6 +37,7 @@ export function schematicSvg(project: ProjectFile): {svg: string; width: number;
 export interface BoardDetails {
   // The shape of this, so what was kept by an older Worker is worked out again (DETAILS_VERSION).
   version: number;
+  hasSchematic: boolean;
   difficulty: string;
   paths: [number, number][][];
   // "Stripboard, 24 × 18 holes".
@@ -54,7 +56,7 @@ export interface BoardDetails {
   more?: Partial<Record<"parts" | "wires" | "nets" | "steps", number>>;
 }
 
-export const DETAILS_VERSION = 2;
+export const DETAILS_VERSION = 3;
 
 // A rough assembly estimate, not a measure of electrical safety or design quality.
 export function difficultyOf(parts: number, joints: number, traces: number, bends: number, holes: number) {
@@ -102,6 +104,7 @@ export function boardDetails(file: ProjectFile, siteUrl: string): BoardDetails {
 
   return {
     version: DETAILS_VERSION,
+    hasSchematic: hasSchematicItems(file.schematic),
     difficulty: difficultyOf(rows.length, joints, project.wires.length, bends, board.cols * board.rows),
     paths: wirePaths(project),
     board: board.type === "breadboard"

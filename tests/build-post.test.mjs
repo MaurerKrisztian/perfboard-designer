@@ -12,6 +12,9 @@ const vite = await createServer({
 after(() => vite.close());
 const post = await vite.ssrLoadModule("/src/project-file/build-post.ts");
 const {readProjectFile} = await vite.ssrLoadModule("/src/project-file/read-project-file.ts");
+const {boardDetails, boardPictures} = await vite.ssrLoadModule("/src/build-page/board-details.ts");
+const {BoardPicture} = await vite.ssrLoadModule("/src/view-page/board-picture.ts");
+const {emptySchematic} = await vite.ssrLoadModule("/src/project-file/schematic/schematic-file.ts");
 const {html, scriptJson} = await vite.ssrLoadModule("/mcp/src/build-posts/site/html.ts");
 const example = (name, folder = "examples") => readProjectFile(JSON.parse(readFileSync(new URL(`../${folder}/${name}.json`, import.meta.url), "utf8"))).project;
 const words = {title: "A blinker on perfboard", summary: "One LED, one 555 and seven other parts.", story: "", tags: [], author: "Ada", built: false};
@@ -77,6 +80,20 @@ test("the project suggests the words to start from", () => {
   assert.equal(post.suggestedSummary("Runs from 9.5 V. See https://example.com/a.b for more."), "Runs from 9.5 V.");
   assert.deepEqual(post.suggestedTags(amplifier), ["audio", "lm386"]);
   assert.deepEqual(post.suggestedTags(example("perfboard-555-blinker")), ["555", "led"]);
+});
+
+test("build posts and the shared viewer offer a schematic only when the sheet has content", () => {
+  const board = example("perfboard-555-blinker");
+  const icons = () => undefined;
+  for (const [schematic, visible] of [
+    [undefined, false], [emptySchematic(), false], [board.schematic, true],
+    [{...emptySchematic(), wires: [{from: [0, 0], to: [3, 0]}]}, true],
+  ]) {
+    const project = {...board, schematic};
+    assert.equal(boardDetails(project, "https://example.test/").hasSchematic, visible);
+    assert.equal(boardPictures(project, icons).some(picture => picture.kind === "schematic"), visible);
+    assert.equal(new BoardPicture(project, icons).views.includes("schematic"), visible);
+  }
 });
 
 test("the same board counts as the same however it's named", () => {

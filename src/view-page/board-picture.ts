@@ -6,7 +6,7 @@ import {ProjectFile, SavedWire} from "../project-file/project-file";
 import {isSolderPath, solderPathHoles} from "../project-file/wire-path";
 import {turnedParts} from "../project-file/requirements";
 import {itemKey} from "../project-file/schematic/schematic-edit";
-import {SavedSchematic} from "../project-file/schematic/schematic-file";
+import {hasSchematicItems, SavedSchematic} from "../project-file/schematic/schematic-file";
 import {breadboardProject, hasLayoutItems, initialLayout} from "../project-file/layouts";
 import {schematicConnections, schematicPinKey} from "../project-file/schematic/schematic-nets";
 
@@ -87,10 +87,11 @@ export class BoardPicture {
 
   // The views this board can be shown in.
   get views(): PictureView[] {
-    if (initialLayout(this.project) === "breadboard") return this.project.schematic ? ["breadboard", "schematic"] : ["breadboard"];
+    const schematic = hasSchematicItems(this.project.schematic);
+    if (initialLayout(this.project) === "breadboard") return schematic ? ["breadboard", "schematic"] : ["breadboard"];
     const breadboard = this.project.breadboard && hasLayoutItems(this.project.breadboard);
     return [
-      "top", "circuit", "bottom", ...(this.project.schematic ? ["schematic" as const] : []), ...(breadboard ? ["breadboard" as const] : []),
+      "top", "circuit", "bottom", ...(schematic ? ["schematic" as const] : []), ...(breadboard ? ["breadboard" as const] : []),
     ];
   }
 

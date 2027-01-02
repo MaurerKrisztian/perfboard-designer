@@ -29,6 +29,11 @@ const STAGE_SIZES = "(min-width: 1180px) 1132px, 100vw";
 
 export function postPage(site: Site, {post, related, authorPosts, comments, remixes = []}: PostView): string {
   const {details} = post;
+  // Older builds can still have a blank SVG on file after their details are refreshed.
+  if (details.hasSchematic === false) {
+    const pictures = post.files.pictures.filter(picture => picture.kind !== "schematic");
+    post = {...post, files: {...post.files, pictures}};
+  }
   const url = site.url(`/${post.slug}-${post.id}/`);
   const [first] = post.photos;
   const boardName = BOARD_NAMES[post.boardType];

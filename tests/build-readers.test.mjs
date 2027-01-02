@@ -67,6 +67,28 @@ async function server(vars = {}) {
 const say = (text, name = "Bo") => ({text, name});
 const idOf = async ({db}, text) => (await db.first("SELECT id FROM comments WHERE text = ?", text)).id;
 
+test("refreshing an older build hides a stored blank schematic without losing the board view", async () => {
+  const site = await server();
+  const files = {board: "board-aaaaaaaaaa.json", pictures: [
+    {kind: "top", name: "top-aaaaaaaaaa.svg", width: 400, height: 300},
+    {kind: "circuit", name: "circuit-aaaaaaaaaa.svg", width: 400, height: 300},
+    {kind: "schematic", name: "schematic-aaaaaaaaaa.svg", width: 480, height: 320},
+  ]};
+  site.bucket.set("z2w6em/" + files.board, JSON.stringify({
+    version: 9, board: {type: "perfboard", cols: 10, rows: 10}, pads: [], wires: [],
+    placedIcs: [], placedStandardComponents: [], placedAdvancedComponents: [], customIcs: [],
+    schematic: {symbols: [], wires: [], labels: [], noConnects: [], texts: []},
+  }));
+  await site.db.run("UPDATE posts SET files = ?, details = json_set(details, '$.version', 2) WHERE id = 'z2w6em'", JSON.stringify(files));
+  for (let visit = 0; visit < 2; visit++) {
+    site.kept.clear();
+    const page = await site.page();
+    assert.match(page, /id="tab-top"/);
+    assert.doesNotMatch(page, /tab-schematic|schematic-aaaaaaaaaa.svg/);
+    assert.match(page, /"kinds":\["top","circuit"\]/);
+  }
+});
+
 test("only somebody signed in reacts, once for each kind, wherever they are", async () => {
   const site = await server();
   const guest = await site.read(undefined, "react", {kind: "nice", on: true, visitor: "a-key-an-older-page-made-up"});

@@ -92,6 +92,10 @@ export function emptySchematic(): SavedSchematic {
   return {symbols: [], wires: [], labels: [], noConnects: [], texts: []};
 }
 
+export function hasSchematicItems(sheet: SavedSchematic | undefined): boolean {
+  return !!(sheet && (sheet.symbols.length || sheet.wires.length || sheet.labels.length || sheet.noConnects.length || sheet.texts.length));
+}
+
 export const samePoint = (a: SchematicPoint, b: SchematicPoint) => a[0] === b[0] && a[1] === b[1];
 export const pointKey = (p: SchematicPoint) => `${p[0]},${p[1]}`;
 
