@@ -1,4 +1,5 @@
 import {wheelPan, wheelZoomPixels} from "../wheel-zoom";
+import {isMac} from "../shortcut-keys";
 import type {BoardEditor3d, BoardPick} from "../../viewer-3d/board-editor-3d";
 import {Canvas} from "../../state/Canvas";
 import {GridConfig} from "../../state/GridConfig";
@@ -37,14 +38,13 @@ import {requestRedraw} from "../redraw-request";
 // - anything else: the point of the board's face under the pointer.
 // While something is dragged (a part, a wire's end, a selection box), the pointer follows the
 // board's face (or, for a part, the level the part was grabbed at), so it stays under the pointer.
-// The view moves its own way (board-navigation.ts): a drag across bare board or with the right
-// button turns it round, the middle button (or Shift with the right one, or Space) pans it, the
-// wheel zooms toward the pointer; one finger turns it, two pinch, pan and twist it. A right click
-// that doesn't drag opens the context menu.
+// The view moves its own way (board-navigation.ts). Drag bare board to turn, middle-drag or hold
+// Space to pan. Right-drag follows the Controls setting and Shift+right-drag always pans. A right click without
+// dragging opens the context menu. On touchscreens one finger turns, two pinch, pan and twist.
 
 // Where nothing is: off the board, so no hole, part or wire is found there.
 const FAR: Point = {x: -1e6, y: -1e6};
-// A press must move this far (CSS px) before a right-button drag turns the board.
+// A press must move this far (CSS px) before a right-button drag moves the view.
 const DRAG_THRESHOLD = 4;
 // A point aimed at a wire stays this far (drawing px) from the holes along it, so the wire, not a
 // hole it passes, is what's clicked.
@@ -57,6 +57,34 @@ let lastPick: BoardPick | undefined;
 // point it hit, and where on that plane it was, for a drag from there to follow.
 let press: {point: Point; height?: number; plane: Point} | undefined;
 let lastDragPoint: Point = FAR;
+
+// macOS sends a two-finger click and drag as a secondary button drag.
+const RIGHT_DRAG_KEY = "board3d_right_drag";
+let rightDrag: ViewDrag | undefined;
+
+export function restoreRightDragPreference() {
+  try {
+    const saved = localStorage.getItem(RIGHT_DRAG_KEY);
+    rightDrag = saved === "pan" || saved === "turn" ? saved : undefined;
+  } catch {
+    // Storage is disabled. Keep the session preference.
+  }
+}
+
+export function rightDragAction(): ViewDrag {
+  return rightDrag ?? (isMac() ? "pan" : "turn");
+}
+
+export function setRightDragAction(action: ViewDrag) {
+  if (rightDragAction() === action) return;
+  rightDrag = action;
+  try {
+    localStorage.setItem(RIGHT_DRAG_KEY, action);
+  } catch {
+    // The preference still works for this session.
+  }
+  notifyEditorChanged();
+}
 
 // The view has been turned, panned or zoomed by hand: how to is hinted at until then (once ever).
 const MOVED_KEY = "board3d_moved";
@@ -313,7 +341,7 @@ const navigation3d: BoardNavigation = {
 
 // --- Listening ---
 
-// A right-button press, until it moves (a turn, or a pan with Shift) or lets go (the menu).
+// A right-button press, until it moves (a turn or pan) or lets go (the menu).
 let rightPress: {down: PointerEvent; kind: ViewDrag; moved: boolean} | undefined;
 
 function onPointerDown(e: PointerEvent) {
@@ -321,13 +349,13 @@ function onPointerDown(e: PointerEvent) {
   if (e.button === 2) {
     e.preventDefault();
     hideBoardMenus();
-    rightPress = {down: e, kind: e.shiftKey ? "pan" : "turn", moved: false};
+    rightPress = {down: e, kind: e.shiftKey ? "pan" : rightDragAction(), moved: false};
     return;
   }
   boardMouseDown(e);
 }
 
-// Before select.ts's own window listeners (capture), which carry a turn on once it's started.
+// Before select.ts's own window listeners (capture), which continue the drag.
 function onWindowPointerMove(e: PointerEvent) {
   if (!rightPress || rightPress.moved) return;
   const {down} = rightPress;

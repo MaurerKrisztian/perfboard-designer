@@ -69,10 +69,12 @@ test("History swipe protection follows the saved zoom preference through Option 
 
 test("Board stage cancels Firefox Alt-wheel history over padding and overlays", async t => {
   globalThis.matchMedia = () => ({matches: false});
+  globalThis.localStorage = {getItem: () => null};
   let frames = 0;
   globalThis.requestAnimationFrame = () => ++frames;
   t.after(() => {
     delete globalThis.matchMedia;
+    delete globalThis.localStorage;
     delete globalThis.requestAnimationFrame;
     ViewState.requireAltForZoom = false;
     ViewState.board3d = false;
@@ -96,6 +98,72 @@ test("Board stage cancels Firefox Alt-wheel history over padding and overlays", 
   assert.equal(frames, 1);
   detach();
   assert.equal(scroll(true, 120), false);
+});
+
+test("3D right-drag uses platform defaults and remembers overrides independently of scrolling", async t => {
+  globalThis.matchMedia = () => ({matches: false});
+  const saved = new Map();
+  globalThis.localStorage = {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value)};
+  const {attachBoard3dInput, restoreRightDragPreference, setRightDragAction} =
+    await vite.ssrLoadModule("/src/features/board-3d/board-3d-input.ts");
+  const {Canvas} = await vite.ssrLoadModule("/src/state/Canvas.ts");
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const device = {platform: "MacIntel"};
+  Object.defineProperty(globalThis, "navigator", {value: device, configurable: true});
+  globalThis.window = new EventTarget();
+  globalThis.MutationObserver = class { observe() {} disconnect() {} };
+  Canvas.c = {style: {}};
+  const canvas = Object.assign(new EventTarget(), {style: {}});
+  const moves = [];
+  const detach = attachBoard3dInput({
+    canvas, startPan() {}, endPan() {},
+    panTo() { moves.push("pan"); }, turn() { moves.push("turn"); },
+  });
+  t.after(() => {
+    detach();
+    saved.clear();
+    restoreRightDragPreference();
+    delete Canvas.c;
+    delete globalThis.window;
+    delete globalThis.matchMedia;
+    delete globalThis.localStorage;
+    delete globalThis.MutationObserver;
+    if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
+    else delete globalThis.navigator;
+    ViewState.requireAltForZoom = false;
+  });
+  function rightDrag(shiftKey = false) {
+    const pointer = (type, clientX) => Object.assign(new Event(type), {
+      pointerType: "mouse", button: 2, clientX, clientY: 10, shiftKey,
+    });
+    canvas.dispatchEvent(pointer("pointerdown", 10));
+    window.dispatchEvent(pointer("pointermove", 12)); // Still below the drag threshold.
+    window.dispatchEvent(pointer("pointermove", 30));
+    window.dispatchEvent(pointer("pointerup", 30));
+    return moves.splice(0);
+  }
+  for (const required of [false, true]) {
+    ViewState.requireAltForZoom = required;
+    saved.clear();
+    restoreRightDragPreference();
+    device.platform = "MacIntel";
+    assert.deepEqual(rightDrag(), ["pan"]);
+    device.platform = "Win32";
+    assert.deepEqual(rightDrag(), ["turn"]);
+    assert.deepEqual(rightDrag(true), ["pan"]);
+    setRightDragAction("pan");
+    assert.deepEqual(rightDrag(), ["pan"]);
+    assert.equal(saved.get("board3d_right_drag"), "pan");
+    device.platform = "MacIntel";
+    setRightDragAction("turn");
+    restoreRightDragPreference();
+    assert.deepEqual(rightDrag(), ["turn"]);
+    assert.deepEqual(rightDrag(true), ["pan"]);
+    assert.equal(ViewState.requireAltForZoom, required);
+    saved.set("board3d_right_drag", "unknown");
+    restoreRightDragPreference();
+    assert.deepEqual(rightDrag(), ["pan"]);
+  }
 });
 
 test("First plain scroll adds room around the fitted board without shifting its anchor", async t => {

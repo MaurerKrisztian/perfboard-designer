@@ -4,7 +4,7 @@ import {Box3, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3} from "three
 // (pan, the point grabbed staying under the pointer), toward the point under the pointer (zoom),
 // and to the preset views, smoothly. It moves only when told to: the board's input decides what a
 // drag means (src/features/board-3d/), so a left drag can draw a wire or move a part as on the
-// flat board, and turning is a drag on bare board or with the right button.
+// flat board, and a drag on bare board turns the view.
 
 export type CameraView = "angled" | "top" | "front" | "bottom";
 

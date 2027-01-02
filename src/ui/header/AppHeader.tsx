@@ -24,6 +24,7 @@ import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
 import {reportUsage} from "../../features/analytics";
 import {DescriptionState} from "../../state/DescriptionState";
 import {toggleWheelZoomModifier} from "../../features/wheel-zoom";
+import {isMac} from "../../features/shortcut-keys";
 import {toggleUsSymbols} from "../../features/us-symbols";
 import {ViewState} from "../../state/ViewState";
 import {toggleBoard3d} from "../../features/board-3d/board-3d";
@@ -229,7 +230,9 @@ function ViewMenu({control}: {control: MenuControl}) {
       <BuildModeMenuItem/>
       <UsSymbolsMenuItem/>
       <MenuDivider/>
-      <MenuCheckbox id="toggleWheelZoomModifier" checked={requireAlt} onClick={toggleWheelZoomModifier}>Require Option/Alt for Wheel Zoom</MenuCheckbox>
+      <MenuCheckbox id="toggleWheelZoomModifier" checked={requireAlt} onClick={toggleWheelZoomModifier}>
+        Scroll to Pan ({isMac() ? "Option" : "Alt"} + Scroll to Zoom)
+      </MenuCheckbox>
       <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>
       <MenuCheckbox id="toggleShortcutsBtn" checked={sidebars.nets} onClick={() => toggleSidebar("nets")}>Nets &amp; Shortcuts</MenuCheckbox>
     </Menu>

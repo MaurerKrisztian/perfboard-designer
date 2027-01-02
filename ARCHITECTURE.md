@@ -2583,9 +2583,10 @@ selection, selection bar, menus, Nets panel, undo and shortcuts are all the flat
   nothing more), and at each point a pointer was mapped to, `findPartAt()` finds only the part seen
   there (`Canvas.pointerMapper.seenPartAt`; `topPartAt()` is the flat test without it), so a click on
   the board beside a part, or through the board, never selects, erases or moves it.
-  The view moves through its own `BoardNavigation`: a drag across bare board or with the right
-  button turns it, the middle button (or Shift with the right, or Space) pans, the wheel zooms toward
-  the pointer, a right click that doesn't drag opens the menu; one finger turns it, two pinch, pan
+  The view moves through its own `BoardNavigation`. Drag bare board to turn, middle-drag or hold
+  Space to pan. Right-drag defaults to pan on Mac and turn elsewhere. The Controls panel saves
+  the override in `board3d_right_drag`. Shift+right-drag always pans. A right click without
+  dragging opens the menu. The wheel follows the editor's zoom preference. One finger turns it, two pinch, pan
   and twist, and a finger moves a part only once it's selected.
 - **Drawing from below.** The 3D board says when the camera goes under it (`onFaceChange`), kept as
   `ViewState.board3dFromBelow`: a jumper drawn then goes on the solder side (`drawsOnSolderSide()` in

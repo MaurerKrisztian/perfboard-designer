@@ -1361,24 +1361,44 @@ button.add-breadboard svg.icon {
   font-size: 0.9rem;
 }
 
-.board3d-dock {
+/* Keep the controls beside the dock, with both panels reachable on short screens. */
+.board3d-nav {
   position: absolute;
-  top: 50%;
-  right: 12px;
+  inset: 12px;
   z-index: 12;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: fit-content(100%);
+  column-gap: 8px;
+  align-content: center;
+  place-items: end;
+  pointer-events: none;
+}
+
+.board3d-dock,
+.board3d-controls {
+  pointer-events: auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.board3d-dock {
+  grid-area: 1 / 2;
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 3px;
   background: rgba(16, 27, 23, 0.92);
   backdrop-filter: blur(8px);
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  transform: translateY(-50%);
 }
 
 button.board3d-dock-btn {
+  flex-shrink: 0;
   flex-direction: column;
   gap: 2px;
   min-width: 52px;
@@ -1407,9 +1427,69 @@ button.board3d-dock-btn.is-on {
 }
 
 .board3d-dock-sep {
-  height: 1px;
+  flex: 0 0 1px;
   margin: 3px 6px;
   background-color: var(--line-strong);
+}
+
+.board3d-controls {
+  grid-area: 1 / 1;
+  width: min(100%, 18rem);
+  padding: 0.75rem 1rem 1rem;
+  background: var(--ink-1);
+  color: var(--silk);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.board3d-controls header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.board3d-controls button.btn-quiet {
+  padding: 0.45rem;
+  margin-right: -0.45rem;
+}
+
+.board3d-controls dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.65rem 1rem;
+  margin-top: 0.6rem;
+}
+
+.board3d-controls dt,
+.board3d-controls legend {
+  font-weight: 600;
+}
+
+.board3d-controls dd,
+.board3d-controls p {
+  color: var(--silk-dim);
+}
+
+.board3d-preferences {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.board3d-preferences fieldset {
+  min-width: 0;
+}
+
+.board3d-preferences .board-switch {
+  margin: 0.35rem 0;
+}
+
+.board3d-preferences p {
+  font-size: 0.8rem;
 }
 
 .board3d-hint {
@@ -1417,7 +1497,9 @@ button.board3d-dock-btn.is-on {
   top: 12px;
   left: 50%;
   z-index: 11;
+  width: max-content;
   max-width: calc(100% - 24px);
+  text-wrap: balance;
   padding: 0.35rem 0.85rem;
   border-radius: 999px;
   background: rgba(16, 27, 23, 0.9);
@@ -5764,11 +5846,9 @@ button.ask-chip:hover {
 
   /* The 3D board's dock sits higher, clear of the selection bar, and its hint under the buttons
      floating over the board. */
-  .board3d-dock {
-    top: auto;
-    right: 8px;
-    bottom: 86px;
-    transform: none;
+  .board3d-nav {
+    inset: 90px 8px 86px;
+    align-content: end;
   }
 
   button.board3d-dock-btn {
@@ -5783,6 +5863,39 @@ button.ask-chip:hover {
 
   .board3d-hint {
     top: 96px;
+  }
+
+  /* On a phone held sideways, fit the eight actions in two rows below the board bar. */
+  @media (max-height: 560px) {
+    .board3d-nav {
+      inset: 56px 8px 8px;
+    }
+
+    .board3d-dock {
+      display: grid;
+      grid-template-columns: repeat(4, 40px);
+    }
+
+    .board3d-dock-sep,
+    .board3d-nav:has(.board3d-controls) + .board3d-hint {
+      display: none;
+    }
+
+    .board3d-controls {
+      padding-block: 0.3rem 0.6rem;
+    }
+
+    .board3d-controls dl {
+      margin-top: 0;
+      row-gap: 0.3rem;
+    }
+
+    .board3d-hint {
+      top: 56px;
+      left: 8px;
+      max-width: calc(100% - 200px);
+      transform: none;
+    }
   }
 
   /* Room at the top for the buttons over the board, so a fitted board isn't under them */
@@ -6139,7 +6252,7 @@ button.ask-chip:hover {
     padding-block: 0;
   }
 
-  .board-stage:has(.item-bar:not([hidden])) .board3d-dock {
+  .board-stage:has(.item-bar:not([hidden])) .board3d-nav {
     bottom: 110px;
   }
 }

@@ -384,8 +384,10 @@ once the pointer has rested on its part 350 ms), and the full-window viewer's
 
 **The 3D board** takes the same clicks, drags and taps as the flat one, aimed at what's seen under
 the pointer: aim at holes and parts with `holeToScreen` and `partToScreen`, and read the results
-with the same calls. A drag that starts off the board, or with the right button, turns the board;
-the middle button pans; the wheel zooms toward the pointer. It's remembered (localStorage
+with the same calls. A drag that starts off the board turns it. Right-drag defaults to pan on Mac
+and turn elsewhere. Controls changes it (`board3d_right_drag`) and shares the scroll setting
+with View. Shift+right-drag and the middle button pan. The wheel zooms toward the pointer unless
+View → Scroll to Pan is on, in which case Option/Alt is required to zoom. The 3D view is remembered (localStorage
 `board_3d`), so a page reloaded with it on opens in 3D.
 
 Storage: `current-project` holds the open project's id, `project:<id>` its file,

@@ -37,7 +37,7 @@ export function isTextEntry(target: EventTarget | null): boolean {
   return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 
-function isMac(): boolean {
+export function isMac(): boolean {
   return navigator.platform.startsWith("Mac");
 }
 

@@ -374,8 +374,10 @@ same tools, menus, shortcuts and undo as the flat board.
        alt="The 555 LED blinker in 3D with a red LED, timer, capacitors and screw terminal" />
 </p>
 
-- Drag bare board or right-drag to turn it, middle-drag to pan and scroll to zoom, or jump to an
-  angled, top, front or bottom view. On a phone: one finger turns it, two pinch, pan and twist.
+- Drag bare board to turn it, middle-drag to pan and scroll to zoom, or jump to an angled, top,
+  front or bottom view. By default, right-drag pans on Mac (click and drag with two fingers on a
+  trackpad) and turns the board elsewhere. Change right-drag and scrolling under **Controls**.
+  On a phone, one finger turns it, two pinch, pan and twist.
 - Parts light up under the pointer, a part about to be placed stands where it would go, and a lit
   net rings every hole it joins, even under parts.
 - The pins of the part you point at, or have selected, are named on the model, from above or below.

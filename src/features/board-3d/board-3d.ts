@@ -7,7 +7,7 @@ import {onRedraw, redrawCanvas} from "../draw-canvas";
 import {notifyEditorChanged} from "../editor-events";
 import {tell} from "../ask-dialog";
 import {reportUsage} from "../analytics";
-import {attachBoard3dInput} from "./board-3d-input";
+import {attachBoard3dInput, restoreRightDragPreference} from "./board-3d-input";
 import {buildMarks3d, labels3d, marks3d, pinFocus3d, pinLabels3d} from "./board-3d-marks";
 import {buildModeDrawing} from "../build-guide";
 
@@ -38,6 +38,7 @@ export function board3dStatus(): Board3dStatus {
 }
 
 export function restoreBoard3d() {
+  restoreRightDragPreference();
   try {
     ViewState.board3d = localStorage.getItem(STORAGE_KEY) === "true";
   } catch (e) {
